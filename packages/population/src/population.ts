@@ -379,6 +379,27 @@ function recountCapacity(s: PopulationState, ctx: Ctx): void {
   }
 }
 
+/**
+ * A house changed network: a depot now covers it, or networks merged or split.
+ * Its residents go with it. When it was the last home in the old network,
+ * everyone still free there follows, so nobody is left in a network without homes.
+ */
+function moveResidents(s: PopulationState, h: number, from: number, to: number): void {
+  const a = pool(s, from);
+  let lastHome = true;
+  for (let i = 0; i < s.houseLevel.length && lastHome; i++) {
+    if (s.houseLevel[i] !== REMOVED && s.houseNetwork[i] === from) lastHome = false;
+  }
+  const count = Math.min(free(a), lastHome ? a.pop : s.houseResidents[h]!);
+  if (count <= 0) return;
+  const clothed = Math.floor((count * a.clothed) / a.pop);
+  const b = pool(s, to);
+  a.pop -= count;
+  a.clothed -= clothed;
+  b.pop += count;
+  b.clothed += clothed;
+}
+
 /** Houses ask for firewood and clothing; depots fill their bunks. */
 function refresh(s: PopulationState, ctx: Ctx): void {
   const net = ctx.service('network');
@@ -388,7 +409,9 @@ function refresh(s: PopulationState, ctx: Ctx): void {
     if (s.houseLevel[h] === REMOVED) continue;
     const network = net.networkOf(s.houseSite[h]!);
     if (network !== s.houseNetwork[h]) {
+      const from = s.houseNetwork[h]!;
       s.houseNetwork[h] = network;
+      moveResidents(s, h, from, network);
       s.commute.clear();
     }
   }
