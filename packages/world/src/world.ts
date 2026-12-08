@@ -1,4 +1,4 @@
-import { defineModule, hashString, intArg, maxArgs } from '@game/sim';
+import { defineModule, hashString, intArg, maxArgs, wordArg, type ModuleContext } from '@game/sim';
 import { generateChunk, type ChunkGenInput } from './gen/chunk';
 import { hash2 } from './gen/noise';
 import { buildPlan, CELL_LAKE, CELL_LAND, CELL_OCEAN, MOUNTAIN_LEVEL, type Plan } from './gen/plan';
@@ -10,7 +10,7 @@ import {
   type GenerationSettings,
   type TreeConfig,
 } from './gen/settings';
-import type { Offset } from './hex';
+import { hexDistance, offsetToAxial, type Offset } from './hex';
 import {
   CHUNK_SHIFT,
   CHUNK_SIZE,
@@ -249,6 +249,125 @@ function overviewOf(plan: Plan, config: WorldConfig): WorldOverview {
   };
 }
 
+type WorldCtx = ModuleContext<WorldConfig>;
+
+/** An integer console argument that must be at least `min`. */
+function minArg(args: readonly string[], index: number, name: string, min: number): number {
+  const value = intArg(args, index, name);
+  if (value < min) throw new Error(`<${name}> must be at least ${min}, got ${value}`);
+  return value;
+}
+
+const tileParse = (args: readonly string[]) => (
+  maxArgs(args, 2),
+  { col: minArg(args, 0, 'col', 0), row: minArg(args, 1, 'row', 0) }
+);
+
+/** Temperature and moisture at a tile, from the plan. */
+function climateAt(state: WorldState, col: number, row: number): { temperature: number; moisture: number } {
+  const plan = state.plan;
+  if (!plan) return { temperature: 128, moisture: 128 };
+  const c =
+    Math.min(plan.h - 1, Math.max(0, row) >> plan.cellShift) * plan.w +
+    Math.min(plan.w - 1, Math.max(0, col) >> plan.cellShift);
+  return { temperature: plan.temp[c]!, moisture: plan.moist[c]! };
+}
+
+function bookGrowth(state: WorldState, ctx: WorldCtx, col: number, row: number): void {
+  const time = ctx.service('time');
+  state.treeGrowth.set(col, row, 1);
+  time.wakeAt(time.now() + ctx.config.trees.ticksPerStage, TREE_WAKE, row * state.layers.widthTiles + col);
+}
+
+function takeTree(state: WorldState, ctx: WorldCtx, col: number, row: number): boolean {
+  const { trees } = ctx.config;
+  if (!state.layers.inBounds(col, row) || state.trees.get(col, row) !== trees.stages) return false;
+  state.trees.set(col, row, 0);
+  if (ctx.rng.chance(trees.reseedPercent, 100)) bookGrowth(state, ctx, col, row);
+  return true;
+}
+
+function plantTree(state: WorldState, ctx: WorldCtx, col: number, row: number): boolean {
+  if (!state.layers.inBounds(col, row) || state.trees.get(col, row) !== 0) return false;
+  if (state.treeGrowth.get(col, row) !== undefined) return false;
+  const name = ctx.config.terrains[state.terrain.get(col, row)];
+  if (name === 'deep-water' || name === 'shallow-water' || name === 'mountain') return false;
+  state.trees.set(col, row, 1);
+  if (ctx.config.trees.stages > 1) bookGrowth(state, ctx, col, row);
+  return true;
+}
+
+function mine(state: WorldState, col: number, row: number, amount: number): number {
+  if (!state.layers.inBounds(col, row) || !(amount > 0)) return 0;
+  const v = state.deposits.get(col, row);
+  if (v === undefined) return 0;
+  const left = v & 0xffff;
+  const taken = Math.min(left, Math.floor(amount));
+  if (taken === left) state.deposits.delete(col, row);
+  else state.deposits.set(col, row, (v & ~0xffff) | (left - taken));
+  return taken;
+}
+
+function takeFish(state: WorldState, body: number, amount: number): number {
+  if (!Number.isInteger(body) || body < 1 || body >= state.fish.length) return 0;
+  const left = state.fish[body]!;
+  const taken = Math.min(left, Math.max(0, Math.floor(amount)));
+  if (taken > 0) state.fish[body] = left - taken;
+  return taken;
+}
+
+/** An integer field of untrusted command data, or null. */
+function intField(data: unknown, key: string): number | null {
+  if (typeof data !== 'object' || data === null) return null;
+  const v = (data as Record<string, unknown>)[key];
+  return Number.isSafeInteger(v) ? (v as number) : null;
+}
+
+/** An on-map tile from untrusted command data, or null. */
+function tileData(state: WorldState, data: unknown): { col: number; row: number } | null {
+  const col = intField(data, 'col');
+  const row = intField(data, 'row');
+  return col !== null && row !== null && state.layers.inBounds(col, row) ? { col, row } : null;
+}
+
+/** Console: a tile from the words at `index`, or a fallback; must be on the map. */
+function tileArgs(
+  state: WorldState,
+  args: readonly string[],
+  index: number,
+  fallback?: { col: number; row: number },
+): { col: number; row: number } {
+  const col = intArg(args, index, 'col', fallback?.col);
+  const row = intArg(args, index + 1, 'row', fallback?.row);
+  if (!state.layers.inBounds(col, row)) throw new Error(`Tile ${col},${row} is off the map`);
+  return { col, row };
+}
+
+/** Tiles within `radius` hex steps of a centre, nearest first, then by row and column. */
+function tilesAround(
+  state: WorldState,
+  centre: { col: number; row: number },
+  radius: number,
+): { col: number; row: number; distance: number }[] {
+  const here = offsetToAxial(centre.col, centre.row);
+  const out: { col: number; row: number; distance: number }[] = [];
+  for (let row = centre.row - radius; row <= centre.row + radius; row++) {
+    for (let col = centre.col - radius - 1; col <= centre.col + radius + 1; col++) {
+      if (!state.layers.inBounds(col, row)) continue;
+      const distance = hexDistance(here, offsetToAxial(col, row));
+      if (distance <= radius) out.push({ col, row, distance });
+    }
+  }
+  return out.sort((a, b) => a.distance - b.distance || a.row - b.row || a.col - b.col);
+}
+
+/** Console: a radius word, with a default and a cap so a query can't scan half the map. */
+function radiusArg(args: readonly string[], index: number, fallback: number, max: number): number {
+  const r = intArg(args, index, 'radius', fallback);
+  if (r < 0 || r > max) throw new Error(`<radius> must be 0..${max}`);
+  return r;
+}
+
 /**
  * Owns the base map layers: height, terrain, fertility, trees, water bodies and
  * hidden deposits. A coarse whole-map plan is made at game start; chunks are
@@ -352,69 +471,87 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
   provide: (state, ctx) => {
     const config = ctx.config;
     const { layers } = state;
-    const mature = config.trees.stages;
-    const bookGrowth = (col: number, row: number) => {
-      const time = ctx.service('time');
-      state.treeGrowth.set(col, row, 1);
-      time.wakeAt(time.now() + config.trees.ticksPerStage, TREE_WAKE, row * layers.widthTiles + col);
-    };
-    const water = new Set([config.terrains.indexOf('deep-water'), config.terrains.indexOf('shallow-water')]);
-    const mountain = config.terrains.indexOf('mountain');
     return {
       world: {
         size: layers.size,
         layers,
         terrainId: (name) => terrainId(config, name),
         starts: state.starts,
-        climate(col, row) {
-          const plan = state.plan;
-          if (!plan) return { temperature: 128, moisture: 128 };
-          const c =
-            Math.min(plan.h - 1, row >> plan.cellShift) * plan.w +
-            Math.min(plan.w - 1, col >> plan.cellShift);
-          return { temperature: plan.temp[c]!, moisture: plan.moist[c]! };
-        },
+        climate: (col, row) => climateAt(state, col, row),
         depositKinds: config.deposits.map((d) => d.name),
         deposit(col, row) {
           if (!layers.inBounds(col, row)) return null;
           const v = state.deposits.get(col, row);
           return v === undefined ? null : { kind: v >>> 16, amount: v & 0xffff };
         },
-        mine(col, row, amount) {
-          if (!layers.inBounds(col, row) || !(amount > 0)) return 0;
-          const v = state.deposits.get(col, row);
-          if (v === undefined) return 0;
-          const left = v & 0xffff;
-          const taken = Math.min(left, Math.floor(amount));
-          if (taken === left) state.deposits.delete(col, row);
-          else state.deposits.set(col, row, (v & ~0xffff) | (left - taken));
-          return taken;
-        },
-        matureTreeStage: mature,
-        takeTree(col, row) {
-          if (!layers.inBounds(col, row) || state.trees.get(col, row) !== mature) return false;
-          state.trees.set(col, row, 0);
-          if (ctx.rng.chance(config.trees.reseedPercent, 100)) bookGrowth(col, row);
-          return true;
-        },
-        plantTree(col, row) {
-          if (!layers.inBounds(col, row) || state.trees.get(col, row) !== 0) return false;
-          if (state.treeGrowth.get(col, row) !== undefined) return false;
-          const t = state.terrain.get(col, row);
-          if (water.has(t) || t === mountain) return false;
-          state.trees.set(col, row, 1);
-          if (mature > 1) bookGrowth(col, row);
-          return true;
-        },
+        mine: (col, row, amount) => mine(state, col, row, amount),
+        matureTreeStage: config.trees.stages,
+        takeTree: (col, row) => takeTree(state, ctx, col, row),
+        plantTree: (col, row) => plantTree(state, ctx, col, row),
         fishStock: (body) => state.fish[body] ?? 0,
-        takeFish(body, amount) {
-          const left = state.fish[body] ?? 0;
-          const taken = Math.min(left, Math.max(0, Math.floor(amount)));
-          if (taken > 0) state.fish[body] = left - taken;
-          return taken;
-        },
+        takeFish: (body, amount) => takeFish(state, body, amount),
       },
     };
+  },
+
+  commands: {
+    // Debug and test commands, sent from the dev console. Data is untrusted:
+    // anything malformed is dropped the same way on every machine.
+    'world/takeTree': (state, data, ctx) => {
+      const t = tileData(state, data);
+      if (t) takeTree(state, ctx, t.col, t.row);
+    },
+    'world/plantTree': (state, data, ctx) => {
+      const t = tileData(state, data);
+      if (t) plantTree(state, ctx, t.col, t.row);
+    },
+    'world/mine': (state, data) => {
+      const t = tileData(state, data);
+      const amount = intField(data, 'amount');
+      if (t && amount !== null) mine(state, t.col, t.row, amount);
+    },
+    'world/takeFish': (state, data) => {
+      const body = intField(data, 'body');
+      const amount = intField(data, 'amount');
+      if (body !== null && amount !== null) takeFish(state, body, amount);
+    },
+  },
+
+  console: {
+    fell: {
+      help: 'Fell the mature tree on a tile (it may reseed by itself)',
+      usage: '<col> <row>',
+      command: 'world/takeTree',
+      parse: tileParse,
+    },
+    plant: {
+      help: 'Plant a sapling on an empty land tile; it grows through the stages',
+      usage: '<col> <row>',
+      command: 'world/plantTree',
+      parse: tileParse,
+    },
+    mine: {
+      help: 'Take an amount from the hidden deposit on a tile',
+      usage: '<col> <row> <amount>',
+      command: 'world/mine',
+      parse: (args) => (
+        maxArgs(args, 3),
+        {
+          col: minArg(args, 0, 'col', 0),
+          row: minArg(args, 1, 'row', 0),
+          amount: minArg(args, 2, 'amount', 1),
+        }
+      ),
+    },
+    catch: {
+      help: 'Catch fish from a water body (see the water body in `tile` or `fish`)',
+      usage: '<body> <amount>',
+      command: 'world/takeFish',
+      parse: (args) => (
+        maxArgs(args, 2),
+        { body: minArg(args, 0, 'body', 1), amount: minArg(args, 1, 'amount', 1) }
+      ),
+    },
   },
 
   on: {
@@ -453,22 +590,24 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
       }),
     },
     tile: {
-      help: "One tile's terrain, height, tree, water body, fertility and hidden deposit",
+      help: "One tile's terrain, height, tree, climate, water body and fish, fertility and hidden deposit",
       usage: '<col> <row>',
       run(state, args, ctx) {
         maxArgs(args, 2);
-        const col = intArg(args, 0, 'col');
-        const row = intArg(args, 1, 'row');
-        if (!state.layers.inBounds(col, row)) throw new Error(`Tile ${col},${row} is off the map`);
+        const { col, row } = tileArgs(state, args, 0);
         const deposit = state.deposits.get(col, row);
+        const waterBody = state.waterBody.get(col, row);
         return {
           col,
           row,
           terrain: ctx.config.terrains[state.terrain.get(col, row)] ?? null,
           height: state.height.get(col, row),
           tree: state.trees.get(col, row),
-          waterBody: state.waterBody.get(col, row),
+          treeGrowing: state.treeGrowth.get(col, row) !== undefined,
+          ...climateAt(state, col, row),
           fertility: state.fertility.get(col, row),
+          waterBody,
+          fish: waterBody ? (state.fish[waterBody] ?? 0) : null,
           deposit:
             deposit === undefined
               ? null
@@ -476,6 +615,105 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
                   kind: ctx.config.deposits[deposit >>> 16]?.name ?? deposit >>> 16,
                   amount: deposit & 0xffff,
                 },
+        };
+      },
+    },
+    fish: {
+      help: 'Fish stock of one water body, or totals for all of them',
+      usage: '[body]',
+      run(state, args) {
+        maxArgs(args, 1);
+        if (args[0] === undefined) {
+          let stock = 0;
+          let cap = 0;
+          for (let b = 1; b < state.fish.length; b++) {
+            stock += state.fish[b]!;
+            cap += state.fishCap[b]!;
+          }
+          return { bodies: Math.max(0, state.fish.length - 1), stock, cap };
+        }
+        const body = intArg(args, 0, 'body');
+        if (body < 1 || body >= state.fish.length) throw new Error(`No water body ${body}`);
+        return { body, stock: state.fish[body]!, cap: state.fishCap[body]! };
+      },
+    },
+    find: {
+      help: 'Nearest tile with a terrain, deposit kind, "tree" (mature) or "water" (default: around the first start)',
+      usage: '<what> [col row] [radius=32]',
+      run(state, args, ctx) {
+        maxArgs(args, 4);
+        const what = wordArg(args, 0, 'what');
+        const centre = tileArgs(state, args, 1, state.starts[0] ?? { col: 0, row: 0 });
+        const radius = radiusArg(args, 3, 32, 128);
+        const terrain = ctx.config.terrains.indexOf(what);
+        const kind = ctx.config.deposits.findIndex((d) => d.name === what);
+        let test: (col: number, row: number) => boolean;
+        if (what === 'tree') test = (c, r) => state.trees.get(c, r) === ctx.config.trees.stages;
+        else if (what === 'water') test = (c, r) => state.waterBody.get(c, r) > 0;
+        else if (terrain >= 0) test = (c, r) => state.terrain.get(c, r) === terrain;
+        else if (kind >= 0) test = (c, r) => (state.deposits.get(c, r) ?? -1) >>> 16 === kind;
+        else throw new Error(`Unknown <what> "${what}": a terrain, a deposit kind, tree or water`);
+        return tilesAround(state, centre, radius).find((t) => test(t.col, t.row)) ?? null;
+      },
+    },
+    area: {
+      help: 'What lies around a tile: terrain counts, trees, water bodies and hidden deposits',
+      usage: '<col> <row> [radius=6]',
+      run(state, args, ctx) {
+        maxArgs(args, 3);
+        const centre = tileArgs(state, args, 0);
+        const radius = radiusArg(args, 2, 6, 32);
+        const terrains: Record<string, number> = {};
+        const deposits: Record<string, { tiles: number; amount: number }> = {};
+        const bodies = new Set<number>();
+        let matureTrees = 0;
+        let youngTrees = 0;
+        let fertility = 0;
+        const tiles = tilesAround(state, centre, radius);
+        for (const { col, row } of tiles) {
+          const name = ctx.config.terrains[state.terrain.get(col, row)] ?? '?';
+          terrains[name] = (terrains[name] ?? 0) + 1;
+          const tree = state.trees.get(col, row);
+          if (tree === ctx.config.trees.stages) matureTrees++;
+          else if (tree > 0) youngTrees++;
+          fertility += state.fertility.get(col, row);
+          const body = state.waterBody.get(col, row);
+          if (body) bodies.add(body);
+          const d = state.deposits.get(col, row);
+          if (d !== undefined) {
+            const kind = ctx.config.deposits[d >>> 16]?.name ?? String(d >>> 16);
+            const entry = (deposits[kind] ??= { tiles: 0, amount: 0 });
+            entry.tiles++;
+            entry.amount += d & 0xffff;
+          }
+        }
+        return {
+          ...centre,
+          radius,
+          tiles: tiles.length,
+          terrains,
+          matureTrees,
+          youngTrees,
+          averageFertility: Math.floor(fertility / Math.max(1, tiles.length)),
+          waterBodies: [...bodies].sort((a, b) => a - b),
+          deposits,
+        };
+      },
+    },
+    'world-stats': {
+      help: 'Chunks the game has changed, trees growing back, fish left in all waters',
+      stat: true,
+      run(state) {
+        let stock = 0;
+        let cap = 0;
+        for (let b = 1; b < state.fish.length; b++) {
+          stock += state.fish[b]!;
+          cap += state.fishCap[b]!;
+        }
+        return {
+          changedChunks: state.layers.changedChunkCount(),
+          treesGrowing: state.treeGrowth.tiles().length,
+          fish: { stock, cap },
         };
       },
     },

@@ -304,6 +304,13 @@ export class LayerRegistry {
     return this.pristine[chunk] === 1;
   }
 
+  /** Generated chunks the game has changed since generation. For the dev console. */
+  changedChunkCount(): number {
+    let n = 0;
+    for (let c = 0; c < this.pristine.length; c++) if (this.generatedChunks[c] && !this.pristine[c]) n++;
+    return n;
+  }
+
   /** @internal Called by layers when a tile changes. */
   changed(chunk: number, generatedLayer: boolean): void {
     if (this.generating) return;

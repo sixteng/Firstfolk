@@ -75,6 +75,77 @@ describe('population console', () => {
   });
 });
 
+describe('world console', () => {
+  type Tile = { col: number; row: number };
+  const start = (seed = 3) => new SimConsole(createGameSim(seed).sim, { seed });
+
+  it('finds things on the map and changes them through commands', () => {
+    const c = start();
+    const tree = c.exec('find tree').value as Tile;
+    expect(tree).not.toBeNull();
+    const before = c.exec(`tile ${tree.col} ${tree.row}`).value as { tree: number; temperature: number };
+    expect(before.tree).toBeGreaterThan(0);
+    expect(typeof before.temperature).toBe('number');
+    expect(c.exec(`fell ${tree.col} ${tree.row}`).ok).toBe(true);
+    // Commands land on the next step.
+    expect((c.exec(`tile ${tree.col} ${tree.row}`).value as { tree: number }).tree).toBe(before.tree);
+    c.exec('step');
+    expect((c.exec(`tile ${tree.col} ${tree.row}`).value as { tree: number }).tree).toBe(0);
+    expect((c.exec('world-stats').value as { changedChunks: number }).changedChunks).toBeGreaterThan(0);
+
+    c.exec(`plant ${tree.col} ${tree.row}; step`);
+    const planted = c.exec(`tile ${tree.col} ${tree.row}`).value as { tree: number; treeGrowing: boolean };
+    expect(planted).toMatchObject({ tree: 1, treeGrowing: true });
+    expect((c.exec('world-stats').value as { treesGrowing: number }).treesGrowing).toBeGreaterThan(0);
+  });
+
+  it('mines deposits and catches fish', () => {
+    const c = start();
+    const kinds = ['stone', 'coal', 'iron-ore', 'salt', 'clay'];
+    const found = kinds.map((k) => c.exec(`find ${k} 6520 5240 128`).value as Tile | null).find((t) => t);
+    expect(found).toBeTruthy();
+    const { col, row } = found!;
+    const amount = (c.exec(`tile ${col} ${row}`).value as { deposit: { amount: number } }).deposit.amount;
+    c.exec(`mine ${col} ${row} 1; step`);
+    const after = (c.exec(`tile ${col} ${row}`).value as { deposit: { amount: number } | null }).deposit;
+    expect(after?.amount ?? 0).toBe(amount - 1);
+
+    const all = c.exec('fish').value as { bodies: number; stock: number };
+    expect(all.bodies).toBeGreaterThan(0);
+    // The lake or sea nearest the start.
+    const water = c.exec('find water 6520 5240 64').value as Tile;
+    const { waterBody: body, fish } = c.exec(`tile ${water.col} ${water.row}`).value as {
+      waterBody: number;
+      fish: number;
+    };
+    const one = c.exec(`fish ${body}`).value as { stock: number; cap: number };
+    expect(one.stock).toBe(fish);
+    expect(one.cap).toBeGreaterThanOrEqual(one.stock);
+    expect(one.stock).toBeGreaterThan(0);
+    c.exec(`catch ${body} 1; step`);
+    expect((c.exec(`fish ${body}`).value as { stock: number }).stock).toBe(one.stock - 1);
+  });
+
+  it('summarises an area and rejects bad input without touching the game', () => {
+    const c = start();
+    const area = c.exec('area 6520 5240 3').value as { tiles: number; terrains: Record<string, number> };
+    expect(area.tiles).toBe(37);
+    expect(Object.values(area.terrains).reduce((a, b) => a + b, 0)).toBe(37);
+    const hash = c.exec('hash').text;
+    for (const line of [
+      'find nothing-like-this',
+      'area 1 1 99',
+      'fish 0',
+      'fell -1 0',
+      'mine 1 1 x',
+      'catch 0 1',
+    ]) {
+      expect(c.exec(line)).toMatchObject({ ok: false });
+    }
+    expect(c.exec('hash').text).toBe(hash);
+  });
+});
+
 describe('headless runner', () => {
   it('runs a script and reports stats', () => {
     const report = runHeadless({ seed: 3, script: 'add-stock tools 2\nplace quarry 4 4', ticks: 50 });
