@@ -472,7 +472,10 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
           deposit:
             deposit === undefined
               ? null
-              : { kind: ctx.config.deposits[deposit >>> 16]?.name ?? deposit >>> 16, amount: deposit & 0xffff },
+              : {
+                  kind: ctx.config.deposits[deposit >>> 16]?.name ?? deposit >>> 16,
+                  amount: deposit & 0xffff,
+                },
         };
       },
     },

@@ -37,6 +37,46 @@
         white-space: pre;
         pointer-events: none;
       }
+      #dev-console {
+        position: fixed;
+        inset: 0 0 auto 0;
+        height: 45%;
+        display: flex;
+        flex-direction: column;
+        background: rgb(12 16 20 / 0.88);
+        border-bottom: 1px solid #4a5560;
+        font:
+          13px/1.45 ui-monospace,
+          monospace;
+        color: #d8dee4;
+        z-index: 10;
+      }
+      #dev-console[hidden] {
+        display: none;
+      }
+      #dev-console pre {
+        flex: 1;
+        margin: 0;
+        padding: 8px 10px;
+        overflow: auto;
+        white-space: pre-wrap;
+        font: inherit;
+      }
+      #dev-console .in {
+        color: #8fb8de;
+      }
+      #dev-console .error {
+        color: #ff8a80;
+      }
+      #dev-console input {
+        border: 0;
+        border-top: 1px solid #4a5560;
+        padding: 6px 10px;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        outline: none;
+      }
     </style>
   </head>
   <body>

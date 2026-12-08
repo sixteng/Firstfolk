@@ -8,7 +8,8 @@ export function intArg(args: readonly string[], index: number, name: string, fal
     throw new Error(`Missing <${name}>`);
   }
   const value = Number(word);
-  if (!/^-?\d+$/.test(word) || !Number.isSafeInteger(value)) throw new Error(`<${name}> must be an integer, got "${word}"`);
+  if (!/^-?\d+$/.test(word) || !Number.isSafeInteger(value))
+    throw new Error(`<${name}> must be an integer, got "${word}"`);
   return value;
 }
 

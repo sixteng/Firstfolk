@@ -131,7 +131,8 @@ export class Simulation {
     const add = (name: string, kind: ConsoleEntry['kind'], help: string, usage = '', stat = false) => {
       if (!/^[a-z][a-z0-9-]*$/.test(name)) throw new Error(`Console name "${name}" must be lowercase words`);
       const other = this.consoleRoutes.get(name);
-      if (other) throw new Error(`Console name "${name}" is used by "${other.info.module}" and "${module.id}"`);
+      if (other)
+        throw new Error(`Console name "${name}" is used by "${other.info.module}" and "${module.id}"`);
       this.consoleRoutes.set(name, { entry, info: { name, module: module.id, kind, help, usage, stat } });
     };
     for (const [name, b] of Object.entries(module.console ?? {})) add(name, 'command', b.help, b.usage);

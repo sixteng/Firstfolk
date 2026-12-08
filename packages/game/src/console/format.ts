@@ -11,7 +11,8 @@ export interface ConsoleResult {
 export function formatValue(value: unknown): string {
   if (value === undefined) return '';
   if (typeof value === 'string') return value;
-  if (Array.isArray(value)) return value.length === 0 ? '(none)' : value.map((v) => JSON.stringify(v)).join('\n');
+  if (Array.isArray(value))
+    return value.length === 0 ? '(none)' : value.map((v) => JSON.stringify(v)).join('\n');
   return JSON.stringify(value);
 }
 

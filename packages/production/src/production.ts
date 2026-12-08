@@ -549,7 +549,11 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         command: 'production/place',
         parse(args) {
           maxArgs(args, 3);
-          return { building: wordArg(args, 0, 'building'), col: intArg(args, 1, 'col'), row: intArg(args, 2, 'row') };
+          return {
+            building: wordArg(args, 0, 'building'),
+            col: intArg(args, 1, 'col'),
+            row: intArg(args, 2, 'row'),
+          };
         },
       },
       remove: {

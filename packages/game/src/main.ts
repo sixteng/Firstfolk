@@ -2,7 +2,16 @@ import { createThreeRenderer, type Renderer } from '@game/renderer';
 import { TICKS_PER_SECOND } from '@game/sim';
 import type { TimeSnapshot } from '@game/time';
 import type { WorldSnapshot } from '@game/world';
+import { createDevConsole, type GameConsoleApi } from './console/devConsole';
+import type { ConsoleResult } from './console/format';
 import type { FromWorker, ToWorker } from './sim/protocol';
+
+declare global {
+  interface Window {
+    /** The dev console, for agents and devtools: `await gameConsole.exec('help')`. */
+    gameConsole?: GameConsoleApi;
+  }
+}
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const hud = document.querySelector<HTMLElement>('#hud')!;
@@ -63,15 +72,28 @@ async function main(): Promise<void> {
   let date = '';
   let tick = 0;
   let viewRequestPending = false;
+  let clock = '';
+  let start: { col: number; row: number } | null = null;
   const showHud = () => {
-    hud.textContent = `seed ${seed}   ${renderer.backend}\ntick ${tick}   ${date}\nstate hash ${lastHash}`;
+    hud.textContent =
+      `seed ${seed}   ${renderer.backend}\ntick ${tick}${clock}   ${date}\nstate hash ${lastHash}` +
+      '\n` opens the console';
   };
+
+  // Console requests waiting for the worker's answer, by id.
+  const pending = new Map<number, (result: ConsoleResult) => void>();
+  let nextConsoleId = 1;
 
   const worker = new Worker(new URL('./sim/worker.ts', import.meta.url), { type: 'module' });
   worker.onmessage = (event: MessageEvent<FromWorker>) => {
     const message = event.data;
     if (message.type === 'error') {
       console.error('[sim]', message.message);
+      return;
+    }
+    if (message.type === 'console') {
+      pending.get(message.id)?.(message.result);
+      pending.delete(message.id);
       return;
     }
     if (message.type === 'chunks') {
@@ -81,7 +103,14 @@ async function main(): Promise<void> {
     }
     const { snapshot } = message;
     tick = snapshot.tick;
-    renderer.update({ tick, world: snapshot.modules['world'] as WorldSnapshot | undefined });
+    const world = snapshot.modules['world'] as WorldSnapshot | undefined;
+    if (world?.starts) start = world.starts[0] ?? null;
+    renderer.update({ tick, world });
+    clock = message.clock.paused
+      ? '   paused'
+      : message.clock.speed === 1
+        ? ''
+        : `   speed ${message.clock.speed}`;
     lastSnapshotAt = performance.now();
     const time = snapshot.modules['time'] as TimeSnapshot | undefined;
     if (time) {
@@ -94,7 +123,26 @@ async function main(): Promise<void> {
   worker.onerror = (event) => {
     hud.textContent = `Simulation worker failed: ${event.message}`;
   };
-  worker.postMessage({ type: 'start', seed } satisfies ToWorker);
+  worker.postMessage({ type: 'start', seed, paused: params.get('paused') === '1' } satisfies ToWorker);
+
+  window.gameConsole = createDevConsole(
+    {
+      renderer,
+      sim: (input) =>
+        new Promise((resolve) => {
+          const id = nextConsoleId++;
+          pending.set(id, resolve);
+          worker.postMessage({ type: 'console', id, input } satisfies ToWorker);
+        }),
+      loading: () => viewRequestPending || renderer.wantedChunks(1).length > 0,
+      setHud: (visible) => {
+        hud.hidden = !visible;
+      },
+      start: () => start,
+    },
+    document.body,
+  );
+  if (params.get('console') === '1') window.gameConsole.open();
 
   // Ask the worker for map chunks the camera needs, one batch at a time.
 

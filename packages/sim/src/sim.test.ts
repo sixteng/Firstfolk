@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { intArg } from './consoleArgs';
 import { Hasher } from './hash';
 import { mergeConfig } from './config';
-import { defineModule } from './module';
+import { defineModule, type AnyModule } from './module';
 import { modListHash, orderMods } from './mods';
 import { Rng } from './rng';
 import { Simulation, type Command } from './simulation';
@@ -158,5 +159,62 @@ describe('Simulation', () => {
     expect(() => new Simulation({ seed: 1, modules: [readerModule] })).toThrow(/needs "counter"/);
     const sim = run(1, [], 3);
     expect(() => sim.enqueue({ tick: 1, player: 0, type: 'counter/add' })).toThrow(/in the past/);
+  });
+});
+
+describe('console commands and queries', () => {
+  const consoleModule = defineModule({
+    ...counterModule,
+    console: {
+      add: { help: 'Add to the counter', command: 'counter/add', parse: (args) => intArg(args, 0, 'amount') },
+    },
+    queries: {
+      value: { help: 'Counter value', stat: true, run: (state) => state.value[0] },
+      noisy: { help: 'Breaks the rules', run: (_state, _args, ctx) => ctx.rng.nextInt(3) },
+    },
+  });
+  const make = (modules: AnyModule[] = [consoleModule]) => new Simulation({ seed: 1, modules });
+
+  it('lists what modules register', () => {
+    expect(
+      make()
+        .consoleEntries()
+        .map((e) => [e.name, e.module, e.kind, e.stat]),
+    ).toEqual([
+      ['add', 'counter', 'command', false],
+      ['noisy', 'counter', 'query', false],
+      ['value', 'counter', 'query', true],
+    ]);
+  });
+
+  it('turns words into a sim command, and checks them', () => {
+    const sim = make();
+    expect(sim.consoleCommand('add', ['5'])).toEqual({ type: 'counter/add', data: 5 });
+    expect(() => sim.consoleCommand('add', ['x'])).toThrow(/integer/);
+    expect(() => sim.consoleCommand('value', [])).toThrow(/No console command/);
+  });
+
+  it('runs queries without changing the state hash', () => {
+    const sim = make();
+    sim.step();
+    const hash = sim.hash();
+    expect(sim.query('value', [])).toBe(sim.stateOf<{ value: Int32Array }>('counter').value[0]);
+    expect(sim.hash()).toBe(hash);
+    expect(() => sim.query('noisy', [])).toThrow(/drew from ctx.rng/);
+  });
+
+  it('rejects clashing names and bindings to commands nobody handles', () => {
+    const other = defineModule({
+      ...readerModule,
+      id: 'other',
+      needs: [],
+      queries: { value: { help: '', run: () => 0 } },
+    });
+    expect(() => make([consoleModule, other])).toThrow(/is used by "counter" and "other"/);
+    const dangling = defineModule({
+      ...consoleModule,
+      console: { add: { help: '', command: 'counter/nope', parse: () => 0 } },
+    });
+    expect(() => make([dangling])).toThrow(/sends "counter\/nope"/);
   });
 });

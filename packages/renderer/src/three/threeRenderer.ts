@@ -104,6 +104,7 @@ export async function createThreeRenderer(
   const depositMaterial = new THREE.MeshStandardNodeMaterial({ roughness: 0.5 });
 
   const chunks = new Map<number, ChunkView>();
+  const overlays: Record<string, boolean> = { deposits: options.showDeposits ?? false };
   const matrix = new THREE.Matrix4();
   const color = new THREE.Color();
   const position = new THREE.Vector3();
@@ -186,7 +187,7 @@ export async function createThreeRenderer(
     }
 
     let deposits: THREE.InstancedMesh | null = null;
-    if (options.showDeposits && chunk.deposits.length > 0) {
+    if (chunk.deposits.length > 0) {
       const count = chunk.deposits.length / 2;
       deposits = new THREE.InstancedMesh(depositGeometry, depositMaterial, count);
       for (let k = 0; k < count; k++) {
@@ -262,7 +263,7 @@ export async function createThreeRenderer(
 
   const backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL2';
 
-  return {
+  const api: Renderer = {
     backend,
 
     update(snapshot: FrameSnapshot) {
@@ -322,7 +323,7 @@ export async function createThreeRenderer(
       for (const view of chunks.values()) {
         view.tiles.visible = detail;
         if (view.trees) view.trees.visible = detail;
-        if (view.deposits) view.deposits.visible = detail;
+        if (view.deposits) view.deposits.visible = detail && overlays['deposits']!;
       }
       renderer.render(scene, camera);
     },
@@ -341,8 +342,40 @@ export async function createThreeRenderer(
     },
 
     zoomBy(factor: number) {
-      camera.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, camera.zoom * factor));
+      api.setZoom(camera.zoom * factor);
+    },
+
+    zoomRange: { min: MIN_ZOOM, max: MAX_ZOOM, detail: DETAIL_ZOOM },
+
+    setZoom(zoom: number) {
+      camera.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
       camera.updateProjectionMatrix();
+    },
+
+    lookAt(col: number, row: number) {
+      const p = offsetToWorld(col, row, HEX_RADIUS);
+      target.set(p.x, 0, p.y);
+      placeCamera();
+      centred = true;
+    },
+
+    camera() {
+      const row = Math.round(target.z / (1.5 * HEX_RADIUS));
+      const col = Math.round(target.x / (SQRT3 * HEX_RADIUS) - 0.5 * (row & 1));
+      return { col, row, zoom: camera.zoom };
+    },
+
+    overlays: () => ({ ...overlays }),
+
+    setOverlay(name: string, on: boolean) {
+      if (!(name in overlays))
+        throw new Error(`No overlay "${name}". Overlays: ${Object.keys(overlays).join(', ')}`);
+      overlays[name] = on;
+    },
+
+    capture() {
+      api.render(1);
+      return canvas.toDataURL('image/png');
     },
 
     dispose() {
@@ -360,4 +393,5 @@ export async function createThreeRenderer(
       renderer.dispose();
     },
   };
+  return api;
 }

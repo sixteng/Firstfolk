@@ -162,7 +162,11 @@ export const instantNetworkModule = defineModule<InstantNetworkState, InstantNet
       command: 'network/setKeep',
       parse(args) {
         maxArgs(args, 3);
-        return { good: wordArg(args, 0, 'good'), amount: intArg(args, 1, 'amount'), network: intArg(args, 2, 'network', 0) };
+        return {
+          good: wordArg(args, 0, 'good'),
+          amount: intArg(args, 1, 'amount'),
+          network: intArg(args, 2, 'network', 0),
+        };
       },
     },
     'add-stock': {
@@ -171,7 +175,11 @@ export const instantNetworkModule = defineModule<InstantNetworkState, InstantNet
       command: 'network/addStock',
       parse(args) {
         maxArgs(args, 3);
-        return { good: wordArg(args, 0, 'good'), amount: intArg(args, 1, 'amount'), network: intArg(args, 2, 'network', 0) };
+        return {
+          good: wordArg(args, 0, 'good'),
+          amount: intArg(args, 1, 'amount'),
+          network: intArg(args, 2, 'network', 0),
+        };
       },
     },
   },
