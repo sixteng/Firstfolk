@@ -1,0 +1,33 @@
+# Art backlog (basics first)
+
+Owned by the art director thread. Status: `todo`, `wip`, `review`, `done` (= Emuel signed off).
+Each asset follows `art/ASSET_SPEC.md`. Ids match `mods/base/production.json` where one exists.
+
+## Batch 0: pipeline and reference (art director)
+
+| asset | status | notes |
+| --- | --- | --- |
+| build pipeline (`build.py`: variants, stage tags, sockets, checks, review sheets) | review | |
+| `woodcutter` | review | reference building, 6 variants |
+
+## Batch 1: the basics
+
+| worker | assets | notes |
+| --- | --- | --- |
+| A. Nature | `tree-leafy`, `tree-pine` (4 growth stages each + felled stump, seasons), `bush`, `rock` (small), `stone-outcrop` (quarry source, 4 depletion stages), `grass-tuft`, `flowers`, `reeds` | north biomes need pines and bare winter trees |
+| B. Goods | all 27 goods: one carried unit each + a `stack` rule for piles; icon renders | each good its own hue family and silhouette |
+| C. Settler | base settler (skin/hair/body variants), sockets `carry`/`hat`/`tool`, professions by hat + tool, poses: idle, walk, carry, work | animation format agreed with the renderer thread |
+| D. Core buildings | `depot-0`, `depot-1`, `depot-2` (start depot = level 0 + HQ dressing?), `house-0`, `house-1`, `house-2` | depot and house levels grow visibly |
+| E. First producers | `sawmill`, `quarry` | sawmill: saw-pit or water wheel readable; quarry: stone cutting yard |
+
+## Batch 2: food and cloth
+
+`well`, `fisher`, `farm` (+ field crop stages as nature assets), `mill`, `bakery`, `pig-farm`, `butcher`, `sheep-farm`, `weaver`, `smokehouse`, `salt-works`
+
+## Batch 3: industry
+
+`clay-pit`, `kiln`, `charcoal-burner`, `coal-mine`, `iron-mine`, `smelter`, `toolsmith`, `weaponsmith`, `tannery`, `brewery`
+
+## Later
+
+Trade houses (logistics layer 3), military / supply-warfare buildings and units, path-wear ground decals, UI icons for buildings, map-zoom building icons, compressed exports, LODs.

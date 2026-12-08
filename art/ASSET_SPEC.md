@@ -1,0 +1,106 @@
+# Asset spec (art director's checklist)
+
+Every game asset follows these rules. `art/tools/build.py` enforces the ones marked **[checked]**; the art director reviews the rest from the review sheet. Style decisions live in the design doc: https://claude.ai/artifact/AV1hJ2WLaCyDj3VpbgpEqc
+
+## How an asset is made
+
+1. One Python file per asset under `art/assets/<group>/<id>.py` with a `META` dict and a `build(a)` function. Copy `art/assets/buildings/woodcutter.py`, the reference building.
+2. Draw with the kit (`art/tools/kit.py`): `a.p.box / cyl / sphere / limb / prism` and the building parts (`timber_walls`, `plank_walls`, `stone_socle`, `gable_roof`, `gable_end`, `window`, `banner`, `construction_site`, goods like `log_x`, `sack`, `stone_block`).
+3. Build, check and render a review sheet:
+   ```sh
+   python -m venv .venv && .venv/bin/pip install -r art/tools/requirements.txt
+   .venv/bin/python art/tools/build.py woodcutter --sheet art/review     # one asset
+   .venv/bin/python art/tools/build.py --sheet art/review                # everything
+   ```
+   Output: `mods/base/art/models/<id>/v<k>.glb`, `mods/base/art/assets.json`, `mods/base/art/palette.json`, and `art/review/<id>.jpg`.
+4. Shared helpers that more than one asset needs go in `art/tools/parts/<theme>.py`. Only the art director edits `kit.py` and the palette, so parallel workers don't collide. Ask for a palette entry instead of inventing a colour.
+
+## META
+
+| key | meaning |
+| --- | --- |
+| `id` | Asset id. Buildings and goods use the ids in `mods/base/production.json`. Levels are separate ids: `house-0`, `house-1`, `depot-0`. |
+| `kind` | `building`, `settler`, `good`, `nature`, `terrain`, `prop` |
+| `size` | Buildings: `small`, `medium`, `large` |
+| `variants` | Number of seeded variants **[checked: buildings and nature ≥ 4, props ≥ 2]** |
+| `seasons` | Optional, vegetation only: e.g. `["summer", "autumn", "winter"]` makes `v<k>_<season>.glb` |
+| `name` | Display name |
+| `no_windows`, `no_stock` | Opt out of those building checks when it is intended |
+
+Anything else in META is copied into `assets.json` (for example a good's `stack` layout or a tree's `growthStage`).
+
+## Style rules
+
+- **Palette only.** Colours come from `kit.C[...]` (and `mix`/`mul` of palette colours). **[checked: no hex literals or `lin()` in asset files]**
+- **Soft low-poly, weathered.** Organic shapes smooth, buildings and rocks flat with small bevels. Chunky proportions. Keep `WEATHER` on; don't fight it.
+- **Settlers 2 nostalgia, modern twist, not a copy**, and visibly different from Pioneers of Pagonia: cosy, warm, hand-built, slightly crooked.
+- **Readable from the game camera** (about 40 to 50 degrees down, front = towards the camera). The building's job must read from its silhouette and one prop: a saw blade, a mill sail, a kiln dome. The front shows the door; put scaffolding walkways on the back and sides.
+- **Player colour only** on banners, signs, hats and trims. Any part painted with `C["p_*"]` or drawn with `p.player = True` gets `_PLAYER` = 1. **[checked: buildings have some]**
+- **Goods own their hue families** (logs = bark/end-grain browns, stone = grey, bricks = brick red, cloth = teal...). Never use a good's hue on buildings in a way that could read as stock.
+- **Don't bake stock.** Goods piles come from sockets; the game stacks real goods there. Decorative clutter (barrel, bench, stump) is fine.
+- **Seasons:** buildings are season-agnostic: the game's shader adds snow on up-facing surfaces. Only vegetation has seasonal meshes.
+
+## Scale and orientation
+
+- Model in kit metres, Blender axes: x right, y back, z up. The front (door) faces -y. A settler is about 1.0 m tall.
+- `build.py` scales by 0.5 to world units: **1 unit = one hex outer radius = 2 m**. In glTF: y up, front faces +z.
+- Origin at the footprint centre, on the ground. Nothing below -0.06 units. **[checked]**
+- Reach from the centre (finished + construction site): small 1.5, medium 2.1, large 2.9 units. **[checked]**
+
+## Triangle budgets [checked]
+
+Whole mesh including construction-site parts: small 8,000, medium 12,000, large 18,000, settler 1,600, good 400, nature 1,500, prop 1,200, terrain 3,000. The finished woodcutter's hut is about 4,400.
+
+## Construction stages (buildings) [checked]
+
+Set `a.p.stage` before drawing each part. The part appears when progress reaches it:
+
+| stage | what appears |
+| --- | --- |
+| 0 | stakes and string, first material piles (from `construction_site`) |
+| 1 | foundation / plinth, doorstep |
+| 2 | frame: posts, beams, braces; scaffolding goes up |
+| 3 | walls, infill, gables, door, windows |
+| 4 to 4.9 | roof, from the eaves up (`gable_roof` does the courses); chimney about 4.5 |
+| 5 | finishing: lean-tos, props, banner. Scaffolding, stakes and piles are gone |
+
+`a.p.until` makes a part disappear (construction site only). Call `kit.construction_site(p, w, d, z0, hgt)` (or your own site parts with `p.stage`/`p.until` set). The check wants stages spanning 0/1 to 5 with at least 4 whole stages, some `_UNTIL` parts, and no part that is never visible.
+
+## Variants [checked: no two identical]
+
+- 4 to 8 per building (6 is the default), picked in game by a deterministic hash of the tile.
+- Cycle the **discrete** looks over the variant index so any set shows the spread (walls: timber/plank/stone; roof: thatch/tile; chimney; lean-to). Take **continuous** sizes from `a.rng`. Odd variants may set `a.mirror = True`.
+- Each variant also gets its own weathering noise automatically.
+- The silhouette and the job prop stay the same across variants: a player must recognise a sawmill in every variant.
+
+## Sockets [checked for buildings and settlers]
+
+Call `a.socket(name, (x, y, z), yaw)` in kit metres. Exported as empty nodes and listed in `assets.json`.
+
+| socket | where |
+| --- | --- |
+| `door` | the doorstep, where settlers go in and out **[required]** |
+| `entry` | where the worn path meets the building, about 1 m in front of the door **[required]** |
+| `in_<n>`, `out_<n>` | input and output goods piles **[at least one, unless `no_stock`]** |
+| `work_<n>` | where a worker stands to work outside (chopping block, saw horse) |
+| `carry`, `hat`, `tool` | settler: the carried good, the hat, the tool in hand (`carry` required) |
+
+## Custom vertex attributes (written by the kit, used by the game's shader)
+
+| attribute | meaning |
+| --- | --- |
+| `_STAGE` | construction progress at which the vertex appears |
+| `_UNTIL` | progress at which it disappears (99 = never) |
+| `_PLAYER` | 1 = tint with the player colour |
+| `_EMIT` | 1 = glows at night (window glass; draw it through `a.wnd`) |
+| `_WEAR` | 0..1 exposure to age weathering (ground grime, roof moss) |
+
+## Review sheet
+
+`--sheet DIR` renders one image per asset: the finished variants in the back row, and for buildings variant 0 at stages 0, 1, 2, 3, 4.45 and 5 in the front row. Vegetation adds its seasons. The art director reviews this sheet against this spec before anything is shown to Emuel.
+
+## Known gaps
+
+- Files are big (about 750 KB per building variant, uncompressed floats). Compression (meshopt/quantisation) comes later.
+- Settler animation format (skinned glTF vs vertex animation textures) is decided with the renderer.
+- LODs: none yet; at map zoom buildings become icons.

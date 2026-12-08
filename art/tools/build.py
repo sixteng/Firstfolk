@@ -1,0 +1,356 @@
+"""Build game assets: seeded variants -> glTF + assets.json, with checks and review sheets.
+
+usage:
+  python art/tools/build.py [ASSET_ID ...] [--out DIR] [--sheet DIR] [--no-export]
+
+  ASSET_ID   ids to build (default: all assets under art/assets/)
+  --out      where models and assets.json go (default: mods/base/art)
+  --sheet    also render a review sheet per asset into DIR (variants row + construction stages row)
+  --no-export  only run the checks (and the sheet)
+
+Exit code 1 if any asset fails a check. The rules are in art/ASSET_SPEC.md.
+"""
+import sys, os, glob, json, math, random, hashlib, importlib.util, re
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import bpy, bmesh
+from mathutils import Vector, Matrix
+import kit
+from kit import C, Piece
+
+ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
+ASSETS = os.path.join(ROOT, "art", "assets")
+SCALE = 0.5            # kit metres -> world units (1 unit = hex outer radius = 2 m)
+STAGES_SHOWN = [0, 1, 2, 3, 4.45, 5]
+
+# Budgets in triangles, and how far a building may reach from its centre (world units).
+TRI_BUDGET = {"small": 8000, "medium": 12000, "large": 18000, "settler": 1600, "good": 400,
+              "nature": 1500, "terrain": 3000, "prop": 1200}
+REACH = {"small": 1.5, "medium": 2.1, "large": 2.9}
+BUILDING_SOCKETS = ("socket_door", "socket_entry")
+
+
+# ---------------------------------------------------------------- asset context
+class Emit:
+    """Stand-in for the old separate window piece: whatever is drawn through it glows at night."""
+    def __init__(self, p):
+        object.__setattr__(self, "p", p)
+
+    def __getattr__(self, k):
+        a = getattr(self.p, k)
+        if not callable(a):
+            return a
+
+        def f(*args, **kw):
+            old, self.p.emit = self.p.emit, True
+            try:
+                return a(*args, **kw)
+            finally:
+                self.p.emit = old
+        return f
+
+    def __setattr__(self, k, v):
+        if k not in ("stage", "max_stage"):   # shares the main piece's stage
+            setattr(self.p, k, v)
+
+
+class Ctx:
+    def __init__(self, meta, variant, season):
+        self.meta, self.variant, self.season = meta, variant, season
+        self.seed = int(hashlib.sha1(f"{meta['id']}:{variant}".encode()).hexdigest()[:8], 16)
+        self.rng = random.Random(self.seed)
+        self.p = Piece(f"{meta['id']}_v{variant}")
+        self.p.site = True
+        self.wnd = Emit(self.p)
+        self.sockets = {}
+        self.mirror = False
+
+    def socket(self, name, loc, yaw=0.0):
+        """loc in kit metres (Blender: x right, y back, z up); yaw around z, 0 = facing the front (-y)."""
+        if not name.startswith("socket_"):
+            name = "socket_" + name
+        self.sockets[name] = (Vector(loc), yaw)
+
+
+def load_assets():
+    out = {}
+    for f in sorted(glob.glob(os.path.join(ASSETS, "**", "*.py"), recursive=True)):
+        if os.path.basename(f).startswith("_"):
+            continue
+        spec = importlib.util.spec_from_file_location("asset_" + os.path.basename(f)[:-3], f)
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        meta = dict(m.META)
+        meta["_src"] = os.path.relpath(f, ROOT)
+        meta["_mod"] = m
+        out[meta["id"]] = meta
+    return out
+
+
+# ---------------------------------------------------------------- build one variant
+def build_variant(meta, v, season):
+    ctx = Ctx(meta, v, season)
+    r = random.Random(ctx.seed ^ 0x5eed)
+    kit.NOISE_OFS = Vector((r.uniform(-50, 50), r.uniform(-50, 50), r.uniform(-50, 50)))
+    meta["_mod"].build(ctx)
+    kit.NOISE_OFS = Vector((0, 0, 0))
+    bm = ctx.p.finish()
+    M = Matrix.Diagonal((SCALE * (-1 if ctx.mirror else 1), SCALE, SCALE, 1))
+    bmesh.ops.transform(bm, matrix=M, verts=bm.verts[:])
+    if ctx.mirror:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+    socks = {}
+    for k, (loc, yaw) in ctx.sockets.items():
+        loc = Vector((loc.x * (-1 if ctx.mirror else 1), loc.y, loc.z)) * SCALE
+        socks[k] = (loc, -yaw if ctx.mirror else yaw)
+    return bm, socks
+
+
+def stats(bm):
+    L = {k: bm.verts.layers.float.get(k) for k in kit.ATTRS}
+    xs = [v.co for v in bm.verts]
+    lo = Vector((min(c.x for c in xs), min(c.y for c in xs), min(c.z for c in xs)))
+    hi = Vector((max(c.x for c in xs), max(c.y for c in xs), max(c.z for c in xs)))
+    stages = sorted({round(v[L["_STAGE"]], 2) for v in bm.verts})
+    untils = sorted({round(v[L["_UNTIL"]], 2) for v in bm.verts})
+    return {
+        "tris": sum(len(f.verts) - 2 for f in bm.faces),
+        "verts": len(bm.verts),
+        "lo": lo, "hi": hi,
+        "reach": max(math.hypot(c.x, c.y) for c in xs),
+        "stages": stages, "untils": untils,
+        "player": sum(1 for v in bm.verts if v[L["_PLAYER"]] > .5),
+        "emit": sum(1 for v in bm.verts if v[L["_EMIT"]] > .5),
+        "never": sum(1 for v in bm.verts if v[L["_UNTIL"]] <= v[L["_STAGE"]]),
+        "geo_hash": hashlib.sha1(b"".join(f"{c.x:.3f},{c.y:.3f},{c.z:.3f};".encode() for c in xs[:4000])).hexdigest(),
+    }
+
+
+# ---------------------------------------------------------------- checks
+def check(meta, results):
+    """results: list of (variant, season, bm, sockets, stats). Returns (errors, warnings)."""
+    E, W = [], []
+    kind, size = meta["kind"], meta.get("size")
+    budget = TRI_BUDGET.get(size or kind, TRI_BUDGET.get(kind))
+    src = open(os.path.join(ROOT, meta["_src"])).read()
+    if re.search(r"#[0-9a-fA-F]{6}", src) or re.search(r"\blin\(", src):
+        E.append("colours must come from the palette (kit.C / palette.json): no hex literals or lin() in asset code")
+    n_var = meta.get("variants", 1)
+    need = {"building": 4, "nature": 4, "settler": 1, "good": 1, "terrain": 1, "prop": 2}.get(kind, 1)
+    if n_var < need:
+        E.append(f"{kind} needs at least {need} variants, has {n_var}")
+    hashes = {}
+    for v, season, bm, socks, s in results:
+        tag = f"v{v}" + (f"/{season}" if season else "")
+        if budget and s["tris"] > budget:
+            E.append(f"{tag}: {s['tris']} tris over the {size or kind} budget of {budget}")
+        if s["lo"].z < -0.06:
+            E.append(f"{tag}: geometry {s['lo'].z:.2f} below the ground (origin must sit on the ground)")
+        if s["never"]:
+            E.append(f"{tag}: {s['never']} verts are never visible (_UNTIL <= _STAGE)")
+        hashes.setdefault(season, {}).setdefault(s["geo_hash"], []).append(v)
+        if kind == "building":
+            if size in REACH and s["reach"] > REACH[size]:
+                E.append(f"{tag}: reaches {s['reach']:.2f} units from the centre, {size} allows {REACH[size]}")
+            st = [x for x in s["stages"] if x <= 5]
+            if len({int(x) for x in st}) < 4 or max(st) < 5 or min(st) > 1:
+                E.append(f"{tag}: construction stages {st} must span 0/1 to 5 with at least 4 whole stages")
+            if not any(u < 99 for u in s["untils"]):
+                E.append(f"{tag}: no construction-site parts (_UNTIL < 99): stakes, scaffolding, material piles")
+            if s["player"] == 0:
+                E.append(f"{tag}: no player-colour parts (banner, sign or trim)")
+            if s["emit"] == 0 and not meta.get("no_windows"):
+                W.append(f"{tag}: no glowing windows (set no_windows in META if intended)")
+            for k in BUILDING_SOCKETS:
+                if k not in socks:
+                    E.append(f"{tag}: missing {k}")
+            if not any(k.startswith(("socket_in_", "socket_out_")) for k in socks) and not meta.get("no_stock"):
+                E.append(f"{tag}: needs at least one socket_in_<n> or socket_out_<n> for goods piles")
+        if kind == "settler" and "socket_carry" not in socks:
+            E.append(f"{tag}: settler needs socket_carry")
+    for season, hs in hashes.items():
+        for h, vs in hs.items():
+            if len(vs) > 1:
+                E.append(f"variants {vs} are identical" + (f" ({season})" if season else ""))
+    return E, W
+
+
+# ---------------------------------------------------------------- export
+def to_object(bm, name, col=None):
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    ob = bpy.data.objects.new(name, me)
+    (col or bpy.context.scene.collection).objects.link(ob)
+    return ob
+
+
+def export_glb(path, bm, socks, name):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    ob = to_object(bm.copy(), name)
+    for k, (loc, yaw) in sorted(socks.items()):
+        e = bpy.data.objects.new(k, None)
+        e.location, e.rotation_euler = loc, (0, 0, yaw)
+        bpy.context.scene.collection.objects.link(e)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_attributes=True,
+                              export_yup=True, export_apply=True)
+
+
+def gl(v):  # Blender (z up) -> glTF (y up)
+    return [round(v.x, 4), round(v.z, 4), round(-v.y, 4)]
+
+
+# ---------------------------------------------------------------- review sheet
+def filtered(bm, progress):
+    b = bm.copy()
+    S, U = b.verts.layers.float.get("_STAGE"), b.verts.layers.float.get("_UNTIL")
+    gone = [v for v in b.verts if not (v[S] <= progress < v[U])]
+    bmesh.ops.delete(b, geom=gone, context='VERTS')
+    return b
+
+
+def sheet_material():
+    m = bpy.data.materials.new("Palette")
+    m.use_nodes = True
+    nt = m.node_tree
+    bsdf = nt.nodes.get("Principled BSDF")
+    ca = nt.nodes.new("ShaderNodeVertexColor"); ca.layer_name = "Col"
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    nz = nt.nodes.new("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = 36.0; nz.inputs["Detail"].default_value = 4.0
+    nt.links.new(geo.outputs["Position"], nz.inputs["Vector"])
+    mr = nt.nodes.new("ShaderNodeMapRange"); mr.inputs["To Min"].default_value = .84; mr.inputs["To Max"].default_value = 1.06
+    nt.links.new(nz.outputs["Fac"], mr.inputs["Value"])
+    mx = nt.nodes.new("ShaderNodeMix"); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; mx.inputs["Factor"].default_value = 1
+    nt.links.new(ca.outputs["Color"], mx.inputs[6]); nt.links.new(mr.outputs["Result"], mx.inputs[7])
+    nt.links.new(mx.outputs[2], bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = .85
+    return m
+
+
+def render_sheet(meta, results, out_dir, samples=48):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    mat = sheet_material()
+    kind = meta["kind"]
+    summer = [r for r in results if r[1] in (None, "summer")]
+    rows = [[(f"v{v}", filtered(bm, 5) if kind == "building" else bm.copy()) for v, _, bm, _, _ in summer]]
+    if kind == "building":
+        bm0 = summer[0][2]
+        rows.append([(f"stage {s}", filtered(bm0, s)) for s in STAGES_SHOWN])
+    seasons = [r for r in results if r[1] not in (None, "summer")]
+    if seasons:
+        rows.append([(f"v{v} {s}", bm.copy()) for v, s, bm, _, _ in seasons])
+    span = max(max(r[4]["hi"].x - r[4]["lo"].x, r[4]["hi"].y - r[4]["lo"].y) for r in results)
+    tall = max(r[4]["hi"].z for r in results)
+    gap, rgap = max(span * 1.12, .5), max(span * 1.25, .5)
+    ncol = max(len(r) for r in rows)
+    # first row (finished variants) at the back, construction stages in front
+    for ri, row in enumerate(rows):
+        for ci, (label, b) in enumerate(row):
+            ob = to_object(b, f"{label}")
+            ob.data.materials.append(mat)
+            ob.location = ((ci - (ncol - 1) / 2) * gap, (len(rows) - 1 - ri) * rgap, 0)
+    depth = (len(rows) - 1) * rgap
+    g = Piece("ground")
+    bmesh.ops.create_grid(g.bm, x_segments=2, y_segments=2, size=1,
+                          matrix=Matrix.Diagonal((ncol * gap, depth + 4 * span, 1, 1)))
+    for f in g.bm.faces:
+        for l in f.loops:
+            l[g.col] = (*C["grass"], 1)
+    gob = to_object(g.bm, "ground"); gob.data.materials.append(mat)
+    gob.location = (0, depth / 2, -0.002)
+    world = bpy.data.worlds.new("W"); scene.world = world; world.use_nodes = True
+    bg = world.node_tree.nodes["Background"]; bg.inputs[0].default_value = (*kit.lin("#bcd6ee"), 1); bg.inputs[1].default_value = .85
+    sd = bpy.data.lights.new("Sun", "SUN"); sd.energy = 4.2; sd.angle = math.radians(4); sd.color = kit.lin("#fff0d6")
+    sun = bpy.data.objects.new("Sun", sd); sun.rotation_euler = (math.radians(48), 0, math.radians(-35))
+    scene.collection.objects.link(sun)
+    cd = bpy.data.cameras.new("cam"); cd.type = 'ORTHO'
+    el = math.radians(38)
+    cam = bpy.data.objects.new("cam", cd); scene.collection.objects.link(cam); scene.camera = cam
+    # visible height on the image plane: ground depth foreshortened + building height
+    vis_h = (depth + span) * math.sin(el) + tall * math.cos(el) + span * .25
+    vis_w = ncol * gap
+    centre = Vector((0, depth / 2, tall * .45))
+    cam.location = centre + Vector((0, -math.cos(el) * 60, math.sin(el) * 60))
+    cam.rotation_euler = (math.pi / 2 - el, 0, 0)
+    rx = min(2400, 340 * ncol)
+    scene.render.resolution_x, scene.render.resolution_y = rx, int(rx * vis_h / vis_w)
+    cd.ortho_scale = max(vis_w, vis_h)
+    scene.render.engine = 'CYCLES'; scene.cycles.device = 'CPU'; scene.cycles.samples = samples
+    scene.cycles.use_denoising = True
+    scene.view_settings.view_transform = 'AgX'; scene.view_settings.look = 'AgX - Punchy'
+    scene.view_settings.exposure = .15
+    scene.render.image_settings.file_format = 'JPEG'; scene.render.image_settings.quality = 88
+    os.makedirs(out_dir, exist_ok=True)
+    scene.render.filepath = os.path.join(out_dir, f"{meta['id']}.jpg")
+    bpy.ops.render.render(write_still=True)
+    return scene.render.filepath
+
+
+# ---------------------------------------------------------------- main
+def main(argv):
+    args = [a for a in argv if not a.startswith("--")]
+    def opt(name, default=None):
+        return argv[argv.index(name) + 1] if name in argv else default
+    out = os.path.join(ROOT, opt("--out", os.path.join("mods", "base", "art")))
+    sheet = opt("--sheet")
+    ids = [a for a in args if a not in (opt("--out"), opt("--sheet"))]
+    export = "--no-export" not in argv
+    assets = load_assets()
+    todo = ids or sorted(assets)
+    man_path = os.path.join(out, "assets.json")
+    man = json.load(open(man_path)) if os.path.exists(man_path) else {"version": 1, "assets": {}}
+    man["units"] = {"worldPerMetre": SCALE, "up": "+y", "front": "+z"}
+    failed = False
+    for aid in todo:
+        if aid not in assets:
+            print(f"!! unknown asset {aid}"); failed = True; continue
+        meta = assets[aid]
+        seasons = meta.get("seasons") or [None]
+        results = []
+        for v in range(meta.get("variants", 1)):
+            for season in seasons:
+                bm, socks = build_variant(meta, v, season or "summer")
+                results.append((v, season, bm, socks, stats(bm)))
+        E, W = check(meta, results)
+        tris = [r[4]["tris"] for r in results]
+        print(f"== {aid}: {len(results)} meshes, tris {min(tris)}..{max(tris)}")
+        for w in W:
+            print(f"   warn: {w}")
+        for e in E:
+            print(f"   FAIL: {e}")
+        failed |= bool(E)
+        if export and not E:
+            entry = {k: v for k, v in meta.items() if not k.startswith("_") and k not in ("seasons",)}
+            entry["source"] = meta["_src"].replace(os.sep, "/")
+            entry["variants"] = []
+            for v, season, bm, socks, s in results:
+                rel = f"models/{aid}/v{v}" + (f"_{season}" if season else "") + ".glb"
+                export_glb(os.path.join(out, rel), bm, socks, f"{aid}_v{v}")
+                entry["variants"].append({
+                    "file": rel, **({"season": season} if season else {}),
+                    "tris": s["tris"],
+                    "bounds": {"min": gl(Vector((s["lo"].x, s["hi"].y, s["lo"].z))),
+                               "max": gl(Vector((s["hi"].x, s["lo"].y, s["hi"].z)))},
+                    "sockets": {k: {"pos": gl(loc), "yaw": round(yaw, 4)} for k, (loc, yaw) in sorted(socks.items())},
+                })
+            if meta["kind"] == "building":
+                entry["maxStage"] = 5
+            man["assets"][aid] = entry
+        if sheet:
+            print("   sheet:", render_sheet(meta, results, os.path.join(ROOT, sheet) if not os.path.isabs(sheet) else sheet))
+    if export:
+        os.makedirs(out, exist_ok=True)
+        man["assets"] = dict(sorted(man["assets"].items()))
+        txt = json.dumps(man, indent=1)
+        txt = re.sub(r"\[\s+([-0-9., \n]+?)\s+\]", lambda m: "[" + re.sub(r"\s+", " ", m.group(1)) + "]", txt)
+        with open(man_path, "w") as f:
+            f.write(txt + "\n")
+        kit.write_palette_json(os.path.join(out, "palette.json"))
+        kit.write_palette_json(os.path.join(ROOT, "art", "palette.json"))
+        print("wrote", man_path)
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

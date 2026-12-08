@@ -1,0 +1,176 @@
+{
+ "version": 1,
+ "assets": {
+  "woodcutter": {
+   "id": "woodcutter",
+   "kind": "building",
+   "size": "small",
+   "variants": [
+    {
+     "file": "models/woodcutter/v0.glb",
+     "tris": 6588,
+     "bounds": {
+      "min": [-1.1387, -0.0086, -0.7643],
+      "max": [1.1709, 1.4216, 1.1121]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.3225, 0.0, 0.6623],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.3225, 0.0, 1.1373],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [0.9237, 0.03, -0.0],
+       "yaw": 1.5708
+      },
+      "socket_work_0": {
+       "pos": [-0.6091, 0.0, 0.7365],
+       "yaw": -1.5708
+      }
+     }
+    },
+    {
+     "file": "models/woodcutter/v1.glb",
+     "tris": 7492,
+     "bounds": {
+      "min": [-1.0295, -0.0095, -0.7197],
+      "max": [1.0587, 1.4334, 1.0593]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.3091, 0.0, 0.6139],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.3091, 0.0, 1.0889],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.8118, 0.03, -0.0],
+       "yaw": -1.5708
+      },
+      "socket_work_0": {
+       "pos": [0.6036, 0.0, 0.8189],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/woodcutter/v2.glb",
+     "tris": 6652,
+     "bounds": {
+      "min": [-1.1074, -0.0097, -0.7713],
+      "max": [1.1699, 1.3856, 1.1155]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.3244, 0.0, 0.6686],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.3244, 0.0, 1.1436],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [0.9053, 0.03, -0.0],
+       "yaw": 1.5708
+      },
+      "socket_work_0": {
+       "pos": [-0.6397, 0.0, 0.8225],
+       "yaw": -1.5708
+      }
+     }
+    },
+    {
+     "file": "models/woodcutter/v3.glb",
+     "tris": 6880,
+     "bounds": {
+      "min": [-1.1161, -0.0082, -0.7798],
+      "max": [1.094, 1.3802, 1.1273]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.2283, 0.0, 0.6796],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.2283, 0.0, 1.1546],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.8715, 0.03, -0.0],
+       "yaw": -1.5708
+      },
+      "socket_work_0": {
+       "pos": [0.6903, 0.0, 0.6869],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/woodcutter/v4.glb",
+     "tris": 7540,
+     "bounds": {
+      "min": [-1.0641, -0.0104, -0.7599],
+      "max": [1.1354, 1.3235, 1.1046]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.3026, 0.0, 0.6543],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.3026, 0.0, 1.1293],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [0.8682, 0.03, -0.0],
+       "yaw": 1.5708
+      },
+      "socket_work_0": {
+       "pos": [-0.65, 0.0, 0.755],
+       "yaw": -1.5708
+      }
+     }
+    },
+    {
+     "file": "models/woodcutter/v5.glb",
+     "tris": 6672,
+     "bounds": {
+      "min": [-1.0524, -0.0097, -0.7172],
+      "max": [1.053, 1.4332, 1.0598]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.2731, 0.0, 0.6171],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.2731, 0.0, 1.0921],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.8201, 0.03, -0.0],
+       "yaw": -1.5708
+      },
+      "socket_work_0": {
+       "pos": [0.6224, 0.0, 0.6807],
+       "yaw": 1.5708
+      }
+     }
+    }
+   ],
+   "name": "Woodcutter's hut",
+   "source": "art/assets/buildings/woodcutter.py",
+   "maxStage": 5
+  }
+ },
+ "units": {
+  "worldPerMetre": 0.5,
+  "up": "+y",
+  "front": "+z"
+ }
+}
