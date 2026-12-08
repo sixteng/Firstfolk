@@ -7,7 +7,8 @@ import {
   type WorldOverview,
 } from '@game/world';
 import * as THREE from 'three/webgpu';
-import type { FrameSnapshot, Renderer, RendererOptions } from '../renderer';
+import type { FrameSnapshot, Highlight, Renderer, RendererOptions } from '../renderer';
+import { createHighlights, pickTile } from './highlights';
 
 /** Placeholder colours by terrain name until terrain art comes from the base mod. */
 const TERRAIN_COLORS: Record<string, number> = {
@@ -104,6 +105,8 @@ export async function createThreeRenderer(
   const depositMaterial = new THREE.MeshStandardNodeMaterial({ roughness: 0.5 });
 
   const chunks = new Map<number, ChunkView>();
+  /** Height layer per loaded chunk, for picking and highlights. */
+  const heights = new Map<number, ArrayLike<number> | null>();
   const overlays: Record<string, boolean> = { deposits: options.showDeposits ?? false };
   const matrix = new THREE.Matrix4();
   const color = new THREE.Color();
@@ -133,6 +136,7 @@ export async function createThreeRenderer(
       mesh.dispose();
     }
     chunks.delete(index);
+    heights.delete(index);
   };
 
   const applyChunk = (chunk: WorldChunkData) => {
@@ -204,6 +208,7 @@ export async function createThreeRenderer(
       scene.add(deposits);
     }
     chunks.set(chunk.index, { tiles, trees, deposits });
+    heights.set(chunk.index, chunk.height);
   };
 
   /** The whole map as one textured plane, one texel per plan cell, under the chunk tiles. */
@@ -260,6 +265,20 @@ export async function createThreeRenderer(
       cz: target.z / chunkD - 0.5,
     };
   };
+
+  /** Top of a tile in world units: 0 where its chunk isn't loaded, null off the map. */
+  const tileTop = (col: number, row: number): number | null => {
+    if (col < 0 || row < 0 || col >= widthChunks * CHUNK_SIZE || row >= heightChunks * CHUNK_SIZE)
+      return null;
+    const index = (row >> CHUNK_SHIFT) * widthChunks + (col >> CHUNK_SHIFT);
+    const layer = heights.get(index);
+    if (!layer) return 0;
+    return (layer[((row & (CHUNK_SIZE - 1)) << CHUNK_SHIFT) | (col & (CHUNK_SIZE - 1))] ?? 0) * HEIGHT_STEP;
+  };
+  const highlights = createHighlights(scene, HEX_RADIUS, (col, row) => {
+    const p = offsetToWorld(col, row, HEX_RADIUS);
+    return { x: p.x, y: tileTop(col, row) ?? 0, z: p.y };
+  });
 
   const backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL2';
 
@@ -373,6 +392,21 @@ export async function createThreeRenderer(
       overlays[name] = on;
     },
 
+    pickTile(x: number, y: number) {
+      return pickTile(x, y, {
+        camera,
+        canvas,
+        radius: HEX_RADIUS,
+        tileTop,
+        maxTop: 256 * HEIGHT_STEP,
+        minTop: COLUMN_BOTTOM,
+      });
+    },
+
+    setHighlights(list: readonly Highlight[]) {
+      highlights.set(list);
+    },
+
     capture() {
       api.render(1);
       return canvas.toDataURL('image/png');
@@ -384,6 +418,7 @@ export async function createThreeRenderer(
         overview.geometry.dispose();
         (overview.material as THREE.Material).dispose();
       }
+      highlights.dispose();
       tileGeometry.dispose();
       tileMaterial.dispose();
       treeGeometry.dispose();

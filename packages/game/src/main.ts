@@ -5,11 +5,14 @@ import type { WorldSnapshot } from '@game/world';
 import { createDevConsole, type GameConsoleApi } from './console/devConsole';
 import type { ConsoleResult } from './console/format';
 import type { FromWorker, ToWorker } from './sim/protocol';
+import { createPlayerUi, type PlayerUi } from './ui/playerUi';
 
 declare global {
   interface Window {
     /** The dev console, for agents and devtools: `await gameConsole.exec('help')`. */
     gameConsole?: GameConsoleApi;
+    /** The player UI, for agents: what is selected, hovered or being placed. */
+    playerUi?: PlayerUi;
   }
 }
 
@@ -83,6 +86,13 @@ async function main(): Promise<void> {
   // Console requests waiting for the worker's answer, by id.
   const pending = new Map<number, (result: ConsoleResult) => void>();
   let nextConsoleId = 1;
+  const simExec = (input: string) =>
+    new Promise<ConsoleResult>((resolve) => {
+      const id = nextConsoleId++;
+      pending.set(id, resolve);
+      worker.postMessage({ type: 'console', id, input } satisfies ToWorker);
+    });
+  let ui: PlayerUi | null = null;
 
   const worker = new Worker(new URL('./sim/worker.ts', import.meta.url), { type: 'module' });
   worker.onmessage = (event: MessageEvent<FromWorker>) => {
@@ -106,6 +116,7 @@ async function main(): Promise<void> {
     const world = snapshot.modules['world'] as WorldSnapshot | undefined;
     if (world?.starts) start = world.starts[0] ?? null;
     renderer.update({ tick, world });
+    ui?.update(snapshot);
     clock = message.clock.paused
       ? '   paused'
       : message.clock.speed === 1
@@ -128,12 +139,7 @@ async function main(): Promise<void> {
   window.gameConsole = createDevConsole(
     {
       renderer,
-      sim: (input) =>
-        new Promise((resolve) => {
-          const id = nextConsoleId++;
-          pending.set(id, resolve);
-          worker.postMessage({ type: 'console', id, input } satisfies ToWorker);
-        }),
+      sim: simExec,
       loading: () => viewRequestPending || renderer.wantedChunks(1).length > 0,
       setHud: (visible) => {
         hud.hidden = !visible;
@@ -143,6 +149,8 @@ async function main(): Promise<void> {
     document.body,
   );
   if (params.get('console') === '1') window.gameConsole.open();
+  ui = createPlayerUi({ renderer, canvas, root: document.body, sim: simExec });
+  window.playerUi = ui;
 
   // Ask the worker for map chunks the camera needs, one batch at a time.
 
