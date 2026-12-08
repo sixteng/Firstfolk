@@ -1288,6 +1288,131 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
         return out.sort((a, b) => (a.good < b.good ? -1 : a.good > b.good ? 1 : 0));
       },
     },
+    networks: {
+      help: 'List networks: depots, stock with goods on the way in, Keep lines, open requests',
+      run(s, args, ctx) {
+        maxArgs(args, 0);
+        return [...s.netDepots]
+          .sort((a, b) => a[0] - b[0])
+          .map(([network, depots]) => {
+            const stock: Record<string, number> = {};
+            const open: Record<string, number> = {};
+            for (let g = 0; g < s.goods.length; g++) {
+              let n = 0;
+              for (const d of depots) n += val(s.dStock, d, g) + val(s.dIncoming, d, g);
+              if (n > 0) stock[s.goods[g]!] = n;
+              const o = s.openByNet.get(network * 4096 + g) ?? 0;
+              if (o > 0) open[s.goods[g]!] = o;
+            }
+            const keep: Record<string, number> = {};
+            const lines = s.keep.get(network);
+            for (const g of [...(lines?.keys() ?? [])].sort((a, b) => a - b))
+              keep[s.goods[g]!] = lines!.get(g)!;
+            return { network, depots, stock, keep, defaultKeep: ctx.config.defaultKeep, openRequests: open };
+          });
+      },
+    },
+    piles: {
+      help: 'Doorstep piles waiting for porters: site, place, depot, good, units, units a porter is coming for',
+      run(s, args) {
+        maxArgs(args, 0);
+        const out: {
+          site: number;
+          col: number;
+          row: number;
+          depot: number;
+          good: string;
+          units: number;
+          taken: number;
+        }[] = [];
+        for (let site = 0; site < s.sCol.length; site++) {
+          s.sPile[site]!.forEach((n, g) => {
+            if (n > 0) {
+              out.push({
+                site,
+                col: s.sCol[site]!,
+                row: s.sRow[site]!,
+                depot: s.sDepot[site]!,
+                good: s.goods[g]!,
+                units: n,
+                taken: val(s.sTaken, site, g),
+              });
+            }
+          });
+        }
+        return out;
+      },
+    },
+    requests: {
+      help: 'Open requests nobody is bringing yet, oldest first: site, place, depot, good, units',
+      run(s, args) {
+        maxArgs(args, 0);
+        return s.rSite
+          .map((site, i) => ({
+            site,
+            col: s.sCol[site]!,
+            row: s.sRow[site]!,
+            depot: s.sDepot[site]!,
+            good: s.goods[s.rGood[i]!]!,
+            units: s.rOpen[i]!,
+          }))
+          .filter((r) => r.units > 0);
+      },
+    },
+    jobs: {
+      help: 'Porters at work: depot, place, state, good, where to, steps left',
+      usage: '[depot]',
+      run(s, args) {
+        maxArgs(args, 1);
+        const only = args.length > 0 ? intArg(args, 0, 'depot') : -1;
+        const names = ['idle', 'fetch', 'carry', 'home'];
+        const out = [];
+        for (let p = 0; p < s.pState.length; p++) {
+          const st = s.pState[p]!;
+          if (st <= Porter.Idle || (only >= 0 && s.pDepot[p] !== only)) continue;
+          out.push({
+            porter: p,
+            depot: s.pDepot[p]!,
+            col: tileCol(s, s.pTile[p]!),
+            row: tileRow(s, s.pTile[p]!),
+            state: names[st]!,
+            good: s.pGood[p]! >= 0 ? s.goods[s.pGood[p]!]! : null,
+            to:
+              s.pDestKind[p] === DEST_SITE
+                ? `site ${s.pDest[p]}`
+                : s.pDestKind[p] === DEST_DEPOT
+                  ? `depot ${s.pDest[p]}`
+                  : `depot ${s.pDepot[p]}`,
+            from: st === Porter.Fetch ? s.pSource[p]! : null,
+            relayFor: s.pFinal[p]! >= 0 ? s.pFinal[p]! : null,
+            stepsLeft: s.pPath[p]!.length - s.pStep[p]!,
+          });
+        }
+        return out;
+      },
+    },
+    wear: {
+      help: 'Path wear around a tile: raw wear and band per tile (band +4 = muddy)',
+      usage: '<col> <row> [radius=0]',
+      run(s, args, ctx) {
+        maxArgs(args, 3);
+        const col = intArg(args, 0, 'col');
+        const row = intArg(args, 1, 'row');
+        const radius = intArg(args, 2, 'radius', 0);
+        if (radius < 0 || radius > 10) throw new Error('<radius> must be 0..10');
+        const layers = ctx.service('world').layers;
+        const out = [];
+        for (let r = row - radius; r <= row + radius; r++) {
+          for (let c = col - radius; c <= col + radius; c++) {
+            if (!layers.inBounds(c, r)) continue;
+            const wear = wearAt(s, ctx, c, r);
+            const band = s.band.get(c, r);
+            if (radius === 0 || wear > 0 || band > 0) out.push({ col: c, row: r, wear, band });
+          }
+        }
+        return out;
+      },
+    },
     'network-stats': {
       help: 'Depots, networks, porters at work, piles, open requests and worn tiles',
       stat: true,

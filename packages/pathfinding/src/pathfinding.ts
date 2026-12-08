@@ -1,4 +1,4 @@
-import { defineModule } from '@game/sim';
+import { defineModule, intArg, maxArgs, wordArg } from '@game/sim';
 import {
   CHUNK_SHIFT,
   CHUNK_SIZE,
@@ -141,6 +141,8 @@ interface Profile {
 export interface PathfindingState {
   /** Cost table per (profile, chunk): profile * chunkCount + chunk. */
   tables: Map<number, Uint16Array>;
+  /** The service, for console queries. Set in provide. */
+  service: PathfindingService | null;
 }
 
 function compileProfile(p: TravelProfileConfig, world: WorldService, terrainCount: number): Profile {
@@ -173,7 +175,7 @@ export const pathfindingModule = defineModule<PathfindingState, PathfindingConfi
   provides: ['pathfinding'],
   defaults: { profiles: [], maxSearchTiles: 20000 },
 
-  init: () => ({ tables: new Map() }),
+  init: () => ({ tables: new Map(), service: null }),
 
   provide(state, ctx) {
     const world = ctx.service('world');
@@ -237,112 +239,161 @@ export const pathfindingModule = defineModule<PathfindingState, PathfindingConfi
       if (!profiles[p]) throw new Error(`No travel profile ${p}`);
     }
 
-    return {
-      pathfinding: {
-        profile(name) {
-          const i = names.indexOf(name);
-          if (i < 0) throw new Error(`Unknown travel profile "${name}"`);
-          return i;
-        },
+    const service: PathfindingService = {
+      profile(name) {
+        const i = names.indexOf(name);
+        if (i < 0) throw new Error(`Unknown travel profile "${name}"`);
+        return i;
+      },
 
-        stepCost,
+      stepCost,
 
-        route(p, fromCol, fromRow, toCol, toRow) {
-          checkProfile(p);
-          if (!layers.inBounds(fromCol, fromRow) || !layers.inBounds(toCol, toRow)) return null;
-          const start = fromRow * width + fromCol;
-          const goal = toRow * width + toCol;
-          if (start === goal) return new Int32Array(0);
-          const minStep = profiles[p]!.minStep;
-          const goalAxial = offsetToAxial(toCol, toRow);
-          const heuristic = (col: number, row: number) =>
-            hexDistance(offsetToAxial(col, row), goalAxial) * minStep;
-          const g = new Map<number, number>([[start, 0]]);
-          const parent = new Map<number, number>();
-          const closed = new Set<number>();
-          heap.clear();
-          heap.push(heuristic(fromCol, fromRow), start);
-          while (heap.size > 0) {
-            const t = heap.pop();
-            if (closed.has(t)) continue;
-            if (t === goal) {
-              const tiles: number[] = [];
-              for (let at = goal; at !== start; at = parent.get(at)!) tiles.push(at);
-              tiles.reverse();
-              heap.clear();
-              return Int32Array.from(tiles);
-            }
-            closed.add(t);
-            if (closed.size > ctx.config.maxSearchTiles) break;
-            const col = t % width;
-            const row = (t - col) / width;
-            const base = g.get(t)!;
-            const steps = offsetSteps(row);
-            for (let d = 0; d < 6; d++) {
-              const nc = col + steps[d]![0];
-              const nr = row + steps[d]![1];
-              const c = stepCost(p, col, row, nc, nr);
-              if (c === 0) continue;
-              const n = nr * width + nc;
-              if (closed.has(n)) continue;
-              const ng = base + c;
-              const old = g.get(n);
-              if (old !== undefined && old <= ng) continue;
-              g.set(n, ng);
-              parent.set(n, t);
-              heap.push(ng + heuristic(nc, nr), n);
-            }
+      route(p, fromCol, fromRow, toCol, toRow) {
+        checkProfile(p);
+        if (!layers.inBounds(fromCol, fromRow) || !layers.inBounds(toCol, toRow)) return null;
+        const start = fromRow * width + fromCol;
+        const goal = toRow * width + toCol;
+        if (start === goal) return new Int32Array(0);
+        const minStep = profiles[p]!.minStep;
+        const goalAxial = offsetToAxial(toCol, toRow);
+        const heuristic = (col: number, row: number) =>
+          hexDistance(offsetToAxial(col, row), goalAxial) * minStep;
+        const g = new Map<number, number>([[start, 0]]);
+        const parent = new Map<number, number>();
+        const closed = new Set<number>();
+        heap.clear();
+        heap.push(heuristic(fromCol, fromRow), start);
+        while (heap.size > 0) {
+          const t = heap.pop();
+          if (closed.has(t)) continue;
+          if (t === goal) {
+            const tiles: number[] = [];
+            for (let at = goal; at !== start; at = parent.get(at)!) tiles.push(at);
+            tiles.reverse();
+            heap.clear();
+            return Int32Array.from(tiles);
           }
-          heap.clear();
-          return null;
-        },
-
-        field(p, col, row, radius) {
-          checkProfile(p);
-          const minCol = Math.max(0, col - radius);
-          const minRow = Math.max(0, row - radius);
-          const w = Math.min(layers.widthTiles - 1, col + radius) - minCol + 1;
-          const h = Math.min(layers.heightTiles - 1, row + radius) - minRow + 1;
-          const cost = new Int32Array(w * h).fill(-1);
-          const parent = new Int32Array(w * h).fill(-1);
-          const done = new Uint8Array(w * h);
-          const origin = (row - minRow) * w + (col - minCol);
-          cost[origin] = 0;
-          heap.clear();
-          heap.push(0, origin);
-          while (heap.size > 0) {
-            const key = heap.peekKey();
-            const i = heap.pop();
-            if (done[i] || key !== cost[i]) continue;
-            done[i] = 1;
-            const x = i % w;
-            const y = (i - x) / w;
-            const c0 = minCol + x;
-            const r0 = minRow + y;
-            const steps = offsetSteps(r0);
-            for (let d = 0; d < 6; d++) {
-              const nx = x + steps[d]![0];
-              const ny = y + steps[d]![1];
-              if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
-              const n = ny * w + nx;
-              if (done[n]) continue;
-              const c = stepCost(p, c0, r0, minCol + nx, minRow + ny);
-              if (c === 0) continue;
-              const nc = cost[i]! + c;
-              if (cost[n]! >= 0 && cost[n]! <= nc) continue;
-              cost[n] = nc;
-              parent[n] = i;
-              heap.push(nc, n);
-            }
+          closed.add(t);
+          if (closed.size > ctx.config.maxSearchTiles) break;
+          const col = t % width;
+          const row = (t - col) / width;
+          const base = g.get(t)!;
+          const steps = offsetSteps(row);
+          for (let d = 0; d < 6; d++) {
+            const nc = col + steps[d]![0];
+            const nr = row + steps[d]![1];
+            const c = stepCost(p, col, row, nc, nr);
+            if (c === 0) continue;
+            const n = nr * width + nc;
+            if (closed.has(n)) continue;
+            const ng = base + c;
+            const old = g.get(n);
+            if (old !== undefined && old <= ng) continue;
+            g.set(n, ng);
+            parent.set(n, t);
+            heap.push(ng + heuristic(nc, nr), n);
           }
-          return new CostField(p, col, row, minCol, minRow, w, h, width, cost, parent);
-        },
+        }
+        heap.clear();
+        return null;
+      },
 
-        invalidate(chunk) {
-          for (let p = 0; p < profiles.length; p++) state.tables.delete(p * chunkCount + chunk);
-        },
+      field(p, col, row, radius) {
+        checkProfile(p);
+        const minCol = Math.max(0, col - radius);
+        const minRow = Math.max(0, row - radius);
+        const w = Math.min(layers.widthTiles - 1, col + radius) - minCol + 1;
+        const h = Math.min(layers.heightTiles - 1, row + radius) - minRow + 1;
+        const cost = new Int32Array(w * h).fill(-1);
+        const parent = new Int32Array(w * h).fill(-1);
+        const done = new Uint8Array(w * h);
+        const origin = (row - minRow) * w + (col - minCol);
+        cost[origin] = 0;
+        heap.clear();
+        heap.push(0, origin);
+        while (heap.size > 0) {
+          const key = heap.peekKey();
+          const i = heap.pop();
+          if (done[i] || key !== cost[i]) continue;
+          done[i] = 1;
+          const x = i % w;
+          const y = (i - x) / w;
+          const c0 = minCol + x;
+          const r0 = minRow + y;
+          const steps = offsetSteps(r0);
+          for (let d = 0; d < 6; d++) {
+            const nx = x + steps[d]![0];
+            const ny = y + steps[d]![1];
+            if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+            const n = ny * w + nx;
+            if (done[n]) continue;
+            const c = stepCost(p, c0, r0, minCol + nx, minRow + ny);
+            if (c === 0) continue;
+            const nc = cost[i]! + c;
+            if (cost[n]! >= 0 && cost[n]! <= nc) continue;
+            cost[n] = nc;
+            parent[n] = i;
+            heap.push(nc, n);
+          }
+        }
+        return new CostField(p, col, row, minCol, minRow, w, h, width, cost, parent);
+      },
+
+      invalidate(chunk) {
+        for (let p = 0; p < profiles.length; p++) state.tables.delete(p * chunkCount + chunk);
       },
     };
+    state.service = service;
+    return { pathfinding: service };
+  },
+
+  // Queries only read the map; they may fill the cost-table cache, which is not game state.
+  queries: {
+    profiles: {
+      help: 'Travel profiles: terrain costs, slope costs and layer rules',
+      run: (_state, args, ctx) => (maxArgs(args, 0), ctx.config.profiles),
+    },
+    'move-cost': {
+      help: 'Cost to step onto a tile from each of its six neighbours, east first (0 = impassable)',
+      usage: '<col> <row> [profile=porter]',
+      run(state, args) {
+        maxArgs(args, 3);
+        const pf = state.service!;
+        const col = intArg(args, 0, 'col');
+        const row = intArg(args, 1, 'row');
+        const p = pf.profile(wordArg(args, 2, 'profile', 'porter'));
+        const steps = offsetSteps(row);
+        return steps.map(([dc, dr]) => pf.stepCost(p, col + dc, row + dr, col, row));
+      },
+    },
+    route: {
+      help: 'Cheapest route between two tiles: steps, cost and the tiles as [col, row]',
+      usage: '<fromCol> <fromRow> <toCol> <toRow> [profile=porter]',
+      run(state, args, ctx) {
+        maxArgs(args, 5);
+        const pf = state.service!;
+        const [fc, fr, tc, tr] = ['fromCol', 'fromRow', 'toCol', 'toRow'].map((n, i) =>
+          intArg(args, i, n),
+        ) as [number, number, number, number];
+        const p = pf.profile(wordArg(args, 4, 'profile', 'porter'));
+        const route = pf.route(p, fc, fr, tc, tr);
+        if (!route) return { found: false };
+        const width = ctx.service('world').layers.widthTiles;
+        let cost = 0;
+        let c = fc;
+        let r = fr;
+        const tiles: [number, number][] = [];
+        for (const t of route) {
+          const nc = t % width;
+          const nr = (t - nc) / width;
+          cost += pf.stepCost(p, c, r, nc, nr);
+          tiles.push([nc, nr]);
+          c = nc;
+          r = nr;
+        }
+        return { found: true, steps: route.length, cost, tiles };
+      },
+    },
   },
 
   // Nothing here is game state: the tables are rebuilt from the layers, which World hashes.

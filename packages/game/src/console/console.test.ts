@@ -75,3 +75,44 @@ describe('headless runner', () => {
     expect(report.stats['tick']).toBe(5);
   });
 });
+
+describe('logistics and pathfinding console', () => {
+  it('places depots and reports networks, piles, jobs, wear and routes', () => {
+    const sim = createGameSim(2, [
+      {
+        id: 'small-flat',
+        version: '0.0.0',
+        title: 'Small flat test map',
+        dependencies: ['base'],
+        config: { world: { widthChunks: 2, heightChunks: 2, generator: 'flat' } },
+      },
+    ]).sim;
+    const c = new SimConsole(sim, { seed: 2 });
+    expect(c.exec('depot 52 64; step').ok).toBe(true);
+    const depots = c.exec('depots').value as { id: number; network: number }[];
+    expect(depots.map((d) => d.network)).toEqual([0, 0]);
+    expect(c.exec('keep logs 5; porters 1 2; priority 1 3; upgrade-depot 1; step').ok).toBe(true);
+    const [net] = c.exec('networks').value as { depots: number[]; keep: Record<string, number> }[];
+    expect(net).toMatchObject({ depots: [0, 1], keep: { logs: 5 } });
+    for (const q of [
+      'piles',
+      'requests',
+      'jobs',
+      'jobs 0',
+      'wear 40 64 2',
+      'profiles',
+      'move-cost 40 64',
+      'network-stats',
+    ]) {
+      expect(c.exec(q).ok, q).toBe(true);
+    }
+    const route = c.exec('route 40 64 50 64').value as { found: boolean; steps: number; cost: number };
+    expect(route.found).toBe(true);
+    expect(route.steps).toBeGreaterThanOrEqual(10);
+    expect(route.cost).toBeGreaterThan(0);
+    expect(c.exec('move-cost 40 64').value).toHaveLength(6);
+    expect(c.exec('route 1 1 2 2 boat').ok).toBe(false);
+    expect(c.exec('remove-depot 1; step').ok).toBe(true);
+    expect(c.exec('depots').value).toHaveLength(1);
+  });
+});
