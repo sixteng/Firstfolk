@@ -10,7 +10,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@game/logistics": "*",
     "@game/mod-base": "*",
+    "@game/pathfinding": "*",
     "@game/population": "*",
     "@game/production": "*",
     "@game/renderer": "*",

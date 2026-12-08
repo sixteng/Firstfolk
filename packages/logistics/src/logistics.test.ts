@@ -144,7 +144,7 @@ describe('logistics', () => {
     expect(s.dInbound.flat().every((n) => n === 0)).toBe(true);
   });
 
-  it('merges Keep lists when networks join, keeping the lowest depot\'s lines', () => {
+  it("merges Keep lists when networks join, keeping the lowest depot's lines", () => {
     const sim = makeSim();
     command(sim, 'logistics/placeDepot', { col: 10, row: 10 });
     command(sim, 'logistics/placeDepot', { col: 36, row: 10 });
@@ -169,7 +169,7 @@ describe('logistics', () => {
   });
 
   it('wears paths where porters walk, and lets them grow back', () => {
-    const sim = makeSim({ logistics: { wear: { decayEvery: 50, decay: 3 } } });
+    const sim = makeSim({ logistics: { wear: { decayEvery: 50, decayPercent: 2 } } });
     command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
     run(sim, 1);
     const { net, world } = p(sim);
@@ -195,7 +195,7 @@ describe('logistics', () => {
   it('turns worn dirt to mud in mud seasons', () => {
     const sim = makeSim({
       time: { ticksPerDay: 400, seasons: ['spring', 'summer'] },
-      logistics: { mud: { seasons: ['summer'], fromBand: 2 }, wear: { decay: 0 } },
+      logistics: { mud: { seasons: ['summer'], fromBand: 2 }, wear: { decayPercent: 0 } },
     });
     command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
     run(sim, 1);

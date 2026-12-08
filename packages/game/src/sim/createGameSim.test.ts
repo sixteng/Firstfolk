@@ -144,3 +144,42 @@ describe('world', () => {
     expect(world.fishStock(body)).toBeLessThan(full);
   });
 });
+
+describe('logistics in the game', () => {
+  it('porters from the first settlers carry a woodcutter’s logs into the start depot', async () => {
+    const { logisticsModule } = await import('@game/logistics');
+    type L = import('@game/logistics').LogisticsState;
+    const small = {
+      id: 'small-flat',
+      version: '0.0.0',
+      title: 'Small flat test map',
+      dependencies: ['base'],
+      config: { world: { widthChunks: 2, heightChunks: 2, generator: 'flat' } },
+    };
+    const { sim } = createGameSim(5, [small]);
+    expect(logisticsModule.id).toBe('logistics');
+    const s = sim.stateOf<L>('logistics');
+    expect(s.dLevel).toEqual([0]);
+    const col = s.dCol[0]!;
+    const row = s.dRow[0]!;
+    sim.enqueue({ tick: 0, player: 0, type: 'population/found', data: { col: col + 2, row } });
+    sim.enqueue({
+      tick: 0,
+      player: 0,
+      type: 'production/place',
+      data: { building: 'woodcutter', col: col - 3, row: row + 2 },
+    });
+    sim.enqueue({
+      tick: 0,
+      player: 0,
+      type: 'network/addStock',
+      data: { network: 0, good: 'tools', amount: 5 },
+    });
+    for (let i = 0; i < 6000; i++) sim.step();
+    expect(s.dStaff[0]).toBe(4);
+    const logs = s.goods.indexOf('logs');
+    expect(logs).toBeGreaterThanOrEqual(0);
+    expect(s.dStock[0]![logs]).toBeGreaterThan(0);
+    expect(s.wear.size).toBeGreaterThan(0);
+  });
+});

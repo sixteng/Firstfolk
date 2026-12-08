@@ -813,13 +813,14 @@ function chunkTile(s: LogisticsState, ctx: Ctx, chunk: number, i: number): numbe
 
 /** Every worn tile loses some wear: unused paths grow back. */
 function decayWear(s: LogisticsState, ctx: Ctx): void {
-  const { decay } = ctx.config.wear;
+  const { decayPercent } = ctx.config.wear;
+  if (decayPercent === 0) return;
   for (const chunk of [...s.wear.keys()].sort((a, b) => a - b)) {
     const w = s.wear.get(chunk)!;
     let any = false;
     for (let i = 0; i < CHUNK_TILES; i++) {
       if (w[i] === 0) continue;
-      w[i] = Math.max(0, w[i]! - decay);
+      w[i] = Math.max(0, w[i]! - Math.max(1, Math.floor((w[i]! * decayPercent) / 100)));
       s.pending.add(chunkTile(s, ctx, chunk, i));
       if (w[i]! > 0) any = true;
     }

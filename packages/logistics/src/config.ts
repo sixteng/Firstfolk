@@ -12,9 +12,13 @@ export interface WearConfig {
   perStep: number;
   /** Wear never goes above this. */
   cap: number;
-  /** Every `decayEvery` ticks each worn tile loses `decay` wear: unused paths grow back. */
+  /**
+   * Every `decayEvery` ticks each worn tile loses `decayPercent` of its wear
+   * (at least 1): unused paths grow back, and steady traffic settles at a wear
+   * level that grows with it. 0 = no regrowth.
+   */
   decayEvery: number;
-  decay: number;
+  decayPercent: number;
   /** Wear at which a tile reaches band 1, 2, 3...: trodden, path, worn path. */
   bands: number[];
   /** A tile only drops a band once its wear is this far under the band's threshold. */
@@ -69,8 +73,8 @@ export const LOGISTICS_DEFAULTS: LogisticsConfig = {
   wear: {
     perStep: 4,
     cap: 1000,
-    decayEvery: 50,
-    decay: 2,
+    decayEvery: 100,
+    decayPercent: 1,
     bands: [30, 150, 500],
     hysteresis: 10,
     batchTicks: 20,
@@ -99,7 +103,7 @@ export function checkConfig(c: LogisticsConfig): void {
   }
   const w = c.wear;
   if (
-    ![w.perStep, w.decay, w.hysteresis].every(natural) ||
+    ![w.perStep, w.decayPercent, w.hysteresis].every(natural) ||
     ![w.cap, w.decayEvery, w.batchTicks].every(posInt)
   ) {
     throw new Error('logistics: bad wear config');

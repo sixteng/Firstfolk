@@ -159,6 +159,92 @@
         }
       ]
     },
+    "pathfinding": {
+      "maxSearchTiles": 20000,
+      "profiles": [
+        {
+          "name": "porter",
+          "terrain": [
+            {
+              "terrain": "grass",
+              "cost": 60
+            },
+            {
+              "terrain": "tundra",
+              "cost": 70
+            },
+            {
+              "terrain": "sand",
+              "cost": 75
+            },
+            {
+              "terrain": "forest",
+              "cost": 90
+            },
+            {
+              "terrain": "swamp",
+              "cost": 150
+            },
+            {
+              "terrain": "mountain",
+              "cost": 200
+            },
+            {
+              "terrain": "shallow-water",
+              "cost": 300
+            }
+          ],
+          "slopeUp": 3,
+          "slopeDown": 1,
+          "modifiers": [
+            {
+              "layer": "path-band",
+              "percent": [100, 85, 70, 55, 100, 115, 130, 150]
+            }
+          ]
+        }
+      ]
+    },
+    "logistics": {
+      "profile": "porter",
+      "depotLevels": [
+        {
+          "radius": 6,
+          "storage": 80,
+          "porterSlots": 4
+        },
+        {
+          "radius": 8,
+          "storage": 200,
+          "porterSlots": 8
+        },
+        {
+          "radius": 10,
+          "storage": 400,
+          "porterSlots": 14
+        }
+      ],
+      "startDepot": true,
+      "startStock": [],
+      "defaultKeep": 20,
+      "porterSpeed": 10,
+      "crowdPercent": 25,
+      "backhaulRadius": 4,
+      "fieldsPerTick": 1,
+      "wear": {
+        "perStep": 4,
+        "cap": 1000,
+        "decayEvery": 100,
+        "decayPercent": 1,
+        "bands": [30, 150, 500],
+        "hysteresis": 10,
+        "batchTicks": 20
+      },
+      "mud": {
+        "seasons": ["spring"],
+        "fromBand": 2
+      }
+    },
     "production": {
       "maxChainSteps": 4,
       "toolGood": "tools",
