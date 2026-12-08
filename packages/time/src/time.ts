@@ -136,5 +136,13 @@ export const timeModule = defineModule<TimeState, TimeConfig>({
     }
   },
 
+  queries: {
+    date: {
+      help: 'Current tick and game date',
+      stat: true,
+      run: (state, _args, ctx) => ({ tick: state.tick, ...dateAt(state.tick, ctx.config) }),
+    },
+  },
+
   snapshot: (state, ctx): TimeSnapshot => ({ tick: state.tick, date: dateAt(state.tick, ctx.config) }),
 });

@@ -25,6 +25,17 @@ export interface Snapshot {
   modules: Record<string, unknown>;
 }
 
+/** A dev-console command or query some module registered. */
+export interface ConsoleEntry {
+  name: string;
+  module: string;
+  kind: 'command' | 'query';
+  help: string;
+  usage: string;
+  /** For queries: include in the headless runner's stats. */
+  stat: boolean;
+}
+
 export interface SimulationOptions {
   seed: number;
   /** Modules in tick order. The order is part of the game's rules. */
@@ -48,6 +59,7 @@ export class Simulation {
   private readonly entries: Entry[] = [];
   private readonly services = new Map<string, unknown>();
   private readonly commandRoutes = new Map<string, Entry>();
+  private readonly consoleRoutes = new Map<string, { entry: Entry; info: ConsoleEntry }>();
   private pending: Command[] = [];
   private eventQueue: { type: EventType; payload: unknown }[] = [];
 
@@ -101,10 +113,59 @@ export class Simulation {
         if (this.commandRoutes.has(type)) throw new Error(`Command "${type}" is handled twice`);
         this.commandRoutes.set(type, entry);
       }
+      this.addConsoleEntries(entry);
       this.entries.push(entry);
+    }
+    for (const { entry, info } of this.consoleRoutes.values()) {
+      const command = info.kind === 'command' ? entry.module.console![info.name]!.command : null;
+      if (command !== null && !this.commandRoutes.has(command)) {
+        throw new Error(`Console command "${info.name}" sends "${command}", which no module handles`);
+      }
     }
     // Init may emit events; deliver them before the first tick.
     this.flushEvents();
+  }
+
+  private addConsoleEntries(entry: Entry): void {
+    const { module } = entry;
+    const add = (name: string, kind: ConsoleEntry['kind'], help: string, usage = '', stat = false) => {
+      if (!/^[a-z][a-z0-9-]*$/.test(name)) throw new Error(`Console name "${name}" must be lowercase words`);
+      const other = this.consoleRoutes.get(name);
+      if (other)
+        throw new Error(`Console name "${name}" is used by "${other.info.module}" and "${module.id}"`);
+      this.consoleRoutes.set(name, { entry, info: { name, module: module.id, kind, help, usage, stat } });
+    };
+    for (const [name, b] of Object.entries(module.console ?? {})) add(name, 'command', b.help, b.usage);
+    for (const [name, q] of Object.entries(module.queries ?? {})) add(name, 'query', q.help, q.usage, q.stat);
+  }
+
+  /** Console commands and queries the modules registered, sorted by name. */
+  consoleEntries(): ConsoleEntry[] {
+    return [...this.consoleRoutes.values()].map((r) => r.info).sort((a, b) => (a.name < b.name ? -1 : 1));
+  }
+
+  /**
+   * Turn a console command's words into the sim command it sends.
+   * Throws for unknown names and bad arguments.
+   */
+  consoleCommand(name: string, args: readonly string[]): { type: string; data: unknown } {
+    const route = this.consoleRoutes.get(name);
+    if (!route || route.info.kind !== 'command') throw new Error(`No console command "${name}"`);
+    const binding = route.entry.module.console![name]!;
+    return { type: binding.command, data: binding.parse(args) };
+  }
+
+  /** Run a read-only console query against current state. */
+  query(name: string, args: readonly string[]): unknown {
+    const route = this.consoleRoutes.get(name);
+    if (!route || route.info.kind !== 'query') throw new Error(`No console query "${name}"`);
+    const { entry } = route;
+    const rngBefore = entry.rng.state.slice();
+    const result = entry.module.queries![name]!.run(entry.state, args, entry.ctx);
+    if (!rngBefore.every((v, i) => v === entry.rng.state[i])) {
+      throw new Error(`Query "${name}" drew from ctx.rng: queries must not change state`);
+    }
+    return result;
   }
 
   get tick(): number {

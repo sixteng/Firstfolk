@@ -1,4 +1,4 @@
-import { defineModule, hashString } from '@game/sim';
+import { defineModule, hashString, intArg, maxArgs } from '@game/sim';
 import { generateChunk, type ChunkGenInput } from './gen/chunk';
 import { hash2 } from './gen/noise';
 import { buildPlan, CELL_LAKE, CELL_LAND, CELL_OCEAN, MOUNTAIN_LEVEL, type Plan } from './gen/plan';
@@ -438,6 +438,46 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
         const missing = state.fishCap[b]! - state.fish[b]!;
         if (missing > 0) state.fish[b] = state.fish[b]! + Math.max(1, Math.floor((missing * pct) / 100));
       }
+    },
+  },
+
+  queries: {
+    map: {
+      help: 'Map size in tiles and chunks, start positions, deposit kinds',
+      run: (state, _args, ctx) => ({
+        widthTiles: state.layers.widthTiles,
+        heightTiles: state.layers.heightTiles,
+        ...state.layers.size,
+        starts: state.starts.map((s) => ({ ...s })),
+        depositKinds: ctx.config.deposits.map((d) => d.name),
+      }),
+    },
+    tile: {
+      help: "One tile's terrain, height, tree, water body, fertility and hidden deposit",
+      usage: '<col> <row>',
+      run(state, args, ctx) {
+        maxArgs(args, 2);
+        const col = intArg(args, 0, 'col');
+        const row = intArg(args, 1, 'row');
+        if (!state.layers.inBounds(col, row)) throw new Error(`Tile ${col},${row} is off the map`);
+        const deposit = state.deposits.get(col, row);
+        return {
+          col,
+          row,
+          terrain: ctx.config.terrains[state.terrain.get(col, row)] ?? null,
+          height: state.height.get(col, row),
+          tree: state.trees.get(col, row),
+          waterBody: state.waterBody.get(col, row),
+          fertility: state.fertility.get(col, row),
+          deposit:
+            deposit === undefined
+              ? null
+              : {
+                  kind: ctx.config.deposits[deposit >>> 16]?.name ?? deposit >>> 16,
+                  amount: deposit & 0xffff,
+                },
+        };
+      },
     },
   },
 

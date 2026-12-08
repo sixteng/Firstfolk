@@ -29,6 +29,18 @@ export interface Renderer {
   resize(width: number, height: number): void;
   panBy(dxPixels: number, dyPixels: number): void;
   zoomBy(factor: number): void;
+  /** Centre the camera on a tile. */
+  lookAt(col: number, row: number): void;
+  /** Set the zoom, clamped to `zoomRange`. 1 shows about 60 world units top to bottom. */
+  setZoom(zoom: number): void;
+  readonly zoomRange: { min: number; max: number; detail: number };
+  /** The tile at the centre of the view, and the zoom. */
+  camera(): { col: number; row: number; zoom: number };
+  /** Debug overlays by name, and whether each is on. */
+  overlays(): Record<string, boolean>;
+  setOverlay(name: string, on: boolean): void;
+  /** Draw a frame now and return it as a PNG data URL. Only the 3D view, no HTML on top. */
+  capture(): string;
   dispose(): void;
 }
 

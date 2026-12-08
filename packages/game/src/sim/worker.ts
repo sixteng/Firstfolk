@@ -1,6 +1,7 @@
 /// Simulation worker: owns the Simulation and advances it on a fixed tick.
 import { TICKS_PER_SECOND, type Simulation } from '@game/sim';
 import { chunkData, type WorldState } from '@game/world';
+import { SimConsole } from '../console/simConsole';
 import { createGameSim } from './createGameSim';
 import type { FromWorker, ToWorker } from './protocol';
 
@@ -11,12 +12,16 @@ const MAX_VIEW_CHUNKS = 6;
 const COMMAND_DELAY_TICKS = 2;
 /** Send a state hash this often. */
 const HASH_EVERY_TICKS = 10;
-/** If the worker falls further behind than this, drop the backlog instead of fast-forwarding. */
+/** If the worker falls further behind than this many ticks per speed step, drop the backlog. */
 const MAX_CATCH_UP_TICKS = 5;
 const TICK_MS = 1000 / TICKS_PER_SECOND;
+const MIN_SPEED = 0.125;
+const MAX_SPEED = 32;
 
-const PLAYER = 0;
 let sim: Simulation | null = null;
+let simConsole: SimConsole | null = null;
+/** The real-time clock. Paused, the game only moves on the console's `step`. */
+const clock = { paused: false, speed: 1, nextTickAt: 0 };
 
 function post(message: FromWorker): void {
   self.postMessage(message, { transfer: collectTransferables(message) });
@@ -42,26 +47,74 @@ function collectTransferables(
   return out;
 }
 
-function sendSnapshot(current: Simulation): void {
-  const hash = current.tick % HASH_EVERY_TICKS === 0 ? current.hash() : undefined;
-  post({ type: 'snapshot', snapshot: current.snapshot(), hash });
+function sendSnapshot(current: Simulation, forceHash = false): void {
+  const hash = forceHash || current.tick % HASH_EVERY_TICKS === 0 ? current.hash() : undefined;
+  post({
+    type: 'snapshot',
+    snapshot: current.snapshot(),
+    hash,
+    clock: { paused: clock.paused, speed: clock.speed },
+  });
 }
 
-function start(seed: number): void {
+function addClockCommands(current: Simulation, c: SimConsole): void {
+  const setPaused = (paused: boolean) => {
+    clock.paused = paused;
+    clock.nextTickAt = performance.now() + TICK_MS / clock.speed;
+    sendSnapshot(current, true);
+  };
+  c.add({ name: 'pause', help: 'Stop the real-time clock', run: () => (setPaused(true), 'paused') });
+  c.add({
+    name: 'resume',
+    help: 'Start the real-time clock again',
+    run: () => (setPaused(false), 'running'),
+  });
+  c.add({
+    name: 'speed',
+    usage: `[factor ${MIN_SPEED}..${MAX_SPEED}]`,
+    help: 'Show or set game speed (1 = 10 ticks a second)',
+    run: ({ args }) => {
+      if (args[0] !== undefined) {
+        const factor = Number(args[0]);
+        if (!(factor >= MIN_SPEED && factor <= MAX_SPEED))
+          throw new Error(`factor must be ${MIN_SPEED}..${MAX_SPEED}`);
+        clock.speed = factor;
+        setPaused(clock.paused);
+      }
+      return `speed ${clock.speed}${clock.paused ? ' (paused)' : ''}`;
+    },
+  });
+}
+
+function start(seed: number, paused: boolean): void {
   const current = createGameSim(seed).sim;
   sim = current;
-  sendSnapshot(current);
+  clock.paused = paused;
+  simConsole = new SimConsole(current, {
+    seed,
+    clock: () => performance.now(),
+    // Stepping by hand leaves the clock paused, so what you see stays put.
+    afterStep: () => {
+      clock.paused = true;
+      sendSnapshot(current, true);
+    },
+  });
+  addClockCommands(current, simConsole);
+  sendSnapshot(current, true);
 
-  let nextTickAt = performance.now() + TICK_MS;
+  clock.nextTickAt = performance.now() + TICK_MS;
   setInterval(() => {
+    if (clock.paused) return;
     const now = performance.now();
+    const tickMs = TICK_MS / clock.speed;
+    const maxSteps = Math.ceil(MAX_CATCH_UP_TICKS * clock.speed);
     let steps = 0;
-    while (now >= nextTickAt && steps < MAX_CATCH_UP_TICKS) {
+    while (now >= clock.nextTickAt && steps < maxSteps) {
       current.step();
-      nextTickAt += TICK_MS;
+      clock.nextTickAt += tickMs;
       steps++;
     }
-    if (now >= nextTickAt) nextTickAt = now + TICK_MS;
+    if (now >= clock.nextTickAt) clock.nextTickAt = now + tickMs;
     if (steps > 0) sendSnapshot(current);
   }, TICK_MS / 4);
 }
@@ -72,7 +125,7 @@ self.onmessage = (event: MessageEvent<ToWorker>) => {
     switch (message.type) {
       case 'start':
         if (sim) throw new Error('Simulation already started');
-        start(message.seed);
+        start(message.seed, message.paused ?? false);
         break;
       case 'view': {
         if (!sim) throw new Error('Simulation not started');
@@ -87,9 +140,14 @@ self.onmessage = (event: MessageEvent<ToWorker>) => {
         break;
       }
       case 'command':
-        if (!sim) throw new Error('Simulation not started');
-        sim.enqueue({ ...message.command, tick: sim.tick + COMMAND_DELAY_TICKS, player: PLAYER });
+        if (!simConsole) throw new Error('Simulation not started');
+        simConsole.send(message.command.type, message.command.data, COMMAND_DELAY_TICKS);
         break;
+      case 'console': {
+        if (!simConsole) throw new Error('Simulation not started');
+        post({ type: 'console', id: message.id, result: simConsole.exec(message.input) });
+        break;
+      }
     }
   } catch (error) {
     post({ type: 'error', message: error instanceof Error ? error.message : String(error) });

@@ -1,4 +1,13 @@
-import { defineModule, hashString, type Hasher, type ModuleContext, type SimModule } from '@game/sim';
+import {
+  defineModule,
+  hashString,
+  intArg,
+  maxArgs,
+  wordArg,
+  type Hasher,
+  type ModuleContext,
+  type SimModule,
+} from '@game/sim';
 import type {} from '@game/time';
 import { compileProduction, type CompiledBuilding, type CompiledData, type LocalAmount } from './compile';
 import { serializeProduction, type ProductionData } from './data';
@@ -56,6 +65,12 @@ export const Status = {
   DoorstepFull: 9,
 } as const;
 export type Status = (typeof Status)[keyof typeof Status];
+
+/** Status names by value, for the dev console. */
+const STATUS_NAMES = Object.fromEntries(Object.entries(Status).map(([name, v]) => [v, name])) as Record<
+  Status,
+  string
+>;
 
 const REMOVED = -1;
 
@@ -528,6 +543,133 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
       },
     },
 
+    console: {
+      place: {
+        help: 'Place a finished building',
+        usage: '<building> <col> <row>',
+        command: 'production/place',
+        parse(args) {
+          maxArgs(args, 3);
+          return {
+            building: wordArg(args, 0, 'building'),
+            col: intArg(args, 1, 'col'),
+            row: intArg(args, 2, 'row'),
+          };
+        },
+      },
+      remove: {
+        help: 'Remove a building (its goods are lost)',
+        usage: '<id>',
+        command: 'production/remove',
+        parse: (args) => (maxArgs(args, 1), { id: intArg(args, 0, 'id') }),
+      },
+      workers: {
+        help: 'Set how many workers a building wants',
+        usage: '<id> <count>',
+        command: 'production/setWorkers',
+        parse: (args) => (maxArgs(args, 2), { id: intArg(args, 0, 'id'), count: intArg(args, 1, 'count') }),
+      },
+      upgrade: {
+        help: 'Upgrade a building one level',
+        usage: '<id>',
+        command: 'production/upgrade',
+        parse: (args) => (maxArgs(args, 1), { id: intArg(args, 0, 'id') }),
+      },
+      ration: {
+        help: 'Ration cap for a building type in a network',
+        usage: '<building> <tier> [network=0]',
+        command: 'production/setRationCap',
+        parse(args) {
+          maxArgs(args, 3);
+          return {
+            building: wordArg(args, 0, 'building'),
+            tier: wordArg(args, 1, 'tier'),
+            network: intArg(args, 2, 'network', 0),
+          };
+        },
+      },
+      'block-input': {
+        help: 'Block or unblock an input good for a building type in a network',
+        usage: '<building> <good> <on|off> [network=0]',
+        command: 'production/blockInput',
+        parse(args) {
+          maxArgs(args, 4);
+          const flag = wordArg(args, 2, 'on|off');
+          if (flag !== 'on' && flag !== 'off') throw new Error('Third argument must be on or off');
+          return {
+            building: wordArg(args, 0, 'building'),
+            good: wordArg(args, 1, 'good'),
+            blocked: flag === 'on',
+            network: intArg(args, 3, 'network', 0),
+          };
+        },
+      },
+    },
+
+    queries: {
+      buildings: {
+        help: 'List buildings, optionally of one type',
+        usage: '[building]',
+        run(s, args) {
+          maxArgs(args, 1);
+          const out = [];
+          for (let b = 0; b < s.type.length; b++) {
+            if (s.type[b] === REMOVED) continue;
+            const info = buildingInfo(s, b);
+            if (args[0] === undefined || info.type === args[0]) {
+              out.push({ ...info, status: STATUS_NAMES[info.status] });
+            }
+          }
+          return out;
+        },
+      },
+      building: {
+        help: "One building's full state: buffers, doorstep, food and tools",
+        usage: '<id>',
+        run(s, args) {
+          maxArgs(args, 1);
+          const b = intArg(args, 0, 'id');
+          if (!alive(s, b)) throw new Error(`No building ${b}`);
+          const def = s.tables.buildings[s.type[b]!]!;
+          const info = buildingInfo(s, b);
+          return {
+            ...info,
+            status: STATUS_NAMES[info.status],
+            buffer: goodsList(def.bufferGoods, s.buffer[b]!),
+            requested: goodsList(def.bufferGoods, s.outstanding[b]!),
+            doorstep: goodsList(def.doorstepGoods, s.doorstep[b]!),
+            fedTicks: s.fedTicks[b]!,
+            toolWear: s.toolWear[b]!,
+          };
+        },
+      },
+      'building-types': {
+        help: 'Building types the loaded data defines, with their recipes',
+        run: (s) =>
+          s.tables.buildings.map((b) => ({
+            id: b.id,
+            maxWorkers: b.maxWorkers,
+            upgradeLevels: b.upgradeLevels,
+            recipes: b.recipes.map((r) => r.id),
+          })),
+      },
+      'production-stats': {
+        help: 'Building counts by status',
+        stat: true,
+        run(s) {
+          const byStatus: Record<string, number> = {};
+          let total = 0;
+          for (let b = 0; b < s.type.length; b++) {
+            if (s.type[b] === REMOVED) continue;
+            const name = STATUS_NAMES[s.status[b] as Status];
+            byStatus[name] = (byStatus[name] ?? 0) + 1;
+            total++;
+          }
+          return { buildings: total, byStatus };
+        },
+      },
+    },
+
     on: {
       'network/delivered'(s, { site, good, amount }) {
         const b = goodsAt(s, site);
@@ -606,31 +748,39 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
 
     snapshot(s): ProductionSnapshot {
       const buildings: BuildingSnapshot[] = [];
-      for (let b = 0; b < s.type.length; b++) {
-        if (s.type[b] === REMOVED) continue;
-        const def = s.tables.buildings[s.type[b]!]!;
-        const recipe = s.recipe[b]! >= 0 ? def.recipes[s.recipe[b]!]! : null;
-        let doorstep = 0;
-        for (const n of s.doorstep[b]!) doorstep += n;
-        buildings.push({
-          id: b,
-          type: def.id,
-          col: s.col[b]!,
-          row: s.row[b]!,
-          level: s.level[b]!,
-          workers: s.workers[b]!,
-          workersWanted: s.workersWanted[b]!,
-          maxWorkers: maxWorkersOf(def, s.level[b]!),
-          status: s.status[b] as Status,
-          recipe: recipe?.id ?? null,
-          percent: recipe ? Math.min(100, Math.floor(s.progress[b]! / recipe.workTicks)) : 0,
-          rationTier: s.fedTier[b]! >= 0 ? s.tables.tierIds[s.fedTier[b]!]! : null,
-          doorstep,
-        });
-      }
+      for (let b = 0; b < s.type.length; b++) if (s.type[b] !== REMOVED) buildings.push(buildingInfo(s, b));
       return { buildings };
     },
   });
+}
+
+function buildingInfo(s: ProductionState, b: number): BuildingSnapshot {
+  const def = s.tables.buildings[s.type[b]!]!;
+  const recipe = s.recipe[b]! >= 0 ? def.recipes[s.recipe[b]!]! : null;
+  let doorstep = 0;
+  for (const n of s.doorstep[b]!) doorstep += n;
+  return {
+    id: b,
+    type: def.id,
+    col: s.col[b]!,
+    row: s.row[b]!,
+    level: s.level[b]!,
+    workers: s.workers[b]!,
+    workersWanted: s.workersWanted[b]!,
+    maxWorkers: maxWorkersOf(def, s.level[b]!),
+    status: s.status[b] as Status,
+    recipe: recipe?.id ?? null,
+    percent: recipe ? Math.min(100, Math.floor(s.progress[b]! / recipe.workTicks)) : 0,
+    rationTier: s.fedTier[b]! >= 0 ? s.tables.tierIds[s.fedTier[b]!]! : null,
+    doorstep,
+  };
+}
+
+/** Goods by id with their counts, leaving out zeros. */
+function goodsList(ids: readonly string[], counts: readonly number[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (let i = 0; i < ids.length; i++) if (counts[i]) out[ids[i]!] = counts[i]!;
+  return out;
 }
 
 function hashSorted(h: Hasher, keys: number[], each: (key: number) => void): void {

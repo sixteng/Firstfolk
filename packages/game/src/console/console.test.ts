@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest';
+import { runHeadless } from '../headless/runHeadless';
+import { createGameSim } from '../sim/createGameSim';
+import { SimConsole } from './simConsole';
+import { parseStatements } from './words';
+
+describe('console parsing', () => {
+  it('splits statements on lines and ;, keeps quotes, drops comments', () => {
+    const st = parseStatements(
+      'place woodcutter 1 2; keep "x y" 3 # note\n\n# whole line\nsend a/b {"k":"#;"}',
+    );
+    expect(st.map((s) => [s.name, s.args])).toEqual([
+      ['place', ['woodcutter', '1', '2']],
+      ['keep', ['x y', '3']],
+      ['send', ['a/b', '{"k":"#;"}']],
+    ]);
+    expect(st[2]!.rest).toBe('a/b {"k":"#;"}');
+    expect(() => parseStatements('say "open')).toThrow(/Unclosed/);
+  });
+});
+
+describe('sim console', () => {
+  const start = (seed = 7) => {
+    const { sim } = createGameSim(seed);
+    return new SimConsole(sim, { seed });
+  };
+
+  it('sends module commands through the command stream', () => {
+    const c = start();
+    expect(c.exec('add-stock tools 5; place woodcutter 10 12').ok).toBe(true);
+    expect(c.exec('buildings').value).toEqual([]);
+    c.exec('step');
+    const [b] = c.exec('buildings').value as { type: string; col: number }[];
+    expect(b).toMatchObject({ type: 'woodcutter', col: 10 });
+    expect(c.exec('stock').value).toEqual([{ good: 'tools', stock: 5, keep: 0 }]);
+  });
+
+  it('reports bad input without touching the game', () => {
+    const c = start();
+    const hash = c.exec('hash').text;
+    for (const line of ['place woodcutter x 1', 'nonsense', 'send a/b {bad', 'step -1', 'tile 99999 0']) {
+      expect(c.exec(line)).toMatchObject({ ok: false });
+    }
+    expect(c.exec('hash').text).toBe(hash);
+    // A run stops at the first error.
+    expect(c.exec('nonsense; step 5').ok).toBe(false);
+    expect(c.sim.tick).toBe(0);
+  });
+
+  it('replays its history headlessly to the same state hash', () => {
+    const c = start(11);
+    c.exec('add-stock tools 5; place woodcutter 7 7; keep logs 10; step 40; place well 9 9; step 300');
+    // A UI command, scheduled ahead like the worker does.
+    c.send('production/setWorkers', { id: 0, count: 0 }, 2);
+    c.exec('step 100');
+    const report = runHeadless({ seed: 11, script: c.exec('history').text });
+    expect(report.ok).toBe(true);
+    expect(report.stats['tick']).toBe(c.sim.tick);
+    expect(report.stats['hash']).toBe(c.exec('hash').text);
+  });
+});
+
+describe('headless runner', () => {
+  it('runs a script and reports stats', () => {
+    const report = runHeadless({ seed: 3, script: 'add-stock tools 2\nplace quarry 4 4', ticks: 50 });
+    expect(report).toMatchObject({ ok: true, seed: 3, mods: [{ id: 'base' }] });
+    expect(report.stats).toMatchObject({ tick: 50, 'production-stats': { buildings: 1 } });
+  });
+
+  it('stops at the first failing command', () => {
+    const report = runHeadless({ seed: 3, script: 'step 5\nplace quarry\nstep 5' });
+    expect(report.ok).toBe(false);
+    expect(report.error).toMatch(/^place quarry: Missing <col>/);
+    expect(report.stats['tick']).toBe(5);
+  });
+});

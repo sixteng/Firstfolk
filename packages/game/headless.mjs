@@ -1,0 +1,99 @@
+#!/usr/bin/env node
+// Headless runner: the simulation without a browser. See README.md ("Headless runs").
+// Loads the TypeScript through Vite's module runner, so there is no build step.
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { runnerImport } from 'vite';
+
+const USAGE = `Usage: npm run headless -- [options]
+  --seed <n>        Game seed (default 1)
+  --script <file>   Console script to run ("-" reads stdin)
+  --exec "<cmds>"   Console commands to run after the script (repeatable)
+  --ticks <n>       Ticks to run at the end
+  --mod <dir>       Load a mod from a folder with mod.json (and production.json) (repeatable)
+  --out <file>      Also write the JSON report to a file
+  --quiet           Don't echo statements and their output to stderr
+Prints a JSON report (tick, state hash, timing, module stats) to stdout. Exits 1 if a command fails.`;
+
+function parseArgs(argv) {
+  const opts = { seed: 1, scripts: [], mods: [], ticks: 0, out: null, quiet: false };
+  for (let i = 0; i < argv.length; i++) {
+    const flag = argv[i];
+    const value = () => {
+      if (i + 1 >= argv.length) throw new Error(`${flag} needs a value`);
+      return argv[++i];
+    };
+    const int = () => {
+      const v = Number(value());
+      if (!Number.isInteger(v) || v < 0) throw new Error(`${flag} needs a whole number`);
+      return v;
+    };
+    switch (flag) {
+      case '--seed':
+        opts.seed = int() >>> 0;
+        break;
+      case '--script': {
+        const file = value();
+        opts.scripts.push(readFileSync(file === '-' ? 0 : file, 'utf8'));
+        break;
+      }
+      case '--exec':
+        opts.scripts.push(value());
+        break;
+      case '--ticks':
+        opts.ticks = int();
+        break;
+      case '--mod':
+        opts.mods.push(loadMod(value()));
+        break;
+      case '--out':
+        opts.out = value();
+        break;
+      case '--quiet':
+        opts.quiet = true;
+        break;
+      case '--help':
+      case '-h':
+        console.log(USAGE);
+        process.exit(0);
+        break;
+      default:
+        throw new Error(`Unknown option ${flag}\n${USAGE}`);
+    }
+  }
+  return opts;
+}
+
+function loadMod(dir) {
+  const mod = JSON.parse(readFileSync(join(dir, 'mod.json'), 'utf8'));
+  const production = join(dir, 'production.json');
+  if (existsSync(production)) mod.production = JSON.parse(readFileSync(production, 'utf8'));
+  return mod;
+}
+
+let opts;
+try {
+  opts = parseArgs(process.argv.slice(2));
+} catch (error) {
+  console.error(error.message);
+  process.exit(2);
+}
+
+const here = fileURLToPath(new URL('.', import.meta.url));
+const { module } = await runnerImport(resolve(here, 'src/headless/runHeadless.ts'), {
+  root: here,
+  logLevel: 'error',
+});
+const report = module.runHeadless({
+  seed: opts.seed,
+  script: opts.scripts.join('\n'),
+  mods: opts.mods,
+  ticks: opts.ticks,
+  clock: () => performance.now(),
+  log: opts.quiet ? undefined : (line) => console.error(line),
+});
+const json = JSON.stringify(report, null, 2);
+console.log(json);
+if (opts.out) writeFileSync(opts.out, json + '\n');
+process.exit(report.ok ? 0 : 1);

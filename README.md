@@ -42,7 +42,7 @@ packages/
   resources/ Resources module: gives production the map's resources (deposits that
              run dry, trees to fell, fish stocks per water body, winter ice).
   renderer/  Renderer interface and the three.js implementation.
-  game/      Browser app: sim worker, input, HUD, wires it all together.
+  game/      Browser app: sim worker, input, HUD, dev console, headless runner.
   chain-tool/ Developer tool: edits goods, buildings and recipes in mods/*/production.json,
              shows the chains as a graph, flags broken links and loops, calculates ratios.
 mods/

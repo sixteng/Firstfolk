@@ -62,6 +62,11 @@ export default tseslint.config(
     },
   },
   {
+    // Node entry points (the headless runner).
+    files: ['packages/*/*.mjs'],
+    languageOptions: { globals: { ...globals.node } },
+  },
+  {
     files: ['packages/renderer/src/**'],
     rules: { 'no-restricted-imports': 'off' },
   },
