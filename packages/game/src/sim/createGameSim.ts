@@ -1,8 +1,8 @@
 import baseMod from '@game/mod-base/mod.json';
 import baseProduction from '@game/mod-base/production.json';
+import { populationModule } from '@game/population';
 import {
   createProductionModule,
-  fixedWorkforceModule,
   instantNetworkModule,
   mergeProduction,
   parseProduction,
@@ -17,13 +17,14 @@ export type GameMod = ModManifest & { production?: unknown };
 
 /**
  * The game's modules in tick order. The order is part of the rules, so it is
- * fixed here and never depends on load order. Planned: Time, World, Population,
- * Logistics, Production, then mod event handlers. A module can only use services
- * from modules before it, so whatever provides Network runs before Production.
+ * fixed here and never depends on load order: Time, World, Logistics,
+ * Population, Production, then mod event handlers. A module can only use
+ * services from modules before it: Population needs Network (which network a
+ * house is in, firewood deliveries), Production needs both. Logistics gets its
+ * porters from Population through events, so it needs nothing from it.
  *
- * Until logistics, housing and the world's resources exist, stand-ins provide
- * their interfaces: an instant-delivery network, a fixed worker pool and
- * terrain-based resources.
+ * Until logistics and the world's resources exist, stand-ins provide their
+ * interfaces: an instant-delivery network and terrain-based resources.
  */
 export function gameModules(mods: readonly GameMod[]): AnyModule[] {
   const parsed = [];
@@ -37,8 +38,8 @@ export function gameModules(mods: readonly GameMod[]): AnyModule[] {
     timeModule,
     worldModule,
     terrainResourcesModule,
-    fixedWorkforceModule,
     instantNetworkModule,
+    populationModule,
     createProductionModule(mergeProduction(parsed)),
   ];
 }

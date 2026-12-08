@@ -1,0 +1,341 @@
+import { instantNetworkModule, type NetworkService, type WorkforceService } from '@game/production';
+import { defineModule, Simulation, type DeepPartial } from '@game/sim';
+import { timeModule } from '@game/time';
+import { describe, expect, it } from 'vitest';
+import { populationModule, type PopulationConfig, type PopulationState } from './population';
+
+/** Stands in for production and logistics: reaches Workforce and sends depot events, like they would. */
+const probe = defineModule<
+  { workforce: WorkforceService; network: NetworkService; porters: Map<number, number> },
+  object
+>({
+  id: 'probe',
+  needs: ['network', 'workforce'],
+  defaults: {},
+  init: (ctx) => ({
+    workforce: ctx.service('workforce'),
+    network: ctx.service('network'),
+    porters: new Map(),
+  }),
+  commands: {
+    'probe/bunks'(_s, d, ctx) {
+      const { site, bunks } = d as { site: number; bunks: number };
+      ctx.emit('workforce/depotBunks', { site, bunks });
+    },
+  },
+  on: {
+    'workforce/porters'(s, { site, porters }) {
+      s.porters.set(site, porters);
+    },
+  },
+  hash: () => {},
+});
+
+const TICKS_PER_DAY = 10;
+/** Days 0-1 spring, 2-3 winter, then the next year. */
+const WINTER_START = 2 * TICKS_PER_DAY;
+
+interface Setup {
+  population?: DeepPartial<PopulationConfig>;
+  stock?: { good: string; amount: number }[];
+  networkWidth?: number;
+}
+
+function makeSim({ population = {}, stock = [], networkWidth = 0 }: Setup = {}) {
+  const sim = new Simulation({
+    seed: 1,
+    modules: [timeModule, instantNetworkModule, populationModule, probe],
+    config: [
+      {
+        time: { ticksPerDay: TICKS_PER_DAY, daysPerSeason: 2, seasons: ['spring', 'winter'] },
+        instantNetwork: { networkWidth, startStock: stock },
+        population: {
+          refreshTicks: 1,
+          growthFlatPermille: 0,
+          growthPerSettlerPermille: 0,
+          ...population,
+        },
+      },
+    ],
+  });
+  const run = (type: string, data: unknown) => {
+    sim.enqueue({ tick: sim.tick, player: 0, type, data });
+    sim.step();
+  };
+  const steps = (n: number) => {
+    for (let i = 0; i < n; i++) sim.step();
+  };
+  const until = (tick: number) => {
+    while (sim.tick < tick) sim.step();
+  };
+  const state = () => sim.stateOf<PopulationState>('population');
+  const pool = (n = 0) => state().nets.get(n)!;
+  const { workforce, network } = sim.stateOf<{ workforce: WorkforceService; network: NetworkService }>(
+    'probe',
+  );
+  /** A workplace's site, registered with the network like production does. */
+  const site = (col: number, row: number) => network.addSite(col, row);
+  /** A workplace on the HQ's tile in the winter tests. */
+  const home = site(5, 5);
+  return { sim, run, steps, until, state, pool, workforce, site, home };
+}
+
+describe('population pool', () => {
+  it('founding brings the first settlers, and workplaces claim from the free pool', () => {
+    const t = makeSim({ population: { start: { settlers: 8, quarters: 10, clothed: true } } });
+    t.run('population/found', { col: 5, row: 5 });
+    expect(t.pool().pop).toBe(8);
+    expect(t.pool().clothed).toBe(8);
+    expect(t.pool().capacity).toBe(10);
+
+    const [a, b, c] = [t.site(1, 1), t.site(2, 2), t.site(3, 3)];
+    expect(t.workforce.claim(a, 5)).toBe(5);
+    expect(t.workforce.claim(b, 5)).toBe(3);
+    expect(t.workforce.claim(c, 1)).toBe(0);
+    t.workforce.release(a, 2);
+    expect(t.workforce.claim(c, 4)).toBe(2);
+    expect(t.pool().employed).toBe(8);
+  });
+
+  it('grows while there is free housing, and stops when homes are full', () => {
+    const t = makeSim({
+      population: {
+        start: { settlers: 4, quarters: 4, clothed: true },
+        growthFlatPermille: 1000,
+        winterNeeds: false,
+      },
+    });
+    t.run('population/found', { col: 5, row: 5 });
+    t.steps(3 * TICKS_PER_DAY);
+    expect(t.pool().pop).toBe(4);
+
+    t.run('population/placeHouse', { col: 6, row: 5 });
+    t.steps(3 * TICKS_PER_DAY);
+    expect(t.pool().pop).toBe(7);
+    t.steps(10 * TICKS_PER_DAY);
+    expect(t.pool().pop).toBe(10);
+  });
+
+  it('upgrades a house in place once its goods arrive', () => {
+    const t = makeSim({
+      population: {
+        start: { settlers: 1, quarters: 1, clothed: true },
+        levels: [
+          { capacity: 5, firewoodPerDay: 100, upgradeCost: [] },
+          { capacity: 8, firewoodPerDay: 100, upgradeCost: [{ good: 'planks', amount: 2 }] },
+        ],
+      },
+      stock: [{ good: 'planks', amount: 2 }],
+    });
+    t.run('population/placeHouse', { col: 1, row: 1 });
+    t.run('population/upgradeHouse', { id: 0 });
+    t.steps(2);
+    expect(t.state().houseLevel[0]).toBe(1);
+    expect(t.pool().capacity).toBe(8);
+  });
+});
+
+describe('commuting', () => {
+  it('costs efficiency with distance from the nearest home', () => {
+    const t = makeSim({ population: { commuteFreeTiles: 2, commuteLossPerTile: 5, commuteMaxLoss: 30 } });
+    t.run('population/found', { col: 10, row: 10 });
+    expect(t.workforce.efficiency(t.site(12, 10), 12, 10)).toBe(100);
+    expect(t.workforce.efficiency(t.site(15, 10), 15, 10)).toBe(85);
+    const far = t.site(40, 10);
+    expect(t.workforce.efficiency(far, 40, 10)).toBe(70);
+    t.run('population/placeHouse', { col: 39, row: 10 });
+    expect(t.workforce.efficiency(far, 40, 10)).toBe(100);
+  });
+});
+
+describe('winter', () => {
+  const warm = { col: 5, row: 5 };
+
+  it('homes with firewood stay warm: no penalty, growth goes on', () => {
+    const t = makeSim({
+      population: {
+        start: { settlers: 4, quarters: 10, clothed: true },
+        growthFlatPermille: 1000,
+        arrivalsClothed: true,
+      },
+      stock: [{ good: 'firewood', amount: 100 }],
+    });
+    t.run('population/found', warm);
+    t.until(WINTER_START + 2 * TICKS_PER_DAY - 1);
+    expect(t.pool().shortHouses).toBe(0);
+    expect(t.pool().penalty).toBe(0);
+    expect(t.pool().pop).toBeGreaterThan(4);
+  });
+
+  it('without firewood, growth stops and work slows step by step, but never past the floor', () => {
+    const t = makeSim({
+      population: {
+        start: { settlers: 4, quarters: 10, clothed: true },
+        growthFlatPermille: 1000,
+        arrivalsClothed: true,
+        firewoodBuffer: 0,
+        clothingFirewoodSaving: 0,
+        penaltySteps: [
+          { days: 1, percent: 10 },
+          { days: 2, percent: 30 },
+          { days: 3, percent: 80 },
+        ],
+        maxPenaltyPercent: 50,
+      },
+    });
+    t.run('population/found', warm);
+    t.until(WINTER_START + 1);
+    const pop = t.pool().pop;
+    expect(t.pool().shortHouses).toBe(1);
+    expect(t.workforce.efficiency(t.home, 5, 5)).toBe(90);
+    t.until(WINTER_START + TICKS_PER_DAY + 1);
+    expect(t.workforce.efficiency(t.home, 5, 5)).toBe(70);
+    expect(t.pool().pop).toBe(pop);
+
+    // A long winter: the penalty is capped.
+    const long = makeSim({
+      population: {
+        start: { settlers: 4, quarters: 10, clothed: true },
+        firewoodBuffer: 0,
+        clothingFirewoodSaving: 0,
+        penaltySteps: [
+          { days: 1, percent: 10 },
+          { days: 2, percent: 80 },
+        ],
+        maxPenaltyPercent: 50,
+      },
+    });
+    long.run('population/found', warm);
+    long.until(WINTER_START + TICKS_PER_DAY + 1);
+    expect(long.workforce.efficiency(long.home, 5, 5)).toBe(50);
+  });
+
+  it('spring ends the penalty', () => {
+    const t = makeSim({
+      population: { start: { settlers: 4, quarters: 10, clothed: true }, firewoodBuffer: 0 },
+    });
+    t.run('population/found', warm);
+    t.until(WINTER_START + 2 * TICKS_PER_DAY + 1);
+    expect(t.pool().penalty).toBe(0);
+    expect(t.pool().coldDays).toBe(0);
+  });
+
+  it('unclothed settlers slow down in winter and their homes burn more firewood', () => {
+    const run = (clothed: boolean) => {
+      const t = makeSim({
+        population: {
+          start: { settlers: 10, quarters: 10, clothed },
+          levels: [{ capacity: 10, firewoodPerDay: 1000, upgradeCost: [] }],
+          firewoodBuffer: 100,
+          clothingFirewoodSaving: 40,
+          coldSlowdownPercent: 20,
+        },
+        stock: [{ good: 'firewood', amount: 1000 }],
+      });
+      t.run('population/found', warm);
+      t.until(WINTER_START + 1);
+      return { firewood: t.state().firewood[0]!, efficiency: t.workforce.efficiency(t.home, 5, 5) };
+    };
+    const cold = run(false);
+    const warmClothes = run(true);
+    expect(cold.efficiency).toBe(80);
+    expect(warmClothes.efficiency).toBe(100);
+    expect(100 - cold.firewood).toBe(10);
+    expect(100 - warmClothes.firewood).toBe(6);
+  });
+
+  it('clothes wear out and are replaced from the network', () => {
+    const t = makeSim({
+      population: {
+        start: { settlers: 10, quarters: 10, clothed: true },
+        clothingWearDays: 2,
+        winterNeeds: false,
+      },
+    });
+    t.run('population/found', warm);
+    t.steps(2 * TICKS_PER_DAY);
+    expect(t.pool().clothed).toBeLessThan(10);
+
+    const u = makeSim({
+      population: {
+        start: { settlers: 10, quarters: 10, clothed: false },
+        winterNeeds: false,
+        clothingBuffer: 20,
+      },
+      stock: [{ good: 'cloth', amount: 6 }],
+    });
+    u.run('population/found', warm);
+    u.steps(TICKS_PER_DAY);
+    expect(u.pool().clothed).toBe(6);
+  });
+});
+
+describe('migration', () => {
+  it('walks free settlers to a network with free homes, taking time', () => {
+    const t = makeSim({
+      networkWidth: 100,
+      population: { start: { settlers: 10, quarters: 10, clothed: true }, migrationTicksPerTile: 1 },
+    });
+    t.run('population/found', { col: 10, row: 0 });
+    t.run('population/placeHouse', { col: 150, row: 0 });
+    t.run('population/migrate', { from: 0, to: 1, count: 20 });
+    expect(t.pool(0).pop).toBe(4);
+    expect(t.pool(1).incoming).toBe(6);
+    expect(t.pool(1).pop).toBe(0);
+    t.steps(140);
+    expect(t.pool(1).pop).toBe(6);
+    expect(t.pool(1).incoming).toBe(0);
+  });
+
+  it('is refused when the target has no free homes', () => {
+    const t = makeSim({
+      networkWidth: 100,
+      population: { start: { settlers: 10, quarters: 10, clothed: true } },
+    });
+    t.run('population/found', { col: 10, row: 0 });
+    t.run('population/found', { col: 150, row: 0 });
+    t.run('population/migrate', { from: 0, to: 1, count: 5 });
+    expect(t.pool(0).pop).toBe(10);
+  });
+});
+
+describe('porters', () => {
+  it('live at their depot and are recruited from the pool', () => {
+    const t = makeSim({ population: { start: { settlers: 5, quarters: 5, clothed: true } } });
+    t.run('population/found', { col: 1, row: 1 });
+    const depot = t.site(2, 2);
+    t.run('probe/bunks', { site: depot, bunks: 3 });
+    t.steps(1);
+    const probe = t.sim.stateOf<{ porters: Map<number, number> }>('probe');
+    expect(probe.porters.get(depot)).toBe(3);
+    expect(t.pool().porters).toBe(3);
+    expect(t.pool().capacity).toBe(8);
+    expect(t.workforce.claim(t.site(3, 3), 10)).toBe(2);
+
+    t.run('probe/bunks', { site: depot, bunks: 0 });
+    t.steps(1);
+    expect(probe.porters.get(depot)).toBe(0);
+    expect(t.pool().porters).toBe(0);
+  });
+});
+
+describe('determinism', () => {
+  it('the same commands give the same hash', () => {
+    const play = () => {
+      const t = makeSim({
+        networkWidth: 50,
+        population: { growthFlatPermille: 700, growthPerSettlerPermille: 30, firewoodBuffer: 2 },
+        stock: [{ good: 'firewood', amount: 30 }],
+      });
+      t.run('population/found', { col: 3, row: 3 });
+      t.run('population/placeHouse', { col: 60, row: 3 });
+      t.run('population/migrate', { from: 0, to: 1, count: 3 });
+      const work = t.site(8, 3);
+      t.workforce.claim(work, 4);
+      t.workforce.efficiency(work, 8, 3);
+      t.steps(100);
+      return t.sim.hash();
+    };
+    expect(play()).toBe(play());
+  });
+});

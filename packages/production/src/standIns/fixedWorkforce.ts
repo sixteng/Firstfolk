@@ -27,6 +27,7 @@ export const fixedWorkforceModule = defineModule<FixedWorkforceState, FixedWorkf
       release(_site, count) {
         s.free += Math.max(0, count);
       },
+      efficiency: () => 100,
     } satisfies WorkforceService,
   }),
 
