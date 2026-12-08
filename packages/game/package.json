@@ -13,6 +13,7 @@
     "@game/mod-base": "*",
     "@game/production": "*",
     "@game/renderer": "*",
+    "@game/resources": "*",
     "@game/sim": "*",
     "@game/time": "*",
     "@game/world": "*"
