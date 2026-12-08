@@ -41,6 +41,11 @@ export interface WorkforceService {
   claim(site: number, count: number): number;
   /** Return workers from a site to the pool. */
   release(site: number, count: number): void;
+  /**
+   * How fast a site's workers work, in percent (100 = full speed). Long
+   * commutes, cold and winter shortages lower it. `col`, `row`: the site's tile.
+   */
+  efficiency(site: number, col: number, row: number): number;
 }
 
 /** Provided by the world. A resource is named by the recipe data, e.g. "forest". */

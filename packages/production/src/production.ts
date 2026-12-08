@@ -279,7 +279,8 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     const type = s.tables.buildings[s.type[b]!]!;
     if (type.rations && s.fedTicks[b]! <= 0 && !eat(s, b, network, ctx)) return Status.WaitingForFood;
     const bonus = type.rations ? s.tables.tierBonus[s.fedTier[b]!]! : 0;
-    s.progress[b]! += effective * (100 + bonus);
+    const speed = ctx.service('workforce').efficiency(s.site[b]!, s.col[b]!, s.row[b]!);
+    s.progress[b]! += Math.floor((effective * (100 + bonus) * speed) / 100);
     if (type.rations) s.fedTicks[b]! -= effective;
     if (type.toolLocal >= 0 && ctx.config.toolWear) {
       s.toolWear[b]! += effective;

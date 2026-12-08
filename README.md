@@ -30,6 +30,8 @@ packages/
              seeded RNG, state hash, layered config, mod ordering. No dependencies.
   world/     Hex grid, 64×64 chunks, typed map layers, the World module.
   time/      Time module: calendar and the "wake me at tick N" scheduler.
+  population/ Housing and population: pooled settlers per network, houses,
+             growth, winter firewood, clothing, migration, porters. Provides Workforce.
   production/ Production module: data-driven goods, buildings and recipes, plus
              stand-ins (instant network, fixed worker pool) until logistics
              and housing exist. Data format: DATA_FORMAT.md.
