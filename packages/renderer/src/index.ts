@@ -1,2 +1,2 @@
-export type { FrameSnapshot, Renderer } from './renderer';
+export type { FrameSnapshot, Renderer, RendererOptions } from './renderer';
 export { createThreeRenderer } from './three/threeRenderer';

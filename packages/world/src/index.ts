@@ -16,9 +16,21 @@ export {
   type SparseLayerWriter,
 } from './layers';
 export {
+  GENERATED_TERRAINS,
+  type DepositConfig,
+  type FishConfig,
+  type GeneratedTerrain,
+  type GenerationSettings,
+  type TreeConfig,
+} from './gen/settings';
+export {
+  chunkData,
+  TREE_WAKE,
   worldModule,
+  type DepositInfo,
   type WorldChunkData,
   type WorldConfig,
+  type WorldOverview,
   type WorldService,
   type WorldSnapshot,
   type WorldState,

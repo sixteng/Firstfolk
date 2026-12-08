@@ -1,7 +1,11 @@
 /// Simulation worker: owns the Simulation and advances it on a fixed tick.
 import { TICKS_PER_SECOND, type Simulation } from '@game/sim';
+import { chunkData, type WorldState } from '@game/world';
 import { createGameSim } from './createGameSim';
 import type { FromWorker, ToWorker } from './protocol';
+
+/** Most map chunks sent for one view request, so the tick loop never stalls for long. */
+const MAX_VIEW_CHUNKS = 6;
 
 /** Commands run this many ticks after they arrive, leaving room for network latency later. */
 const COMMAND_DELAY_TICKS = 2;
@@ -70,6 +74,18 @@ self.onmessage = (event: MessageEvent<ToWorker>) => {
         if (sim) throw new Error('Simulation already started');
         start(message.seed);
         break;
+      case 'view': {
+        if (!sim) throw new Error('Simulation not started');
+        // Generating a chunk to look at it never changes the state hash, so this
+        // can run outside the command stream.
+        const world = sim.stateOf<WorldState>('world');
+        const count = world.layers.size.widthChunks * world.layers.size.heightChunks;
+        const wanted = message.chunks
+          .filter((i) => Number.isInteger(i) && i >= 0 && i < count)
+          .slice(0, MAX_VIEW_CHUNKS);
+        post({ type: 'chunks', chunks: wanted.map((i) => chunkData(world, i)) });
+        break;
+      }
       case 'command':
         if (!sim) throw new Error('Simulation not started');
         sim.enqueue({ ...message.command, tick: sim.tick + COMMAND_DELAY_TICKS, player: PLAYER });

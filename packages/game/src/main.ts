@@ -6,6 +6,8 @@ import type { FromWorker, ToWorker } from './sim/protocol';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const hud = document.querySelector<HTMLElement>('#hud')!;
+/** Map chunks asked for per request. */
+const VIEW_BATCH = 4;
 
 function seedFromUrl(): number {
   const param = new URLSearchParams(location.search).get('seed');
@@ -48,7 +50,8 @@ function setupInput(target: HTMLCanvasElement, renderer: Renderer): void {
 
 async function main(): Promise<void> {
   const seed = seedFromUrl();
-  const renderer = await createThreeRenderer(canvas);
+  const params = new URLSearchParams(location.search);
+  const renderer = await createThreeRenderer(canvas, { showDeposits: params.get('deposits') === '1' });
 
   const resize = () => renderer.resize(canvas.clientWidth, canvas.clientHeight);
   new ResizeObserver(resize).observe(canvas);
@@ -59,6 +62,7 @@ async function main(): Promise<void> {
   let lastHash = '–';
   let date = '';
   let tick = 0;
+  let viewRequestPending = false;
   const showHud = () => {
     hud.textContent = `seed ${seed}   ${renderer.backend}\ntick ${tick}   ${date}\nstate hash ${lastHash}`;
   };
@@ -68,6 +72,11 @@ async function main(): Promise<void> {
     const message = event.data;
     if (message.type === 'error') {
       console.error('[sim]', message.message);
+      return;
+    }
+    if (message.type === 'chunks') {
+      renderer.loadChunks(message.chunks);
+      viewRequestPending = false;
       return;
     }
     const { snapshot } = message;
@@ -87,7 +96,18 @@ async function main(): Promise<void> {
   };
   worker.postMessage({ type: 'start', seed } satisfies ToWorker);
 
+  // Ask the worker for map chunks the camera needs, one batch at a time.
+
+  const requestChunks = () => {
+    if (viewRequestPending) return;
+    const chunks = renderer.wantedChunks(VIEW_BATCH);
+    if (chunks.length === 0) return;
+    viewRequestPending = true;
+    worker.postMessage({ type: 'view', chunks } satisfies ToWorker);
+  };
+
   const frame = (now: number) => {
+    requestChunks();
     const alpha = Math.min(1, (now - lastSnapshotAt) / (1000 / TICKS_PER_SECOND));
     renderer.render(alpha);
     requestAnimationFrame(frame);

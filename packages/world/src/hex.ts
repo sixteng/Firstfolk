@@ -59,3 +59,30 @@ const SQRT3 = 1.7320508075688772;
 export function offsetToWorld(col: number, row: number, radius = 1): { x: number; y: number } {
   return { x: radius * SQRT3 * (col + 0.5 * (row & 1)), y: radius * 1.5 * row };
 }
+
+/**
+ * Neighbour steps in offset coordinates, by row parity, in the same order as
+ * AXIAL_DIRECTIONS. Faster than `neighbor` in hot loops: no allocation.
+ * Each entry is [dCol, dRow].
+ */
+export const OFFSET_STEPS_EVEN_ROW: readonly (readonly [number, number])[] = [
+  [1, 0],
+  [0, -1],
+  [-1, -1],
+  [-1, 0],
+  [-1, 1],
+  [0, 1],
+];
+export const OFFSET_STEPS_ODD_ROW: readonly (readonly [number, number])[] = [
+  [1, 0],
+  [1, -1],
+  [0, -1],
+  [-1, 0],
+  [0, 1],
+  [1, 1],
+];
+
+/** Offset steps for a tile's row. */
+export function offsetSteps(row: number): readonly (readonly [number, number])[] {
+  return row & 1 ? OFFSET_STEPS_ODD_ROW : OFFSET_STEPS_EVEN_ROW;
+}

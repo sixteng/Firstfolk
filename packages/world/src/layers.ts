@@ -25,6 +25,12 @@ export interface LayerSpec {
   id: string;
   /** The one module allowed to write this layer. */
   owner: string;
+  /**
+   * Filled by the map generator the first time a chunk is read or written.
+   * Chunks that still hold exactly what the generator made are left out of the
+   * hash, so which chunks a machine happens to have generated never matters.
+   */
+  generated?: boolean;
 }
 
 export interface DenseLayerSpec extends LayerSpec {
@@ -54,8 +60,10 @@ export interface SparseLayerReader {
   readonly id: string;
   readonly owner: string;
   get(col: number, row: number): number | undefined;
-  /** Tile indices that hold a value, sorted. */
+  /** Tile indices that hold a value, sorted. Not for generated layers: that would generate the whole map. */
   tiles(): number[];
+  /** Tile indices in one chunk that hold a value, sorted. */
+  tilesInChunk(index: number): number[];
 }
 
 export interface SparseLayerWriter extends SparseLayerReader {
@@ -72,6 +80,7 @@ class DenseLayer implements DenseLayerWriter {
   readonly chunks: (LayerArray | null)[];
   private readonly ctor: (typeof ARRAY_TYPES)[LayerValueType];
   private readonly defaultValue: number;
+  private readonly generated: boolean;
 
   constructor(
     readonly spec: DenseLayerSpec,
@@ -82,6 +91,7 @@ class DenseLayer implements DenseLayerWriter {
     );
     this.ctor = ARRAY_TYPES[spec.type];
     this.defaultValue = spec.defaultValue ?? 0;
+    this.generated = spec.generated ?? false;
   }
 
   get id(): string {
@@ -93,13 +103,16 @@ class DenseLayer implements DenseLayerWriter {
   }
 
   get(col: number, row: number): number {
-    const c = this.chunks[chunkIndex(this.registry.size, col, row)];
+    const index = chunkIndex(this.registry.size, col, row);
+    if (this.generated) this.registry.ensureChunk(index);
+    const c = this.chunks[index];
     if (!c) return this.defaultValue;
     return c[((row & (CHUNK_SIZE - 1)) << CHUNK_SHIFT) | (col & (CHUNK_SIZE - 1))]!;
   }
 
   set(col: number, row: number, value: number): void {
     const index = chunkIndex(this.registry.size, col, row);
+    if (this.generated) this.registry.ensureChunk(index);
     let c = this.chunks[index];
     if (!c) {
       c = new this.ctor(CHUNK_TILES);
@@ -107,28 +120,33 @@ class DenseLayer implements DenseLayerWriter {
       this.chunks[index] = c;
     }
     c[((row & (CHUNK_SIZE - 1)) << CHUNK_SHIFT) | (col & (CHUNK_SIZE - 1))] = value;
-    this.registry.markDirty(index);
+    this.registry.changed(index, this.generated);
   }
 
   chunk(index: number): LayerArray | null {
+    if (this.generated) this.registry.ensureChunk(index);
     return this.chunks[index] ?? null;
   }
 
   hash(h: Hasher): void {
     for (let i = 0; i < this.chunks.length; i++) {
       const c = this.chunks[i];
-      if (c) h.u32(i).bytes(c);
+      if (c && !(this.generated && this.registry.isPristine(i))) h.u32(i).bytes(c);
     }
   }
 }
 
 class SparseLayer implements SparseLayerWriter {
-  private readonly values = new Map<number, number>();
+  /** Per chunk: tile index → value. */
+  private readonly chunks = new Map<number, Map<number, number>>();
+  private readonly generated: boolean;
 
   constructor(
     readonly spec: LayerSpec,
     private readonly registry: LayerRegistry,
-  ) {}
+  ) {
+    this.generated = spec.generated ?? false;
+  }
 
   get id(): string {
     return this.spec.id;
@@ -142,29 +160,58 @@ class SparseLayer implements SparseLayerWriter {
     return row * this.registry.widthTiles + col;
   }
 
+  private chunkOf(col: number, row: number): number {
+    const index = chunkIndex(this.registry.size, col, row);
+    if (this.generated) this.registry.ensureChunk(index);
+    return index;
+  }
+
   get(col: number, row: number): number | undefined {
-    return this.values.get(this.tileIndex(col, row));
+    return this.chunks.get(this.chunkOf(col, row))?.get(this.tileIndex(col, row));
   }
 
   set(col: number, row: number, value: number): void {
-    this.values.set(this.tileIndex(col, row), value);
-    this.registry.markDirty(chunkIndex(this.registry.size, col, row));
+    const index = this.chunkOf(col, row);
+    let values = this.chunks.get(index);
+    if (!values) {
+      values = new Map();
+      this.chunks.set(index, values);
+    }
+    values.set(this.tileIndex(col, row), value);
+    this.registry.changed(index, this.generated);
   }
 
   delete(col: number, row: number): void {
-    if (this.values.delete(this.tileIndex(col, row))) {
-      this.registry.markDirty(chunkIndex(this.registry.size, col, row));
+    const index = this.chunkOf(col, row);
+    const values = this.chunks.get(index);
+    if (values?.delete(this.tileIndex(col, row))) {
+      this.registry.changed(index, this.generated);
     }
   }
 
   tiles(): number[] {
-    return [...this.values.keys()].sort((a, b) => a - b);
+    if (this.generated) throw new Error(`Layer "${this.id}" is generated: read it per chunk`);
+    const all: number[] = [];
+    for (const values of this.chunks.values()) all.push(...values.keys());
+    return all.sort((a, b) => a - b);
+  }
+
+  tilesInChunk(index: number): number[] {
+    if (this.generated) this.registry.ensureChunk(index);
+    return [...(this.chunks.get(index)?.keys() ?? [])].sort((a, b) => a - b);
   }
 
   hash(h: Hasher): void {
-    const tiles = this.tiles();
-    h.u32(tiles.length);
-    for (const t of tiles) h.u32(t).i32(this.values.get(t)!);
+    const chunks = [...this.chunks.keys()]
+      .filter((i) => !(this.generated && this.registry.isPristine(i)))
+      .sort((a, b) => a - b);
+    h.u32(chunks.length);
+    for (const i of chunks) {
+      const values = this.chunks.get(i)!;
+      const tiles = [...values.keys()].sort((a, b) => a - b);
+      h.u32(i).u32(tiles.length);
+      for (const t of tiles) h.u32(t).i32(values.get(t)!);
+    }
   }
 }
 
@@ -172,8 +219,9 @@ class SparseLayer implements SparseLayerWriter {
  * The map as a stack of typed layers. Each layer has exactly one owning module
  * (the only one holding its writer) and any module can read it.
  *
- * Graph layers and the "can I build here" / chunk-generated hooks come when a
- * module needs them.
+ * Generated layers are filled lazily, a chunk at a time, by the generator the
+ * World module installs. Graph layers and the "can I build here" hook come
+ * when a module needs them.
  */
 export class LayerRegistry {
   readonly widthTiles: number;
@@ -181,10 +229,18 @@ export class LayerRegistry {
   private readonly dense = new Map<string, DenseLayer>();
   private readonly sparse = new Map<string, SparseLayer>();
   private readonly dirty = new Set<number>();
+  private generator: ((chunk: number) => void) | null = null;
+  /** 1 once a chunk has been generated. Not game state: generation is invisible to the hash. */
+  private readonly generatedChunks: Uint8Array;
+  /** 1 while a generated chunk still holds exactly what the generator made. */
+  private readonly pristine: Uint8Array;
+  private generating = false;
 
   constructor(readonly size: MapSize) {
     this.widthTiles = size.widthChunks * CHUNK_SIZE;
     this.heightTiles = size.heightChunks * CHUNK_SIZE;
+    this.generatedChunks = new Uint8Array(size.widthChunks * size.heightChunks);
+    this.pristine = new Uint8Array(size.widthChunks * size.heightChunks);
   }
 
   private checkFree(id: string): void {
@@ -221,9 +277,38 @@ export class LayerRegistry {
     return col >= 0 && row >= 0 && col < this.widthTiles && row < this.heightTiles;
   }
 
+  /**
+   * Install the function that fills generated layers for one chunk. It must be
+   * a pure function of the seed, the settings and the chunk index.
+   */
+  setGenerator(generate: (chunk: number) => void): void {
+    if (this.generator) throw new Error('The map already has a generator');
+    this.generator = generate;
+  }
+
+  /** Generate a chunk if it hasn't been yet. Reads and writes of generated layers call this. */
+  ensureChunk(chunk: number): void {
+    if (!this.generator || this.generatedChunks[chunk]) return;
+    this.generatedChunks[chunk] = 1;
+    this.pristine[chunk] = 1;
+    this.generating = true;
+    try {
+      this.generator(chunk);
+    } finally {
+      this.generating = false;
+    }
+  }
+
+  /** True while a generated chunk is unchanged since generation. */
+  isPristine(chunk: number): boolean {
+    return this.pristine[chunk] === 1;
+  }
+
   /** @internal Called by layers when a tile changes. */
-  markDirty(chunk: number): void {
+  changed(chunk: number, generatedLayer: boolean): void {
+    if (this.generating) return;
     this.dirty.add(chunk);
+    if (generatedLayer) this.pristine[chunk] = 0;
   }
 
   /** Chunks changed since the last call, sorted. For snapshots and cache rebuilds; not game state. */

@@ -10,9 +10,80 @@
       "seasons": ["spring", "summer", "autumn", "winter"]
     },
     "world": {
-      "widthChunks": 2,
-      "heightChunks": 2,
-      "terrains": ["grass", "forest"]
+      "widthChunks": 128,
+      "heightChunks": 128,
+      "terrains": ["deep-water", "shallow-water", "sand", "grass", "forest", "swamp", "tundra", "mountain"],
+      "generator": "continents",
+      "generation": {
+        "planCellTiles": 16,
+        "waterPercent": 40,
+        "mountainPercent": 14,
+        "northMountainBias": 120,
+        "climateStrength": 100,
+        "riverThreshold": 120,
+        "lakeMinDepth": 3,
+        "mineralScarcity": 100,
+        "starts": 1
+      },
+      "deposits": [
+        {
+          "name": "stone",
+          "terrains": ["mountain"],
+          "weight": 40,
+          "northBias": 0,
+          "nearWater": false,
+          "minAmount": 150,
+          "maxAmount": 400,
+          "minRadius": 2,
+          "maxRadius": 4
+        },
+        {
+          "name": "coal",
+          "terrains": ["mountain"],
+          "weight": 25,
+          "northBias": 60,
+          "nearWater": false,
+          "minAmount": 200,
+          "maxAmount": 600,
+          "minRadius": 2,
+          "maxRadius": 4
+        },
+        {
+          "name": "iron-ore",
+          "terrains": ["mountain"],
+          "weight": 20,
+          "northBias": 100,
+          "nearWater": false,
+          "minAmount": 150,
+          "maxAmount": 500,
+          "minRadius": 1,
+          "maxRadius": 3
+        },
+        {
+          "name": "salt",
+          "terrains": ["mountain"],
+          "weight": 8,
+          "northBias": -40,
+          "nearWater": false,
+          "minAmount": 100,
+          "maxAmount": 300,
+          "minRadius": 1,
+          "maxRadius": 2
+        },
+        {
+          "name": "clay",
+          "terrains": ["grass", "swamp", "sand"],
+          "weight": 30,
+          "northBias": 0,
+          "nearWater": true,
+          "minAmount": 100,
+          "maxAmount": 300,
+          "minRadius": 1,
+          "maxRadius": 3
+        }
+      ],
+      "trees": { "stages": 4, "ticksPerStage": 3000, "reseedPercent": 30 },
+      "fish": { "stockPerTile": 2, "maxStockPerBody": 20000, "recoverPercentPerDay": 5 }
     }
   }
 }

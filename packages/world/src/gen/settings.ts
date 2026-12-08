@@ -1,0 +1,71 @@
+/** Generation settings: part of the map code. Same seed + same settings = same map. */
+export interface GenerationSettings {
+  /** Tiles per coarse plan cell along each axis. Power of two, at most 64. */
+  planCellTiles: number;
+  /** Share of the map under the sea, in percent. */
+  waterPercent: number;
+  /** Share of the land that is mountain range, in percent. */
+  mountainPercent: number;
+  /** How much more mountain there is at the north edge than at the south edge, in percent. */
+  northMountainBias: number;
+  /** Strength of the north–south temperature gradient, in percent (100 = normal). */
+  climateStrength: number;
+  /** Drained rain needed to form a river, in plan-cell units (each cell gives 1–4). */
+  riverThreshold: number;
+  /** A basin at least this deep (height units) becomes a lake. */
+  lakeMinDepth: number;
+  /** Mineral scarcity in percent: 100 is normal, 200 halves the number of deposits. */
+  mineralScarcity: number;
+  /** Start positions to place. */
+  starts: number;
+}
+
+/** One kind of hidden mineral deposit. */
+export interface DepositConfig {
+  name: string;
+  /** Terrain names a deposit tile may sit on. */
+  terrains: string[];
+  /** Relative odds among the deposit kinds that fit a spot. */
+  weight: number;
+  /** Extra odds at the north edge, in percent (scaled down to 0 at the south edge). */
+  northBias: number;
+  /** Only within a few tiles of water (clay by rivers and lakes). */
+  nearWater: boolean;
+  /** Amount per tile at the centre of a deposit; it falls off towards the rim. */
+  minAmount: number;
+  maxAmount: number;
+  /** Deposit radius in tiles. */
+  minRadius: number;
+  maxRadius: number;
+}
+
+export interface TreeConfig {
+  /** Growth stages; the last one is a mature, fellable tree. */
+  stages: number;
+  /** Ticks from one stage to the next. */
+  ticksPerStage: number;
+  /** Chance in percent that a felled tree's tile reseeds by itself. */
+  reseedPercent: number;
+}
+
+export interface FishConfig {
+  /** Fish stock per water tile, before the per-body cap. */
+  stockPerTile: number;
+  /** Most fish one water body can hold, so the ocean isn't infinite. */
+  maxStockPerBody: number;
+  /** Part of the missing stock that comes back each day, in percent. */
+  recoverPercentPerDay: number;
+}
+
+/** Terrain names the generator writes. The mod's `terrains` list must contain them all. */
+export const GENERATED_TERRAINS = [
+  'deep-water',
+  'shallow-water',
+  'sand',
+  'grass',
+  'forest',
+  'swamp',
+  'tundra',
+  'mountain',
+] as const;
+export type GeneratedTerrain = (typeof GENERATED_TERRAINS)[number];
