@@ -112,7 +112,6 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     return result.ok ? (result.value as T) : null;
   };
 
-
   // ---- Build menu -------------------------------------------------------
   const startPlacing = (b: Blueprint) => {
     placing = b;
