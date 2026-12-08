@@ -18,12 +18,12 @@ export type GameMod = ModManifest & { production?: unknown };
 /**
  * The game's modules in tick order. The order is part of the rules, so it is
  * fixed here and never depends on load order. Planned: Time, World, Population,
- * Production, Logistics, then mod event handlers.
+ * Logistics, Production, then mod event handlers. A module can only use services
+ * from modules before it, so whatever provides Network runs before Production.
  *
  * Until logistics, housing and the world's resources exist, stand-ins provide
  * their interfaces: an instant-delivery network, a fixed worker pool and
- * terrain-based resources. A module can only use services from modules before
- * it, so these come before production.
+ * terrain-based resources.
  */
 export function gameModules(mods: readonly GameMod[]): AnyModule[] {
   const parsed = [];
