@@ -1,4 +1,4 @@
-import { defineModule, type ModuleContext } from '@game/sim';
+import { defineModule, intArg, maxArgs, type ModuleContext } from '@game/sim';
 import type { NetworkService, WorkforceService } from '@game/production';
 import type {} from '@game/time';
 import { hexDistance, offsetToAxial } from '@game/world';
@@ -751,6 +751,51 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
         toRow: s.houseRow[b]!,
         amount: count,
       });
+    },
+  },
+
+  console: {
+    found: {
+      help: 'Found the settlement: the HQ, with quarters for the first settlers',
+      usage: '<col> <row>',
+      command: 'population/found',
+      parse: (args) => (maxArgs(args, 2), { col: intArg(args, 0, 'col'), row: intArg(args, 1, 'row') }),
+    },
+    house: {
+      help: 'Place a finished level-0 house',
+      usage: '<col> <row>',
+      command: 'population/placeHouse',
+      parse: (args) => (maxArgs(args, 2), { col: intArg(args, 0, 'col'), row: intArg(args, 1, 'row') }),
+    },
+    'upgrade-house': {
+      help: 'Start upgrading a house to the next level',
+      usage: '<id>',
+      command: 'population/upgradeHouse',
+      parse: (args) => (maxArgs(args, 1), { id: intArg(args, 0, 'id') }),
+    },
+    'remove-house': {
+      help: 'Remove a house (residents without another home leave)',
+      usage: '<id>',
+      command: 'population/removeHouse',
+      parse: (args) => (maxArgs(args, 1), { id: intArg(args, 0, 'id') }),
+    },
+  },
+
+  queries: {
+    houses: {
+      help: 'List houses: level, residents, firewood, cold',
+      run: (s, args, ctx): HouseSnapshot[] => (
+        maxArgs(args, 0),
+        (populationModule.snapshot!(s, ctx) as PopulationSnapshot).houses
+      ),
+    },
+    population: {
+      help: 'Per network: population, capacity, free and employed settlers, porters, cold',
+      stat: true,
+      run: (s, args, ctx): NetworkSnapshot[] => (
+        maxArgs(args, 0),
+        (populationModule.snapshot!(s, ctx) as PopulationSnapshot).networks
+      ),
     },
   },
 
