@@ -42,6 +42,9 @@ declare module '@game/sim' {
 export interface TimeSnapshot {
   tick: number;
   date: GameDate;
+  /** Calendar lengths, so the renderer can place the sun and the season. */
+  ticksPerDay: number;
+  daysPerSeason: number;
 }
 
 /** Wake-ups as parallel arrays, kept sorted by (tick, seq). */
@@ -144,5 +147,10 @@ export const timeModule = defineModule<TimeState, TimeConfig>({
     },
   },
 
-  snapshot: (state, ctx): TimeSnapshot => ({ tick: state.tick, date: dateAt(state.tick, ctx.config) }),
+  snapshot: (state, ctx): TimeSnapshot => ({
+    tick: state.tick,
+    date: dateAt(state.tick, ctx.config),
+    ticksPerDay: ctx.config.ticksPerDay,
+    daysPerSeason: ctx.config.daysPerSeason,
+  }),
 });

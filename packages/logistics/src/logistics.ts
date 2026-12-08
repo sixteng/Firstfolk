@@ -891,7 +891,7 @@ export interface DepotSnapshot {
 
 export interface LogisticsSnapshot {
   depots: DepotSnapshot[];
-  /** Walking porters: col, row, good index (-1 = empty hands), per porter. */
+  /** Walking porters: col, row, good index (-1 = empty hands), porter id, per porter. */
   porters: Int32Array;
   goods: string[];
   /** Doorstep piles: col, row, good index, amount. */
@@ -976,7 +976,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       depotSites: [],
       occupancy: new Map(),
       openByNet: new Map(),
-      band: world.layers.registerDense({ id: 'path-band', owner: 'logistics', type: 'u8' }),
+      band: world.layers.registerDense({ id: 'path-band', owner: 'logistics', type: 'u8', shown: true }),
     };
     profileOf(ctx); // fail early on an unknown profile
     if (ctx.config.startDepot && world.starts.length > 0) {
@@ -1453,7 +1453,12 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
     for (let p = 0; p < s.pState.length; p++) {
       const st = s.pState[p]!;
       if (st === Porter.Gone || st === Porter.Idle) continue;
-      walking.push(tileCol(s, s.pTile[p]!), tileRow(s, s.pTile[p]!), st === Porter.Carry ? s.pGood[p]! : -1);
+      walking.push(
+        tileCol(s, s.pTile[p]!),
+        tileRow(s, s.pTile[p]!),
+        st === Porter.Carry ? s.pGood[p]! : -1,
+        p,
+      );
     }
     const piles: number[] = [];
     for (let site = 0; site < s.sCol.length; site++) {

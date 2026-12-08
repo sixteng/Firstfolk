@@ -1,0 +1,204 @@
+import {
+  abs,
+  attribute,
+  clamp,
+  Discard,
+  dot,
+  float,
+  floor,
+  Fn,
+  If,
+  mix,
+  mod,
+  mx_noise_float,
+  normalWorld,
+  positionGeometry,
+  positionLocal,
+  positionWorld,
+  select,
+  sin,
+  smoothstep,
+  time,
+  uniform,
+  vec2,
+  vec3,
+  vec4,
+} from 'three/tsl';
+import * as THREE from 'three/webgpu';
+
+/** Uniforms every material reads: light, season and view mode. Set once per frame. */
+export function sharedUniforms() {
+  return {
+    /** 0 at full day, 1 at deepest night. */
+    night: uniform(0),
+    /** Colour vegetation shifts towards with the season, and how far. */
+    seasonColour: uniform(new THREE.Color(0xffffff)),
+    seasonMix: uniform(0),
+    /** 0 no snow, 1 the whole map down to the snow cap's southern limit. */
+    snowCover: uniform(0),
+    /** Map depth (z) in world units, for latitude. */
+    mapDepth: uniform(1),
+    /** 0 normal view, 1 logistics map: the land fades back so flows stand out. */
+    mapMode: uniform(0),
+  };
+}
+export type SharedUniforms = ReturnType<typeof sharedUniforms>;
+
+/**
+ * Per-instance data for models, in a `vec4` instanced attribute named `inst`:
+ * x construction progress in stages (6 = finished), y windows lit (0..1),
+ * z animation phase, w walking (0..1).
+ */
+export const INST_ITEM_SIZE = 4;
+
+/** Snow cover at a fragment: 1 north of the snow line, fading over a short band. */
+const snowAt = (u: SharedUniforms, noise: ReturnType<typeof mx_noise_float>) => {
+  const north = float(1).sub(positionWorld.z.div(u.mapDepth));
+  // At full cover the snow reaches 70% of the way south: the far south stays green.
+  const snowLine = float(1).sub(u.snowCover.mul(0.7));
+  return smoothstep(0, 0.06, north.add(noise.mul(0.05)).sub(snowLine));
+};
+
+/** Fine world-space grain the art direction asks for on every surface. */
+const grain = (scale: number, amount: number) =>
+  float(1).add(mx_noise_float(positionWorld.mul(scale)).mul(amount));
+
+/**
+ * Material for every model: vertex colours, construction stages, lit windows,
+ * a walking bob, and the world-space grain. One material for all models, so
+ * any model in the manifest draws the same way.
+ */
+export function modelMaterial(u: SharedUniforms, snowColour: THREE.Color): THREE.MeshStandardNodeMaterial {
+  // Vertex colours are read by hand below, so snow can replace them; instance colours still multiply.
+  const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.88, metalness: 0 });
+  const vertexColour = attribute('color', 'vec3');
+  const inst = attribute('inst', 'vec4');
+  const stage = attribute('stage', 'vec3');
+  const glow = attribute('glow', 'float');
+  const progress = inst.x;
+
+  const shown = progress.greaterThan(stage.x).and(progress.lessThan(stage.y));
+  const bob = abs(sin(time.mul(11).add(inst.z)))
+    .mul(0.05)
+    .mul(inst.w);
+  m.positionNode = select(shown, positionLocal.add(vec3(0, bob, 0)), vec3(0, -1000, 0));
+
+  m.colorNode = Fn(() => {
+    // The stage being built rises from the ground: parts above the progress line are not there yet.
+    If(progress.lessThan(stage.x.add(1)).and(stage.z.greaterThan(progress.sub(stage.x).mul(1.02))), () => {
+      Discard();
+    });
+    const g = grain(28, 0.07);
+    // Snow settles on what faces up, as far south as the terrain's snow reaches.
+    const snow = smoothstep(0.55, 0.85, normalWorld.y)
+      .mul(snowAt(u, mx_noise_float(positionWorld.xz.mul(1.1))))
+      .mul(smoothstep(0.08, 0.3, positionGeometry.y));
+    return vec4(mix(vertexColour.mul(g), vec3(snowColour.r, snowColour.g, snowColour.b), snow.mul(0.9)), 1);
+  })();
+
+  const lit = inst.y.mul(u.night).mul(glow);
+  m.emissiveNode = vec3(1.0, 0.72, 0.32).mul(lit.mul(1.6));
+  return m;
+}
+
+/** Unit directions from a hex centre to its six neighbours, matching the world's direction order. */
+const NEIGHBOUR_DIRS: readonly [number, number][] = [
+  [1, 0],
+  [0.5, -0.8660254],
+  [-0.5, -0.8660254],
+  [-1, 0],
+  [-0.5, 0.8660254],
+  [0.5, 0.8660254],
+];
+
+/** Base of the packed `ground` attribute: each band is a digit of this base. */
+export const GROUND_BASE = 8;
+/** Flag bits sit above the seven band digits. */
+export const GROUND_FLAGS = GROUND_BASE ** 7;
+export const FLAG_LAND = 1;
+export const FLAG_VEGETATED = 2;
+
+export interface PathColours {
+  bands: THREE.Color[];
+  mud: THREE.Color;
+  mudFrom: number;
+  snow: THREE.Color;
+  slush: THREE.Color;
+}
+
+/**
+ * Material for the hex terrain columns. Per instance: `tint` (terrain colour)
+ * and `ground`, packing the tile's path band, its six neighbours' bands, and
+ * land/vegetation flags. The top face blends the bands smoothly across tile
+ * edges with noise, so worn paths read as paths and not as coloured hexes:
+ * grass to trodden to dirt to worn dirt, and mud where the layer says so.
+ * Seasons tint vegetation, snow spreads from the north, and the logistics map
+ * fades it all back.
+ */
+export function terrainMaterial(u: SharedUniforms, paths: PathColours): THREE.MeshStandardNodeMaterial {
+  const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.95, metalness: 0, flatShading: true });
+  const tint = attribute('tint', 'vec3');
+  const ground = attribute('ground', 'float');
+  const mudFrom = float(paths.mudFrom);
+  const bandCol = paths.bands.map((c) => vec3(c.r, c.g, c.b));
+  const mudCol = vec3(paths.mud.r, paths.mud.g, paths.mud.b);
+  const snowCol = vec3(paths.snow.r, paths.snow.g, paths.snow.b);
+  const slushCol = vec3(paths.slush.r, paths.slush.g, paths.slush.b);
+
+  m.colorNode = Fn(() => {
+    const digit = (k: number) => mod(floor(ground.div(GROUND_BASE ** k)), GROUND_BASE);
+    const levelOf = (b: ReturnType<typeof digit>) => select(b.greaterThanEqual(mudFrom), b.sub(mudFrom), b);
+    const mudOf = (b: ReturnType<typeof digit>) => select(b.greaterThanEqual(mudFrom), float(1), float(0));
+    const flags = floor(ground.div(GROUND_FLAGS));
+    const land = mod(flags, 2);
+    const vegetated = mod(floor(flags.div(2)), 2);
+
+    // Blend bands across edges: weight 1 for this tile, up to 1 for each neighbour at the shared edge.
+    const local = positionGeometry.xz;
+    const own = digit(0);
+    const level = levelOf(own).toVar();
+    const mud = mudOf(own).toVar();
+    const weight = float(1).toVar();
+    NEIGHBOUR_DIRS.forEach(([dx, dz], i) => {
+      const t = dot(local, vec2(dx, dz)).div(0.8660254);
+      const w = smoothstep(0.1, 1.0, t);
+      const n = digit(i + 1);
+      level.addAssign(levelOf(n).mul(w));
+      mud.addAssign(mudOf(n).mul(w));
+      weight.addAssign(w);
+    });
+    level.divAssign(weight);
+    mud.divAssign(weight);
+
+    const broad = mx_noise_float(positionWorld.xz.mul(1.1));
+    const fine = mx_noise_float(positionWorld.xz.mul(5.3));
+    const top = smoothstep(-0.03, -0.005, positionGeometry.y);
+
+    // Season tint on grass and forest floor.
+    const colour = mix(tint, u.seasonColour, u.seasonMix.mul(vegetated)).toVar();
+    colour.mulAssign(float(1).add(broad.mul(0.06).mul(land)));
+
+    // Worn paths.
+    const worn = level.add(broad.mul(0.28)).add(fine.mul(0.12));
+    const pathCol = mix(
+      mix(bandCol[0]!, bandCol[1]!, clamp(worn.sub(1.2), 0, 1)),
+      bandCol[2]!,
+      clamp(worn.sub(2.3), 0, 1),
+    );
+    const cover = smoothstep(0.45, 0.95, worn).mul(land).mul(top);
+    colour.assign(mix(colour, pathCol, cover));
+    const muddy = smoothstep(0.35, 0.7, mud.add(fine.mul(0.15))).mul(cover);
+    colour.assign(mix(colour, mudCol, muddy));
+
+    // Snow from the north (row 0 is north); worn paths stay as slush.
+    const snow = snowAt(u, broad).mul(land).mul(top);
+    const snowy = mix(snowCol, slushCol, cover.mul(0.3));
+    colour.assign(mix(colour, snowy, snow));
+
+    // Logistics map: fade towards a pale grey so depots and flows stand out.
+    const grey = dot(colour, vec3(0.3, 0.55, 0.15));
+    colour.assign(mix(colour, vec3(grey.mul(0.55).add(0.35)), u.mapMode.mul(0.75)));
+    return vec4(colour.mul(float(1).add(fine.mul(0.04))), 1);
+  })();
+  return m;
+}

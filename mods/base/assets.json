@@ -1,0 +1,365 @@
+{
+  "$note": "Which model draws each thing the game shows. Paths are under art/models; {season} becomes the season art, {stage} 0..5. Colours are palette names from art/palette.json or #rrggbb. Things without a model are drawn as placeholders that follow the construction stages too.",
+  "scale": 0.55,
+  "seasonArt": {
+    "spring": "summer",
+    "summer": "summer",
+    "autumn": "autumn",
+    "winter": "winter"
+  },
+  "terrain": {
+    "deep-water": "water_deep",
+    "shallow-water": "water",
+    "sand": "sand",
+    "grass": "grass",
+    "forest": "grass_dark",
+    "swamp": "moss",
+    "tundra": "#a7a98a",
+    "mountain": "stone"
+  },
+  "vegetated": ["grass", "forest", "swamp"],
+  "paths": {
+    "bands": ["trodden", "dirt", "dirt_dark"],
+    "mud": "mud",
+    "mudFrom": 4
+  },
+  "trees": {
+    "leafy": "pieces/tree_leafy_0_{season}.glb",
+    "pine": "pieces/tree_pine_0_{season}.glb",
+    "pineTerrains": ["tundra"],
+    "scale": 1.25
+  },
+  "buildings": {
+    "*": {
+      "placeholder": {
+        "shape": "house"
+      }
+    },
+    "woodcutter": {
+      "stages": "stages/woodcutter_hut_stage_{stage}.glb",
+      "placeholder": {
+        "shape": "house",
+        "roof": "thatch",
+        "sign": "log_end"
+      }
+    },
+    "bakery": {
+      "placeholder": {
+        "shape": "house",
+        "roof": "roof_tile",
+        "sign": "bread"
+      }
+    },
+    "brewery": {
+      "placeholder": {
+        "shape": "house",
+        "roof": "roof_tile",
+        "sign": "grain"
+      }
+    },
+    "butcher": {
+      "placeholder": {
+        "shape": "house",
+        "roof": "roof_tile",
+        "sign": "p_red"
+      }
+    },
+    "charcoal-burner": {
+      "placeholder": {
+        "shape": "house",
+        "roof": "thatch",
+        "sign": "iron"
+      }
+    },
+    "clay-pit": {
+      "placeholder": {
+        "shape": "house",
+        "roof": "thatch",
+        "sign": "dirt",
+        "size": [1.4, 0.8, 1.2]
+      }
+    },
+    "coal-mine": {
+      "placeholder": {
+        "shape": "house",
+        "roof": "stone_dark",
+        "sign": "iron"
+      }
+    },
+    "farm": {
+      "placeholder": {
+        "shape": "house",
+        "roof": "thatch",
+        "sign": "grain",
+        "size": [2.8, 1.3, 2]
+      }
+    },
+    "fisher": {
+      "placeholder": {
+        "shape": "house",
+        "roof": "thatch",
+        "sign": "fish"
+      }
+    },
+    "iron-mine": {
+      "placeholder": {
+        "shape": "house",
+        "roof": "stone_dark",
+        "sign": "au_dark"
+      }
+    },
+    "kiln": {
+      "placeholder": {
+        "shape": "house",
+        "roof": "roof_tile",
+        "sign": "roof_tile"
+      }
+    },
+    "mill": {
+      "placeholder": {
+        "shape": "house",
+        "roof": "thatch",
+        "sign": "plaster",
+        "size": [2.8, 1.3, 2]
+      }
+    },
+    "pig-farm": {
+      "placeholder": {
+        "shape": "house",
+        "roof": "thatch",
+        "sign": "skin",
+        "size": [2.8, 1.3, 2]
+      }
+    },
+    "quarry": {
+      "placeholder": {
+        "shape": "house",
+        "roof": "stone_dark",
+        "sign": "stone_block"
+      }
+    },
+    "salt-works": {
+      "placeholder": {
+        "shape": "house",
+        "roof": "thatch",
+        "sign": "snow"
+      }
+    },
+    "sawmill": {
+      "placeholder": {
+        "shape": "house",
+        "roof": "thatch",
+        "sign": "plank"
+      }
+    },
+    "sheep-farm": {
+      "placeholder": {
+        "shape": "house",
+        "roof": "thatch",
+        "sign": "shirt",
+        "size": [2.8, 1.3, 2]
+      }
+    },
+    "smelter": {
+      "placeholder": {
+        "shape": "house",
+        "roof": "roof_tile",
+        "sign": "iron"
+      }
+    },
+    "smokehouse": {
+      "placeholder": {
+        "shape": "house",
+        "roof": "thatch",
+        "sign": "beam"
+      }
+    },
+    "tannery": {
+      "placeholder": {
+        "shape": "house",
+        "roof": "thatch",
+        "sign": "leather"
+      }
+    },
+    "toolsmith": {
+      "placeholder": {
+        "shape": "house",
+        "roof": "roof_tile",
+        "sign": "iron"
+      }
+    },
+    "weaponsmith": {
+      "placeholder": {
+        "shape": "house",
+        "roof": "roof_tile",
+        "sign": "p_red"
+      }
+    },
+    "weaver": {
+      "placeholder": {
+        "shape": "house",
+        "roof": "thatch",
+        "sign": "sack"
+      }
+    },
+    "well": {
+      "placeholder": {
+        "shape": "house",
+        "roof": "stone",
+        "sign": "water",
+        "size": [1.4, 0.8, 1.2]
+      }
+    }
+  },
+  "depot": {
+    "model": "pieces/depot_{season}.glb",
+    "placeholder": {
+      "shape": "house",
+      "size": [3, 1.6, 2.4],
+      "roof": "roof_tile"
+    }
+  },
+  "house": {
+    "placeholder": {
+      "shape": "house",
+      "size": [1.8, 1, 1.5],
+      "roof": "thatch"
+    }
+  },
+  "quarters": {
+    "placeholder": {
+      "shape": "house",
+      "size": [3.4, 1.8, 2.6],
+      "roof": "roof_tile",
+      "sign": "p_blue"
+    }
+  },
+  "porter": {
+    "model": "pieces/carrier_0_{season}.glb",
+    "placeholder": {
+      "shape": "figure"
+    }
+  },
+  "worker": {
+    "model": "pieces/woodcutter_{season}.glb",
+    "placeholder": {
+      "shape": "figure",
+      "body": "shirt"
+    }
+  },
+  "goods": {
+    "*": {
+      "shape": "sack",
+      "colour": "sack"
+    },
+    "logs": {
+      "shape": "log",
+      "colour": "bark",
+      "pile": "pieces/doorstep_logs_{season}.glb"
+    },
+    "firewood": {
+      "shape": "log",
+      "colour": "log_end"
+    },
+    "planks": {
+      "shape": "plank",
+      "colour": "plank"
+    },
+    "offcuts": {
+      "shape": "plank",
+      "colour": "plank_dark"
+    },
+    "stone": {
+      "shape": "block",
+      "colour": "stone_block"
+    },
+    "bricks": {
+      "shape": "block",
+      "colour": "roof_tile"
+    },
+    "clay": {
+      "shape": "lump",
+      "colour": "dirt"
+    },
+    "coal": {
+      "shape": "lump",
+      "colour": "#2e2b29"
+    },
+    "charcoal": {
+      "shape": "lump",
+      "colour": "#3d3a36"
+    },
+    "iron-ore": {
+      "shape": "lump",
+      "colour": "au_dark"
+    },
+    "iron": {
+      "shape": "block",
+      "colour": "iron"
+    },
+    "tools": {
+      "shape": "block",
+      "colour": "#8a8f96"
+    },
+    "weapons": {
+      "shape": "block",
+      "colour": "#b8bcc2"
+    },
+    "salt": {
+      "shape": "sack",
+      "colour": "snow"
+    },
+    "wheat": {
+      "shape": "sack",
+      "colour": "grain"
+    },
+    "flour": {
+      "shape": "sack",
+      "colour": "#f2ead6"
+    },
+    "bread": {
+      "shape": "lump",
+      "colour": "bread"
+    },
+    "beer": {
+      "shape": "barrel",
+      "colour": "plank_dark"
+    },
+    "water": {
+      "shape": "barrel",
+      "colour": "water"
+    },
+    "fish": {
+      "shape": "lump",
+      "colour": "fish"
+    },
+    "meat": {
+      "shape": "lump",
+      "colour": "#b5524a"
+    },
+    "pigs": {
+      "shape": "lump",
+      "colour": "#e8a8a0"
+    },
+    "hides": {
+      "shape": "plank",
+      "colour": "leather"
+    },
+    "leather": {
+      "shape": "plank",
+      "colour": "#9a6a3e"
+    },
+    "wool": {
+      "shape": "sack",
+      "colour": "#f4f0e6"
+    },
+    "cloth": {
+      "shape": "plank",
+      "colour": "#c9b98f"
+    },
+    "preserved-food": {
+      "shape": "barrel",
+      "colour": "au"
+    }
+  }
+}

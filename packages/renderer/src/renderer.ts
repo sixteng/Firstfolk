@@ -1,9 +1,78 @@
 import type { WorldChunkData, WorldSnapshot } from '@game/world';
+import type { AssetManifest } from './assets';
+
+/** Calendar position, for the sun, the seasons and lit windows. */
+export interface FrameTime {
+  tickOfDay: number;
+  ticksPerDay: number;
+  /** Season name from the time config, such as "winter". */
+  season: string;
+  /** Day within the season, from 0. */
+  day: number;
+  daysPerSeason: number;
+}
+
+/** A production building as the renderer draws it. */
+export interface FrameBuilding {
+  id: number;
+  /** Building type id from the production data, such as "woodcutter". */
+  type: string;
+  col: number;
+  row: number;
+  level: number;
+  /** Someone works here right now. */
+  working: boolean;
+  /**
+   * Construction progress in percent, 0 (staked out) to 100 (finished).
+   * Left out for finished buildings.
+   */
+  construction?: number;
+}
+
+export interface FrameHouse {
+  id: number;
+  col: number;
+  row: number;
+  level: number;
+  /** The HQ's quarters for the first settlers. */
+  quarters: boolean;
+  residents: number;
+}
+
+export interface FrameDepot {
+  id: number;
+  col: number;
+  row: number;
+  level: number;
+  /** Area radius in tiles. */
+  radius: number;
+  network: number;
+}
 
 /** The parts of a simulation snapshot the renderer draws. */
 export interface FrameSnapshot {
   tick: number;
   world?: WorldSnapshot;
+  time?: FrameTime;
+  buildings?: FrameBuilding[];
+  houses?: FrameHouse[];
+  depots?: FrameDepot[];
+  /** Good ids; porters and piles refer to goods by index into this list. */
+  goods?: string[];
+  /** Walking porters: col, row, good index (-1 = empty hands), porter id, per porter. */
+  porters?: Int32Array;
+  /** Doorstep piles: col, row, good index, amount. */
+  piles?: Int32Array;
+}
+
+/** View settings that override what the snapshot says. For playtests and art review; never game state. */
+export interface ViewOverrides {
+  /** Construction progress in percent for every building, or null to follow the game. */
+  construction: number | null;
+  /** Hour of day 0..24, or null to follow the game clock. */
+  hour: number | null;
+  /** Season name, or null to follow the game calendar. */
+  season: string | null;
 }
 
 /**
@@ -33,12 +102,18 @@ export interface Renderer {
   lookAt(col: number, row: number): void;
   /** Set the zoom, clamped to `zoomRange`. 1 shows about 60 world units top to bottom. */
   setZoom(zoom: number): void;
-  readonly zoomRange: { min: number; max: number; detail: number };
+  /** `map`: below this zoom the logistics map takes over from settlers and buildings. */
+  readonly zoomRange: { min: number; max: number; detail: number; map: number };
   /** The tile at the centre of the view, and the zoom. */
   camera(): { col: number; row: number; zoom: number };
   /** Debug overlays by name, and whether each is on. */
   overlays(): Record<string, boolean>;
   setOverlay(name: string, on: boolean): void;
+  /** Current view overrides. */
+  overrides(): ViewOverrides;
+  setOverride<K extends keyof ViewOverrides>(name: K, value: ViewOverrides[K]): void;
+  /** Models still loading, and models that failed (drawn as placeholders). */
+  assetStatus(): { loading: number; failed: string[] };
   /** Draw a frame now and return it as a PNG data URL. Only the 3D view, no HTML on top. */
   capture(): string;
   dispose(): void;
@@ -47,4 +122,8 @@ export interface Renderer {
 export interface RendererOptions {
   /** Draw the hidden mineral deposits. A debug view: players never see this. */
   showDeposits?: boolean;
+  /** Which models and colours to draw things with. Without it everything is a placeholder. */
+  assets?: AssetManifest;
+  /** URL for a model file named in the manifest; null if the file is missing. */
+  assetUrl?: (file: string) => string | null;
 }

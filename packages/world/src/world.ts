@@ -104,6 +104,8 @@ export interface WorldChunkData {
   trees: LayerArray | null;
   /** Pairs of (local tile index, (kind << 16) | amount). For debug views only: deposits are hidden. */
   deposits: Int32Array;
+  /** Other modules' layers marked `shown`, by layer id, where the chunk holds data. */
+  layers: Record<string, LayerArray>;
 }
 
 /** The whole map at plan resolution, for far zoom and the minimap. */
@@ -226,12 +228,18 @@ export function chunkData(state: WorldState, index: number): WorldChunkData {
     deposits[2 * k] = ((row - baseRow) << CHUNK_SHIFT) | (col - baseCol);
     deposits[2 * k + 1] = state.deposits.get(col, row)!;
   });
+  const layers: Record<string, LayerArray> = {};
+  for (const layer of state.layers.shownLayers()) {
+    const data = layer.chunk(index);
+    if (data) layers[layer.id] = data.slice();
+  }
   return {
     index,
     height: state.height.chunk(index)?.slice() ?? null,
     terrain: state.terrain.chunk(index)?.slice() ?? null,
     trees: state.trees.chunk(index)?.slice() ?? null,
     deposits,
+    layers,
   };
 }
 
