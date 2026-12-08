@@ -1,0 +1,10 @@
+{
+  "name": "@game/sim",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Deterministic simulation core: module contract, tick runner, commands, RNG, state hash, config layers, mod loading. No runtime dependencies.",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

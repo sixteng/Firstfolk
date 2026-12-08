@@ -1,0 +1,45 @@
+# Untitled settlement game
+
+A settlement-building game inspired by the Settlers series, with its own mechanics: depot logistics, emergent worn paths, supply-driven warfare. The name is still being chosen, so packages use the placeholder scope `@game/*`.
+
+## Running it
+
+Needs Node 22.12 or newer.
+
+```sh
+npm install
+npm run dev        # http://localhost:5173  (add ?seed=123 for a fixed map)
+```
+
+Drag to pan, scroll to zoom. The corner shows the seed, graphics backend, tick, game date and the state hash.
+
+| Command              | What it does                                      |
+| -------------------- | ------------------------------------------------- |
+| `npm run dev`        | Dev server with hot reload                        |
+| `npm run build`      | Production build into `packages/game/dist`        |
+| `npm run check`      | Typecheck, lint and test: run before every commit |
+| `npm run test:watch` | Tests in watch mode                               |
+| `npm run format`     | Format everything with Prettier                   |
+
+## Layout
+
+```
+packages/
+  sim/       Simulation core: module contract, fixed-tick runner, commands,
+             seeded RNG, state hash, layered config, mod ordering. No dependencies.
+  world/     Hex grid, 64×64 chunks, typed map layers, the World module.
+  time/      Time module: calendar and the "wake me at tick N" scheduler.
+  renderer/  Renderer interface and the three.js implementation.
+  game/      Browser app: sim worker, input, HUD, wires it all together.
+mods/
+  base/      The base game, loaded as a data mod.
+```
+
+## How it fits together
+
+- **The simulation is the game.** It runs headless in a Web Worker at 10 ticks per second and changes only through commands. The same seed, mods and commands give the same state hash on every machine. That gives us replays, tiny saves, regression tests and lockstep multiplayer later.
+- **Modules** each own plain-data state, a `tick`, the services they `need` and `provide`, and typed config defaults. They talk through services and events, never by importing each other. Tick order is fixed in `packages/game/src/sim/createGameSim.ts`.
+- **The renderer** only reads snapshots. three.js is used as a low-level toolkit (instanced meshes filled from typed arrays), behind the `Renderer` interface.
+- **Mods**: the base game is a mod. A mod's `config` is layered over each module's defaults in load order. Unknown keys fail loudly.
+
+Design docs: [architecture](https://claude.ai/artifact/4YxnGyk5SLUfFEfTG7NC1V), [logistics](https://claude.ai/artifact/KHXtUTjZ2PRBP8KAAzL8Fb), [production](https://claude.ai/artifact/EGt9wX4dbevpC2wQQTSLes), [map and world](https://claude.ai/artifact/S3vYuMzBiuxw462x2jXaMz), [housing](https://claude.ai/artifact/UJ3Egfarh9LSMMuPcXb18H), [art](https://claude.ai/artifact/AV1hJ2WLaCyDj3VpbgpEqc).

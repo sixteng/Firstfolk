@@ -1,0 +1,13 @@
+{
+  "name": "@game/time",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Time module: calendar (days, seasons, years) and a 'wake me at tick N' scheduler.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@game/sim": "*"
+  }
+}

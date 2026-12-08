@@ -1,0 +1,17 @@
+{
+  "name": "@game/renderer",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Renderer interface and the three.js implementation. The only package that knows about three.js.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@game/world": "*",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0"
+  }
+}

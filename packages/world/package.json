@@ -1,0 +1,13 @@
+{
+  "name": "@game/world",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Hex grid, 64x64 chunks, typed map layers and the World module. Knows nothing about players, goods or buildings.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@game/sim": "*"
+  }
+}

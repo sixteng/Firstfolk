@@ -1,0 +1,18 @@
+{
+  "id": "base",
+  "version": "0.0.0",
+  "title": "Base game",
+  "dependencies": [],
+  "config": {
+    "time": {
+      "ticksPerDay": 600,
+      "daysPerSeason": 8,
+      "seasons": ["spring", "summer", "autumn", "winter"]
+    },
+    "world": {
+      "widthChunks": 2,
+      "heightChunks": 2,
+      "terrains": ["grass", "forest"]
+    }
+  }
+}

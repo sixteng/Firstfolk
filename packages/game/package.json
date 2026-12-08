@@ -1,0 +1,19 @@
+{
+  "name": "@game/game",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Browser game shell: runs the simulation in a worker, sends commands, hands snapshots to the renderer.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@game/mod-base": "*",
+    "@game/renderer": "*",
+    "@game/sim": "*",
+    "@game/time": "*",
+    "@game/world": "*"
+  }
+}
