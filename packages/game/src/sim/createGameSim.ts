@@ -6,8 +6,8 @@ import {
   instantNetworkModule,
   mergeProduction,
   parseProduction,
-  terrainResourcesModule,
 } from '@game/production';
+import { resourcesModule } from '@game/resources';
 import { modListHash, orderMods, Simulation, type AnyModule, type ModManifest } from '@game/sim';
 import { timeModule } from '@game/time';
 import { worldModule } from '@game/world';
@@ -23,8 +23,9 @@ export type GameMod = ModManifest & { production?: unknown };
  * house is in, firewood deliveries), Production needs both. Logistics gets its
  * porters from Population through events, so it needs nothing from it.
  *
- * Until logistics and the world's resources exist, stand-ins provide their
- * interfaces: an instant-delivery network and terrain-based resources.
+ * Until logistics exists, a stand-in provides its interface: an instant-delivery
+ * network. Map resources come from World's deposits, trees and water bodies
+ * through the Resources module.
  */
 export function gameModules(mods: readonly GameMod[]): AnyModule[] {
   const parsed = [];
@@ -37,7 +38,7 @@ export function gameModules(mods: readonly GameMod[]): AnyModule[] {
   return [
     timeModule,
     worldModule,
-    terrainResourcesModule,
+    resourcesModule,
     instantNetworkModule,
     populationModule,
     createProductionModule(mergeProduction(parsed)),

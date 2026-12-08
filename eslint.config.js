@@ -13,6 +13,7 @@ const SIM_CODE = [
   'packages/time/src/**',
   'packages/production/src/**',
   'packages/population/src/**',
+  'packages/resources/src/**',
   'mods/*/src/**',
 ];
 

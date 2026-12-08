@@ -2,6 +2,9 @@ import { defineModule, Simulation } from '@game/sim';
 import { describe, expect, it } from 'vitest';
 import { timeModule } from '@game/time';
 import { worldModule, type WorldService, type WorldSnapshot, type WorldState } from '@game/world';
+import baseMod from '@game/mod-base/mod.json';
+import baseProduction from '@game/mod-base/production.json';
+import { parseProduction } from '@game/production';
 import { createGameSim } from './createGameSim';
 
 function hashAfter(seed: number, ticks: number): number {
@@ -27,6 +30,14 @@ describe('game simulation', () => {
     expect(world.overview?.w).toBe(512);
     expect(world.starts).toHaveLength(1);
     expect(world.chunks).toHaveLength(0);
+  });
+
+  it('maps every resource the base recipes name onto the world', () => {
+    const named = parseProduction(baseProduction)
+      .data.recipes.map((r) => r.resource)
+      .filter(Boolean);
+    const sources = (baseMod.config.resources.sources as { name: string }[]).map((s) => s.name);
+    expect(named.filter((name) => !sources.includes(name))).toEqual([]);
   });
 });
 

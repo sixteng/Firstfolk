@@ -93,6 +93,72 @@
         "recoverPercentPerDay": 5
       }
     },
+    "resources": {
+      "depositsRunOut": true,
+      "sources": [
+        {
+          "name": "stone-deposit",
+          "kind": "deposit",
+          "reach": 4,
+          "deposits": ["stone"],
+          "perCycle": 1
+        },
+        {
+          "name": "coal-seam",
+          "kind": "deposit",
+          "reach": 2,
+          "deposits": ["coal"],
+          "perCycle": 1
+        },
+        {
+          "name": "ore-seam",
+          "kind": "deposit",
+          "reach": 2,
+          "deposits": ["iron-ore"],
+          "perCycle": 1
+        },
+        {
+          "name": "salt-deposit",
+          "kind": "deposit",
+          "reach": 2,
+          "deposits": ["salt"],
+          "perCycle": 1
+        },
+        {
+          "name": "clay-deposit",
+          "kind": "deposit",
+          "reach": 3,
+          "deposits": ["clay"],
+          "perCycle": 1
+        },
+        {
+          "name": "forest",
+          "kind": "trees",
+          "reach": 6
+        },
+        {
+          "name": "water-body",
+          "kind": "fish",
+          "reach": 5,
+          "perCycle": 1,
+          "freezeSeasons": ["winter"],
+          "freezeBelowTemperature": 100
+        },
+        {
+          "name": "field",
+          "kind": "terrain",
+          "reach": 3,
+          "terrains": ["grass"],
+          "minFertility": 60
+        },
+        {
+          "name": "pasture",
+          "kind": "terrain",
+          "reach": 3,
+          "terrains": ["grass", "tundra"]
+        }
+      ]
+    },
     "production": {
       "maxChainSteps": 4,
       "toolGood": "tools",
