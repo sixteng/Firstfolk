@@ -30,12 +30,16 @@ packages/
              seeded RNG, state hash, layered config, mod ordering. No dependencies.
   world/     Hex grid, 64×64 chunks, typed map layers, the World module.
   time/      Time module: calendar and the "wake me at tick N" scheduler.
+  production/ Production module: data-driven goods, buildings and recipes, plus
+             stand-ins (instant network, fixed worker pool) until logistics,
+             housing and world resources exist. Data format: DATA_FORMAT.md.
   renderer/  Renderer interface and the three.js implementation.
   game/      Browser app: sim worker, input, HUD, wires it all together.
   chain-tool/ Developer tool: edits goods, buildings and recipes in mods/*/production.json,
              shows the chains as a graph, flags broken links and loops, calculates ratios.
 mods/
-  base/      The base game, loaded as a data mod.
+  base/      The base game, loaded as a data mod: mod.json (config) and
+             production.json (goods, buildings, recipes, ration tiers).
 ```
 
 ## How it fits together

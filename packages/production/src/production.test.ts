@@ -1,0 +1,386 @@
+import { Simulation, type ConfigLayer } from '@game/sim';
+import { timeModule } from '@game/time';
+import { worldModule } from '@game/world';
+import { describe, expect, it } from 'vitest';
+import { parseProduction, type ProductionData } from './data';
+import type { InstantNetworkState } from './standIns/instantNetwork';
+import {
+  createProductionModule,
+  fixedWorkforceModule,
+  instantNetworkModule,
+  Status,
+  terrainResourcesModule,
+  type ProductionSnapshot,
+  type ProductionState,
+} from './index';
+
+const g = (good: string, amount = 1) => ({ good, amount });
+
+/** A small world: woodcutter → sawmill (planks + offcuts), a bakery with swappable fuel, a mine that eats. */
+const DATA: ProductionData = parseProduction({
+  goods: [
+    { id: 'beer', name: 'Beer', group: 'food', endUse: true },
+    { id: 'bread', name: 'Bread', group: 'food', endUse: true },
+    { id: 'coal', name: 'Coal', group: 'fuel' },
+    { id: 'firewood', name: 'Firewood', group: 'fuel' },
+    { id: 'fish', name: 'Fish', group: 'food', endUse: true, spoilDays: 2 },
+    { id: 'flour', name: 'Flour', group: 'food' },
+    { id: 'logs', name: 'Logs', group: 'building' },
+    { id: 'meat', name: 'Meat', group: 'food', endUse: true },
+    { id: 'offcuts', name: 'Offcuts', group: 'building', endUse: true },
+    { id: 'ore', name: 'Ore', group: 'metal', endUse: true },
+    { id: 'planks', name: 'Planks', group: 'building', endUse: true },
+    { id: 'tools', name: 'Tools', group: 'metal', endUse: true },
+  ],
+  buildings: [
+    { id: 'bakery', name: 'Bakery', maxWorkers: 2, upgradeLevels: 1, workersPerLevel: 2 },
+    { id: 'mine', name: 'Mine', maxWorkers: 1, extraction: true, rations: true },
+    { id: 'sawmill', name: 'Sawmill', maxWorkers: 1 },
+    { id: 'woodcutter', name: 'Woodcutter', maxWorkers: 2, extraction: true },
+  ],
+  recipes: [
+    {
+      id: 'bread',
+      building: 'bakery',
+      workTicks: 10,
+      inputs: [[g('flour')], [g('coal'), g('firewood', 2)]],
+      outputs: [g('bread')],
+    },
+    { id: 'logs', building: 'woodcutter', workTicks: 10, outputs: [g('logs')], resource: 'anywhere' },
+    { id: 'ore', building: 'mine', workTicks: 100, outputs: [g('ore')], resource: 'anywhere' },
+    {
+      id: 'planks',
+      building: 'sawmill',
+      workTicks: 10,
+      inputs: [[g('logs')]],
+      outputs: [g('planks', 2)],
+      byproducts: [g('offcuts')],
+    },
+  ],
+  rationTiers: [
+    {
+      id: 'fine',
+      name: 'Fine',
+      rank: 3,
+      speedBonus: 100,
+      meal: [[g('bread'), g('fish')], [g('meat')], [g('beer')]],
+    },
+    { id: 'good', name: 'Good', rank: 2, speedBonus: 50, meal: [[g('bread'), g('fish')], [g('meat')]] },
+    { id: 'simple', name: 'Simple', rank: 1, speedBonus: 0, meal: [[g('bread'), g('fish')]] },
+  ],
+}).data;
+
+const TICKS_PER_DAY = 100;
+
+function makeSim(config: ConfigLayer = {}, data = DATA, seed = 1): Simulation {
+  return new Simulation({
+    seed,
+    modules: [
+      timeModule,
+      worldModule,
+      terrainResourcesModule,
+      fixedWorkforceModule,
+      instantNetworkModule,
+      createProductionModule(data),
+    ],
+    config: [
+      {
+        time: { ticksPerDay: TICKS_PER_DAY, daysPerSeason: 10 },
+        world: { widthChunks: 1, heightChunks: 1 },
+        terrainResources: { everywhere: ['anywhere'] },
+        instantNetwork: { defaultKeep: 1000, startStock: [g('tools', 20)] },
+        production: { toolLifeTicks: 100_000, mealTicks: 1000 },
+      },
+      config,
+    ],
+  });
+}
+
+let nextTick = 0;
+function command(sim: Simulation, type: string, data: unknown): void {
+  nextTick = sim.tick;
+  sim.enqueue({ tick: nextTick, player: 0, type, data });
+}
+
+function run(sim: Simulation, ticks: number): void {
+  for (let i = 0; i < ticks; i++) sim.step();
+}
+
+const net = (sim: Simulation) => sim.stateOf<InstantNetworkState>('instantNetwork');
+const stock = (sim: Simulation, good: string, network = 0) => net(sim).stock.get(`${network}|${good}`) ?? 0;
+const building = (sim: Simulation, id = 0) =>
+  (sim.snapshot().modules['production'] as ProductionSnapshot).buildings.find((b) => b.id === id)!;
+const prod = (sim: Simulation) => sim.stateOf<ProductionState>('production');
+
+function place(sim: Simulation, type: string, col = 5, row = 5): void {
+  command(sim, 'production/place', { building: type, col, row });
+  sim.step();
+}
+
+describe('production', () => {
+  it('works until the network holds its Keep amount, then idles', () => {
+    const sim = makeSim();
+    command(sim, 'network/setKeep', { network: 0, good: 'logs', amount: 5 });
+    place(sim, 'woodcutter');
+    run(sim, 300);
+    expect(stock(sim, 'logs')).toBe(5);
+    expect(building(sim).status).toBe(Status.KeepMet);
+  });
+
+  it('scales output in a straight line with active workers', () => {
+    const produced = (workers: number) => {
+      const sim = makeSim();
+      place(sim, 'woodcutter');
+      command(sim, 'production/setWorkers', { id: 0, count: workers });
+      run(sim, 400);
+      return stock(sim, 'logs');
+    };
+    const one = produced(1);
+    expect(one).toBeGreaterThan(10);
+    expect(Math.abs(produced(2) - 2 * one)).toBeLessThanOrEqual(2);
+  });
+
+  it('turns inputs into outputs and byproducts through the network', () => {
+    const sim = makeSim();
+    place(sim, 'woodcutter');
+    place(sim, 'sawmill', 6, 5);
+    run(sim, 400);
+    expect(stock(sim, 'planks')).toBeGreaterThan(10);
+    expect(stock(sim, 'offcuts')).toBeGreaterThan(5);
+    expect(stock(sim, 'planks')).toBe(2 * (stock(sim, 'offcuts') + building(sim, 1).doorstep / 3));
+  });
+
+  it('piles an unused byproduct on the doorstep until the building stops', () => {
+    const sim = makeSim();
+    command(sim, 'network/setKeep', { network: 0, good: 'offcuts', amount: 0 });
+    command(sim, 'network/addStock', { network: 0, good: 'logs', amount: 100 });
+    place(sim, 'sawmill');
+    run(sim, 300);
+    expect(building(sim).status).toBe(Status.DoorstepFull);
+    expect(building(sim).doorstep).toBeGreaterThanOrEqual(6);
+    const planks = stock(sim, 'planks');
+    run(sim, 100);
+    expect(stock(sim, 'planks')).toBe(planks);
+
+    // Once a Keep list pulls offcuts, they are taken away and work resumes.
+    command(sim, 'network/setKeep', { network: 0, good: 'offcuts', amount: 50 });
+    run(sim, 100);
+    expect(stock(sim, 'planks')).toBeGreaterThan(planks);
+  });
+
+  it('uses the best input it can get, and respects blocked inputs per network', () => {
+    const sim = makeSim();
+    command(sim, 'network/addStock', { network: 0, good: 'flour', amount: 100 });
+    command(sim, 'network/addStock', { network: 0, good: 'coal', amount: 10 });
+    command(sim, 'network/addStock', { network: 0, good: 'firewood', amount: 100 });
+    command(sim, 'network/setKeep', { network: 0, good: 'bread', amount: 8 });
+    place(sim, 'bakery');
+    run(sim, 200);
+    expect(stock(sim, 'bread')).toBe(8);
+    // Coal is preferred; firewood was not touched.
+    expect(stock(sim, 'firewood')).toBe(100);
+
+    command(sim, 'production/blockInput', { network: 0, building: 'bakery', good: 'coal', blocked: true });
+    command(sim, 'network/setKeep', { network: 0, good: 'bread', amount: 1000 });
+    run(sim, 200);
+    expect(stock(sim, 'firewood')).toBeLessThan(100);
+    // Coal left in the buffer stays there: blocked goods are not used.
+    const coalUsed = 10 - stock(sim, 'coal');
+    run(sim, 100);
+    expect(10 - stock(sim, 'coal')).toBe(coalUsed);
+  });
+
+  it('falls back to the next input when the preferred one runs out', () => {
+    const sim = makeSim();
+    command(sim, 'network/addStock', { network: 0, good: 'flour', amount: 100 });
+    command(sim, 'network/addStock', { network: 0, good: 'coal', amount: 3 });
+    command(sim, 'network/addStock', { network: 0, good: 'firewood', amount: 100 });
+    place(sim, 'bakery');
+    run(sim, 300);
+    expect(stock(sim, 'coal')).toBe(0);
+    expect(stock(sim, 'bread')).toBeGreaterThan(10);
+    // Each bread after the coal ran out burned 2 firewood.
+    expect(100 - stock(sim, 'firewood')).toBe(2 * (stock(sim, 'bread') - 3) + firewoodInBuffer(sim));
+  });
+
+  it('needs a tool per active worker, and tools wear out', () => {
+    const sim = makeSim({
+      instantNetwork: { startStock: [g('tools', 1)] },
+      production: { toolLifeTicks: 50 },
+    });
+    place(sim, 'woodcutter');
+    run(sim, 40);
+    // Two workers, one tool: only one works.
+    expect(prod(sim).workers[0]).toBe(2);
+    run(sim, 100);
+    expect(building(sim).status).toBe(Status.NoTools);
+    const logs = stock(sim, 'logs');
+    expect(logs).toBeGreaterThanOrEqual(4);
+    expect(logs).toBeLessThanOrEqual(6);
+
+    command(sim, 'network/addStock', { network: 0, good: 'tools', amount: 2 });
+    run(sim, 20);
+    expect(building(sim).status).toBe(Status.Working);
+  });
+
+  it('keeps tools forever when tool wear is switched off', () => {
+    const sim = makeSim({
+      instantNetwork: { startStock: [g('tools', 2)] },
+      production: { toolLifeTicks: 50, toolWear: false },
+    });
+    place(sim, 'woodcutter');
+    run(sim, 500);
+    expect(building(sim).status).toBe(Status.Working);
+  });
+
+  describe('rations', () => {
+    const allFood = [g('tools', 5), g('bread', 100), g('meat', 100), g('beer', 100)];
+
+    function ore(cap: string, food = allFood): { ore: number; tier: string | null; sim: Simulation } {
+      const sim = makeSim({ instantNetwork: { startStock: food } });
+      command(sim, 'production/setRationCap', { network: 0, building: 'mine', tier: cap });
+      place(sim, 'mine');
+      run(sim, 2000);
+      return { ore: stock(sim, 'ore'), tier: building(sim).rationTier, sim };
+    }
+
+    it('eats the best tier up to the cap, and better food works faster', () => {
+      const simple = ore('simple');
+      const fine = ore('fine');
+      expect(simple.tier).toBe('simple');
+      expect(fine.tier).toBe('fine');
+      // Fine has a +100% bonus in this data: about twice the output.
+      expect(fine.ore).toBeGreaterThanOrEqual(2 * simple.ore - 2);
+      // Better food costs more raw food.
+      expect(stock(fine.sim, 'meat')).toBeLessThan(100);
+      expect(stock(simple.sim, 'meat')).toBe(100);
+    });
+
+    it('falls back below the cap, never above it', () => {
+      const fallback = ore('fine', [g('tools', 5), g('bread', 100)]);
+      expect(fallback.tier).toBe('simple');
+      expect(fallback.ore).toBeGreaterThan(0);
+    });
+
+    it('waits for food when nothing at or below the cap is there', () => {
+      const sim = makeSim({ instantNetwork: { startStock: [g('tools', 5), g('meat', 100)] } });
+      place(sim, 'mine');
+      run(sim, 100);
+      expect(building(sim).status).toBe(Status.WaitingForFood);
+      expect(stock(sim, 'ore')).toBe(0);
+    });
+
+    it('lets one building override its network cap', () => {
+      const sim = makeSim({ instantNetwork: { startStock: allFood } });
+      place(sim, 'mine');
+      command(sim, 'production/setBuildingRationCap', { id: 0, tier: 'good' });
+      // The current meal lasts 1000 worker-ticks before the next one is chosen.
+      run(sim, 1500);
+      expect(building(sim).rationTier).toBe('good');
+    });
+  });
+
+  it('spoils old food in building buffers when spoilage is on', () => {
+    const fishLeft = (spoilage: boolean) => {
+      // Workers never get tools, so the fish they were sent is never eaten.
+      const sim = makeSim({
+        instantNetwork: { startStock: [g('fish', 10)] },
+        production: { spoilage },
+      });
+      place(sim, 'mine');
+      run(sim, 20);
+      const local = prod(sim).tables.buildings[1]!.bufferGoods.indexOf('fish');
+      expect(prod(sim).buffer[0]![local]).toBeGreaterThan(0);
+      run(sim, 3 * TICKS_PER_DAY);
+      return stock(sim, 'fish') + prod(sim).buffer[0]![local]!;
+    };
+    expect(fishLeft(true)).toBeLessThan(10);
+    expect(fishLeft(false)).toBe(10);
+  });
+
+  it('only runs seasonal recipes in their season', () => {
+    const data = structuredClone(DATA);
+    data.recipes.find((r) => r.id === 'logs')!.season = 'summer';
+    const sim = makeSim({}, data);
+    place(sim, 'woodcutter');
+    run(sim, 100);
+    expect(building(sim).status).toBe(Status.OutOfSeason);
+    // Spring lasts 10 days of 100 ticks.
+    run(sim, 1000);
+    expect(stock(sim, 'logs')).toBeGreaterThan(0);
+  });
+
+  it('keeps settings per network', () => {
+    const sim = makeSim({ instantNetwork: { networkWidth: 10 } });
+    command(sim, 'network/setKeep', { network: 1, good: 'logs', amount: 3 });
+    place(sim, 'woodcutter', 2, 2);
+    place(sim, 'woodcutter', 12, 2);
+    command(sim, 'network/addStock', { network: 1, good: 'tools', amount: 5 });
+    run(sim, 300);
+    expect(stock(sim, 'logs', 0)).toBeGreaterThan(20);
+    expect(stock(sim, 'logs', 1)).toBe(3);
+  });
+
+  it('raises max workers on upgrade, and returns workers on removal', () => {
+    const sim = makeSim({ fixedWorkforce: { pool: 10 } });
+    place(sim, 'bakery');
+    run(sim, 20);
+    expect(building(sim).workers).toBe(2);
+    command(sim, 'production/upgrade', { id: 0 });
+    run(sim, 20);
+    expect(building(sim).maxWorkers).toBe(4);
+    expect(building(sim).workers).toBe(4);
+    command(sim, 'production/upgrade', { id: 0 });
+    sim.step();
+    expect(building(sim).level).toBe(1);
+
+    command(sim, 'production/remove', { id: 0 });
+    sim.step();
+    expect(building(sim)).toBeUndefined();
+    expect(sim.stateOf<{ free: number }>('fixedWorkforce').free).toBe(10);
+  });
+
+  it('ignores malformed commands', () => {
+    const sim = makeSim();
+    for (const data of [
+      null,
+      3,
+      { building: 'castle', col: 1, row: 1 },
+      { building: 'mine', col: 1.5, row: 1 },
+    ]) {
+      command(sim, 'production/place', data);
+    }
+    command(sim, 'production/setWorkers', { id: 7, count: 1 });
+    command(sim, 'production/setRationCap', { network: 0, building: 'mine', tier: 'royal' });
+    sim.step();
+    expect(prod(sim).type).toHaveLength(0);
+  });
+
+  it('is deterministic', () => {
+    const play = (seed: number) => {
+      const sim = makeSim({}, DATA, seed);
+      command(sim, 'network/addStock', { network: 0, good: 'flour', amount: 50 });
+      command(sim, 'network/addStock', { network: 0, good: 'fish', amount: 50 });
+      place(sim, 'woodcutter');
+      place(sim, 'sawmill', 7, 7);
+      place(sim, 'bakery', 9, 3);
+      place(sim, 'mine', 3, 9);
+      run(sim, 1500);
+      return sim.hash();
+    };
+    expect(play(5)).toBe(play(5));
+  });
+
+  it('refuses data with errors', () => {
+    const data = structuredClone(DATA);
+    data.recipes[0]!.inputs.push([g('unobtainium')]);
+    expect(() => makeSim({}, data)).toThrow(/unknown good "unobtainium"/);
+    expect(() => makeSim({ production: { toolGood: 'hammers' } })).toThrow(/toolGood/);
+  });
+});
+
+function firewoodInBuffer(sim: Simulation): number {
+  const s = sim.stateOf<ProductionState>('production');
+  const local = s.tables.buildings[0]!.bufferGoods.indexOf('firewood');
+  return s.buffer[0]![local]!;
+}

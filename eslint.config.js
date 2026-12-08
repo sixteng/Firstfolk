@@ -7,7 +7,13 @@ import tseslint from 'typescript-eslint';
  * Packages whose code runs inside the deterministic simulation.
  * Everything here must give bit-identical results on every machine.
  */
-const SIM_CODE = ['packages/sim/src/**', 'packages/world/src/**', 'packages/time/src/**', 'mods/*/src/**'];
+const SIM_CODE = [
+  'packages/sim/src/**',
+  'packages/world/src/**',
+  'packages/time/src/**',
+  'packages/production/src/**',
+  'mods/*/src/**',
+];
 
 /** Math functions whose results can differ between JS engines. + - * / and Math.sqrt are exact. */
 const UNSAFE_MATH = [

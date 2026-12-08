@@ -1,0 +1,75 @@
+/**
+ * The interfaces production needs from the rest of the game. Production only
+ * talks to these: it never knows about porters, depots, paths or housing.
+ *
+ * They are declared here, by their one consumer, and are only as wide as
+ * production needs today. Whoever provides one (logistics, housing, world)
+ * implements the interface as written; move the declaration somewhere shared
+ * once a second consumer needs it.
+ */
+
+/** Provided by logistics. Goods are identified by their data id. */
+export interface NetworkService {
+  /**
+   * Register a building's doorstep. Returns a site id the network uses in every
+   * other call and event. Which network the site belongs to is the network's call.
+   */
+  addSite(col: number, row: number): number;
+  /** Forget a site, with its open requests and offers. */
+  removeSite(site: number): void;
+  /** The network a site belongs to, or -1 if none. May change as the network grows. */
+  networkOf(site: number): number;
+  /** Units of a good in a network, including goods in transit. */
+  stock(network: number, good: string): number;
+  /** The network's Keep target for a good: production works until the stock reaches it. */
+  keep(network: number, good: string): number;
+  /**
+   * Ask for `amount` more units of a good to be brought to a site. Requests add up.
+   * Each unit arrives as a 'network/delivered' event; the network never cancels one.
+   */
+  request(site: number, good: string, amount: number): void;
+  /**
+   * `amount` new units are waiting on a site's doorstep. Offers add up. Each
+   * unit taken away arrives as a 'network/pickedUp' event.
+   */
+  offer(site: number, good: string, amount: number): void;
+}
+
+/** Provided by housing and population. */
+export interface WorkforceService {
+  /** Ask for up to `count` workers for a site. Returns how many were given. */
+  claim(site: number, count: number): number;
+  /** Return workers from a site to the pool. */
+  release(site: number, count: number): void;
+}
+
+/** Provided by the world. A resource is named by the recipe data, e.g. "forest". */
+export interface ResourceService {
+  /**
+   * Whether a building at (col, row) can work the resource right now: there is
+   * some left in reach, and it is not frozen, out of season or exhausted.
+   */
+  canWork(resource: string, col: number, row: number): boolean;
+  /** Take one unit of work from the resource. Finite deposits shrink; renewable ones may recover. */
+  take(resource: string, col: number, row: number): void;
+}
+
+export interface SiteGoods {
+  site: number;
+  good: string;
+  amount: number;
+}
+
+declare module '@game/sim' {
+  interface Services {
+    network: NetworkService;
+    workforce: WorkforceService;
+    resources: ResourceService;
+  }
+  interface SimEvents {
+    /** Goods arrived at a site that requested them. */
+    'network/delivered': SiteGoods;
+    /** Goods were taken from a site's doorstep. */
+    'network/pickedUp': SiteGoods;
+  }
+}

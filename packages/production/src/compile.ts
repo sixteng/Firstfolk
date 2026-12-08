@@ -1,0 +1,107 @@
+import type { InputSlot, ProductionData } from './data';
+
+/** An input alternative, with the good resolved to the building's local buffer index. */
+export interface LocalAmount {
+  good: string;
+  local: number;
+  amount: number;
+}
+
+export interface CompiledRecipe {
+  id: string;
+  workTicks: number;
+  slots: LocalAmount[][];
+  /** Outputs then byproducts, with indices into the building's doorstep. */
+  outputs: LocalAmount[];
+  byproducts: LocalAmount[];
+  resource: string;
+  season: string;
+}
+
+export interface CompiledBuilding {
+  id: string;
+  maxWorkers: number;
+  upgradeLevels: number;
+  workersPerLevel: number;
+  rations: boolean;
+  recipes: CompiledRecipe[];
+  /** Goods this building may hold in its input buffer, sorted. */
+  bufferGoods: string[];
+  /** Goods this building may put on its doorstep, sorted. */
+  doorstepGoods: string[];
+  /** Meal slots per ration tier (tiers in rank order). Empty if the building takes no rations. */
+  meals: LocalAmount[][][];
+  /** Buffer index of the tool good, or -1 when tools are not used. */
+  toolLocal: number;
+}
+
+export interface CompiledData {
+  /** Building types sorted by id; a building's type is its index here. */
+  buildings: CompiledBuilding[];
+  buildingIndex: Map<string, number>;
+  /** Ration tiers sorted by rank, lowest first. */
+  tierIds: string[];
+  tierBonus: number[];
+  /** Days before a unit spoils, by good. Missing = never. */
+  spoilDays: Map<string, number>;
+}
+
+/** Turn validated data into lookup tables the module ticks over. */
+export function compileProduction(data: ProductionData, toolGood: string): CompiledData {
+  const tiers = [...data.rationTiers].sort((a, b) => a.rank - b.rank);
+  const spoilDays = new Map<string, number>();
+  for (const g of data.goods) if (g.spoilDays > 0) spoilDays.set(g.id, g.spoilDays);
+
+  const buildings: CompiledBuilding[] = data.buildings.map((b) => {
+    const recipes = data.recipes.filter((r) => r.building === b.id);
+    const inGoods = new Set<string>();
+    const outGoods = new Set<string>();
+    const addSlots = (slots: InputSlot[]) => {
+      for (const slot of slots) for (const a of slot) inGoods.add(a.good);
+    };
+    for (const r of recipes) {
+      addSlots(r.inputs);
+      for (const a of [...r.outputs, ...r.byproducts]) outGoods.add(a.good);
+    }
+    if (b.rations) for (const t of tiers) addSlots(t.meal);
+    if (toolGood) inGoods.add(toolGood);
+
+    const bufferGoods = [...inGoods].sort();
+    const doorstepGoods = [...outGoods].sort();
+    const inLocal = (slots: InputSlot[]) =>
+      slots.map((slot) =>
+        slot.map((a) => ({ good: a.good, amount: a.amount, local: bufferGoods.indexOf(a.good) })),
+      );
+    const outLocal = (list: { good: string; amount: number }[]) =>
+      list.map((a) => ({ good: a.good, amount: a.amount, local: doorstepGoods.indexOf(a.good) }));
+
+    return {
+      id: b.id,
+      maxWorkers: b.maxWorkers,
+      upgradeLevels: b.upgradeLevels,
+      workersPerLevel: b.workersPerLevel,
+      rations: b.rations,
+      recipes: recipes.map((r) => ({
+        id: r.id,
+        workTicks: r.workTicks,
+        slots: inLocal(r.inputs),
+        outputs: outLocal(r.outputs),
+        byproducts: outLocal(r.byproducts),
+        resource: r.resource,
+        season: r.season,
+      })),
+      bufferGoods,
+      doorstepGoods,
+      meals: b.rations ? tiers.map((t) => inLocal(t.meal)) : [],
+      toolLocal: toolGood ? bufferGoods.indexOf(toolGood) : -1,
+    };
+  });
+
+  return {
+    buildings,
+    buildingIndex: new Map(buildings.map((b, i) => [b.id, i])),
+    tierIds: tiers.map((t) => t.id),
+    tierBonus: tiers.map((t) => t.speedBonus),
+    spoilDays,
+  };
+}
