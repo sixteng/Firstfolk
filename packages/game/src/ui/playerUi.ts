@@ -112,11 +112,6 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     return result.ok ? (result.value as T) : null;
   };
 
-  renderBuildBar();
-  void query<typeof buildingTypes>('building-types').then((types) => {
-    buildingTypes = types ?? [];
-    renderBuildBar();
-  });
 
   // ---- Build menu -------------------------------------------------------
   const startPlacing = (b: Blueprint) => {
@@ -646,6 +641,13 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     void pollDetail();
     void pollNetwork();
   }, POLL_MS);
+
+  // Last, once every helper above is defined.
+  renderBuildBar();
+  void query<typeof buildingTypes>('building-types').then((types) => {
+    buildingTypes = types ?? [];
+    renderBuildBar();
+  });
 
   return {
     update(snapshot: Snapshot) {
