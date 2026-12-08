@@ -779,6 +779,15 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       command: 'population/removeHouse',
       parse: (args) => (maxArgs(args, 1), { id: intArg(args, 0, 'id') }),
     },
+    migrate: {
+      help: 'Walk free settlers to another network that has free homes',
+      usage: '<from network> <to network> <count>',
+      command: 'population/migrate',
+      parse: (args) => (
+        maxArgs(args, 3),
+        { from: intArg(args, 0, 'from'), to: intArg(args, 1, 'to'), count: intArg(args, 2, 'count') }
+      ),
+    },
   },
 
   queries: {

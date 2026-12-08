@@ -60,6 +60,21 @@ describe('sim console', () => {
   });
 });
 
+describe('population console', () => {
+  it('founds a settlement, places houses and reports per network', () => {
+    const { sim } = createGameSim(5);
+    const c = new SimConsole(sim, { seed: 5 });
+    expect(c.exec('found 20 20; house 22 20; step').ok).toBe(true);
+    const [net] = c.exec('population').value as { network: number; pop: number; capacity: number }[];
+    expect(net).toMatchObject({ network: 0, pop: 20, capacity: 26 });
+    expect((c.exec('houses').value as unknown[]).length).toBe(2);
+    // One network on the stand-in, so a migration has nowhere to go and changes nothing.
+    expect(c.exec('migrate 0 1 5; step').ok).toBe(true);
+    expect((c.exec('population').value as { pop: number }[])[0]!.pop).toBe(20);
+    expect(c.exec('migrate 0 x 5').ok).toBe(false);
+  });
+});
+
 describe('headless runner', () => {
   it('runs a script and reports stats', () => {
     const report = runHeadless({ seed: 3, script: 'add-stock tools 2\nplace quarry 4 4', ticks: 50 });
