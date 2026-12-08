@@ -1,0 +1,114 @@
+/** One depot size. A depot starts at level 0 and upgrades through the list. */
+export interface DepotLevel {
+  /** Area radius in tiles: porters serve buildings this far from the depot. */
+  radius: number;
+  /** Goods the depot can hold, counting goods on their way in. */
+  storage: number;
+  porterSlots: number;
+}
+
+export interface WearConfig {
+  /** Wear added each time a porter steps onto a tile. */
+  perStep: number;
+  /** Wear never goes above this. */
+  cap: number;
+  /** Every `decayEvery` ticks each worn tile loses `decay` wear: unused paths grow back. */
+  decayEvery: number;
+  decay: number;
+  /** Wear at which a tile reaches band 1, 2, 3...: trodden, path, worn path. */
+  bands: number[];
+  /** A tile only drops a band once its wear is this far under the band's threshold. */
+  hysteresis: number;
+  /** Band changes are written to the map (and cost tables rebuilt) every this many ticks. */
+  batchTicks: number;
+}
+
+export interface MudConfig {
+  /** Seasons in which worn dirt is mud. */
+  seasons: string[];
+  /** Bands from this one up turn to mud. */
+  fromBand: number;
+}
+
+export interface LogisticsConfig {
+  /** Travel profile porters walk with (see the pathfinding config). */
+  profile: string;
+  depotLevels: DepotLevel[];
+  /** Place a depot on the first start position when the game begins. */
+  startDepot: boolean;
+  /** Goods the start depot holds. */
+  startStock: { good: string; amount: number }[];
+  /** Keep target for every good until a Keep line is set. */
+  defaultKeep: number;
+  /** Walking progress per tick. A step costs the tile's move cost, so grass at 60 and speed 10 is 6 ticks a tile. */
+  porterSpeed: number;
+  /** Crowding: a step costs this many percent more per (porters already on the tile)². */
+  crowdPercent: number;
+  /** After a delivery a porter picks up waiting goods this many tiles away instead of walking home empty. */
+  backhaulRadius: number;
+  /** Depot cost fields recomputed per tick, round robin, as wear changes the paths. */
+  fieldsPerTick: number;
+  wear: WearConfig;
+  mud: MudConfig;
+}
+
+export const LOGISTICS_DEFAULTS: LogisticsConfig = {
+  profile: 'porter',
+  depotLevels: [
+    { radius: 6, storage: 80, porterSlots: 4 },
+    { radius: 8, storage: 200, porterSlots: 8 },
+    { radius: 10, storage: 400, porterSlots: 14 },
+  ],
+  startDepot: false,
+  startStock: [],
+  defaultKeep: 0,
+  porterSpeed: 10,
+  crowdPercent: 25,
+  backhaulRadius: 4,
+  fieldsPerTick: 1,
+  wear: {
+    perStep: 4,
+    cap: 1000,
+    decayEvery: 50,
+    decay: 2,
+    bands: [30, 150, 500],
+    hysteresis: 10,
+    batchTicks: 20,
+  },
+  mud: { seasons: [], fromBand: 2 },
+};
+
+export function checkConfig(c: LogisticsConfig): void {
+  const posInt = (v: number) => Number.isInteger(v) && v >= 1;
+  const natural = (v: number) => Number.isInteger(v) && v >= 0;
+  if (c.depotLevels.length === 0) throw new Error('logistics: at least one depot level');
+  for (const l of c.depotLevels) {
+    if (!natural(l.radius) || !natural(l.storage) || !natural(l.porterSlots)) {
+      throw new Error('logistics: depot level values must be non-negative integers');
+    }
+  }
+  if (
+    !posInt(c.porterSpeed) ||
+    !natural(c.crowdPercent) ||
+    !natural(c.backhaulRadius) ||
+    !posInt(c.fieldsPerTick)
+  ) {
+    throw new Error(
+      'logistics: porterSpeed and fieldsPerTick must be positive, crowdPercent and backhaulRadius non-negative',
+    );
+  }
+  const w = c.wear;
+  if (
+    ![w.perStep, w.decay, w.hysteresis].every(natural) ||
+    ![w.cap, w.decayEvery, w.batchTicks].every(posInt)
+  ) {
+    throw new Error('logistics: bad wear config');
+  }
+  if (w.cap > 0xffff) throw new Error('logistics: wear.cap must fit in 16 bits');
+  for (let i = 0; i < w.bands.length; i++) {
+    if (!posInt(w.bands[i]!) || (i > 0 && w.bands[i]! <= w.bands[i - 1]!)) {
+      throw new Error('logistics: wear.bands must be rising positive integers');
+    }
+  }
+  if (!natural(c.mud.fromBand)) throw new Error('logistics: mud.fromBand must be a non-negative integer');
+}

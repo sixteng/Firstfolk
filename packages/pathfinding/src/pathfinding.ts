@@ -1,0 +1,350 @@
+import { defineModule } from '@game/sim';
+import {
+  CHUNK_SHIFT,
+  CHUNK_SIZE,
+  CHUNK_TILES,
+  chunkIndex,
+  hexDistance,
+  offsetSteps,
+  offsetToAxial,
+  type DenseLayerReader,
+  type WorldService,
+} from '@game/world';
+import { TileHeap } from './heap';
+
+/**
+ * A way of travelling: porters, ox carts, boats. Data, not code: a new kind of
+ * transport is a new profile in config.
+ */
+export interface TravelProfileConfig {
+  name: string;
+  /** Cost to step onto a tile, by terrain name. Terrains not listed are impassable. */
+  terrain: { terrain: string; cost: number }[];
+  /** Extra cost per height unit climbed or descended in one step. */
+  slopeUp: number;
+  slopeDown: number;
+  /**
+   * Cost rules from other modules' layers: the layer's value at a tile picks a
+   * percentage of the cost, e.g. path wear band 3 = 55 %. Values past the end of
+   * the list leave the cost as it is. A layer nobody registered is ignored.
+   */
+  modifiers: { layer: string; percent: number[] }[];
+}
+
+export interface PathfindingConfig {
+  profiles: TravelProfileConfig[];
+  /** A route search gives up after settling this many tiles. */
+  maxSearchTiles: number;
+}
+
+/**
+ * Cheapest travel cost from one origin tile to every tile in a box around it,
+ * plus the step back toward the origin. Porters use one per depot: walking
+ * home is following the steps, walking out is the same path reversed.
+ */
+export class CostField {
+  constructor(
+    readonly profile: number,
+    readonly col: number,
+    readonly row: number,
+    readonly minCol: number,
+    readonly minRow: number,
+    readonly w: number,
+    readonly h: number,
+    /** Map width in tiles, for tile indices (row * mapWidth + col). */
+    readonly mapWidth: number,
+    /** Cost from the origin, -1 = unreachable or outside the box. */
+    readonly cost: Int32Array,
+    /** Box-local index of the previous tile on the way to the origin, -1 for the origin. */
+    readonly parent: Int32Array,
+  ) {}
+
+  private local(col: number, row: number): number {
+    const x = col - this.minCol;
+    const y = row - this.minRow;
+    if (x < 0 || y < 0 || x >= this.w || y >= this.h) return -1;
+    return y * this.w + x;
+  }
+
+  /** Cost from the origin to a tile, or -1 if it can't be reached inside the box. */
+  costAt(col: number, row: number): number {
+    const i = this.local(col, row);
+    return i < 0 ? -1 : this.cost[i]!;
+  }
+
+  /** Tiles from a tile (exclusive) to the origin (inclusive), or null if unreachable. */
+  pathToOrigin(col: number, row: number): Int32Array | null {
+    const back = this.pathFromOrigin(col, row);
+    if (!back) return null;
+    // Reverse the outbound path, drop the tile we start on, end on the origin.
+    const n = back.length;
+    const out = new Int32Array(n);
+    for (let k = 0; k < n - 1; k++) out[k] = back[n - 2 - k]!;
+    if (n > 0) out[n - 1] = this.row * this.mapWidth + this.col;
+    return out;
+  }
+
+  /** Tiles from the origin (exclusive) to a tile (inclusive), or null if unreachable. */
+  pathFromOrigin(col: number, row: number): Int32Array | null {
+    let i = this.local(col, row);
+    if (i < 0 || this.cost[i]! < 0) return null;
+    const tiles: number[] = [];
+    while (this.parent[i]! >= 0) {
+      tiles.push((this.minRow + Math.floor(i / this.w)) * this.mapWidth + this.minCol + (i % this.w));
+      i = this.parent[i]!;
+    }
+    tiles.reverse();
+    return Int32Array.from(tiles);
+  }
+}
+
+export interface PathfindingService {
+  /** A profile's index by name. Throws for unknown names. */
+  profile(name: string): number;
+  /** Cost of one step between neighbouring tiles. 0 = impassable. */
+  stepCost(profile: number, fromCol: number, fromRow: number, toCol: number, toRow: number): number;
+  /**
+   * Cheapest route, as tile indices (row * mapWidth + col) after the start up
+   * to and including the goal. Empty if start = goal, null if there is none.
+   */
+  route(profile: number, fromCol: number, fromRow: number, toCol: number, toRow: number): Int32Array | null;
+  /** A cost field from an origin, covering tiles up to `radius` columns and rows away. */
+  field(profile: number, col: number, row: number, radius: number): CostField;
+  /**
+   * A layer that feeds a cost rule changed in this chunk. The chunk's cost
+   * tables are rebuilt on next use. Owners batch these: one call per chunk per
+   * batch, not per tile.
+   */
+  invalidate(chunk: number): void;
+}
+
+declare module '@game/sim' {
+  interface Services {
+    pathfinding: PathfindingService;
+  }
+}
+
+interface Profile {
+  /** Cost by terrain id, 0 = impassable. */
+  terrainCost: Uint16Array;
+  slopeUp: number;
+  slopeDown: number;
+  modifiers: { layer: string; percent: number[] }[];
+  /** Lowest possible cost of a step: keeps the route heuristic admissible. */
+  minStep: number;
+}
+
+/**
+ * Only caches derived from the map layers. Every value here is a pure function
+ * of layer data, rebuilt on demand, so none of it goes into the hash.
+ */
+export interface PathfindingState {
+  /** Cost table per (profile, chunk): profile * chunkCount + chunk. */
+  tables: Map<number, Uint16Array>;
+}
+
+function compileProfile(p: TravelProfileConfig, world: WorldService, terrainCount: number): Profile {
+  const terrainCost = new Uint16Array(terrainCount);
+  let min = Infinity;
+  for (const { terrain, cost } of p.terrain) {
+    if (!Number.isInteger(cost) || cost < 0 || cost > 0xffff) {
+      throw new Error(`Profile "${p.name}": cost for "${terrain}" must be 0..65535`);
+    }
+    terrainCost[world.terrainId(terrain)] = cost;
+    if (cost > 0) min = Math.min(min, cost);
+  }
+  let minPercent = 100;
+  for (const m of p.modifiers) for (const pct of m.percent) minPercent = Math.min(minPercent, pct);
+  if (!Number.isInteger(p.slopeUp) || !Number.isInteger(p.slopeDown) || p.slopeUp < 0 || p.slopeDown < 0) {
+    throw new Error(`Profile "${p.name}": slopes must be non-negative integers`);
+  }
+  return {
+    terrainCost,
+    slopeUp: p.slopeUp,
+    slopeDown: p.slopeDown,
+    modifiers: p.modifiers.map((m) => ({ layer: m.layer, percent: [...m.percent] })),
+    minStep: min === Infinity ? 1 : Math.max(1, Math.floor((min * minPercent) / 100)),
+  };
+}
+
+export const pathfindingModule = defineModule<PathfindingState, PathfindingConfig>({
+  id: 'pathfinding',
+  needs: ['world'],
+  provides: ['pathfinding'],
+  defaults: { profiles: [], maxSearchTiles: 20000 },
+
+  init: () => ({ tables: new Map() }),
+
+  provide(state, ctx) {
+    const world = ctx.service('world');
+    const { layers } = world;
+    const width = layers.widthTiles;
+    const chunkCount = layers.size.widthChunks * layers.size.heightChunks;
+    const profiles = ctx.config.profiles.map((p) => compileProfile(p, world, 256));
+    const names = ctx.config.profiles.map((p) => p.name);
+    const heap = new TileHeap();
+    let height: DenseLayerReader | null = null;
+    let terrain: DenseLayerReader | null = null;
+
+    function layerOrNull(id: string): DenseLayerReader | null {
+      try {
+        return layers.denseLayer(id);
+      } catch {
+        return null;
+      }
+    }
+
+    function buildTable(p: number, chunk: number): Uint16Array {
+      const profile = profiles[p]!;
+      terrain ??= layers.denseLayer('terrain');
+      const t = terrain.chunk(chunk);
+      const table = new Uint16Array(CHUNK_TILES);
+      for (let i = 0; i < CHUNK_TILES; i++) table[i] = profile.terrainCost[t ? t[i]! : 0]!;
+      for (const m of profile.modifiers) {
+        const values = layerOrNull(m.layer)?.chunk(chunk);
+        if (!values) continue;
+        for (let i = 0; i < CHUNK_TILES; i++) {
+          const pct = m.percent[values[i]!];
+          if (pct === undefined || table[i] === 0) continue;
+          table[i] = Math.min(0xffff, Math.max(1, Math.floor((table[i]! * pct) / 100)));
+        }
+      }
+      return table;
+    }
+
+    function tileCost(p: number, col: number, row: number): number {
+      const chunk = chunkIndex(layers.size, col, row);
+      const key = p * chunkCount + chunk;
+      let table = state.tables.get(key);
+      if (!table) {
+        table = buildTable(p, chunk);
+        state.tables.set(key, table);
+      }
+      return table[((row & (CHUNK_SIZE - 1)) << CHUNK_SHIFT) | (col & (CHUNK_SIZE - 1))]!;
+    }
+
+    function stepCost(p: number, fc: number, fr: number, tc: number, tr: number): number {
+      if (!layers.inBounds(tc, tr)) return 0;
+      const entry = tileCost(p, tc, tr);
+      if (entry === 0) return 0;
+      height ??= layers.denseLayer('height');
+      const dh = height.get(tc, tr) - height.get(fc, fr);
+      const profile = profiles[p]!;
+      return entry + (dh > 0 ? dh * profile.slopeUp : -dh * profile.slopeDown);
+    }
+
+    function checkProfile(p: number): void {
+      if (!profiles[p]) throw new Error(`No travel profile ${p}`);
+    }
+
+    return {
+      pathfinding: {
+        profile(name) {
+          const i = names.indexOf(name);
+          if (i < 0) throw new Error(`Unknown travel profile "${name}"`);
+          return i;
+        },
+
+        stepCost,
+
+        route(p, fromCol, fromRow, toCol, toRow) {
+          checkProfile(p);
+          if (!layers.inBounds(fromCol, fromRow) || !layers.inBounds(toCol, toRow)) return null;
+          const start = fromRow * width + fromCol;
+          const goal = toRow * width + toCol;
+          if (start === goal) return new Int32Array(0);
+          const minStep = profiles[p]!.minStep;
+          const goalAxial = offsetToAxial(toCol, toRow);
+          const heuristic = (col: number, row: number) =>
+            hexDistance(offsetToAxial(col, row), goalAxial) * minStep;
+          const g = new Map<number, number>([[start, 0]]);
+          const parent = new Map<number, number>();
+          const closed = new Set<number>();
+          heap.clear();
+          heap.push(heuristic(fromCol, fromRow), start);
+          while (heap.size > 0) {
+            const t = heap.pop();
+            if (closed.has(t)) continue;
+            if (t === goal) {
+              const tiles: number[] = [];
+              for (let at = goal; at !== start; at = parent.get(at)!) tiles.push(at);
+              tiles.reverse();
+              heap.clear();
+              return Int32Array.from(tiles);
+            }
+            closed.add(t);
+            if (closed.size > ctx.config.maxSearchTiles) break;
+            const col = t % width;
+            const row = (t - col) / width;
+            const base = g.get(t)!;
+            const steps = offsetSteps(row);
+            for (let d = 0; d < 6; d++) {
+              const nc = col + steps[d]![0];
+              const nr = row + steps[d]![1];
+              const c = stepCost(p, col, row, nc, nr);
+              if (c === 0) continue;
+              const n = nr * width + nc;
+              if (closed.has(n)) continue;
+              const ng = base + c;
+              const old = g.get(n);
+              if (old !== undefined && old <= ng) continue;
+              g.set(n, ng);
+              parent.set(n, t);
+              heap.push(ng + heuristic(nc, nr), n);
+            }
+          }
+          heap.clear();
+          return null;
+        },
+
+        field(p, col, row, radius) {
+          checkProfile(p);
+          const minCol = Math.max(0, col - radius);
+          const minRow = Math.max(0, row - radius);
+          const w = Math.min(layers.widthTiles - 1, col + radius) - minCol + 1;
+          const h = Math.min(layers.heightTiles - 1, row + radius) - minRow + 1;
+          const cost = new Int32Array(w * h).fill(-1);
+          const parent = new Int32Array(w * h).fill(-1);
+          const done = new Uint8Array(w * h);
+          const origin = (row - minRow) * w + (col - minCol);
+          cost[origin] = 0;
+          heap.clear();
+          heap.push(0, origin);
+          while (heap.size > 0) {
+            const key = heap.peekKey();
+            const i = heap.pop();
+            if (done[i] || key !== cost[i]) continue;
+            done[i] = 1;
+            const x = i % w;
+            const y = (i - x) / w;
+            const c0 = minCol + x;
+            const r0 = minRow + y;
+            const steps = offsetSteps(r0);
+            for (let d = 0; d < 6; d++) {
+              const nx = x + steps[d]![0];
+              const ny = y + steps[d]![1];
+              if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+              const n = ny * w + nx;
+              if (done[n]) continue;
+              const c = stepCost(p, c0, r0, minCol + nx, minRow + ny);
+              if (c === 0) continue;
+              const nc = cost[i]! + c;
+              if (cost[n]! >= 0 && cost[n]! <= nc) continue;
+              cost[n] = nc;
+              parent[n] = i;
+              heap.push(nc, n);
+            }
+          }
+          return new CostField(p, col, row, minCol, minRow, w, h, width, cost, parent);
+        },
+
+        invalidate(chunk) {
+          for (let p = 0; p < profiles.length; p++) state.tables.delete(p * chunkCount + chunk);
+        },
+      },
+    };
+  },
+
+  // Nothing here is game state: the tables are rebuilt from the layers, which World hashes.
+  hash: () => {},
+});

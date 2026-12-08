@@ -1,0 +1,17 @@
+/*
+ * Events logistics exchanges with population. Population declares the same
+ * entries in @game/population; TypeScript accepts identical duplicates, so
+ * these can go once that package is on main.
+ */
+declare module '@game/sim' {
+  interface SimEvents {
+    /** Logistics → population: a depot (by its site id) houses this many porters; 0 = removed. */
+    'workforce/depotBunks': { site: number; bunks: number };
+    /** Population → logistics: how many porters a depot now has. */
+    'workforce/porters': { site: number; porters: number };
+    /** Population → logistics: people walking between two tiles, e.g. a daily commute. Wears paths. */
+    'population/traffic': { fromCol: number; fromRow: number; toCol: number; toRow: number; amount: number };
+  }
+}
+
+export {};

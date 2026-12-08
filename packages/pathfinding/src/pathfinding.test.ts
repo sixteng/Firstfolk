@@ -1,0 +1,135 @@
+import { defineModule, Simulation } from '@game/sim';
+import { timeModule } from '@game/time';
+import { hexDistance, offsetToAxial, type DenseLayerWriter } from '@game/world';
+import { worldModule } from '@game/world';
+import { describe, expect, it } from 'vitest';
+import { pathfindingModule, type PathfindingService } from './index';
+
+/** Owns a cost layer and holds the services, the way logistics would. */
+interface Probe {
+  pf: PathfindingService;
+  band: DenseLayerWriter;
+  terrainAt: (col: number, row: number) => number;
+  forest: number;
+}
+const probe = defineModule<Probe, object>({
+  id: 'probe',
+  needs: ['world', 'pathfinding'],
+  defaults: {},
+  init(ctx) {
+    const world = ctx.service('world');
+    return {
+      pf: ctx.service('pathfinding'),
+      band: world.layers.registerDense({ id: 'path-band', owner: 'probe', type: 'u8' }),
+      terrainAt: (col, row) => world.layers.denseLayer('terrain').get(col, row),
+      forest: world.terrainId('forest'),
+    };
+  },
+  hash: () => {},
+});
+
+function setup(forestCost = 90) {
+  const sim = new Simulation({
+    seed: 3,
+    modules: [timeModule, worldModule, pathfindingModule, probe],
+    config: [
+      {
+        world: { widthChunks: 2, heightChunks: 2, generator: 'flat' },
+        pathfinding: {
+          profiles: [
+            {
+              name: 'porter',
+              terrain: [
+                { terrain: 'grass', cost: 60 },
+                { terrain: 'forest', cost: forestCost },
+              ],
+              slopeUp: 0,
+              slopeDown: 0,
+              modifiers: [{ layer: 'path-band', percent: [100, 50] }],
+            },
+          ],
+        },
+      },
+    ],
+  });
+  return sim.stateOf<Probe>('probe');
+}
+
+const W = 128;
+const at = (t: number) => ({ col: t % W, row: Math.floor(t / W) });
+
+function routeCost(pf: PathfindingService, sc: number, sr: number, tiles: Int32Array): number {
+  let cost = 0;
+  let c = sc;
+  let r = sr;
+  for (const t of tiles) {
+    const n = at(t);
+    expect(hexDistance(offsetToAxial(c, r), offsetToAxial(n.col, n.row))).toBe(1);
+    cost += pf.stepCost(0, c, r, n.col, n.row);
+    c = n.col;
+    r = n.row;
+  }
+  return cost;
+}
+
+describe('pathfinding', () => {
+  it('finds a connected route that ends on the goal', () => {
+    const { pf } = setup();
+    const route = pf.route(0, 10, 10, 40, 25)!;
+    expect(route).not.toBeNull();
+    expect(at(route[route.length - 1]!)).toEqual({ col: 40, row: 25 });
+    expect(routeCost(pf, 10, 10, route)).toBeGreaterThan(0);
+    expect(pf.route(0, 5, 5, 5, 5)).toEqual(new Int32Array(0));
+  });
+
+  it('agrees with the cost field on the cheapest cost', () => {
+    const { pf } = setup();
+    const field = pf.field(0, 30, 30, 20);
+    for (const [c, r] of [
+      [40, 35],
+      [15, 22],
+      [30, 49],
+    ] as const) {
+      const route = pf.route(0, 30, 30, c, r)!;
+      expect(routeCost(pf, 30, 30, route)).toBe(field.costAt(c, r));
+      const out = field.pathFromOrigin(c, r)!;
+      expect(routeCost(pf, 30, 30, out)).toBe(field.costAt(c, r));
+      const back = field.pathToOrigin(c, r)!;
+      expect(at(back[back.length - 1]!)).toEqual({ col: 30, row: 30 });
+      expect(back.length).toBe(out.length);
+    }
+  });
+
+  it('walks around impassable terrain', () => {
+    const { pf, terrainAt, forest } = setup(0);
+    let forestTiles = 0;
+    for (let r = 0; r < 64; r++) for (let c = 0; c < 64; c++) if (terrainAt(c, r) === forest) forestTiles++;
+    expect(forestTiles).toBeGreaterThan(100);
+    const route = pf.route(0, 2, 2, 60, 60)!;
+    expect(route).not.toBeNull();
+    for (const t of route) {
+      const { col, row } = at(t);
+      expect(terrainAt(col, row)).not.toBe(forest);
+    }
+  });
+
+  it('uses layer cost rules, rebuilt only after invalidate', () => {
+    const { pf, band } = setup();
+    const before = pf.stepCost(0, 10, 10, 11, 10);
+    band.set(11, 10, 1);
+    // Cached table: the change is not seen until the owner reports it.
+    expect(pf.stepCost(0, 10, 10, 11, 10)).toBe(before);
+    pf.invalidate(0);
+    expect(pf.stepCost(0, 10, 10, 11, 10)).toBe(Math.floor(before / 2));
+  });
+
+  it('prefers a cheap worn line', () => {
+    const { pf, band } = setup();
+    // A worn line one row off the straight line, cheap enough to detour onto.
+    for (let col = 5; col <= 60; col++) band.set(col, 21, 1);
+    pf.invalidate(0);
+    const route = pf.route(0, 5, 20, 60, 20)!;
+    const onLine = [...route].filter((t) => at(t).row === 21).length;
+    expect(onLine).toBeGreaterThan(40);
+  });
+});

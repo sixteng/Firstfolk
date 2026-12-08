@@ -1,0 +1,256 @@
+import { pathfindingModule } from '@game/pathfinding';
+import type { NetworkService, SiteGoods } from '@game/production';
+import { defineModule, Simulation, type ConfigLayer } from '@game/sim';
+import { timeModule } from '@game/time';
+import { worldModule, type WorldService } from '@game/world';
+import { describe, expect, it } from 'vitest';
+import { fullBunksModule, logisticsModule, Porter, type LogisticsState } from './index';
+
+/** Stands where production would: uses the Network service and records its events. */
+interface Probe {
+  net: NetworkService;
+  world: WorldService;
+  delivered: SiteGoods[];
+  pickedUp: SiteGoods[];
+}
+const probe = defineModule<Probe, object>({
+  id: 'probe',
+  needs: ['network', 'world'],
+  defaults: {},
+  init: (ctx) => ({ net: ctx.service('network'), world: ctx.service('world'), delivered: [], pickedUp: [] }),
+  on: {
+    'network/delivered': (s, e) => void s.delivered.push(e),
+    'network/pickedUp': (s, e) => void s.pickedUp.push(e),
+  },
+  hash: () => {},
+});
+
+const PORTER = {
+  name: 'porter',
+  terrain: [
+    { terrain: 'grass', cost: 60 },
+    { terrain: 'forest', cost: 90 },
+  ],
+  slopeUp: 0,
+  slopeDown: 0,
+  modifiers: [{ layer: 'path-band', percent: [100, 85, 70, 55, 100, 115, 130, 150] }],
+};
+
+function makeSim(config: ConfigLayer = {}, seed = 1): Simulation {
+  return new Simulation({
+    seed,
+    modules: [timeModule, worldModule, pathfindingModule, fullBunksModule, logisticsModule, probe],
+    config: [
+      {
+        time: { ticksPerDay: 200, daysPerSeason: 5 },
+        world: { widthChunks: 2, heightChunks: 2, generator: 'flat' },
+        pathfinding: { profiles: [PORTER] },
+      },
+      config,
+    ],
+  });
+}
+
+const run = (sim: Simulation, ticks: number) => {
+  for (let i = 0; i < ticks; i++) sim.step();
+};
+const command = (sim: Simulation, type: string, data: unknown) =>
+  sim.enqueue({ tick: sim.tick, player: 0, type, data });
+const log = (sim: Simulation) => sim.stateOf<LogisticsState>('logistics');
+const p = (sim: Simulation) => sim.stateOf<Probe>('probe');
+const units = (events: SiteGoods[], site: number, good: string) =>
+  events.filter((e) => e.site === site && e.good === good).reduce((n, e) => n + e.amount, 0);
+
+describe('logistics', () => {
+  it('staffs a depot with the porters population grants and forms a network around it', () => {
+    const sim = makeSim();
+    command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+    run(sim, 2);
+    const s = log(sim);
+    expect(s.dStaff[0]).toBe(4);
+    const { net } = p(sim);
+    expect(net.networkOf(net.addSite(33, 31))).toBe(0);
+    expect(net.networkOf(net.addSite(60, 60))).toBe(-1);
+
+    command(sim, 'logistics/setPorters', { depot: 0, count: 2 });
+    run(sim, 2);
+    expect(s.dStaff[0]).toBe(2);
+  });
+
+  it('carries goods from a doorstep to a building that asked for them', () => {
+    const sim = makeSim();
+    command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+    run(sim, 1);
+    const { net } = p(sim);
+    const woodcutter = net.addSite(26, 28);
+    const sawmill = net.addSite(34, 33);
+    net.offer(woodcutter, 'logs', 3);
+    net.request(sawmill, 'logs', 2);
+    run(sim, 400);
+    expect(units(p(sim).delivered, sawmill, 'logs')).toBe(2);
+    expect(units(p(sim).pickedUp, woodcutter, 'logs')).toBe(2);
+    // Nothing pulls the third log: Keep is 0 and nobody asked.
+    expect(log(sim).sPile[woodcutter]![0]).toBe(1);
+    expect(net.stock(0, 'logs')).toBe(0);
+  });
+
+  it('only stores goods a Keep line pulls, and counts goods on the way in', () => {
+    const sim = makeSim();
+    command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+    run(sim, 1);
+    const { net } = p(sim);
+    const site = net.addSite(35, 30);
+    net.offer(site, 'planks', 5);
+    run(sim, 100);
+    expect(units(p(sim).pickedUp, site, 'planks')).toBe(0);
+
+    command(sim, 'network/setKeep', { network: 0, good: 'planks', amount: 10 });
+    expect(net.keep(0, 'planks')).toBe(0);
+    let sawInTransit = false;
+    for (let t = 0; t < 600; t++) {
+      sim.step();
+      const s = log(sim);
+      if ((s.dIncoming[0]![0] ?? 0) > 0) {
+        sawInTransit = true;
+        expect(net.stock(0, 'planks')).toBe((s.dStock[0]![0] ?? 0) + s.dIncoming[0]![0]!);
+      }
+    }
+    expect(net.keep(0, 'planks')).toBe(10);
+    expect(sawInTransit).toBe(true);
+    expect(net.stock(0, 'planks')).toBe(5);
+    expect(log(sim).dStock[0]![0]).toBe(5);
+  });
+
+  it('relays goods between depots of one network', () => {
+    const sim = makeSim({ logistics: { startStock: [] } });
+    command(sim, 'logistics/placeDepot', { col: 20, row: 30 });
+    command(sim, 'logistics/placeDepot', { col: 33, row: 30 });
+    command(sim, 'logistics/placeDepot', { col: 46, row: 30 });
+    run(sim, 1);
+    const s = log(sim);
+    expect(s.dNetwork).toEqual([0, 0, 0]);
+    command(sim, 'network/addStock', { network: 0, good: 'bread', amount: 6 });
+    run(sim, 1);
+    const { net } = p(sim);
+    const far = net.addSite(51, 31);
+    expect(net.networkOf(far)).toBe(0);
+    expect(s.sDepot[far]).toBe(2);
+    net.request(far, 'bread', 3);
+    run(sim, 1500);
+    expect(units(p(sim).delivered, far, 'bread')).toBe(3);
+    expect(net.stock(0, 'bread')).toBe(3);
+    // The units travelled depot 0 → 1 → 2: the middle depot ends with none.
+    expect(s.dStock[1]![0] ?? 0).toBe(0);
+    expect(s.dInbound.flat().every((n) => n === 0)).toBe(true);
+  });
+
+  it('merges Keep lists when networks join, keeping the lowest depot\'s lines', () => {
+    const sim = makeSim();
+    command(sim, 'logistics/placeDepot', { col: 10, row: 10 });
+    command(sim, 'logistics/placeDepot', { col: 36, row: 10 });
+    run(sim, 1);
+    command(sim, 'network/setKeep', { network: 0, good: 'coal', amount: 100 });
+    command(sim, 'network/setKeep', { network: 1, good: 'coal', amount: 7 });
+    command(sim, 'network/setKeep', { network: 1, good: 'iron', amount: 150 });
+    run(sim, 1);
+    const { net } = p(sim);
+    expect(net.keep(1, 'coal')).toBe(7);
+    command(sim, 'logistics/placeDepot', { col: 23, row: 10 });
+    run(sim, 1);
+    expect(log(sim).dNetwork).toEqual([0, 0, 0]);
+    expect(net.keep(0, 'coal')).toBe(100);
+    expect(net.keep(0, 'iron')).toBe(150);
+
+    // Removing the bridge splits them again; each part keeps a copy.
+    command(sim, 'logistics/removeDepot', { depot: 2 });
+    run(sim, 1);
+    expect(log(sim).dNetwork).toEqual([0, 1, -1]);
+    expect(net.keep(1, 'coal')).toBe(100);
+  });
+
+  it('wears paths where porters walk, and lets them grow back', () => {
+    const sim = makeSim({ logistics: { wear: { decayEvery: 50, decay: 3 } } });
+    command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+    run(sim, 1);
+    const { net, world } = p(sim);
+    const band = world.layers.denseLayer('path-band');
+    const from = net.addSite(24, 30);
+    const to = net.addSite(36, 30);
+    command(sim, 'network/setKeep', { network: 0, good: 'stone', amount: 1000 });
+    for (let i = 0; i < 40; i++) {
+      net.offer(from, 'stone', 2);
+      net.request(to, 'stone', 2);
+      run(sim, 100);
+    }
+    let worn = 0;
+    for (let col = 25; col < 36; col++) if (band.get(col, 30) >= 2) worn++;
+    expect(worn).toBeGreaterThan(6);
+    expect(band.get(30, 50)).toBe(0);
+
+    run(sim, 30000);
+    expect(log(sim).wear.size).toBe(0);
+    for (let col = 25; col < 36; col++) expect(band.get(col, 30)).toBe(0);
+  });
+
+  it('turns worn dirt to mud in mud seasons', () => {
+    const sim = makeSim({
+      time: { ticksPerDay: 400, seasons: ['spring', 'summer'] },
+      logistics: { mud: { seasons: ['summer'], fromBand: 2 }, wear: { decay: 0 } },
+    });
+    command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+    run(sim, 1);
+    const { net, world } = p(sim);
+    const band = world.layers.denseLayer('path-band');
+    const from = net.addSite(24, 30);
+    const to = net.addSite(36, 30);
+    for (let i = 0; i < 18; i++) {
+      net.offer(from, 'stone', 2);
+      net.request(to, 'stone', 2);
+      run(sim, 100);
+    }
+    const before = [...Array(11).keys()].map((k) => band.get(25 + k, 30));
+    expect(Math.max(...before)).toBeGreaterThanOrEqual(2);
+    run(sim, 2000 - sim.tick + 1); // summer starts on day 5 = tick 2000
+    const after = [...Array(11).keys()].map((k) => band.get(25 + k, 30));
+    after.forEach((v, k) => expect(v).toBe(before[k]! >= 2 ? before[k]! + 4 : before[k]!));
+  });
+
+  it('re-requests goods lost when a depot is removed', () => {
+    const sim = makeSim();
+    command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+    run(sim, 1);
+    command(sim, 'network/addStock', { network: 0, good: 'fish', amount: 2 });
+    run(sim, 1);
+    const { net } = p(sim);
+    const site = net.addSite(35, 30);
+    net.request(site, 'fish', 2);
+    run(sim, 3);
+    expect(log(sim).pState.filter((st) => st === Porter.Carry)).toHaveLength(2);
+    command(sim, 'logistics/removeDepot', { depot: 0 });
+    run(sim, 1);
+    const s = log(sim);
+    expect(s.pState.every((st) => st === Porter.Gone)).toBe(true);
+    expect(s.rOpen.reduce((a, b) => a + b, 0)).toBe(2);
+    expect(net.networkOf(site)).toBe(-1);
+  });
+
+  it('is deterministic', () => {
+    const hash = () => {
+      const sim = makeSim({}, 9);
+      command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+      command(sim, 'logistics/placeDepot', { col: 43, row: 33 });
+      run(sim, 1);
+      const { net } = p(sim);
+      const a = net.addSite(26, 27);
+      const b = net.addSite(47, 36);
+      command(sim, 'network/setKeep', { network: 0, good: 'logs', amount: 50 });
+      for (let i = 0; i < 20; i++) {
+        net.offer(a, 'logs', 3);
+        net.request(b, 'logs', 2);
+        run(sim, 60);
+      }
+      return sim.hash();
+    };
+    expect(hash()).toBe(hash());
+  });
+});

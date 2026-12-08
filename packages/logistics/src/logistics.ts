@@ -1,0 +1,1214 @@
+import type { CostField, PathfindingService } from '@game/pathfinding';
+// Type-only: the Network interface is declared by its consumer, production.
+import type { NetworkService } from '@game/production';
+import { defineModule, type ModuleContext } from '@game/sim';
+import {
+  CHUNK_SHIFT,
+  CHUNK_SIZE,
+  CHUNK_TILES,
+  chunkIndex,
+  hexDistance,
+  offsetToAxial,
+  type DenseLayerWriter,
+} from '@game/world';
+import { checkConfig, LOGISTICS_DEFAULTS, type LogisticsConfig } from './config';
+import './events';
+
+/** Porter states. */
+export const enum Porter {
+  Gone = -1,
+  /** Inside its depot, waiting for a job. */
+  Idle = 0,
+  /** Walking empty to a doorstep to pick something up. */
+  Fetch = 1,
+  /** Carrying one unit to a site or a depot. */
+  Carry = 2,
+  /** Walking home empty. */
+  Home = 3,
+}
+
+const DEST_SITE = 1;
+const DEST_DEPOT = 2;
+
+/**
+ * All logistics state. Entities are parallel arrays indexed by id; nested
+ * arrays are per good (by index into `goods`), grown as goods appear.
+ */
+export interface LogisticsState {
+  width: number;
+  /** Goods in the order the module first saw them. */
+  goods: string[];
+
+  // Depots. Level -1 = removed.
+  dLevel: number[];
+  dCol: number[];
+  dRow: number[];
+  /** Porters the player wants: the bunks the depot offers population. */
+  dWanted: number[];
+  /** Porters population has given the depot ('workforce/porters'). */
+  dGranted: number[];
+  /** Porters on staff. Follows dGranted; busy porters leave once they are home. */
+  dStaff: number[];
+  /** Higher is served first. */
+  dPriority: number[];
+  /** Network id: the lowest depot id in the depot's network. */
+  dNetwork: number[];
+  /** The depot's own site id, used in workforce events. */
+  dSite: number[];
+  /** 1 when paths in the depot's cost field changed since it was computed. */
+  dFieldStale: number[];
+  dStock: number[][];
+  /** Units being carried into this depot. They count as network stock and use storage. */
+  dIncoming: number[][];
+  /** Units relayed toward this depot to fill its area's requests, not yet arrived. */
+  dInbound: number[][];
+
+  // Sites: building doorsteps (and each depot's own site).
+  sCol: number[];
+  sRow: number[];
+  sAlive: number[];
+  /** The depot whose area the site is in, -1 = none. */
+  sDepot: number[];
+  /** Doorstep piles: goods waiting to be picked up. */
+  sPile: number[][];
+  /** Units of each pile a porter is already on the way for. */
+  sTaken: number[][];
+
+  // Requests, oldest first. `rOpen` = units nobody is bringing yet.
+  rSite: number[];
+  rGood: number[];
+  rOpen: number[];
+
+  // Porters.
+  pState: number[];
+  pDepot: number[];
+  /** Tile index (row * width + col). */
+  pTile: number[];
+  pPath: Int32Array[];
+  pStep: number[];
+  pProgress: number[];
+  /** Good carried, or to be fetched; -1 = none. */
+  pGood: number[];
+  pDestKind: number[];
+  pDest: number[];
+  /** Site to fetch from. */
+  pSource: number[];
+  /** For a relay: the depot the unit is finally for, -1 = none. */
+  pFinal: number[];
+
+  /** Keep lists: network → good → target. */
+  keep: Map<number, Map<number, number>>;
+  /** Raw path wear per chunk, only where traffic has been. */
+  wear: Map<number, Uint16Array>;
+  /** Tiles whose wear band may have changed since the last batch. */
+  pending: Set<number>;
+  muddy: boolean;
+  fieldCursor: number;
+
+  // Derived from the state above (or from the map at deterministic ticks); not hashed.
+  goodIndex: Map<string, number>;
+  fields: (CostField | null)[];
+  netDepots: Map<number, number[]>;
+  depotSites: number[][];
+  /** Walking porters per tile, for crowding. */
+  occupancy: Map<number, number>;
+  /** Open request units per network and good this tick: network * 4096 + good. */
+  openByNet: Map<number, number>;
+  band: DenseLayerWriter;
+}
+
+type Ctx = ModuleContext<LogisticsConfig>;
+
+const val = (a: number[][], i: number, g: number): number => a[i]?.[g] ?? 0;
+function add(a: number[][], i: number, g: number, d: number): void {
+  const row = a[i]!;
+  while (row.length <= g) row.push(0);
+  row[g]! += d;
+}
+const sum = (row: number[] | undefined): number => (row ?? []).reduce((x, y) => x + y, 0);
+
+function goodId(s: LogisticsState, good: string): number {
+  let g = s.goodIndex.get(good);
+  if (g === undefined) {
+    g = s.goods.length;
+    if (g >= 4096) throw new Error('logistics: too many goods');
+    s.goods.push(good);
+    s.goodIndex.set(good, g);
+  }
+  return g;
+}
+
+const level = (s: LogisticsState, ctx: Ctx, d: number) => ctx.config.depotLevels[s.dLevel[d]!]!;
+const maxRadius = (ctx: Ctx) => Math.max(...ctx.config.depotLevels.map((l) => l.radius));
+const dist = (c1: number, r1: number, c2: number, r2: number) =>
+  hexDistance(offsetToAxial(c1, r1), offsetToAxial(c2, r2));
+const tileCol = (s: LogisticsState, t: number) => t % s.width;
+const tileRow = (s: LogisticsState, t: number) => (t - (t % s.width)) / s.width;
+const depotTile = (s: LogisticsState, d: number) => s.dRow[d]! * s.width + s.dCol[d]!;
+
+function liveDepots(s: LogisticsState): number[] {
+  const out: number[] = [];
+  for (let d = 0; d < s.dLevel.length; d++) if (s.dLevel[d]! >= 0) out.push(d);
+  return out;
+}
+
+/** Depots in service order: priority first, then id. */
+function depotOrder(s: LogisticsState): number[] {
+  return liveDepots(s).sort((a, b) => s.dPriority[b]! - s.dPriority[a]! || a - b);
+}
+
+function pf(ctx: Ctx): PathfindingService {
+  return ctx.service('pathfinding');
+}
+
+function profileOf(ctx: Ctx): number {
+  return pf(ctx).profile(ctx.config.profile);
+}
+
+/** Field radius: reaches the centres of every depot whose area can touch this one. */
+const fieldRadius = (s: LogisticsState, ctx: Ctx, d: number) => level(s, ctx, d).radius + maxRadius(ctx) + 1;
+
+function computeField(s: LogisticsState, ctx: Ctx, d: number): void {
+  s.fields[d] = pf(ctx).field(profileOf(ctx), s.dCol[d]!, s.dRow[d]!, fieldRadius(s, ctx, d));
+  s.dFieldStale[d] = 0;
+}
+
+/** Mark the fields that overlap a chunk whose path bands changed. */
+function markFieldsStale(s: LogisticsState, ctx: Ctx, chunk: number): void {
+  const wc = ctx.service('world').size.widthChunks;
+  const c0 = (chunk % wc) << CHUNK_SHIFT;
+  const r0 = Math.floor(chunk / wc) << CHUNK_SHIFT;
+  for (const d of liveDepots(s)) {
+    const r = fieldRadius(s, ctx, d);
+    const col = s.dCol[d]!;
+    const row = s.dRow[d]!;
+    if (col + r < c0 || col - r >= c0 + CHUNK_SIZE || row + r < r0 || row - r >= r0 + CHUNK_SIZE) continue;
+    s.dFieldStale[d] = 1;
+  }
+}
+
+/** The depot whose area covers a tile: the nearest, ties to the lowest id. */
+function coverDepot(s: LogisticsState, ctx: Ctx, col: number, row: number): number {
+  let best = -1;
+  let bestDist = Infinity;
+  for (const d of liveDepots(s)) {
+    const k = dist(col, row, s.dCol[d]!, s.dRow[d]!);
+    if (k <= level(s, ctx, d).radius && k < bestDist) {
+      best = d;
+      bestDist = k;
+    }
+  }
+  return best;
+}
+
+/**
+ * Depots whose areas overlap or touch form one network, named after its
+ * lowest depot id. Keep lists follow their depots: a merged network keeps the
+ * lines of the network its lowest depot came from and adds lines it lacked
+ * from the others; a split copies the list to each part.
+ */
+function recomputeNetworks(s: LogisticsState, ctx: Ctx): void {
+  const live = liveDepots(s);
+  const root = new Map<number, number>(live.map((d) => [d, d]));
+  const find = (d: number): number => {
+    let r = d;
+    while (root.get(r) !== r) r = root.get(r)!;
+    return r;
+  };
+  for (let i = 0; i < live.length; i++) {
+    for (let j = i + 1; j < live.length; j++) {
+      const a = live[i]!;
+      const b = live[j]!;
+      const reach = level(s, ctx, a).radius + level(s, ctx, b).radius + 1;
+      if (dist(s.dCol[a]!, s.dRow[a]!, s.dCol[b]!, s.dRow[b]!) > reach) continue;
+      const ra = find(a);
+      const rb = find(b);
+      if (ra !== rb) root.set(Math.max(ra, rb), Math.min(ra, rb));
+    }
+  }
+  const old = [...s.dNetwork];
+  s.netDepots = new Map();
+  for (const d of live) {
+    const n = find(d);
+    s.dNetwork[d] = n;
+    if (!s.netDepots.has(n)) s.netDepots.set(n, []);
+    s.netDepots.get(n)!.push(d);
+  }
+  for (let d = 0; d < s.dLevel.length; d++) if (s.dLevel[d]! < 0) s.dNetwork[d] = -1;
+
+  const keep = new Map<number, Map<number, number>>();
+  for (const [n, members] of [...s.netDepots].sort((a, b) => a[0] - b[0])) {
+    const merged = new Map<number, number>();
+    for (const m of members) {
+      const lines = s.keep.get(old[m] ?? -1);
+      if (!lines) continue;
+      for (const g of [...lines.keys()].sort((a, b) => a - b)) {
+        if (!merged.has(g)) merged.set(g, lines.get(g)!);
+      }
+    }
+    if (merged.size > 0) keep.set(n, merged);
+  }
+  s.keep = keep;
+
+  s.depotSites = s.dLevel.map(() => []);
+  for (let site = 0; site < s.sCol.length; site++) {
+    s.sDepot[site] = s.sAlive[site] ? coverDepot(s, ctx, s.sCol[site]!, s.sRow[site]!) : -1;
+    if (s.sDepot[site]! >= 0) s.depotSites[s.sDepot[site]!]!.push(site);
+  }
+}
+
+function addSite(s: LogisticsState, ctx: Ctx, col: number, row: number): number {
+  const site = s.sCol.length;
+  s.sCol.push(col);
+  s.sRow.push(row);
+  s.sAlive.push(1);
+  s.sPile.push([]);
+  s.sTaken.push([]);
+  const d = coverDepot(s, ctx, col, row);
+  s.sDepot.push(d);
+  if (d >= 0) s.depotSites[d]!.push(site);
+  return site;
+}
+
+/** Tell population how many porters the depot houses (0 = gone). */
+function emitBunks(s: LogisticsState, ctx: Ctx, d: number): void {
+  ctx.emit('workforce/depotBunks', { site: s.dSite[d]!, bunks: s.dLevel[d]! >= 0 ? s.dWanted[d]! : 0 });
+}
+
+function placeDepot(s: LogisticsState, ctx: Ctx, col: number, row: number): number {
+  const world = ctx.service('world');
+  if (!world.layers.inBounds(col, row)) return -1;
+  // The depot must stand on ground porters can walk.
+  const p = profileOf(ctx);
+  let passable = false;
+  for (const [nc, nr] of [
+    [col + 1, row],
+    [col - 1, row],
+  ] as const) {
+    if (pf(ctx).stepCost(p, nc, nr, col, row) > 0) passable = true;
+  }
+  if (!passable) return -1;
+  for (const d of liveDepots(s)) if (s.dCol[d] === col && s.dRow[d] === row) return -1;
+
+  const d = s.dLevel.length;
+  s.dLevel.push(0);
+  s.dCol.push(col);
+  s.dRow.push(row);
+  s.dWanted.push(ctx.config.depotLevels[0]!.porterSlots);
+  s.dGranted.push(0);
+  s.dStaff.push(0);
+  s.dPriority.push(0);
+  s.dNetwork.push(-1);
+  s.dStock.push([]);
+  s.dIncoming.push([]);
+  s.dInbound.push([]);
+  s.fields.push(null);
+  s.depotSites.push([]);
+  s.dSite.push(-1);
+  s.dFieldStale.push(0);
+  recomputeNetworks(s, ctx);
+  s.dSite[d] = addSite(s, ctx, col, row);
+  computeField(s, ctx, d);
+  emitBunks(s, ctx, d);
+  return d;
+}
+
+/** Ask for one unit again: the network never cancels a request, so lost goods are re-requested. */
+function reopen(s: LogisticsState, site: number, g: number): void {
+  if (!s.sAlive[site]) return;
+  s.rSite.push(site);
+  s.rGood.push(g);
+  s.rOpen.push(1);
+}
+
+function occ(s: LogisticsState, tile: number, delta: number): void {
+  const n = (s.occupancy.get(tile) ?? 0) + delta;
+  if (n > 0) s.occupancy.set(tile, n);
+  else s.occupancy.delete(tile);
+}
+
+function setPath(s: LogisticsState, p: number, path: Int32Array): void {
+  s.pPath[p] = path;
+  s.pStep[p] = 0;
+}
+
+/** Path from a porter's tile into depot d: its cost field if the porter is inside it, else a route. */
+function pathToDepot(s: LogisticsState, ctx: Ctx, from: number, d: number): Int32Array {
+  const col = tileCol(s, from);
+  const row = tileRow(s, from);
+  if (from === depotTile(s, d)) return new Int32Array(0);
+  const viaField = s.fields[d]?.pathToOrigin(col, row);
+  if (viaField) return viaField;
+  // Off the field or cut off: try a direct route; failing that, step straight in.
+  return pf(ctx).route(profileOf(ctx), col, row, s.dCol[d]!, s.dRow[d]!) ?? Int32Array.of(depotTile(s, d));
+}
+
+function goIdle(s: LogisticsState, p: number): void {
+  occ(s, s.pTile[p]!, -1);
+  s.pState[p] = Porter.Idle;
+  s.pPath[p] = new Int32Array(0);
+  s.pStep[p] = 0;
+  s.pProgress[p] = 0;
+  s.pGood[p] = -1;
+  s.pDestKind[p] = 0;
+  s.pDest[p] = -1;
+  s.pSource[p] = -1;
+  s.pFinal[p] = -1;
+}
+
+function goHome(s: LogisticsState, ctx: Ctx, p: number): void {
+  s.pGood[p] = -1;
+  s.pDestKind[p] = 0;
+  s.pDest[p] = -1;
+  s.pFinal[p] = -1;
+  s.pState[p] = Porter.Home;
+  setPath(s, p, pathToDepot(s, ctx, s.pTile[p]!, s.pDepot[p]!));
+}
+
+function leaveDepot(s: LogisticsState, p: number): void {
+  occ(s, s.pTile[p]!, 1);
+}
+
+function hire(s: LogisticsState, d: number): void {
+  let p = s.pState.indexOf(Porter.Gone);
+  if (p < 0) {
+    p = s.pState.length;
+    s.pState.push(0);
+    s.pDepot.push(0);
+    s.pTile.push(0);
+    s.pPath.push(new Int32Array(0));
+    s.pStep.push(0);
+    s.pProgress.push(0);
+    s.pGood.push(-1);
+    s.pDestKind.push(0);
+    s.pDest.push(-1);
+    s.pSource.push(-1);
+    s.pFinal.push(-1);
+  }
+  s.pDepot[p] = d;
+  s.pTile[p] = depotTile(s, d);
+  s.pState[p] = Porter.Idle;
+  s.pPath[p] = new Int32Array(0);
+  s.pStep[p] = 0;
+  s.pProgress[p] = 0;
+  s.pGood[p] = -1;
+  s.pDestKind[p] = 0;
+  s.pDest[p] = -1;
+  s.pSource[p] = -1;
+  s.pFinal[p] = -1;
+  s.dStaff[d]!++;
+}
+
+/** Undo what a porter had reserved or carried. Goods it carried are lost and re-requested. */
+function dropJob(s: LogisticsState, p: number): void {
+  const g = s.pGood[p]!;
+  const st = s.pState[p]!;
+  if (st === Porter.Fetch) {
+    add(s.sTaken, s.pSource[p]!, g, -1);
+    if (s.pDestKind[p] === DEST_SITE) reopen(s, s.pDest[p]!, g);
+  } else if (st === Porter.Carry) {
+    if (s.pDestKind[p] === DEST_SITE) reopen(s, s.pDest[p]!, g);
+    else {
+      add(s.dIncoming, s.pDest[p]!, g, -1);
+      if (s.pFinal[p]! >= 0) add(s.dInbound, s.pFinal[p]!, g, -1);
+    }
+  }
+}
+
+function removeSite(s: LogisticsState, ctx: Ctx, site: number): void {
+  if (!s.sAlive[site]) return;
+  s.sAlive[site] = 0;
+  for (let i = 0; i < s.rSite.length; i++) if (s.rSite[i] === site) s.rOpen[i] = 0;
+  s.sPile[site] = [];
+  s.sTaken[site] = [];
+  const d = s.sDepot[site]!;
+  if (d >= 0) s.depotSites[d] = s.depotSites[d]!.filter((x) => x !== site);
+  s.sDepot[site] = -1;
+  for (let p = 0; p < s.pState.length; p++) {
+    const st = s.pState[p]!;
+    const g = s.pGood[p]!;
+    if (st === Porter.Fetch && s.pSource[p] === site) {
+      if (s.pDestKind[p] === DEST_SITE) reopen(s, s.pDest[p]!, g);
+      goHome(s, ctx, p);
+    } else if (st === Porter.Fetch && s.pDestKind[p] === DEST_SITE && s.pDest[p] === site) {
+      add(s.sTaken, s.pSource[p]!, g, -1);
+      goHome(s, ctx, p);
+    } else if (st === Porter.Carry && s.pDestKind[p] === DEST_SITE && s.pDest[p] === site) {
+      // Bring it to the home depot instead.
+      const home = s.pDepot[p]!;
+      s.pDestKind[p] = DEST_DEPOT;
+      s.pDest[p] = home;
+      add(s.dIncoming, home, g, 1);
+      setPath(s, p, pathToDepot(s, ctx, s.pTile[p]!, home));
+    }
+  }
+}
+
+function removeDepot(s: LogisticsState, ctx: Ctx, d: number): void {
+  if (s.dLevel[d] === undefined || s.dLevel[d]! < 0) return;
+  for (let p = 0; p < s.pState.length; p++) {
+    if (s.pState[p] === Porter.Gone) continue;
+    if (s.pDepot[p] === d) {
+      dropJob(s, p);
+      if (s.pState[p] !== Porter.Idle) occ(s, s.pTile[p]!, -1);
+      s.pState[p] = Porter.Gone;
+    } else if (s.pState[p] === Porter.Carry && s.pDestKind[p] === DEST_DEPOT && s.pDest[p] === d) {
+      // A relay into the removed depot: the unit is lost.
+      dropJob(s, p);
+      goHome(s, ctx, p);
+    } else if (s.pFinal[p] === d) {
+      s.pFinal[p] = -1;
+    }
+  }
+  s.dStaff[d] = 0;
+  s.dGranted[d] = 0;
+  s.dWanted[d] = 0;
+  s.dLevel[d] = -1;
+  emitBunks(s, ctx, d);
+  s.dStock[d] = [];
+  s.dIncoming[d] = [];
+  s.dInbound[d] = [];
+  s.fields[d] = null;
+  removeSite(s, ctx, s.dSite[d]!);
+  recomputeNetworks(s, ctx);
+}
+
+function keepOf(s: LogisticsState, ctx: Ctx, network: number, g: number): number {
+  return s.keep.get(network)?.get(g) ?? ctx.config.defaultKeep;
+}
+
+/** Goods move only when pulled: by a Keep target or an open request somewhere in the network. */
+function wanted(s: LogisticsState, ctx: Ctx, network: number, g: number): boolean {
+  return keepOf(s, ctx, network, g) > 0 || (s.openByNet.get(network * 4096 + g) ?? 0) > 0;
+}
+
+function hasRoom(s: LogisticsState, ctx: Ctx, d: number): boolean {
+  return sum(s.dStock[d]) + sum(s.dIncoming[d]) < level(s, ctx, d).storage;
+}
+
+function startFetch(
+  s: LogisticsState,
+  p: number,
+  src: number,
+  g: number,
+  destKind: number,
+  dest: number,
+  path: Int32Array,
+): void {
+  add(s.sTaken, src, g, 1);
+  s.pState[p] = Porter.Fetch;
+  s.pGood[p] = g;
+  s.pSource[p] = src;
+  s.pDestKind[p] = destKind;
+  s.pDest[p] = dest;
+  s.pFinal[p] = -1;
+  setPath(s, p, path);
+}
+
+/** Link cost between two depots, or -1 if either can't reach the other. */
+function linkCost(s: LogisticsState, a: number, b: number): number {
+  const ab = s.fields[a]?.costAt(s.dCol[b]!, s.dRow[b]!) ?? -1;
+  const ba = s.fields[b]?.costAt(s.dCol[a]!, s.dRow[a]!) ?? -1;
+  if (ab < 0 || ba < 0) return -1;
+  return Math.floor((ab + ba) / 2);
+}
+
+/**
+ * Shortest paths over a network's depot graph toward `target`. For each depot,
+ * `next` is the neighbour to hand a unit to on the way to the target.
+ */
+function towards(s: LogisticsState, ctx: Ctx, members: number[], target: number) {
+  const cost = new Map<number, number>([[target, 0]]);
+  const next = new Map<number, number>();
+  const done = new Set<number>();
+  for (;;) {
+    let u = -1;
+    for (const d of members) {
+      if (done.has(d) || !cost.has(d)) continue;
+      if (u < 0 || cost.get(d)! < cost.get(u)!) u = d;
+    }
+    if (u < 0) break;
+    done.add(u);
+    for (const v of members) {
+      if (done.has(v) || v === u) continue;
+      const reach = level(s, ctx, u).radius + level(s, ctx, v).radius + 1;
+      if (dist(s.dCol[u]!, s.dRow[u]!, s.dCol[v]!, s.dRow[v]!) > reach) continue;
+      const w = linkCost(s, u, v);
+      if (w < 0) continue;
+      const c = cost.get(u)! + w;
+      if (!cost.has(v) || c < cost.get(v)!) {
+        cost.set(v, c);
+        next.set(v, u);
+      }
+    }
+  }
+  return { cost, next };
+}
+
+function assignJobs(s: LogisticsState, ctx: Ctx): void {
+  const idle: number[][] = s.dLevel.map(() => []);
+  for (let p = s.pState.length - 1; p >= 0; p--) if (s.pState[p] === Porter.Idle) idle[s.pDepot[p]!]!.push(p);
+  const take = (d: number): number => {
+    const p = idle[d]!.pop()!;
+    leaveDepot(s, p);
+    return p;
+  };
+  const order = depotOrder(s);
+
+  // 1. Requests in each depot's own area: from depot stock, or straight from a doorstep nearby.
+  for (const d of order) {
+    const field = s.fields[d];
+    if (!field) continue;
+    for (let i = 0; i < s.rSite.length && idle[d]!.length > 0; i++) {
+      const site = s.rSite[i]!;
+      if (s.rOpen[i] === 0 || s.sDepot[site] !== d) continue;
+      if (field.costAt(s.sCol[site]!, s.sRow[site]!) < 0) continue;
+      const g = s.rGood[i]!;
+      while (s.rOpen[i]! > 0 && idle[d]!.length > 0) {
+        if (val(s.dStock, d, g) > 0) {
+          const p = take(d);
+          add(s.dStock, d, g, -1);
+          s.pState[p] = Porter.Carry;
+          s.pGood[p] = g;
+          s.pDestKind[p] = DEST_SITE;
+          s.pDest[p] = site;
+          setPath(s, p, field.pathFromOrigin(s.sCol[site]!, s.sRow[site]!)!);
+          s.rOpen[i]!--;
+          continue;
+        }
+        let src = -1;
+        let best = Infinity;
+        for (const other of s.depotSites[d]!) {
+          if (val(s.sPile, other, g) - val(s.sTaken, other, g) <= 0) continue;
+          if (field.costAt(s.sCol[other]!, s.sRow[other]!) < 0) continue;
+          const k = dist(s.sCol[other]!, s.sRow[other]!, s.sCol[site]!, s.sRow[site]!);
+          if (k < best) {
+            best = k;
+            src = other;
+          }
+        }
+        if (src < 0) break;
+        const p = take(d);
+        startFetch(s, p, src, g, DEST_SITE, site, field.pathFromOrigin(s.sCol[src]!, s.sRow[src]!)!);
+        s.rOpen[i]!--;
+      }
+    }
+  }
+
+  // Open units per network and per depot, after local service.
+  s.openByNet.clear();
+  const openAt: number[][] = s.dLevel.map(() => []);
+  for (let i = 0; i < s.rSite.length; i++) {
+    const d = s.sDepot[s.rSite[i]!]!;
+    if (s.rOpen[i] === 0 || d < 0) continue;
+    const key = s.dNetwork[d]! * 4096 + s.rGood[i]!;
+    s.openByNet.set(key, (s.openByNet.get(key) ?? 0) + s.rOpen[i]!);
+    add(openAt, d, s.rGood[i]!, s.rOpen[i]!);
+  }
+
+  // 2. Relays: move units one hop at a time toward depots whose areas ask for them.
+  for (const [, members] of [...s.netDepots].sort((a, b) => a[0] - b[0])) {
+    if (members.length < 2) continue;
+    const byPriority = [...members].sort((a, b) => s.dPriority[b]! - s.dPriority[a]! || a - b);
+    for (const x of byPriority) {
+      const goods = openAt[x]!;
+      let paths: ReturnType<typeof towards> | null = null;
+      for (let g = 0; g < goods.length; g++) {
+        let deficit = (goods[g] ?? 0) - val(s.dStock, x, g) - val(s.dInbound, x, g);
+        while (deficit > 0) {
+          paths ??= towards(s, ctx, members, x);
+          let src = -1;
+          for (const e of members) {
+            if (e === x || !paths.next.has(e) || idle[e]!.length === 0) continue;
+            if (val(s.dStock, e, g) - val(openAt, e, g) <= 0) continue;
+            if (src < 0 || paths.cost.get(e)! < paths.cost.get(src)!) src = e;
+          }
+          if (src < 0) break;
+          const hop = paths.next.get(src)!;
+          const p = take(src);
+          add(s.dStock, src, g, -1);
+          add(s.dIncoming, hop, g, 1);
+          add(s.dInbound, x, g, 1);
+          s.pState[p] = Porter.Carry;
+          s.pGood[p] = g;
+          s.pDestKind[p] = DEST_DEPOT;
+          s.pDest[p] = hop;
+          s.pFinal[p] = x;
+          setPath(s, p, s.fields[src]!.pathFromOrigin(s.dCol[hop]!, s.dRow[hop]!)!);
+          deficit--;
+        }
+      }
+    }
+  }
+
+  // 3. Doorstep piles into the depot, when something pulls them.
+  for (const d of order) {
+    const field = s.fields[d];
+    if (!field) continue;
+    for (const site of s.depotSites[d]!) {
+      if (idle[d]!.length === 0) break;
+      if (site === s.dSite[d] || field.costAt(s.sCol[site]!, s.sRow[site]!) < 0) continue;
+      const pile = s.sPile[site]!;
+      for (let g = 0; g < pile.length && idle[d]!.length > 0; g++) {
+        let avail = pile[g]! - val(s.sTaken, site, g);
+        while (avail > 0 && idle[d]!.length > 0 && wanted(s, ctx, s.dNetwork[d]!, g) && hasRoom(s, ctx, d)) {
+          const p = take(d);
+          startFetch(s, p, site, g, DEST_DEPOT, d, field.pathFromOrigin(s.sCol[site]!, s.sRow[site]!)!);
+          avail--;
+        }
+      }
+    }
+  }
+}
+
+/** After a delivery: take something waiting nearby back to the depot instead of walking home empty. */
+function backhaul(s: LogisticsState, ctx: Ctx, p: number): boolean {
+  const home = s.pDepot[p]!;
+  if (!hasRoom(s, ctx, home)) return false;
+  const col = tileCol(s, s.pTile[p]!);
+  const row = tileRow(s, s.pTile[p]!);
+  let bestSite = -1;
+  let bestGood = -1;
+  let best = Infinity;
+  for (const site of s.depotSites[home]!) {
+    const k = dist(col, row, s.sCol[site]!, s.sRow[site]!);
+    if (k > ctx.config.backhaulRadius || k >= best) continue;
+    const pile = s.sPile[site]!;
+    for (let g = 0; g < pile.length; g++) {
+      if (pile[g]! - val(s.sTaken, site, g) <= 0 || !wanted(s, ctx, s.dNetwork[home]!, g)) continue;
+      bestSite = site;
+      bestGood = g;
+      best = k;
+      break;
+    }
+  }
+  if (bestSite < 0) return false;
+  const path = pf(ctx).route(profileOf(ctx), col, row, s.sCol[bestSite]!, s.sRow[bestSite]!);
+  if (!path) return false;
+  startFetch(s, p, bestSite, bestGood, DEST_DEPOT, home, path);
+  return true;
+}
+
+function arrive(s: LogisticsState, ctx: Ctx, p: number): void {
+  const g = s.pGood[p]!;
+  switch (s.pState[p]) {
+    case Porter.Fetch: {
+      const src = s.pSource[p]!;
+      add(s.sTaken, src, g, -1);
+      if (!s.sAlive[src] || val(s.sPile, src, g) <= 0) {
+        if (s.pDestKind[p] === DEST_SITE) reopen(s, s.pDest[p]!, g);
+        goHome(s, ctx, p);
+        return;
+      }
+      add(s.sPile, src, g, -1);
+      ctx.emit('network/pickedUp', { site: src, good: s.goods[g]!, amount: 1 });
+      s.pState[p] = Porter.Carry;
+      const dest = s.pDest[p]!;
+      if (s.pDestKind[p] === DEST_DEPOT) {
+        add(s.dIncoming, dest, g, 1);
+        setPath(s, p, pathToDepot(s, ctx, s.pTile[p]!, dest));
+        return;
+      }
+      const path = pf(ctx).route(profileOf(ctx), s.sCol[src]!, s.sRow[src]!, s.sCol[dest]!, s.sRow[dest]!);
+      if (path) setPath(s, p, path);
+      else {
+        // No way through: store it at home and ask again.
+        reopen(s, dest, g);
+        s.pDestKind[p] = DEST_DEPOT;
+        s.pDest[p] = s.pDepot[p]!;
+        add(s.dIncoming, s.pDepot[p]!, g, 1);
+        setPath(s, p, pathToDepot(s, ctx, s.pTile[p]!, s.pDepot[p]!));
+      }
+      return;
+    }
+    case Porter.Carry: {
+      const dest = s.pDest[p]!;
+      if (s.pDestKind[p] === DEST_SITE) {
+        ctx.emit('network/delivered', { site: dest, good: s.goods[g]!, amount: 1 });
+        s.pGood[p] = -1;
+        if (!backhaul(s, ctx, p)) goHome(s, ctx, p);
+        return;
+      }
+      add(s.dIncoming, dest, g, -1);
+      add(s.dStock, dest, g, 1);
+      if (s.pFinal[p]! >= 0) add(s.dInbound, s.pFinal[p]!, g, -1);
+      if (dest === s.pDepot[p]) goIdle(s, p);
+      else goHome(s, ctx, p);
+      return;
+    }
+    case Porter.Home:
+      goIdle(s, p);
+      return;
+  }
+}
+
+function move(s: LogisticsState, ctx: Ctx): void {
+  const pathfinding = pf(ctx);
+  const profile = profileOf(ctx);
+  const { porterSpeed, crowdPercent } = ctx.config;
+  for (let p = 0; p < s.pState.length; p++) {
+    const st = s.pState[p]!;
+    if (st === Porter.Gone || st === Porter.Idle) continue;
+    s.pProgress[p]! += porterSpeed;
+    const path = s.pPath[p]!;
+    while (s.pStep[p]! < path.length) {
+      const cur = s.pTile[p]!;
+      const next = path[s.pStep[p]!]!;
+      let cost = pathfinding.stepCost(
+        profile,
+        tileCol(s, cur),
+        tileRow(s, cur),
+        tileCol(s, next),
+        tileRow(s, next),
+      );
+      // The map changed under the path: wade through slowly rather than get stuck.
+      if (cost === 0) cost = 1000;
+      // Doorsteps and depot yards are meant to be busy: no crowding on the last tile.
+      if (s.pStep[p]! < path.length - 1) {
+        const n = s.occupancy.get(next) ?? 0;
+        cost = Math.floor((cost * (100 + crowdPercent * n * n)) / 100);
+      }
+      if (s.pProgress[p]! < cost) break;
+      s.pProgress[p]! -= cost;
+      occ(s, cur, -1);
+      occ(s, next, 1);
+      s.pTile[p] = next;
+      s.pStep[p]!++;
+      addWear(s, ctx, next);
+    }
+    if (s.pStep[p]! >= path.length) {
+      s.pProgress[p] = 0;
+      arrive(s, ctx, p);
+    }
+  }
+}
+
+// --- Path wear --------------------------------------------------------------
+
+function addWear(s: LogisticsState, ctx: Ctx, tile: number, steps = 1): void {
+  const col = tileCol(s, tile);
+  const row = tileRow(s, tile);
+  const chunk = chunkIndex(ctx.service('world').size, col, row);
+  let w = s.wear.get(chunk);
+  if (!w) {
+    w = new Uint16Array(CHUNK_TILES);
+    s.wear.set(chunk, w);
+  }
+  const i = ((row & (CHUNK_SIZE - 1)) << CHUNK_SHIFT) | (col & (CHUNK_SIZE - 1));
+  w[i] = Math.min(ctx.config.wear.cap, w[i]! + ctx.config.wear.perStep * steps);
+  s.pending.add(tile);
+}
+
+function wearAt(s: LogisticsState, ctx: Ctx, col: number, row: number): number {
+  const w = s.wear.get(chunkIndex(ctx.service('world').size, col, row));
+  return w ? w[((row & (CHUNK_SIZE - 1)) << CHUNK_SHIFT) | (col & (CHUNK_SIZE - 1))]! : 0;
+}
+
+function chunkTile(s: LogisticsState, ctx: Ctx, chunk: number, i: number): number {
+  const wc = ctx.service('world').size.widthChunks;
+  const col = ((chunk % wc) << CHUNK_SHIFT) + (i & (CHUNK_SIZE - 1));
+  const row = (Math.floor(chunk / wc) << CHUNK_SHIFT) + (i >> CHUNK_SHIFT);
+  return row * s.width + col;
+}
+
+/** Every worn tile loses some wear: unused paths grow back. */
+function decayWear(s: LogisticsState, ctx: Ctx): void {
+  const { decay } = ctx.config.wear;
+  for (const chunk of [...s.wear.keys()].sort((a, b) => a - b)) {
+    const w = s.wear.get(chunk)!;
+    let any = false;
+    for (let i = 0; i < CHUNK_TILES; i++) {
+      if (w[i] === 0) continue;
+      w[i] = Math.max(0, w[i]! - decay);
+      s.pending.add(chunkTile(s, ctx, chunk, i));
+      if (w[i]! > 0) any = true;
+    }
+    if (!any) s.wear.delete(chunk);
+  }
+}
+
+/** Band for a wear value, moving from the current band with hysteresis so paths don't flicker. */
+function bandFor(ctx: Ctx, wear: number, current: number): number {
+  const { bands, hysteresis } = ctx.config.wear;
+  let b = Math.min(current, bands.length);
+  while (b < bands.length && wear >= bands[b]!) b++;
+  while (b > 0 && wear < bands[b - 1]! - hysteresis) b--;
+  return b;
+}
+
+/**
+ * Write the band layer for tiles whose band changed and tell pathfinding which
+ * chunks to rebuild. The layer value is the band, plus (bands + 1) when muddy.
+ */
+function flushBands(s: LogisticsState, ctx: Ctx): void {
+  if (s.pending.size === 0) return;
+  const mudOffset = ctx.config.wear.bands.length + 1;
+  const size = ctx.service('world').size;
+  const changed = new Set<number>();
+  for (const tile of [...s.pending].sort((a, b) => a - b)) {
+    const col = tileCol(s, tile);
+    const row = tileRow(s, tile);
+    const cur = s.band.get(col, row);
+    const b = bandFor(ctx, wearAt(s, ctx, col, row), cur >= mudOffset ? cur - mudOffset : cur);
+    const v = b + (s.muddy && b > 0 && b >= ctx.config.mud.fromBand ? mudOffset : 0);
+    if (v === cur) continue;
+    s.band.set(col, row, v);
+    changed.add(chunkIndex(size, col, row));
+  }
+  s.pending.clear();
+  const pathfinding = pf(ctx);
+  for (const chunk of [...changed].sort((a, b) => a - b)) {
+    pathfinding.invalidate(chunk);
+    markFieldsStale(s, ctx, chunk);
+  }
+}
+
+// --- Commands ----------------------------------------------------------------
+
+const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
+const obj = (d: unknown): Record<string, unknown> | null =>
+  typeof d === 'object' && d !== null ? (d as Record<string, unknown>) : null;
+const depotArg = (s: LogisticsState, d: unknown): number => {
+  const o = obj(d);
+  const id = o?.['depot'];
+  return isInt(id) && id >= 0 && id < s.dLevel.length && s.dLevel[id]! >= 0 ? id : -1;
+};
+
+export interface DepotSnapshot {
+  id: number;
+  col: number;
+  row: number;
+  level: number;
+  radius: number;
+  network: number;
+  staff: number;
+  granted: number;
+  wanted: number;
+  priority: number;
+  stock: Record<string, number>;
+}
+
+export interface LogisticsSnapshot {
+  depots: DepotSnapshot[];
+  /** Walking porters: col, row, good index (-1 = empty hands), per porter. */
+  porters: Int32Array;
+  goods: string[];
+  /** Doorstep piles: col, row, good index, amount. */
+  piles: Int32Array;
+}
+
+export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
+  id: 'logistics',
+  needs: ['time', 'world', 'pathfinding'],
+  provides: ['network'],
+  defaults: LOGISTICS_DEFAULTS,
+
+  init(ctx) {
+    checkConfig(ctx.config);
+    const world = ctx.service('world');
+    const s: LogisticsState = {
+      width: world.layers.widthTiles,
+      goods: [],
+      dLevel: [],
+      dCol: [],
+      dRow: [],
+      dWanted: [],
+      dGranted: [],
+      dStaff: [],
+      dPriority: [],
+      dNetwork: [],
+      dSite: [],
+      dFieldStale: [],
+      dStock: [],
+      dIncoming: [],
+      dInbound: [],
+      sCol: [],
+      sRow: [],
+      sAlive: [],
+      sDepot: [],
+      sPile: [],
+      sTaken: [],
+      rSite: [],
+      rGood: [],
+      rOpen: [],
+      pState: [],
+      pDepot: [],
+      pTile: [],
+      pPath: [],
+      pStep: [],
+      pProgress: [],
+      pGood: [],
+      pDestKind: [],
+      pDest: [],
+      pSource: [],
+      pFinal: [],
+      keep: new Map(),
+      wear: new Map(),
+      pending: new Set(),
+      muddy: false,
+      fieldCursor: 0,
+      goodIndex: new Map(),
+      fields: [],
+      netDepots: new Map(),
+      depotSites: [],
+      occupancy: new Map(),
+      openByNet: new Map(),
+      band: world.layers.registerDense({ id: 'path-band', owner: 'logistics', type: 'u8' }),
+    };
+    profileOf(ctx); // fail early on an unknown profile
+    if (ctx.config.startDepot && world.starts.length > 0) {
+      const { col, row } = world.starts[0]!;
+      const d = placeDepot(s, ctx, col, row);
+      if (d >= 0)
+        for (const { good, amount } of ctx.config.startStock) add(s.dStock, d, goodId(s, good), amount);
+    }
+    return s;
+  },
+
+  provide: (s, ctx) => ({
+    network: {
+      addSite: (col, row) => addSite(s, ctx, col, row),
+      removeSite(site) {
+        if (site >= 0 && site < s.sCol.length && !s.dSite.includes(site)) removeSite(s, ctx, site);
+      },
+      networkOf(site) {
+        const d = s.sDepot[site] ?? -1;
+        return d >= 0 ? s.dNetwork[d]! : -1;
+      },
+      stock(network, good) {
+        const g = s.goodIndex.get(good);
+        if (g === undefined) return 0;
+        let n = 0;
+        for (const d of s.netDepots.get(network) ?? []) n += val(s.dStock, d, g) + val(s.dIncoming, d, g);
+        return n;
+      },
+      keep(network, good) {
+        const g = s.goodIndex.get(good);
+        return g === undefined ? ctx.config.defaultKeep : keepOf(s, ctx, network, g);
+      },
+      request(site, good, amount) {
+        if (!s.sAlive[site] || !isInt(amount) || amount <= 0) return;
+        s.rSite.push(site);
+        s.rGood.push(goodId(s, good));
+        s.rOpen.push(amount);
+      },
+      offer(site, good, amount) {
+        if (!s.sAlive[site] || !isInt(amount) || amount <= 0) return;
+        add(s.sPile, site, goodId(s, good), amount);
+      },
+    } satisfies NetworkService,
+  }),
+
+  tick(s, ctx) {
+    // Staff follows what population grants; extra porters leave once they are idle at home.
+    for (const d of liveDepots(s)) {
+      while (s.dStaff[d]! < s.dGranted[d]!) hire(s, d);
+      for (let p = 0; p < s.pState.length && s.dStaff[d]! > s.dGranted[d]!; p++) {
+        if (s.pDepot[p] !== d || s.pState[p] !== Porter.Idle) continue;
+        s.pState[p] = Porter.Gone;
+        s.dStaff[d]!--;
+      }
+    }
+
+    // Rolling recomputation of the depot cost fields whose paths changed.
+    const stale = liveDepots(s).filter((d) => s.dFieldStale[d] === 1);
+    for (let k = 0; k < ctx.config.fieldsPerTick; k++) {
+      const d =
+        stale.find((x) => x >= s.fieldCursor && s.dFieldStale[x] === 1) ??
+        stale.find((x) => s.dFieldStale[x] === 1);
+      if (d === undefined) break;
+      computeField(s, ctx, d);
+      s.fieldCursor = d + 1;
+    }
+
+    assignJobs(s, ctx);
+    move(s, ctx);
+
+    // Drop requests nobody needs to bring any more.
+    if (s.rOpen.includes(0)) {
+      const keepIdx = s.rOpen.map((n, i) => (n > 0 ? i : -1)).filter((i) => i >= 0);
+      s.rSite = keepIdx.map((i) => s.rSite[i]!);
+      s.rGood = keepIdx.map((i) => s.rGood[i]!);
+      s.rOpen = keepIdx.map((i) => s.rOpen[i]!);
+    }
+
+    const { decayEvery, batchTicks } = ctx.config.wear;
+    if (ctx.tick > 0 && ctx.tick % decayEvery === 0) decayWear(s, ctx);
+    if (ctx.tick % batchTicks === 0) flushBands(s, ctx);
+  },
+
+  commands: {
+    /** { col, row } */
+    'logistics/placeDepot'(s, d, ctx) {
+      const o = obj(d);
+      if (o && isInt(o['col']) && isInt(o['row'])) placeDepot(s, ctx, o['col'], o['row']);
+    },
+    /** { depot } */
+    'logistics/removeDepot'(s, d, ctx) {
+      const id = depotArg(s, d);
+      if (id >= 0) removeDepot(s, ctx, id);
+    },
+    /** { depot, count }: porters wanted, up to the level's slots. */
+    'logistics/setPorters'(s, d, ctx) {
+      const id = depotArg(s, d);
+      const count = obj(d)?.['count'];
+      if (id < 0 || !isInt(count)) return;
+      s.dWanted[id] = Math.max(0, Math.min(count, level(s, ctx, id).porterSlots));
+      emitBunks(s, ctx, id);
+    },
+    /** { depot }: next size: more storage, more porter slots, a larger area. */
+    'logistics/upgradeDepot'(s, d, ctx) {
+      const id = depotArg(s, d);
+      if (id < 0 || s.dLevel[id]! + 1 >= ctx.config.depotLevels.length) return;
+      const before = level(s, ctx, id).porterSlots;
+      s.dLevel[id]!++;
+      if (s.dWanted[id] === before) s.dWanted[id] = level(s, ctx, id).porterSlots;
+      recomputeNetworks(s, ctx);
+      computeField(s, ctx, id);
+      emitBunks(s, ctx, id);
+    },
+    /** { depot, priority }: higher priority depots are served first. */
+    'logistics/setPriority'(s, d) {
+      const id = depotArg(s, d);
+      const priority = obj(d)?.['priority'];
+      if (id >= 0 && isInt(priority)) s.dPriority[id] = Math.max(-9, Math.min(9, priority));
+    },
+    /** { network, good, amount }: the network's Keep line for a good. */
+    'network/setKeep'(s, d) {
+      const o = obj(d);
+      if (!o || !isInt(o['network']) || typeof o['good'] !== 'string' || !isInt(o['amount'])) return;
+      if (!s.netDepots.has(o['network']) || o['amount'] < 0) return;
+      let lines = s.keep.get(o['network']);
+      if (!lines) {
+        lines = new Map();
+        s.keep.set(o['network'], lines);
+      }
+      lines.set(goodId(s, o['good']), o['amount']);
+    },
+    /** { network, good, amount }: add (or remove) stock at the network's first depot. For tests and cheats. */
+    'network/addStock'(s, d) {
+      const o = obj(d);
+      if (!o || !isInt(o['network']) || typeof o['good'] !== 'string' || !isInt(o['amount'])) return;
+      const depot = s.netDepots.get(o['network'])?.[0];
+      if (depot === undefined) return;
+      const g = goodId(s, o['good']);
+      add(s.dStock, depot, g, Math.max(-val(s.dStock, depot, g), o['amount']));
+    },
+  },
+
+  on: {
+    'workforce/porters'(s, { site, porters }) {
+      const d = s.dSite.indexOf(site);
+      if (d >= 0 && s.dLevel[d]! >= 0 && isInt(porters)) s.dGranted[d] = Math.max(0, porters);
+    },
+    /** Commuters and migrants wear paths too. */
+    'population/traffic'(s, { fromCol, fromRow, toCol, toRow, amount }, ctx) {
+      if (!isInt(amount) || amount <= 0) return;
+      const route = pf(ctx).route(profileOf(ctx), fromCol, fromRow, toCol, toRow);
+      if (route) for (const tile of route) addWear(s, ctx, tile, amount);
+    },
+    'time/dayStarted'(s, _payload, ctx) {
+      const muddy = ctx.config.mud.seasons.includes(ctx.service('time').date().seasonName);
+      if (muddy === s.muddy) return;
+      s.muddy = muddy;
+      for (const chunk of [...s.wear.keys()].sort((a, b) => a - b)) {
+        const w = s.wear.get(chunk)!;
+        for (let i = 0; i < CHUNK_TILES; i++) if (w[i]! > 0) s.pending.add(chunkTile(s, ctx, chunk, i));
+      }
+      flushBands(s, ctx);
+    },
+  },
+
+  hash(s, h) {
+    const ints = (list: readonly number[]) => {
+      h.u32(list.length);
+      for (const v of list) h.i32(v);
+    };
+    h.u32(s.goods.length);
+    for (const g of s.goods) h.string(g);
+    for (const list of [
+      s.dLevel,
+      s.dCol,
+      s.dRow,
+      s.dWanted,
+      s.dGranted,
+      s.dStaff,
+      s.dPriority,
+      s.dNetwork,
+      s.dSite,
+      s.dFieldStale,
+      s.sCol,
+      s.sRow,
+      s.sAlive,
+      s.sDepot,
+      s.rSite,
+      s.rGood,
+      s.rOpen,
+      s.pState,
+      s.pDepot,
+      s.pTile,
+      s.pStep,
+      s.pProgress,
+      s.pGood,
+      s.pDestKind,
+      s.pDest,
+      s.pSource,
+      s.pFinal,
+    ]) {
+      ints(list);
+    }
+    for (const nested of [s.dStock, s.dIncoming, s.dInbound, s.sPile, s.sTaken]) {
+      h.u32(nested.length);
+      for (const row of nested) ints(row);
+    }
+    for (const path of s.pPath) h.bytes(path);
+    const networks = [...s.keep.keys()].sort((a, b) => a - b);
+    h.u32(networks.length);
+    for (const n of networks) {
+      const lines = s.keep.get(n)!;
+      const goods = [...lines.keys()].sort((a, b) => a - b);
+      h.i32(n).u32(goods.length);
+      for (const g of goods) h.u32(g).i32(lines.get(g)!);
+    }
+    const chunks = [...s.wear.keys()].sort((a, b) => a - b);
+    h.u32(chunks.length);
+    for (const c of chunks) h.u32(c).bytes(s.wear.get(c)!);
+    ints([...s.pending].sort((a, b) => a - b));
+    h.bool(s.muddy).u32(s.fieldCursor);
+  },
+
+  snapshot(s, ctx): LogisticsSnapshot {
+    const depots: DepotSnapshot[] = liveDepots(s).map((d) => {
+      const stock: Record<string, number> = {};
+      s.dStock[d]!.forEach((n, g) => {
+        if (n > 0) stock[s.goods[g]!] = n;
+      });
+      return {
+        id: d,
+        col: s.dCol[d]!,
+        row: s.dRow[d]!,
+        level: s.dLevel[d]!,
+        radius: level(s, ctx, d).radius,
+        network: s.dNetwork[d]!,
+        staff: s.dStaff[d]!,
+        granted: s.dGranted[d]!,
+        wanted: s.dWanted[d]!,
+        priority: s.dPriority[d]!,
+        stock,
+      };
+    });
+    const walking: number[] = [];
+    for (let p = 0; p < s.pState.length; p++) {
+      const st = s.pState[p]!;
+      if (st === Porter.Gone || st === Porter.Idle) continue;
+      walking.push(tileCol(s, s.pTile[p]!), tileRow(s, s.pTile[p]!), st === Porter.Carry ? s.pGood[p]! : -1);
+    }
+    const piles: number[] = [];
+    for (let site = 0; site < s.sCol.length; site++) {
+      s.sPile[site]!.forEach((n, g) => {
+        if (n > 0) piles.push(s.sCol[site]!, s.sRow[site]!, g, n);
+      });
+    }
+    return { depots, porters: Int32Array.from(walking), goods: [...s.goods], piles: Int32Array.from(piles) };
+  },
+});
