@@ -1,28 +1,62 @@
 import baseMod from '@game/mod-base/mod.json';
+import baseProduction from '@game/mod-base/production.json';
+import {
+  createProductionModule,
+  fixedWorkforceModule,
+  instantNetworkModule,
+  mergeProduction,
+  parseProduction,
+  terrainResourcesModule,
+} from '@game/production';
 import { modListHash, orderMods, Simulation, type AnyModule, type ModManifest } from '@game/sim';
 import { timeModule } from '@game/time';
 import { worldModule } from '@game/world';
 
+/** A mod as the game loads it: its manifest and, if it has one, its production.json. */
+export type GameMod = ModManifest & { production?: unknown };
+
 /**
  * The game's modules in tick order. The order is part of the rules, so it is
  * fixed here and never depends on load order. Planned: Time, World, Population,
- * Production, Logistics, then mod event handlers.
+ * Logistics, Production, then mod event handlers. A module can only use services
+ * from modules before it, so whatever provides Network runs before Production.
+ *
+ * Until logistics, housing and the world's resources exist, stand-ins provide
+ * their interfaces: an instant-delivery network, a fixed worker pool and
+ * terrain-based resources.
  */
-export const GAME_MODULES: readonly AnyModule[] = [timeModule, worldModule];
+export function gameModules(mods: readonly GameMod[]): AnyModule[] {
+  const parsed = [];
+  for (const mod of mods) {
+    if (mod.production === undefined) continue;
+    const { data, problems } = parseProduction(mod.production);
+    if (problems.length > 0) throw new Error(`Mod "${mod.id}" production.json:\n  ${problems.join('\n  ')}`);
+    parsed.push(data);
+  }
+  return [
+    timeModule,
+    worldModule,
+    terrainResourcesModule,
+    fixedWorkforceModule,
+    instantNetworkModule,
+    createProductionModule(mergeProduction(parsed)),
+  ];
+}
 
 export interface GameSim {
   sim: Simulation;
-  mods: ModManifest[];
-  /** Checked between players before a multiplayer game starts. */
+  mods: GameMod[];
+  /** Checked between players before a multiplayer game starts. Production data is in the state hash. */
   modHash: number;
 }
 
 /** A new game from a seed. The base game loads as a mod, like any other. */
-export function createGameSim(seed: number, extraMods: readonly ModManifest[] = []): GameSim {
-  const mods = orderMods([baseMod as ModManifest, ...extraMods]);
+export function createGameSim(seed: number, extraMods: readonly GameMod[] = []): GameSim {
+  const base: GameMod = { ...(baseMod as ModManifest), production: baseProduction };
+  const mods = orderMods([base, ...extraMods]) as GameMod[];
   const sim = new Simulation({
     seed,
-    modules: GAME_MODULES,
+    modules: gameModules(mods),
     config: mods.map((mod) => mod.config ?? {}),
   });
   return { sim, mods, modHash: modListHash(mods) };

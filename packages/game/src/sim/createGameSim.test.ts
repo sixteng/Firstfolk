@@ -1,7 +1,8 @@
 import { defineModule, Simulation } from '@game/sim';
-import type { WorldService, WorldSnapshot, WorldState } from '@game/world';
 import { describe, expect, it } from 'vitest';
-import { createGameSim, GAME_MODULES } from './createGameSim';
+import { timeModule } from '@game/time';
+import { worldModule, type WorldService, type WorldSnapshot, type WorldState } from '@game/world';
+import { createGameSim } from './createGameSim';
 
 function hashAfter(seed: number, ticks: number): number {
   const { sim } = createGameSim(seed);
@@ -42,7 +43,7 @@ const probe = defineModule<{ world: WorldService }, object>({
 function smallWorld(seed = 7) {
   const sim = new Simulation({
     seed,
-    modules: [...GAME_MODULES, probe],
+    modules: [timeModule, worldModule, probe],
     config: [
       {
         time: { ticksPerDay: 50 },

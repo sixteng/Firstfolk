@@ -13,13 +13,14 @@ npm run dev        # http://localhost:5173  (add ?seed=123 for a fixed map)
 
 Drag to pan, scroll to zoom. The corner shows the seed, graphics backend, tick, game date and the state hash.
 
-| Command              | What it does                                      |
-| -------------------- | ------------------------------------------------- |
-| `npm run dev`        | Dev server with hot reload                        |
-| `npm run build`      | Production build into `packages/game/dist`        |
-| `npm run check`      | Typecheck, lint and test: run before every commit |
-| `npm run test:watch` | Tests in watch mode                               |
-| `npm run format`     | Format everything with Prettier                   |
+| Command              | What it does                                       |
+| -------------------- | -------------------------------------------------- |
+| `npm run dev`        | Dev server with hot reload                         |
+| `npm run tool`       | Production chain designer on http://localhost:5174 |
+| `npm run build`      | Production build into `packages/game/dist`         |
+| `npm run check`      | Typecheck, lint and test: run before every commit  |
+| `npm run test:watch` | Tests in watch mode                                |
+| `npm run format`     | Format everything with Prettier                    |
 
 ## Layout
 
@@ -29,10 +30,16 @@ packages/
              seeded RNG, state hash, layered config, mod ordering. No dependencies.
   world/     Hex grid, 64×64 chunks, typed map layers, the World module.
   time/      Time module: calendar and the "wake me at tick N" scheduler.
+  production/ Production module: data-driven goods, buildings and recipes, plus
+             stand-ins (instant network, fixed worker pool) until logistics,
+             housing and world resources exist. Data format: DATA_FORMAT.md.
   renderer/  Renderer interface and the three.js implementation.
   game/      Browser app: sim worker, input, HUD, wires it all together.
+  chain-tool/ Developer tool: edits goods, buildings and recipes in mods/*/production.json,
+             shows the chains as a graph, flags broken links and loops, calculates ratios.
 mods/
-  base/      The base game, loaded as a data mod.
+  base/      The base game, loaded as a data mod: mod.json (config) and
+             production.json (goods, buildings, recipes, ration tiers).
 ```
 
 ## How it fits together

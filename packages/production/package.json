@@ -1,0 +1,15 @@
+{
+  "name": "@game/production",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Production module: data-driven goods, buildings and recipes; talks to logistics, housing, world and time only through interfaces. Also stand-ins for those interfaces (an instant-delivery network) for tests.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@game/sim": "*",
+    "@game/time": "*",
+    "@game/world": "*"
+  }
+}

@@ -82,8 +82,27 @@
           "maxRadius": 3
         }
       ],
-      "trees": { "stages": 4, "ticksPerStage": 3000, "reseedPercent": 30 },
-      "fish": { "stockPerTile": 2, "maxStockPerBody": 20000, "recoverPercentPerDay": 5 }
+      "trees": {
+        "stages": 4,
+        "ticksPerStage": 3000,
+        "reseedPercent": 30
+      },
+      "fish": {
+        "stockPerTile": 2,
+        "maxStockPerBody": 20000,
+        "recoverPercentPerDay": 5
+      }
+    },
+    "production": {
+      "maxChainSteps": 4,
+      "toolGood": "tools",
+      "toolWear": true,
+      "toolLifeTicks": 12000,
+      "spoilage": true,
+      "mealTicks": 3000,
+      "defaultRationCap": "simple",
+      "bufferCycles": 2,
+      "doorstepLimit": 6
     }
   }
 }
