@@ -1,8 +1,11 @@
+export { intArg, maxArgs, wordArg } from './consoleArgs';
 export { mergeConfig, type ConfigLayer, type DeepPartial } from './config';
 export { Hasher, hashString } from './hash';
 export {
   defineModule,
   type AnyModule,
+  type ConsoleBinding,
+  type ConsoleQuery,
   type EventHandlers,
   type EventType,
   type ModuleContext,
@@ -15,6 +18,7 @@ export {
   Simulation,
   TICKS_PER_SECOND,
   type Command,
+  type ConsoleEntry,
   type SimulationOptions,
   type Snapshot,
 } from './simulation';

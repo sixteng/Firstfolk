@@ -20,6 +20,31 @@ export interface ModuleContext<Config> {
   emit<K extends EventType>(type: K, payload: SimEvents[K]): void;
 }
 
+/**
+ * A dev-console command that sends a sim command. The console turns typed words
+ * into the command's data, and the command then goes through the command stream
+ * like any player action, so it stays deterministic and replayable.
+ */
+export interface ConsoleBinding {
+  help: string;
+  /** Argument list for help text, e.g. "<building> <col> <row>". */
+  usage?: string;
+  /** The sim command this sends. Some module must handle it. */
+  command: string;
+  /** Words after the command name into the command's data. Throw an Error for bad input. */
+  parse(args: readonly string[]): unknown;
+}
+
+/** A read-only dev-console query. Must not change state or draw from `ctx.rng`. */
+export interface ConsoleQuery<State, Config> {
+  help: string;
+  usage?: string;
+  /** Include in the headless runner's stats. Only for queries that take no arguments. */
+  stat?: boolean;
+  /** Returns plain data (JSON-safe). Throw an Error for bad input. */
+  run(state: State, args: readonly string[], ctx: ModuleContext<Config>): unknown;
+}
+
 export type EventHandlers<State, Config> = {
   [K in EventType]?: (state: State, payload: SimEvents[K], ctx: ModuleContext<Config>) => void;
 };
@@ -46,6 +71,10 @@ export interface SimModule<State, Config extends object> {
   readonly commands?: Readonly<
     Record<string, (state: State, data: unknown, ctx: ModuleContext<Config>) => void>
   >;
+  /** Dev-console commands that send one of the game's commands, by console name. */
+  readonly console?: Readonly<Record<string, ConsoleBinding>>;
+  /** Read-only dev-console queries, by console name. */
+  readonly queries?: Readonly<Record<string, ConsoleQuery<State, Config>>>;
   /** Event handlers. */
   readonly on?: EventHandlers<State, Config>;
   /** Feed all state that affects the game into the hash. */

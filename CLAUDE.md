@@ -33,3 +33,7 @@ The determinism test in `packages/game/src/sim/createGameSim.test.ts` must stay 
 ## Naming
 
 The game has no name yet. Keep the `@game/*` placeholder scope; don't invent a name.
+
+## Playtesting
+
+Playtest in Firefox through the `firefox-devtools` MCP server (`.mcp.json`), so Emuel can watch live on screen. Start `npm run dev`, open the game in Firefox, and drive it through the dev console (see README.md).

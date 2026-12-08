@@ -1,4 +1,4 @@
-import { defineModule } from '@game/sim';
+import { defineModule, intArg, maxArgs, wordArg } from '@game/sim';
 import type { NetworkService } from '../interfaces';
 
 /**
@@ -152,6 +152,59 @@ export const instantNetworkModule = defineModule<InstantNetworkState, InstantNet
       if (!g) return;
       const k = key(g.network, g.good);
       s.stock.set(k, Math.max(0, (s.stock.get(k) ?? 0) + g.amount));
+    },
+  },
+
+  console: {
+    keep: {
+      help: 'Set the Keep target for a good',
+      usage: '<good> <amount> [network=0]',
+      command: 'network/setKeep',
+      parse(args) {
+        maxArgs(args, 3);
+        return { good: wordArg(args, 0, 'good'), amount: intArg(args, 1, 'amount'), network: intArg(args, 2, 'network', 0) };
+      },
+    },
+    'add-stock': {
+      help: 'Add (or with a negative amount, remove) network stock. A cheat',
+      usage: '<good> <amount> [network=0]',
+      command: 'network/addStock',
+      parse(args) {
+        maxArgs(args, 3);
+        return { good: wordArg(args, 0, 'good'), amount: intArg(args, 1, 'amount'), network: intArg(args, 2, 'network', 0) };
+      },
+    },
+  },
+
+  queries: {
+    stock: {
+      help: 'Stock and Keep targets per good in a network',
+      usage: '[network=0]',
+      run(s, args, ctx) {
+        maxArgs(args, 1);
+        const network = intArg(args, 0, 'network', 0);
+        const goods = new Set<string>();
+        for (const map of [s.stock, s.keep]) {
+          for (const k of map.keys()) if (k.startsWith(`${network}|`)) goods.add(k.slice(k.indexOf('|') + 1));
+        }
+        return [...goods].sort().map((good) => ({
+          good,
+          stock: s.stock.get(key(network, good)) ?? 0,
+          keep: s.keep.get(key(network, good)) ?? ctx.config.defaultKeep,
+        }));
+      },
+    },
+    'network-stats': {
+      help: 'Total stock in all networks, by good',
+      stat: true,
+      run(s) {
+        const totals: Record<string, number> = {};
+        for (const k of [...s.stock.keys()].sort()) {
+          const good = k.slice(k.indexOf('|') + 1);
+          totals[good] = (totals[good] ?? 0) + s.stock.get(k)!;
+        }
+        return { stock: totals, openRequests: s.reqSite.length, waitingOffers: s.offerSite.length };
+      },
     },
   },
 
