@@ -14,6 +14,8 @@ const SIM_CODE = [
   'packages/production/src/**',
   'packages/pathfinding/src/**',
   'packages/logistics/src/**',
+  'packages/population/src/**',
+  'packages/resources/src/**',
   'mods/*/src/**',
 ];
 

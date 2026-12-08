@@ -1,0 +1,910 @@
+import { defineModule, type ModuleContext } from '@game/sim';
+import type { NetworkService, WorkforceService } from '@game/production';
+import type {} from '@game/time';
+import { hexDistance, offsetToAxial } from '@game/world';
+
+/** One level of the single house type. Houses start at level 0 and upgrade in place. */
+export interface HouseLevel {
+  /** Settlers the house holds. */
+  capacity: number;
+  /** Firewood the house burns per winter day while anyone lives in it, in hundredths of a unit. */
+  firewoodPerDay: number;
+  /** Goods needed to reach this level from the one below. Ignored for level 0. */
+  upgradeCost: { good: string; amount: number }[];
+}
+
+/** After `days` cold days in a row, work slows by up to `percent`. */
+export interface PenaltyStep {
+  days: number;
+  percent: number;
+}
+
+/** Tuning numbers. Layered like every module config: defaults, base game, difficulty, settings, mods. */
+export interface PopulationConfig {
+  levels: HouseLevel[];
+  /** What 'population/found' sets up: the HQ's quarters and the first settlers. */
+  start: { settlers: number; quarters: number; clothed: boolean };
+  /** New arrivals bring basic clothes. */
+  arrivalsClothed: boolean;
+  /** Growth per network per day, in thousandths of a settler: a flat part plus a part per settler. */
+  growthFlatPermille: number;
+  growthPerSettlerPermille: number;
+  /** Commutes up to this many tiles cost nothing. */
+  commuteFreeTiles: number;
+  /** Efficiency lost per tile beyond that, in percent. */
+  commuteLossPerTile: number;
+  /** Most a commute can cost, in percent. Also the cost when no house is in the network. */
+  commuteMaxLoss: number;
+  /** The season in which homes burn firewood and the cold slows work. */
+  winterSeason: string;
+  firewoodGood: string;
+  /** Firewood a house keeps in stock, in units. */
+  firewoodBuffer: number;
+  clothingGood: string;
+  /** Clothing a house asks for at a time while its network has unclothed settlers. */
+  clothingBuffer: number;
+  /** Average days a set of clothes lasts. */
+  clothingWearDays: number;
+  /** Firewood saved by a fully clothed network, in percent. */
+  clothingFirewoodSaving: number;
+  /** Winter slowdown for a fully unclothed network, in percent. */
+  coldSlowdownPercent: number;
+  /** Firewood shortage penalty, step by step. Sorted by days. */
+  penaltySteps: PenaltyStep[];
+  /** Cold slowdown and shortage together never cost more than this, in percent. */
+  maxPenaltyPercent: number;
+  /** Extra penalty on top of the cap once the last step is reached, when sickness is on. */
+  sicknessPercent: number;
+  /** Feature switches. */
+  winterNeeds: boolean;
+  coldSlowdown: boolean;
+  sickness: boolean;
+  /** Ticks migrants need per tile between networks. */
+  migrationTicksPerTile: number;
+  /** How often requests and porters are refreshed, in ticks. */
+  refreshTicks: number;
+}
+
+export const POPULATION_DEFAULTS: PopulationConfig = {
+  levels: [
+    { capacity: 6, firewoodPerDay: 150, upgradeCost: [] },
+    {
+      capacity: 10,
+      firewoodPerDay: 170,
+      upgradeCost: [
+        { good: 'planks', amount: 2 },
+        { good: 'stone', amount: 2 },
+      ],
+    },
+    {
+      capacity: 16,
+      firewoodPerDay: 200,
+      upgradeCost: [
+        { good: 'planks', amount: 3 },
+        { good: 'bricks', amount: 3 },
+      ],
+    },
+  ],
+  start: { settlers: 20, quarters: 20, clothed: true },
+  arrivalsClothed: false,
+  growthFlatPermille: 500,
+  growthPerSettlerPermille: 10,
+  commuteFreeTiles: 6,
+  commuteLossPerTile: 3,
+  commuteMaxLoss: 30,
+  winterSeason: 'winter',
+  firewoodGood: 'firewood',
+  firewoodBuffer: 4,
+  clothingGood: 'cloth',
+  clothingBuffer: 2,
+  clothingWearDays: 48,
+  clothingFirewoodSaving: 40,
+  coldSlowdownPercent: 15,
+  penaltySteps: [
+    { days: 2, percent: 10 },
+    { days: 4, percent: 25 },
+    { days: 6, percent: 40 },
+    { days: 8, percent: 50 },
+  ],
+  maxPenaltyPercent: 50,
+  sicknessPercent: 20,
+  winterNeeds: true,
+  coldSlowdown: true,
+  sickness: false,
+  migrationTicksPerTile: 20,
+  refreshTicks: 10,
+};
+
+/** The pooled population of one depot network. Every field is game state. */
+export interface NetworkPool {
+  /** Settlers living in the network, working or not. Porters included, migrants on the road not. */
+  pop: number;
+  clothed: number;
+  /** Claimed by workplaces. */
+  employed: number;
+  /** Living at depots. */
+  porters: number;
+  /** Migrants on their way here. They have a home reserved. */
+  incoming: number;
+  /** Thousandths of a settler towards the next arrival. */
+  growthAcc: number;
+  /** Clothed-settler-days towards the next set of worn-out clothes. */
+  wearAcc: number;
+  /** Winter days in a row with a cold home. */
+  coldDays: number;
+  /** Set each day. */
+  capacity: number;
+  occupiedHouses: number;
+  shortHouses: number;
+  /** Work slowdown from cold and shortages, in percent. */
+  penalty: number;
+}
+
+export interface SiteRecord {
+  network: number;
+  workers: number;
+  /** Where the workplace is, -1 until efficiency is first asked. */
+  col: number;
+  row: number;
+}
+
+export interface DepotRecord {
+  network: number;
+  bunks: number;
+  porters: number;
+}
+
+const REMOVED = -1;
+
+/** One array per field, indexed by house id. Ids are never reused: a removed house keeps its slot with level -1. */
+export interface PopulationState {
+  houseCol: number[];
+  houseRow: number[];
+  houseSite: number[];
+  /** Level index, or -1 once removed. */
+  houseLevel: number[];
+  /** > 0: HQ quarters with a fixed capacity that never upgrade. */
+  houseQuarters: number[];
+  houseNetwork: number[];
+  /** Settlers living there, set each day. */
+  houseResidents: number[];
+  firewood: number[];
+  firewoodOut: number[];
+  cloth: number[];
+  clothOut: number[];
+  /** Hundredths of firewood burned but not yet taken from stock. */
+  burnAcc: number[];
+  /** 1 if the house went cold today. */
+  houseShort: number[];
+  /** While upgrading: units still to arrive, per entry of the next level's upgradeCost. Empty otherwise. */
+  upgradeNeed: number[][];
+  nets: Map<number, NetworkPool>;
+  sites: Map<number, SiteRecord>;
+  depots: Map<number, DepotRecord>;
+  migrantTo: number[];
+  migrantCount: number[];
+  migrantClothed: number[];
+  migrantArrive: number[];
+  /** site → house id. Derived, not hashed. */
+  bySite: Map<number, number>;
+  /** site → commute efficiency in percent. Derived from houses, cleared when they change. Not hashed. */
+  commute: Map<number, number>;
+}
+
+export interface HouseSnapshot {
+  id: number;
+  col: number;
+  row: number;
+  level: number;
+  quarters: boolean;
+  network: number;
+  residents: number;
+  capacity: number;
+  firewood: number;
+  cold: boolean;
+  upgrading: boolean;
+}
+
+export interface NetworkSnapshot {
+  network: number;
+  pop: number;
+  capacity: number;
+  /** Settlers free to work. */
+  free: number;
+  employed: number;
+  porters: number;
+  clothed: number;
+  incoming: number;
+  coldDays: number;
+  penaltyPercent: number;
+  coldHouses: number;
+  /** Winter forecast: firewood the network's homes burn per winter day at today's size and clothing. */
+  firewoodPerWinterDay: number;
+  /** Firewood in homes and in the network's stock. */
+  firewoodHave: number;
+}
+
+export interface PopulationSnapshot {
+  networks: NetworkSnapshot[];
+  houses: HouseSnapshot[];
+}
+
+declare module '@game/sim' {
+  interface SimEvents {
+    /**
+     * Logistics: a depot at `site` has this many bunks (0 when it is removed).
+     * Porters live there and are recruited from the network's pool.
+     */
+    'workforce/depotBunks': { site: number; bunks: number };
+    /** Population: how many porters now live at a depot. Sent whenever the number changes. */
+    'workforce/porters': { site: number; porters: number };
+    /**
+     * Population: settlers walked between two places, as a flow. Daily commutes
+     * and migrations. For worn paths.
+     */
+    'population/traffic': { fromCol: number; fromRow: number; toCol: number; toRow: number; amount: number };
+  }
+}
+
+type Ctx = ModuleContext<PopulationConfig>;
+
+const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+const sortedKeys = <V>(map: Map<number, V>) => [...map.keys()].sort((a, b) => a - b);
+
+function newPool(): NetworkPool {
+  return {
+    pop: 0,
+    clothed: 0,
+    employed: 0,
+    porters: 0,
+    incoming: 0,
+    growthAcc: 0,
+    wearAcc: 0,
+    coldDays: 0,
+    capacity: 0,
+    occupiedHouses: 0,
+    shortHouses: 0,
+    penalty: 0,
+  };
+}
+
+function pool(s: PopulationState, network: number): NetworkPool {
+  let p = s.nets.get(network);
+  if (!p) {
+    p = newPool();
+    s.nets.set(network, p);
+  }
+  return p;
+}
+
+const free = (p: NetworkPool) => Math.max(0, p.pop - p.employed - p.porters);
+const alive = (s: PopulationState, id: unknown): id is number =>
+  isInt(id) && id >= 0 && id < s.houseLevel.length && s.houseLevel[id] !== REMOVED;
+
+function capacityOf(s: PopulationState, h: number, ctx: Ctx): number {
+  return s.houseQuarters[h]! > 0 ? s.houseQuarters[h]! : ctx.config.levels[s.houseLevel[h]!]!.capacity;
+}
+
+function distance(col: number, row: number, col2: number, row2: number): number {
+  return hexDistance(offsetToAxial(col, row), offsetToAxial(col2, row2));
+}
+
+/** The house in `network` nearest to a tile, or -1. Ties go to the lower id. */
+function nearestHouse(s: PopulationState, network: number, col: number, row: number): number {
+  let best = -1;
+  let bestD = 0;
+  for (let h = 0; h < s.houseLevel.length; h++) {
+    if (s.houseLevel[h] === REMOVED || s.houseNetwork[h] !== network) continue;
+    const d = distance(col, row, s.houseCol[h]!, s.houseRow[h]!);
+    if (best < 0 || d < bestD) {
+      best = h;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+function commuteOf(s: PopulationState, site: SiteRecord, ctx: Ctx): number {
+  const { commuteFreeTiles, commuteLossPerTile, commuteMaxLoss } = ctx.config;
+  const h = nearestHouse(s, site.network, site.col, site.row);
+  if (h < 0) return 100 - commuteMaxLoss;
+  const d = distance(site.col, site.row, s.houseCol[h]!, s.houseRow[h]!);
+  return 100 - Math.min(commuteMaxLoss, Math.max(0, d - commuteFreeTiles) * commuteLossPerTile);
+}
+
+/** Workers are counted in the network the site is in now; move them if the network changed. */
+function syncSite(s: PopulationState, site: number, rec: SiteRecord, net: NetworkService): void {
+  const network = net.networkOf(site);
+  if (network === rec.network) return;
+  if (rec.workers > 0) {
+    pool(s, rec.network).employed -= rec.workers;
+    pool(s, network).employed += rec.workers;
+  }
+  rec.network = network;
+  s.commute.delete(site);
+}
+
+function siteRecord(s: PopulationState, site: number, net: NetworkService): SiteRecord {
+  let rec = s.sites.get(site);
+  if (!rec) {
+    rec = { network: net.networkOf(site), workers: 0, col: -1, row: -1 };
+    s.sites.set(site, rec);
+  }
+  return rec;
+}
+
+/** Firewood a house burns per winter day, in hundredths, given its network's clothing. */
+function burnPerDay(s: PopulationState, h: number, p: NetworkPool, ctx: Ctx): number {
+  const base = ctx.config.levels[s.houseQuarters[h]! > 0 ? 0 : s.houseLevel[h]!]!.firewoodPerDay;
+  const clothedPercent = p.pop > 0 ? Math.floor((p.clothed * 100) / p.pop) : 0;
+  return Math.floor(
+    (base * (100 - Math.floor((ctx.config.clothingFirewoodSaving * clothedPercent) / 100))) / 100,
+  );
+}
+
+function addHouse(s: PopulationState, col: number, row: number, quarters: number, ctx: Ctx): number {
+  const net = ctx.service('network');
+  const site = net.addSite(col, row);
+  const h = s.houseLevel.length;
+  s.houseCol.push(col);
+  s.houseRow.push(row);
+  s.houseSite.push(site);
+  s.houseLevel.push(0);
+  s.houseQuarters.push(quarters);
+  s.houseNetwork.push(net.networkOf(site));
+  s.houseResidents.push(0);
+  s.firewood.push(0);
+  s.firewoodOut.push(0);
+  s.cloth.push(0);
+  s.clothOut.push(0);
+  s.burnAcc.push(0);
+  s.houseShort.push(0);
+  s.upgradeNeed.push([]);
+  s.bySite.set(site, h);
+  s.commute.clear();
+  pool(s, s.houseNetwork[h]!);
+  return h;
+}
+
+/** Homes per network: house capacity plus depot bunks. */
+function recountCapacity(s: PopulationState, ctx: Ctx): void {
+  for (const n of sortedKeys(s.nets)) s.nets.get(n)!.capacity = 0;
+  for (const site of sortedKeys(s.depots)) {
+    const d = s.depots.get(site)!;
+    pool(s, d.network).capacity += d.bunks;
+  }
+  for (let h = 0; h < s.houseLevel.length; h++) {
+    if (s.houseLevel[h] !== REMOVED) pool(s, s.houseNetwork[h]!).capacity += capacityOf(s, h, ctx);
+  }
+}
+
+/** Houses ask for firewood and clothing; depots fill their bunks. */
+function refresh(s: PopulationState, ctx: Ctx): void {
+  const net = ctx.service('network');
+  const cfg = ctx.config;
+
+  for (let h = 0; h < s.houseLevel.length; h++) {
+    if (s.houseLevel[h] === REMOVED) continue;
+    const network = net.networkOf(s.houseSite[h]!);
+    if (network !== s.houseNetwork[h]) {
+      s.houseNetwork[h] = network;
+      s.commute.clear();
+    }
+  }
+  for (const site of sortedKeys(s.sites)) syncSite(s, site, s.sites.get(site)!, net);
+  recountCapacity(s, ctx);
+
+  for (const site of sortedKeys(s.depots)) {
+    const d = s.depots.get(site)!;
+    const network = net.networkOf(site);
+    if (network !== d.network) {
+      pool(s, d.network).porters -= d.porters;
+      pool(s, network).porters += d.porters;
+      d.network = network;
+    }
+    const p = pool(s, network);
+    let porters = d.porters;
+    if (porters > d.bunks) porters = d.bunks;
+    else if (network >= 0) porters += Math.min(d.bunks - porters, free(p));
+    if (porters !== d.porters) {
+      p.porters += porters - d.porters;
+      d.porters = porters;
+      ctx.emit('workforce/porters', { site, porters });
+    }
+  }
+
+  // Unclothed settlers per network, minus clothing already on its way or in homes.
+  const clothingWanted = new Map<number, number>();
+  for (const n of sortedKeys(s.nets)) {
+    const p = s.nets.get(n)!;
+    clothingWanted.set(n, p.pop - p.clothed);
+  }
+  for (let h = 0; h < s.houseLevel.length; h++) {
+    if (s.houseLevel[h] === REMOVED) continue;
+    const n = s.houseNetwork[h]!;
+    if (clothingWanted.has(n)) clothingWanted.set(n, clothingWanted.get(n)! - s.cloth[h]! - s.clothOut[h]!);
+  }
+
+  for (let h = 0; h < s.houseLevel.length; h++) {
+    if (s.houseLevel[h] === REMOVED || s.houseNetwork[h]! < 0) continue;
+    const site = s.houseSite[h]!;
+    if (cfg.winterNeeds) {
+      const ask = cfg.firewoodBuffer - s.firewood[h]! - s.firewoodOut[h]!;
+      if (ask > 0) {
+        net.request(site, cfg.firewoodGood, ask);
+        s.firewoodOut[h]! += ask;
+      }
+    }
+    const n = s.houseNetwork[h]!;
+    const wanted = clothingWanted.get(n) ?? 0;
+    const ask = Math.min(wanted, cfg.clothingBuffer - s.cloth[h]! - s.clothOut[h]!);
+    if (ask > 0) {
+      net.request(site, cfg.clothingGood, ask);
+      s.clothOut[h]! += ask;
+      clothingWanted.set(n, wanted - ask);
+    }
+  }
+}
+
+/** Once a day: homes burn firewood, clothes wear, settlers arrive or leave, penalties update. */
+function newDay(s: PopulationState, ctx: Ctx): void {
+  const cfg = ctx.config;
+  const winter = ctx.service('time').date().seasonName === cfg.winterSeason;
+
+  recountCapacity(s, ctx);
+  const residentsLeft = new Map<number, number>();
+  for (const n of sortedKeys(s.nets)) {
+    const p = s.nets.get(n)!;
+    p.occupiedHouses = 0;
+    p.shortHouses = 0;
+    residentsLeft.set(n, p.pop - p.porters);
+  }
+
+  // Fill houses in id order, then heat the occupied ones.
+  for (let h = 0; h < s.houseLevel.length; h++) {
+    s.houseShort[h] = 0;
+    if (s.houseLevel[h] === REMOVED) continue;
+    const n = s.houseNetwork[h]!;
+    const p = pool(s, n);
+    const cap = capacityOf(s, h, ctx);
+    const residents = Math.max(0, Math.min(cap, residentsLeft.get(n) ?? 0));
+    residentsLeft.set(n, (residentsLeft.get(n) ?? 0) - residents);
+    s.houseResidents[h] = residents;
+    if (residents === 0) continue;
+    p.occupiedHouses++;
+    if (!winter || !cfg.winterNeeds) continue;
+    s.burnAcc[h]! += burnPerDay(s, h, p, ctx);
+    while (s.burnAcc[h]! >= 100) {
+      if (s.firewood[h]! === 0) {
+        // A cold house carries no debt into the next day.
+        s.burnAcc[h] = 0;
+        s.houseShort[h] = 1;
+        p.shortHouses++;
+        break;
+      }
+      s.firewood[h]!--;
+      s.burnAcc[h]! -= 100;
+    }
+  }
+
+  // Hand stored clothing out to unclothed settlers.
+  for (let h = 0; h < s.houseLevel.length; h++) {
+    if (s.houseLevel[h] === REMOVED || s.cloth[h] === 0) continue;
+    const p = pool(s, s.houseNetwork[h]!);
+    const give = Math.min(s.cloth[h]!, p.pop - p.clothed);
+    if (give > 0) {
+      p.clothed += give;
+      s.cloth[h]! -= give;
+    }
+  }
+
+  for (const n of sortedKeys(s.nets)) {
+    const p = s.nets.get(n)!;
+
+    // Clothes wear out: on average one set per clothingWearDays clothed-settler-days.
+    p.wearAcc += p.clothed;
+    const worn = Math.floor(p.wearAcc / cfg.clothingWearDays);
+    p.wearAcc -= worn * cfg.clothingWearDays;
+    p.clothed = Math.max(0, p.clothed - worn);
+
+    // Shortage penalty, step by step, scaled by the share of cold homes; cold slowdown for the unclothed.
+    p.coldDays = winter && p.shortHouses > 0 ? p.coldDays + 1 : 0;
+    let step = 0;
+    for (const st of cfg.penaltySteps) if (p.coldDays >= st.days) step = st.percent;
+    const shortage = p.occupiedHouses > 0 ? Math.floor((step * p.shortHouses) / p.occupiedHouses) : 0;
+    const cold =
+      winter && cfg.coldSlowdown && p.pop > 0
+        ? Math.floor((cfg.coldSlowdownPercent * (p.pop - p.clothed)) / p.pop)
+        : 0;
+    p.penalty = Math.min(cfg.maxPenaltyPercent, shortage + cold);
+    const last = cfg.penaltySteps[cfg.penaltySteps.length - 1];
+    if (cfg.sickness && last && p.coldDays >= last.days) p.penalty += cfg.sicknessPercent;
+    p.penalty = Math.min(100, p.penalty);
+
+    // More settlers than homes: the jobless ones leave.
+    if (p.pop > p.capacity) {
+      const leave = Math.min(p.pop - p.capacity, free(p));
+      p.pop -= leave;
+      p.clothed = Math.min(p.clothed, p.pop);
+    }
+
+    // Growth: only with free homes and no cold home.
+    const room = p.capacity - p.pop - p.incoming;
+    if (n >= 0 && room > 0 && p.shortHouses === 0) {
+      p.growthAcc += cfg.growthFlatPermille + p.pop * cfg.growthPerSettlerPermille;
+      const arrivals = Math.min(room, Math.floor(p.growthAcc / 1000));
+      p.growthAcc -= Math.floor(p.growthAcc / 1000) * 1000;
+      p.pop += arrivals;
+      if (cfg.arrivalsClothed) p.clothed += arrivals;
+    } else {
+      p.growthAcc = 0;
+    }
+  }
+
+  // Commutes as a daily flow from the nearest home, for worn paths.
+  for (const site of sortedKeys(s.sites)) {
+    const rec = s.sites.get(site)!;
+    if (rec.workers === 0 || rec.col < 0) continue;
+    const h = nearestHouse(s, rec.network, rec.col, rec.row);
+    if (h < 0) continue;
+    ctx.emit('population/traffic', {
+      fromCol: s.houseCol[h]!,
+      fromRow: s.houseRow[h]!,
+      toCol: rec.col,
+      toRow: rec.row,
+      amount: rec.workers,
+    });
+  }
+}
+
+/** The house with the lowest id in a network, or -1. Migrants walk between these. */
+function firstHouse(s: PopulationState, network: number): number {
+  for (let h = 0; h < s.houseLevel.length; h++) {
+    if (s.houseLevel[h] !== REMOVED && s.houseNetwork[h] === network) return h;
+  }
+  return -1;
+}
+
+export const populationModule = defineModule<PopulationState, PopulationConfig>({
+  id: 'population',
+  needs: ['time', 'network'],
+  provides: ['workforce'],
+  defaults: POPULATION_DEFAULTS,
+
+  init(ctx) {
+    const cfg = ctx.config;
+    if (cfg.levels.length === 0) throw new Error('population.levels needs at least one house level');
+    for (const level of cfg.levels) {
+      if (!isInt(level.capacity) || level.capacity < 1)
+        throw new Error('House capacity must be a positive integer');
+      for (const c of level.upgradeCost) {
+        if (c.good === cfg.firewoodGood || c.good === cfg.clothingGood) {
+          throw new Error(`Upgrade costs cannot use "${c.good}": it is a home need`);
+        }
+      }
+    }
+    if (cfg.clothingWearDays < 1) throw new Error('clothingWearDays must be at least 1');
+    if (cfg.refreshTicks < 1) throw new Error('refreshTicks must be at least 1');
+    for (let i = 1; i < cfg.penaltySteps.length; i++) {
+      if (cfg.penaltySteps[i]!.days < cfg.penaltySteps[i - 1]!.days)
+        throw new Error('penaltySteps must be sorted by days');
+    }
+    return {
+      houseCol: [],
+      houseRow: [],
+      houseSite: [],
+      houseLevel: [],
+      houseQuarters: [],
+      houseNetwork: [],
+      houseResidents: [],
+      firewood: [],
+      firewoodOut: [],
+      cloth: [],
+      clothOut: [],
+      burnAcc: [],
+      houseShort: [],
+      upgradeNeed: [],
+      nets: new Map(),
+      sites: new Map(),
+      depots: new Map(),
+      migrantTo: [],
+      migrantCount: [],
+      migrantClothed: [],
+      migrantArrive: [],
+      bySite: new Map(),
+      commute: new Map(),
+    };
+  },
+
+  provide: (s, ctx) => ({
+    workforce: {
+      claim(site, count) {
+        const net = ctx.service('network');
+        const rec = siteRecord(s, site, net);
+        syncSite(s, site, rec, net);
+        if (rec.network < 0 || count <= 0) return 0;
+        const p = pool(s, rec.network);
+        const given = Math.min(count, free(p));
+        rec.workers += given;
+        p.employed += given;
+        return given;
+      },
+      release(site, count) {
+        const rec = s.sites.get(site);
+        if (!rec || count <= 0) return;
+        const n = Math.min(count, rec.workers);
+        rec.workers -= n;
+        pool(s, rec.network).employed -= n;
+      },
+      efficiency(site, col, row) {
+        const rec = siteRecord(s, site, ctx.service('network'));
+        if (rec.col !== col || rec.row !== row) {
+          rec.col = col;
+          rec.row = row;
+          s.commute.delete(site);
+        }
+        let commute = s.commute.get(site);
+        if (commute === undefined) {
+          commute = commuteOf(s, rec, ctx);
+          s.commute.set(site, commute);
+        }
+        const penalty = s.nets.get(rec.network)?.penalty ?? 0;
+        return Math.floor(((100 - penalty) * commute) / 100);
+      },
+    } satisfies WorkforceService,
+  }),
+
+  tick(s, ctx) {
+    if (s.migrantTo.length > 0) {
+      for (let i = s.migrantTo.length - 1; i >= 0; i--) {
+        if (s.migrantArrive[i]! > ctx.tick) continue;
+        const p = pool(s, s.migrantTo[i]!);
+        p.pop += s.migrantCount[i]!;
+        p.clothed += s.migrantClothed[i]!;
+        p.incoming -= s.migrantCount[i]!;
+        s.migrantTo.splice(i, 1);
+        s.migrantCount.splice(i, 1);
+        s.migrantClothed.splice(i, 1);
+        s.migrantArrive.splice(i, 1);
+      }
+    }
+    if (ctx.tick % ctx.config.refreshTicks === 0) refresh(s, ctx);
+  },
+
+  commands: {
+    /** { col, row } — the HQ: quarters for the first settlers, who arrive with it. */
+    'population/found'(s, d, ctx) {
+      if (!isObj(d) || !isInt(d['col']) || !isInt(d['row'])) return;
+      const { settlers, quarters, clothed } = ctx.config.start;
+      const h = addHouse(s, d['col'], d['row'], Math.max(1, quarters), ctx);
+      const p = pool(s, s.houseNetwork[h]!);
+      p.pop += settlers;
+      if (clothed) p.clothed += settlers;
+      recountCapacity(s, ctx);
+    },
+
+    /** { col, row } — a finished level-0 house. */
+    'population/placeHouse'(s, d, ctx) {
+      if (!isObj(d) || !isInt(d['col']) || !isInt(d['row'])) return;
+      addHouse(s, d['col'], d['row'], 0, ctx);
+      recountCapacity(s, ctx);
+    },
+
+    /** { id } — start upgrading a house to the next level. Its goods are requested from the network. */
+    'population/upgradeHouse'(s, d, ctx) {
+      if (!isObj(d) || !alive(s, d['id'])) return;
+      const h = d['id'];
+      const next = s.houseLevel[h]! + 1;
+      if (s.houseQuarters[h]! > 0 || next >= ctx.config.levels.length || s.upgradeNeed[h]!.length > 0) return;
+      const cost = ctx.config.levels[next]!.upgradeCost.filter((c) => c.amount > 0);
+      if (cost.length === 0) {
+        s.houseLevel[h] = next;
+        return;
+      }
+      s.upgradeNeed[h] = ctx.config.levels[next]!.upgradeCost.map((c) => Math.max(0, c.amount));
+      const net = ctx.service('network');
+      for (const c of cost) net.request(s.houseSite[h]!, c.good, c.amount);
+    },
+
+    /** { id } — residents without another home leave at the next day; goods in the house are lost. */
+    'population/removeHouse'(s, d, ctx) {
+      if (!isObj(d) || !alive(s, d['id'])) return;
+      const h = d['id'];
+      ctx.service('network').removeSite(s.houseSite[h]!);
+      s.bySite.delete(s.houseSite[h]!);
+      s.houseLevel[h] = REMOVED;
+      s.houseResidents[h] = 0;
+      s.firewood[h] = 0;
+      s.firewoodOut[h] = 0;
+      s.cloth[h] = 0;
+      s.clothOut[h] = 0;
+      s.burnAcc[h] = 0;
+      s.upgradeNeed[h] = [];
+      s.commute.clear();
+    },
+
+    /** { from, to, count } — free settlers walk to another network that has free homes. */
+    'population/migrate'(s, d, ctx) {
+      if (!isObj(d) || !isInt(d['from']) || !isInt(d['to']) || !isInt(d['count'])) return;
+      const from = s.nets.get(d['from']);
+      const to = s.nets.get(d['to']);
+      if (!from || !to || d['from'] === d['to'] || d['to'] < 0) return;
+      const a = firstHouse(s, d['from']);
+      const b = firstHouse(s, d['to']);
+      if (a < 0 || b < 0) return;
+      const count = Math.min(d['count'], free(from), to.capacity - to.pop - to.incoming);
+      if (count <= 0) return;
+      const clothed = Math.floor((count * from.clothed) / from.pop);
+      from.pop -= count;
+      from.clothed -= clothed;
+      to.incoming += count;
+      const tiles = distance(s.houseCol[a]!, s.houseRow[a]!, s.houseCol[b]!, s.houseRow[b]!);
+      s.migrantTo.push(d['to']);
+      s.migrantCount.push(count);
+      s.migrantClothed.push(clothed);
+      s.migrantArrive.push(ctx.tick + Math.max(1, tiles * ctx.config.migrationTicksPerTile));
+      ctx.emit('population/traffic', {
+        fromCol: s.houseCol[a]!,
+        fromRow: s.houseRow[a]!,
+        toCol: s.houseCol[b]!,
+        toRow: s.houseRow[b]!,
+        amount: count,
+      });
+    },
+  },
+
+  on: {
+    'network/delivered'(s, { site, good, amount }, ctx) {
+      const h = s.bySite.get(site);
+      if (h === undefined) return;
+      const cfg = ctx.config;
+      if (good === cfg.firewoodGood) {
+        s.firewood[h]! += amount;
+        s.firewoodOut[h] = Math.max(0, s.firewoodOut[h]! - amount);
+      } else if (good === cfg.clothingGood) {
+        s.cloth[h]! += amount;
+        s.clothOut[h] = Math.max(0, s.clothOut[h]! - amount);
+      } else if (s.upgradeNeed[h]!.length > 0) {
+        const cost = cfg.levels[s.houseLevel[h]! + 1]!.upgradeCost;
+        const need = s.upgradeNeed[h]!;
+        let left = amount;
+        for (let i = 0; i < cost.length && left > 0; i++) {
+          if (cost[i]!.good !== good) continue;
+          const n = Math.min(left, need[i]!);
+          need[i]! -= n;
+          left -= n;
+        }
+        if (need.every((n) => n === 0)) {
+          s.houseLevel[h]!++;
+          s.upgradeNeed[h] = [];
+        }
+      }
+    },
+
+    'workforce/depotBunks'(s, { site, bunks }, ctx) {
+      const d = s.depots.get(site) ?? {
+        network: ctx.service('network').networkOf(site),
+        bunks: 0,
+        porters: 0,
+      };
+      d.bunks = Math.max(0, bunks);
+      s.depots.set(site, d);
+      if (d.bunks === 0 && d.porters > 0) {
+        pool(s, d.network).porters -= d.porters;
+        d.porters = 0;
+        ctx.emit('workforce/porters', { site, porters: 0 });
+      }
+      if (d.bunks === 0) s.depots.delete(site);
+    },
+
+    'time/dayStarted'(s, _day, ctx) {
+      newDay(s, ctx);
+    },
+  },
+
+  hash(s, h) {
+    h.u32(s.houseLevel.length);
+    for (const list of [
+      s.houseCol,
+      s.houseRow,
+      s.houseSite,
+      s.houseLevel,
+      s.houseQuarters,
+      s.houseNetwork,
+      s.houseResidents,
+      s.firewood,
+      s.firewoodOut,
+      s.cloth,
+      s.clothOut,
+      s.burnAcc,
+      s.houseShort,
+    ]) {
+      for (const v of list) h.i32(v);
+    }
+    for (const need of s.upgradeNeed) {
+      h.u32(need.length);
+      for (const v of need) h.i32(v);
+    }
+    const nets = sortedKeys(s.nets);
+    h.u32(nets.length);
+    for (const n of nets) {
+      const p = s.nets.get(n)!;
+      h.i32(n)
+        .i32(p.pop)
+        .i32(p.clothed)
+        .i32(p.employed)
+        .i32(p.porters)
+        .i32(p.incoming)
+        .i32(p.growthAcc)
+        .i32(p.wearAcc)
+        .i32(p.coldDays)
+        .i32(p.capacity)
+        .i32(p.occupiedHouses)
+        .i32(p.shortHouses)
+        .i32(p.penalty);
+    }
+    const sites = sortedKeys(s.sites);
+    h.u32(sites.length);
+    for (const site of sites) {
+      const r = s.sites.get(site)!;
+      h.i32(site).i32(r.network).i32(r.workers).i32(r.col).i32(r.row);
+    }
+    const depots = sortedKeys(s.depots);
+    h.u32(depots.length);
+    for (const site of depots) {
+      const r = s.depots.get(site)!;
+      h.i32(site).i32(r.network).i32(r.bunks).i32(r.porters);
+    }
+    h.u32(s.migrantTo.length);
+    for (let i = 0; i < s.migrantTo.length; i++) {
+      h.i32(s.migrantTo[i]!).i32(s.migrantCount[i]!).i32(s.migrantClothed[i]!).i32(s.migrantArrive[i]!);
+    }
+  },
+
+  snapshot(s, ctx): PopulationSnapshot {
+    const net = ctx.service('network');
+    const houses: HouseSnapshot[] = [];
+    const burn = new Map<number, number>();
+    const have = new Map<number, number>();
+    for (let h = 0; h < s.houseLevel.length; h++) {
+      if (s.houseLevel[h] === REMOVED) continue;
+      const n = s.houseNetwork[h]!;
+      const p = s.nets.get(n) ?? newPool();
+      if (s.houseResidents[h]! > 0) burn.set(n, (burn.get(n) ?? 0) + burnPerDay(s, h, p, ctx));
+      have.set(n, (have.get(n) ?? 0) + s.firewood[h]!);
+      houses.push({
+        id: h,
+        col: s.houseCol[h]!,
+        row: s.houseRow[h]!,
+        level: s.houseLevel[h]!,
+        quarters: s.houseQuarters[h]! > 0,
+        network: n,
+        residents: s.houseResidents[h]!,
+        capacity: capacityOf(s, h, ctx),
+        firewood: s.firewood[h]!,
+        cold: s.houseShort[h] === 1,
+        upgrading: s.upgradeNeed[h]!.length > 0,
+      });
+    }
+    const networks = sortedKeys(s.nets).map((n): NetworkSnapshot => {
+      const p = s.nets.get(n)!;
+      return {
+        network: n,
+        pop: p.pop,
+        capacity: p.capacity,
+        free: free(p),
+        employed: p.employed,
+        porters: p.porters,
+        clothed: p.clothed,
+        incoming: p.incoming,
+        coldDays: p.coldDays,
+        penaltyPercent: p.penalty,
+        coldHouses: p.shortHouses,
+        firewoodPerWinterDay: Math.ceil((burn.get(n) ?? 0) / 100),
+        firewoodHave: (have.get(n) ?? 0) + (n >= 0 ? net.stock(n, ctx.config.firewoodGood) : 0),
+      };
+    });
+    return { networks, houses };
+  },
+});

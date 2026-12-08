@@ -1,13 +1,13 @@
 import baseMod from '@game/mod-base/mod.json';
 import baseProduction from '@game/mod-base/production.json';
+import { populationModule } from '@game/population';
 import {
   createProductionModule,
-  fixedWorkforceModule,
   instantNetworkModule,
   mergeProduction,
   parseProduction,
-  terrainResourcesModule,
 } from '@game/production';
+import { resourcesModule } from '@game/resources';
 import { modListHash, orderMods, Simulation, type AnyModule, type ModManifest } from '@game/sim';
 import { timeModule } from '@game/time';
 import { worldModule } from '@game/world';
@@ -17,13 +17,15 @@ export type GameMod = ModManifest & { production?: unknown };
 
 /**
  * The game's modules in tick order. The order is part of the rules, so it is
- * fixed here and never depends on load order. Planned: Time, World, Population,
- * Logistics, Production, then mod event handlers. A module can only use services
- * from modules before it, so whatever provides Network runs before Production.
+ * fixed here and never depends on load order: Time, World, Logistics,
+ * Population, Production, then mod event handlers. A module can only use
+ * services from modules before it: Population needs Network (which network a
+ * house is in, firewood deliveries), Production needs both. Logistics gets its
+ * porters from Population through events, so it needs nothing from it.
  *
- * Until logistics, housing and the world's resources exist, stand-ins provide
- * their interfaces: an instant-delivery network, a fixed worker pool and
- * terrain-based resources.
+ * Until logistics exists, a stand-in provides its interface: an instant-delivery
+ * network. Map resources come from World's deposits, trees and water bodies
+ * through the Resources module.
  */
 export function gameModules(mods: readonly GameMod[]): AnyModule[] {
   const parsed = [];
@@ -36,9 +38,9 @@ export function gameModules(mods: readonly GameMod[]): AnyModule[] {
   return [
     timeModule,
     worldModule,
-    terrainResourcesModule,
-    fixedWorkforceModule,
+    resourcesModule,
     instantNetworkModule,
+    populationModule,
     createProductionModule(mergeProduction(parsed)),
   ];
 }

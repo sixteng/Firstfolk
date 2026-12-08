@@ -11,8 +11,10 @@
   },
   "dependencies": {
     "@game/mod-base": "*",
+    "@game/population": "*",
     "@game/production": "*",
     "@game/renderer": "*",
+    "@game/resources": "*",
     "@game/sim": "*",
     "@game/time": "*",
     "@game/world": "*"

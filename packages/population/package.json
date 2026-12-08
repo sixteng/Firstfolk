@@ -1,0 +1,16 @@
+{
+  "name": "@game/population",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Housing and population module: a pooled population per depot network, houses upgraded in place, growth, winter firewood, clothing, migration and porters. Provides the Workforce interface.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@game/production": "*",
+    "@game/sim": "*",
+    "@game/time": "*",
+    "@game/world": "*"
+  }
+}
