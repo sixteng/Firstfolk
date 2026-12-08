@@ -339,3 +339,83 @@ describe('determinism', () => {
     expect(play()).toBe(play());
   });
 });
+
+/** A network whose site membership the test sets, like depots growing over a house. */
+const movableNetwork = defineModule<{ network: number[] }, object>({
+  id: 'movableNetwork',
+  provides: ['network'],
+  defaults: {},
+  init: () => ({ network: [] }),
+  provide: (s) => ({
+    network: {
+      addSite: () => s.network.push(-1) - 1,
+      removeSite: (site) => void (s.network[site] = -1),
+      networkOf: (site) => s.network[site] ?? -1,
+      stock: () => 0,
+      keep: () => 0,
+      request: () => {},
+      offer: () => {},
+    } satisfies NetworkService,
+  }),
+  commands: {
+    'test/setNetwork'(s, d) {
+      const { site, network } = d as { site: number; network: number };
+      s.network[site] = network;
+    },
+  },
+  hash: (s, h) => void s.network.forEach((n) => h.i32(n)),
+});
+
+describe('network changes', () => {
+  const setup = () => {
+    const sim = new Simulation({
+      seed: 1,
+      modules: [timeModule, movableNetwork, populationModule],
+      config: [
+        {
+          time: { ticksPerDay: TICKS_PER_DAY },
+          population: {
+            refreshTicks: 1,
+            growthFlatPermille: 0,
+            growthPerSettlerPermille: 0,
+            start: { settlers: 20, quarters: 20, clothed: true },
+          },
+        },
+      ],
+    });
+    const run = (type: string, data: unknown) => {
+      sim.enqueue({ tick: sim.tick, player: 0, type, data });
+      sim.step();
+    };
+    const pool = (n: number) => sim.stateOf<PopulationState>('population').nets.get(n);
+    return { sim, run, pool };
+  };
+
+  it('settlers of an HQ founded outside every network join the network that later covers it', () => {
+    for (const daysFirst of [0, 2]) {
+      const t = setup();
+      t.run('population/found', { col: 5, row: 5 });
+      for (let i = 0; i < daysFirst * TICKS_PER_DAY; i++) t.sim.step();
+      expect(t.pool(-1)!.pop).toBe(20);
+      t.run('test/setNetwork', { site: 0, network: 0 });
+      t.sim.step();
+      expect(t.pool(0)).toMatchObject({ pop: 20, clothed: 20 });
+      expect(t.pool(-1)!.pop).toBe(0);
+    }
+  });
+
+  it('a house moving out of a network that keeps other homes takes only its residents', () => {
+    const t = setup();
+    t.run('population/found', { col: 5, row: 5 });
+    t.run('population/placeHouse', { col: 6, row: 5 });
+    t.run('test/setNetwork', { site: 0, network: 0 });
+    t.run('test/setNetwork', { site: 1, network: 0 });
+    for (let i = 0; i < TICKS_PER_DAY; i++) t.sim.step();
+    expect(t.pool(0)!.pop).toBe(20);
+    // All 20 live in the HQ quarters (lowest id first), so the empty house moves alone.
+    t.run('test/setNetwork', { site: 1, network: 1 });
+    t.sim.step();
+    expect(t.pool(0)!.pop).toBe(20);
+    expect(t.pool(1)!.pop).toBe(0);
+  });
+});
