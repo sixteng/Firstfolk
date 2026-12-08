@@ -1,7 +1,7 @@
 import type { CostField, PathfindingService } from '@game/pathfinding';
 // Type-only: the Network interface is declared by its consumer, production.
 import type { NetworkService } from '@game/production';
-import { defineModule, type ModuleContext } from '@game/sim';
+import { defineModule, intArg, maxArgs, wordArg, type ModuleContext } from '@game/sim';
 import {
   CHUNK_SHIFT,
   CHUNK_SIZE,
@@ -898,6 +898,28 @@ export interface LogisticsSnapshot {
   piles: Int32Array;
 }
 
+function depotSnapshots(s: LogisticsState, ctx: Ctx): DepotSnapshot[] {
+  return liveDepots(s).map((d) => {
+    const stock: Record<string, number> = {};
+    s.dStock[d]!.forEach((n, g) => {
+      if (n > 0) stock[s.goods[g]!] = n;
+    });
+    return {
+      id: d,
+      col: s.dCol[d]!,
+      row: s.dRow[d]!,
+      level: s.dLevel[d]!,
+      radius: level(s, ctx, d).radius,
+      network: s.dNetwork[d]!,
+      staff: s.dStaff[d]!,
+      granted: s.dGranted[d]!,
+      wanted: s.dWanted[d]!,
+      priority: s.dPriority[d]!,
+      stock,
+    };
+  });
+}
+
 export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
   id: 'logistics',
   needs: ['time', 'world', 'pathfinding'],
@@ -1178,26 +1200,130 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
     h.bool(s.muddy).u32(s.fieldCursor);
   },
 
+  console: {
+    depot: {
+      help: 'Place a depot: a porter station and store; depots whose areas touch form a network',
+      usage: '<col> <row>',
+      command: 'logistics/placeDepot',
+      parse: (args) => (maxArgs(args, 2), { col: intArg(args, 0, 'col'), row: intArg(args, 1, 'row') }),
+    },
+    'remove-depot': {
+      help: 'Remove a depot. Its stock and the goods its porters carry are lost',
+      usage: '<depot>',
+      command: 'logistics/removeDepot',
+      parse: (args) => (maxArgs(args, 1), { depot: intArg(args, 0, 'depot') }),
+    },
+    porters: {
+      help: "Set how many porters a depot wants (up to its level's slots)",
+      usage: '<depot> <count>',
+      command: 'logistics/setPorters',
+      parse: (args) => (
+        maxArgs(args, 2),
+        { depot: intArg(args, 0, 'depot'), count: intArg(args, 1, 'count') }
+      ),
+    },
+    'upgrade-depot': {
+      help: 'Upgrade a depot: more storage, porter slots and a larger area',
+      usage: '<depot>',
+      command: 'logistics/upgradeDepot',
+      parse: (args) => (maxArgs(args, 1), { depot: intArg(args, 0, 'depot') }),
+    },
+    priority: {
+      help: 'Set a depot priority (-9..9): higher is served first',
+      usage: '<depot> <priority>',
+      command: 'logistics/setPriority',
+      parse: (args) => (
+        maxArgs(args, 2),
+        { depot: intArg(args, 0, 'depot'), priority: intArg(args, 1, 'priority') }
+      ),
+    },
+    keep: {
+      help: 'Set the Keep target for a good',
+      usage: '<good> <amount> [network=0]',
+      command: 'network/setKeep',
+      parse: (args) => (
+        maxArgs(args, 3),
+        {
+          good: wordArg(args, 0, 'good'),
+          amount: intArg(args, 1, 'amount'),
+          network: intArg(args, 2, 'network', 0),
+        }
+      ),
+    },
+    'add-stock': {
+      help: "Add (or with a negative amount, remove) stock at a network's first depot. A cheat",
+      usage: '<good> <amount> [network=0]',
+      command: 'network/addStock',
+      parse: (args) => (
+        maxArgs(args, 3),
+        {
+          good: wordArg(args, 0, 'good'),
+          amount: intArg(args, 1, 'amount'),
+          network: intArg(args, 2, 'network', 0),
+        }
+      ),
+    },
+  },
+
+  queries: {
+    depots: {
+      help: 'List depots: place, level, network, porters, stock',
+      run: (s, args, ctx): DepotSnapshot[] => (maxArgs(args, 0), depotSnapshots(s, ctx)),
+    },
+    stock: {
+      help: 'Stock (with goods on their way into depots) and Keep targets per good in a network',
+      usage: '[network=0]',
+      run(s, args, ctx) {
+        maxArgs(args, 1);
+        const network = intArg(args, 0, 'network', 0);
+        const members = s.netDepots.get(network) ?? [];
+        const lines = s.keep.get(network);
+        const out: { good: string; stock: number; keep: number }[] = [];
+        for (let g = 0; g < s.goods.length; g++) {
+          let stock = 0;
+          for (const d of members) stock += val(s.dStock, d, g) + val(s.dIncoming, d, g);
+          if (stock === 0 && !lines?.has(g)) continue;
+          out.push({ good: s.goods[g]!, stock, keep: keepOf(s, ctx, network, g) });
+        }
+        return out.sort((a, b) => (a.good < b.good ? -1 : a.good > b.good ? 1 : 0));
+      },
+    },
+    'network-stats': {
+      help: 'Depots, networks, porters at work, piles, open requests and worn tiles',
+      stat: true,
+      run(s, args, ctx) {
+        maxArgs(args, 0);
+        const busy = s.pState.filter((st) => st > Porter.Idle).length;
+        const staff = s.pState.filter((st) => st >= Porter.Idle).length;
+        let pileUnits = 0;
+        for (const row of s.sPile) pileUnits += sum(row);
+        const bands = new Array<number>(ctx.config.wear.bands.length + 1).fill(0);
+        const mudOffset = ctx.config.wear.bands.length + 1;
+        for (const chunk of [...s.wear.keys()].sort((a, b) => a - b)) {
+          const w = s.wear.get(chunk)!;
+          for (let i = 0; i < CHUNK_TILES; i++) {
+            if (w[i] === 0) continue;
+            const t = chunkTile(s, ctx, chunk, i);
+            const v = s.band.get(tileCol(s, t), tileRow(s, t));
+            bands[v >= mudOffset ? v - mudOffset : v]!++;
+          }
+        }
+        return {
+          depots: liveDepots(s).length,
+          networks: s.netDepots.size,
+          porters: staff,
+          busyPorters: busy,
+          pileUnits,
+          openRequests: s.rOpen.reduce((a, b) => a + b, 0),
+          wornTilesByBand: bands,
+          muddy: s.muddy,
+        };
+      },
+    },
+  },
+
   snapshot(s, ctx): LogisticsSnapshot {
-    const depots: DepotSnapshot[] = liveDepots(s).map((d) => {
-      const stock: Record<string, number> = {};
-      s.dStock[d]!.forEach((n, g) => {
-        if (n > 0) stock[s.goods[g]!] = n;
-      });
-      return {
-        id: d,
-        col: s.dCol[d]!,
-        row: s.dRow[d]!,
-        level: s.dLevel[d]!,
-        radius: level(s, ctx, d).radius,
-        network: s.dNetwork[d]!,
-        staff: s.dStaff[d]!,
-        granted: s.dGranted[d]!,
-        wanted: s.dWanted[d]!,
-        priority: s.dPriority[d]!,
-        stock,
-      };
-    });
+    const depots = depotSnapshots(s, ctx);
     const walking: number[] = [];
     for (let p = 0; p < s.pState.length; p++) {
       const st = s.pState[p]!;
