@@ -32,7 +32,8 @@ describe('sim console', () => {
     c.exec('step');
     const [b] = c.exec('buildings').value as { type: string; col: number }[];
     expect(b).toMatchObject({ type: 'woodcutter', col: 10 });
-    expect(c.exec('stock').value).toEqual([{ good: 'tools', stock: 5, keep: 0 }]);
+    // Base game: every good has a Keep target of 20 until a Keep line says otherwise.
+    expect(c.exec('stock').value).toEqual([{ good: 'tools', stock: 5, keep: 20 }]);
   });
 
   it('reports bad input without touching the game', () => {
@@ -64,11 +65,15 @@ describe('population console', () => {
   it('founds a settlement, places houses and reports per network', () => {
     const { sim } = createGameSim(5);
     const c = new SimConsole(sim, { seed: 5 });
-    expect(c.exec('found 20 20; house 22 20; step').ok).toBe(true);
+    // Houses must stand in a depot's area to be in a network: build next to the start depot.
+    const [depot] = c.exec('depots').value as { col: number; row: number }[];
+    const { col, row } = depot!;
+    expect(c.exec(`found ${col + 2} ${row}; house ${col + 4} ${row}; step`).ok).toBe(true);
     const [net] = c.exec('population').value as { network: number; pop: number; capacity: number }[];
-    expect(net).toMatchObject({ network: 0, pop: 20, capacity: 26 });
+    // 20 quarters, a 6-bed house and the start depot's 4 porter bunks.
+    expect(net).toMatchObject({ network: 0, pop: 20, capacity: 30 });
     expect((c.exec('houses').value as unknown[]).length).toBe(2);
-    // One network on the stand-in, so a migration has nowhere to go and changes nothing.
+    // Only one network, so a migration has nowhere to go and changes nothing.
     expect(c.exec('migrate 0 1 5; step').ok).toBe(true);
     expect((c.exec('population').value as { pop: number }[])[0]!.pop).toBe(20);
     expect(c.exec('migrate 0 x 5').ok).toBe(false);
@@ -77,72 +82,149 @@ describe('population console', () => {
 
 describe('world console', () => {
   type Tile = { col: number; row: number };
-  const start = (seed = 3) => new SimConsole(createGameSim(seed).sim, { seed });
+  type TileInfo = {
+    tree: number;
+    treeGrowing: boolean;
+    temperature: number;
+    moisture: number;
+    waterBody: number;
+    fish: number | null;
+    deposit: { kind: string; amount: number } | null;
+  };
+  const start = (seed = 3) => {
+    const c = new SimConsole(createGameSim(seed).sim, { seed });
+    const [home] = (c.exec('map').value as { starts: Tile[] }).starts;
+    return { c, home: home! };
+  };
+  const tile = (c: SimConsole, t: Tile) => c.exec(`tile ${t.col} ${t.row}`).value as TileInfo;
 
-  it('finds things on the map and changes them through commands', () => {
-    const c = start();
-    const tree = c.exec('find tree').value as Tile;
-    expect(tree).not.toBeNull();
-    const before = c.exec(`tile ${tree.col} ${tree.row}`).value as { tree: number; temperature: number };
-    expect(before.tree).toBeGreaterThan(0);
-    expect(typeof before.temperature).toBe('number');
-    expect(c.exec(`fell ${tree.col} ${tree.row}`).ok).toBe(true);
-    // Commands land on the next step.
-    expect((c.exec(`tile ${tree.col} ${tree.row}`).value as { tree: number }).tree).toBe(before.tree);
-    c.exec('step');
-    expect((c.exec(`tile ${tree.col} ${tree.row}`).value as { tree: number }).tree).toBe(0);
+  it('finds trees, deposits and water, and shows what changes on them', () => {
+    const { c, home } = start();
+    expect((c.exec('world-stats').value as { changedChunks: number }).changedChunks).toBe(0);
+
+    // `find` searches around the first start by default.
+    const tree = c.exec('find tree').value as Tile & { distance: number };
+    expect(tree).toMatchObject(c.exec(`find tree ${home.col} ${home.row}`).value as Tile);
+    expect(tile(c, tree).tree).toBeGreaterThan(0);
+    expect(typeof tile(c, tree).temperature).toBe('number');
+    c.exec(`fell-tree ${tree.col} ${tree.row}; step`);
+    expect(tile(c, tree).tree).toBe(0);
     expect((c.exec('world-stats').value as { changedChunks: number }).changedChunks).toBeGreaterThan(0);
-
-    c.exec(`plant ${tree.col} ${tree.row}; step`);
-    const planted = c.exec(`tile ${tree.col} ${tree.row}`).value as { tree: number; treeGrowing: boolean };
-    expect(planted).toMatchObject({ tree: 1, treeGrowing: true });
+    if (!tile(c, tree).treeGrowing) c.exec(`plant-tree ${tree.col} ${tree.row}; step`);
+    expect(tile(c, tree).treeGrowing).toBe(true);
     expect((c.exec('world-stats').value as { treesGrowing: number }).treesGrowing).toBeGreaterThan(0);
-  });
 
-  it('mines deposits and catches fish', () => {
-    const c = start();
-    const kinds = ['stone', 'coal', 'iron-ore', 'salt', 'clay'];
-    const found = kinds.map((k) => c.exec(`find ${k} 6520 5240 128`).value as Tile | null).find((t) => t);
-    expect(found).toBeTruthy();
-    const { col, row } = found!;
-    const amount = (c.exec(`tile ${col} ${row}`).value as { deposit: { amount: number } }).deposit.amount;
-    c.exec(`mine ${col} ${row} 1; step`);
-    const after = (c.exec(`tile ${col} ${row}`).value as { deposit: { amount: number } | null }).deposit;
-    expect(after?.amount ?? 0).toBe(amount - 1);
+    const kinds = (c.exec('map').value as { depositKinds: string[] }).depositKinds;
+    const ore = kinds
+      .map((k) => c.exec(`find ${k} ${home.col} ${home.row} 128`).value as Tile | null)
+      .find((t) => t);
+    expect(ore).toBeTruthy();
+    expect(tile(c, ore!).deposit!.amount).toBeGreaterThan(0);
 
-    const all = c.exec('fish').value as { bodies: number; stock: number };
-    expect(all.bodies).toBeGreaterThan(0);
-    // The lake or sea nearest the start.
-    const water = c.exec('find water 6520 5240 64').value as Tile;
-    const { waterBody: body, fish } = c.exec(`tile ${water.col} ${water.row}`).value as {
-      waterBody: number;
-      fish: number;
-    };
-    const one = c.exec(`fish ${body}`).value as { stock: number; cap: number };
-    expect(one.stock).toBe(fish);
-    expect(one.cap).toBeGreaterThanOrEqual(one.stock);
-    expect(one.stock).toBeGreaterThan(0);
-    c.exec(`catch ${body} 1; step`);
-    expect((c.exec(`fish ${body}`).value as { stock: number }).stock).toBe(one.stock - 1);
+    const water = c.exec(`find water ${home.col} ${home.row} 128`).value as Tile;
+    const { waterBody, fish } = tile(c, water);
+    expect(waterBody).toBeGreaterThan(0);
+    expect(fish).toBeGreaterThan(0);
+    const { stock, cap } = (c.exec('world-stats').value as { fish: { stock: number; cap: number } }).fish;
+    expect(cap).toBeGreaterThanOrEqual(stock);
+    c.exec(`catch-fish ${waterBody} 1; step`);
+    expect(tile(c, water).fish).toBe(fish! - 1);
+    expect((c.exec('world-stats').value as { fish: { stock: number } }).fish.stock).toBe(stock - 1);
   });
 
   it('summarises an area and rejects bad input without touching the game', () => {
-    const c = start();
-    const area = c.exec('area 6520 5240 3').value as { tiles: number; terrains: Record<string, number> };
+    const { c, home } = start();
+    const area = c.exec(`area ${home.col} ${home.row} 3`).value as {
+      tiles: number;
+      terrains: Record<string, number>;
+    };
     expect(area.tiles).toBe(37);
     expect(Object.values(area.terrains).reduce((a, b) => a + b, 0)).toBe(37);
     const hash = c.exec('hash').text;
     for (const line of [
       'find nothing-like-this',
+      'find tree 1 1 999',
       'area 1 1 99',
-      'fish 0',
-      'fell -1 0',
-      'mine 1 1 x',
-      'catch 0 1',
+      'area -1 0',
+      'tile 1',
     ]) {
       expect(c.exec(line)).toMatchObject({ ok: false });
     }
     expect(c.exec('hash').text).toBe(hash);
+  });
+});
+
+describe('resources console', () => {
+  it('finds, inspects and drains a resource, and replays the cheats', () => {
+    const { sim } = createGameSim(5);
+    const c = new SimConsole(sim, { seed: 5 });
+    const [start] = (c.exec('map').value as { starts: { col: number; row: number }[] }).starts;
+    const { col, row } = start!;
+    expect((c.exec('resources').value as { name: string }[]).map((r) => r.name)).toContain('forest');
+
+    const tree = c.exec(`find-resource forest ${col} ${row}`).value as { col: number; row: number };
+    expect(tree).not.toBeNull();
+    const before = c.exec(`resource forest ${tree.col} ${tree.row}`).value as {
+      canWork: boolean;
+      left: number;
+    };
+    expect(before.canWork).toBe(true);
+    expect(c.exec(`fell-tree ${tree.col} ${tree.row}; step`).ok).toBe(true);
+    const after = c.exec(`resource forest ${tree.col} ${tree.row}`).value as { left: number };
+    expect(after.left).toBe(before.left - 1);
+    expect(c.exec(`plant-tree ${tree.col} ${tree.row}; step`).ok).toBe(true);
+    expect((c.exec(`tile ${tree.col} ${tree.row}`).value as { tree: number }).tree).toBe(1);
+
+    expect(c.exec('resource gold 1 1')).toMatchObject({ ok: false });
+    expect(c.exec('mine 1 1 x')).toMatchObject({ ok: false });
+
+    const replay = runHeadless({ seed: 5, script: c.exec('history').text });
+    expect(replay.stats['hash']).toBe(c.exec('hash').text);
+  });
+});
+
+describe('production console', () => {
+  const start = () => new SimConsole(createGameSim(9).sim, { seed: 9 });
+
+  it('sets ration caps and blocked inputs per network, and shows them', () => {
+    const c = start();
+    expect(c.exec('ration smelter fine; block-input bakery coal on; step').ok).toBe(true);
+    const settings = c.exec('production-settings').value as {
+      rationCaps: Record<string, string>;
+      blocked: unknown[];
+    };
+    expect(settings.rationCaps['smelter']).toBe('fine');
+    expect(settings.rationCaps['quarry']).toBe('simple');
+    expect(settings.blocked).toEqual([{ building: 'bakery', good: 'coal' }]);
+    expect(c.exec('production-settings 1').value).toMatchObject({ network: 1, blocked: [] });
+    expect(c.exec('block-input bakery coal off; step').ok).toBe(true);
+    expect((c.exec('production-settings').value as { blocked: unknown[] }).blocked).toEqual([]);
+    expect(c.exec('block-input bakery coal maybe').ok).toBe(false);
+  });
+
+  it("overrides one building's ration cap and hands it back to the network", () => {
+    const c = start();
+    c.exec('place smelter 5 5; step; building-ration 0 good; step');
+    expect(c.exec('building 0').value).toMatchObject({ type: 'smelter', rationOverride: 'good' });
+    c.exec('building-ration 0 network; step');
+    expect(c.exec('building 0').value).toMatchObject({ rationOverride: null });
+    expect(c.exec('building-ration 0').ok).toBe(false);
+  });
+
+  it('lists recipes and checks the loaded data', () => {
+    const c = start();
+    expect(c.exec('recipes bakery').value).toEqual([
+      {
+        id: 'bread',
+        building: 'bakery',
+        workTicks: 400,
+        inputs: ['1 flour', '1 water', '1 coal | 1 charcoal | 2 firewood'],
+        outputs: '2 bread',
+      },
+    ]);
+    const data = c.exec('production-data').value as { issues: string[]; steps: Record<string, number> };
+    expect(data.issues.filter((i) => i.startsWith('error'))).toEqual([]);
+    expect(data.steps['tools']).toBe(3);
   });
 });
 
@@ -158,5 +240,46 @@ describe('headless runner', () => {
     expect(report.ok).toBe(false);
     expect(report.error).toMatch(/^place quarry: Missing <col>/);
     expect(report.stats['tick']).toBe(5);
+  });
+});
+
+describe('logistics and pathfinding console', () => {
+  it('places depots and reports networks, piles, jobs, wear and routes', () => {
+    const sim = createGameSim(2, [
+      {
+        id: 'small-flat',
+        version: '0.0.0',
+        title: 'Small flat test map',
+        dependencies: ['base'],
+        config: { world: { widthChunks: 2, heightChunks: 2, generator: 'flat' } },
+      },
+    ]).sim;
+    const c = new SimConsole(sim, { seed: 2 });
+    expect(c.exec('depot 52 64; step').ok).toBe(true);
+    const depots = c.exec('depots').value as { id: number; network: number }[];
+    expect(depots.map((d) => d.network)).toEqual([0, 0]);
+    expect(c.exec('keep logs 5; porters 1 2; priority 1 3; upgrade-depot 1; step').ok).toBe(true);
+    const [net] = c.exec('networks').value as { depots: number[]; keep: Record<string, number> }[];
+    expect(net).toMatchObject({ depots: [0, 1], keep: { logs: 5 } });
+    for (const q of [
+      'piles',
+      'requests',
+      'jobs',
+      'jobs 0',
+      'wear 40 64 2',
+      'profiles',
+      'move-cost 40 64',
+      'network-stats',
+    ]) {
+      expect(c.exec(q).ok, q).toBe(true);
+    }
+    const route = c.exec('route 40 64 50 64').value as { found: boolean; steps: number; cost: number };
+    expect(route.found).toBe(true);
+    expect(route.steps).toBeGreaterThanOrEqual(10);
+    expect(route.cost).toBeGreaterThan(0);
+    expect(c.exec('move-cost 40 64').value).toHaveLength(6);
+    expect(c.exec('route 1 1 2 2 boat').ok).toBe(false);
+    expect(c.exec('remove-depot 1; step').ok).toBe(true);
+    expect(c.exec('depots').value).toHaveLength(1);
   });
 });

@@ -1,0 +1,17 @@
+{
+  "name": "@game/logistics",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Logistics module: depots with porter pools, doorstep piles, depot networks, worn paths. Provides the Network interface production uses.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@game/pathfinding": "*",
+    "@game/production": "*",
+    "@game/sim": "*",
+    "@game/time": "*",
+    "@game/world": "*"
+  }
+}

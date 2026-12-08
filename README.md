@@ -32,9 +32,13 @@ packages/
   time/      Time module: calendar and the "wake me at tick N" scheduler.
   population/ Housing and population: pooled settlers per network, houses,
              growth, winter firewood, clothing, migration, porters. Provides Workforce.
+  pathfinding/ Travel profiles (data), cost tables per chunk built from map layers,
+             routes and cost fields on the hex map. Knows nothing about goods.
+  logistics/ Depots with porter pools, doorstep piles, depot networks, relays
+             between depots, Keep lists, worn paths and mud. Provides Network.
   production/ Production module: data-driven goods, buildings and recipes, plus
-             stand-ins (instant network, fixed worker pool) until logistics
-             and housing exist. Data format: DATA_FORMAT.md.
+             stand-ins (instant network, fixed worker pool) for testing it on
+             its own. Data format: DATA_FORMAT.md.
   resources/ Resources module: gives production the map's resources (deposits that
              run dry, trees to fell, fish stocks per water body, winter ice).
   renderer/  Renderer interface and the three.js implementation.
