@@ -4,7 +4,7 @@ TypeScript monorepo (npm workspaces). See README.md for layout and commands. Run
 
 ## Determinism rules (simulation code)
 
-Applies to `packages/sim`, `packages/world`, `packages/time`, every future game module, and mod scripts. ESLint enforces most of it.
+Applies to `packages/sim`, `packages/world`, `packages/time`, `packages/production`, `packages/resources`, every future game module, and mod scripts. ESLint enforces most of it.
 
 1. Tile coordinates, quantities and timers are integers.
 2. Floats only with `+ - * /` and `Math.sqrt`. No `Math.sin/cos/exp/pow/log…`, no `**`. Use lookup tables.

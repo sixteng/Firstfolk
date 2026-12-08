@@ -31,8 +31,10 @@ packages/
   world/     Hex grid, 64×64 chunks, typed map layers, the World module.
   time/      Time module: calendar and the "wake me at tick N" scheduler.
   production/ Production module: data-driven goods, buildings and recipes, plus
-             stand-ins (instant network, fixed worker pool) until logistics,
-             housing and world resources exist. Data format: DATA_FORMAT.md.
+             stand-ins (instant network, fixed worker pool) until logistics
+             and housing exist. Data format: DATA_FORMAT.md.
+  resources/ Resources module: gives production the map's resources (deposits that
+             run dry, trees to fell, fish stocks per water body, winter ice).
   renderer/  Renderer interface and the three.js implementation.
   game/      Browser app: sim worker, input, HUD, wires it all together.
   chain-tool/ Developer tool: edits goods, buildings and recipes in mods/*/production.json,

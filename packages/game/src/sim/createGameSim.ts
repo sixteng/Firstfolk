@@ -6,8 +6,8 @@ import {
   instantNetworkModule,
   mergeProduction,
   parseProduction,
-  terrainResourcesModule,
 } from '@game/production';
+import { resourcesModule } from '@game/resources';
 import { modListHash, orderMods, Simulation, type AnyModule, type ModManifest } from '@game/sim';
 import { timeModule } from '@game/time';
 import { worldModule } from '@game/world';
@@ -21,9 +21,9 @@ export type GameMod = ModManifest & { production?: unknown };
  * Logistics, Production, then mod event handlers. A module can only use services
  * from modules before it, so whatever provides Network runs before Production.
  *
- * Until logistics, housing and the world's resources exist, stand-ins provide
- * their interfaces: an instant-delivery network, a fixed worker pool and
- * terrain-based resources.
+ * Until logistics and housing exist, stand-ins provide their interfaces: an
+ * instant-delivery network and a fixed worker pool. Map resources come from
+ * World's deposits, trees and water bodies through the Resources module.
  */
 export function gameModules(mods: readonly GameMod[]): AnyModule[] {
   const parsed = [];
@@ -36,7 +36,7 @@ export function gameModules(mods: readonly GameMod[]): AnyModule[] {
   return [
     timeModule,
     worldModule,
-    terrainResourcesModule,
+    resourcesModule,
     fixedWorkforceModule,
     instantNetworkModule,
     createProductionModule(mergeProduction(parsed)),

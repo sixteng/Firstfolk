@@ -1,0 +1,16 @@
+{
+  "name": "@game/resources",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Map resources module: provides production's ResourceService from the World's deposits, trees and water bodies (depletion, felling, fish stocks, winter ice).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@game/production": "*",
+    "@game/sim": "*",
+    "@game/time": "*",
+    "@game/world": "*"
+  }
+}
