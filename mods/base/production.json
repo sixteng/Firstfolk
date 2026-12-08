@@ -1,0 +1,911 @@
+{
+  "goods": [
+    {
+      "id": "beer",
+      "name": "Beer",
+      "group": "food",
+      "endUse": true
+    },
+    {
+      "id": "bread",
+      "name": "Bread",
+      "group": "food",
+      "endUse": true
+    },
+    {
+      "id": "bricks",
+      "name": "Bricks",
+      "group": "building",
+      "endUse": true
+    },
+    {
+      "id": "charcoal",
+      "name": "Charcoal",
+      "group": "fuel"
+    },
+    {
+      "id": "clay",
+      "name": "Clay",
+      "group": "building"
+    },
+    {
+      "id": "cloth",
+      "name": "Cloth",
+      "group": "cloth",
+      "endUse": true
+    },
+    {
+      "id": "coal",
+      "name": "Coal",
+      "group": "fuel"
+    },
+    {
+      "id": "firewood",
+      "name": "Firewood",
+      "group": "fuel"
+    },
+    {
+      "id": "fish",
+      "name": "Fish",
+      "group": "food",
+      "endUse": true,
+      "spoilDays": 8
+    },
+    {
+      "id": "flour",
+      "name": "Flour",
+      "group": "food"
+    },
+    {
+      "id": "hides",
+      "name": "Hides",
+      "group": "cloth"
+    },
+    {
+      "id": "iron",
+      "name": "Iron",
+      "group": "metal"
+    },
+    {
+      "id": "iron-ore",
+      "name": "Iron ore",
+      "group": "metal"
+    },
+    {
+      "id": "leather",
+      "name": "Leather",
+      "group": "cloth",
+      "endUse": true
+    },
+    {
+      "id": "logs",
+      "name": "Logs",
+      "group": "building"
+    },
+    {
+      "id": "meat",
+      "name": "Meat",
+      "group": "food",
+      "endUse": true,
+      "spoilDays": 12
+    },
+    {
+      "id": "offcuts",
+      "name": "Offcuts",
+      "group": "building"
+    },
+    {
+      "id": "pigs",
+      "name": "Pigs",
+      "group": "food"
+    },
+    {
+      "id": "planks",
+      "name": "Planks",
+      "group": "building",
+      "endUse": true
+    },
+    {
+      "id": "preserved-food",
+      "name": "Preserved food",
+      "group": "food",
+      "endUse": true
+    },
+    {
+      "id": "salt",
+      "name": "Salt",
+      "group": "food"
+    },
+    {
+      "id": "stone",
+      "name": "Stone",
+      "group": "building",
+      "endUse": true
+    },
+    {
+      "id": "tools",
+      "name": "Tools",
+      "group": "metal",
+      "endUse": true
+    },
+    {
+      "id": "water",
+      "name": "Water",
+      "group": "food"
+    },
+    {
+      "id": "weapons",
+      "name": "Weapons",
+      "group": "metal",
+      "endUse": true
+    },
+    {
+      "id": "wheat",
+      "name": "Wheat",
+      "group": "food"
+    },
+    {
+      "id": "wool",
+      "name": "Wool",
+      "group": "cloth"
+    }
+  ],
+  "buildings": [
+    {
+      "id": "bakery",
+      "name": "Bakery",
+      "maxWorkers": 2,
+      "upgradeLevels": 2
+    },
+    {
+      "id": "brewery",
+      "name": "Brewery",
+      "maxWorkers": 2,
+      "upgradeLevels": 2
+    },
+    {
+      "id": "butcher",
+      "name": "Butcher",
+      "maxWorkers": 1,
+      "upgradeLevels": 2
+    },
+    {
+      "id": "charcoal-burner",
+      "name": "Charcoal burner",
+      "maxWorkers": 1,
+      "upgradeLevels": 1,
+      "rations": true
+    },
+    {
+      "id": "clay-pit",
+      "name": "Clay pit",
+      "maxWorkers": 2,
+      "extraction": true,
+      "rations": true
+    },
+    {
+      "id": "coal-mine",
+      "name": "Coal mine",
+      "maxWorkers": 3,
+      "extraction": true,
+      "rations": true
+    },
+    {
+      "id": "farm",
+      "name": "Farm",
+      "maxWorkers": 2,
+      "extraction": true
+    },
+    {
+      "id": "fisher",
+      "name": "Fisher",
+      "maxWorkers": 1,
+      "extraction": true
+    },
+    {
+      "id": "iron-mine",
+      "name": "Iron mine",
+      "maxWorkers": 3,
+      "extraction": true,
+      "rations": true
+    },
+    {
+      "id": "kiln",
+      "name": "Kiln",
+      "maxWorkers": 2,
+      "upgradeLevels": 2,
+      "rations": true
+    },
+    {
+      "id": "mill",
+      "name": "Mill",
+      "maxWorkers": 1,
+      "upgradeLevels": 2
+    },
+    {
+      "id": "pig-farm",
+      "name": "Pig farm",
+      "maxWorkers": 2,
+      "upgradeLevels": 1
+    },
+    {
+      "id": "quarry",
+      "name": "Quarry",
+      "maxWorkers": 2,
+      "extraction": true,
+      "rations": true
+    },
+    {
+      "id": "salt-works",
+      "name": "Salt works",
+      "maxWorkers": 2,
+      "extraction": true,
+      "rations": true
+    },
+    {
+      "id": "sawmill",
+      "name": "Sawmill",
+      "maxWorkers": 2,
+      "upgradeLevels": 2,
+      "rations": true
+    },
+    {
+      "id": "sheep-farm",
+      "name": "Sheep farm",
+      "maxWorkers": 2,
+      "extraction": true
+    },
+    {
+      "id": "smelter",
+      "name": "Smelter",
+      "maxWorkers": 2,
+      "upgradeLevels": 2,
+      "rations": true
+    },
+    {
+      "id": "smokehouse",
+      "name": "Smokehouse",
+      "maxWorkers": 1,
+      "upgradeLevels": 2
+    },
+    {
+      "id": "tannery",
+      "name": "Tannery",
+      "maxWorkers": 1,
+      "upgradeLevels": 2,
+      "rations": true
+    },
+    {
+      "id": "toolsmith",
+      "name": "Toolsmith",
+      "maxWorkers": 1,
+      "upgradeLevels": 2,
+      "rations": true
+    },
+    {
+      "id": "weaponsmith",
+      "name": "Weaponsmith",
+      "maxWorkers": 1,
+      "upgradeLevels": 2,
+      "rations": true
+    },
+    {
+      "id": "weaver",
+      "name": "Weaver",
+      "maxWorkers": 1,
+      "upgradeLevels": 2,
+      "rations": true
+    },
+    {
+      "id": "well",
+      "name": "Well",
+      "maxWorkers": 1,
+      "extraction": true
+    },
+    {
+      "id": "woodcutter",
+      "name": "Woodcutter",
+      "maxWorkers": 1,
+      "extraction": true
+    }
+  ],
+  "recipes": [
+    {
+      "id": "beer",
+      "building": "brewery",
+      "workTicks": 600,
+      "inputs": [
+        [
+          {
+            "good": "wheat",
+            "amount": 1
+          }
+        ],
+        [
+          {
+            "good": "water",
+            "amount": 1
+          }
+        ]
+      ],
+      "outputs": [
+        {
+          "good": "beer",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "bread",
+      "building": "bakery",
+      "workTicks": 400,
+      "inputs": [
+        [
+          {
+            "good": "flour",
+            "amount": 1
+          }
+        ],
+        [
+          {
+            "good": "water",
+            "amount": 1
+          }
+        ],
+        [
+          {
+            "good": "coal",
+            "amount": 1
+          },
+          {
+            "good": "charcoal",
+            "amount": 1
+          },
+          {
+            "good": "firewood",
+            "amount": 2
+          }
+        ]
+      ],
+      "outputs": [
+        {
+          "good": "bread",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "bricks",
+      "building": "kiln",
+      "workTicks": 500,
+      "inputs": [
+        [
+          {
+            "good": "clay",
+            "amount": 2
+          }
+        ],
+        [
+          {
+            "good": "coal",
+            "amount": 1
+          },
+          {
+            "good": "charcoal",
+            "amount": 1
+          },
+          {
+            "good": "firewood",
+            "amount": 2
+          }
+        ]
+      ],
+      "outputs": [
+        {
+          "good": "bricks",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "charcoal",
+      "building": "charcoal-burner",
+      "workTicks": 900,
+      "inputs": [
+        [
+          {
+            "good": "logs",
+            "amount": 3
+          }
+        ]
+      ],
+      "outputs": [
+        {
+          "good": "charcoal",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "clay",
+      "building": "clay-pit",
+      "workTicks": 350,
+      "outputs": [
+        {
+          "good": "clay",
+          "amount": 1
+        }
+      ],
+      "resource": "clay-deposit"
+    },
+    {
+      "id": "cloth",
+      "building": "weaver",
+      "workTicks": 500,
+      "inputs": [
+        [
+          {
+            "good": "wool",
+            "amount": 2
+          }
+        ]
+      ],
+      "outputs": [
+        {
+          "good": "cloth",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "coal",
+      "building": "coal-mine",
+      "workTicks": 500,
+      "outputs": [
+        {
+          "good": "coal",
+          "amount": 1
+        }
+      ],
+      "resource": "coal-seam"
+    },
+    {
+      "id": "firewood",
+      "building": "sawmill",
+      "workTicks": 200,
+      "inputs": [
+        [
+          {
+            "good": "offcuts",
+            "amount": 2
+          },
+          {
+            "good": "logs",
+            "amount": 1
+          }
+        ]
+      ],
+      "outputs": [
+        {
+          "good": "firewood",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "fish",
+      "building": "fisher",
+      "workTicks": 500,
+      "outputs": [
+        {
+          "good": "fish",
+          "amount": 1
+        }
+      ],
+      "resource": "water-body"
+    },
+    {
+      "id": "flour",
+      "building": "mill",
+      "workTicks": 300,
+      "inputs": [
+        [
+          {
+            "good": "wheat",
+            "amount": 1
+          }
+        ]
+      ],
+      "outputs": [
+        {
+          "good": "flour",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "iron",
+      "building": "smelter",
+      "workTicks": 600,
+      "inputs": [
+        [
+          {
+            "good": "iron-ore",
+            "amount": 1
+          }
+        ],
+        [
+          {
+            "good": "coal",
+            "amount": 1
+          },
+          {
+            "good": "charcoal",
+            "amount": 1
+          },
+          {
+            "good": "firewood",
+            "amount": 3
+          }
+        ]
+      ],
+      "outputs": [
+        {
+          "good": "iron",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "iron-ore",
+      "building": "iron-mine",
+      "workTicks": 500,
+      "outputs": [
+        {
+          "good": "iron-ore",
+          "amount": 1
+        }
+      ],
+      "resource": "ore-seam"
+    },
+    {
+      "id": "leather",
+      "building": "tannery",
+      "workTicks": 500,
+      "inputs": [
+        [
+          {
+            "good": "hides",
+            "amount": 1
+          }
+        ]
+      ],
+      "outputs": [
+        {
+          "good": "leather",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "logs",
+      "building": "woodcutter",
+      "workTicks": 450,
+      "outputs": [
+        {
+          "good": "logs",
+          "amount": 1
+        }
+      ],
+      "resource": "forest"
+    },
+    {
+      "id": "meat",
+      "building": "butcher",
+      "workTicks": 400,
+      "inputs": [
+        [
+          {
+            "good": "pigs",
+            "amount": 1
+          }
+        ]
+      ],
+      "outputs": [
+        {
+          "good": "meat",
+          "amount": 3
+        }
+      ],
+      "byproducts": [
+        {
+          "good": "hides",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "pigs",
+      "building": "pig-farm",
+      "workTicks": 1200,
+      "inputs": [
+        [
+          {
+            "good": "wheat",
+            "amount": 2
+          }
+        ],
+        [
+          {
+            "good": "water",
+            "amount": 2
+          }
+        ]
+      ],
+      "outputs": [
+        {
+          "good": "pigs",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "planks",
+      "building": "sawmill",
+      "workTicks": 300,
+      "inputs": [
+        [
+          {
+            "good": "logs",
+            "amount": 1
+          }
+        ]
+      ],
+      "outputs": [
+        {
+          "good": "planks",
+          "amount": 2
+        }
+      ],
+      "byproducts": [
+        {
+          "good": "offcuts",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "preserved-food",
+      "building": "smokehouse",
+      "workTicks": 500,
+      "inputs": [
+        [
+          {
+            "good": "meat",
+            "amount": 2
+          },
+          {
+            "good": "fish",
+            "amount": 2
+          }
+        ],
+        [
+          {
+            "good": "salt",
+            "amount": 1
+          },
+          {
+            "good": "firewood",
+            "amount": 2
+          }
+        ]
+      ],
+      "outputs": [
+        {
+          "good": "preserved-food",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "salt",
+      "building": "salt-works",
+      "workTicks": 600,
+      "outputs": [
+        {
+          "good": "salt",
+          "amount": 1
+        }
+      ],
+      "resource": "salt-deposit"
+    },
+    {
+      "id": "stone",
+      "building": "quarry",
+      "workTicks": 400,
+      "outputs": [
+        {
+          "good": "stone",
+          "amount": 1
+        }
+      ],
+      "resource": "stone-deposit"
+    },
+    {
+      "id": "tools",
+      "building": "toolsmith",
+      "workTicks": 600,
+      "inputs": [
+        [
+          {
+            "good": "iron",
+            "amount": 1
+          }
+        ],
+        [
+          {
+            "good": "planks",
+            "amount": 1
+          }
+        ]
+      ],
+      "outputs": [
+        {
+          "good": "tools",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "water",
+      "building": "well",
+      "workTicks": 200,
+      "outputs": [
+        {
+          "good": "water",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "weapons",
+      "building": "weaponsmith",
+      "workTicks": 800,
+      "inputs": [
+        [
+          {
+            "good": "iron",
+            "amount": 1
+          }
+        ],
+        [
+          {
+            "good": "coal",
+            "amount": 1
+          },
+          {
+            "good": "charcoal",
+            "amount": 1
+          },
+          {
+            "good": "firewood",
+            "amount": 2
+          }
+        ]
+      ],
+      "outputs": [
+        {
+          "good": "weapons",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "id": "wheat",
+      "building": "farm",
+      "workTicks": 800,
+      "outputs": [
+        {
+          "good": "wheat",
+          "amount": 2
+        }
+      ],
+      "resource": "field",
+      "season": "summer"
+    },
+    {
+      "id": "wool",
+      "building": "sheep-farm",
+      "workTicks": 900,
+      "outputs": [
+        {
+          "good": "wool",
+          "amount": 1
+        }
+      ],
+      "resource": "pasture"
+    }
+  ],
+  "rationTiers": [
+    {
+      "id": "fine",
+      "name": "Fine",
+      "rank": 3,
+      "speedBonus": 35,
+      "meal": [
+        [
+          {
+            "good": "bread",
+            "amount": 1
+          },
+          {
+            "good": "fish",
+            "amount": 1
+          }
+        ],
+        [
+          {
+            "good": "meat",
+            "amount": 1
+          },
+          {
+            "good": "preserved-food",
+            "amount": 1
+          }
+        ],
+        [
+          {
+            "good": "beer",
+            "amount": 1
+          }
+        ]
+      ]
+    },
+    {
+      "id": "good",
+      "name": "Good",
+      "rank": 2,
+      "speedBonus": 20,
+      "meal": [
+        [
+          {
+            "good": "bread",
+            "amount": 1
+          },
+          {
+            "good": "fish",
+            "amount": 1
+          }
+        ],
+        [
+          {
+            "good": "meat",
+            "amount": 1
+          },
+          {
+            "good": "preserved-food",
+            "amount": 1
+          }
+        ]
+      ]
+    },
+    {
+      "id": "simple",
+      "name": "Simple",
+      "rank": 1,
+      "speedBonus": 0,
+      "meal": [
+        [
+          {
+            "good": "bread",
+            "amount": 1
+          },
+          {
+            "good": "fish",
+            "amount": 1
+          }
+        ]
+      ]
+    }
+  ]
+}

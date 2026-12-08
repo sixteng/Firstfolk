@@ -13,6 +13,17 @@
       "widthChunks": 2,
       "heightChunks": 2,
       "terrains": ["grass", "forest"]
+    },
+    "production": {
+      "maxChainSteps": 4,
+      "toolGood": "tools",
+      "toolWear": true,
+      "toolLifeTicks": 12000,
+      "spoilage": true,
+      "mealTicks": 3000,
+      "defaultRationCap": "simple",
+      "bufferCycles": 2,
+      "doorstepLimit": 6
     }
   }
 }

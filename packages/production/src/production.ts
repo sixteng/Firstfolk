@@ -1,0 +1,639 @@
+import { defineModule, hashString, type Hasher, type ModuleContext, type SimModule } from '@game/sim';
+import type {} from '@game/time';
+import { compileProduction, type CompiledBuilding, type CompiledData, type LocalAmount } from './compile';
+import { serializeProduction, type ProductionData } from './data';
+import type { NetworkService } from './interfaces';
+import { validateProduction } from './validate';
+
+/** Tuning numbers. Layered like every module config: defaults, base game, mods, settings. */
+export interface ProductionConfig {
+  /** Longest production chain the data may contain, in steps. 0 = no limit. */
+  maxChainSteps: number;
+  /** The good every active worker needs to hold. Empty = no tools needed. */
+  toolGood: string;
+  /** Feature switch: tools break after use. */
+  toolWear: boolean;
+  /** Worker-ticks one tool lasts. */
+  toolLifeTicks: number;
+  /** Feature switch: goods with spoilDays rot in building buffers. */
+  spoilage: boolean;
+  /** Worker-ticks one meal lasts. */
+  mealTicks: number;
+  /** Ration tier a network uses for a building type until the player picks one. */
+  defaultRationCap: string;
+  /** Input buffer size, in cycles of input per active worker. */
+  bufferCycles: number;
+  /** A building stops when this many units wait on its doorstep. */
+  doorstepLimit: number;
+  /** How often a building re-checks workers and input requests, in ticks. */
+  refreshTicks: number;
+}
+
+export const PRODUCTION_DEFAULTS: ProductionConfig = {
+  maxChainSteps: 4,
+  toolGood: 'tools',
+  toolWear: true,
+  toolLifeTicks: 12_000,
+  spoilage: true,
+  mealTicks: 3_000,
+  defaultRationCap: 'simple',
+  bufferCycles: 2,
+  doorstepLimit: 6,
+  refreshTicks: 10,
+};
+
+/** Why a building is or is not working. Shown as an icon in the UI. */
+export const Status = {
+  Working: 0,
+  NoWorkers: 1,
+  NoTools: 2,
+  NoNetwork: 3,
+  KeepMet: 4,
+  OutOfSeason: 5,
+  NoResource: 6,
+  WaitingForInputs: 7,
+  WaitingForFood: 8,
+  DoorstepFull: 9,
+} as const;
+export type Status = (typeof Status)[keyof typeof Status];
+
+const REMOVED = -1;
+
+/**
+ * One array per field, indexed by building id. Ids are never reused: a removed
+ * building keeps its slot with type -1.
+ */
+export interface ProductionState {
+  dataHash: number;
+  /** Lookup tables built from the data and config. Derived, not hashed. */
+  tables: CompiledData;
+  day: number;
+  type: number[];
+  level: number[];
+  col: number[];
+  row: number[];
+  site: number[];
+  workersWanted: number[];
+  workers: number[];
+  /** Recipe index within the building type, or -1 between cycles. */
+  recipe: number[];
+  /** Work done on the current cycle, in worker-ticks × 100 (speed percent). */
+  progress: number[];
+  fedTicks: number[];
+  /** Ration tier of the last meal, -1 if none. */
+  fedTier: number[];
+  toolWear: number[];
+  status: number[];
+  /** Ration cap for this building only, as a tier index; -1 = the network's setting. */
+  rationOverride: number[];
+  /** Per building, per buffer good: units held. */
+  buffer: number[][];
+  /** Per building, per buffer good: units requested and not yet delivered. */
+  outstanding: number[][];
+  /** Per building, per doorstep good: units waiting to be picked up. */
+  doorstep: number[][];
+  /** Per building: spoilable stock as [bufferIndex, dayArrived, count] triples, oldest first. */
+  batches: number[][];
+  /** Ration cap per network and building type, as a tier index. Key: network * 1024 + type. */
+  rationCaps: Map<number, number>;
+  /** Blocked inputs. Key: (network * 1024 + type) * 4096 + good index. */
+  blocked: Set<number>;
+  /** site id → building id. Derived from `site`, not hashed. */
+  bySite: Map<number, number>;
+}
+
+export interface BuildingSnapshot {
+  id: number;
+  type: string;
+  col: number;
+  row: number;
+  level: number;
+  workers: number;
+  workersWanted: number;
+  maxWorkers: number;
+  status: Status;
+  recipe: string | null;
+  /** Cycle progress, 0..100. */
+  percent: number;
+  rationTier: string | null;
+  doorstep: number;
+}
+
+export interface ProductionSnapshot {
+  buildings: BuildingSnapshot[];
+}
+
+declare module '@game/sim' {
+  interface SimEvents {
+    /** A building finished a cycle. */
+    'production/produced': { building: number; recipe: string };
+  }
+}
+
+type Ctx = ModuleContext<ProductionConfig>;
+
+function maxWorkersOf(b: CompiledBuilding, level: number): number {
+  return b.maxWorkers + level * b.workersPerLevel;
+}
+
+const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+
+/**
+ * Builds the production module for a set of production data (the merged
+ * production.json of every loaded mod). Tuning comes from config.
+ */
+export function createProductionModule(data: ProductionData): SimModule<ProductionState, ProductionConfig> {
+  const goodIds = data.goods.map((g) => g.id).sort();
+  const goodIndex = new Map(goodIds.map((id, i) => [id, i]));
+  const dataHash = hashString(JSON.stringify(serializeProduction(data)));
+
+  const alive = (s: ProductionState, id: unknown): id is number =>
+    isInt(id) && id >= 0 && id < s.type.length && s.type[id] !== REMOVED;
+
+  const blockKey = (network: number, type: number, good: string) =>
+    (network * 1024 + type) * 4096 + goodIndex.get(good)!;
+
+  function capOf(s: ProductionState, b: number, network: number, ctx: Ctx): number {
+    if (s.rationOverride[b]! >= 0) return s.rationOverride[b]!;
+    const cap = s.rationCaps.get(network * 1024 + s.type[b]!);
+    return cap ?? s.tables.tierIds.indexOf(ctx.config.defaultRationCap);
+  }
+
+  /** Take `amount` from a buffer, oldest batches first. */
+  function consume(s: ProductionState, b: number, local: number, amount: number): void {
+    s.buffer[b]![local]! -= amount;
+    const batches = s.batches[b]!;
+    let left = amount;
+    for (let i = 0; i < batches.length && left > 0; i += 3) {
+      if (batches[i] !== local) continue;
+      const n = Math.min(left, batches[i + 2]!);
+      batches[i + 2]! -= n;
+      left -= n;
+    }
+    for (let i = batches.length - 3; i >= 0; i -= 3) if (batches[i + 2] === 0) batches.splice(i, 3);
+  }
+
+  /** The best alternative of a slot this building holds enough of, or null. */
+  function pick(s: ProductionState, b: number, slot: LocalAmount[], network: number): LocalAmount | null {
+    for (const alt of slot) {
+      if (s.blocked.has(blockKey(network, s.type[b]!, alt.good))) continue;
+      if (s.buffer[b]![alt.local]! >= alt.amount) return alt;
+    }
+    return null;
+  }
+
+  function pickAll(
+    s: ProductionState,
+    b: number,
+    slots: LocalAmount[][],
+    network: number,
+  ): LocalAmount[] | null {
+    const picked: LocalAmount[] = [];
+    for (const slot of slots) {
+      const alt = pick(s, b, slot, network);
+      if (!alt) return null;
+      picked.push(alt);
+    }
+    return picked;
+  }
+
+  /** Eat the best meal at or below the cap. False if there is nothing to eat. */
+  function eat(s: ProductionState, b: number, network: number, ctx: Ctx): boolean {
+    const meals = s.tables.buildings[s.type[b]!]!.meals;
+    for (let tier = Math.min(capOf(s, b, network, ctx), meals.length - 1); tier >= 0; tier--) {
+      const picked = pickAll(s, b, meals[tier]!, network);
+      if (!picked) continue;
+      for (const alt of picked) consume(s, b, alt.local, alt.amount);
+      s.fedTicks[b]! += ctx.config.mealTicks;
+      s.fedTier[b] = tier;
+      return true;
+    }
+    return false;
+  }
+
+  function keepMet(
+    s: ProductionState,
+    b: number,
+    net: NetworkService,
+    network: number,
+    good: LocalAmount,
+  ): boolean {
+    const waiting = s.doorstep[b]![good.local]!;
+    return net.stock(network, good.good) + waiting >= net.keep(network, good.good);
+  }
+
+  /** Try to start a cycle. Returns the status to show. */
+  function tryStart(s: ProductionState, b: number, network: number, ctx: Ctx): Status {
+    const type = s.tables.buildings[s.type[b]!]!;
+    const net = ctx.service('network');
+    const season = ctx.service('time').date().seasonName;
+    let total = 0;
+    for (const n of s.doorstep[b]!) total += n;
+    if (total >= ctx.config.doorstepLimit) return Status.DoorstepFull;
+
+    let reason: Status = Status.KeepMet;
+    for (let r = 0; r < type.recipes.length; r++) {
+      const recipe = type.recipes[r]!;
+      let why: Status | null = null;
+      if (recipe.season && recipe.season !== season) why = Status.OutOfSeason;
+      else if (keepMet(s, b, net, network, recipe.outputs[0]!)) why = Status.KeepMet;
+      else if (recipe.resource && !ctx.service('resources').canWork(recipe.resource, s.col[b]!, s.row[b]!))
+        why = Status.NoResource;
+      if (why !== null) {
+        if (reason === Status.KeepMet) reason = why;
+        continue;
+      }
+      const picked = pickAll(s, b, recipe.slots, network);
+      if (!picked) {
+        if (reason === Status.KeepMet) reason = Status.WaitingForInputs;
+        continue;
+      }
+      if (type.rations && s.fedTicks[b]! <= 0 && !eat(s, b, network, ctx)) return Status.WaitingForFood;
+      for (const alt of picked) consume(s, b, alt.local, alt.amount);
+      if (recipe.resource) ctx.service('resources').take(recipe.resource, s.col[b]!, s.row[b]!);
+      s.recipe[b] = r;
+      s.progress[b] = 0;
+      return Status.Working;
+    }
+    return reason;
+  }
+
+  /** Advance the current cycle. Returns the status to show. */
+  function work(s: ProductionState, b: number, network: number, effective: number, ctx: Ctx): Status {
+    const type = s.tables.buildings[s.type[b]!]!;
+    if (type.rations && s.fedTicks[b]! <= 0 && !eat(s, b, network, ctx)) return Status.WaitingForFood;
+    const bonus = type.rations ? s.tables.tierBonus[s.fedTier[b]!]! : 0;
+    s.progress[b]! += effective * (100 + bonus);
+    if (type.rations) s.fedTicks[b]! -= effective;
+    if (type.toolLocal >= 0 && ctx.config.toolWear) {
+      s.toolWear[b]! += effective;
+      while (s.toolWear[b]! >= ctx.config.toolLifeTicks && s.buffer[b]![type.toolLocal]! > 0) {
+        s.toolWear[b]! -= ctx.config.toolLifeTicks;
+        consume(s, b, type.toolLocal, 1);
+      }
+    }
+
+    const recipe = type.recipes[s.recipe[b]!]!;
+    if (s.progress[b]! >= recipe.workTicks * 100) {
+      const net = ctx.service('network');
+      for (const out of [...recipe.outputs, ...recipe.byproducts]) {
+        s.doorstep[b]![out.local]! += out.amount;
+        net.offer(s.site[b]!, out.good, out.amount);
+      }
+      s.recipe[b] = -1;
+      s.progress[b] = 0;
+      ctx.emit('production/produced', { building: b, recipe: recipe.id });
+    }
+    return Status.Working;
+  }
+
+  /** Ask the network to top up the input buffer. */
+  function refreshRequests(s: ProductionState, b: number, network: number, ctx: Ctx): void {
+    const type = s.tables.buildings[s.type[b]!]!;
+    const net = ctx.service('network');
+    const workers = s.workers[b]!;
+    if (workers === 0) return;
+    const target = new Array<number>(type.bufferGoods.length).fill(0);
+    const season = ctx.service('time').date().seasonName;
+
+    const want = (slot: LocalAmount[], units: number) => {
+      let chosen: LocalAmount | null = null;
+      for (const alt of slot) {
+        if (s.blocked.has(blockKey(network, s.type[b]!, alt.good))) continue;
+        chosen ??= alt;
+        if (s.buffer[b]![alt.local]! > 0 || net.stock(network, alt.good) > 0) {
+          chosen = alt;
+          break;
+        }
+      }
+      if (chosen) target[chosen.local] = Math.max(target[chosen.local]!, chosen.amount * units);
+    };
+
+    for (const recipe of type.recipes) {
+      if (recipe.season && recipe.season !== season) continue;
+      if (keepMet(s, b, net, network, recipe.outputs[0]!)) continue;
+      for (const slot of recipe.slots) want(slot, ctx.config.bufferCycles * workers);
+    }
+    if (type.rations && type.meals.length > 0) {
+      const cap = Math.min(capOf(s, b, network, ctx), type.meals.length - 1);
+      if (cap >= 0) for (const slot of type.meals[cap]!) want(slot, workers);
+    }
+    if (type.toolLocal >= 0) target[type.toolLocal] = workers;
+
+    for (let local = 0; local < target.length; local++) {
+      const ask = target[local]! - s.buffer[b]![local]! - s.outstanding[b]![local]!;
+      if (ask > 0) {
+        net.request(s.site[b]!, type.bufferGoods[local]!, ask);
+        s.outstanding[b]![local]! += ask;
+      }
+    }
+  }
+
+  function tickBuilding(s: ProductionState, b: number, ctx: Ctx): void {
+    const type = s.tables.buildings[s.type[b]!]!;
+    const network = ctx.service('network').networkOf(s.site[b]!);
+    const refresh = (ctx.tick + b) % ctx.config.refreshTicks === 0;
+
+    if (refresh && s.workers[b]! < s.workersWanted[b]!) {
+      s.workers[b]! += ctx.service('workforce').claim(s.site[b]!, s.workersWanted[b]! - s.workers[b]!);
+    }
+    if (network < 0) {
+      s.status[b] = Status.NoNetwork;
+      return;
+    }
+    if (refresh) refreshRequests(s, b, network, ctx);
+
+    let effective = s.workers[b]!;
+    if (type.toolLocal >= 0) effective = Math.min(effective, s.buffer[b]![type.toolLocal]!);
+    if (s.workers[b] === 0) {
+      s.status[b] = Status.NoWorkers;
+      return;
+    }
+    if (effective === 0) {
+      s.status[b] = Status.NoTools;
+      return;
+    }
+    if (s.recipe[b]! < 0) {
+      const status = tryStart(s, b, network, ctx);
+      s.status[b] = status;
+      if (status !== Status.Working) return;
+    }
+    s.status[b] = work(s, b, network, effective, ctx);
+  }
+
+  function setWorkers(s: ProductionState, b: number, count: number, ctx: Ctx): void {
+    const max = maxWorkersOf(s.tables.buildings[s.type[b]!]!, s.level[b]!);
+    s.workersWanted[b] = Math.max(0, Math.min(count, max));
+    if (s.workers[b]! > s.workersWanted[b]!) {
+      ctx.service('workforce').release(s.site[b]!, s.workers[b]! - s.workersWanted[b]!);
+      s.workers[b] = s.workersWanted[b]!;
+    }
+  }
+
+  function goodsAt(s: ProductionState, site: number): number | undefined {
+    const b = s.bySite.get(site);
+    return b !== undefined && s.type[b] !== REMOVED ? b : undefined;
+  }
+
+  return defineModule<ProductionState, ProductionConfig>({
+    id: 'production',
+    needs: ['time', 'resources', 'workforce', 'network'],
+    defaults: PRODUCTION_DEFAULTS,
+
+    init(ctx) {
+      const { issues } = validateProduction(data, { maxChainSteps: ctx.config.maxChainSteps });
+      const errors = issues.filter((i) => i.level === 'error');
+      if (errors.length > 0) {
+        throw new Error(
+          `Production data has errors:\n${errors.map((e) => `  ${e.kind} "${e.id}": ${e.message}`).join('\n')}`,
+        );
+      }
+      const { toolGood, defaultRationCap } = ctx.config;
+      if (toolGood && !goodIndex.has(toolGood)) throw new Error(`toolGood "${toolGood}" is not a good`);
+      if (data.rationTiers.length > 0 && !data.rationTiers.some((t) => t.id === defaultRationCap)) {
+        throw new Error(`defaultRationCap "${defaultRationCap}" is not a ration tier`);
+      }
+      if (ctx.config.refreshTicks < 1) throw new Error('refreshTicks must be at least 1');
+      const tables = compileProduction(data, toolGood);
+      return {
+        dataHash,
+        tables,
+        day: 0,
+        type: [],
+        level: [],
+        col: [],
+        row: [],
+        site: [],
+        workersWanted: [],
+        workers: [],
+        recipe: [],
+        progress: [],
+        fedTicks: [],
+        fedTier: [],
+        toolWear: [],
+        status: [],
+        rationOverride: [],
+        buffer: [],
+        outstanding: [],
+        doorstep: [],
+        batches: [],
+        rationCaps: new Map(),
+        blocked: new Set(),
+        bySite: new Map(),
+      };
+    },
+
+    tick(s, ctx) {
+      for (let b = 0; b < s.type.length; b++) {
+        if (s.type[b] !== REMOVED) tickBuilding(s, b, ctx);
+      }
+    },
+
+    commands: {
+      /** { building: type id, col, row } — a finished building appears and starts hiring. */
+      'production/place'(s, d, ctx) {
+        if (!isObj(d) || typeof d['building'] !== 'string' || !isInt(d['col']) || !isInt(d['row'])) return;
+        const type = s.tables.buildingIndex.get(d['building']);
+        if (type === undefined) return;
+        const def = s.tables.buildings[type]!;
+        const b = s.type.length;
+        const site = ctx.service('network').addSite(d['col'], d['row']);
+        s.type.push(type);
+        s.level.push(0);
+        s.col.push(d['col']);
+        s.row.push(d['row']);
+        s.site.push(site);
+        s.workersWanted.push(def.maxWorkers);
+        s.workers.push(0);
+        s.recipe.push(-1);
+        s.progress.push(0);
+        s.fedTicks.push(0);
+        s.fedTier.push(-1);
+        s.toolWear.push(0);
+        s.status.push(Status.NoWorkers);
+        s.rationOverride.push(-1);
+        s.buffer.push(new Array<number>(def.bufferGoods.length).fill(0));
+        s.outstanding.push(new Array<number>(def.bufferGoods.length).fill(0));
+        s.doorstep.push(new Array<number>(def.doorstepGoods.length).fill(0));
+        s.batches.push([]);
+        s.bySite.set(site, b);
+      },
+
+      /** { id } — goods in the building are lost. */
+      'production/remove'(s, d, ctx) {
+        if (!isObj(d) || !alive(s, d['id'])) return;
+        const b = d['id'];
+        if (s.workers[b]! > 0) ctx.service('workforce').release(s.site[b]!, s.workers[b]!);
+        ctx.service('network').removeSite(s.site[b]!);
+        s.bySite.delete(s.site[b]!);
+        s.type[b] = REMOVED;
+        s.workers[b] = 0;
+        s.workersWanted[b] = 0;
+        s.buffer[b] = [];
+        s.outstanding[b] = [];
+        s.doorstep[b] = [];
+        s.batches[b] = [];
+      },
+
+      /** { id, count } — how many workers should be active, up to the building's max. */
+      'production/setWorkers'(s, d, ctx) {
+        if (!isObj(d) || !alive(s, d['id']) || !isInt(d['count'])) return;
+        setWorkers(s, d['id'], d['count'], ctx);
+      },
+
+      /** { id } — one upgrade level: more max workers, and so a bigger buffer. Costs come later. */
+      'production/upgrade'(s, d, ctx) {
+        if (!isObj(d) || !alive(s, d['id'])) return;
+        const b = d['id'];
+        const def = s.tables.buildings[s.type[b]!]!;
+        if (s.level[b]! >= def.upgradeLevels) return;
+        const wasMax = s.workersWanted[b] === maxWorkersOf(def, s.level[b]!);
+        s.level[b]! += 1;
+        if (wasMax) setWorkers(s, b, maxWorkersOf(def, s.level[b]!), ctx);
+      },
+
+      /** { network, building: type id, tier: tier id } — ration cap for a building type in a network. */
+      'production/setRationCap'(s, d) {
+        if (!isObj(d) || !isInt(d['network']) || d['network'] < 0 || typeof d['building'] !== 'string')
+          return;
+        const type = s.tables.buildingIndex.get(d['building']);
+        const tier = s.tables.tierIds.indexOf(d['tier'] as string);
+        if (type === undefined || tier < 0) return;
+        s.rationCaps.set(d['network'] * 1024 + type, tier);
+      },
+
+      /** { id, tier: tier id or null } — override the cap for one building, or go back to the network's. */
+      'production/setBuildingRationCap'(s, d) {
+        if (!isObj(d) || !alive(s, d['id'])) return;
+        if (d['tier'] === null) {
+          s.rationOverride[d['id']] = -1;
+          return;
+        }
+        const tier = s.tables.tierIds.indexOf(d['tier'] as string);
+        if (tier >= 0) s.rationOverride[d['id']] = tier;
+      },
+
+      /** { network, building: type id, good, blocked } — e.g. "no coal at bakeries here". */
+      'production/blockInput'(s, d) {
+        if (!isObj(d) || !isInt(d['network']) || d['network'] < 0 || typeof d['building'] !== 'string')
+          return;
+        const type = s.tables.buildingIndex.get(d['building']);
+        const good = d['good'];
+        if (type === undefined || typeof good !== 'string' || !goodIndex.has(good)) return;
+        const key = blockKey(d['network'], type, good);
+        if (d['blocked'] === true) s.blocked.add(key);
+        else if (d['blocked'] === false) s.blocked.delete(key);
+      },
+    },
+
+    on: {
+      'network/delivered'(s, { site, good, amount }) {
+        const b = goodsAt(s, site);
+        if (b === undefined) return;
+        const def = s.tables.buildings[s.type[b]!]!;
+        const local = def.bufferGoods.indexOf(good);
+        if (local < 0) return;
+        s.buffer[b]![local]! += amount;
+        s.outstanding[b]![local] = Math.max(0, s.outstanding[b]![local]! - amount);
+        if (s.tables.spoilDays.has(good)) {
+          const batches = s.batches[b]!;
+          const n = batches.length;
+          if (n > 0 && batches[n - 3] === local && batches[n - 2] === s.day) batches[n - 1]! += amount;
+          else batches.push(local, s.day, amount);
+        }
+      },
+
+      'network/pickedUp'(s, { site, good, amount }) {
+        const b = goodsAt(s, site);
+        if (b === undefined) return;
+        const local = s.tables.buildings[s.type[b]!]!.doorstepGoods.indexOf(good);
+        if (local >= 0) s.doorstep[b]![local] = Math.max(0, s.doorstep[b]![local]! - amount);
+      },
+
+      'time/dayStarted'(s, { day }, ctx) {
+        s.day = day;
+        if (!ctx.config.spoilage) return;
+        for (let b = 0; b < s.type.length; b++) {
+          if (s.type[b] === REMOVED) continue;
+          const def = s.tables.buildings[s.type[b]!]!;
+          const batches = s.batches[b]!;
+          for (let i = batches.length - 3; i >= 0; i -= 3) {
+            const days = s.tables.spoilDays.get(def.bufferGoods[batches[i]!]!)!;
+            if (day - batches[i + 1]! >= days) {
+              s.buffer[b]![batches[i]!]! -= batches[i + 2]!;
+              batches.splice(i, 3);
+            }
+          }
+        }
+      },
+    },
+
+    hash(s, h) {
+      h.u32(s.dataHash).u32(s.day).u32(s.type.length);
+      const ints = (list: number[]) => {
+        h.u32(list.length);
+        for (const v of list) h.i32(v);
+      };
+      for (const list of [
+        s.type,
+        s.level,
+        s.col,
+        s.row,
+        s.site,
+        s.workersWanted,
+        s.workers,
+        s.recipe,
+        s.progress,
+        s.fedTicks,
+        s.fedTier,
+        s.toolWear,
+        s.status,
+        s.rationOverride,
+      ]) {
+        ints(list);
+      }
+      for (let b = 0; b < s.type.length; b++) {
+        ints(s.buffer[b]!);
+        ints(s.outstanding[b]!);
+        ints(s.doorstep[b]!);
+        ints(s.batches[b]!);
+      }
+      hashSorted(h, [...s.rationCaps.keys()], (k) => h.i32(k).i32(s.rationCaps.get(k)!));
+      hashSorted(h, [...s.blocked], (k) => h.i32(k));
+    },
+
+    snapshot(s): ProductionSnapshot {
+      const buildings: BuildingSnapshot[] = [];
+      for (let b = 0; b < s.type.length; b++) {
+        if (s.type[b] === REMOVED) continue;
+        const def = s.tables.buildings[s.type[b]!]!;
+        const recipe = s.recipe[b]! >= 0 ? def.recipes[s.recipe[b]!]! : null;
+        let doorstep = 0;
+        for (const n of s.doorstep[b]!) doorstep += n;
+        buildings.push({
+          id: b,
+          type: def.id,
+          col: s.col[b]!,
+          row: s.row[b]!,
+          level: s.level[b]!,
+          workers: s.workers[b]!,
+          workersWanted: s.workersWanted[b]!,
+          maxWorkers: maxWorkersOf(def, s.level[b]!),
+          status: s.status[b] as Status,
+          recipe: recipe?.id ?? null,
+          percent: recipe ? Math.min(100, Math.floor(s.progress[b]! / recipe.workTicks)) : 0,
+          rationTier: s.fedTier[b]! >= 0 ? s.tables.tierIds[s.fedTier[b]!]! : null,
+          doorstep,
+        });
+      }
+      return { buildings };
+    },
+  });
+}
+
+function hashSorted(h: Hasher, keys: number[], each: (key: number) => void): void {
+  keys.sort((a, b) => a - b);
+  h.u32(keys.length);
+  for (const k of keys) each(k);
+}
