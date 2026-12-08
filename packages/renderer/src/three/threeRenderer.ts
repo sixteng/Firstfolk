@@ -9,7 +9,7 @@ import {
 } from '@game/world';
 import * as THREE from 'three/webgpu';
 import { colourOf, EMPTY_MANIFEST, modelPath, type AssetManifest } from '../assets';
-import type { FrameSnapshot, Renderer, RendererOptions, ViewOverrides } from '../renderer';
+import type { FrameSnapshot, Highlight, Renderer, RendererOptions, ViewOverrides } from '../renderer';
 import { Entities, tileHash } from './entities';
 import { Lighting, skyAt } from './lighting';
 import { LogisticsMap } from './logisticsMap';
@@ -26,6 +26,7 @@ import {
 import { ModelLibrary, type Model } from './models';
 import { releaseGeometry } from './pool';
 import { FINISHED, NEVER } from './soup';
+import { createHighlights, pickTile } from './highlights';
 
 /** Placeholder colours by terrain name when the manifest has none. */
 const TERRAIN_COLORS: Record<string, number> = {
@@ -415,6 +416,15 @@ export async function createThreeRenderer(
 
   const entities = new Entities(scene, objectMaterial, library, manifest, tileTop);
   const logisticsMap = new LogisticsMap(scene);
+  /** Top of a tile for picking: null off the map, 0 where its chunk isn't loaded. */
+  const pickTop = (col: number, row: number): number | null =>
+    col < 0 || row < 0 || col >= widthChunks * CHUNK_SIZE || row >= heightChunks * CHUNK_SIZE
+      ? null
+      : tileTop(col, row);
+  const highlights = createHighlights(scene, HEX_RADIUS, (col, row) => {
+    const p = offsetToWorld(col, row, HEX_RADIUS);
+    return { x: p.x, y: tileTop(col, row), z: p.y };
+  });
 
   const backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL2';
 
@@ -583,6 +593,21 @@ export async function createThreeRenderer(
 
     assetStatus: () => ({ loading: library.loading, failed: [...library.failed] }),
 
+    pickTile(x: number, y: number) {
+      return pickTile(x, y, {
+        camera,
+        canvas,
+        radius: HEX_RADIUS,
+        tileTop: pickTop,
+        maxTop: 256 * HEIGHT_STEP,
+        minTop: COLUMN_BOTTOM,
+      });
+    },
+
+    setHighlights(list: readonly Highlight[]) {
+      highlights.set(list);
+    },
+
     capture() {
       api.render(1);
       return canvas.toDataURL('image/png');
@@ -598,6 +623,7 @@ export async function createThreeRenderer(
       logisticsMap.dispose();
       lighting.dispose();
       library.dispose();
+      highlights.dispose();
       tileGeometry.dispose();
       tileMaterial.dispose();
       objectMaterial.dispose();
