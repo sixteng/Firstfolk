@@ -65,11 +65,15 @@ describe('population console', () => {
   it('founds a settlement, places houses and reports per network', () => {
     const { sim } = createGameSim(5);
     const c = new SimConsole(sim, { seed: 5 });
-    expect(c.exec('found 20 20; house 22 20; step').ok).toBe(true);
+    // Houses must stand in a depot's area to be in a network: build next to the start depot.
+    const [depot] = c.exec('depots').value as { col: number; row: number }[];
+    const { col, row } = depot!;
+    expect(c.exec(`found ${col + 2} ${row}; house ${col + 4} ${row}; step`).ok).toBe(true);
     const [net] = c.exec('population').value as { network: number; pop: number; capacity: number }[];
-    expect(net).toMatchObject({ network: 0, pop: 20, capacity: 26 });
+    // 20 quarters, a 6-bed house and the start depot's 4 porter bunks.
+    expect(net).toMatchObject({ network: 0, pop: 20, capacity: 30 });
     expect((c.exec('houses').value as unknown[]).length).toBe(2);
-    // One network on the stand-in, so a migration has nowhere to go and changes nothing.
+    // Only one network, so a migration has nowhere to go and changes nothing.
     expect(c.exec('migrate 0 1 5; step').ok).toBe(true);
     expect((c.exec('population').value as { pop: number }[])[0]!.pop).toBe(20);
     expect(c.exec('migrate 0 x 5').ok).toBe(false);
