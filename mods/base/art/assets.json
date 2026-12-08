@@ -1,6 +1,386 @@
 {
  "version": 1,
  "assets": {
+  "quarry": {
+   "id": "quarry",
+   "kind": "building",
+   "size": "small",
+   "variants": [
+    {
+     "file": "models/quarry/v0.glb",
+     "tris": 6972,
+     "bounds": {
+      "min": [-1.2835, -0.0494, -0.9246],
+      "max": [0.9838, 1.301, 0.729]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.3382, 0.0, 0.2627],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.3382, 0.0, 0.7227],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [0.525, 0.0, 0.275],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.2675, 0.0, 0.65],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/quarry/v1.glb",
+     "tris": 7588,
+     "bounds": {
+      "min": [-0.9128, -0.047, -0.8963],
+      "max": [1.2552, 1.3377, 0.7746]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.3604, 0.0, 0.2372],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.3604, 0.0, 0.6972],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.525, 0.0, 0.275],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.2336, 0.0, 0.65],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/quarry/v2.glb",
+     "tris": 6544,
+     "bounds": {
+      "min": [-1.2623, -0.0492, -0.9051],
+      "max": [0.9447, 1.3875, 0.7024]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.382, 0.0, 0.2419],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.382, 0.0, 0.7019],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [0.525, 0.0, 0.275],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.1892, 0.0, 0.65],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/quarry/v3.glb",
+     "tris": 7088,
+     "bounds": {
+      "min": [-0.9798, -0.048, -0.9101],
+      "max": [1.2796, 1.3658, 0.7541]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.4006, 0.0, 0.2481],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.4006, 0.0, 0.7081],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.525, 0.0, 0.275],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.2746, 0.0, 0.65],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/quarry/v4.glb",
+     "tris": 6796,
+     "bounds": {
+      "min": [-1.2472, -0.0472, -0.9076],
+      "max": [0.9702, 1.3863, 0.7024]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.3761, 0.0, 0.2455],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.3761, 0.0, 0.7055],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [0.525, 0.0, 0.275],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.2404, 0.0, 0.65],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/quarry/v5.glb",
+     "tris": 7540,
+     "bounds": {
+      "min": [-0.9957, -0.0508, -0.9139],
+      "max": [1.2428, 1.3064, 0.7451]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.4397, 0.0, 0.2526],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.4397, 0.0, 0.7126],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.525, 0.0, 0.275],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.2289, 0.0, 0.65],
+       "yaw": 0
+      }
+     }
+    }
+   ],
+   "name": "Quarry",
+   "source": "art/assets/buildings/quarry.py",
+   "maxStage": 5
+  },
+  "sawmill": {
+   "id": "sawmill",
+   "kind": "building",
+   "size": "medium",
+   "variants": [
+    {
+     "file": "models/sawmill/v0.glb",
+     "tris": 10216,
+     "bounds": {
+      "min": [-1.6805, -0.0429, -0.7233],
+      "max": [1.2045, 1.2986, 1.5236]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.8096, 0.0, 0.6191],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.8096, 0.0, 1.0941],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [1.0274, 0.0, -0.025],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [0.5372, 0.03, -0.275],
+       "yaw": 1.5708
+      },
+      "socket_out_1": {
+       "pos": [-0.353, 0.0, 0.8441],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.4662, 0.0, 0.868],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/sawmill/v1.glb",
+     "tris": 11468,
+     "bounds": {
+      "min": [-1.2217, -0.0396, -0.7649],
+      "max": [1.7035, 1.3032, 1.4772]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.8621, 0.0, 0.5949],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.8621, 0.0, 1.0699],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [-1.0407, 0.0, -0.025],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [-0.5552, 0.03, -0.275],
+       "yaw": -1.5708
+      },
+      "socket_out_1": {
+       "pos": [0.3304, 0.0, 0.8199],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.507, 0.0, 0.8543],
+       "yaw": -1.5708
+      }
+     }
+    },
+    {
+     "file": "models/sawmill/v2.glb",
+     "tris": 9732,
+     "bounds": {
+      "min": [-1.6704, -0.0397, -0.7734],
+      "max": [1.245, 1.3163, 1.4542]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.8949, 0.0, 0.6034],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.8949, 0.0, 1.0784],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [1.0589, 0.0, -0.025],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [0.548, 0.03, -0.275],
+       "yaw": 1.5708
+      },
+      "socket_out_1": {
+       "pos": [-0.3628, 0.0, 0.8284],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.5146, 0.0, 0.8385],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/sawmill/v3.glb",
+     "tris": 10400,
+     "bounds": {
+      "min": [-1.2278, -0.0395, -0.6935],
+      "max": [1.6896, 1.2972, 1.5036]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.84, 0.0, 0.5916],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.84, 0.0, 1.0666],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [-1.052, 0.0, -0.025],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [-0.5549, 0.03, -0.275],
+       "yaw": -1.5708
+      },
+      "socket_out_1": {
+       "pos": [0.3422, 0.0, 0.8166],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.5083, 0.0, 0.8591],
+       "yaw": -1.5708
+      }
+     }
+    },
+    {
+     "file": "models/sawmill/v4.glb",
+     "tris": 10616,
+     "bounds": {
+      "min": [-1.6575, -0.0441, -0.7208],
+      "max": [1.2622, 1.2956, 1.4904]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.8941, 0.0, 0.6184],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.8941, 0.0, 1.0934],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [1.0776, 0.0, -0.025],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [0.5539, 0.03, -0.275],
+       "yaw": 1.5708
+      },
+      "socket_out_1": {
+       "pos": [-0.3698, 0.0, 0.8434],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.5966, 0.0, 0.8616],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/sawmill/v5.glb",
+     "tris": 10024,
+     "bounds": {
+      "min": [-1.2093, -0.0403, -0.7012],
+      "max": [1.6886, 1.3267, 1.5139]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.7873, 0.0, 0.5976],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.7873, 0.0, 1.0726],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [-1.0216, 0.0, -0.025],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [-0.5379, 0.03, -0.275],
+       "yaw": -1.5708
+      },
+      "socket_out_1": {
+       "pos": [0.3458, 0.0, 0.8226],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.5509, 0.0, 0.8731],
+       "yaw": -1.5708
+      }
+     }
+    }
+   ],
+   "name": "Sawmill",
+   "source": "art/assets/buildings/sawmill.py",
+   "maxStage": 5
+  },
   "woodcutter": {
    "id": "woodcutter",
    "kind": "building",
