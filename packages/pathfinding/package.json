@@ -1,0 +1,14 @@
+{
+  "name": "@game/pathfinding",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Pathfinding module: travel profiles, cached per-chunk move-cost tables built from map layers, routes and cost fields on the hex map. Knows nothing about goods or buildings.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@game/sim": "*",
+    "@game/world": "*"
+  }
+}

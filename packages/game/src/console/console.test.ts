@@ -32,7 +32,8 @@ describe('sim console', () => {
     c.exec('step');
     const [b] = c.exec('buildings').value as { type: string; col: number }[];
     expect(b).toMatchObject({ type: 'woodcutter', col: 10 });
-    expect(c.exec('stock').value).toEqual([{ good: 'tools', stock: 5, keep: 0 }]);
+    // Base game: every good has a Keep target of 20 until a Keep line says otherwise.
+    expect(c.exec('stock').value).toEqual([{ good: 'tools', stock: 5, keep: 20 }]);
   });
 
   it('reports bad input without touching the game', () => {
@@ -64,11 +65,15 @@ describe('population console', () => {
   it('founds a settlement, places houses and reports per network', () => {
     const { sim } = createGameSim(5);
     const c = new SimConsole(sim, { seed: 5 });
-    expect(c.exec('found 20 20; house 22 20; step').ok).toBe(true);
+    // Houses must stand in a depot's area to be in a network: build next to the start depot.
+    const [depot] = c.exec('depots').value as { col: number; row: number }[];
+    const { col, row } = depot!;
+    expect(c.exec(`found ${col + 2} ${row}; house ${col + 4} ${row}; step`).ok).toBe(true);
     const [net] = c.exec('population').value as { network: number; pop: number; capacity: number }[];
-    expect(net).toMatchObject({ network: 0, pop: 20, capacity: 26 });
+    // 20 quarters, a 6-bed house and the start depot's 4 porter bunks.
+    expect(net).toMatchObject({ network: 0, pop: 20, capacity: 30 });
     expect((c.exec('houses').value as unknown[]).length).toBe(2);
-    // One network on the stand-in, so a migration has nowhere to go and changes nothing.
+    // Only one network, so a migration has nowhere to go and changes nothing.
     expect(c.exec('migrate 0 1 5; step').ok).toBe(true);
     expect((c.exec('population').value as { pop: number }[])[0]!.pop).toBe(20);
     expect(c.exec('migrate 0 x 5').ok).toBe(false);
@@ -161,5 +166,46 @@ describe('headless runner', () => {
     expect(report.ok).toBe(false);
     expect(report.error).toMatch(/^place quarry: Missing <col>/);
     expect(report.stats['tick']).toBe(5);
+  });
+});
+
+describe('logistics and pathfinding console', () => {
+  it('places depots and reports networks, piles, jobs, wear and routes', () => {
+    const sim = createGameSim(2, [
+      {
+        id: 'small-flat',
+        version: '0.0.0',
+        title: 'Small flat test map',
+        dependencies: ['base'],
+        config: { world: { widthChunks: 2, heightChunks: 2, generator: 'flat' } },
+      },
+    ]).sim;
+    const c = new SimConsole(sim, { seed: 2 });
+    expect(c.exec('depot 52 64; step').ok).toBe(true);
+    const depots = c.exec('depots').value as { id: number; network: number }[];
+    expect(depots.map((d) => d.network)).toEqual([0, 0]);
+    expect(c.exec('keep logs 5; porters 1 2; priority 1 3; upgrade-depot 1; step').ok).toBe(true);
+    const [net] = c.exec('networks').value as { depots: number[]; keep: Record<string, number> }[];
+    expect(net).toMatchObject({ depots: [0, 1], keep: { logs: 5 } });
+    for (const q of [
+      'piles',
+      'requests',
+      'jobs',
+      'jobs 0',
+      'wear 40 64 2',
+      'profiles',
+      'move-cost 40 64',
+      'network-stats',
+    ]) {
+      expect(c.exec(q).ok, q).toBe(true);
+    }
+    const route = c.exec('route 40 64 50 64').value as { found: boolean; steps: number; cost: number };
+    expect(route.found).toBe(true);
+    expect(route.steps).toBeGreaterThanOrEqual(10);
+    expect(route.cost).toBeGreaterThan(0);
+    expect(c.exec('move-cost 40 64').value).toHaveLength(6);
+    expect(c.exec('route 1 1 2 2 boat').ok).toBe(false);
+    expect(c.exec('remove-depot 1; step').ok).toBe(true);
+    expect(c.exec('depots').value).toHaveLength(1);
   });
 });

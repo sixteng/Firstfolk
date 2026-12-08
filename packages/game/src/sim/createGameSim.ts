@@ -1,12 +1,9 @@
 import baseMod from '@game/mod-base/mod.json';
 import baseProduction from '@game/mod-base/production.json';
+import { logisticsModule } from '@game/logistics';
+import { pathfindingModule } from '@game/pathfinding';
 import { populationModule } from '@game/population';
-import {
-  createProductionModule,
-  instantNetworkModule,
-  mergeProduction,
-  parseProduction,
-} from '@game/production';
+import { createProductionModule, mergeProduction, parseProduction } from '@game/production';
 import { resourcesModule } from '@game/resources';
 import { modListHash, orderMods, Simulation, type AnyModule, type ModManifest } from '@game/sim';
 import { timeModule } from '@game/time';
@@ -17,15 +14,14 @@ export type GameMod = ModManifest & { production?: unknown };
 
 /**
  * The game's modules in tick order. The order is part of the rules, so it is
- * fixed here and never depends on load order: Time, World, Logistics,
- * Population, Production, then mod event handlers. A module can only use
- * services from modules before it: Population needs Network (which network a
- * house is in, firewood deliveries), Production needs both. Logistics gets its
- * porters from Population through events, so it needs nothing from it.
- *
- * Until logistics exists, a stand-in provides its interface: an instant-delivery
- * network. Map resources come from World's deposits, trees and water bodies
- * through the Resources module.
+ * fixed here and never depends on load order: Time, World, Resources,
+ * Pathfinding, Logistics, Population, Production, then mod event handlers. A
+ * module can only use services from modules before it: Logistics walks porters
+ * with Pathfinding and provides Network; Population needs Network (which
+ * network a house is in, firewood deliveries); Production needs both. Logistics
+ * gets its porters from Population through events, so it needs nothing from it.
+ * Map resources come from World's deposits, trees and water bodies through the
+ * Resources module.
  */
 export function gameModules(mods: readonly GameMod[]): AnyModule[] {
   const parsed = [];
@@ -39,7 +35,8 @@ export function gameModules(mods: readonly GameMod[]): AnyModule[] {
     timeModule,
     worldModule,
     resourcesModule,
-    instantNetworkModule,
+    pathfindingModule,
+    logisticsModule,
     populationModule,
     createProductionModule(mergeProduction(parsed)),
   ];
