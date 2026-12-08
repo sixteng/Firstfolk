@@ -17,7 +17,7 @@ import {
   type WorldState,
 } from '@game/world';
 import { describe, expect, it } from 'vitest';
-import { resourcesModule, type ResourceSourceConfig } from './index';
+import { resourcesModule, type ResourceSourceConfig, type ResourceSurvey } from './index';
 
 /** Reaches the services the way production would. */
 const probe = defineModule<{ world: WorldService; resources: ResourceService }, object>({
@@ -167,6 +167,19 @@ describe('resources', () => {
     expect(resources.canWork('water-body', shore.col, shore.row)).toBe(false);
     while (sim.tick <= winter + DAYS_PER_SEASON * TICKS_PER_DAY) sim.step();
     expect(resources.canWork('water-body', shore.col, shore.row)).toBe(true);
+  });
+
+  it('explains in the console why water cannot be fished', () => {
+    const { sim, state } = makeSim('continents');
+    const { water, shore } = shoreOf(state);
+    const body = state.waterBody.get(water.col, water.row);
+    const ask = () =>
+      sim.query('resource', ['water-body', String(shore.col), String(shore.row)]) as ResourceSurvey;
+    expect(ask()).toMatchObject({ canWork: true, reason: null });
+    while (sim.tick <= 3 * DAYS_PER_SEASON * TICKS_PER_DAY) sim.step();
+    expect(ask()).toMatchObject({ canWork: false, reason: 'frozen' });
+    expect(ask().bodies).toContainEqual({ body, stock: expect.any(Number), frozen: true });
+    expect(() => sim.query('resource', ['gold', '1', '1'])).toThrow(/No resource "gold"/);
   });
 
   it('works land of the right terrain without using it up', () => {

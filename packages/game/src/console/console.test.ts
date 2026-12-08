@@ -75,6 +75,35 @@ describe('population console', () => {
   });
 });
 
+describe('resources console', () => {
+  it('finds, inspects and drains a resource, and replays the cheats', () => {
+    const { sim } = createGameSim(5);
+    const c = new SimConsole(sim, { seed: 5 });
+    const [start] = (c.exec('map').value as { starts: { col: number; row: number }[] }).starts;
+    const { col, row } = start!;
+    expect((c.exec('resources').value as { name: string }[]).map((r) => r.name)).toContain('forest');
+
+    const tree = c.exec(`find-resource forest ${col} ${row}`).value as { col: number; row: number };
+    expect(tree).not.toBeNull();
+    const before = c.exec(`resource forest ${tree.col} ${tree.row}`).value as {
+      canWork: boolean;
+      left: number;
+    };
+    expect(before.canWork).toBe(true);
+    expect(c.exec(`fell-tree ${tree.col} ${tree.row}; step`).ok).toBe(true);
+    const after = c.exec(`resource forest ${tree.col} ${tree.row}`).value as { left: number };
+    expect(after.left).toBe(before.left - 1);
+    expect(c.exec(`plant-tree ${tree.col} ${tree.row}; step`).ok).toBe(true);
+    expect((c.exec(`tile ${tree.col} ${tree.row}`).value as { tree: number }).tree).toBe(1);
+
+    expect(c.exec('resource gold 1 1')).toMatchObject({ ok: false });
+    expect(c.exec('mine 1 1 x')).toMatchObject({ ok: false });
+
+    const replay = runHeadless({ seed: 5, script: c.exec('history').text });
+    expect(replay.stats['hash']).toBe(c.exec('hash').text);
+  });
+});
+
 describe('headless runner', () => {
   it('runs a script and reports stats', () => {
     const report = runHeadless({ seed: 3, script: 'add-stock tools 2\nplace quarry 4 4', ticks: 50 });

@@ -1,6 +1,6 @@
 import type { ResourceService } from '@game/production';
-import { defineModule } from '@game/sim';
-import type {} from '@game/time';
+import { defineModule, intArg, maxArgs, wordArg } from '@game/sim';
+import type { TimeService } from '@game/time';
 import { hexDistance, offsetToAxial, type WorldService } from '@game/world';
 
 /**
@@ -107,100 +107,320 @@ function compile(config: ResourcesConfig, world: WorldService): Map<string, Sour
   return sources;
 }
 
+/** Finds and judges tiles for sources. Read-only: changes go through WorldService. */
+function makeFinder(world: WorldService, time: TimeService) {
+  const { layers } = world;
+  const width = layers.widthTiles;
+  const trees = layers.denseLayer('trees');
+  const terrain = layers.denseLayer('terrain');
+  const fertility = layers.denseLayer('fertility');
+  const waterBody = layers.denseLayer('water-body');
+
+  function frozen(source: Source, col: number, row: number, season: string): boolean {
+    return source.freezeSeasons.includes(season) && world.climate(col, row).temperature < source.freezeBelow;
+  }
+
+  /** Whether a tile can be worked for a source right now. */
+  function workable(source: Source, col: number, row: number, season: string): boolean {
+    switch (source.kind) {
+      case 'deposit': {
+        const d = world.deposit(col, row);
+        return d !== null && d.amount > 0 && source.depositKinds[d.kind] === true;
+      }
+      case 'trees':
+        return trees.get(col, row) === world.matureTreeStage;
+      case 'fish': {
+        const body = waterBody.get(col, row);
+        return body > 0 && world.fishStock(body) > 0 && !frozen(source, col, row, season);
+      }
+      case 'terrain':
+        return (
+          source.terrains[terrain.get(col, row)] === true && fertility.get(col, row) >= source.minFertility
+        );
+    }
+  }
+
+  /** Calls `visit` for each tile within `reach` of (col, row), row by row, with its distance. */
+  function around(col: number, row: number, reach: number, visit: (x: number, y: number, d: number) => void) {
+    const here = offsetToAxial(col, row);
+    for (let y = row - reach; y <= row + reach; y++) {
+      for (let x = col - reach - 1; x <= col + reach + 1; x++) {
+        if (!layers.inBounds(x, y)) continue;
+        const d = hexDistance(here, offsetToAxial(x, y));
+        if (d <= reach) visit(x, y, d);
+      }
+    }
+  }
+
+  /** The nearest workable tile within `reach` as row * width + col, or -1. Ties: lower row, then column. */
+  function nearest(source: Source, col: number, row: number, reach = source.reach): number {
+    const season = time.date().seasonName;
+    let best = -1;
+    let bestDistance = reach + 1;
+    around(col, row, reach, (x, y, d) => {
+      if (d >= bestDistance || !workable(source, x, y, season)) return;
+      best = y * width + x;
+      bestDistance = d;
+    });
+    return best;
+  }
+
+  const tileOf = (index: number) => {
+    const col = index % width;
+    return { col, row: (index - col) / width };
+  };
+
+  return { world, width, waterBody, trees, frozen, workable, around, nearest, tileOf };
+}
+type Finder = ReturnType<typeof makeFinder>;
+
+export interface ResourcesState {
+  /** Compiled from config; not game state, so not hashed. */
+  sources: Map<string, Source>;
+  finder: Finder;
+}
+
+function sourceOf(s: ResourcesState, name: string): Source {
+  const source = s.sources.get(name);
+  if (!source) throw new Error(`No resource "${name}". Known: ${[...s.sources.keys()].sort().join(', ')}`);
+  return source;
+}
+
+/** What a building at a tile would find for a resource: the dev console's `resource` query. */
+export interface ResourceSurvey {
+  resource: string;
+  kind: SourceKind;
+  reach: number;
+  canWork: boolean;
+  /** Why not, when it can't: "none in reach", "frozen", "exhausted". */
+  reason: string | null;
+  /** The tile the next cycle works. */
+  next: { col: number; row: number } | null;
+  /** Workable tiles in reach. */
+  workableTiles: number;
+  /** deposit: units left in reach; trees: mature trees; fish: fish in the bodies in reach. */
+  left: number;
+  /** trees: young trees still growing in reach. */
+  growing?: number;
+  /** fish: water bodies in reach. */
+  bodies?: { body: number; stock: number; frozen: boolean }[];
+}
+
+function survey(s: ResourcesState, source: Source, col: number, row: number, season: string): ResourceSurvey {
+  const f = s.finder;
+  const { world } = f;
+  let workableTiles = 0;
+  let left = 0;
+  let growing = 0;
+  let frozenTiles = 0;
+  const bodies = new Map<number, boolean>();
+  f.around(col, row, source.reach, (x, y) => {
+    if (f.workable(source, x, y, season)) workableTiles++;
+    if (source.kind === 'deposit') {
+      const d = world.deposit(x, y);
+      if (d && source.depositKinds[d.kind]) left += d.amount;
+    } else if (source.kind === 'trees') {
+      const t = f.trees.get(x, y);
+      if (t === world.matureTreeStage) left++;
+      else if (t > 0) growing++;
+    } else if (source.kind === 'fish') {
+      const body = f.waterBody.get(x, y);
+      if (body > 0) {
+        const ice = f.frozen(source, x, y, season);
+        if (ice) frozenTiles++;
+        bodies.set(body, (bodies.get(body) ?? true) && ice);
+      }
+    }
+  });
+  const next = f.nearest(source, col, row);
+  const result: ResourceSurvey = {
+    resource: source.name,
+    kind: source.kind,
+    reach: source.reach,
+    canWork: next >= 0,
+    reason: null,
+    next: next >= 0 ? f.tileOf(next) : null,
+    workableTiles,
+    left,
+  };
+  if (source.kind === 'trees') result.growing = growing;
+  if (source.kind === 'fish') {
+    result.bodies = [...bodies.keys()]
+      .sort((a, b) => a - b)
+      .map((body) => ({ body, stock: world.fishStock(body), frozen: bodies.get(body)! }));
+    result.left = result.bodies.reduce((n, b) => n + b.stock, 0);
+  }
+  if (next < 0) {
+    if (frozenTiles > 0 && result.left > 0) result.reason = 'frozen';
+    else if (source.kind === 'fish' ? bodies.size > 0 : source.kind === 'trees' && growing > 0)
+      result.reason = 'exhausted';
+    else result.reason = 'none in reach';
+  }
+  return result;
+}
+
+/** Integer fields of untrusted command data, or null. */
+function ints(data: unknown, ...keys: string[]): number[] | null {
+  if (typeof data !== 'object' || data === null) return null;
+  const values = keys.map((k) => (data as Record<string, unknown>)[k]);
+  return values.every((v) => Number.isSafeInteger(v)) ? (values as number[]) : null;
+}
+
+const tileArgs = (args: readonly string[]) => (
+  maxArgs(args, 2),
+  { col: intArg(args, 0, 'col'), row: intArg(args, 1, 'row') }
+);
+
 /**
  * Provides production's ResourceService from the World: deposits, trees and
  * fish all live in World's state, so this module keeps none of its own. It
  * only decides which tile a building works: the nearest one that qualifies,
  * ties broken by row, then column.
  */
-export const resourcesModule = defineModule<null, ResourcesConfig>({
+export const resourcesModule = defineModule<ResourcesState, ResourcesConfig>({
   id: 'resources',
   needs: ['world', 'time'],
   provides: ['resources'],
   defaults: { depositsRunOut: true, sources: [] },
 
-  init: () => null,
-
-  provide: (_s, ctx) => {
+  init: (ctx) => {
     const world = ctx.service('world');
-    const sources = compile(ctx.config, world);
-    const { layers } = world;
-    const width = layers.widthTiles;
-    const trees = layers.denseLayer('trees');
-    const terrain = layers.denseLayer('terrain');
-    const fertility = layers.denseLayer('fertility');
-    const waterBody = layers.denseLayer('water-body');
+    return { sources: compile(ctx.config, world), finder: makeFinder(world, ctx.service('time')) };
+  },
 
-    function frozen(source: Source, col: number, row: number, season: string): boolean {
-      return (
-        source.freezeSeasons.includes(season) && world.climate(col, row).temperature < source.freezeBelow
-      );
-    }
-
-    /** Whether a tile can be worked for a source right now. */
-    function workable(source: Source, col: number, row: number, season: string): boolean {
-      switch (source.kind) {
-        case 'deposit': {
-          const d = world.deposit(col, row);
-          return d !== null && d.amount > 0 && source.depositKinds[d.kind] === true;
-        }
-        case 'trees':
-          return trees.get(col, row) === world.matureTreeStage;
-        case 'fish': {
-          const body = waterBody.get(col, row);
-          return body > 0 && world.fishStock(body) > 0 && !frozen(source, col, row, season);
-        }
-        case 'terrain':
-          return (
-            source.terrains[terrain.get(col, row)] === true && fertility.get(col, row) >= source.minFertility
-          );
-      }
-    }
-
-    /** The nearest workable tile in reach as row * width + col, or -1. */
-    function nearest(source: Source, col: number, row: number): number {
-      const season = ctx.service('time').date().seasonName;
-      const here = offsetToAxial(col, row);
-      const r = source.reach;
-      let best = -1;
-      let bestDistance = r + 1;
-      for (let y = row - r; y <= row + r; y++) {
-        for (let x = col - r - 1; x <= col + r + 1; x++) {
-          if (!layers.inBounds(x, y)) continue;
-          const d = hexDistance(here, offsetToAxial(x, y));
-          if (d >= bestDistance) continue;
-          if (!workable(source, x, y, season)) continue;
-          best = y * width + x;
-          bestDistance = d;
-        }
-      }
-      return best;
-    }
-
+  provide: (s, ctx) => {
+    const f = s.finder;
+    const { world } = f;
     const resources: ResourceService = {
       canWork(resource, col, row) {
-        const source = sources.get(resource);
-        return source !== undefined && nearest(source, col, row) >= 0;
+        const source = s.sources.get(resource);
+        return source !== undefined && f.nearest(source, col, row) >= 0;
       },
       take(resource, col, row) {
-        const source = sources.get(resource);
+        const source = s.sources.get(resource);
         if (!source || source.kind === 'terrain') return;
-        const tile = nearest(source, col, row);
+        const tile = f.nearest(source, col, row);
         if (tile < 0) return;
-        const x = tile % width;
-        const y = (tile - x) / width;
+        const { col: x, row: y } = f.tileOf(tile);
         if (source.kind === 'deposit') {
           if (ctx.config.depositsRunOut && source.perCycle > 0) world.mine(x, y, source.perCycle);
         } else if (source.kind === 'trees') {
           world.takeTree(x, y);
         } else if (source.perCycle > 0) {
-          world.takeFish(waterBody.get(x, y), source.perCycle);
+          world.takeFish(f.waterBody.get(x, y), source.perCycle);
         }
       },
     };
     return { resources };
   },
 
-  // No state of its own: what it changes lives in World and is hashed there.
+  /** Dev cheats on the World's resources. They go through the command stream, so replays keep them. */
+  commands: {
+    'resources/plantTree'(s, data) {
+      const v = ints(data, 'col', 'row');
+      if (v) s.finder.world.plantTree(v[0]!, v[1]!);
+    },
+    'resources/fellTree'(s, data) {
+      const v = ints(data, 'col', 'row');
+      if (v) s.finder.world.takeTree(v[0]!, v[1]!);
+    },
+    'resources/mine'(s, data) {
+      const v = ints(data, 'col', 'row', 'amount');
+      if (v && v[2]! > 0) s.finder.world.mine(v[0]!, v[1]!, v[2]!);
+    },
+    'resources/catchFish'(s, data) {
+      const v = ints(data, 'body', 'amount');
+      if (v && v[1]! > 0) s.finder.world.takeFish(v[0]!, v[1]!);
+    },
+  },
+
+  console: {
+    'plant-tree': {
+      help: 'Plant a sapling on an empty land tile',
+      usage: '<col> <row>',
+      command: 'resources/plantTree',
+      parse: tileArgs,
+    },
+    'fell-tree': {
+      help: 'Fell the mature tree on a tile',
+      usage: '<col> <row>',
+      command: 'resources/fellTree',
+      parse: tileArgs,
+    },
+    mine: {
+      help: 'Take units from the deposit on a tile (all of it runs it dry)',
+      usage: '<col> <row> <amount>',
+      command: 'resources/mine',
+      parse: (args) => (
+        maxArgs(args, 3),
+        { col: intArg(args, 0, 'col'), row: intArg(args, 1, 'row'), amount: intArg(args, 2, 'amount') }
+      ),
+    },
+    'catch-fish': {
+      help: "Take fish from a water body (the 'tile' query shows a tile's water body)",
+      usage: '<body> <amount>',
+      command: 'resources/catchFish',
+      parse: (args) => (
+        maxArgs(args, 2),
+        { body: intArg(args, 0, 'body'), amount: intArg(args, 1, 'amount') }
+      ),
+    },
+  },
+
+  queries: {
+    fish: {
+      help: 'Fish left in a water body',
+      usage: '<body>',
+      run: (s, args) => (maxArgs(args, 1), s.finder.world.fishStock(intArg(args, 0, 'body'))),
+    },
+    resources: {
+      help: 'Map resources the recipes can name: kind, reach, units per cycle, freezing',
+      run: (s, args, ctx) => (
+        maxArgs(args, 0),
+        ctx.config.sources.map((c) => {
+          const src = sourceOf(s, c.name);
+          return {
+            name: src.name,
+            kind: src.kind,
+            reach: src.reach,
+            perCycle: src.kind === 'deposit' && !ctx.config.depositsRunOut ? 0 : src.perCycle,
+            ...(src.kind === 'fish'
+              ? { freezeSeasons: src.freezeSeasons, freezeBelow: src.freezeBelow }
+              : {}),
+          };
+        })
+      ),
+    },
+    resource: {
+      help: 'What a building at a tile finds for a resource: can it work, next tile, amount left, ice',
+      usage: '<resource> <col> <row>',
+      run(s, args, ctx) {
+        maxArgs(args, 3);
+        const source = sourceOf(s, wordArg(args, 0, 'resource'));
+        const col = intArg(args, 1, 'col');
+        const row = intArg(args, 2, 'row');
+        if (!s.finder.world.layers.inBounds(col, row)) throw new Error(`Tile ${col},${row} is off the map`);
+        return survey(s, source, col, row, ctx.service('time').date().seasonName);
+      },
+    },
+    'find-resource': {
+      help: 'Nearest tile that can be worked for a resource right now, searching up to <radius> (default 32)',
+      usage: '<resource> <col> <row> [radius]',
+      run(s, args) {
+        maxArgs(args, 4);
+        const source = sourceOf(s, wordArg(args, 0, 'resource'));
+        const col = intArg(args, 1, 'col');
+        const row = intArg(args, 2, 'row');
+        const radius = intArg(args, 3, 'radius', 32);
+        if (radius < 0 || radius > 64) throw new Error('<radius> must be 0..64');
+        const tile = s.finder.nearest(source, col, row, radius);
+        if (tile < 0) return null;
+        const at = s.finder.tileOf(tile);
+        return { ...at, distance: hexDistance(offsetToAxial(col, row), offsetToAxial(at.col, at.row)) };
+      },
+    },
+  },
+
+  // No game state of its own: what it changes lives in World and is hashed there.
   hash() {},
 });
