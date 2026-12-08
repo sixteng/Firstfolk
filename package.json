@@ -10,6 +10,7 @@
   ],
   "scripts": {
     "dev": "npm run dev -w @game/game",
+    "tool": "npm run dev -w @game/chain-tool",
     "build": "npm run build -w @game/game",
     "preview": "npm run preview -w @game/game",
     "typecheck": "tsc -p tsconfig.json",

@@ -1,0 +1,14 @@
+{
+  "name": "@game/chain-tool",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Developer tool for designing production chains: edits goods, buildings and recipes in mods/, shows them as a graph, validates them and calculates ratios.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@game/sim": "*"
+  }
+}
