@@ -80,6 +80,51 @@ describe('population console', () => {
   });
 });
 
+describe('production console', () => {
+  const start = () => new SimConsole(createGameSim(9).sim, { seed: 9 });
+
+  it('sets ration caps and blocked inputs per network, and shows them', () => {
+    const c = start();
+    expect(c.exec('ration smelter fine; block-input bakery coal on; step').ok).toBe(true);
+    const settings = c.exec('production-settings').value as {
+      rationCaps: Record<string, string>;
+      blocked: unknown[];
+    };
+    expect(settings.rationCaps['smelter']).toBe('fine');
+    expect(settings.rationCaps['quarry']).toBe('simple');
+    expect(settings.blocked).toEqual([{ building: 'bakery', good: 'coal' }]);
+    expect(c.exec('production-settings 1').value).toMatchObject({ network: 1, blocked: [] });
+    expect(c.exec('block-input bakery coal off; step').ok).toBe(true);
+    expect((c.exec('production-settings').value as { blocked: unknown[] }).blocked).toEqual([]);
+    expect(c.exec('block-input bakery coal maybe').ok).toBe(false);
+  });
+
+  it("overrides one building's ration cap and hands it back to the network", () => {
+    const c = start();
+    c.exec('place smelter 5 5; step; building-ration 0 good; step');
+    expect(c.exec('building 0').value).toMatchObject({ type: 'smelter', rationOverride: 'good' });
+    c.exec('building-ration 0 network; step');
+    expect(c.exec('building 0').value).toMatchObject({ rationOverride: null });
+    expect(c.exec('building-ration 0').ok).toBe(false);
+  });
+
+  it('lists recipes and checks the loaded data', () => {
+    const c = start();
+    expect(c.exec('recipes bakery').value).toEqual([
+      {
+        id: 'bread',
+        building: 'bakery',
+        workTicks: 400,
+        inputs: ['1 flour', '1 water', '1 coal | 1 charcoal | 2 firewood'],
+        outputs: '2 bread',
+      },
+    ]);
+    const data = c.exec('production-data').value as { issues: string[]; steps: Record<string, number> };
+    expect(data.issues.filter((i) => i.startsWith('error'))).toEqual([]);
+    expect(data.steps['tools']).toBe(3);
+  });
+});
+
 describe('headless runner', () => {
   it('runs a script and reports stats', () => {
     const report = runHeadless({ seed: 3, script: 'add-stock tools 2\nplace quarry 4 4', ticks: 50 });
