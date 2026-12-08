@@ -604,6 +604,16 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
           };
         },
       },
+      'building-ration': {
+        help: "Ration cap for one building, or 'network' to use its network's setting again",
+        usage: '<id> <tier|network>',
+        command: 'production/setBuildingRationCap',
+        parse(args) {
+          maxArgs(args, 2);
+          const tier = wordArg(args, 1, 'tier|network');
+          return { id: intArg(args, 0, 'id'), tier: tier === 'network' ? null : tier };
+        },
+      },
     },
 
     queries: {
@@ -639,7 +649,61 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
             requested: goodsList(def.bufferGoods, s.outstanding[b]!),
             doorstep: goodsList(def.doorstepGoods, s.doorstep[b]!),
             fedTicks: s.fedTicks[b]!,
+            rationOverride: s.rationOverride[b]! >= 0 ? s.tables.tierIds[s.rationOverride[b]!]! : null,
             toolWear: s.toolWear[b]!,
+          };
+        },
+      },
+      recipes: {
+        help: 'Recipes with their inputs (alternatives in preference order), outputs and byproducts',
+        usage: '[building]',
+        run(_s, args) {
+          maxArgs(args, 1);
+          const list = (amounts: { good: string; amount: number }[]) =>
+            amounts.map((a) => `${a.amount} ${a.good}`).join(', ');
+          return data.recipes
+            .filter((r) => args[0] === undefined || r.building === args[0])
+            .map((r) => ({
+              id: r.id,
+              building: r.building,
+              workTicks: r.workTicks,
+              inputs: r.inputs.map((slot) => slot.map((a) => `${a.amount} ${a.good}`).join(' | ')),
+              outputs: list(r.outputs),
+              ...(r.byproducts.length ? { byproducts: list(r.byproducts) } : {}),
+              ...(r.resource ? { resource: r.resource } : {}),
+              ...(r.season ? { season: r.season } : {}),
+            }));
+        },
+      },
+      'production-settings': {
+        help: 'Ration caps and blocked inputs set for a network',
+        usage: '[network=0]',
+        run(s, args, ctx) {
+          maxArgs(args, 1);
+          const network = intArg(args, 0, 'network', 0);
+          const rationCaps: Record<string, string> = {};
+          for (let t = 0; t < s.tables.buildings.length; t++) {
+            const def = s.tables.buildings[t]!;
+            if (!def.rations) continue;
+            const tier = s.rationCaps.get(network * 1024 + t);
+            rationCaps[def.id] = tier === undefined ? ctx.config.defaultRationCap : s.tables.tierIds[tier]!;
+          }
+          const blocked: { building: string; good: string }[] = [];
+          for (const k of [...s.blocked].sort((a, b) => a - b)) {
+            const pair = Math.floor(k / 4096);
+            if (Math.floor(pair / 1024) !== network) continue;
+            blocked.push({ building: s.tables.buildings[pair % 1024]!.id, good: goodIds[k % 4096]! });
+          }
+          return { network, rationCaps, blocked };
+        },
+      },
+      'production-data': {
+        help: 'Warnings about the loaded production data, and chain steps per good',
+        run(_s, _args, ctx) {
+          const { issues, steps } = validateProduction(data, { maxChainSteps: ctx.config.maxChainSteps });
+          return {
+            issues: issues.map((i) => `${i.level} ${i.kind} ${i.id}: ${i.message}`),
+            steps: Object.fromEntries([...steps].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
           };
         },
       },
