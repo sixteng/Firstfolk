@@ -1,11 +1,11 @@
 """Sawmill: logs in, planks and offcuts out.
 
-The job reads from the camera through one prop: a tall frame saw (two posts, a cross head and a
-bright vertical blade) standing over a log that lies on trestles and runs out past the open shed.
-Layout, front = -y:
-- left: the sawyer's cottage (door, windows, chimney)
-- right: an open pole shed with a lean-to roof sloping to the back, so the saw frame and the log
-  in front of it stay visible from the game camera
+Silhouette: one broad, open saw shed under a big mono-pitch roof (high at the front, so the camera
+sees in), with a small lean-to office on one side. No gable cottage, so it can't be mistaken for the
+woodcutter's hut.
+Job prop, in the open yard in front of the shed: a big log raised high on two trestles, half sawn,
+with pale boards peeled off its top, a wide bright pit-saw blade standing in the cut, and a pale
+sawdust heap underneath. Front = -y.
 """
 import math
 import kit
@@ -23,113 +23,116 @@ META = {
 
 def build(a):
     p, r, v = a.p, a.rng, a.variant
-    walls = ("timber", "plank", "stone", "timber", "plank", "timber")[v % 6]
-    roof = ("thatch", "tile", "thatch", "tile", "thatch", "thatch")[v % 6]
-    shed_roof = ("plank", "plank", "thatch", "plank", "tile", "plank")[v % 6]
+    shed_roof = ("plank", "tile", "plank", "thatch", "plank", "tile")[v % 6]
+    office = ("plank", "timber", "stone", "plank", "timber", "plank")[v % 6]
+    back_wall = ("half", "full", "half", "full", "half", "half")[v % 6]
     a.mirror = v % 2 == 1
 
-    # cottage on the left, open saw shed on the right
-    hw, hd = r.uniform(1.9, 2.15), r.uniform(1.75, 1.95)
-    hgt, pitch = r.uniform(1.1, 1.25), r.uniform(.85, 1.0)
-    hx = -1.45
-    sw, sd = r.uniform(1.9, 2.1), r.uniform(1.55, 1.7)
-    sx = hx + hw / 2 + sw / 2 + .05
-    sy = .25   # the shed sits back; the saw stands in the open yard in front of it
-    W = sx + sw / 2 - (hx - hw / 2)          # whole footprint, for the construction site
-    cx = (sx + sw / 2 + hx - hw / 2) / 2
+    # the saw shed is the main mass; the office leans against its right side
+    sw, sd = r.uniform(3.0, 3.25), r.uniform(2.0, 2.2)
+    front_h, back_h = r.uniform(2.3, 2.45), r.uniform(1.55, 1.65)
+    ow, od = r.uniform(1.05, 1.2), r.uniform(1.45, 1.6)
+    sx = -.45
+    sy = .55
+    ox = sx + sw / 2 + ow / 2 + .02
+    oy = sy - (sd - od) / 2 + .05
+    ofh, obh = r.uniform(1.4, 1.5), 1.05          # office lean-to: high at the shed, low on the outside
+    W = (ox + ow / 2) - (sx - sw / 2)
+    cx = ((ox + ow / 2) + (sx - sw / 2)) / 2
 
-    p.stage = 1  # foundation: plinth under the cottage, a packed-earth floor under the shed
-    p.box((hw + .3, hd + .3, .3), loc=(hx, 0, .15), bevel=.05,
+    p.stage = 1  # foundation: packed-earth floor with a timber sill, office plinth, doorstep
+    p.box((sw + .3, sd + .3, .08), loc=(sx, sy, .04), colour=C["dirt"], bevel=.02, wobble=.01)
+    p.box((sw + .1, sd + 1.6, .05), loc=(sx, sy - .8, .025), colour=C["dirt"], bevel=.02, wobble=.01)  # trodden yard
+    p.box((ow + .2, od + .2, .24), loc=(ox, oy, .12), bevel=.04,
           colour=lambda co, n: mix(C["stone_dark"], C["stone"], .4 + .6 * max(0, n.z)))
-    z0 = .3
-    door_x = hx + r.uniform(-.35, -.1)
-    p.box((.66, .3, .12), loc=(door_x, -hd / 2 - .25, .06), colour=C["stone"], bevel=.03)
-    p.box((sw + .2, sd + 1.2, .06), loc=(sx, sy - .5, .03), colour=C["dirt"], bevel=.02, wobble=.01)
+    z0 = .24
+    door_x = ox + r.uniform(-.1, .1)
+    p.box((.56, .28, .1), loc=(door_x, oy - od / 2 - .2, .05), colour=C["stone"], bevel=.03)
 
-    # cottage: frame (2), walls/gables/door/windows (3), roof (4)
+    # shed frame: three posts at the front, three at the back, beams, rafters, knee braces
     p.stage = 2
-    if walls == "plank":
-        kit.plank_walls(p, hw, hd, hgt, z0, cx=hx)
-    else:
-        kit.timber_walls(p, hw, hd, hgt, z0, cx=hx, braces=r.random() < .6)
-    p.stage = 3
-    if walls == "stone":
-        kit.stone_socle(p, hw, hd, .55, z0, cx=hx)
-    kit.gable_end(p, hw, hd, pitch, z0 + hgt, C["plaster"] if walls == "timber" else C["plank"], cx=hx)
-    p.box((.46, .08, .78), loc=(door_x, -hd / 2 - .03, z0 + .39), colour=C["door"], bevel=.02)
-    p.box((.05, .04, .05), loc=(door_x + .14, -hd / 2 - .08, z0 + .41), colour=C["iron"])
-    kit.window(p, a.wnd, door_x + .8, -hd / 2, z0 + .68, "front")
-    kit.window(p, a.wnd, hx - hw / 2, r.uniform(-.3, .3), z0 + .68, "side")
-    p.stage = 4
-    kit.gable_roof(p, hw, hd, pitch, z0 + hgt, cx=hx, oh=r.uniform(.26, .32), kind=roof)
-    p.stage = 4.5
-    chx = hx + r.uniform(-.55, -.2)
-    p.box((.3, .3, 1.25), loc=(chx, .3, z0 + hgt + .5), bevel=.03,
-          colour=lambda co, n: mix(C["stone_dark"], C["stone"], smooth(1.5, 3.0, co.z)))
-
-    # open saw shed: posts (2), lean-to roof high at the front, low at the back (4)
-    front_h, back_h = r.uniform(1.8, 1.95), 1.3
-    p.stage = 2
-    posts = [(-1, -1), (1, -1), (-1, 1), (1, 1), (0, 1)]
-    for px, py in posts:
-        hh = front_h if py < 0 else back_h
-        p.box((.13, .13, hh), loc=(sx + px * (sw / 2 - .05), sy + py * (sd / 2 - .05), hh / 2), colour=C["beam"], bevel=.02)
-    p.box((sw + .1, .13, .13), loc=(sx, sy - sd / 2 + .05, front_h - .05), colour=C["beam"], bevel=.02)
-    p.box((sw + .1, .13, .13), loc=(sx, sy + sd / 2 - .05, back_h - .05), colour=C["beam"], bevel=.02)
+    xs = (-1, 0, 1)
+    for px in xs:
+        for py, hh in ((-1, front_h), (1, back_h)):
+            p.box((.17, .17, hh), loc=(sx + px * (sw / 2 - .08), sy + py * (sd / 2 - .08), hh / 2),
+                  colour=C["beam"], bevel=.02)
+    p.box((sw + .15, .17, .17), loc=(sx, sy - sd / 2 + .08, front_h - .06), colour=C["beam"], bevel=.02)
+    p.box((sw + .15, .17, .17), loc=(sx, sy + sd / 2 - .08, back_h - .06), colour=C["beam"], bevel=.02)
     ang = math.atan2(front_h - back_h, sd)
-    for px in (-1, 1):  # rafters + knee braces
-        p.box((.1, math.hypot(sd, front_h - back_h) + .4, .1), loc=(sx + px * (sw / 2 - .05), sy, (front_h + back_h) / 2 - .02),
-              rot=(-ang, 0, 0), colour=C["beam"], bevel=.015)
-        p.limb((sx + px * (sw / 2 - .05), sy - sd / 2 + .05, front_h - .5), (sx + px * (sw / 2 - .45), sy - sd / 2 + .05, front_h - .08),
-               .035, .035, seg=5, colour=C["beam"])
-    p.stage = 3  # back wall boards: half height, so the shed stays open
-    for i in range(5):
+    for px in xs:
+        p.box((.12, math.hypot(sd, front_h - back_h) + .5, .12),
+              loc=(sx + px * (sw / 2 - .08), sy, (front_h + back_h) / 2 - .03), rot=(-ang, 0, 0), colour=C["beam"], bevel=.015)
+    for px in (-1, 1):  # knee braces at the outer front posts
+        x0 = sx + px * (sw / 2 - .08)
+        p.limb((x0, sy - sd / 2 + .08, front_h - .6), (x0 - px * .5, sy - sd / 2 + .08, front_h - .1),
+               .04, .04, seg=5, colour=C["beam"])
+    # office frame
+    for px in (-1, 1):
+        for py in (-1, 1):
+            hh = ofh if px < 0 else obh
+            p.box((.1, .1, hh - z0), loc=(ox + px * ow / 2, oy + py * od / 2, z0 + (hh - z0) / 2), colour=C["beam"], bevel=.015)
+
+    # walls: boarded back wall of the shed (the front and sides stay open), office walls
+    p.stage = 3
+    rows = 4 if back_wall == "half" else 7
+    for i in range(rows):
         c = mix(C["plank_dark"], C["plank"], .3 + .7 * ((i * 3) % 5) / 4)
-        p.box((sw - .1, .05, .19), loc=(sx, sy + sd / 2 - .02, .12 + i * .2), rot=(.05, 0, 0), colour=c, bevel=.008)
+        p.box((sw - .1, .05, .21), loc=(sx, sy + sd / 2 - .03, .16 + i * .21), rot=(.05, 0, 0), colour=c, bevel=.008)
+    if office == "stone":
+        kit.stone_socle(p, ow, od, obh - z0, z0, cx=ox, cy=oy)
+    elif office == "timber":
+        p.box((ow, od, obh - z0), loc=(ox, oy, z0 + (obh - z0) / 2), bevel=.02,
+              colour=lambda co, n: mix(C["plaster_shade"], C["plaster"], smooth(z0, obh, co.z)))
+    else:
+        for i in range(4):
+            c = mix(C["plank_dark"], C["plank"], .35 + .65 * ((i * 7) % 5) / 4)
+            p.box((ow + .02, od + .02, (obh - z0) / 4 * 1.05), loc=(ox, oy, z0 + (obh - z0) * (i + .5) / 4), colour=c, bevel=.008)
+    # the triangle up to the high side is boards in every variant
+    p.prism([(ox - ow / 2, oy - od / 2, obh), (ox + ow / 2, oy - od / 2, obh), (ox - ow / 2, oy - od / 2, ofh)],
+            (0, od, 0), C["plank_dark"])
+    p.box((.42, .08, .72), loc=(door_x, oy - od / 2 - .03, z0 + .36), colour=C["door"], bevel=.02)
+    p.box((.05, .04, .05), loc=(door_x + .12, oy - od / 2 - .08, z0 + .38), colour=C["iron"])
+    kit.window(p, a.wnd, ox + ow / 2, oy + .1, z0 + .5, "side")
+
+    # roofs
     p.stage = 4
-    pr.lean_to_roof(p, sx, sy, sw, sd, front_h, back_h, kind=shed_roof)
+    pr.lean_to_roof(p, sx, sy, sw, sd, front_h, back_h, oh=.3, th=.12, kind=shed_roof)
+    p.stage = 4.3
+    pr.side_lean_to_roof(p, ox, oy, ow, od, ofh, obh, kind="plank" if shed_roof != "plank" else "tile")
+    p.stage = 4.6  # stovepipe from the office
+    p.cyl(.08, .08, .7, loc=(ox + .2, oy + .35, obh + .45), seg=8, colour=C["iron"])
 
-    # finishing: the frame saw over the log trestles, sawdust, signs of work
+    # finishing: the sawing trestle in the yard in front of the shed
     p.stage = 5
-    saw_x = sx + r.uniform(-.15, .15)
-    saw_y = sy - sd / 2 - .8
-    log_len = r.uniform(2.8, 3.0)
-    pr.frame_saw(p, saw_x, saw_y, h=r.uniform(2.2, 2.35))
-    # a fat log on two trestles runs from the shed out through the frame towards the front;
-    # the front half is already sawn: dark kerfs along the top
-    for ty in (saw_y + .85, saw_y - .75):
-        pr.trestle(p, saw_x, ty, w=.75, h=.55)
-    ly = saw_y - .15
-    kit.log_x(p, (saw_x, ly, .78), length=log_len, r=.18, yaw=math.pi / 2)
-    for kx in (-.07, .07):
-        p.box((.025, log_len * .5, .03), loc=(saw_x + kx, ly - log_len * .25, .95), colour=C["bark_dark"])
-    pr.sawdust(p, saw_x + .25, saw_y - .2, r=.45)
-    pr.sawdust(p, saw_x - .3, saw_y + .6, r=.3)
-    a.socket("work_0", (saw_x + .45, saw_y - .35, 0), yaw=math.pi / 2)
+    log_len = r.uniform(2.6, 2.8)
+    tx = sx + r.uniform(-.15, .1)
+    ty = sy - sd / 2 - .85
+    pr.sawing_trestle(p, tx, ty, log_len, 1.05, boards=2 + v % 2)
+    pr.sawdust(p, tx + .15, ty - .05, r=.55, pale=True)
+    pr.sawdust(p, tx - .9, ty + .2, r=.3, pale=True)
+    a.socket("work_0", (tx + .35, ty - .55, 0), yaw=0)
 
-    # stock spots: logs waiting behind the shed side, planks under the roof, offcuts by the cottage
-    a.socket("in_0", (sx + sw / 2 + .5, sy - .2, 0), yaw=0)
-    a.socket("out_0", (sx + .5, sy + .3, .06), yaw=math.pi / 2)
-    a.socket("out_1", (hx + hw / 2 - .25, -hd / 2 - .75, 0), yaw=0)
+    # stock: logs at the yard's left end, planks inside the shed, offcuts by the office
+    a.socket("in_0", (sx - sw / 2 + .05, ty - .1, 0), yaw=math.pi / 2)
+    a.socket("out_0", (sx + .1, sy + .15, .08), yaw=0)
+    a.socket("out_1", (ox + .1, oy - od / 2 - .85, 0), yaw=0)
 
-    kit.banner(p, hx - hw / 2 - .1, hd / 2 - .05, 0, C["p_blue"], h=r.uniform(1.3, 1.6))
-    extras = ["barrel", "bench", "stump", "grindstone"]
+    kit.banner(p, sx - sw / 2 - .05, sy + sd / 2 - .1, 0, C["p_blue"], h=r.uniform(1.4, 1.7))
+    extras = ["barrel", "grindstone", "stump", "bench"]
     r.shuffle(extras)
     for e in extras[:r.randint(1, 3)]:
         if e == "barrel":
-            p.cyl(.17, .15, .38, loc=(hx - hw / 2 - .25, -hd / 2 + .15, .19), seg=10,
+            p.cyl(.17, .15, .38, loc=(ox + ow / 2 + .25, oy - .3, .19), seg=10,
                   colour=lambda co, n: C["iron"] if abs(co.z - .08) < .03 or abs(co.z - .3) < .03 else C["plank_dark"])
-        elif e == "bench":
-            bx = door_x - .75 if door_x - .75 > hx - hw / 2 else door_x + .85
-            p.box((.6, .22, .05), loc=(bx, -hd / 2 - .32, .3), colour=C["plank"], bevel=.01)
-            for k in (-1, 1):
-                p.box((.06, .18, .28), loc=(bx + k * .24, -hd / 2 - .32, .14), colour=C["plank_dark"])
-        elif e == "stump":
-            kit.stump(p, hx - hw / 2 + .1, -hd / 2 - .95, s=r.uniform(.8, 1.05))
         elif e == "grindstone":
-            pr.grindstone(p, hx + hw / 2 - .1, hd / 2 + .4)
+            pr.grindstone(p, sx + sw / 2 - .5, sy + .35)
+        elif e == "stump":
+            kit.stump(p, sx - sw / 2 + .2, sy - sd / 2 - .3, s=r.uniform(.8, 1.05))
+        elif e == "bench":
+            p.box((.55, .22, .05), loc=(ox + ow / 2 + .1, oy + .45, .3), rot=(0, 0, math.pi / 2), colour=C["plank"], bevel=.01)
+            for k in (-1, 1):
+                p.box((.18, .06, .28), loc=(ox + ow / 2 + .1, oy + .45 + k * .22, .14), colour=C["plank_dark"])
 
-    a.socket("door", (door_x, -hd / 2 - .3, 0))
-    a.socket("entry", (door_x, -hd / 2 - 1.25, 0))
-    # construction site around the whole footprint, centred: shift by building it at the centre
-    pr.construction_site_at(p, cx, W, max(hd, sd), z0, hgt)
+    a.socket("door", (door_x, oy - od / 2 - .28, 0))
+    a.socket("entry", (door_x, oy - od / 2 - 1.2, 0))
+    pr.construction_site_at(p, cx, W, sd, .08, back_h - .2, cy=sy)

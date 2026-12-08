@@ -62,42 +62,60 @@ def lean_to_roof(p, x, y, w, d, front_h, back_h, oh=.25, th=.1, kind="plank"):
     p.stage = s0
 
 
-def trestle(p, x, y, w=.7, h=.6):
-    """A saw horse / log trestle: a bar along x on two pairs of crossed legs."""
-    for sx in (-1, 1):
-        lx = x + sx * (w / 2 - .06)
-        p.limb((lx, y - .2, 0), (lx, y + .06, h), .035, .03, seg=5, colour=C["plank_dark"])
-        p.limb((lx, y + .2, 0), (lx, y - .06, h), .035, .03, seg=5, colour=C["plank_dark"])
-    p.box((w, .11, .09), loc=(x, y, h + .02), colour=C["beam"], bevel=.015)
+def side_lean_to_roof(p, x, y, w, d, high_h, low_h, oh=.2, th=.08, kind="plank"):
+    """Small mono-pitch roof sloping along x: high at -x (against a bigger building), low at +x."""
+    ang = math.atan2(high_h - low_h, w)
+    L = (w + oh) / math.cos(ang)
+    zc = (high_h + low_h) / 2 + th / 2 + .03
+    lo, hi = {"plank": (C["plank_dark"], C["plank"]), "tile": (C["roof_tile_dark"], C["roof_tile"]),
+              "thatch": (C["thatch_dark"], C["thatch"])}[kind]
+    n = 4
+    s0 = p.stage
+    for i in range(n):
+        p.stage = s0 + .1 + .5 * i / n
+        p.box((L, (d + 2 * oh) / n * 1.02, th), loc=(x + oh / 2, y - (d / 2 + oh) + (d + 2 * oh) * (i + .5) / n, zc + (i % 2) * .015),
+              rot=(0, ang, 0), colour=mix(lo, hi, .35 + .5 * ((i * 3) % 4) / 3), bevel=.01, sag=.02)
+    p.stage = s0
 
 
-def frame_saw(p, x, y, h=2.4):
-    """A tall upright frame saw: two posts, cross heads, a sash with a bright blade. Blade plane = y-z."""
-    span = 1.2
-    for sx in (-1, 1):
-        p.box((.19, .22, h), loc=(x + sx * span / 2, y, h / 2), colour=C["plank"], bevel=.025)
-        p.box((.3, .55, .16), loc=(x + sx * span / 2, y, .08), colour=C["beam"], bevel=.02)   # foot
-    p.box((span + .45, .24, .19), loc=(x, y, h + .02), colour=C["plank"], bevel=.02)            # top head
-    p.box((span + .1, .14, .12), loc=(x, y, .28), colour=C["beam"], bevel=.015)                # bottom rail
-    # sash: a lighter wooden rectangle that runs in the posts, holding the blade taut
-    sz0, sz1 = .95, h - .35
-    for z in (sz0, sz1):
-        p.box((span - .12, .1, .09), loc=(x, y, z), colour=C["beam"], bevel=.012)
-    for sx in (-1, 1):
-        p.box((.08, .09, sz1 - sz0 + .05), loc=(x + sx * (span / 2 - .1), y, (sz0 + sz1) / 2), colour=C["beam"], bevel=.01)
-    p.box((.05, .26, sz1 - sz0 + .45), loc=(x, y, (sz0 + sz1) / 2 - .15), colour=C["iron_light"], bevel=.006)  # blade
-    for z in (sz0 - .02, sz1 + .02):  # iron straps
-        p.box((.09, .14, .06), loc=(x, y, z), colour=C["iron"])
-    # crank wheel on the side post: the thing that drives the sash
-    p.cyl(.32, .32, .07, loc=(x + span / 2 + .14, y, 1.35), rot=(0, math.pi / 2, 0), seg=12, colour=C["plank_dark"], smooth_shade=False, bevel=.01)
-    p.cyl(.07, .07, .14, loc=(x + span / 2 + .16, y, 1.35), rot=(0, math.pi / 2, 0), seg=6, colour=C["iron"])
-    p.limb((x + span / 2 + .22, y + .22, 1.5), (x + span / 2 + .2, y + .02, sz0 + .2), .025, .025, seg=4, colour=C["iron"])  # pitman rod
+def sawing_trestle(p, x, y, L, zl, r=.2, boards=2):
+    """The sawmill's job prop: a fat log raised high on two trestles along x, half sawn.
+
+    The right half is cut flat on top and pale boards peel off it; a wide bright pit-saw blade stands
+    in the cut (blade face towards the camera), with handles above and below the log.
+    """
+    for tx in (x - L * .3, x + L * .3):
+        zt = zl - r - .06
+        for dx in (-.12, .12):
+            for sy in (-1, 1):
+                p.limb((tx + dx, y + sy * .5, 0), (tx + dx * .4, y + sy * .07, zt), .045, .04, seg=5, colour=C["beam"])
+        p.box((.3, .55, .12), loc=(tx, y, zt + .02), colour=C["beam"], bevel=.015)
+        p.box((.3, .9, .06), loc=(tx, y, .45), colour=C["plank_dark"], bevel=.01)     # spreader
+    cut = x + L * .02                     # where the saw is: everything right of it is sawn
+    kit.log_x(p, (x, y, zl), length=L, r=r)
+    # flat, fresh cut face along the sawn half
+    p.box((L / 2 - .04, r * 1.5, .05), loc=(cut + L / 4 - .02, y, zl + r * .72), colour=C["log_end"], bevel=.01)
+    # boards peeled off the top, fanning up from the blade end
+    for i in range(boards):
+        bl = L * (.46 - .05 * i)
+        p.box((bl, .3 - .03 * i, .055), loc=(cut + bl / 2 + .05, y + (.06 if i % 2 else -.05), zl + r * .8 + .07 + i * .075),
+              rot=(0, -.05 - .06 * i, .04 * (1 if i % 2 else -1)),
+              colour=lambda co, n: C["log_end"] if n.z > .5 else C["plank"], bevel=.012)
+    # the pit saw: a wide blade through the log, tiller handle on top, box handle below
+    bz0, bz1 = zl - .75, zl + .85
+    p.box((.32, .035, bz1 - bz0), loc=(cut, y - .02, (bz0 + bz1) / 2), colour=C["iron_light"], bevel=.008)
+    for k in range(5):  # teeth on the leading edge
+        p.box((.05, .036, .05), loc=(cut - .17, y - .02, bz0 + .2 + k * .25), rot=(0, .78, 0), colour=C["iron_light"])
+    p.box((.07, .6, .07), loc=(cut, y - .02, bz1 + .05), colour=C["plank_dark"], bevel=.01)      # tiller
+    p.box((.06, .06, .3), loc=(cut, y - .02, bz1 + .2), colour=C["plank_dark"], bevel=.01)
+    p.box((.06, .45, .06), loc=(cut, y - .02, bz0 - .03), colour=C["plank_dark"], bevel=.01)     # box handle
 
 
-def sawdust(p, x, y, r=.4):
-    """A low, pale heap of sawdust and shavings on the ground (decoration, not stock)."""
-    p.sphere(r, loc=(x, y, 0), scale=(1, .8, .18), ico=2, jitter=.18, seed=int(x * 13 + y * 7),
-             colour=lambda co, n: mix(C["sand"], C["plank"], .35 + .3 * noise.noise(co * 5)), smooth_shade=True)
+def sawdust(p, x, y, r=.4, pale=False):
+    """A low heap of sawdust and shavings on the ground (decoration, not stock)."""
+    lo, hi = (C["dirt"], C["log_end"]) if pale else (C["sand"], C["plank"])
+    p.sphere(r, loc=(x, y, 0), scale=(1, .8, .2), ico=2, jitter=.18, seed=int(x * 13 + y * 7),
+             colour=lambda co, n: mix(lo, hi, (.7 if pale else .35) + .3 * noise.noise(co * 5)), smooth_shade=True)
 
 
 def grindstone(p, x, y):
