@@ -393,6 +393,7 @@ h3 {
 }
 
 .amount-row {
+  flex-wrap: wrap;
   display: flex;
   gap: 4px;
   margin: 4px 0;

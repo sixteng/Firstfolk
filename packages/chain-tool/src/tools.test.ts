@@ -59,15 +59,15 @@ describe('validation', () => {
     const issues = messages(
       data(['a', 'b', 'orphan'], [recipe('ra', [], ['a']), recipe('rb', [['a']], ['b'])]),
     );
-    expect(issues).toContain('Nothing produces "orphan"');
-    expect(issues).toContain('Nothing uses "b" (mark it as end use if it is consumed elsewhere)');
+    expect(issues).toContain('Good "orphan": nothing produces this good');
+    expect(issues).toContain('Good "b": nothing uses this good');
   });
 
   it('flags references to missing goods and buildings', () => {
     const d = data(['a'], [recipe('r', [['ghost']], ['a'], { building: 'nowhere' })]);
     const issues = messages(d);
-    expect(issues).toContain('Recipe "r" refers to missing good "ghost"');
-    expect(issues).toContain('Recipe "r" uses missing building "nowhere"');
+    expect(issues).toContain('Recipe "r": inputs uses unknown good "ghost"');
+    expect(issues).toContain('Recipe "r": unknown building "nowhere"');
   });
 
   it('finds a loop with no way in', () => {
@@ -84,16 +84,17 @@ describe('validation', () => {
     );
     const result = analyse(d, { maxChainSteps: 4 });
     expect(result.issues.filter((i) => i.severity === 'error')).toEqual([]);
-    expect(result.goodSteps.get('y')).toBe(2);
+    expect(result.goodSteps.get('y')).toBe(3);
+    expect(result.recipeSteps.get('ry')).toBe(3);
   });
 
-  it('warns about chains over the cap, using the shortest alternative', () => {
+  it('flags chains over the cap', () => {
     const d = data(
       ['a', 'b', 'c'],
       [recipe('ra', [], ['a']), recipe('rb', [['a']], ['b']), recipe('rc', [['b']], ['c'])],
     );
-    expect(messages(d, 1)).toContain('Recipe "rc" is 2 steps after extraction (cap 1)');
-    expect(messages(d, 2).some((m) => m.includes('steps after extraction'))).toBe(false);
+    expect(messages(d, 2)).toContain('Good "c": needs a chain of 3 steps, more than the limit of 2');
+    expect(messages(d, 3).some((m) => m.includes('more than the limit'))).toBe(false);
   });
 });
 

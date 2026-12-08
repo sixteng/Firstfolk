@@ -237,7 +237,7 @@ export class GraphView {
               'text',
               { x: n.w - 9, y: 19, class: 'steps', 'text-anchor': 'end' },
               `${steps}`,
-              s('title', null, 'Steps after extraction'),
+              s('title', null, 'Chain steps: buildings in a row from extraction'),
             ),
           );
         }

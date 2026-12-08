@@ -71,7 +71,17 @@ export class Store {
     this.redoStack = [];
     this.savedJson = JSON.stringify(this.own);
     this.selection = null;
+    this.maxChainSteps = this.configuredChainCap();
     this.recompute();
+  }
+
+  /** config.production.maxChainSteps from the edited mod or the nearest dependency that sets it. */
+  private configuredChainCap(): number {
+    for (const mod of withDependencies(this.mods, this.modId).reverse()) {
+      const production = mod.manifest.config?.['production'] as { maxChainSteps?: unknown } | undefined;
+      if (typeof production?.maxChainSteps === 'number') return production.maxChainSteps;
+    }
+    return 4;
   }
 
   get dirty(): boolean {

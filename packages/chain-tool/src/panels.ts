@@ -25,17 +25,21 @@ export class ProblemsPanel {
           h('span', { class: 'label' }, 'Chain cap'),
           h('input', {
             type: 'number',
-            min: 1,
+            min: 0,
             value: String(this.store.maxChainSteps),
             onchange: (e: Event) => {
               this.store.maxChainSteps = Math.max(
-                1,
-                Math.round(Number((e.target as HTMLInputElement).value)) || 4,
+                0,
+                Math.round(Number((e.target as HTMLInputElement).value)) || 0,
               );
               this.store.recompute();
             },
           }),
-          h('span', { class: 'hint' }, 'steps after extraction (game default 4)'),
+          h(
+            'span',
+            { class: 'hint' },
+            'buildings in a row, 0 = no limit (from config.production.maxChainSteps)',
+          ),
         ),
         ...fileProblems.map((p) =>
           h('div', { class: 'issue error' }, h('span', { class: 'icon' }, ICON.error), p),

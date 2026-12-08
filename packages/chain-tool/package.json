@@ -9,6 +9,7 @@
     "build": "vite build"
   },
   "dependencies": {
+    "@game/production": "*",
     "@game/sim": "*"
   }
 }

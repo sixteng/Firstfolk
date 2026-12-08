@@ -13,7 +13,7 @@ import {
   renameRecipe,
   uniqueId,
 } from './edits';
-import type { Amount, Building, EntityKind, Good, ProductionData, Recipe } from './model';
+import type { Amount, Building, EntityKind, Good, ProductionData, RationTier, Recipe } from './model';
 import type { Store } from './store';
 
 type Edit<T> = (fn: (entity: T, own: ProductionData) => void) => void;
@@ -91,6 +91,7 @@ export class Inspector {
       this.el.append(
         h('p', { class: 'empty' }, 'Select a good or recipe in the graph, or add something new.'),
         this.buildingList(),
+        this.rationTiers(),
       );
     } else if (sel.kind === 'good') {
       const good = d.goods.find((g) => g.id === sel.id);
@@ -270,7 +271,7 @@ export class Inspector {
         { class: 'meta' },
         steps === undefined
           ? 'Can never be made.'
-          : `${steps} step${steps === 1 ? '' : 's'} after extraction.`,
+          : `${steps} step${steps === 1 ? '' : 's'} in its chain (extraction = 1).`,
       ),
       h('h3', null, 'Made by'),
       makers.length
@@ -531,6 +532,133 @@ export class Inspector {
       ),
       listEditor('Outputs', 'outputs'),
       listEditor('Byproducts', 'byproducts'),
+    );
+  }
+
+  /** Ration tiers: name, rank, speed bonus and what one meal holds. */
+  private rationTiers() {
+    const d = this.store.merged.data;
+    const goodOptions: [string, string][] = d.goods.map((g) => [g.id, g.name]);
+    const firstGood = d.goods[0]?.id ?? '';
+    // Tiers have no per-entry origin in the tool; an inherited tier is copied into this mod on first edit.
+    const edit = (id: string, fn: (t: RationTier, own: ProductionData) => void) =>
+      this.store.edit((own) => {
+        let tier = own.rationTiers.find((t) => t.id === id);
+        if (!tier) {
+          const inherited = d.rationTiers.find((t) => t.id === id);
+          if (!inherited) return;
+          tier = structuredClone(inherited);
+          own.rationTiers.push(tier);
+        }
+        fn(tier, own);
+      });
+    const tiers = [...d.rationTiers].sort((a, b) => a.rank - b.rank);
+    return h(
+      'div',
+      { class: 'list' },
+      h('h3', null, `Ration tiers (${tiers.length})`),
+      ...tiers.map((t) =>
+        h(
+          'div',
+          { class: 'slot' },
+          h(
+            'div',
+            { class: 'slot-head' },
+            h('strong', null, `${t.name} (${t.id})`),
+            this.store.own.rationTiers.some((x) => x.id === t.id)
+              ? h(
+                  'button',
+                  {
+                    class: 'icon',
+                    title: 'Delete tier',
+                    onclick: () => {
+                      if (confirm(`Delete ration tier "${t.id}"?`)) {
+                        this.store.edit((o) => (o.rationTiers = o.rationTiers.filter((x) => x.id !== t.id)));
+                      }
+                    },
+                  },
+                  '✕',
+                )
+              : null,
+          ),
+          row(
+            'Name',
+            text(`tier.${t.id}.name`, t.name, (v) => edit(t.id, (x) => (x.name = v))),
+          ),
+          row(
+            'Rank',
+            int(`tier.${t.id}.rank`, t.rank, (v) => edit(t.id, (x) => (x.rank = v))),
+            'higher is better',
+          ),
+          row(
+            'Speed bonus',
+            int(`tier.${t.id}.speedBonus`, t.speedBonus, (v) => edit(t.id, (x) => (x.speedBonus = v))),
+            '% faster work',
+          ),
+          h('div', { class: 'hint' }, 'One meal: one of each line'),
+          ...t.meal.map((slot, si) =>
+            h(
+              'div',
+              { class: 'amount-row' },
+              ...slot.flatMap((a, ai) => [
+                select(`tier.${t.id}.${si}.${ai}.good`, a.good, goodOptions, (v) =>
+                  edit(t.id, (x) => (x.meal[si]![ai]!.good = v)),
+                ),
+                int(
+                  `tier.${t.id}.${si}.${ai}.amount`,
+                  a.amount,
+                  (v) => edit(t.id, (x) => (x.meal[si]![ai]!.amount = v)),
+                  1,
+                ),
+              ]),
+              h(
+                'button',
+                {
+                  class: 'icon',
+                  title: 'Add alternative',
+                  onclick: () => edit(t.id, (x) => x.meal[si]!.push({ good: firstGood, amount: 1 })),
+                },
+                '+',
+              ),
+              h(
+                'button',
+                {
+                  class: 'icon',
+                  title: 'Remove line',
+                  onclick: () => edit(t.id, (x) => x.meal.splice(si, 1)),
+                },
+                '✕',
+              ),
+            ),
+          ),
+          h(
+            'button',
+            { class: 'add', onclick: () => edit(t.id, (x) => x.meal.push([{ good: firstGood, amount: 1 }])) },
+            '+ meal line',
+          ),
+        ),
+      ),
+      h(
+        'button',
+        {
+          class: 'add',
+          onclick: () =>
+            this.store.edit((o) => {
+              const rank = Math.max(0, ...d.rationTiers.map((t) => t.rank)) + 1;
+              o.rationTiers.push({
+                id: uniqueId(
+                  'new-tier',
+                  d.rationTiers.map((t) => t.id),
+                ),
+                name: 'New tier',
+                rank,
+                speedBonus: 0,
+                meal: [[{ good: firstGood, amount: 1 }]],
+              });
+            }),
+        },
+        '+ ration tier',
+      ),
     );
   }
 
