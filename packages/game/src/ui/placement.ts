@@ -89,8 +89,8 @@ export function checkPlacement(
   if (blueprint.kind === 'found' && index.founded) {
     return { ok: false, reason: 'The settlement is founded already' };
   }
-  if (blueprint.kind === 'depot') return { ok: true, reason: '' };
-  // The HQ too: settlers founded outside every depot area end up in no network.
+  // The HQ may go anywhere: its settlers join a network once a depot reaches it.
+  if (blueprint.kind === 'depot' || blueprint.kind === 'found') return { ok: true, reason: '' };
   if (!index.coveringDepot(col, row)) {
     return { ok: false, reason: 'No depot reaches here: place a depot nearby first' };
   }

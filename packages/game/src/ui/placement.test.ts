@@ -48,7 +48,7 @@ describe('placement', () => {
     expect(checkPlacement(sawmill, 30, 30, 'grass', index).reason).toMatch(/depot/);
   });
 
-  it('lets depots go anywhere on land, and the HQ once inside a depot area', () => {
+  it('lets depots go anywhere on land, and the HQ once', () => {
     expect(checkPlacement({ kind: 'depot' }, 30, 30, 'grass', index).ok).toBe(true);
     expect(index.founded).toBe(true);
     expect(checkPlacement({ kind: 'found' }, 30, 30, 'grass', index).ok).toBe(false);
@@ -56,7 +56,7 @@ describe('placement', () => {
       logistics: { depots: [depot(10, 10)], goods: [], porters: new Int32Array(), piles: new Int32Array() },
     });
     expect(checkPlacement({ kind: 'found' }, 11, 12, 'grass', unfounded).ok).toBe(true);
-    expect(checkPlacement({ kind: 'found' }, 30, 30, 'grass', unfounded).ok).toBe(false);
+    expect(checkPlacement({ kind: 'found' }, 30, 30, 'grass', unfounded).ok).toBe(true);
   });
 
   it('builds the same console lines the dev console takes', () => {
