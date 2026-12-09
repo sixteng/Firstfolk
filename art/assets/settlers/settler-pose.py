@@ -46,3 +46,4 @@ def build(a):
     socks = S.draw(a.p, lk, pose(), extra)
     for k, (pos, rot) in socks.items():
         a.socket(k, pos, S.yaw_of(rot))
+    S.clean(a.p)

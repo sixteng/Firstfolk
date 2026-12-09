@@ -9,7 +9,7 @@ import math
 from mathutils import Vector
 import kit
 from kit import C, mix, mul
-from parts.settler import HAT_R, HAT_LIFT
+from parts.settler import HAT_R, HAT_LIFT, mark, since, clean  # noqa: F401 (clean is used by hat assets)
 
 PLAYER = C["p_blue"]   # any player colour; the game tints _PLAYER parts with the owner's colour
 W = 0.0                # no wobble: hats and tools are small and ride on animated settlers
@@ -21,11 +21,10 @@ def _band(p, r, h, z, seg=12):
 
 def hat(p, kind, r, v):
     """Hat modelled around its band at z = 0, then lifted so nothing hangs below the origin."""
-    before = set(p.bm.verts)
+    g = mark(p)
     _hat(p, kind, r, v)
-    for x in p.bm.verts:
-        if x not in before:
-            x.co.z += HAT_LIFT
+    for x in since(p, g):
+        x.co.z += HAT_LIFT
 
 
 def _hat(p, kind, r, v):
@@ -122,12 +121,31 @@ def tool(p, kind, r, v):
         L = j(.85, .95)
         p.limb((0, 0, -.08), (0, 0, L), .018, .016, seg=6, colour=wood)
         p.limb((0, 0, .32), (-.1, 0, .34), .014, .014, seg=5, colour=wood)                  # second grip
-        pts = []
+        # blade: a flat curved plate in the y-z plane, wide at the heel, tapering to the tip
+        top, bot = [], []
         for i in range(7):
             t = i / 6
-            pts.append(Vector((0, -t * .48, L - .02 - .1 * math.sin(t * math.pi) * .6 + .06 * t * t)))
-        for a, b in zip(pts, pts[1:]):
-            p.limb(a, b, .03 * (1 - .7 * (pts.index(a) / 6)) + .004, .03 * (1 - .7 * (pts.index(b) / 6)) + .004,
-                   seg=4, colour=mix(C["iron"], C["iron_light"], .55))
+            z = L - .02 - .06 * math.sin(t * math.pi) + .07 * t * t
+            w = .07 * (1 - .85 * t) + .006
+            top.append((-.008, -t * .5, z))
+            bot.append((-.008, -t * .5, z - w))
+        p.prism(top + bot[::-1], (.016, 0, 0), mix(C["iron"], C["iron_light"], .55))
     else:
         raise ValueError(kind)
+
+
+def side_reference(meta, results, path):
+    """build.py reference hook for tools: turn them a quarter so the camera sees the edge in profile
+    (tools are modelled edge toward -y, which is straight at the review camera)."""
+    import os, math
+    import bmesh
+    from mathutils import Matrix
+    import build
+    turned = []
+    for v, season, bm, socks, s in results:
+        b = bm.copy()
+        bmesh.ops.rotate(b, cent=(0, 0, 0), matrix=Matrix.Rotation(-math.pi / 2, 3, 'Z'), verts=b.verts[:])
+        xs = [x.co.x for x in b.verts]
+        bmesh.ops.translate(b, vec=(-(min(xs) + max(xs)) / 2, 0, 0), verts=b.verts[:])   # centre in its cell
+        turned.append((v, season, b, socks, build.stats(b)))
+    build.render_sheet(meta, turned, os.path.dirname(path))
