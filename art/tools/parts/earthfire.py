@@ -211,9 +211,9 @@ def bottle_kiln(a, x, y, r=1.0, h=3.0, neck=.36, soot=True):
     p.box((1.05, .62, .12), loc=(x, fy - .15, zb + 1.06), colour=C["stone_dark"], bevel=.03)
     p.box((.5, .06, .5), loc=(x, fy - .43, zb + .3), colour=SOOT, wobble=0)                  # dark mouth
     p.cyl(.25, .25, .06, loc=(x, fy - .43, zb + .55), rot=(math.pi / 2, 0, 0), seg=10, colour=SOOT, smooth_shade=False)
-    a.wnd.box((.36, .05, .32), loc=(x, fy - .46, zb + .22),
-              colour=lambda co, n: mix(C["window_lit"], C["au_light"], smooth(zb + .05, zb + .4, co.z)), wobble=0)
-    a.wnd.sphere(.12, loc=(x, fy - .47, zb + .1), scale=(1.3, .4, .6), u=8, vv=4, colour=C["au_light"])  # embers
+    a.fire.box((.36, .05, .32), loc=(x, fy - .46, zb + .22),                                  # live fire (_FIRE)
+               colour=lambda co, n: mix(C["fire"], C["ember"], smooth(zb + .05, zb + .4, co.z)), wobble=0)
+    a.fire(.5).sphere(.12, loc=(x, fy - .47, zb + .1), scale=(1.3, .4, .6), u=8, vv=4, colour=C["ember"])  # embers
     # neck: stacked tapering rings, from the eaves up
     n = 6
     zt = h
@@ -313,16 +313,12 @@ def clamp(a, x, y, R=1.0, H=.75, seed=0, vents=6):
         p.cyl(.06, .05, .08, loc=(x + math.cos(th) * rr, y + math.sin(th) * rr, zz),
               rot=(-math.sin(th) * .7, math.cos(th) * .7, 0), seg=6, colour=SOOT, smooth_shade=False)
     p.cyl(.09, .08, .06, loc=(x, y, H - .01), seg=8, colour=SOOT, smooth_shade=False)
-    p.stage = 5   # glow peeking out at the base on the front half, and wisps of smoke
+    p.stage = 5   # embers glowing out at the base on the front half (live fire, dim); the smoke is a
+    # live effect now (socket smoke_<n> in the asset), so no puffs are modelled here
     for i, th in enumerate((-2.1, -1.45, -.75)):
         th += seed * .12
-        a.wnd.sphere(.07, loc=(x + math.cos(th) * (R - .03), y + math.sin(th) * (R - .03), .05), scale=(1.6, 1.0, .45),
-                     u=6, vv=3, colour=mix(C["au_light"], C["window_lit"], .5 * (i % 2)))
-    # a thin wisp of smoke from the crown, drifting off with the wind
-    # three small soot-grey puffs, rising and drifting off to one side, paler as they thin out
-    for k, (dx, dz, rs) in enumerate(((.02, .12, .08), (.16, .3, .07), (.34, .45, .055))):
-        p.sphere(rs, loc=(x + dx, y + dx * .25, H + dz), scale=(1.4, 1.0, .8), u=6, vv=4, smooth_shade=True,
-                 colour=mix(SOOT, C["stone_dark"], .45 + .2 * k))
+        a.fire(.5).sphere(.07, loc=(x + math.cos(th) * (R - .03), y + math.sin(th) * (R - .03), .05), scale=(1.6, 1.0, .45),
+                          u=6, vv=3, colour=mix(C["ember"], C["fire"], .5 * (i % 2)))
     p.stage = s0
 
 

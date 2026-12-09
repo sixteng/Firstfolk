@@ -16,6 +16,8 @@ META = {
     "size": "small",
     "variants": 6,
     "name": "Fisher's hut",
+    # life effects: thin smoke from the stovepipe
+    "effects": {"smoke_0": {"kind": "hearth", "rate": 0.6}},
 }
 
 
@@ -70,9 +72,10 @@ def build(a):
 
     p.stage = 4  # roof
     kit.gable_roof(p, w, d, pitch, z0 + hgt, oh=.26, kind=roof, cx=hx, cy=hy)
-    if r.random() < .6:
-        p.stage = 4.6  # stovepipe
-        p.cyl(.07, .07, .6, loc=(hx + .5, hy + .35, z0 + hgt + pitch * .5), seg=7, colour=C["iron"])
+    r.random()     # (was: 60% had a stovepipe; every hut has one now so every hut can smoke; rng order kept)
+    p.stage = 4.6  # stovepipe
+    p.cyl(.07, .07, .6, loc=(hx + .5, hy + .35, z0 + hgt + pitch * .5), seg=7, colour=C["iron"])
+    a.socket("smoke_0", (hx + .5, hy + .35, z0 + hgt + pitch * .5 + .3 + .04))
 
     p.stage = 5  # finishing: boat, nets, mooring posts, banner, baskets
     fs.rowboat(p, 1.25, -1.55, yaw=math.pi / 2 + r.uniform(.25, .45), L=r.uniform(1.6, 1.8), colour=boat)

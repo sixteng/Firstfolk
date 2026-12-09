@@ -9,6 +9,8 @@ META = {
     "variants": 6,
     "name": "House (level 2)",
     "level": 2,
+    # life effects: hearth smoke while someone is home, a flickering door lantern
+    "effects": {"smoke_0": {"kind": "hearth", "rate": 0.9}, "glow_0": {"radius": 0.5}},
 }
 
 

@@ -11,6 +11,7 @@ import random
 import kit
 from kit import C, mix, smooth
 from parts import settlement as S
+from parts import life
 
 LEVELS = {  # x/y in kit metres; yard = (x, y) of the yard pallets, fence = (x_left, x_right, y_front, gate_l, gate_r)
     0: dict(W=(3.0, 3.2), D=1.7, cy=.75, hgt=(1.45, 1.55), room=1.05, z0=.22, upper=0,
@@ -117,8 +118,10 @@ def build(a, level):
     p.stage = 4.5
     if room:
         S.chimney(p, -W / 2 + room / 2, cy + .3, top, rise + .6, s=.28)
+        a.socket("smoke_0", (-W / 2 + room / 2, cy + .3, top + rise + .6 - .25 + .07))
     else:
         S.chimney(p, W / 2 - .7, cy + .35, top, rise + .55)
+        a.socket("smoke_0", (W / 2 - .7, cy + .35, top + rise + .55 - .25 + .07))
 
     # ---- 5 finishing: hoist, sign board, banner, signpost, pallets, fence, props
     p.stage = 5
@@ -130,6 +133,8 @@ def build(a, level):
               smooth_shade=False)
         p.box((.02, .02, 1.2), loc=(0, front - 1.1, zb - .78), colour=C["sack_tie"], wobble=0)
         p.box((.06, .03, .1), loc=(0, front - 1.1, zb - 1.4), colour=C["iron"], wobble=0)
+    # a lantern hanging off the first open-bay post: the yard is worked after dark too
+    life.lantern(a, x_open0 + (.0 if room else (W / 2 - x_open0) / nb), front - .08, z0 + hgt - .2, "glow_0")
     keep, p.player = p.player, True
     sz = (1.0 + .2 * level, .06, .3)
     p.box(sz, loc=(xc, front - .1, z0 + hgt - .25), colour=player, bevel=.02)

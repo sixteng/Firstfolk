@@ -18,6 +18,8 @@ META = {
     "size": "medium",
     "variants": 6,
     "name": "Brewery",
+    # life effects (ASSET_SPEC): steam from the roof lantern, the fire under the kettle lights the apron
+    "effects": {"smoke_0": {"kind": "steam", "rate": 1.2}, "glow_0": {"radius": 1.1}},
 }
 
 
@@ -66,13 +68,17 @@ def build(a):
     p.stage = 3.5
     kx, ky = dx, fy - .62
     fd.kettle(p, kx, ky, z0=.14, r=r.uniform(.42, .47), h=.7, pipe_back=.62)
-    a.wnd.box((.3, .05, .12), loc=(kx, ky - .55, .27), colour=C["window_lit"])   # fire under the kettle
+    a.fire.box((.3, .05, .12), loc=(kx, ky - .55, .27),                           # fire under the kettle (_FIRE)
+               colour=lambda co, n: mix(C["ember"], C["fire"], smooth(.22, .32, co.z)))
+    a.socket("glow_0", (kx, ky - .95, 0))
 
     p.stage = 4
     kit.gable_roof(p, w, d, pitch, z0 + hgt, oh=r.uniform(.28, .34), kind=roof, cx=cx, cy=cy)
     p.stage = 4.8
     lw = r.uniform(.8, 1.0)
-    fd.roof_lantern(p, cx + r.uniform(-.2, .2), cy, z0 + hgt + pitch - .05, lw, .6, h=.48, kind=lant_roof)
+    lx = cx + r.uniform(-.2, .2)
+    fd.roof_lantern(p, lx, cy, z0 + hgt + pitch - .05, lw, .6, h=.48, kind=lant_roof)
+    a.socket("smoke_0", (lx, cy, z0 + hgt + pitch - .05 + .48 + .45))   # steam out over the lantern's little roof
 
     p.stage = 5
     if side_shed:

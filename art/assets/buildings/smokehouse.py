@@ -19,6 +19,10 @@ META = {
     "size": "small",
     "variants": 6,
     "name": "Smokehouse",
+    # life effects (ASSET_SPEC): the job is smoke. Thick smoke from the ridge vent, and a thin wisp from
+    # each gable vent (or from under the front eave on variants without); no visible fire (it smoulders inside)
+    "effects": {"smoke_0": {"kind": "hearth", "rate": 1.6}, "smoke_1": {"kind": "hearth", "rate": .4},
+                "smoke_2": {"kind": "hearth", "rate": .4}},
 }
 
 
@@ -57,9 +61,12 @@ def build(a):
     fd.soot_paint(p, p.since(), wall_soot)
     p.box((w + .06, d + .06, .14), loc=(cx, cy, z0 + hgt - .07), colour=fd.SOOT, wobble=0)   # black band under the eaves
     kit.gable_end(p, w, d, pitch, z0 + hgt, fd.SOOT if vents else C["plank_dark"], cx=cx, cy=cy)
-    if vents:
-        for sx in (-1, 1):
+    for k, sx in enumerate((-1, 1)):
+        if vents:
             p.box((.06, .3, .16), loc=(cx + sx * (w / 2 + .01), cy, z0 + hgt + pitch * .45), colour=C["window"], wobble=0)
+        # gable vents smoke thinly; without vents the wisp seeps out under the front eave
+        a.socket(f"smoke_{k + 1}", (cx + sx * (w / 2 + .12), cy, z0 + hgt + pitch * .5) if vents else
+                 (cx + sx * w * .3, cy - d / 2 - .38, z0 + hgt - .1))   # clear of the roof overhang
     st.door(a, cx - .2, cy - d / 2, z0, w=.46, h=.82, colour=fd.SOOT if v % 3 == 0 else None)
     st.window(a, cx + w / 2, cy + .1, z0 + 1.0, "right", w=.2, h=.2)
 
@@ -90,6 +97,7 @@ def build(a):
             p.box((.07, Lv, .16), loc=(cx + sx * (w / 2 + oh_ + .02), yy, zz), rot=(-side * ang, 0, 0), colour=fd.SOOT, wobble=0)
     p.stage = 4.9  # the ridge vent: a raised mini roof on stubby posts, black gap below
     zr = z0 + hgt + pitch + .08
+    a.socket("smoke_0", (cx, cy, zr + .5))
     vw = w * .7
     p.box((vw, .3, .2), loc=(cx, cy, zr + .02), colour=fd.SOOT, wobble=0)
     for sx in (-1, 0, 1):

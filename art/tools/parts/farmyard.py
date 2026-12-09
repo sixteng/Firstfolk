@@ -350,9 +350,12 @@ def drying_rail(p, x, y, yaw=0.0, L=1.6, h=1.35, cloths=(), seed=0):
                   bevel=.005, wobble=.02 if side < 0 else 0)
 
 
-def loom(p, x, y, yaw=0.0, w=1.15, cloth=None):
+def loom(p, x, y, yaw=0.0, w=1.15, cloth=None, move=0):
     """A big floor loom: four posts, beams, the warp as a pale sheet with the woven cloth rolled at the
-    front, a heddle frame hanging from the top and a bench. Front of the loom (weaver side) faces -y."""
+    front, a heddle frame hanging from the top, the beater (a reed bar on two swords hanging from the
+    side frames, just in front of the heddles) and a bench. Front of the loom (weaver side) faces -y.
+    move: _MOVE tag for the beater, which swings back and forth along the loom's y (pump). Returns the
+    beater's hub."""
     at = _at(x, y, yaw)
     for u in (-1, 1):
         for v, hh in ((-.35, .85), (.35, 1.45)):
@@ -367,14 +370,20 @@ def loom(p, x, y, yaw=0.0, w=1.15, cloth=None):
     ang = math.atan2(1.0 - .82, .7)
     p.box((w - .14, .7, .015), loc=at(0, 0, .91), rot=(ang, 0, yaw), colour=C["wool"], wobble=0)
     p.box((w - .14, .28, .02), loc=at(0, -.21, .86), rot=(ang, 0, yaw), colour=cc, wobble=0)
-    for i in range(5):  # warp lines
-        u = (i - 2) / 2 * (w / 2 - .12)
+    for i in range(4):  # warp lines (4, to pay for the beater's triangles)
+        u = (i - 1.5) / 1.5 * (w / 2 - .12)
         p.box((.012, .72, .02), loc=at(u, 0, .925), rot=(ang, 0, yaw), colour=C["sack"], wobble=0)
     # heddle frame hanging from the crossbar
     p.box((w - .1, .04, .3), loc=at(0, .05, 1.15), rot=(0, 0, yaw), colour=C["plank"], bevel=.005)
-    for u in (-.3, .3):
-        p.box((.01, .01, .3), loc=at(u, .2, 1.32), colour=C["thatch_dark"], wobble=0)
+    # (the two hair-thin heddle cords went: invisible at game zoom, and the beater needed the triangles)
+    # the beater: two swords from the side frames down to a heavy reed bar across the warp
+    keep, p.move = p.move, move
+    for u in (-1, 1):
+        p.box((.05, .05, .42), loc=at(u * (w / 2 - .09), -.12, 1.17), rot=(0, 0, yaw), colour=C["plank_dark"], wobble=0)
+    p.box((w - .12, .1, .12), loc=at(0, -.12, 1.0), rot=(0, 0, yaw), colour=C["beam"], wobble=0)    # reed bar
+    p.move = keep
     # weaver's bench
     p.box((w * .8, .25, .05), loc=at(0, -.68, .42), rot=(0, 0, yaw), colour=C["plank"], bevel=.01)
     for u in (-1, 1):
         p.box((.06, .2, .4), loc=at(u * w * .32, -.68, .2), rot=(0, 0, yaw), colour=C["plank_dark"], wobble=0)
+    return at(0, -.12, 1.1)

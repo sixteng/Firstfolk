@@ -19,6 +19,14 @@ META = {
     "size": "medium",
     "variants": 6,
     "name": "Smelter",
+    # life effects (ASSET_SPEC): thick soot and sparks from the throat, the tap hole and the molten runnel
+    # light the casting floor and spit sparks, the bellows (and the see-saw lever) pump, the water wheel
+    # turns. hub_0 pumps up and down ("axis": "up"; the socket facing is horizontal, see the report).
+    # Lever variants have no wheel: their hub_1 socket sits at the lever post with nothing tagged.
+    "effects": {"smoke_0": {"kind": "soot", "rate": 1.3}, "glow_0": {"radius": 1.4},
+                "spark_0": {"rate": 1.0}, "spark_1": {"rate": .5},
+                "hub_0": {"motion": "pump", "axis": "up", "speed": .7, "amount": .05},
+                "hub_1": {"motion": "spin", "speed": .15}},
 }
 
 
@@ -38,6 +46,10 @@ def build(a):
     mn.ground_patch(p, fx - .2, -.75, 1.45, .95,
                     lambda co, n: mix(C["sand"], C["dirt_dark"], .45 + .3 * max(0, n.z)), seed=v + 30)
     ty, face = mn.furnace(a, fx, fy, fh, round_=round_, seed=v)
+    a.socket("smoke_0", (fx, fy, .3 + fh + .25))
+    a.socket("spark_1", (fx, fy, .3 + fh + .2))          # the glowing throat
+    a.socket("spark_0", (fx, ty - .2, .35))              # the tap hole
+    a.socket("glow_0", (fx, ty - .4, 0))
 
     # cottage at the back right
     cx, cy = 2.0, 1.25
@@ -89,20 +101,27 @@ def build(a):
     bx = (sx0 + sx1) / 2 - .05
     face_x = fx - face(.7)
     for k, yy in enumerate((fy - .3, fy + .3)):
-        mn.bellows(p, bx, yy, L=1.0, W=.48, open_=r.uniform(.22, .34) if k else r.uniform(.12, .2))
+        mn.bellows(p, bx, yy, L=1.0, W=.48, open_=r.uniform(.22, .34) if k else r.uniform(.12, .2), move=1)
+    a.socket("hub_0", (bx, fy, .8))
     p.limb((bx + .75, fy, .52), (face_x + .05, fy, .62), .05, .05, seg=6, colour=C["iron"])   # tuyere into the furnace
     if drive == "wheel":
         wx, wy = -2.75, .55
-        mn.water_wheel(p, wx, wy, R=r.uniform(.8, .9), wood="dark")
+        p.move = 2
+        hub = mn.water_wheel(p, wx, wy, R=r.uniform(.8, .9), wood="dark")
+        p.move = 0
+        a.socket("hub_1", hub, yaw=0)                    # axle along y: faces the camera
         mn.leat(p, wx, wy + .1, 2.4, 1.92)
         p.limb((wx, wy + .2, .92), (sx0 + .1, wy + .2, .92), .05, .05, seg=6, colour=C["beam"])   # cam shaft to the bellows
     else:   # a long see-saw lever over the bellows with a rope handle
         p.box((.14, .14, 1.4), loc=(sx0 - .25, fy, .7), colour=C["beam"], bevel=.015)
+        a.socket("hub_1", (sx0 - .25, fy, 1.38), yaw=0)     # no wheel here: nothing spins on hub_1
+        p.move = 1                                        # the lever pumps with the bellows
         p.box((2.2, .1, .1), loc=(sx0 + .55, fy, 1.38), rot=(0, -.12, 0), colour=C["beam"], bevel=.015)
         for yy in (fy - .3, fy + .3):
             p.limb((bx - .15, yy, 1.3), (bx - .15, yy, .82), .015, .015, seg=4, colour=C["thatch_dark"])
         p.limb((sx0 - .5, fy, 1.42), (sx0 - .5, fy - .1, .8), .015, .015, seg=4, colour=C["thatch_dark"])
         p.box((.24, .06, .06), loc=(sx0 - .5, fy - .1, .78), colour=C["plank_dark"])
+        p.move = 0
 
     # front yard: quench trough, bloom anvil, slag heap
     qx, qy = r.uniform(-1.05, -.9), -1.35
@@ -119,7 +138,7 @@ def build(a):
                    .018, .018, seg=4, colour=C["plank"])
     kit.banner(p, cx - w / 2 - .15, cy - d / 2 + .05, 0, C["p_blue"], h=r.uniform(1.4, 1.6))
 
-    a.socket("work_0", (fx + .1, ty - .55, 0), yaw=math.pi)        # at the tap hole, facing the furnace
+    a.socket("work_0", (fx + .55, ty - .4, 0), yaw=math.pi * 1.25)   # beside the tap hole, facing it, not in front of the fire
     a.socket("in_0", (2.55, -.45, 0), yaw=0)                       # ore
     a.socket("in_1", (2.45, -1.45, 0), yaw=0)                      # fuel
     a.socket("out_0", (.85, -1.85, 0), yaw=0)                      # iron blooms

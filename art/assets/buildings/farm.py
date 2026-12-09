@@ -16,6 +16,8 @@ META = {
     "size": "medium",
     "variants": 6,
     "name": "Farm",
+    # life effects: hearth smoke from the farmhouse chimney
+    "effects": {"smoke_0": {"kind": "hearth", "rate": 0.8}},
 }
 
 
@@ -86,6 +88,7 @@ def build(a):
     fs.gable_roof_y(p, bw, bd, brise, .14 + bh, oh=.28, kind=barn_roof, cx=bx, cy=by)
     p.stage = 4.5
     st.chimney(p, hx - .55, hy + .3, z0 + hh + .3, 1.15)
+    a.socket("smoke_0", (hx - .55, hy + .3, z0 + hh + .3 + 1.15 - .25 + .07))
 
     p.stage = 5  # finishing: hay rick, yard gear, banner, garden fence
     rx, ry = 2.75 if v % 3 else 2.65, -1.45

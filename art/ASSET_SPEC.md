@@ -111,7 +111,7 @@ A working building should look worked. The asset carries only markers; the rende
 - **Moving parts** (`_MOVE` + `hub_<n>`): water wheels and sails turn, bellows and stamps pump.
 - Each module sets `effects` in its `META` (written to `assets.json`), e.g.
   `{"smoke_0": {"kind": "hearth", "rate": 1.0}, "glow_0": {"radius": 1.2}, "hub_0": {"motion": "spin", "speed": 0.4}}`.
-  Smoke kinds: `hearth` (light grey, thin), `soot` (dark, thick: smelter, charcoal, kiln), `steam` (white, quick to fade: brewery, salt works, dye vats). Motions: `spin` (turns about the hub axis, speed in turns per second), `pump` (moves along the hub axis and back, `amount` in kit metres, `speed` in cycles per second).
+  Smoke kinds: `hearth` (light grey, thin), `soot` (dark, thick: smelter, charcoal, kiln), `steam` (white, quick to fade: brewery, salt works, dye vats). Motions: `spin` (turns about the hub axis, speed in turns per second), `pump` (moves along the hub axis and back, `amount` in kit metres, `speed` in cycles per second). Optional `"axis": "up"` makes the axis vertical (sockets only carry yaw, so without it the axis is the socket facing), and optional `"phase"` (0..1) offsets the cycle, e.g. stamps that fall in turn.
 - Keep it subtle: one chimney smokes, not three. Effects never hide the job prop or the door.
 - Reference: build.py adds `art/reference/extra/<id>-alive.jpg`, a night render of variant 0 with fires lit and markers where smoke, sparks and hubs are.
 
@@ -133,3 +133,4 @@ The art director reviews the reference image against this spec before anything i
 - Files are big (about 750 KB per building variant, uncompressed floats). Compression (meshopt/quantisation) comes later.
 - Settler animation format (skinned glTF vs vertex animation textures) is decided with the renderer.
 - LODs: none yet; at map zoom buildings become icons.
+- Keep fires clear of work spots: a `work_<n>` must not stand between the camera and a `_FIRE` face (the worker hides the fire). Put the worker beside the fire, facing it.

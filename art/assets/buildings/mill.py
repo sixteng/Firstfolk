@@ -13,6 +13,7 @@ from mathutils import noise
 from parts import food as fd
 from parts import settlement as st
 from parts import producers as pr
+from parts import life
 
 META = {
     "id": "mill",
@@ -20,6 +21,8 @@ META = {
     "size": "medium",
     "variants": 6,
     "name": "Mill",
+    # life effects: the sails turn while the mill works (sail_hub kept for the old renderer path)
+    "effects": {"hub_0": {"motion": "spin", "speed": 0.12}},
 }
 
 
@@ -40,8 +43,10 @@ def build(a):
         R = r.uniform(2.85, 3.0)
 
     p.stage = 4.9   # the sails: own part so they can spin
-    fd.sail_rig(p, hub, R, angle=angle, furl=furl)
+    with life.moving(p, 1):
+        fd.sail_rig(p, hub, R, angle=angle, furl=furl)
     a.socket("sail_hub", hub, yaw=0.0)
+    a.socket("hub_0", hub, yaw=0.0)       # axis = kit y (facing the front)
 
     # finishing: sack store lean-to at the foot, banner, props
     p.stage = 5

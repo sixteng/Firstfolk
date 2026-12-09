@@ -18,6 +18,9 @@ META = {
     "size": "medium",
     "variants": 6,
     "name": "Sawmill",
+    # life effects: the pit saw rips up and down through the log; thin smoke from the office stove
+    "effects": {"hub_0": {"motion": "pump", "axis": "up", "speed": 0.7, "amount": 0.22},
+                "smoke_0": {"kind": "hearth", "rate": 0.6}},
 }
 
 
@@ -101,13 +104,15 @@ def build(a):
     pr.side_lean_to_roof(p, ox, oy, ow, od, ofh, obh, kind="plank" if shed_roof != "plank" else "tile")
     p.stage = 4.6  # stovepipe from the office
     p.cyl(.08, .08, .7, loc=(ox + .2, oy + .35, obh + .45), seg=8, colour=C["iron"])
+    a.socket("smoke_0", (ox + .2, oy + .35, obh + .45 + .35 + .04))
 
     # finishing: the sawing trestle in the yard in front of the shed
     p.stage = 5
     log_len = r.uniform(2.6, 2.8)
     tx = sx + r.uniform(-.15, .1)
     ty = sy - sd / 2 - .85
-    pr.sawing_trestle(p, tx, ty, log_len, 1.05, boards=2 + v % 2)
+    hub = pr.sawing_trestle(p, tx, ty, log_len, 1.05, boards=2 + v % 2, move=1)
+    a.socket("hub_0", hub)
     pr.sawdust(p, tx + .15, ty - .05, r=.55, pale=True)
     pr.sawdust(p, tx - .9, ty + .2, r=.3, pale=True)
     a.socket("work_0", (tx + .35, ty - .55, 0), yaw=0)

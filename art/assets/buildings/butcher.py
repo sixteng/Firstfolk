@@ -16,6 +16,8 @@ META = {
     "size": "small",
     "variants": 6,
     "name": "Butcher",
+    # life effects (ASSET_SPEC): hearth smoke from the cottage chimney while working (no visible fire)
+    "effects": {"smoke_0": {"kind": "hearth", "rate": .9}},
 }
 
 
@@ -33,8 +35,9 @@ def build(a):
     shop_x = cx + r.uniform(.3, .4)
 
     p.stage = 1
-    z0 = fy.cottage(a, cx, cy, w, d, hgt, pitch, walls, roof, door_x, z0=.26, windows=[("right", .2)],
-                    chimney=(cx - .55, cy + .35) if v % 3 != 2 else (cx + .7, cy + .3))
+    chim = (cx - .55, cy + .35) if v % 3 != 2 else (cx + .7, cy + .3)
+    z0 = fy.cottage(a, cx, cy, w, d, hgt, pitch, walls, roof, door_x, z0=.26, windows=[("right", .2)], chimney=chim)
+    a.socket("smoke_0", (chim[0], chim[1], z0 + hgt + pitch * .5 + 1.0 - .18))   # top of st.chimney
     fy.counter_shutter(a, shop_x, cy - d / 2, z0, w=r.uniform(1.0, 1.15), flap_col=flap)
 
     p.stage = 5

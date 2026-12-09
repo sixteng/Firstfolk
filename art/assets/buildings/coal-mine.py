@@ -16,6 +16,9 @@ META = {
     "size": "small",
     "variants": 6,
     "name": "Coal mine",
+    # life effects: the head sheave and the winding drum turn while working, the adit lantern flickers
+    "effects": {"hub_0": {"motion": "spin", "speed": 0.3}, "hub_1": {"motion": "spin", "speed": 0.2},
+                "glow_0": {"radius": 0.8}},
 }
 
 
@@ -30,6 +33,7 @@ def build(a):
     p.stage = 0      # the mountain is there before anyone digs
     mn.mountain(p, 0, 1.15, r.uniform(3.2, 3.4), 1.9, r.uniform(1.65, 1.85), seed=v * 13 + 1, seam="coal", face_y=face)
 
+    p.stage = 2      # the coal seam lumps show once the face is dug (they floated on bare rock at 0-1)
     for k, zz in enumerate((r.uniform(.45, .55), r.uniform(.85, .95))):
         mn.seam(p, ax - 1.15 + .15 * k, ax - .58, zz, face, "coal", seed=v * 11 + k)
         mn.seam(p, ax + .58, ax + 1.05 - .15 * k, zz + .05, face, "coal", seed=v * 11 + k + 5)
@@ -45,7 +49,8 @@ def build(a):
 
     sx, sy = -1.2, -.75
     mn.shaft_collar(p, sx + .36, sy, .62, wood)
-    mn.headframe(p, sx, sy, r.uniform(2.0, 2.3), wood, seed=v, drum=(sx - .75, sy - .45))
+    hub = mn.headframe(p, sx, sy, r.uniform(2.0, 2.3), wood, seed=v, drum=(sx - .75, sy - .45), move=1)
+    a.socket("hub_0", hub, yaw=0.0)                  # sheave faces the camera: axis = kit y
 
     p.stage = 5
     t = r.uniform(.35, .65)
@@ -53,7 +58,7 @@ def build(a):
                  math.atan2(end[1] - face, end[0] - ax), wood)
     mn.spoil_tip(p, end[0] + .55, end[1] + .1, r.uniform(.6, .72), r.uniform(.48, .58), r.uniform(.4, .5), "coal", seed=v * 7 + 3)
     dx, dy = sx - .75, sy - .45
-    mn.winding_drum(p, dx, dy, 0, wood)
+    a.socket("hub_1", mn.winding_drum(p, dx, dy, 0, wood, move=2), yaw=math.pi / 2)   # axis = kit x
     a.socket("work_0", (dx - .1, dy - .55, 0), yaw=math.pi)
     if v % 3 != 2:
         mn.pick_and_shovel(p, ax + .75, face - .12)

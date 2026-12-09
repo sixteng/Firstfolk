@@ -17,6 +17,9 @@ META = {
     "size": "small",
     "variants": 6,
     "name": "Tannery",
+    # life effects (ASSET_SPEC): thin hearth smoke from the ridge louvre, a wisp of steam off the
+    # stirred vat (no visible fire)
+    "effects": {"smoke_0": {"kind": "hearth", "rate": .6}, "smoke_1": {"kind": "steam", "rate": .5}},
 }
 
 
@@ -47,13 +50,17 @@ def build(a):
         p.box((lw, .32, .03), loc=(cx, cy, zr + .06 + i * .08), rot=(.4, 0, 0), colour=C["plank_dark"], wobble=0)
     p.box((lw + .2, .6, .05), loc=(cx, cy - .14, zr + .32), rot=(.45, 0, 0), colour=C["plank_dark"], bevel=.01)
     p.box((lw + .2, .6, .05), loc=(cx, cy + .14, zr + .32), rot=(-.45, 0, 0), colour=C["plank_dark"], bevel=.01)
+    a.socket("smoke_0", (cx, cy, zr + .5))
 
     # finishing: vats, hide frame, drying rail
     p.stage = 5
     spots = [(-1.15, -.55, .4), (-.45, -1.35, .36), (-1.45, -1.4, .34), (-1.85, -.45, .3)]
     for i in range(n_vats):
         x, y, rr = spots[i]
-        fy.vat(p, x + r.uniform(-.06, .06), y + r.uniform(-.06, .06), r=rr * r.uniform(.95, 1.05),
+        x, y = x + r.uniform(-.06, .06), y + r.uniform(-.06, .06)
+        if i == 0:   # the vat being stirred steams a little
+            a.socket("smoke_1", (x + .1, y + .05, .55 + .08))
+        fy.vat(p, x, y, r=rr * r.uniform(.95, 1.05),
                h=.55 if i != 2 else .4,
                liquid=mix(C["mud"], C["coal"], .45) if i % 2 == 0 else mix(C["hide"], C["mud"], .55))
     p.limb((-1.0, -.5, .55), (-.75, -.85, 1.05), .02, .02, seg=4, colour=C["plank_dark"])   # stirring pole
