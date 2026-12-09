@@ -60,6 +60,11 @@ export interface WorldService {
   readonly matureTreeStage: number;
   /** Fell a mature tree. The tile may reseed by itself. False if there was none. */
   takeTree(col: number, row: number): boolean;
+  /**
+   * Something was built on a tile: remove its tree at any growth stage and stop
+   * it growing back. False if there was nothing to clear.
+   */
+  clearTree(col: number, row: number): boolean;
   /** Plant a sapling on an empty land tile. False if the tile can't take one. */
   plantTree(col: number, row: number): boolean;
   /** Fish left in a water body (see the "water-body" layer). */
@@ -85,7 +90,10 @@ export interface WorldState {
   waterBody: DenseLayerWriter;
   /** Hidden deposits: (kind << 16) | amount. */
   deposits: SparseLayerWriter;
-  /** Tiles with a tree growth wake-up booked, so a tile never grows twice as fast. */
+  /**
+   * Tiles with a tree growth wake-up booked, so a tile never grows twice as fast:
+   * 1 = growing, 0 = cleared, the booked wake-up only ends the entry.
+   */
   treeGrowth: SparseLayerWriter;
   /** Null for the flat test map. */
   plan: Plan | null;
@@ -446,6 +454,14 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
           if (ctx.rng.chance(config.trees.reseedPercent, 100)) bookGrowth(col, row);
           return true;
         },
+        clearTree(col, row) {
+          if (!layers.inBounds(col, row)) return false;
+          const had = state.trees.get(col, row) !== 0;
+          if (had) state.trees.set(col, row, 0);
+          // The booked wake-up still comes; it finds the cleared mark and stops.
+          if (state.treeGrowth.get(col, row) === 1) state.treeGrowth.set(col, row, 0);
+          return had;
+        },
         plantTree(col, row) {
           if (!layers.inBounds(col, row) || state.trees.get(col, row) !== 0) return false;
           if (state.treeGrowth.get(col, row) !== undefined) return false;
@@ -472,6 +488,10 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
       const width = state.layers.widthTiles;
       const col = data % width;
       const row = (data - col) / width;
+      if (state.treeGrowth.get(col, row) !== 1) {
+        state.treeGrowth.delete(col, row);
+        return;
+      }
       const stage = state.trees.get(col, row) + 1;
       state.trees.set(col, row, stage);
       if (stage < ctx.config.trees.stages) {

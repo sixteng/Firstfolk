@@ -1,6 +1,7 @@
 import { instantNetworkModule, type NetworkService, type WorkforceService } from '@game/production';
 import { defineModule, Simulation, type DeepPartial } from '@game/sim';
 import { timeModule } from '@game/time';
+import { worldModule } from '@game/world';
 import { describe, expect, it } from 'vitest';
 import { populationModule, type PopulationConfig, type PopulationState } from './population';
 
@@ -44,10 +45,11 @@ interface Setup {
 function makeSim({ population = {}, stock = [], networkWidth = 0 }: Setup = {}) {
   const sim = new Simulation({
     seed: 1,
-    modules: [timeModule, instantNetworkModule, populationModule, probe],
+    modules: [timeModule, worldModule, instantNetworkModule, populationModule, probe],
     config: [
       {
         time: { ticksPerDay: TICKS_PER_DAY, daysPerSeason: 2, seasons: ['spring', 'winter'] },
+        world: { widthChunks: 1, heightChunks: 1, generator: 'flat' },
         instantNetwork: { networkWidth, startStock: stock },
         population: {
           refreshTicks: 1,
@@ -370,10 +372,11 @@ describe('network changes', () => {
   const setup = () => {
     const sim = new Simulation({
       seed: 1,
-      modules: [timeModule, movableNetwork, populationModule],
+      modules: [timeModule, worldModule, movableNetwork, populationModule],
       config: [
         {
           time: { ticksPerDay: TICKS_PER_DAY },
+          world: { widthChunks: 1, heightChunks: 1, generator: 'flat' },
           population: {
             refreshTicks: 1,
             growthFlatPermille: 0,

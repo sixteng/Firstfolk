@@ -77,11 +77,13 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   let selected: Thing | null = null;
   let hover: { col: number; row: number } | null = null;
   let networkOpen = false;
+  /** True once the first snapshot arrived. */
+  let started = false;
   let network = 0;
   let buildingTypes: { id: string; maxWorkers: number; upgradeLevels: number }[] = [];
   /** Terrain names by tile, from `tile` queries. Terrain doesn't change. */
   const terrain = new Map<string, string | null>();
-  const terrainAsked = new Set<string>();
+  const terrainAsked = new Map<string, Promise<void>>();
 
   // ---- Elements ---------------------------------------------------------
   const topbar = el('div', { id: 'ui-top' });
@@ -139,6 +141,12 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   };
 
   function renderBuildBar(): void {
+    // Until the first snapshot we don't know whether the game founded the settlement itself.
+    if (!started) {
+      buildBar.hidden = true;
+      return;
+    }
+    buildBar.hidden = false;
     buildBar.replaceChildren(
       ...(index.founded
         ? []
@@ -235,27 +243,53 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   }
 
   const tileKey = (col: number, row: number) => `${col},${row}`;
-  function placementAt(col: number, row: number) {
+  /** Ask the simulation for a tile's terrain once; resolves when the answer is in. */
+  function askTerrain(col: number, row: number): Promise<void> {
     const k = tileKey(col, row);
-    if (!terrain.has(k) && !terrainAsked.has(k)) {
-      terrainAsked.add(k);
-      void query<{ terrain: string | null }>(`tile ${col} ${row}`).then((t) => {
+    let asked = terrainAsked.get(k);
+    if (!asked) {
+      asked = query<{ terrain: string | null }>(`tile ${col} ${row}`).then((t) => {
         terrain.set(k, t ? t.terrain : null);
         if (hover && tileKey(hover.col, hover.row) === k) onHover();
       });
+      terrainAsked.set(k, asked);
     }
+    return asked;
+  }
+  function placementAt(col: number, row: number) {
+    const k = tileKey(col, row);
+    if (!terrain.has(k)) void askTerrain(col, row);
     return checkPlacement(placing!, col, row, terrain.get(k), index);
+  }
+
+  /** Place the current blueprint on a tile, waiting for the ground check if it is still on its way. */
+  async function placeAt(col: number, row: number, keepTool: boolean): Promise<void> {
+    const blueprint = placing;
+    if (!blueprint) return;
+    if (!terrain.has(tileKey(col, row))) await askTerrain(col, row);
+    // The player may have picked another tool meanwhile.
+    if (placing !== blueprint) return;
+    const check = checkPlacement(blueprint, col, row, terrain.get(tileKey(col, row)), index);
+    if (!check.ok) {
+      say(check.reason);
+      return;
+    }
+    void send(placeCommand(blueprint, col, row));
+    // Shift keeps the tool for placing more; the HQ is placed once.
+    if (!keepTool || blueprint.kind === 'found') stopPlacing();
   }
 
   // ---- Pointer ----------------------------------------------------------
   let down: { x: number; y: number; button: number } | null = null;
   let pointer = { x: 0, y: 0 };
   let hoverQueued = false;
+  /** False once the pointer left the map (for a panel, the build bar, another window). */
+  let pointerOnMap = false;
 
   function onHover(): void {
     hoverQueued = false;
     const rect = canvas.getBoundingClientRect();
-    hover = renderer.pickTile(pointer.x - rect.left, pointer.y - rect.top);
+    hover = pointerOnMap ? renderer.pickTile(pointer.x - rect.left, pointer.y - rect.top) : null;
     if (placing && hover) {
       const check = placementAt(hover.col, hover.row);
       tip.textContent = check.ok
@@ -271,14 +305,21 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     refreshHighlights();
   }
 
-  canvas.addEventListener('pointermove', (e) => {
-    pointer = { x: e.clientX, y: e.clientY };
+  const queueHover = () => {
     if (!hoverQueued) {
       hoverQueued = true;
       requestAnimationFrame(onHover);
     }
+  };
+  canvas.addEventListener('pointermove', (e) => {
+    pointer = { x: e.clientX, y: e.clientY };
+    pointerOnMap = true;
+    queueHover();
   });
+  // Zooming moves the map under a still pointer.
+  canvas.addEventListener('wheel', queueHover, { passive: true });
   canvas.addEventListener('pointerleave', () => {
+    pointerOnMap = false;
     hover = null;
     tip.hidden = true;
     refreshHighlights();
@@ -299,15 +340,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     }
     if (start.button !== 0 || !tile) return;
     if (placing) {
-      const check = placementAt(tile.col, tile.row);
-      if (!check.ok) {
-        say(check.reason);
-        return;
-      }
-      const blueprint = placing;
-      void send(placeCommand(blueprint, tile.col, tile.row));
-      // Shift keeps the tool for placing more; the HQ is placed once.
-      if (!e.shiftKey || blueprint.kind === 'found') stopPlacing();
+      void placeAt(tile.col, tile.row, e.shiftKey);
       return;
     }
     select(index.at(tile.col, tile.row) ?? null);
@@ -656,7 +689,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         population: m['population'] as PopulationSnapshot | undefined,
         logistics: m['logistics'] as LogisticsSnapshot | undefined,
       };
-      const wasFounded = index.founded;
+      const wasFounded = started ? index.founded : null;
+      started = true;
       index = new MapIndex({
         production: m['production'] as ProductionSnapshot | undefined,
         population: snap.population,

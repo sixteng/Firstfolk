@@ -41,7 +41,6 @@ const TERRAIN_COLORS: Record<string, number> = {
 };
 const MISSING_COLOR = 0xff00ff;
 const SNOW_COLOR = 0xf2f2f2;
-const RIVER_COLOR = 0x4c8dbf;
 /** Tiles at or above this height are drawn snow-capped. */
 const SNOW_HEIGHT = 90;
 const DEPOSIT_COLORS = [0xb0b0b0, 0x202020, 0xb5562a, 0xffffff, 0xc4793e, 0xff00ff];
@@ -362,11 +361,14 @@ export async function createThreeRenderer(
   /** The whole map as one textured plane, one texel per plan cell, under the chunk tiles. */
   const buildOverview = (data: WorldOverview) => {
     const pixels = new Uint8Array(data.w * data.h * 4);
+    // Rivers take the shallow water's colour, so they match the sea and lakes.
+    const shallow = terrainNames.indexOf('shallow-water');
+    const riverColor = shallow >= 0 ? tileColor(shallow, 0) : TERRAIN_COLORS['shallow-water']!;
     for (let y = 0; y < data.h; y++) {
       for (let x = 0; x < data.w; x++) {
         const c = y * data.w + x;
         const height = data.height[c]!;
-        let hex = data.river[c] ? RIVER_COLOR : tileColor(data.terrain[c]!, height);
+        let hex = data.river[c] ? riverColor : tileColor(data.terrain[c]!, height);
         if (!data.river[c] && height > 0) {
           // Lighten with height so mountain ranges read from far away.
           const lift = Math.min(60, height);

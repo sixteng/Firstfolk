@@ -1,7 +1,7 @@
 import { defineModule, intArg, maxArgs, type ModuleContext } from '@game/sim';
 import type { NetworkService, WorkforceService } from '@game/production';
 import type {} from '@game/time';
-import { hexDistance, offsetToAxial } from '@game/world';
+import { hexDistance, neighbor, offsetToAxial } from '@game/world';
 
 /** One level of the single house type. Houses start at level 0 and upgrade in place. */
 export interface HouseLevel {
@@ -22,8 +22,12 @@ export interface PenaltyStep {
 /** Tuning numbers. Layered like every module config: defaults, base game, difficulty, settings, mods. */
 export interface PopulationConfig {
   levels: HouseLevel[];
-  /** What 'population/found' sets up: the HQ's quarters and the first settlers. */
-  start: { settlers: number; quarters: number; clothed: boolean };
+  /**
+   * What founding sets up: the HQ's quarters and the first settlers. With
+   * `atStart`, the game founds it by itself next to the map's first start
+   * position (where the start depot stands); otherwise 'population/found' does.
+   */
+  start: { settlers: number; quarters: number; clothed: boolean; atStart: boolean };
   /** New arrivals bring basic clothes. */
   arrivalsClothed: boolean;
   /** Growth per network per day, in thousandths of a settler: a flat part plus a part per settler. */
@@ -85,7 +89,7 @@ export const POPULATION_DEFAULTS: PopulationConfig = {
       ],
     },
   ],
-  start: { settlers: 20, quarters: 20, clothed: true },
+  start: { settlers: 20, quarters: 20, clothed: true, atStart: false },
   arrivalsClothed: false,
   growthFlatPermille: 500,
   growthPerSettlerPermille: 10,
@@ -589,9 +593,33 @@ function firstHouse(s: PopulationState, network: number): number {
   return -1;
 }
 
+/** The HQ: quarters for the first settlers, who arrive with it. */
+function found(s: PopulationState, col: number, row: number, ctx: Ctx): void {
+  const { settlers, quarters, clothed } = ctx.config.start;
+  const h = addHouse(s, col, row, Math.max(1, quarters), ctx);
+  const p = pool(s, s.houseNetwork[h]!);
+  p.pop += settlers;
+  if (clothed) p.clothed += settlers;
+  recountCapacity(s, ctx);
+}
+
+/** Where the game founds the HQ by itself: the first dry, flat-enough neighbour of the start. */
+function startQuartersTile(ctx: Ctx): { col: number; row: number } | null {
+  const world = ctx.service('world');
+  const start = world.starts[0];
+  if (!start) return null;
+  const terrain = world.layers.denseLayer('terrain');
+  const unfit = new Set(['deep-water', 'shallow-water', 'mountain'].map((t) => world.terrainId(t)));
+  for (let dir = 0; dir < 6; dir++) {
+    const n = neighbor(start.col, start.row, dir);
+    if (world.layers.inBounds(n.col, n.row) && !unfit.has(terrain.get(n.col, n.row))) return n;
+  }
+  return null;
+}
+
 export const populationModule = defineModule<PopulationState, PopulationConfig>({
   id: 'population',
-  needs: ['time', 'network'],
+  needs: ['time', 'world', 'network'],
   provides: ['workforce'],
   defaults: POPULATION_DEFAULTS,
 
@@ -613,7 +641,7 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       if (cfg.penaltySteps[i]!.days < cfg.penaltySteps[i - 1]!.days)
         throw new Error('penaltySteps must be sorted by days');
     }
-    return {
+    const s: PopulationState = {
       houseCol: [],
       houseRow: [],
       houseSite: [],
@@ -638,6 +666,11 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       bySite: new Map(),
       commute: new Map(),
     };
+    if (cfg.start.atStart) {
+      const tile = startQuartersTile(ctx);
+      if (tile) found(s, tile.col, tile.row, ctx);
+    }
+    return s;
   },
 
   provide: (s, ctx) => ({
@@ -699,12 +732,8 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
     /** { col, row } — the HQ: quarters for the first settlers, who arrive with it. */
     'population/found'(s, d, ctx) {
       if (!isObj(d) || !isInt(d['col']) || !isInt(d['row'])) return;
-      const { settlers, quarters, clothed } = ctx.config.start;
-      const h = addHouse(s, d['col'], d['row'], Math.max(1, quarters), ctx);
-      const p = pool(s, s.houseNetwork[h]!);
-      p.pop += settlers;
-      if (clothed) p.clothed += settlers;
-      recountCapacity(s, ctx);
+      if (s.houseQuarters.some((q, h) => q > 0 && s.houseLevel[h] !== REMOVED)) return;
+      found(s, d['col'], d['row'], ctx);
     },
 
     /** { col, row } — a finished level-0 house. */

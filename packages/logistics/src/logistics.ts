@@ -257,7 +257,9 @@ function recomputeNetworks(s: LogisticsState, ctx: Ctx): void {
   }
 }
 
+/** Every building, house and depot is a site: building one clears the tile's tree. */
 function addSite(s: LogisticsState, ctx: Ctx, col: number, row: number): number {
+  ctx.service('world').clearTree(col, row);
   const site = s.sCol.length;
   s.sCol.push(col);
   s.sRow.push(row);
