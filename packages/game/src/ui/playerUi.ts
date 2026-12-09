@@ -211,6 +211,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     info,
     stock.element,
     netPanel,
+    // After the network panel and stock window: its CSS hides it while either is open.
     goals.element,
     tip,
     toast,
