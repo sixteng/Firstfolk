@@ -4,7 +4,7 @@ import { chunkData, type WorldState } from '@game/world';
 import { SimConsole } from '../console/simConsole';
 import type { GameSim } from './createGameSim';
 import type { FromWorker, ToWorker, WorkerTiming } from './protocol';
-import { restoreGame, saveGame, startGame, type GameSetup, type SaveGame } from './saveGame';
+import { restoreGame, saveGame, setupOf, startGame, type GameSetup, type SaveGame } from './saveGame';
 
 /** Most map chunks sent for one view request, so the tick loop never stalls for long. */
 const MAX_VIEW_CHUNKS = 6;
@@ -144,7 +144,7 @@ function start(setup: GameSetup, save: SaveGame | undefined, paused: boolean, ve
   sim = current;
   if (profiling) current.profile(() => performance.now());
   simConsole = made.console;
-  game = { setup: { seed: setup.seed, map: { ...setup.map } }, game: made.game };
+  game = { setup: setupOf(save ?? setup), game: made.game };
   clock.paused = paused;
   addClockCommands(current, simConsole);
   post({ type: 'ready', warnings });

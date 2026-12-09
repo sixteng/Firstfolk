@@ -26,6 +26,20 @@ export interface GameSetup {
   optionalMods?: string[];
 }
 
+/**
+ * Just the setup of a game or a save: seed, map, rules, difficulty and
+ * optional mods. What a running game keeps so its saves carry all of it.
+ */
+export function setupOf(s: GameSetup): GameSetup {
+  return {
+    seed: s.seed,
+    map: { ...s.map },
+    ...(s.rules ? { rules: { ...s.rules } } : {}),
+    ...(s.difficulty ? { difficulty: s.difficulty } : {}),
+    ...(s.optionalMods?.length ? { optionalMods: [...s.optionalMods] } : {}),
+  };
+}
+
 /** One command from the command stream, at the tick it runs. */
 export interface SavedCommand {
   tick: number;
@@ -210,6 +224,14 @@ export function checkSave(value: unknown): { save: SaveGame | null; problem: str
   const map = readMapSettings(v['map']);
   if (!map) return bad('The save has invalid map settings.');
   v['map'] = map;
+  // Saves made before this fix dropped the optional mod list but still name
+  // the mods they ran with: take the optional ones from there.
+  if (v['optionalMods'] === undefined && Array.isArray(v['mods'])) {
+    const ids = (v['mods'] as { id?: unknown }[])
+      .map((m) => m?.id)
+      .filter((id): id is string => typeof id === 'string' && optionalGameMods().some((o) => o.id === id));
+    if (ids.length > 0) v['optionalMods'] = ids;
+  }
   if (v['difficulty'] !== undefined && !isDifficulty(v['difficulty']))
     return bad('The save has an unknown difficulty.');
   const optional = v['optionalMods'];

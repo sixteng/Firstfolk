@@ -4,7 +4,7 @@ import { SimConsole } from '../console/simConsole';
 import { createGameSim, FOUND_AT_START } from './createGameSim';
 import { optionalModsById } from './gameMods';
 import { NORMAL_MAP } from './mapSettings';
-import { restoreGame, saveGame, startGame, type GameSetup } from './saveGame';
+import { checkSave, restoreGame, saveGame, setupOf, startGame, type GameSetup } from './saveGame';
 
 const flat = {
   id: 'small-flat',
@@ -110,5 +110,30 @@ describe('eras mod (optional)', () => {
     expect(back.hash).toBe(save.hash);
     expect(back.game.sim.snapshot().modules['eras']).toBeDefined();
     expect(back.warnings).toEqual([]);
+  });
+
+  it('a running game keeps its whole setup, so its saves load with the mod (and difficulty)', () => {
+    const setup: GameSetup = { seed: 4, map: { ...NORMAL_MAP }, difficulty: 'hard', optionalMods: ['eras'] };
+    const { game, console } = startGame(setup);
+    console.exec('step 20');
+    const save = saveGame(setupOf(setup), game, console);
+    expect(save.optionalMods).toEqual(['eras']);
+    expect(save.difficulty).toBe('hard');
+    expect(restoreGame(save).hash).toBe(save.hash);
+  });
+
+  it('loads a save that lost its optional mod list, from the mods it names', () => {
+    const setup: GameSetup = { seed: 6, map: { ...NORMAL_MAP }, optionalMods: ['eras'] };
+    const { game, console } = startGame(setup);
+    console.exec('step 20');
+    // As saves were made before the fix: the running game forgot the optional mods.
+    const save = saveGame({ seed: 6, map: { ...NORMAL_MAP } }, game, console);
+    expect(save.optionalMods).toBeUndefined();
+    const checked = checkSave(JSON.parse(JSON.stringify(save)));
+    expect(checked.save?.optionalMods).toEqual(['eras']);
+    const back = restoreGame(checked.save!);
+    expect(back.mode).toBe('state');
+    expect(back.hash).toBe(save.hash);
+    expect(back.game.sim.snapshot().modules['eras']).toBeDefined();
   });
 });
