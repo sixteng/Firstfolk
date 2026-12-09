@@ -406,7 +406,8 @@ export function createStockWindow(
       ),
       el('div', { class: 'ctl' }, everywhere),
       el('h3', {}, `Network ${d.network} stock line`),
-      el('div', { class: 'ctl' }, el('span', {}, 'Min'), minIn, el('span', {}, 'Max'), maxIn, to),
+      el('div', { class: 'ctl' }, el('span', {}, 'Min'), minIn, el('span', {}, 'Max'), maxIn),
+      el('div', { class: 'ctl' }, to),
       el(
         'div',
         { class: 'note' },

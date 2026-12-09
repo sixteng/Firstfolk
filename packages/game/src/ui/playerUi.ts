@@ -1484,10 +1484,14 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       el(
         'tr',
         {},
-        el('th', {}, 'Good'),
-        el('th', { title: 'Min: kept for this network. Max: workshops stop here' }, 'Min–Max'),
+        el('th', {}, ''),
+        el(
+          'th',
+          { class: 'nowrap', title: 'Min: kept for this network. Max: workshops stop here' },
+          'Min–Max',
+        ),
         el('th', {}, 'Stock'),
-        el('th', {}, 'Coming'),
+        el('th', { title: 'Coming in by caravan' }, 'In'),
       ),
     );
     for (const l of balance) {
@@ -1579,7 +1583,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       },
       icon(good, goodName(good)),
       goodName(good),
-      toMax ? ' ↑ Max' : '',
+      toMax ? ' ↑' : '',
     );
 
   function rationSelect(id: number, override: string | null): HTMLSelectElement {

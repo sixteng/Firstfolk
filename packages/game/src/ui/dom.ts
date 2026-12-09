@@ -127,6 +127,7 @@ export const UI_CSS = `
 .ui-panel .links > div { display: flex; align-items: center; gap: 4px; margin: 2px 0; }
 .ui-panel .links button { padding: 2px 7px 3px; }
 .ui-panel select.flag { max-width: 96px; padding: 3px 24px 3px 6px; }
+.ui-panel th.nowrap { white-space: nowrap; }
 #ui-network table input[type=number], #ui-network .add-line input[type=number] { width: 52px; }
 #ui-network tr.default-line input, #ui-network tr.default-line select { font-style: italic; opacity: .75; }
 #ui-network .add-line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
