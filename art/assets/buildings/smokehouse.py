@@ -44,12 +44,16 @@ def build(a):
         kit.plank_walls(p, w, d, hgt, z0, cx=cx, cy=cy, boards=5)
     p.stage = 3
     if walls == "stone":
-        p.box((w + .1, d + .1, hgt * .7), loc=(cx, cy, z0 + hgt * .35), bevel=.04,
+        p.box((w + .1, d + .1, hgt * .7), loc=(cx, cy, z0 + hgt * .35), bevel=.04, wobble=0,
               colour=lambda co, n: mix(fd.stone_col(co, n), fd.SOOT, .3 * smooth(z0, z0 + hgt, co.z)))
-    # smoke stains running up the walls
-    for sy in (-1,):
-        p.box((w * .7, .02, hgt * .45), loc=(cx, cy + sy * (d / 2 + .035), z0 + hgt * .78),
-              colour=lambda co, n: mix(C["plank_dark"], fd.SOOT, .55 * smooth(z0 + hgt * .55, z0 + hgt, co.z)), wobble=0)
+    # smoke stains running up all four walls, darkest under the eaves
+    zs0, zs1 = z0 + hgt * .35, z0 + hgt
+    off = .05 if walls != "stone" else .07
+    fd.soot_streaks(p, cx + .1, cx + w / 2 - .08, cy - d / 2 - off, zs0, zs1, facing=-1, n=3, seed=v)
+    fd.soot_streaks(p, cx - w / 2 + .08, cx + w / 2 - .08, cy + d / 2 + off, zs0, zs1, facing=1, n=4, seed=v + 1)
+    for sx in (-1, 1):
+        fd.soot_streaks(p, cy - d / 2 + .08, cy + d / 2 - .08, cx + sx * (w / 2 + off), zs0, zs1, facing=2 * sx, n=3, seed=v + 2 + sx)
+    p.box((w + .06, d + .06, .14), loc=(cx, cy, z0 + hgt - .07), colour=fd.SOOT, wobble=0)   # black band under the eaves
     kit.gable_end(p, w, d, pitch, z0 + hgt, fd.SOOT if vents else C["plank_dark"], cx=cx, cy=cy)
     if vents:
         for sx in (-1, 1):
@@ -58,11 +62,35 @@ def build(a):
     st.window(a, cx + w / 2, cy + .1, z0 + 1.0, "right", w=.2, h=.2)
 
     p.stage = 4
-    kit.gable_roof(p, w, d, pitch, z0 + hgt, oh=r.uniform(.22, .28), kind=roof, cx=cx, cy=cy)
+    roh = r.uniform(.22, .28)
+    kit.gable_roof(p, w, d, pitch, z0 + hgt, oh=roh, kind=roof, cx=cx, cy=cy)
+    # soot-black barge boards along both gable verges and a dark eave fascia: the roof edge reads smoky
+    p.stage = 4.8
+    oh_ = roh
+    ang = math.atan2(pitch, d / 2)
+    Lv = (d / 2 + oh_) / math.cos(ang)
+    for sx in (-1, 1):
+        for side in (-1, 1):
+            yy = cy + side * (Lv / 2 * math.cos(ang))
+            zz = z0 + hgt + pitch - Lv / 2 * math.sin(ang) + .2
+            p.box((.07, Lv, .16), loc=(cx + sx * (w / 2 + oh_ + .02), yy, zz), rot=(-side * ang, 0, 0), colour=fd.SOOT, wobble=0)
+    # soot streaks running down both roof slopes from the ridge vent
+    lift = .27 if roof == "thatch" else .15
+    for side in (-1, 1):
+        for i in range(4):
+            sl = Lv * (.3 + .18 * ((i * 3 + v + side) % 4) / 3)     # streak length down the slope
+            xs = cx + (-w * .3 + w * .6 * i / 3) + ((i + v) % 3 - 1) * .05
+            sm = sl / 2
+            yy = cy + side * (sm * math.cos(ang) + lift * math.sin(ang))
+            zz = z0 + hgt + pitch - sm * math.sin(ang) + lift * math.cos(ang)
+            p.box((.16 + .06 * (i % 2), sl, .03), loc=(xs, yy, zz), rot=(-side * ang, 0, 0), wobble=0,
+                  colour=lambda co, n, z_top=z0 + hgt + pitch: mix(mix(C["plank_dark"], fd.SOOT, .5), fd.SOOT,
+                                                                    smooth(z_top - 1.0, z_top, co.z)))
     p.stage = 4.9  # the ridge vent: a raised mini roof on stubby posts, black gap below
     zr = z0 + hgt + pitch + .08
     vw = w * .7
     p.box((vw, .3, .2), loc=(cx, cy, zr + .02), colour=fd.SOOT, wobble=0)
+    p.box((vw + .3, .7, .06), loc=(cx, cy, zr - .1), colour=fd.SOOT, wobble=0)   # soot-black ridge patch
     for sx in (-1, 0, 1):
         p.box((.06, .06, .28), loc=(cx + sx * (vw / 2 - .03), cy, zr + .1), colour=C["beam"], wobble=0)
     st.lean_roof(p, vw + .1, .55, .18, zr + .22, oh=.1, kind="tile" if roof == "tile" else "thatch", cx=cx, cy=cy)

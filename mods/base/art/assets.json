@@ -238,7 +238,7 @@
    "name": "Bakery",
    "source": "art/assets/buildings/bakery.py",
    "reference": "art/reference/bakery.jpg",
-   "meshHash": "d9cb0948f01e9f21",
+   "meshHash": "5193c62ea865deb0",
    "maxStage": 5
   },
   "beer": {
@@ -299,14 +299,14 @@
    "variants": [
     {
      "file": "models/brewery/v0.glb",
-     "tris": 7948,
+     "tris": 7976,
      "bounds": {
-      "min": [-1.3614, -0.0088, -1.008],
-      "max": [1.2345, 1.9972, 0.9988]
+      "min": [-1.3614, -0.0087, -1.008],
+      "max": [1.2345, 1.9972, 1.0048]
      },
      "sockets": {
       "socket_door": {
-       "pos": [-0.1783, 0.0, 0.6549],
+       "pos": [0.0717, 0.0, 0.5299],
        "yaw": 0.0
       },
       "socket_entry": {
@@ -326,21 +326,21 @@
        "yaw": 0
       },
       "socket_work_0": {
-       "pos": [-0.5033, 0.0, 0.6549],
+       "pos": [-0.5033, 0.0, 0.9399],
        "yaw": 1.5708
       }
      }
     },
     {
      "file": "models/brewery/v1.glb",
-     "tris": 7940,
+     "tris": 7968,
      "bounds": {
       "min": [-1.2191, -0.0084, -0.9934],
-      "max": [1.3456, 2.0069, 0.9859]
+      "max": [1.3456, 2.0069, 0.9909]
      },
      "sockets": {
       "socket_door": {
-       "pos": [0.1126, 0.0, 0.6407],
+       "pos": [-0.1374, 0.0, 0.5157],
        "yaw": -0.0
       },
       "socket_entry": {
@@ -360,21 +360,21 @@
        "yaw": 0
       },
       "socket_work_0": {
-       "pos": [0.4376, 0.0, 0.6407],
+       "pos": [0.4376, 0.0, 0.9257],
        "yaw": -1.5708
       }
      }
     },
     {
      "file": "models/brewery/v2.glb",
-     "tris": 9000,
+     "tris": 9028,
      "bounds": {
       "min": [-1.3462, -0.008, -0.9936],
       "max": [1.0708, 2.0192, 0.9833]
      },
      "sockets": {
       "socket_door": {
-       "pos": [-0.152, 0.0, 0.6392],
+       "pos": [0.098, 0.0, 0.5142],
        "yaw": 0.0
       },
       "socket_entry": {
@@ -394,21 +394,21 @@
        "yaw": 0
       },
       "socket_work_0": {
-       "pos": [-0.477, 0.0, 0.6392],
+       "pos": [-0.477, 0.0, 0.9242],
        "yaw": 1.5708
       }
      }
     },
     {
      "file": "models/brewery/v3.glb",
-     "tris": 7716,
+     "tris": 7744,
      "bounds": {
       "min": [-1.2005, -0.0101, -0.9872],
-      "max": [1.3188, 2.0712, 0.9833]
+      "max": [1.3188, 2.0712, 0.9872]
      },
      "sockets": {
       "socket_door": {
-       "pos": [0.232, 0.0, 0.6357],
+       "pos": [-0.018, 0.0, 0.5107],
        "yaw": -0.0
       },
       "socket_entry": {
@@ -428,21 +428,21 @@
        "yaw": 0
       },
       "socket_work_0": {
-       "pos": [0.557, 0.0, 0.6357],
+       "pos": [0.557, 0.0, 0.9207],
        "yaw": -1.5708
       }
      }
     },
     {
      "file": "models/brewery/v4.glb",
-     "tris": 8316,
+     "tris": 8344,
      "bounds": {
-      "min": [-1.3473, -0.0087, -1.0109],
-      "max": [1.2288, 2.0344, 1.0048]
+      "min": [-1.3473, -0.0089, -1.0109],
+      "max": [1.2288, 2.0344, 1.0077]
      },
      "sockets": {
       "socket_door": {
-       "pos": [-0.1528, 0.0, 0.6622],
+       "pos": [0.0972, 0.0, 0.5372],
        "yaw": 0.0
       },
       "socket_entry": {
@@ -462,21 +462,21 @@
        "yaw": 0
       },
       "socket_work_0": {
-       "pos": [-0.4778, 0.0, 0.6622],
+       "pos": [-0.4778, 0.0, 0.9472],
        "yaw": 1.5708
       }
      }
     },
     {
      "file": "models/brewery/v5.glb",
-     "tris": 8900,
+     "tris": 8928,
      "bounds": {
       "min": [-1.0478, -0.0068, -1.0037],
-      "max": [1.3176, 2.0074, 0.9975]
+      "max": [1.3176, 2.0074, 1.0039]
      },
      "sockets": {
       "socket_door": {
-       "pos": [0.2239, 0.0, 0.6525],
+       "pos": [-0.0261, 0.0, 0.5275],
        "yaw": -0.0
       },
       "socket_entry": {
@@ -496,7 +496,7 @@
        "yaw": 0
       },
       "socket_work_0": {
-       "pos": [0.5489, 0.0, 0.6525],
+       "pos": [0.5489, 0.0, 0.9375],
        "yaw": -1.5708
       }
      }
@@ -505,7 +505,7 @@
    "name": "Brewery",
    "source": "art/assets/buildings/brewery.py",
    "reference": "art/reference/brewery.jpg",
-   "meshHash": "ae66653fd9d9fc74",
+   "meshHash": "ebb58d3a6483ac70",
    "maxStage": 5
   },
   "bricks": {
@@ -4582,7 +4582,7 @@
    "no_windows": true,
    "source": "art/assets/buildings/salt-works.py",
    "reference": "art/reference/salt-works.jpg",
-   "meshHash": "70b9b1f7e7d29875",
+   "meshHash": "8a43da7322affcbc",
    "maxStage": 5
   },
   "sawmill": {
@@ -5231,7 +5231,7 @@
    "variants": [
     {
      "file": "models/smokehouse/v0.glb",
-     "tris": 7240,
+     "tris": 7552,
      "bounds": {
       "min": [-0.9913, -0.0112, -0.7461],
       "max": [0.7295, 1.9647, 0.7872]
@@ -5261,7 +5261,7 @@
     },
     {
      "file": "models/smokehouse/v1.glb",
-     "tris": 7836,
+     "tris": 7920,
      "bounds": {
       "min": [-0.7164, -0.0076, -0.7692],
       "max": [0.9636, 1.934, 0.8136]
@@ -5291,7 +5291,7 @@
     },
     {
      "file": "models/smokehouse/v2.glb",
-     "tris": 7720,
+     "tris": 7992,
      "bounds": {
       "min": [-0.9714, -0.0078, -0.758],
       "max": [0.7185, 1.9577, 0.7964]
@@ -5321,7 +5321,7 @@
     },
     {
      "file": "models/smokehouse/v3.glb",
-     "tris": 6360,
+     "tris": 6672,
      "bounds": {
       "min": [-0.7207, -0.0099, -0.7485],
       "max": [0.9755, 1.9078, 0.7895]
@@ -5351,7 +5351,7 @@
     },
     {
      "file": "models/smokehouse/v4.glb",
-     "tris": 7436,
+     "tris": 7520,
      "bounds": {
       "min": [-0.9879, -0.0078, -0.7527],
       "max": [0.736, 1.9185, 0.7935]
@@ -5381,7 +5381,7 @@
     },
     {
      "file": "models/smokehouse/v5.glb",
-     "tris": 7636,
+     "tris": 7908,
      "bounds": {
       "min": [-0.7427, -0.006, -0.7596],
       "max": [0.9981, 1.9962, 0.8008]
@@ -5413,7 +5413,7 @@
    "name": "Smokehouse",
    "source": "art/assets/buildings/smokehouse.py",
    "reference": "art/reference/smokehouse.jpg",
-   "meshHash": "58ab0d9ec67451ab",
+   "meshHash": "ac38dd9c228cc36a",
    "maxStage": 5
   },
   "stone": {
