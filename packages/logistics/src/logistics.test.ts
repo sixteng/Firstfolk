@@ -121,6 +121,26 @@ describe('logistics', () => {
     expect(log(sim).dStock[0]![0]).toBe(5);
   });
 
+  it('never sends a depot more than it has room for', () => {
+    const sim = makeSim({ logistics: { startStock: [] } });
+    command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+    run(sim, 1);
+    command(sim, 'network/addStock', { network: 0, good: 'stone', amount: 78 });
+    command(sim, 'network/setKeep', { network: 0, good: 'planks', amount: 50 });
+    const { net } = p(sim);
+    const site = net.addSite(35, 30);
+    net.offer(site, 'planks', 10);
+    const s = log(sim);
+    const total = (a: number[][]) => (a[0] ?? []).reduce((x, y) => x + y, 0);
+    for (let t = 0; t < 800; t++) {
+      sim.step();
+      // Storage 80: stock and goods on the way never pass it.
+      expect(total(s.dStock) + total(s.dIncoming)).toBeLessThanOrEqual(80);
+    }
+    expect(total(s.dStock)).toBe(80);
+    expect(units(p(sim).pickedUp, site, 'planks')).toBe(2);
+  });
+
   it('relays goods between depots of one network', () => {
     const sim = makeSim({ logistics: { startStock: [] } });
     command(sim, 'logistics/placeDepot', { col: 20, row: 30 });

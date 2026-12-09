@@ -502,6 +502,7 @@ function dropJob(s: LogisticsState, p: number): void {
   if (st === Porter.Fetch) {
     add(s.sTaken, s.pSource[p]!, g, -1);
     if (s.pDestKind[p] === DEST_SITE) reopen(s, s.pDest[p]!, g);
+    else add(s.dIncoming, s.pDest[p]!, g, -1);
   } else if (st === Porter.Carry) {
     if (s.pDestKind[p] === DEST_SITE) reopen(s, s.pDest[p]!, g);
     else {
@@ -526,17 +527,20 @@ function removeSite(s: LogisticsState, ctx: Ctx, site: number): void {
     const g = s.pGood[p]!;
     if (st === Porter.Fetch && s.pSource[p] === site) {
       if (s.pDestKind[p] === DEST_SITE) reopen(s, s.pDest[p]!, g);
+      else add(s.dIncoming, s.pDest[p]!, g, -1);
       goHome(s, ctx, p);
     } else if (st === Porter.Fetch && s.pDestKind[p] === DEST_SITE && s.pDest[p] === site) {
       add(s.sTaken, s.pSource[p]!, g, -1);
       goHome(s, ctx, p);
     } else if (st === Porter.Carry && s.pDestKind[p] === DEST_SITE && s.pDest[p] === site) {
-      // Bring it to the home depot instead.
+      // Bring it to the home depot instead, or a neighbour with room when home is full.
       const home = s.pDepot[p]!;
+      const other = hasRoom(s, ctx, home) ? -1 : storeElsewhere(s, ctx, home, g);
+      const to = other >= 0 ? other : home;
       s.pDestKind[p] = DEST_DEPOT;
-      s.pDest[p] = home;
-      add(s.dIncoming, home, g, 1);
-      setPath(s, p, pathToDepot(s, ctx, s.pTile[p]!, home));
+      s.pDest[p] = to;
+      add(s.dIncoming, to, g, 1);
+      setPath(s, p, pathToDepot(s, ctx, s.pTile[p]!, to));
     }
   }
 }
@@ -548,7 +552,13 @@ function removeSite(s: LogisticsState, ctx: Ctx, site: number): void {
 function found(s: LogisticsState, ctx: Ctx, col: number, row: number): void {
   const d = placeDepot(s, ctx, col, row, -1, true);
   if (d < 0) return;
-  for (const { good, amount } of ctx.config.startStock) add(s.dStock, d, goodId(s, good), amount);
+  // The start stock, as far as the HQ has room for it.
+  let room = level(s, ctx, d).storage;
+  for (const { good, amount } of ctx.config.startStock) {
+    const n = Math.min(amount, room);
+    add(s.dStock, d, goodId(s, good), n);
+    room -= n;
+  }
   ctx.emit('settlement/founded', { site: s.dSite[d]!, col, row });
 }
 
@@ -567,6 +577,7 @@ function removeDepot(s: LogisticsState, ctx: Ctx, d: number): void {
     } else if (s.pState[p] === Porter.Fetch && s.pDestKind[p] === DEST_DEPOT && s.pDest[p] === d) {
       // On the way to a pile for the removed depot: bring it home instead.
       s.pDest[p] = s.pDepot[p]!;
+      add(s.dIncoming, s.pDest[p]!, s.pGood[p]!, 1);
     } else if (s.pFinal[p] === d) {
       s.pFinal[p] = -1;
     }
@@ -631,6 +642,8 @@ function startFetch(
   path: Int32Array,
 ): void {
   add(s.sTaken, src, g, 1);
+  // Bound for a depot: it counts against the depot's room from now, so no more is sent than fits.
+  if (destKind === DEST_DEPOT) add(s.dIncoming, dest, g, 1);
   s.pState[p] = Porter.Fetch;
   s.pGood[p] = g;
   s.pSource[p] = src;
@@ -857,6 +870,8 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
           // them: pulling from farther away instead leaves units mid-chain, they
           // stop counting as inbound and the deficit pulls yet more.
           if (src < 0 || idle[src]!.length === 0) break;
+          // Relays don't check the hop's room: the unit only passes through, and
+          // waiting on a full depot in the middle would stall the whole chain.
           const hop = paths.next.get(src)!;
           const p = take(src);
           add(s.dStock, src, g, -1);
@@ -961,6 +976,7 @@ function arrive(s: LogisticsState, ctx: Ctx, p: number): void {
       add(s.sTaken, src, g, -1);
       if (!s.sAlive[src] || val(s.sPile, src, g) <= 0) {
         if (s.pDestKind[p] === DEST_SITE) reopen(s, s.pDest[p]!, g);
+        else add(s.dIncoming, s.pDest[p]!, g, -1);
         goHome(s, ctx, p);
         return;
       }
@@ -969,7 +985,6 @@ function arrive(s: LogisticsState, ctx: Ctx, p: number): void {
       s.pState[p] = Porter.Carry;
       const dest = s.pDest[p]!;
       if (s.pDestKind[p] === DEST_DEPOT) {
-        add(s.dIncoming, dest, g, 1);
         setPath(s, p, pathToDepot(s, ctx, s.pTile[p]!, dest));
         return;
       }
