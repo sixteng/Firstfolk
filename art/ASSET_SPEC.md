@@ -133,3 +133,4 @@ The art director reviews the reference image against this spec before anything i
 - Files are big (about 750 KB per building variant, uncompressed floats). Compression (meshopt/quantisation) comes later.
 - Settler animation format (skinned glTF vs vertex animation textures) is decided with the renderer.
 - LODs: none yet; at map zoom buildings become icons.
+- Keep fires clear of work spots: a `work_<n>` must not stand between the camera and a `_FIRE` face (the worker hides the fire). Put the worker beside the fire, facing it.

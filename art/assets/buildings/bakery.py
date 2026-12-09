@@ -77,7 +77,7 @@ def build(a):
     a.socket("in_0", (cx - w / 2 - .5, .45, 0), yaw=math.pi / 2)       # flour sacks on the left side
     a.socket("in_1", (cx - w / 2 - .45, -d / 2 - .55, 0), yaw=0)       # water
     a.socket("in_2", (ox, oy + orad + .55, 0), yaw=0)             # fuel behind the oven
-    a.socket("work_0", (ox, my - .55, 0), yaw=math.pi)                 # at the oven mouth
+    a.socket("work_0", (ox + orad * .9, my - .45, 0), yaw=math.pi * 1.25)   # beside the oven mouth, not in front of the fire
     extras = ["barrel", "trough", "stump"]
     r.shuffle(extras)
     for e in extras[:r.randint(1, 2)]:
