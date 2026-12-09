@@ -1034,11 +1034,40 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     return d ? d.network : -1;
   };
 
+  /** Whether the construction site on a tile is supplied from another network; undefined if it isn't one. */
+  const afarAt = (col: number, r: number): boolean | undefined =>
+    snap.logistics?.constructing?.find((x) => x.col === col && x.row === r)?.afar;
+
+  /** The "supplied from another network" switch of a construction site. */
+  const supplyRow = (col: number, r: number): Node[] => {
+    const afar = afarAt(col, r);
+    if (afar === undefined) return [];
+    const box = el('input', { type: 'checkbox' }) as HTMLInputElement;
+    box.checked = afar;
+    box.onchange = () => void send(`supply-from-afar ${col} ${r} ${box.checked ? 'on' : 'off'}`);
+    return [
+      row(
+        'Supply',
+        el(
+          'label',
+          {
+            class: 'check',
+            title:
+              'Goods and a builder come from the nearest depot of another network, e.g. for an outpost without settlers yet',
+          },
+          box,
+          ' From another network',
+        ),
+      ),
+    ];
+  };
+
   /** Progress, materials and builders of a construction site. */
   const siteRows = (
     construction: number,
     materials: Record<string, { have: number; need: number }> | undefined,
     builders: number | undefined,
+    at?: { col: number; row: number },
   ): Node[] => {
     const list = Object.entries(materials ?? {});
     // Builders work only as far as the goods on site allow (the share delivered).
@@ -1056,6 +1085,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
             ? el('span', { class: 'warn' }, 'waiting for goods')
             : 'at work',
       ),
+      ...(at ? supplyRow(at.col, at.row) : []),
     ];
   };
 
@@ -1098,7 +1128,14 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       return;
     }
     const t0 = selected;
-    const signature = JSON.stringify([selected, detail, confirmRemove, network, infoTab]);
+    const signature = JSON.stringify([
+      selected,
+      detail,
+      confirmRemove,
+      network,
+      infoTab,
+      afarAt(selected.col, selected.row),
+    ]);
     if (signature === lastInfo || pressingInfo) return;
     lastInfo = signature;
     // The Storage tab takes the panel's place.
@@ -1130,7 +1167,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         levelRow(b.level, (type?.upgradeLevels ?? b.level) + 1, { row }),
         row('Status', el('span', { class: b.status === 0 ? 'good' : 'warn' }, buildingStatus(b))),
       );
-      if (b.construction !== undefined) body.push(...siteRows(b.construction, b.materials, b.builders));
+      if (b.construction !== undefined) body.push(...siteRows(b.construction, b.materials, b.builders, t));
       // Prospector's hut: its area; a mine or quarry: what is left in its reach.
       if (detail?.['area']) body.push(...prospectRows(detail['area'] as ProspectArea, row));
       if (detail?.['left'] !== undefined && detail['left'] !== null)
@@ -1224,7 +1261,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         el('div', { class: 'ff-title' }, buildingName(c.kind), close),
         picture(t),
         row('Status', el('span', { class: 'warn' }, 'Under construction')),
-        ...siteRows(c.construction, c.materials, c.builders),
+        ...siteRows(c.construction, c.materials, c.builders, t),
         el('div', { class: 'dim' }, kindOf(c.kind).siteNote),
         el(
           'div',

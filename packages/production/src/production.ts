@@ -563,6 +563,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     const cost = buildCostOf(s.tables.buildings[s.type[b]!]!, ctx.config);
     const work = { built: s.built, builders: s.builders, need: s.buildNeed };
     if (!advanceSite(work, b, s.site[b]!, s.col[b]!, s.row[b]!, cost, network, ctx)) return;
+    ctx.service('network').constructing?.(s.site[b]!, false);
     s.status[b] = Status.NoWorkers;
     ctx.emit('production/built', { building: b });
   }
@@ -576,6 +577,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     if (!advanceSite(work, c, site, s.cCol[c]!, s.cRow[c]!, cost, network, ctx)) return;
     s.cSite[c] = -1;
     s.bySiteC.delete(site);
+    ctx.service('network').constructing?.(site, false);
     ctx.emit('construction/finished', { site });
   }
 
@@ -788,6 +790,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
           s.buildNeed.push(cost.goods.map((c) => c.amount));
           s.status[b] = Status.UnderConstruction;
           const net = ctx.service('network');
+          net.constructing?.(site, true);
           for (const c of cost.goods) net.request(site, c.good, c.amount);
         } else {
           s.built.push(-1);
@@ -1278,6 +1281,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         s.cBuilders.push(0);
         s.cNeed.push(cost.goods.map((c) => c.amount));
         const net = ctx.service('network');
+        net.constructing?.(site, true);
         for (const c of cost.goods) net.request(site, c.good, c.amount);
       },
 

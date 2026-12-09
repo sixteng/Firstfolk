@@ -47,6 +47,12 @@ export interface NetworkService {
    * unit taken away arrives as a 'network/pickedUp' event.
    */
   offer(site: number, good: string, amount: number): void;
+  /**
+   * Optional: a site became a construction site (true) or stopped being one,
+   * finished or removed (false). The network may supply a construction site
+   * differently, e.g. from another network while its own can't.
+   */
+  constructing?(site: number, on: boolean): void;
 }
 
 /** Provided by housing and population. */
