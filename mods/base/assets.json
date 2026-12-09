@@ -347,10 +347,11 @@
       "tool": "tool-axe"
     },
     "forester": {
-      "hat": "hat-woodcutter"
+      "hat": "hat-woodcutter",
+      "tool": "tool-spade"
     },
     "woodworker": {
-      "tool": "tool-saw"
+      "tool": "tool-hammer"
     },
     "sawmill": {
       "tool": "tool-saw"
@@ -376,20 +377,21 @@
       "hat": "hat-farmer"
     },
     "mill": {
-      "hat": "hat-baker"
+      "hat": "hat-miller"
     },
     "bakery": {
       "hat": "hat-baker"
     },
     "brewery": {
-      "hat": "hat-baker"
+      "hat": "hat-brewer",
+      "tool": "tool-paddle"
     },
     "smokehouse": {
-      "hat": "hat-baker"
+      "hat": "hat-brewer"
     },
     "salt-works": {
-      "hat": "hat-builder",
-      "tool": "tool-pick"
+      "hat": "hat-farmer",
+      "tool": "tool-rake"
     },
     "coal-mine": {
       "hat": "hat-miner",
@@ -403,22 +405,25 @@
     },
     "clay-pit": {
       "hat": "hat-miner",
-      "tool": "tool-pick"
+      "tool": "tool-spade"
     },
     "smelter": {
-      "tool": "tool-hammer",
+      "tool": "tool-tongs",
       "work": "work-hammer"
     },
     "toolsmith": {
       "tool": "tool-hammer",
-      "work": "work-hammer"
+      "work": "work-hammer",
+      "hat": "hat-smith"
     },
     "weaponsmith": {
       "tool": "tool-hammer",
-      "work": "work-hammer"
+      "work": "work-hammer",
+      "hat": "hat-smith"
     },
     "kiln": {
-      "hat": "hat-builder"
+      "hat": "hat-builder",
+      "tool": "tool-tongs"
     }
   },
   "goods": {

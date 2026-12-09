@@ -459,6 +459,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![hat-baker](hat-baker.jpg)
 
+### Hat (brewer) (`hat-brewer`)
+
+![hat-brewer](hat-brewer.jpg)
+
 ### Hat (builder) (`hat-builder`)
 
 ![hat-builder](hat-builder.jpg)
@@ -471,9 +475,17 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![hat-farmer](hat-farmer.jpg)
 
+### Hat (miller) (`hat-miller`)
+
+![hat-miller](hat-miller.jpg)
+
 ### Hat (miner) (`hat-miner`)
 
 ![hat-miner](hat-miner.jpg)
+
+### Hat (smith) (`hat-smith`)
+
+![hat-smith](hat-smith.jpg)
 
 ### Hat (stonecutter) (`hat-stonecutter`)
 
@@ -495,9 +507,17 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![tool-hammer](tool-hammer.jpg)
 
+### Tool (paddle) (`tool-paddle`)
+
+![tool-paddle](tool-paddle.jpg)
+
 ### Tool (pick) (`tool-pick`)
 
 ![tool-pick](tool-pick.jpg)
+
+### Tool (rake) (`tool-rake`)
+
+![tool-rake](tool-rake.jpg)
 
 ### Tool (saw) (`tool-saw`)
 
@@ -506,6 +526,14 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 ### Tool (scythe) (`tool-scythe`)
 
 ![tool-scythe](tool-scythe.jpg)
+
+### Tool (spade) (`tool-spade`)
+
+![tool-spade](tool-spade.jpg)
+
+### Tool (tongs) (`tool-tongs`)
+
+![tool-tongs](tool-tongs.jpg)
 
 ## settler
 
