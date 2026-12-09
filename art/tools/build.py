@@ -35,8 +35,9 @@ STAGES_SHOWN = [0, 1, 2, 3, 4.45, 5]
 
 # Budgets in triangles, and how far a building may reach from its centre (world units).
 TRI_BUDGET = {"small": 8000, "medium": 12000, "large": 18000, "settler": 1600, "good": 400,
-              "nature": 1500, "terrain": 3000, "prop": 1200}
-REACH = {"small": 1.5, "medium": 2.1, "large": 2.9}
+              "nature": 1500, "terrain": 3000, "prop": 1200,
+              "extension": 2500}
+REACH = {"small": 1.5, "medium": 2.1, "large": 2.9, "extension": 0.6}
 BUILDING_SOCKETS = ("socket_door", "socket_entry")
 
 
@@ -249,16 +250,17 @@ def check(meta, results):
             st = [x for x in s["stages"] if x <= 5]
             if len({int(x) for x in st}) < 4 or max(st) < 5 or min(st) > 1:
                 E.append(f"{tag}: construction stages {st} must span 0/1 to 5 with at least 4 whole stages")
-            if not any(u < 99 for u in s["untils"]):
+            ext = size == "extension"   # a building's add-on prop (<type>.<ext> or ext.<ext>): no door, stock or site
+            if not any(u < 99 for u in s["untils"]) and not ext:
                 E.append(f"{tag}: no construction-site parts (_UNTIL < 99): stakes, scaffolding, material piles")
-            if s["player"] == 0:
+            if s["player"] == 0 and not ext:
                 E.append(f"{tag}: no player-colour parts (banner, sign or trim)")
             if s["emit"] == 0 and not meta.get("no_windows"):
                 W.append(f"{tag}: no glowing windows (set no_windows in META if intended)")
-            for k in BUILDING_SOCKETS:
+            for k in () if ext else BUILDING_SOCKETS:
                 if k not in socks:
                     E.append(f"{tag}: missing {k}")
-            if not any(k.startswith(("socket_in_", "socket_out_")) for k in socks) and not meta.get("no_stock"):
+            if not any(k.startswith(("socket_in_", "socket_out_")) for k in socks) and not meta.get("no_stock") and not ext:
                 E.append(f"{tag}: needs at least one socket_in_<n> or socket_out_<n> for goods piles")
         # life effects (ASSET_SPEC "Life effects")
         if s["fire"] and not any(k.startswith("socket_glow_") for k in socks):
