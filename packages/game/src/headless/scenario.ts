@@ -281,7 +281,7 @@ export class ScenarioBot {
   /** Place a building near a tile (inside the network's area). Returns its tile. */
   build(type: string, near: Tile, radius = 6): Tile | null {
     if (this.wait(type, () => this.build(type, near, radius))) return null;
-    const at = this.spot('building', near, radius);
+    const at = this.spot(`building:${type}`, near, radius);
     if (!at) {
       this.finding('build', `no spot for ${type} near ${near.col},${near.row}`);
       return null;

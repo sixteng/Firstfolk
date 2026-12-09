@@ -38,13 +38,14 @@ const canPlace = (c: SimConsole, type: string, t: Tile) =>
 describe('prospecting in the game', () => {
   it('lets a coal mine go only near a known find of coal', () => {
     const { c, coal } = start();
-    const spot = c.exec(`build-spot building ${coal.col} ${coal.row} 2`).value as Tile;
+    // Coal lies in the mountains: a spot a mine may take, by the ground rules.
+    const spot = c.exec(`build-spot building:coal-mine ${coal.col} ${coal.row} 4`).value as Tile;
     expect(spot).not.toBeNull();
     // A coal mine unlocks with the first coal find anywhere; past that, each mine still needs a find in reach.
     c.exec('unlock coal-mine; step');
     expect(canPlace(c, 'coal-mine', spot)).toBe('no-find');
-    // Other buildings don't care.
-    expect(canPlace(c, 'woodcutter', spot)).toBeNull();
+    // Other mountain buildings don't care.
+    expect(canPlace(c, 'prospector', spot)).toBeNull();
     c.exec(`place coal-mine ${spot.col} ${spot.row}; step`);
     expect(c.exec('buildings coal-mine').value).toEqual([]);
     const rejections = c.exec('rejections').value as BuildRejection[];
