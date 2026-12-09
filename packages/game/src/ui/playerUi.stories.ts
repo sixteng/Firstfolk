@@ -823,6 +823,8 @@ const openNetwork = (n?: number) => async (d: UiDriver) => {
   if (n !== undefined) {
     const pick = document.querySelector<HTMLSelectElement>('#ui-network select');
     if (pick) {
+      // Focused like a real pick: the panel must still redraw (it used to wait for a click elsewhere).
+      pick.focus();
       pick.value = String(n);
       pick.dispatchEvent(new Event('change'));
     }
