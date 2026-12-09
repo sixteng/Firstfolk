@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Settlement game (name to be decided): deterministic simulation, three.js renderer, base game as a mod.",
+  "description": "Firstfolk, a settlement game: deterministic simulation, three.js renderer, base game as a mod.",
   "workspaces": [
     "packages/*",
     "mods/*"

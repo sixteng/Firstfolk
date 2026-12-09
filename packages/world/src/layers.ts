@@ -37,6 +37,8 @@ export interface DenseLayerSpec extends LayerSpec {
   type: LayerValueType;
   /** Value of tiles in chunks that were never written. */
   defaultValue?: number;
+  /** Sent to the renderer with each chunk (in `WorldChunkData.layers`), for layers it draws. */
+  shown?: boolean;
 }
 
 /**
@@ -265,6 +267,14 @@ export class LayerRegistry {
     const layer = this.dense.get(id);
     if (!layer) throw new Error(`No dense layer "${id}"`);
     return layer;
+  }
+
+  /** Dense layers registered with `shown`, by id. */
+  shownLayers(): DenseLayerReader[] {
+    return [...this.dense.keys()]
+      .sort()
+      .map((id) => this.dense.get(id)!)
+      .filter((layer) => layer.spec.shown);
   }
 
   sparseLayer(id: string): SparseLayerReader {

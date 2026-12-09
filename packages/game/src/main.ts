@@ -1,15 +1,31 @@
-import { createThreeRenderer, type Renderer } from '@game/renderer';
-import { TICKS_PER_SECOND } from '@game/sim';
+import assets from '@game/mod-base/assets.json';
+import type { LogisticsSnapshot } from '@game/logistics';
+import type { PopulationSnapshot } from '@game/population';
+import type { ProductionSnapshot } from '@game/production';
+import {
+  CATALOG_PREFIX,
+  createThreeRenderer,
+  withArtCatalog,
+  type ArtCatalog,
+  type AssetManifest,
+  type FrameSnapshot,
+  type Renderer,
+} from '@game/renderer';
+import { TICKS_PER_SECOND, type Snapshot } from '@game/sim';
 import type { TimeSnapshot } from '@game/time';
 import type { WorldSnapshot } from '@game/world';
+import palette from '../../../art/palette.json';
 import { createDevConsole, type GameConsoleApi } from './console/devConsole';
 import type { ConsoleResult } from './console/format';
 import type { FromWorker, ToWorker } from './sim/protocol';
+import { createPlayerUi, type PlayerUi } from './ui/playerUi';
 
 declare global {
   interface Window {
     /** The dev console, for agents and devtools: `await gameConsole.exec('help')`. */
     gameConsole?: GameConsoleApi;
+    /** The player UI, for agents: what is selected, hovered or being placed. */
+    playerUi?: PlayerUi;
   }
 }
 
@@ -17,6 +33,83 @@ const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const hud = document.querySelector<HTMLElement>('#hud')!;
 /** Map chunks asked for per request. */
 const VIEW_BATCH = 4;
+
+/** Every model file under art/models, by its path there, as a URL the browser can fetch. */
+const MODEL_URLS = import.meta.glob('../../../art/models/**/*.glb', {
+  query: '?url',
+  import: 'default',
+  eager: true,
+}) as Record<string, string>;
+const MODEL_ROOT = '../../../art/models/';
+/** The art catalog's models (mods/base/art), and the catalog itself if the art pipeline has written it. */
+const CATALOG_URLS = import.meta.glob('../../../mods/base/art/**/*.glb', {
+  query: '?url',
+  import: 'default',
+  eager: true,
+}) as Record<string, string>;
+const CATALOG_ROOT = '../../../mods/base/art/';
+const CATALOG = Object.values(
+  import.meta.glob('../../../mods/base/art/assets.json', { import: 'default', eager: true }),
+)[0] as ArtCatalog | undefined;
+
+/** The base game's asset manifest with the art palette and the art catalog filled in. */
+const MANIFEST = withArtCatalog({ ...assets, palette: palette.colours } as unknown as AssetManifest, CATALOG);
+
+function modelUrl(file: string): string | null {
+  if (file.startsWith(CATALOG_PREFIX))
+    return CATALOG_URLS[CATALOG_ROOT + file.slice(CATALOG_PREFIX.length)] ?? null;
+  return MODEL_URLS[MODEL_ROOT + file] ?? null;
+}
+
+/** Status value of a production building that is working (see @game/production). */
+const WORKING = 0;
+
+/** What the renderer draws, from the modules' snapshots. */
+function frameOf(snapshot: Snapshot): FrameSnapshot {
+  const m = snapshot.modules;
+  const time = m['time'] as TimeSnapshot | undefined;
+  const logistics = m['logistics'] as LogisticsSnapshot | undefined;
+  const population = m['population'] as PopulationSnapshot | undefined;
+  const production = m['production'] as ProductionSnapshot | undefined;
+  return {
+    tick: snapshot.tick,
+    world: m['world'] as WorldSnapshot | undefined,
+    time: time && {
+      tickOfDay: time.date.tickOfDay,
+      ticksPerDay: time.ticksPerDay,
+      season: time.date.seasonName,
+      day: time.date.day,
+      daysPerSeason: time.daysPerSeason,
+    },
+    buildings: production?.buildings.map((b) => ({
+      id: b.id,
+      type: b.type,
+      col: b.col,
+      row: b.row,
+      level: b.level,
+      working: b.status === WORKING && b.workers > 0,
+    })),
+    houses: population?.houses.map((h) => ({
+      id: h.id,
+      col: h.col,
+      row: h.row,
+      level: h.level,
+      quarters: h.quarters,
+      residents: h.residents,
+    })),
+    depots: logistics?.depots.map((d) => ({
+      id: d.id,
+      col: d.col,
+      row: d.row,
+      level: d.level,
+      radius: d.radius,
+      network: d.network,
+    })),
+    goods: logistics?.goods,
+    porters: logistics?.porters,
+    piles: logistics?.piles,
+  };
+}
 
 function seedFromUrl(): number {
   const param = new URLSearchParams(location.search).get('seed');
@@ -60,7 +153,11 @@ function setupInput(target: HTMLCanvasElement, renderer: Renderer): void {
 async function main(): Promise<void> {
   const seed = seedFromUrl();
   const params = new URLSearchParams(location.search);
-  const renderer = await createThreeRenderer(canvas, { showDeposits: params.get('deposits') === '1' });
+  const renderer = await createThreeRenderer(canvas, {
+    showDeposits: params.get('deposits') === '1',
+    assets: MANIFEST,
+    assetUrl: modelUrl,
+  });
 
   const resize = () => renderer.resize(canvas.clientWidth, canvas.clientHeight);
   new ResizeObserver(resize).observe(canvas);
@@ -83,6 +180,13 @@ async function main(): Promise<void> {
   // Console requests waiting for the worker's answer, by id.
   const pending = new Map<number, (result: ConsoleResult) => void>();
   let nextConsoleId = 1;
+  const simExec = (input: string) =>
+    new Promise<ConsoleResult>((resolve) => {
+      const id = nextConsoleId++;
+      pending.set(id, resolve);
+      worker.postMessage({ type: 'console', id, input } satisfies ToWorker);
+    });
+  let ui: PlayerUi | null = null;
 
   const worker = new Worker(new URL('./sim/worker.ts', import.meta.url), { type: 'module' });
   worker.onmessage = (event: MessageEvent<FromWorker>) => {
@@ -105,7 +209,8 @@ async function main(): Promise<void> {
     tick = snapshot.tick;
     const world = snapshot.modules['world'] as WorldSnapshot | undefined;
     if (world?.starts) start = world.starts[0] ?? null;
-    renderer.update({ tick, world });
+    renderer.update(frameOf(snapshot));
+    ui?.update(snapshot);
     clock = message.clock.paused
       ? '   paused'
       : message.clock.speed === 1
@@ -128,12 +233,7 @@ async function main(): Promise<void> {
   window.gameConsole = createDevConsole(
     {
       renderer,
-      sim: (input) =>
-        new Promise((resolve) => {
-          const id = nextConsoleId++;
-          pending.set(id, resolve);
-          worker.postMessage({ type: 'console', id, input } satisfies ToWorker);
-        }),
+      sim: simExec,
       loading: () => viewRequestPending || renderer.wantedChunks(1).length > 0,
       setHud: (visible) => {
         hud.hidden = !visible;
@@ -143,6 +243,8 @@ async function main(): Promise<void> {
     document.body,
   );
   if (params.get('console') === '1') window.gameConsole.open();
+  ui = createPlayerUi({ renderer, canvas, root: document.body, sim: simExec });
+  window.playerUi = ui;
 
   // Ask the worker for map chunks the camera needs, one batch at a time.
 

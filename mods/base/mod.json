@@ -225,7 +225,16 @@
         }
       ],
       "startDepot": true,
-      "startStock": [],
+      "startStock": [
+        { "good": "tools", "amount": 16 },
+        { "good": "planks", "amount": 14 },
+        { "good": "stone", "amount": 10 },
+        { "good": "logs", "amount": 8 },
+        { "good": "firewood", "amount": 12 },
+        { "good": "fish", "amount": 8 },
+        { "good": "bread", "amount": 8 },
+        { "good": "cloth", "amount": 4 }
+      ],
       "defaultKeep": 20,
       "porterSpeed": 10,
       "crowdPercent": 25,
@@ -244,6 +253,9 @@
         "seasons": ["spring"],
         "fromBand": 2
       }
+    },
+    "population": {
+      "start": { "settlers": 20, "quarters": 20, "clothed": true, "atStart": true }
     },
     "production": {
       "maxChainSteps": 4,

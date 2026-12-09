@@ -32,8 +32,9 @@ describe('sim console', () => {
     c.exec('step');
     const [b] = c.exec('buildings').value as { type: string; col: number }[];
     expect(b).toMatchObject({ type: 'woodcutter', col: 10 });
-    // Base game: every good has a Keep target of 20 until a Keep line says otherwise.
-    expect(c.exec('stock').value).toEqual([{ good: 'tools', stock: 5, keep: 20 }]);
+    // Base game: the start depot holds 16 tools; every good has a Keep target of 20
+    // until a Keep line says otherwise.
+    expect(c.exec('stock').value).toContainEqual({ good: 'tools', stock: 21, keep: 20 });
   });
 
   it('reports bad input without touching the game', () => {

@@ -169,6 +169,35 @@ export function createDevConsole(host: DevConsoleHost, root: HTMLElement): GameC
       },
     },
     {
+      name: 'view',
+      usage: '[construction|hour|season] [value|off]',
+      help: 'Override what the view shows, for playtests and art review (never the game): construction 0..100 for every building, hour 0..24, season name. "off" follows the game again',
+      run: ({ args }) => {
+        const [name, value] = args;
+        if (name !== undefined) {
+          if (name === 'construction' || name === 'hour') {
+            const n = Number(value);
+            const max = name === 'hour' ? 24 : 100;
+            if (value !== 'off' && !(n >= 0 && n <= max)) throw new Error(`${name} must be 0..${max} or off`);
+            renderer.setOverride(name, value === 'off' ? null : n);
+          } else if (name === 'season') {
+            if (value === undefined) throw new Error('season needs a name or off');
+            renderer.setOverride('season', value === 'off' ? null : value);
+          } else throw new Error('Overrides: construction, hour, season');
+        }
+        const all = renderer.overrides();
+        const assets = renderer.assetStatus();
+        return ok(
+          Object.entries(all)
+            .map(([k, v]) => `${k} ${v ?? 'off'}`)
+            .join('\n') +
+            `\nmodels loading ${assets.loading}` +
+            (assets.failed.length ? `\nmodels failed: ${assets.failed.join(', ')}` : ''),
+          { ...all, assets },
+        );
+      },
+    },
+    {
       name: 'hud',
       usage: '[on|off]',
       help: 'Show or hide the corner HUD',

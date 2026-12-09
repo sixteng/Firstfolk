@@ -1,7 +1,13 @@
 import { defineModule, Simulation } from '@game/sim';
 import { describe, expect, it } from 'vitest';
 import { timeModule } from '@game/time';
-import { worldModule, type WorldService, type WorldSnapshot, type WorldState } from '@game/world';
+import {
+  CHUNK_SHIFT,
+  worldModule,
+  type WorldService,
+  type WorldSnapshot,
+  type WorldState,
+} from '@game/world';
 import baseMod from '@game/mod-base/mod.json';
 import baseProduction from '@game/mod-base/production.json';
 import { parseProduction } from '@game/production';
@@ -29,7 +35,10 @@ describe('game simulation', () => {
     expect(world.widthChunks).toBe(128);
     expect(world.overview?.w).toBe(512);
     expect(world.starts).toHaveLength(1);
-    expect(world.chunks).toHaveLength(0);
+    // Only the start changed the map: the start depot and HQ clear their tiles.
+    const start = world.starts![0]!;
+    const startChunk = (start.row >> CHUNK_SHIFT) * world.widthChunks + (start.col >> CHUNK_SHIFT);
+    expect(world.chunks.every((c) => c.index === startChunk)).toBe(true);
   });
 
   it('maps every resource the base recipes name onto the world', () => {
@@ -110,6 +119,40 @@ describe('world', () => {
     expect(state.trees.get(at.col, at.row)).toBe(0);
     for (let i = 0; i < 20 * mature + 5; i++) sim.step();
     expect(state.trees.get(at.col, at.row)).toBe(mature);
+  });
+
+  it('clears a tile for a building: the tree goes and does not grow back', () => {
+    const { sim, state, world } = smallWorld();
+    const mature = world.matureTreeStage;
+    const at = find(state, (c, r) => state.trees.get(c, r) === mature);
+    // Felled with reseeding on, so a sapling is booked; then something is built there.
+    expect(world.takeTree(at.col, at.row)).toBe(true);
+    expect(world.clearTree(at.col, at.row)).toBe(false);
+    for (let i = 0; i < 20 * mature + 5; i++) sim.step();
+    expect(state.trees.get(at.col, at.row)).toBe(0);
+    expect(state.treeGrowth.get(at.col, at.row)).toBeUndefined();
+
+    const other = find(state, (c, r) => state.trees.get(c, r) === mature && !(c === at.col && r === at.row));
+    expect(world.clearTree(other.col, other.row)).toBe(true);
+    expect(state.trees.get(other.col, other.row)).toBe(0);
+  });
+
+  it('starts with the HQ and stock next to the start depot, and no trees under them', () => {
+    const { sim } = createGameSim(5);
+    const houses = sim.query('houses', []) as {
+      quarters: boolean;
+      network: number;
+      col: number;
+      row: number;
+    }[];
+    const depots = sim.query('depots', []) as { col: number; row: number }[];
+    expect(houses.filter((h) => h.quarters)).toMatchObject([{ network: 0 }]);
+    expect(sim.query('population', [])).toMatchObject([{ network: 0, pop: 20 }]);
+    expect(depots).toHaveLength(1);
+    for (const t of [...houses, ...depots]) {
+      expect((sim.query('tile', [String(t.col), String(t.row)]) as { tree: number }).tree).toBe(0);
+    }
+    expect(sim.query('stock', [])).toContainEqual({ good: 'tools', stock: 16, keep: 20 });
   });
 
   it('mines deposits down to nothing', () => {

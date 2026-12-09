@@ -2,14 +2,33 @@ import {
   CHUNK_SHIFT,
   CHUNK_SIZE,
   CHUNK_TILES,
+  neighbor,
   offsetToWorld,
   type WorldChunkData,
   type WorldOverview,
 } from '@game/world';
 import * as THREE from 'three/webgpu';
-import type { FrameSnapshot, Renderer, RendererOptions } from '../renderer';
+import { colourOf, EMPTY_MANIFEST, modelPath, type AssetManifest } from '../assets';
+import type { FrameSnapshot, Highlight, Renderer, RendererOptions, ViewOverrides } from '../renderer';
+import { Entities, tileHash } from './entities';
+import { Lighting, skyAt } from './lighting';
+import { LogisticsMap } from './logisticsMap';
+import {
+  FLAG_LAND,
+  FLAG_VEGETATED,
+  GROUND_BASE,
+  GROUND_FLAGS,
+  INST_ITEM_SIZE,
+  modelMaterial,
+  sharedUniforms,
+  terrainMaterial,
+} from './materials';
+import { ModelLibrary, type Model } from './models';
+import { releaseGeometry } from './pool';
+import { FINISHED, NEVER } from './soup';
+import { createHighlights, pickTile } from './highlights';
 
-/** Placeholder colours by terrain name until terrain art comes from the base mod. */
+/** Placeholder colours by terrain name when the manifest has none. */
 const TERRAIN_COLORS: Record<string, number> = {
   'deep-water': 0x2c5d8a,
   'shallow-water': 0x4c8dbf,
@@ -22,10 +41,12 @@ const TERRAIN_COLORS: Record<string, number> = {
 };
 const MISSING_COLOR = 0xff00ff;
 const SNOW_COLOR = 0xf2f2f2;
-const RIVER_COLOR = 0x4c8dbf;
 /** Tiles at or above this height are drawn snow-capped. */
 const SNOW_HEIGHT = 90;
 const DEPOSIT_COLORS = [0xb0b0b0, 0x202020, 0xb5562a, 0xffffff, 0xc4793e, 0xff00ff];
+const WATER = new Set(['deep-water', 'shallow-water']);
+/** The logistics module's wear layer: band per tile, muddy bands offset (see the manifest's `paths`). */
+const PATH_LAYER = 'path-band';
 
 const HEX_RADIUS = 1;
 const HEIGHT_STEP = 0.2;
@@ -40,20 +61,43 @@ const MIN_ZOOM = 0.004;
 const MAX_ZOOM = 8;
 /** Below this zoom only the overview is drawn: terrain colour, no tiles. */
 const DETAIL_ZOOM = 0.15;
+/** Below this zoom the logistics map replaces settlers and buildings. */
+const MAP_ZOOM = 0.4;
 /** Most detailed chunks kept loaded; the farthest go first. */
 const MAX_LOADED_CHUNKS = 110;
+/** Chunks whose trees are rebuilt per frame after a model or season change. */
+const TREE_REBUILDS_PER_FRAME = 6;
 const SQRT3 = 1.7320508075688772;
 
 interface ChunkView {
+  data: WorldChunkData;
   tiles: THREE.InstancedMesh;
-  trees: THREE.InstancedMesh | null;
+  trees: THREE.InstancedMesh[];
+  /** Which tree models the trees were built with. */
+  treeKey: string;
   deposits: THREE.InstancedMesh | null;
 }
 
+/** A dark cone, for trees until their model loads. */
+function fallbackTreeModel(): Model {
+  const g = new THREE.ConeGeometry(0.55, 2.2, 5).translate(0, 1.1, 0).toNonIndexed();
+  const n = g.getAttribute('position').count;
+  const colours = new Float32Array(n * 3);
+  const stage = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    colours.set([0.03, 0.15, 0.02], i * 3);
+    stage.set([0, NEVER, 0], i * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+  g.setAttribute('stage', new THREE.BufferAttribute(stage, 3));
+  g.setAttribute('glow', new THREE.BufferAttribute(new Float32Array(n), 1));
+  return { geometry: g, height: 2.2, final: false };
+}
+
 /**
- * three.js renderer, used as a low-level toolkit: instanced meshes per chunk,
- * filled from snapshot arrays, plus one textured plane for the whole-map
- * overview at far zoom. No Object3D per game entity.
+ * three.js renderer, used as a low-level toolkit: instanced meshes per chunk
+ * and per model, filled from snapshot arrays, plus one textured plane for the
+ * whole-map overview at far zoom. No Object3D per game entity.
  * Uses WebGPU where available and falls back to WebGL2 automatically.
  */
 export async function createThreeRenderer(
@@ -64,12 +108,13 @@ export async function createThreeRenderer(
   await renderer.init();
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
+  const manifest: AssetManifest = options.assets ?? EMPTY_MANIFEST;
+  const library = new ModelLibrary(manifest, options.assetUrl ?? (() => null));
+  library.preload();
+
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xa9cfe6);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x4a5a3a, 1.4));
-  const sun = new THREE.DirectionalLight(0xfff4e0, 2.2);
-  sun.position.set(-40, 80, 30);
-  scene.add(sun);
+  const lighting = new Lighting(scene);
+  const uniforms = sharedUniforms();
 
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 100, 30000);
   const target = new THREE.Vector3();
@@ -80,9 +125,6 @@ export async function createThreeRenderer(
   const placeCamera = () => {
     camera.position.copy(target).add(CAMERA_OFFSET);
     camera.lookAt(target);
-    sun.position.copy(target).add(new THREE.Vector3(-40, 80, 30));
-    sun.target.position.copy(target);
-    sun.target.updateMatrixWorld();
   };
   const updateProjection = () => {
     const h = VIEW_HEIGHT / 2;
@@ -93,98 +135,206 @@ export async function createThreeRenderer(
     camera.updateProjectionMatrix();
   };
 
+  const pal = (name: string, fallback: number) =>
+    new THREE.Color().setHex(colourOf(manifest, name, fallback));
+  const pathBands = manifest.paths.bands.map((name) => pal(name, 0xa07c4c));
+  while (pathBands.length < 3) pathBands.push(pathBands[pathBands.length - 1] ?? pal('', 0xa07c4c));
+
   // One hex column of height 1 from y = 0 down to y = -1; scaled per tile to reach COLUMN_BOTTOM.
   const tileGeometry = new THREE.CylinderGeometry(HEX_RADIUS * 0.985, HEX_RADIUS * 0.985, 1, 6);
   tileGeometry.translate(0, -0.5, 0);
-  const tileMaterial = new THREE.MeshStandardNodeMaterial({ flatShading: true, roughness: 0.95 });
-  const treeGeometry = new THREE.ConeGeometry(0.55, 2.2, 5);
-  treeGeometry.translate(0, 1.1, 0);
-  const treeMaterial = new THREE.MeshStandardNodeMaterial({ flatShading: true, roughness: 0.9 });
+  const tileMaterial = terrainMaterial(uniforms, {
+    bands: pathBands,
+    mud: pal(manifest.paths.mud, 0x5a4230),
+    mudFrom: manifest.paths.mudFrom,
+    snow: pal('snow', 0xeef3f7),
+    slush: pal('slush', 0x8f8577),
+  });
+  const objectMaterial = modelMaterial(uniforms, pal('snow', 0xeef3f7));
   const depositGeometry = new THREE.OctahedronGeometry(0.45);
   const depositMaterial = new THREE.MeshStandardNodeMaterial({ roughness: 0.5 });
+  const fallbackTree = fallbackTreeModel();
 
   const chunks = new Map<number, ChunkView>();
-  const overlays: Record<string, boolean> = { deposits: options.showDeposits ?? false };
+  const overlays: Record<string, boolean> = { deposits: options.showDeposits ?? false, areas: false };
+  const overrides: ViewOverrides = { construction: null, hour: null, season: null };
   const matrix = new THREE.Matrix4();
   const color = new THREE.Color();
   const position = new THREE.Vector3();
   const scale = new THREE.Vector3();
   const rotation = new THREE.Quaternion();
+  const yAxis = new THREE.Vector3(0, 1, 0);
 
   let widthChunks = 0;
   let heightChunks = 0;
   let terrainColors: number[] = [];
   let terrainNames: string[] = [];
+  let terrainFlags: number[] = [];
+  let pineTerrains = new Set<number>();
   let matureStage = 1;
   let overview: THREE.Mesh | null = null;
   let centred = false;
+  let frame: FrameSnapshot | null = null;
+  let artSeason = 'summer';
+
+  /** Height of a tile's top in world units; 0 where the chunk isn't loaded. */
+  const tileTop = (col: number, row: number): number => {
+    if (widthChunks === 0 || col < 0 || row < 0) return 0;
+    const view = chunks.get((row >> CHUNK_SHIFT) * widthChunks + (col >> CHUNK_SHIFT));
+    const h = view?.data.height?.[((row & (CHUNK_SIZE - 1)) << CHUNK_SHIFT) | (col & (CHUNK_SIZE - 1))] ?? 0;
+    return h * HEIGHT_STEP;
+  };
+
+  /** Path band of a tile, from this chunk or whichever loaded chunk holds it. */
+  const bandAt = (
+    col: number,
+    row: number,
+    own: WorldChunkData,
+    base: { col: number; row: number },
+  ): number => {
+    const lc = col - base.col;
+    const lr = row - base.row;
+    let data: WorldChunkData | undefined = own;
+    let i = (lr << CHUNK_SHIFT) | lc;
+    if (lc < 0 || lr < 0 || lc >= CHUNK_SIZE || lr >= CHUNK_SIZE) {
+      if (col < 0 || row < 0) return 0;
+      data = chunks.get((row >> CHUNK_SHIFT) * widthChunks + (col >> CHUNK_SHIFT))?.data;
+      i = ((row & (CHUNK_SIZE - 1)) << CHUNK_SHIFT) | (col & (CHUNK_SIZE - 1));
+    }
+    return Math.min(GROUND_BASE - 1, data?.layers?.[PATH_LAYER]?.[i] ?? 0);
+  };
 
   const tileColor = (terrain: number, height: number): number => {
     if (terrainNames[terrain] === 'mountain' && height >= SNOW_HEIGHT) return SNOW_COLOR;
     return terrainColors[terrain] ?? MISSING_COLOR;
   };
 
+  /** Remove a mesh and free its own per-instance buffers, leaving the shared shape alone. */
+  const disposeMesh = (mesh: THREE.InstancedMesh) => {
+    scene.remove(mesh);
+    mesh.dispose();
+    if (mesh.geometry !== depositGeometry) releaseGeometry(mesh.geometry);
+  };
+
+  const disposeTrees = (view: ChunkView) => {
+    for (const t of view.trees) disposeMesh(t);
+    view.trees = [];
+  };
+
   const removeChunk = (index: number) => {
     const view = chunks.get(index);
     if (!view) return;
-    for (const mesh of [view.tiles, view.trees, view.deposits]) {
-      if (!mesh) continue;
-      scene.remove(mesh);
-      mesh.dispose();
-    }
+    disposeMesh(view.tiles);
+    disposeTrees(view);
+    if (view.deposits) disposeMesh(view.deposits);
     chunks.delete(index);
+  };
+
+  const treeModels = (): { leafy: Model; pine: Model; key: string } => {
+    const s = manifest.scale * (manifest.trees.scale ?? 1);
+    const leafy = library.plain(modelPath(manifest, manifest.trees.leafy, artSeason), s) ?? fallbackTree;
+    const pine = library.plain(modelPath(manifest, manifest.trees.pine, artSeason), s) ?? fallbackTree;
+    return { leafy, pine, key: `${artSeason}:${leafy.final}:${pine.final}` };
+  };
+
+  /** Trees of a chunk as two instanced meshes, leafy and pine, sized by growth stage. */
+  const buildTrees = (view: ChunkView) => {
+    disposeTrees(view);
+    const chunk = view.data;
+    const models = treeModels();
+    view.treeKey = models.key;
+    if (!chunk.trees) return;
+    const baseCol = (chunk.index % widthChunks) * CHUNK_SIZE;
+    const baseRow = Math.floor(chunk.index / widthChunks) * CHUNK_SIZE;
+    const kinds: { model: Model; tiles: number[] }[] = [
+      { model: models.leafy, tiles: [] },
+      { model: models.pine, tiles: [] },
+    ];
+    for (let i = 0; i < CHUNK_TILES; i++) {
+      if (!chunk.trees[i]) continue;
+      const col = baseCol + (i & (CHUNK_SIZE - 1));
+      const row = baseRow + (i >> CHUNK_SHIFT);
+      const pine = pineTerrains.has(chunk.terrain?.[i] ?? 0) || (tileHash(col, row) & 7) === 0;
+      kinds[pine ? 1 : 0]!.tiles.push(i);
+    }
+    for (const kind of kinds) {
+      if (kind.tiles.length === 0) continue;
+      const g = new THREE.BufferGeometry();
+      for (const [name, attr] of Object.entries(kind.model.geometry.attributes)) g.setAttribute(name, attr);
+      const inst = new Float32Array(kind.tiles.length * INST_ITEM_SIZE);
+      for (let k = 0; k < kind.tiles.length; k++) inst[k * INST_ITEM_SIZE] = FINISHED;
+      g.setAttribute('inst', new THREE.InstancedBufferAttribute(inst, INST_ITEM_SIZE));
+      const mesh = new THREE.InstancedMesh(g, objectMaterial, kind.tiles.length);
+      kind.tiles.forEach((i, n) => {
+        const stage = chunk.trees![i]!;
+        const col = baseCol + (i & (CHUNK_SIZE - 1));
+        const row = baseRow + (i >> CHUNK_SHIFT);
+        const p = offsetToWorld(col, row, HEX_RADIUS);
+        const hash = tileHash(col, row);
+        const s = (0.35 + (0.65 * stage) / matureStage) * (0.85 + ((hash >> 16) & 255) / 900);
+        // A little per-tile jitter and turn so forests don't look planted on a grid.
+        const jx = (hash & 255) / 255 - 0.5;
+        const jz = ((hash >> 8) & 255) / 255 - 0.5;
+        rotation.setFromAxisAngle(yAxis, ((hash >> 4) & 255) / 40);
+        matrix.compose(
+          position.set(p.x + jx * 0.6, (chunk.height?.[i] ?? 0) * HEIGHT_STEP, p.y + jz * 0.6),
+          rotation,
+          scale.set(s, s, s),
+        );
+        mesh.setMatrixAt(n, matrix);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.computeBoundingSphere();
+      scene.add(mesh);
+      view.trees.push(mesh);
+    }
+  };
+
+  /** A tile's path band, its six neighbours' bands and its land flags, packed into one exact float. */
+  const groundValue = (chunk: WorldChunkData, base: { col: number; row: number }, i: number): number => {
+    const col = base.col + (i & (CHUNK_SIZE - 1));
+    const row = base.row + (i >> CHUNK_SHIFT);
+    let v = bandAt(col, row, chunk, base);
+    let digit = GROUND_BASE;
+    for (let dir = 0; dir < 6; dir++) {
+      const n = neighbor(col, row, dir);
+      v += bandAt(n.col, n.row, chunk, base) * digit;
+      digit *= GROUND_BASE;
+    }
+    return v + GROUND_FLAGS * (terrainFlags[chunk.terrain?.[i] ?? 0] ?? 0);
   };
 
   const applyChunk = (chunk: WorldChunkData) => {
     removeChunk(chunk.index);
-    const baseCol = (chunk.index % widthChunks) * CHUNK_SIZE;
-    const baseRow = Math.floor(chunk.index / widthChunks) * CHUNK_SIZE;
+    const base = {
+      col: (chunk.index % widthChunks) * CHUNK_SIZE,
+      row: Math.floor(chunk.index / widthChunks) * CHUNK_SIZE,
+    };
 
-    const tiles = new THREE.InstancedMesh(tileGeometry, tileMaterial, CHUNK_TILES);
-    let treeCount = 0;
+    // The column shape is shared; colour and ground are per tile.
+    const g = new THREE.BufferGeometry();
+    for (const [name, attr] of Object.entries(tileGeometry.attributes)) g.setAttribute(name, attr);
+    g.setIndex(tileGeometry.index);
+    const tint = new Float32Array(CHUNK_TILES * 3);
+    const ground = new Float32Array(CHUNK_TILES);
+    const tiles = new THREE.InstancedMesh(g, tileMaterial, CHUNK_TILES);
     for (let i = 0; i < CHUNK_TILES; i++) {
-      const p = offsetToWorld(baseCol + (i & (CHUNK_SIZE - 1)), baseRow + (i >> CHUNK_SHIFT), HEX_RADIUS);
+      const p = offsetToWorld(base.col + (i & (CHUNK_SIZE - 1)), base.row + (i >> CHUNK_SHIFT), HEX_RADIUS);
       const h = chunk.height?.[i] ?? 0;
       const top = h * HEIGHT_STEP;
-      matrix.compose(position.set(p.x, top, p.y), rotation, scale.set(1, top - COLUMN_BOTTOM, 1));
+      matrix.compose(position.set(p.x, top, p.y), rotation.identity(), scale.set(1, top - COLUMN_BOTTOM, 1));
       tiles.setMatrixAt(i, matrix);
-      tiles.setColorAt(i, color.setHex(tileColor(chunk.terrain?.[i] ?? 0, h)));
-      if (chunk.trees?.[i]) treeCount++;
+      color.setHex(tileColor(chunk.terrain?.[i] ?? 0, h));
+      tint[i * 3] = color.r;
+      tint[i * 3 + 1] = color.g;
+      tint[i * 3 + 2] = color.b;
+      ground[i] = groundValue(chunk, base, i);
     }
+    g.setAttribute('tint', new THREE.InstancedBufferAttribute(tint, 3));
+    g.setAttribute('ground', new THREE.InstancedBufferAttribute(ground, 1));
     tiles.instanceMatrix.needsUpdate = true;
-    if (tiles.instanceColor) tiles.instanceColor.needsUpdate = true;
     tiles.computeBoundingSphere();
     scene.add(tiles);
-
-    let trees: THREE.InstancedMesh | null = null;
-    if (treeCount > 0) {
-      trees = new THREE.InstancedMesh(treeGeometry, treeMaterial, treeCount);
-      let n = 0;
-      for (let i = 0; i < CHUNK_TILES; i++) {
-        const stage = chunk.trees![i]!;
-        if (!stage) continue;
-        const col = baseCol + (i & (CHUNK_SIZE - 1));
-        const row = baseRow + (i >> CHUNK_SHIFT);
-        const p = offsetToWorld(col, row, HEX_RADIUS);
-        const s = 0.35 + (0.65 * stage) / matureStage;
-        // A little per-tile jitter so forests don't look planted on a grid.
-        const jx = (((col * 73856093) ^ (row * 19349663)) & 255) / 255 - 0.5;
-        const jz = (((col * 83492791) ^ (row * 2654435)) & 255) / 255 - 0.5;
-        matrix.compose(
-          position.set(p.x + jx * 0.5, (chunk.height?.[i] ?? 0) * HEIGHT_STEP, p.y + jz * 0.5),
-          rotation,
-          scale.set(s, s, s),
-        );
-        trees.setMatrixAt(n, matrix);
-        const cold = terrainNames[chunk.terrain?.[i] ?? 0] === 'tundra';
-        trees.setColorAt(n, color.setHex(cold ? 0x2f5a3c : 0x2f6b25));
-        n++;
-      }
-      trees.instanceMatrix.needsUpdate = true;
-      if (trees.instanceColor) trees.instanceColor.needsUpdate = true;
-      trees.computeBoundingSphere();
-      scene.add(trees);
-    }
 
     let deposits: THREE.InstancedMesh | null = null;
     if (chunk.deposits.length > 0) {
@@ -193,7 +343,7 @@ export async function createThreeRenderer(
       for (let k = 0; k < count; k++) {
         const i = chunk.deposits[2 * k]!;
         const kind = chunk.deposits[2 * k + 1]! >>> 16;
-        const p = offsetToWorld(baseCol + (i & (CHUNK_SIZE - 1)), baseRow + (i >> CHUNK_SHIFT), HEX_RADIUS);
+        const p = offsetToWorld(base.col + (i & (CHUNK_SIZE - 1)), base.row + (i >> CHUNK_SHIFT), HEX_RADIUS);
         matrix.makeTranslation(p.x, (chunk.height?.[i] ?? 0) * HEIGHT_STEP + 0.6, p.y);
         deposits.setMatrixAt(k, matrix);
         deposits.setColorAt(k, color.setHex(DEPOSIT_COLORS[kind] ?? MISSING_COLOR));
@@ -203,17 +353,22 @@ export async function createThreeRenderer(
       deposits.computeBoundingSphere();
       scene.add(deposits);
     }
-    chunks.set(chunk.index, { tiles, trees, deposits });
+    const view: ChunkView = { data: chunk, tiles, trees: [], treeKey: '', deposits };
+    chunks.set(chunk.index, view);
+    buildTrees(view);
   };
 
   /** The whole map as one textured plane, one texel per plan cell, under the chunk tiles. */
   const buildOverview = (data: WorldOverview) => {
     const pixels = new Uint8Array(data.w * data.h * 4);
+    // Rivers take the shallow water's colour, so they match the sea and lakes.
+    const shallow = terrainNames.indexOf('shallow-water');
+    const riverColor = shallow >= 0 ? tileColor(shallow, 0) : TERRAIN_COLORS['shallow-water']!;
     for (let y = 0; y < data.h; y++) {
       for (let x = 0; x < data.w; x++) {
         const c = y * data.w + x;
         const height = data.height[c]!;
-        let hex = data.river[c] ? RIVER_COLOR : tileColor(data.terrain[c]!, height);
+        let hex = data.river[c] ? riverColor : tileColor(data.terrain[c]!, height);
         if (!data.river[c] && height > 0) {
           // Lighten with height so mountain ranges read from far away.
           const lift = Math.min(60, height);
@@ -261,19 +416,47 @@ export async function createThreeRenderer(
     };
   };
 
+  const entities = new Entities(scene, objectMaterial, library, manifest, tileTop);
+  const logisticsMap = new LogisticsMap(scene);
+  /** Top of a tile for picking: null off the map, 0 where its chunk isn't loaded. */
+  const pickTop = (col: number, row: number): number | null =>
+    col < 0 || row < 0 || col >= widthChunks * CHUNK_SIZE || row >= heightChunks * CHUNK_SIZE
+      ? null
+      : tileTop(col, row);
+  const highlights = createHighlights(scene, HEX_RADIUS, (col, row) => {
+    const p = offsetToWorld(col, row, HEX_RADIUS);
+    return { x: p.x, y: tileTop(col, row), z: p.y };
+  });
+
   const backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL2';
 
   const api: Renderer = {
     backend,
 
     update(snapshot: FrameSnapshot) {
+      frame = snapshot;
+      const now = performance.now();
+      entities.update(snapshot, now);
+      logisticsMap.track(entities.walkerPositions(now));
       const world = snapshot.world;
       if (!world) return;
       widthChunks = world.widthChunks;
       heightChunks = world.heightChunks;
+      uniforms.mapDepth.value = heightChunks * CHUNK_SIZE * 1.5 * HEX_RADIUS;
       if (world.terrains) {
         terrainNames = world.terrains;
-        terrainColors = world.terrains.map((name) => TERRAIN_COLORS[name] ?? MISSING_COLOR);
+        terrainColors = world.terrains.map((name) =>
+          manifest.terrain[name]
+            ? colourOf(manifest, manifest.terrain[name])
+            : (TERRAIN_COLORS[name] ?? MISSING_COLOR),
+        );
+        terrainFlags = world.terrains.map(
+          (name) =>
+            (WATER.has(name) ? 0 : FLAG_LAND) | (manifest.vegetated.includes(name) ? FLAG_VEGETATED : 0),
+        );
+        pineTerrains = new Set(
+          world.terrains.flatMap((name, i) => (manifest.trees.pineTerrains.includes(name) ? [i] : [])),
+        );
       }
       if (world.matureTreeStage) matureStage = world.matureTreeStage;
       if (world.overview && !overview) buildOverview(world.overview);
@@ -318,13 +501,43 @@ export async function createThreeRenderer(
       for (const index of byDistance.slice(0, chunks.size - MAX_LOADED_CHUNKS)) removeChunk(index);
     },
 
-    render(_alpha: number) {
+    render(alpha: number) {
+      const now = performance.now();
       const detail = camera.zoom >= DETAIL_ZOOM;
+      const map = camera.zoom < MAP_ZOOM;
+      const sky = skyAt(frame?.time, overrides, alpha);
+      lighting.apply(sky, uniforms, target);
+      artSeason = Lighting.artSeason(sky);
+      uniforms.mapMode.value = Math.min(1, Math.max(0, (MAP_ZOOM - camera.zoom) / (MAP_ZOOM * 0.3)));
+
+      // Trees follow model loads and season changes, a few chunks per frame.
+      const key = treeModels().key;
+      let rebuilt = 0;
+      for (const view of chunks.values()) {
+        if (rebuilt >= TREE_REBUILDS_PER_FRAME) break;
+        if (view.treeKey !== key) {
+          buildTrees(view);
+          rebuilt++;
+        }
+      }
+
       for (const view of chunks.values()) {
         view.tiles.visible = detail;
-        if (view.trees) view.trees.visible = detail;
+        for (const t of view.trees) t.visible = detail;
         if (view.deposits) view.deposits.visible = detail && overlays['deposits']!;
       }
+      entities.draw(now, artSeason, overrides, map);
+      const pixel = VIEW_HEIGHT / camera.zoom / Math.max(1, canvas.clientHeight);
+      const goods = frame?.goods ?? [];
+      logisticsMap.draw(
+        frame,
+        map ? entities.walkerPositions(now) : [],
+        map,
+        overlays['areas']!,
+        pixel,
+        tileTop,
+        (good) => entities.goodColour(goods[good]),
+      );
       renderer.render(scene, camera);
     },
 
@@ -345,7 +558,7 @@ export async function createThreeRenderer(
       api.setZoom(camera.zoom * factor);
     },
 
-    zoomRange: { min: MIN_ZOOM, max: MAX_ZOOM, detail: DETAIL_ZOOM },
+    zoomRange: { min: MIN_ZOOM, max: MAX_ZOOM, detail: DETAIL_ZOOM, map: MAP_ZOOM },
 
     setZoom(zoom: number) {
       camera.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
@@ -373,6 +586,30 @@ export async function createThreeRenderer(
       overlays[name] = on;
     },
 
+    overrides: () => ({ ...overrides }),
+
+    setOverride(name, value) {
+      if (!(name in overrides)) throw new Error(`No view override "${String(name)}"`);
+      overrides[name] = value;
+    },
+
+    assetStatus: () => ({ loading: library.loading, failed: [...library.failed] }),
+
+    pickTile(x: number, y: number) {
+      return pickTile(x, y, {
+        camera,
+        canvas,
+        radius: HEX_RADIUS,
+        tileTop: pickTop,
+        maxTop: 256 * HEIGHT_STEP,
+        minTop: COLUMN_BOTTOM,
+      });
+    },
+
+    setHighlights(list: readonly Highlight[]) {
+      highlights.set(list);
+    },
+
     capture() {
       api.render(1);
       return canvas.toDataURL('image/png');
@@ -384,10 +621,15 @@ export async function createThreeRenderer(
         overview.geometry.dispose();
         (overview.material as THREE.Material).dispose();
       }
+      entities.dispose();
+      logisticsMap.dispose();
+      lighting.dispose();
+      library.dispose();
+      highlights.dispose();
       tileGeometry.dispose();
       tileMaterial.dispose();
-      treeGeometry.dispose();
-      treeMaterial.dispose();
+      objectMaterial.dispose();
+      fallbackTree.geometry.dispose();
       depositGeometry.dispose();
       depositMaterial.dispose();
       renderer.dispose();

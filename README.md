@@ -1,6 +1,6 @@
-# Untitled settlement game
+# Firstfolk
 
-A settlement-building game inspired by the Settlers series, with its own mechanics: depot logistics, emergent worn paths, supply-driven warfare. The name is still being chosen, so packages use the placeholder scope `@game/*`.
+A settlement-building game inspired by the Settlers series, with its own mechanics: depot logistics, emergent worn paths, supply-driven warfare. Packages keep the internal scope `@game/*`.
 
 ## Running it
 
@@ -11,7 +11,9 @@ npm install
 npm run dev        # http://localhost:5173  (add ?seed=123 for a fixed map)
 ```
 
-Drag to pan, scroll to zoom. The corner shows the seed, graphics backend, tick, game date and the state hash.
+Drag to pan, scroll to zoom. The corner shows the seed, graphics backend, tick, game date and the state hash. Zoom out past 0.4 for the logistics map (depot areas, networks, porter flows).
+
+What draws each thing is data: `mods/base/assets.json` maps building types, goods, depots, houses and porters to models in `art/models` (or placeholders until the art exists). When the art pipeline's catalog `mods/base/art/assets.json` exists, its assets replace the placeholders for matching ids. In the dev console, `view construction 40`, `view hour 22` and `view season winter` preview construction stages, night and seasons without touching the game.
 
 | Command              | What it does                                       |
 | -------------------- | -------------------------------------------------- |
@@ -41,7 +43,9 @@ packages/
              its own. Data format: DATA_FORMAT.md.
   resources/ Resources module: gives production the map's resources (deposits that
              run dry, trees to fell, fish stocks per water body, winter ice).
-  renderer/  Renderer interface and the three.js implementation.
+  renderer/  Renderer interface and the three.js implementation: terrain with
+             worn paths, buildings with construction stages, porters and their
+             goods, doorstep piles, seasons, day/night, the logistics map.
   game/      Browser app: sim worker, input, HUD, dev console, headless runner.
   chain-tool/ Developer tool: edits goods, buildings and recipes in mods/*/production.json,
              shows the chains as a graph, flags broken links and loops, calculates ratios.

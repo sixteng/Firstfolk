@@ -6,6 +6,7 @@
   "description": "The base game, loaded as a data mod through the same path every other mod uses.",
   "exports": {
     "./mod.json": "./mod.json",
-    "./production.json": "./production.json"
+    "./production.json": "./production.json",
+    "./assets.json": "./assets.json"
   }
 }

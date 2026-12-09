@@ -32,7 +32,7 @@ The determinism test in `packages/game/src/sim/createGameSim.test.ts` must stay 
 
 ## Naming
 
-The game has no name yet. Keep the `@game/*` placeholder scope; don't invent a name.
+The game is called **Firstfolk**. Use that name in anything a player or reader sees. Keep the `@game/*` package scope and the folder names as they are.
 
 ## Playtesting
 
