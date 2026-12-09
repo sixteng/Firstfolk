@@ -1,6 +1,7 @@
 export {
   charterModule,
   CHARTER_DEFAULTS,
+  freeToTake,
   PRIORITIES,
   type CharterConfig,
   type CharterGoodSnapshot,

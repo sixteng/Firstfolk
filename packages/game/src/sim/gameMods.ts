@@ -29,9 +29,11 @@ export const RETIRED_MODS: readonly string[] = ['eras'];
 /** The optional mods for these ids, in the order given. Throws for an id the game doesn't have. */
 export function optionalModsById(ids: readonly string[]): GameMod[] {
   const all = optionalGameMods();
-  return ids.filter((id) => !RETIRED_MODS.includes(id)).map((id) => {
-    const mod = all.find((m) => m.id === id);
-    if (!mod) throw new Error(`This game has no mod "${id}"`);
-    return mod;
-  });
+  return ids
+    .filter((id) => !RETIRED_MODS.includes(id))
+    .map((id) => {
+      const mod = all.find((m) => m.id === id);
+      if (!mod) throw new Error(`This game has no mod "${id}"`);
+      return mod;
+    });
 }

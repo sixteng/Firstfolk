@@ -142,12 +142,20 @@ function feedNetwork(s: CharterState, ctx: Ctx): number {
   return ctx.config.hqNetworkOnly && n !== hqNetwork(ctx) ? -1 : n;
 }
 
-/** Units of a good the Charter may order now: stock above Min, less what others wait for at its priority. */
+/**
+ * Units the Charter may order: stock above Min, less what other sites wait
+ * for (`open` counts the Charter's own unserved units too, up to `asked`): all
+ * of it at low priority, half at normal, none at high.
+ */
+export function freeToTake(priority: CharterPriority, above: number, open: number, asked: number): number {
+  const others = Math.max(0, open - asked);
+  const share = priority === 'low' ? others : priority === 'normal' ? Math.floor(others / 2) : 0;
+  return above - share;
+}
+
 function free(s: CharterState, ctx: Ctx, network: number, good: string, asked: number): number {
   const above = net(ctx).stock(network, good) - lines(ctx).line(network, good).min;
-  const others = Math.max(0, (net(ctx).open?.(network, good) ?? 0) - asked);
-  const share = s.priority === 0 ? others : s.priority === 1 ? Math.floor(others / 2) : 0;
-  return above - share;
+  return freeToTake(PRIORITIES[s.priority]!, above, net(ctx).open?.(network, good) ?? 0, asked);
 }
 
 /** Order what is free, and give back from the unfinished tier where the network fell below Min. */
@@ -216,12 +224,16 @@ function remove(s: CharterState, ctx: Ctx): void {
 
 function validate(cfg: CharterConfig): void {
   const posInt = (v: number) => Number.isInteger(v) && v >= 1;
-  if (!posInt(cfg.planEvery) || !posInt(cfg.batch)) throw new Error('charter: planEvery and batch must be 1 or more');
-  if (!PRIORITIES.includes(cfg.priority)) throw new Error(`charter: unknown priority "${String(cfg.priority)}"`);
-  if (!Number.isInteger(cfg.raiseMaxBy) || cfg.raiseMaxBy < 0) throw new Error('charter: raiseMaxBy must be 0 or more');
+  if (!posInt(cfg.planEvery) || !posInt(cfg.batch))
+    throw new Error('charter: planEvery and batch must be 1 or more');
+  if (!PRIORITIES.includes(cfg.priority))
+    throw new Error(`charter: unknown priority "${String(cfg.priority)}"`);
+  if (!Number.isInteger(cfg.raiseMaxBy) || cfg.raiseMaxBy < 0)
+    throw new Error('charter: raiseMaxBy must be 0 or more');
   const ids = new Set<string>();
   for (const t of cfg.tiers) {
-    if (!/^[a-z][a-z0-9-]*$/.test(t.id)) throw new Error(`charter: tier id "${t.id}" must be lowercase words`);
+    if (!/^[a-z][a-z0-9-]*$/.test(t.id))
+      throw new Error(`charter: tier id "${t.id}" must be lowercase words`);
     if (ids.has(t.id)) throw new Error(`charter: tier "${t.id}" is listed twice`);
     ids.add(t.id);
     if (t.goods.length === 0) throw new Error(`charter: tier "${t.id}" asks for nothing`);
@@ -433,7 +445,8 @@ export const charterModule = defineModule<CharterState, CharterConfig>({
           priority: snap.priority,
           tier: ctx.config.tiers[s.tier]?.name ?? 'all tiers done',
           goods: snap.goods.map(
-            (g) => `${g.good}: ${g.have}/${g.need} coming ${g.coming}, stock ${g.stock} (Min ${g.min} Max ${g.max})`,
+            (g) =>
+              `${g.good}: ${g.have}/${g.need} coming ${g.coming}, stock ${g.stock} (Min ${g.min} Max ${g.max})`,
           ),
           done: snap.finished.map((f) => ({ tier: ctx.config.tiers[f.tier]?.name, tick: f.tick })),
           released: s.released,

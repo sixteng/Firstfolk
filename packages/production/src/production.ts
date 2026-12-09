@@ -1488,7 +1488,9 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         if (s.type[b] !== REMOVED) buildings.push(buildingInfo(s, b, ctx.config));
       const sites: SiteSnapshot[] = [];
       for (let c = 0; c < s.cSite.length; c++) if (s.cSite[c]! >= 0) sites.push(siteInfo(s, c, ctx.config));
-      const upgradeNeeds = ctx.config.upgradeMilestones.map((_, level) => upgradeWaitsFor(s, level, ctx.config) ?? '');
+      const upgradeNeeds = ctx.config.upgradeMilestones.map(
+        (_, level) => upgradeWaitsFor(s, level, ctx.config) ?? '',
+      );
       return { buildings, sites, upgradeNeeds };
     },
   });
