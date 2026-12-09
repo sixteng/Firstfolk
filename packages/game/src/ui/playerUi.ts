@@ -1597,6 +1597,18 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   let editingNet = false;
   netPanel.addEventListener('focusin', () => (editingNet = true));
   netPanel.addEventListener('focusout', () => (editingNet = false));
+  // A control that commits on change (network picker, Keep amount, Trade flag,
+  // ration cap) lets go of focus at once, so the answer shows without a click
+  // elsewhere. Capture phase: focus is released before the control's own
+  // handler asks for fresh data. The "Add a Keep line" draft keeps focus until Set.
+  netPanel.addEventListener(
+    'change',
+    (e) => {
+      const target = e.target;
+      if (target instanceof HTMLElement && !target.closest('.add-line')) target.blur();
+    },
+    true,
+  );
 
   function renderNetwork(): void {
     if (!networkOpen) return;
@@ -1713,6 +1725,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       const ok = el('button', {}, 'Set');
       ok.onclick = () => {
         if (!add.value) return;
+        ok.blur();
         const n = Math.max(0, Math.floor(Number(amount.value)));
         void send(`keep ${add.value} ${n} ${network} ${flag.value}`).then(pollNetwork);
       };
