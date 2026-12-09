@@ -26,6 +26,21 @@ What draws each thing is data: `mods/base/assets.json` maps building types, good
 | `npm run test:watch` | Tests in watch mode                                |
 | `npm run format`     | Format everything with Prettier                    |
 
+## Headless runs
+
+`npm run headless -- --seed 3 --script game.txt --ticks 6000` plays a console script without a browser and prints the tick, state hash, tick timing and module stats. `npm run headless -- --help` lists the options.
+
+Scripted playtests (`packages/game/src/headless/scenario.ts`) play the game with a bot that reads the map through console queries, so they work on any seed:
+
+```sh
+npm run headless -- --scenario settlement --seed 3              # about two years: homes, wood, bread, cloth, a fishing
+                                                                # outpost with trade houses, a reach for iron
+npm run headless -- --scenario settlement --seed 3 --days 20 --exec requests   # stop on day 20 and look around
+npm run headless -- --scenario stress --mod <dir>               # 7×7 busy depot areas, for timing
+```
+
+A watcher samples every game day and reports findings: buildings stuck in a bad status (stall), requests the network could serve from stock that stay open for days (deadlock), a network losing a quarter of its people (population), the same good on the road both ways (trade) and slow ticks. `--replay <file>` writes the run as a console script that reaches the same state hash with `--script`: that is the determinism check. `--out <file>` writes every daily sample as JSON.
+
 ## Layout
 
 ```

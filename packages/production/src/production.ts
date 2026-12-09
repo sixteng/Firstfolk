@@ -318,7 +318,10 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
       for (const alt of slot) {
         if (s.blocked.has(blockKey(network, s.type[b]!, alt.good))) continue;
         chosen ??= alt;
-        if (s.buffer[b]![alt.local]! > 0 || net.stock(network, alt.good) > 0) {
+        // An alternative counts only if a full cycle's worth is in reach: a
+        // leftover unit in the buffer must not hold out for more that isn't coming.
+        const have = s.buffer[b]![alt.local]!;
+        if (have >= alt.amount || net.stock(network, alt.good) >= alt.amount - have) {
           chosen = alt;
           break;
         }

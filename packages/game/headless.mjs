@@ -15,10 +15,27 @@ const USAGE = `Usage: npm run headless -- [options]
   --mod <dir>       Load a mod from a folder with mod.json (and production.json) (repeatable)
   --out <file>      Also write the JSON report to a file
   --quiet           Don't echo statements and their output to stderr
+  --scenario <name> Play a scripted scenario instead ("settlement": about two years with
+                    homes, food, clothing, a fishing outpost and trade; "stress": a 7×7 grid
+                    of busy depot areas for timing) and report findings
+  --years <n>       Years the scenario plays (default 2)
+  --days <n>        Days the scenario plays instead; --exec lines then run at the end
+  --replay <file>   Write the scenario's replay script (same hash with --script)
 Prints a JSON report (tick, state hash, timing, module stats) to stdout. Exits 1 if a command fails.`;
 
 function parseArgs(argv) {
-  const opts = { seed: 1, code: undefined, scripts: [], mods: [], ticks: 0, out: null, quiet: false };
+  const opts = {
+    seed: 1,
+    code: undefined,
+    scripts: [],
+    mods: [],
+    ticks: 0,
+    out: null,
+    quiet: false,
+    scenario: null,
+    years: 2,
+    replay: null,
+  };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i];
     const value = () => {
@@ -54,6 +71,18 @@ function parseArgs(argv) {
       case '--out':
         opts.out = value();
         break;
+      case '--scenario':
+        opts.scenario = value();
+        break;
+      case '--years':
+        opts.years = int();
+        break;
+      case '--days':
+        opts.days = int();
+        break;
+      case '--replay':
+        opts.replay = value();
+        break;
       case '--quiet':
         opts.quiet = true;
         break;
@@ -85,6 +114,34 @@ try {
 }
 
 const here = fileURLToPath(new URL('.', import.meta.url));
+
+if (opts.scenario !== null) {
+  const scenarios = { settlement: 'runSettlementScenario', stress: 'runStressScenario' };
+  if (!(opts.scenario in scenarios)) {
+    console.error(`Unknown scenario "${opts.scenario}" (try ${Object.keys(scenarios).join(', ')})`);
+    process.exit(2);
+  }
+  const { module } = await runnerImport(resolve(here, 'src/headless/scenario.ts'), {
+    root: here,
+    logLevel: 'error',
+  });
+  const report = module[scenarios[opts.scenario]]({
+    seed: opts.seed,
+    years: opts.years,
+    ...(opts.days === undefined ? {} : { days: opts.days }),
+    inspect: opts.scripts,
+    mods: opts.mods,
+    clock: () => performance.now(),
+    log: opts.quiet ? undefined : (line) => console.error(line),
+  });
+  if (opts.replay) writeFileSync(opts.replay, report.replay);
+  if (opts.out) writeFileSync(opts.out, JSON.stringify(report, null, 1) + '\n');
+  const { replay: _replay, samples, stats, ...summary } = report;
+  console.log(
+    JSON.stringify({ ...summary, timing: stats.timing, days: module.summarizeDays(samples) }, null, 2),
+  );
+  process.exit(0);
+}
 const { module } = await runnerImport(resolve(here, 'src/headless/runHeadless.ts'), {
   root: here,
   logLevel: 'error',

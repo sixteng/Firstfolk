@@ -211,6 +211,51 @@ describe('chunk detail', () => {
     expect(found).toBeGreaterThan(0);
   });
 
+  it('gives every start stone, mature trees and fertile grass a short walk away', () => {
+    const base = inputFor(42, plan);
+    const stone = {
+      name: 'stone',
+      terrains: ['mountain'] as GeneratedTerrain[],
+      weight: 1,
+      northBias: 0,
+      nearWater: false,
+      minAmount: 40,
+      maxAmount: 80,
+      minRadius: 1,
+      maxRadius: 2,
+    };
+    const kit: ChunkGenInput = {
+      ...base,
+      deposits: [...base.deposits, stone],
+      depositTerrains: [...base.depositTerrains, [TERRAIN.mountain]],
+    };
+    const chunks = new Map<number, ReturnType<typeof generateChunk>>();
+    const at = (col: number, row: number) => {
+      const index = Math.floor(row / CHUNK_SIZE) * (SIZE / CHUNK_SIZE) + Math.floor(col / CHUNK_SIZE);
+      let chunk = chunks.get(index);
+      if (!chunk) chunks.set(index, (chunk = generateChunk(kit, index)));
+      const i = (row % CHUNK_SIZE) * CHUNK_SIZE + (col % CHUNK_SIZE);
+      const deposit = chunk.deposits.find(([t]) => t === i)?.[1] ?? 0;
+      return { terrain: chunk.terrain[i]!, trees: chunk.trees[i]!, fertility: chunk.fertility[i]!, deposit };
+    };
+    for (const start of plan.starts) {
+      let stoneTiles = 0;
+      let matureTrees = 0;
+      let fields = 0;
+      for (let row = start.row - 12; row <= start.row + 12; row++) {
+        for (let col = start.col - 12; col <= start.col + 12; col++) {
+          const t = at(col, row);
+          if (t.deposit >>> 16 === 2 && (t.deposit & 0xffff) > 0) stoneTiles++;
+          if (t.trees === kit.trees.stages) matureTrees++;
+          if (t.terrain === TERRAIN.grass && t.fertility >= 200) fields++;
+        }
+      }
+      expect(stoneTiles).toBeGreaterThanOrEqual(10);
+      expect(matureTrees).toBeGreaterThanOrEqual(20);
+      expect(fields).toBeGreaterThanOrEqual(20);
+    }
+  });
+
   it('grows trees in groves: clearings in the forest, copses in the open', () => {
     let forest = 0;
     let forestBare = 0;

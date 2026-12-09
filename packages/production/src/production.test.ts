@@ -37,6 +37,7 @@ const DATA: ProductionData = parseProduction({
     { id: 'mine', name: 'Mine', maxWorkers: 1, extraction: true, rations: true },
     { id: 'sawmill', name: 'Sawmill', maxWorkers: 1 },
     { id: 'woodcutter', name: 'Woodcutter', maxWorkers: 2, extraction: true },
+    { id: 'woodshed', name: 'Woodshed', maxWorkers: 1 },
   ],
   recipes: [
     {
@@ -45,6 +46,13 @@ const DATA: ProductionData = parseProduction({
       workTicks: 10,
       inputs: [[g('flour')], [g('coal'), g('firewood', 2)]],
       outputs: [g('bread')],
+    },
+    {
+      id: 'firewood',
+      building: 'woodshed',
+      workTicks: 10,
+      inputs: [[g('offcuts', 2), g('logs')]],
+      outputs: [g('firewood', 2)],
     },
     { id: 'logs', building: 'woodcutter', workTicks: 10, outputs: [g('logs')], resource: 'anywhere' },
     { id: 'ore', building: 'mine', workTicks: 100, outputs: [g('ore')], resource: 'anywhere' },
@@ -201,6 +209,20 @@ describe('production', () => {
     expect(stock(sim, 'bread')).toBeGreaterThan(10);
     // Each bread after the coal ran out burned 2 firewood.
     expect(100 - stock(sim, 'firewood')).toBe(2 * (stock(sim, 'bread') - 3) + firewoodInBuffer(sim));
+  });
+
+  it('falls back when a leftover of the preferred input is too little for a cycle', () => {
+    // Regression: a sawmill holding 1 offcut (it needs 2) kept asking for offcuts
+    // nobody had, and never took the logs in stock. No firewood all winter.
+    const sim = makeSim();
+    command(sim, 'network/setKeep', { network: 0, good: 'offcuts', amount: 0 });
+    command(sim, 'network/addStock', { network: 0, good: 'offcuts', amount: 3 });
+    command(sim, 'network/addStock', { network: 0, good: 'logs', amount: 100 });
+    place(sim, 'woodshed');
+    run(sim, 400);
+    expect(stock(sim, 'offcuts')).toBe(0);
+    expect(100 - stock(sim, 'logs')).toBeGreaterThan(10);
+    expect(stock(sim, 'firewood')).toBeGreaterThan(20);
   });
 
   it('needs a tool per active worker, and tools wear out', () => {
