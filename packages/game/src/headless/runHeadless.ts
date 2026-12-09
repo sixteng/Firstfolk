@@ -1,9 +1,11 @@
-import { hashHex, SimConsole } from '../console/simConsole';
+import { hashHex } from '../console/simConsole';
 import { parseStatements } from '../console/words';
-import { createGameSim, type GameMod } from '../sim/createGameSim';
-import { mapConfig, parseMapCode } from '../sim/mapSettings';
+import type { GameMod } from '../sim/createGameSim';
+import { encodeMapCode, NORMAL_MAP, parseMapCode } from '../sim/mapSettings';
+import { startGame, type GameSetup } from '../sim/saveGame';
 
 export interface HeadlessOptions {
+  /** Seed with normal map settings, as `?seed=` and a plain number on the New Game screen give. */
   seed: number;
   /** A seed code (seed plus map settings), as the New Game screen shows. Wins over `seed`. */
   code?: string;
@@ -24,8 +26,8 @@ export interface HeadlessReport {
   /** The failing statement and its message, if one failed. The run stops there. */
   error?: string;
   seed: number;
-  /** The seed code, if the run was given one. */
-  code?: string;
+  /** The seed code (seed plus map settings): the same world in the browser with `?code=`. */
+  code: string;
   mods: { id: string; version: string }[];
   modHash: string;
   /** Tick, state hash, timing and every module stat. */
@@ -39,25 +41,23 @@ export interface HeadlessReport {
  */
 export function runHeadless(options: HeadlessOptions): HeadlessReport {
   const log = options.log ?? (() => {});
-  let seed = options.seed;
-  const settings = [];
+  let setup: GameSetup = { seed: options.seed >>> 0, map: { ...NORMAL_MAP } };
   if (options.code !== undefined) {
     const parsed = parseMapCode(options.code);
     if (!parsed) throw new Error(`Not a seed code: ${options.code}`);
-    seed = parsed.seed;
-    settings.push(mapConfig(parsed.map));
+    setup = parsed;
   }
-  const game = createGameSim(seed, options.mods ?? [], settings);
-  const sim = new SimConsole(game.sim, {
-    seed,
-    ...(options.code !== undefined ? { code: options.code.trim().toUpperCase() } : {}),
-    ...(options.clock ? { clock: options.clock } : {}),
-  });
+  // The same start as a new game in the browser, so a run replays there too.
+  const { game, console: sim } = startGame(
+    setup,
+    options.clock ? { clock: options.clock } : {},
+    options.mods ?? [],
+  );
   const report = (ok: boolean, error?: string): HeadlessReport => ({
     ok,
     ...(error === undefined ? {} : { error }),
-    seed,
-    ...(options.code !== undefined ? { code: options.code.trim().toUpperCase() } : {}),
+    seed: setup.seed,
+    code: encodeMapCode(setup.seed, setup.map),
     mods: game.mods.map((m) => ({ id: m.id, version: m.version })),
     modHash: hashHex(game.modHash),
     stats: sim.stats(),

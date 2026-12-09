@@ -1,7 +1,7 @@
 import { CostField } from '@game/pathfinding';
 import type { EncodedState, SnapshotClasses } from '@game/sim';
 import { hashHex, SimConsole, type SimConsoleOptions } from '../console/simConsole';
-import { createGameSim, type GameSim } from './createGameSim';
+import { createGameSim, type GameMod, type GameSim } from './createGameSim';
 import { encodeMapCode, isMapSettings, mapConfig, type MapSettings } from './mapSettings';
 
 /** What a new game is made from: a seed and map settings. Same setup, same world. */
@@ -58,12 +58,17 @@ export type LoadMode = 'state' | 'replay';
 /** Ticks replayed between progress reports while loading. */
 const PROGRESS_EVERY = 500;
 
-/** A new game, with a console that records commands so the game can be saved. */
+/**
+ * A new game, with a console that records commands so the game can be saved.
+ * The one way a game starts, in the browser and in headless runs alike: the
+ * same setup must give the same world everywhere, or replays break.
+ */
 export function startGame(
   setup: GameSetup,
-  options: Omit<SimConsoleOptions, 'seed'> = {},
+  options: Omit<SimConsoleOptions, 'seed' | 'code'> = {},
+  mods: readonly GameMod[] = [],
 ): { game: GameSim; console: SimConsole } {
-  const game = createGameSim(setup.seed, [], [mapConfig(setup.map)]);
+  const game = createGameSim(setup.seed, mods, [mapConfig(setup.map)]);
   const code = encodeMapCode(setup.seed, setup.map);
   return { game, console: new SimConsole(game.sim, { ...options, seed: setup.seed, code }) };
 }

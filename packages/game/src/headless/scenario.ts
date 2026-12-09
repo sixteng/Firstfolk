@@ -1,6 +1,8 @@
 import { hexDistance, offsetToAxial } from '@game/world';
 import { hashHex, SimConsole } from '../console/simConsole';
-import { createGameSim, type GameMod } from '../sim/createGameSim';
+import type { GameMod } from '../sim/createGameSim';
+import { encodeMapCode, NORMAL_MAP, type MapSettings } from '../sim/mapSettings';
+import { startGame } from '../sim/saveGame';
 
 /**
  * A scripted playtest: a reasonable build order played by a bot that reads the
@@ -20,6 +22,8 @@ export interface Tile {
 
 export interface ScenarioOptions {
   seed: number;
+  /** Map settings. Default normal, as a new game in the browser. */
+  map?: MapSettings;
   /** Game years to play (a year is four seasons). Default 2. */
   years?: number;
   /** Days to play instead of whole years, for looking at one moment. */
@@ -73,6 +77,8 @@ export interface DaySample {
 
 export interface ScenarioReport {
   seed: number;
+  /** Seed code (seed plus map settings): the same world in the browser with `?code=`. */
+  code: string;
   ticks: number;
   hash: string;
   /** Console script that replays the run to the same hash. */
@@ -122,12 +128,12 @@ export class ScenarioBot {
   stopDay = Infinity;
 
   constructor(readonly options: ScenarioOptions) {
-    const game = createGameSim(options.seed, options.mods ?? []);
     this.clock = options.clock;
-    this.con = new SimConsole(game.sim, {
-      seed: options.seed,
-      ...(options.clock ? { clock: options.clock } : {}),
-    });
+    this.con = startGame(
+      { seed: options.seed, map: { ...(options.map ?? NORMAL_MAP) } },
+      options.clock ? { clock: options.clock } : {},
+      options.mods ?? [],
+    ).console;
     this.log = options.log ?? (() => {});
     const time = this.con.sim.snapshot().modules['time'] as { ticksPerDay: number; daysPerSeason: number };
     this.ticksPerDay = time.ticksPerDay;
@@ -451,6 +457,7 @@ export class ScenarioBot {
   report(): ScenarioReport {
     return {
       seed: this.options.seed,
+      code: encodeMapCode(this.options.seed, this.options.map ?? NORMAL_MAP),
       ticks: this.con.sim.tick,
       hash: hashHex(this.con.sim.hash()),
       replay: this.con.replayScript(),
