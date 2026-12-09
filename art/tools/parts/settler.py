@@ -264,17 +264,6 @@ def pose_scythe():
     return ps
 
 
-def pose_saw():
-    ps = pose_rest()
-    ps["feet"] = [(-.12, .08, 0, 0), (.1, -.08, 0, 0)]
-    ps["root"] = (0, 0, -.04)
-    ps["lean"] = .35
-    ps["hands"] = [(-.06, -.3, .0), (.18, -.26, .0)]
-    ps["elbow"] = [(-.6, 1, 0), (1, .5, -.5)]
-    ps["tool"] = ((-.55, -.5, -.6), (0, -.2, -1))
-    return ps
-
-
 def pose_hold():
     """Standing with a tool over the right shoulder."""
     ps = pose_idle(0)
@@ -284,8 +273,188 @@ def pose_hold():
     return ps
 
 
+# ---------------------------------------------------------------- keyed work clips
+# The clips below are authored as key poses in the WORLD frame around the hip (x right, front -y,
+# z up; the right hand is on -x), then converted into the upper-body frame draw() wants.
+# Note: in draw(), a positive `lean` tips the upper body BACK and a positive `head` tilts the head
+# back (face up). These clips bend forward with negative values.
+def _lerp(a, b, k):
+    if isinstance(a, (tuple, list)):
+        return tuple(x + (y - x) * k for x, y in zip(a, b))
+    return a + (b - a) * k
+
+
+def _keys(t, keys):
+    """keys: [(t, {field: value})], sorted, looping. Smoothstep between keys."""
+    t %= 1.0
+    n = len(keys)
+    for i in range(n):
+        t0, a = keys[i]
+        t1, b = keys[(i + 1) % n]
+        if i + 1 == n:
+            t1 += 1.0
+        tt = t if t >= t0 else t + 1.0
+        if t0 <= tt < t1:
+            k = _ease((tt - t0) / (t1 - t0))
+            return {f: _lerp(a[f], b[f], k) for f in a}
+    return dict(keys[0][1])
+
+
+def _body(ps, k):
+    ps["root"] = (0, 0, k["rz"])
+    ps["lean"], ps["twist"], ps["head"] = k["lean"], k["twist"], k["head"]
+    return (rot_z(ps["twist"]) @ rot_x(-ps["lean"])).inverted()   # the same turn draw() applies
+
+
+def _set_hands(ps, Ri, right, left, tip=None, face=(0, -1, 0)):
+    """World-frame hands (and the tool's far end) -> upper-body frame."""
+    r, l = Vector(right), Vector(left)
+    ps["hands"] = [tuple(Ri @ r), tuple(Ri @ l)]
+    if tip is not None:
+        ps["tool"] = (tuple(Ri @ (Vector(tip) - r)), tuple(Ri @ Vector(face)))
+
+
+def _on_shaft(right, tip, f):
+    r = Vector(right)
+    return tuple(r + (Vector(tip) - r) * f)
+
+
+DIG = [  # spade (grip to blade tip ~.6): set, press, lever back, lift, toss to the left
+    (0.0,  {"rz": -.03, "lean": -.22, "twist": 0.0, "head": -.2, "r": (-.07, -.17, .16), "tip": (-.05, -.44, -0.26)}),
+    (.22,  {"rz": -.07, "lean": -.28, "twist": 0.0, "head": -.25, "r": (-.07, -.19, .08), "tip": (-.05, -.45, -0.33)}),
+    (.4,   {"rz": -.08, "lean": -.38, "twist": .05, "head": -.25, "r": (-.06, -.04, .04), "tip": (-.05, -.47, -0.28)}),
+    (.6,   {"rz": -.02, "lean": -.18, "twist": .15, "head": -.15, "r": (-.06, -.1, .22), "tip": (.02, -.5, -0.06)}),
+    (.75,  {"rz": -.01, "lean": -.12, "twist": .55, "head": -.1, "r": (-.02, -.14, .26), "tip": (.3, -.42, 0.02)}),
+    (.88,  {"rz": -.02, "lean": -.15, "twist": .2, "head": -.15, "r": (-.06, -.15, .2), "tip": (.0, -.45, -0.15)}),
+]
+
+
+def pose_dig(t):
+    """Spade work (forester, clay pit, charcoal clamp): push the blade in, lever, lift, toss aside."""
+    k = _keys(t, DIG)
+    ps = pose_rest()
+    ps["feet"] = [(-.1, -.05, 0, 0), (.11, .1, 0, 0)]
+    Ri = _body(ps, k)
+    _set_hands(ps, Ri, k["r"], _on_shaft(k["r"], k["tip"], .42), k["tip"])
+    ps["elbow"] = [(-1, .5, -.4), (1, .3, -.6)]
+    return ps
+
+
+def pose_stir(t):
+    """Both hands on a long paddle, stirring a vat in front (brewer, tanner, salt raking, well, kiln)."""
+    ph = 2 * math.pi * t
+    c, s = math.cos(ph), math.sin(ph)
+    ps = pose_rest()
+    ps["feet"] = [(-.11, .02, 0, 0), (.11, -.06, 0, 0)]
+    k = {"rz": -.035 + .01 * s, "lean": -.2 - .06 * s, "twist": .1 * c, "head": -.2 - .05 * s}
+    Ri = _body(ps, k)
+    grip = (-.04 - .05 * c, -.15 - .05 * s, .26)
+    tip = (.0 + .12 * c, -.55 + .1 * s, -.18)
+    _set_hands(ps, Ri, grip, _on_shaft(grip, tip, .38), tip)
+    ps["elbow"] = [(-1, .4, -.3), (1, .3, -.5)]
+    return ps
+
+
+def pose_knead(t):
+    """Both hands pressing down on a table in front, rolling forward and back (baker, butcher, weaver)."""
+    ph = 2 * math.pi * t
+    push = .5 - .5 * math.cos(ph)          # 0 up/back, 1 pressed/forward
+    ps = pose_rest()
+    ps["feet"] = [(-.1, .03, 0, 0), (.1, -.03, 0, 0)]
+    k = {"rz": -.02 - .025 * push, "lean": -.16 - .14 * push, "twist": .04 * math.sin(ph), "head": -.3 - .05 * push}
+    Ri = _body(ps, k)
+    z = .14 - .1 * push
+    y = -.24 - .09 * push
+    wob = .02 * math.sin(2 * ph)
+    _set_hands(ps, Ri, (-.1, y + wob, z), (.1, y - wob, z))
+    ps["tool"] = ((0, .3, -1), (0, -1, -.3))
+    ps["elbow"] = [(-1, .6, -.3), (1, .6, -.3)]
+    return ps
+
+
+CARRY_SACK = [  # crouch to the sack, lift to the chest, onto the right shoulder, hold, back down
+    (0.0,  {"rz": -.16, "lean": -.42, "twist": 0.0, "head": -.25, "r": (-.13, -.3, -.12), "l": (.13, -.3, -.12)}),
+    (.12,  {"rz": -.16, "lean": -.42, "twist": 0.0, "head": -.25, "r": (-.13, -.3, -.12), "l": (.13, -.3, -.12)}),
+    (.32,  {"rz": -.03, "lean": -.05, "twist": 0.0, "head": -.05, "r": (-.13, -.24, .24), "l": (.13, -.24, .24)}),
+    (.45,  {"rz": .0,  "lean": .04, "twist": -.15, "head": .05, "r": (-.34, .1, .4), "l": (-.15, -.06, .38)}),
+    (.68,  {"rz": .0,  "lean": .04, "twist": -.15, "head": .05, "r": (-.34, .1, .4), "l": (-.15, -.06, .38)}),
+    (.8,   {"rz": -.03, "lean": -.05, "twist": 0.0, "head": -.05, "r": (-.13, -.24, .24), "l": (.13, -.24, .24)}),
+]
+
+
+def pose_carry_sack(t):
+    """Hoist a sack (the job's carried good) from the ground onto the shoulder and put it back (miller)."""
+    k = _keys(t, CARRY_SACK)
+    ps = pose_rest()
+    ps["feet"] = [(-.11, .04, 0, 0), (.11, -.06, 0, 0)]
+    Ri = _body(ps, k)
+    _set_hands(ps, Ri, k["r"], k["l"])
+    ps["tool"] = ((0, .3, -1), (0, -1, -.3))
+    ps["elbow"] = [(-1, .6, -.6), (1, .6, -.6)]
+    return ps
+
+
+TEND = [  # crouched: two dabs at the ground, rise halfway to look around, back down
+    (0.0,  {"rz": -.2, "lean": -.5, "twist": .0, "head": -.3, "r": (-.1, -.3, -.13), "l": (.13, -.14, -.08)}),
+    (.12,  {"rz": -.21, "lean": -.55, "twist": -.12, "head": -.35, "r": (-.16, -.36, -.2), "l": (.13, -.14, -.08)}),
+    (.25,  {"rz": -.2, "lean": -.5, "twist": .0, "head": -.3, "r": (-.06, -.3, -.12), "l": (.13, -.14, -.08)}),
+    (.37,  {"rz": -.21, "lean": -.55, "twist": .12, "head": -.35, "r": (-.02, -.38, -.2), "l": (.13, -.14, -.08)}),
+    (.5,   {"rz": -.2, "lean": -.5, "twist": .0, "head": -.3, "r": (-.1, -.3, -.13), "l": (.13, -.14, -.08)}),
+    (.68,  {"rz": -.08, "lean": -.18, "twist": .15, "head": .0, "r": (-.17, -.1, .0), "l": (.15, -.12, .02)}),
+    (.82,  {"rz": -.08, "lean": -.18, "twist": -.1, "head": .02, "r": (-.17, -.1, .0), "l": (.15, -.12, .02)}),
+]
+
+
+def pose_tend(t):
+    """Crouch and reach down to the ground (sheep and pig farmers, fisher at the nets)."""
+    k = _keys(t, TEND)
+    ps = pose_rest()
+    ps["feet"] = [(-.13, .06, 0, 0), (.12, -.1, 0, 0)]
+    Ri = _body(ps, k)
+    _set_hands(ps, Ri, k["r"], k["l"])
+    ps["tool"] = ((0, .3, -1), (0, -1, -.3))
+    ps["elbow"] = [(-1, .4, -.4), (1, .4, -.8)]
+    return ps
+
+
+def pose_mow(t):
+    """Scythe sweep: a fast swing right to left low over the ground, a slow wind back (farm)."""
+    if t < .35:
+        w = _ease(t / .35)
+    else:
+        w = 1 - _ease((t - .35) / .65)
+    ps = pose_rest()
+    ps["feet"] = [(-.12, .05, 0, 0), (.1, -.1, 0, 0)]
+    k = {"rz": -.05, "lean": -.18, "twist": -.7 + 1.2 * w, "head": -.15}
+    _body(ps, k)
+    # hands in the turned body frame; the snath's tilt is set in the world so the blade skims the ground
+    ps["hands"] = [(-.16, -.14, .06), (.1, -.27, .18)]
+    ps["elbow"] = [(-1, .5, -.3), (1, .4, -.6)]
+    Li = rot_x(-ps["lean"]).inverted()
+    ps["tool"] = (tuple(Li @ Vector((-.3, -.85, -.34))), tuple(Li @ Vector((-1, 0, -.1))))
+    return ps
+
+
+def pose_saw(t=0.0):
+    """Sawing a log in front with a frame saw: push and pull along the blade (sawmill)."""
+    ps = pose_rest()
+    ph = 2 * math.pi * t
+    m = math.sin(ph)
+    ps["feet"] = [(-.12, .08, 0, 0), (.1, -.08, 0, 0)]
+    ps["root"] = (0, 0, -.04)
+    ps["lean"] = .35 - .04 * m
+    td = Vector((-.55, -.5, -.6)).normalized()
+    off = td * (.06 * m)
+    ps["hands"] = [tuple(Vector((-.06, -.3, .0)) + off), tuple(Vector((.18, -.26, .0)) + off * .6)]
+    ps["elbow"] = [(-.6, 1, 0), (1, .5, -.5)]
+    ps["tool"] = (tuple(td), (0, -.2, -1))
+    return ps
+
+
 POSES = {"rest": lambda t: pose_rest(), "idle": pose_idle, "walk": pose_walk, "walk-carry": pose_walk_carry,
-         "work": pose_chop, "work-hammer": pose_hammer, "work-prospect": pose_prospect}
+         "work": pose_chop, "work-hammer": pose_hammer, "work-prospect": pose_prospect,
+         "work-dig": pose_dig, "work-stir": pose_stir, "work-knead": pose_knead,
+         "work-carry-sack": pose_carry_sack, "work-tend": pose_tend, "work-mow": pose_mow, "work-saw": pose_saw}
 
 
 # ---------------------------------------------------------------- body

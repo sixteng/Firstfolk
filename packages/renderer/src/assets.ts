@@ -87,6 +87,8 @@ export interface JobSpec {
   tool?: string;
   /** Animation clip while working, such as "work" or "work-hammer". */
   work?: string;
+  /** Good held on the carry socket while working (the miller's sack in work-carry-sack). */
+  carry?: string;
 }
 
 /** A place on a model: position in world units (front is +z) and a turn about y. */

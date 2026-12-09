@@ -316,7 +316,7 @@ export class Gallery {
       { label: 'idle', clip: 'idle' },
       { label: 'walk', clip: 'walk', pace: 2.5 },
       { label: 'walk-carry', clip: 'walk-carry', pace: 2.5, good: 'logs' },
-      { label: 'work', clip: o.manifest.jobs?.[job]?.work ?? 'work' },
+      { label: 'work', clip: o.manifest.jobs?.[job]?.work ?? 'work', good: o.manifest.jobs?.[job]?.carry },
       { label: 'work-hammer', clip: 'work-hammer' },
     ];
     this.headings.push({ label: 'Settlers by job and clip', col: statesCol, row: row - 3 });

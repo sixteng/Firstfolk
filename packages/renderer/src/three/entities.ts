@@ -15,7 +15,7 @@ import { footing, FOOTPRINT_SHARE } from './footing';
 import type { Model, ModelLibrary } from './models';
 import type { LifeEffects } from './lifeEffects';
 import { PoolSet } from './pool';
-import { Settlers, walkPhase } from './settlers';
+import { Settlers, walkPhase, workDress } from './settlers';
 import { FINISHED } from './soup';
 import { buildingSpec, lookOf, standingOf, type KindLook, type Standing } from './standing';
 import type { TilePaths } from './tilePaths';
@@ -998,18 +998,16 @@ export class Entities {
       : this.socketAt(site, 'work_0', [0.75, 0.85, 0.6 + (look & 7) * 0.1]);
     const atWork = () => {
       if (!b.working) return;
-      const clip = job.work ?? 'work';
+      const dress = workDress(job);
       this.settlers.add({
         x: work.x,
         y: this.groundAt(work.x, work.z),
         z: work.z,
         yaw: work.yaw,
-        clip,
-        phase: now / 1000 / this.settlers.loop(clip).seconds + (look & 1023) * 0.01,
+        phase: now / 1000 / this.settlers.loop(dress.clip).seconds + (look & 1023) * 0.01,
         look,
         role: 'worker',
-        hat: job.hat,
-        tool: job.tool,
+        ...dress,
       });
     };
     if (!clock) return atWork();

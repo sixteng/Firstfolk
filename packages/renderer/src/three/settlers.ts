@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import type { AssetManifest } from '../assets';
+import type { AssetManifest, JobSpec } from '../assets';
 import {
   placeholderSettlerMaterial,
   POSE_STAND,
@@ -41,6 +41,19 @@ export interface SettlerPose {
   /** Prop ids from the manifest's `props`. */
   hat?: string;
   tool?: string;
+}
+
+/**
+ * How a job's worker looks at work: its work clip, hat, tool, and the good it
+ * handles in that clip (the miller's sack), if the job names one.
+ */
+export function workDress(job: JobSpec): Pick<SettlerPose, 'clip' | 'hat' | 'tool' | 'good'> {
+  return {
+    clip: job.work ?? 'work',
+    ...(job.hat !== undefined ? { hat: job.hat } : {}),
+    ...(job.tool !== undefined ? { tool: job.tool } : {}),
+    ...(job.carry !== undefined ? { good: job.carry } : {}),
+  };
 }
 
 /**
