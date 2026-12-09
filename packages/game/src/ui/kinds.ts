@@ -24,6 +24,11 @@ export interface BuildKind {
    * rules and sized by that type's levels. Left out for a plain depot.
    */
   depotType?: string;
+  /**
+   * A depot add-on (warehouse, porter lodge): no area of its own. It goes
+   * inside a depot's area and joins that depot.
+   */
+  addOn?: boolean;
   /** The console line that places it on a tile. */
   place(col: number, row: number): string;
   /** Its area radius in tiles, for a depot or the HQ; shown while placing. */
@@ -85,6 +90,30 @@ export const SPECIAL_KINDS: Readonly<Record<string, BuildKind>> = {
     radius: NEW_DEPOT_RADIUS,
     reach: 0,
   },
+  warehouse: {
+    id: 'warehouse',
+    art: 'warehouse',
+    name: 'Warehouse',
+    hint: "Storage without workers. Place it inside a depot's area, near the buildings that fill it",
+    siteNote: 'Once built it stores goods for the depot whose area it stands in.',
+    rule: 'depot',
+    depotType: 'warehouse',
+    addOn: true,
+    place: (c, r) => `depot warehouse ${c} ${r}`,
+    reach: 0,
+  },
+  'porter-lodge': {
+    id: 'porter-lodge',
+    art: 'porter-lodge',
+    name: 'Porter lodge',
+    hint: "Bunks for more porters. Place it inside a depot's area, where the walks are long",
+    siteNote: 'Once built its porters join the depot whose area it stands in, setting out from here.',
+    rule: 'depot',
+    depotType: 'porter-lodge',
+    addOn: true,
+    place: (c, r) => `depot porter-lodge ${c} ${r}`,
+    reach: 0,
+  },
   'trade-house': {
     id: 'trade-house',
     art: 'trade-house',
@@ -95,6 +124,17 @@ export const SPECIAL_KINDS: Readonly<Record<string, BuildKind>> = {
     rule: 'building',
     place: (c, r) => `trade-house ${c} ${r}`,
     reach: 0,
+  },
+  charter: {
+    id: 'charter',
+    art: 'charter',
+    name: 'Charter',
+    hint: "The settlement's standing order to the crown: big deliveries, tier by tier, open new upgrades and eras. One, in the HQ's network",
+    siteNote: 'Porters start bringing the first tier once it is built.',
+    rule: 'building',
+    place: (c, r) => `place-charter ${c} ${r}`,
+    reach: 0,
+    once: true,
   },
 };
 

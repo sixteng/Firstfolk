@@ -155,6 +155,7 @@ const STATUS_WORDS: Record<keyof typeof Status, string> = {
   WaitingForFood: 'Waiting for food',
   DoorstepFull: 'Doorstep full',
   UnderConstruction: 'Under construction',
+  CarryingOut: 'Carrying goods to the warehouse',
 };
 
 export function statusText(status: number): string {

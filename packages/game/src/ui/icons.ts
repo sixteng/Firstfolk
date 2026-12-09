@@ -56,9 +56,15 @@ export function preloadIcons(): Promise<void> {
   return preloading;
 }
 
+/** Pictures that stand in for a building's own until the art has one. */
+const STAND_INS: Readonly<Record<string, string>> = { warehouse: 'depot', 'porter-lodge': 'house' };
+
 /** The picture of a building or good, if there is one. */
 export function iconUrl(id: string): string | undefined {
-  return READY.get(id) ?? BY_ID.get(id);
+  const own = READY.get(id) ?? BY_ID.get(id);
+  if (own) return own;
+  const standIn = STAND_INS[id];
+  return standIn === undefined ? undefined : iconUrl(standIn);
 }
 
 /**

@@ -39,6 +39,11 @@
   "hash": "e1721aa0c5d4ca29",
   "placeholder": false
  },
+ "charter": {
+  "kind": "building",
+  "hash": "200ebd8f965f97ce",
+  "placeholder": true
+ },
  "clay": {
   "kind": "good",
   "hash": "899fb7436f8c5b73",

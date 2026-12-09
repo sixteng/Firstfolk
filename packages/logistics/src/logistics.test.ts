@@ -700,6 +700,224 @@ describe('logistics', () => {
     });
   });
 
+  describe('add-ons: warehouses and porter lodges', () => {
+    const ADDONS = {
+      depotLevels: [
+        { radius: 6, storage: 4, porterSlots: 1 },
+        { radius: 8, storage: 4, porterSlots: 1 },
+      ],
+      depotTypes: [
+        { type: 'warehouse', addOn: true, levels: [{ radius: 0, storage: 50, porterSlots: 0 }] },
+        { type: 'porter-lodge', addOn: true, levels: [{ radius: 0, storage: 0, porterSlots: 3 }] },
+      ],
+    };
+    const snapDepots = (sim: Simulation) =>
+      (
+        sim.snapshot().modules['logistics'] as {
+          depots: { id: number; parent?: number; addOns?: number[] }[];
+        }
+      ).depots;
+
+    it('joins the network of the depot whose area holds it, with no area of its own', () => {
+      const sim = makeSim({ logistics: ADDONS });
+      command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+      command(sim, 'logistics/placeDepot', { col: 34, row: 30, type: 'warehouse' });
+      command(sim, 'logistics/placeDepot', { col: 30, row: 34, type: 'porter-lodge' });
+      run(sim, 2);
+      const s = log(sim);
+      expect(s.dNetwork.slice(0, 3)).toEqual([0, 0, 0]);
+      expect(s.dStaff.slice(0, 3)).toEqual([1, 0, 3]);
+      expect(snapDepots(sim).map((d) => [d.id, d.parent, d.addOns])).toEqual([
+        [0, undefined, [1, 2]],
+        [1, 0, undefined],
+        [2, 0, undefined],
+      ]);
+      const { net, world } = p(sim);
+      // The warehouse doesn't stretch the area: a tile 7 from the depot is still outside.
+      expect(net.networkOf(net.addSite(39, 30))).toBe(-1);
+      // Add-ons go only inside a depot's area.
+      expect(world.canBuild(50, 50, 'depot', 'warehouse')).toBe('no-depot');
+      expect(world.canBuild(50, 50, 'depot')).toBeNull();
+      expect(world.canBuild(26, 27, 'depot', 'porter-lodge')).toBeNull();
+    });
+
+    it('stores piles in the nearest warehouse and counts its stock as network stock', () => {
+      const sim = makeSim({ logistics: ADDONS });
+      command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+      command(sim, 'logistics/placeDepot', { col: 34, row: 30, type: 'warehouse' });
+      command(sim, 'network/setLine', { network: 0, good: 'planks', min: 0, max: 40 });
+      run(sim, 2);
+      const { net } = p(sim);
+      const mill = net.addSite(35, 32);
+      net.offer(mill, 'planks', 10);
+      run(sim, 1500);
+      const s = log(sim);
+      const g = s.goodIndex.get('planks')!;
+      // Next to the mill, the warehouse takes it all; the depot (4 room) gets none.
+      expect(s.dStock[1]![g]).toBe(10);
+      expect(s.dStock[0]![g] ?? 0).toBe(0);
+      expect(net.stock(0, 'planks')).toBe(10);
+    });
+
+    it('delivers from warehouse stock, the porter walking over to fetch it', () => {
+      const sim = makeSim({ logistics: ADDONS });
+      command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+      command(sim, 'logistics/placeDepot', { col: 34, row: 30, type: 'warehouse' });
+      run(sim, 2);
+      const s = log(sim);
+      add(s.dStock, 1, goodId(sim, 'stone'), 5);
+      const { net } = p(sim);
+      const site = net.addSite(27, 33);
+      net.request(site, 'stone', 3);
+      let collected = false;
+      for (let i = 0; i < 800; i++) {
+        run(sim, 1);
+        if (s.pState.includes(Porter.Collect)) collected = true;
+      }
+      expect(collected).toBe(true);
+      expect(units(p(sim).delivered, site, 'stone')).toBe(3);
+      expect(s.dStock[1]![goodId(sim, 'stone')]).toBe(2);
+    });
+
+    it("lets lodge porters serve the depot's area from the lodge, home again after", () => {
+      const sim = makeSim({
+        logistics: { ...ADDONS, depotLevels: [{ radius: 6, storage: 4, porterSlots: 0 }] },
+      });
+      command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+      command(sim, 'logistics/placeDepot', { col: 33, row: 33, type: 'porter-lodge' });
+      run(sim, 2);
+      const s = log(sim);
+      expect(s.dStaff.slice(0, 2)).toEqual([0, 3]);
+      const { net } = p(sim);
+      const a = net.addSite(34, 33);
+      const b = net.addSite(27, 27);
+      net.offer(a, 'logs', 2);
+      net.request(b, 'logs', 2);
+      run(sim, 1);
+      // They set out from the lodge, not the depot.
+      const out = s.pState.map((st, i) => (st === Porter.Fetch ? s.pDepot[i] : -1)).filter((d) => d >= 0);
+      expect(out).toEqual([1, 1]);
+      run(sim, 800);
+      expect(units(p(sim).delivered, b, 'logs')).toBe(2);
+      // All home in the lodge.
+      expect(s.pState.filter((st) => st === Porter.Idle).length).toBe(3);
+      for (let i = 0; i < s.pState.length; i++)
+        if (s.pState[i] === Porter.Idle) expect(s.pTile[i]).toBe(33 * s.width + 33);
+    });
+
+    it('goes idle outside every area: lodge porters leave, stock stays; back when a depot covers it', () => {
+      const sim = makeSim({ logistics: ADDONS });
+      command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+      command(sim, 'logistics/placeDepot', { col: 34, row: 30, type: 'warehouse' });
+      command(sim, 'logistics/placeDepot', { col: 30, row: 34, type: 'porter-lodge' });
+      command(sim, 'logistics/placeDepot', { col: 60, row: 60 });
+      run(sim, 2);
+      const s = log(sim);
+      add(s.dStock, 1, goodId(sim, 'stone'), 5);
+      command(sim, 'logistics/removeDepot', { depot: 0 });
+      run(sim, 2);
+      expect(s.dParent.slice(1, 3)).toEqual([-1, -1]);
+      expect(s.dNetwork.slice(1, 3)).toEqual([-1, -1]);
+      expect(s.dStaff[2]).toBe(0);
+      expect(s.dStock[1]![goodId(sim, 'stone')]).toBe(5);
+      expect(p(sim).net.stock(3, 'stone')).toBe(0);
+      command(sim, 'logistics/placeDepot', { col: 31, row: 31 });
+      run(sim, 2);
+      expect(s.dParent.slice(1, 3)).toEqual([4, 4]);
+      expect(s.dStaff[2]).toBe(3);
+      expect(p(sim).net.stock(4, 'stone')).toBe(5);
+    });
+
+    it('keeps add-ons out of the relay graph and relays warehouse stock to another depot', () => {
+      const sim = makeSim({ logistics: ADDONS });
+      command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+      command(sim, 'logistics/placeDepot', { col: 33, row: 31, type: 'warehouse' });
+      command(sim, 'logistics/placeDepot', { col: 43, row: 30 });
+      run(sim, 2);
+      const s = log(sim);
+      expect([...s.netAreas]).toEqual([[0, [0, 2]]]);
+      add(s.dStock, 1, goodId(sim, 'iron'), 2);
+      const { net } = p(sim);
+      const smith = net.addSite(46, 32);
+      net.request(smith, 'iron', 2);
+      run(sim, 2000);
+      expect(units(p(sim).delivered, smith, 'iron')).toBe(2);
+    });
+
+    it('clears a warehouse out to the depot on request', () => {
+      const sim = makeSim({
+        logistics: { ...ADDONS, depotLevels: [{ radius: 6, storage: 20, porterSlots: 2 }] },
+      });
+      command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+      command(sim, 'logistics/placeDepot', { col: 34, row: 30, type: 'warehouse' });
+      run(sim, 2);
+      const s = log(sim);
+      const g = goodId(sim, 'fish');
+      add(s.dStock, 1, g, 3);
+      command(sim, 'logistics/setStoreRule', { depot: 1, good: 'fish', rule: 'clear' });
+      run(sim, 600);
+      expect(s.dStock[1]![g]).toBe(0);
+      expect(s.dStock[0]![g]).toBe(3);
+    });
+
+    it("takes a unit from a full doorstep into a warehouse nearby, carried by the building's worker", () => {
+      const sim = makeSim({ logistics: { ...ADDONS, dropIn: { radius: 3, types: ['warehouse'] } } });
+      command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+      command(sim, 'logistics/placeDepot', { col: 34, row: 30, type: 'warehouse' });
+      run(sim, 2);
+      const { net } = p(sim);
+      const near = net.addSite(35, 32);
+      const far = net.addSite(26, 30);
+      net.offer(near, 'bricks', 3);
+      net.offer(far, 'bricks', 3);
+      const ticks = net.dropIn!(near, 'bricks');
+      expect(ticks).toBeGreaterThan(0);
+      expect(log(sim).sPile[near]![log(sim).goodIndex.get('bricks')!]).toBe(2);
+      // Too far from any warehouse, or a good nobody has: nothing.
+      expect(net.dropIn!(far, 'bricks')).toBe(0);
+      expect(net.dropIn!(near, 'gold')).toBe(0);
+      const s = log(sim);
+      const g = s.goodIndex.get('bricks')!;
+      expect(s.dIncoming[1]![g]).toBe(1);
+      expect(net.stock(0, 'bricks')).toBe(1);
+      run(sim, ticks);
+      expect(s.dStock[1]![g]).toBe(1);
+      expect(s.dIncoming[1]![g]).toBe(0);
+    });
+
+    it('turns down an add-on with an area in the config', () => {
+      expect(() =>
+        makeSim({
+          logistics: {
+            depotTypes: [{ type: 'w', addOn: true, levels: [{ radius: 2, storage: 5, porterSlots: 0 }] }],
+          },
+        }),
+      ).toThrow(/radius must be 0/);
+    });
+
+    it('is deterministic with add-ons', () => {
+      const hash = () => {
+        const sim = makeSim({ logistics: ADDONS }, 5);
+        command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+        command(sim, 'logistics/placeDepot', { col: 34, row: 30, type: 'warehouse' });
+        command(sim, 'logistics/placeDepot', { col: 30, row: 34, type: 'porter-lodge' });
+        command(sim, 'logistics/placeDepot', { col: 42, row: 32 });
+        command(sim, 'network/setLine', { network: 0, good: 'logs', min: 0, max: 30 });
+        run(sim, 1);
+        const { net } = p(sim);
+        const a = net.addSite(26, 27);
+        const b = net.addSite(45, 35);
+        for (let i = 0; i < 20; i++) {
+          net.offer(a, 'logs', 3);
+          net.request(b, 'logs', 2);
+          run(sim, 60);
+        }
+        return sim.hash();
+      };
+      expect(hash()).toBe(hash());
+    });
+  });
+
   it('is deterministic', () => {
     const hash = () => {
       const sim = makeSim({}, 9);

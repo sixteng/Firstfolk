@@ -17,6 +17,14 @@ export interface DepotType {
   type: string;
   /** Sizes from level 0 up, as `depotLevels`. */
   levels: DepotLevel[];
+  /**
+   * An add-on (a warehouse, a porter lodge): no area of its own (radius 0).
+   * It must stand inside a depot's area and joins the network of the nearest
+   * depot whose area holds it: its storage and porters add to that depot's.
+   * Its porters serve that depot's area but start and end every trip at the
+   * add-on. Outside every area it stands idle: stock stays, porters leave.
+   */
+  addOn?: boolean;
 }
 
 export interface WearConfig {
@@ -88,8 +96,21 @@ export interface LogisticsConfig {
   backhaulRadius: number;
   /** Depot cost fields recomputed per tick, round robin, as wear changes the paths. */
   fieldsPerTick: number;
+  /**
+   * Drop-in: a building whose doorstep is full may have its own worker carry a
+   * unit into a store this many tiles away or nearer, of one of these depot
+   * types (the warehouse), in its own network, that takes the good and has
+   * room. No types: never.
+   */
+  dropIn: { radius: number; types: string[] };
   wear: WearConfig;
   mud: MudConfig;
+  /**
+   * Per depot level (index = level reached, entry 0 unused): a milestone
+   * ('unlocks/milestone', e.g. "charter-founding") the upgrade waits for.
+   * Empty or "": no wait. Applies to every depot type.
+   */
+  upgradeMilestones: string[];
 }
 
 export const LOGISTICS_DEFAULTS: LogisticsConfig = {
@@ -111,6 +132,7 @@ export const LOGISTICS_DEFAULTS: LogisticsConfig = {
   crowdPercent: 25,
   backhaulRadius: 4,
   fieldsPerTick: 1,
+  dropIn: { radius: 3, types: [] },
   wear: {
     perStep: 4,
     cap: 1000,
@@ -121,6 +143,7 @@ export const LOGISTICS_DEFAULTS: LogisticsConfig = {
     batchTicks: 20,
   },
   mud: { seasons: [], fromBand: 2 },
+  upgradeMilestones: [],
 };
 
 export function checkConfig(c: LogisticsConfig): void {
@@ -132,6 +155,10 @@ export function checkConfig(c: LogisticsConfig): void {
     if (typeof t.type !== 'string' || t.type === '' || types.has(t.type))
       throw new Error(`logistics: depot type "${String(t.type)}" must be a new, non-empty name`);
     if (t.levels.length === 0) throw new Error(`logistics: depot type "${t.type}" needs at least one level`);
+    if (t.addOn !== undefined && typeof t.addOn !== 'boolean')
+      throw new Error(`logistics: depot type "${t.type}": addOn must be true or false`);
+    if (t.addOn && t.levels.some((l) => l.radius !== 0))
+      throw new Error(`logistics: add-on "${t.type}" has no area: its radius must be 0`);
     types.add(t.type);
   }
   for (const l of [...c.depotLevels, ...c.depotTypes.flatMap((t) => t.levels), c.hq]) {
@@ -162,6 +189,8 @@ export function checkConfig(c: LogisticsConfig): void {
       throw new Error('logistics: wear.bands must be rising positive integers');
     }
   }
+  if (!natural(c.dropIn.radius) || !c.dropIn.types.every((t) => typeof t === 'string'))
+    throw new Error('logistics: dropIn needs a non-negative radius and a list of depot types');
   if (!natural(c.mud.fromBand)) throw new Error('logistics: mud.fromBand must be a non-negative integer');
   const line = (min: number, max: number) => natural(min) && natural(max) && min <= max;
   if (!line(c.defaultMin, c.defaultMax))

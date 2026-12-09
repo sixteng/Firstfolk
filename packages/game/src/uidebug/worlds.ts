@@ -96,7 +96,17 @@ export function buildWorld(name: WorldName): World {
       bot.q(`add-stock planks 12 ${home.network}`);
       bot.q(`add-stock stone 4 ${home.network}`);
       bot.q(`add-stock bricks 2 ${home.network}`);
+      // Trade houses wait for the Hamlet era.
+      bot.act('milestone rank-hamlet');
       bot.act(`trade-house ${at.col} ${at.row}`);
+    }
+    // A warehouse and a porter lodge by the HQ: the depot add-ons.
+    for (const type of ['warehouse', 'porter-lodge']) {
+      const spot = bot.spot(`depot:${type}`, home, 14);
+      if (!spot) continue;
+      bot.q(`add-stock planks 4 ${home.network}`);
+      bot.q(`add-stock stone 3 ${home.network}`);
+      bot.act(`depot ${type} ${spot.col} ${spot.row}`);
     }
     bot.act(`line fish 16 16 ${home.network}`);
     bot.act(`line tools 0 6 ${home.network} to-max`);
@@ -106,6 +116,12 @@ export function buildWorld(name: WorldName): World {
       bot.act(`store ${depot.id} logs clear`);
     }
     bot.advanceDays(3);
+    // Give the add-ons a few more days to be built, if they aren't yet.
+    for (let day = 0; day < 4; day++) {
+      const sites = (bot.con.sim.snapshot().modules['logistics'] as { building?: unknown[] }).building ?? [];
+      if (sites.length === 0) break;
+      bot.advanceDays(1);
+    }
     // A building site to show, if the town has finished them all by now.
     const building = bot.q('buildings') as { construction?: number }[];
     if (!building.some((b) => b.construction !== undefined)) {

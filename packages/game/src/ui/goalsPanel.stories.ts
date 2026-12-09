@@ -1,4 +1,4 @@
-/** The eras mod's goals panel (experimental) with made-up progress, for the UI gallery. */
+/** The goals panel (eras) with made-up progress, for the UI gallery. */
 import type { ErasSnapshot } from '@game/eras';
 import { stories, type Story } from '../uidebug/stories';
 import { el } from './dom';
@@ -27,7 +27,7 @@ function panel(name: string, notes: string, snap: ErasSnapshot): Story {
 }
 
 export default stories(
-  'Goals (eras mod)',
+  'Goals (eras)',
   ['ui/goalsPanel.ts'],
   [
     panel('Camp, under way', 'Progress bars; the done goal is ticked and dimmed.', {
@@ -37,6 +37,7 @@ export default stories(
         { id: 'camp-people', name: '40 settlers', done: false, have: 31, need: 40 },
         { id: 'camp-winter', name: 'Live through a winter', done: true, have: 1, need: 1 },
         { id: 'camp-bread', name: 'Bake the first bread', done: false, have: 0, need: 1 },
+        { id: 'camp-charter', name: 'Fill the Founding charter', done: false, have: 0, need: 1 },
       ],
       ranks: [],
     }),

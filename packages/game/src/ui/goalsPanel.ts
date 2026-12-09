@@ -23,9 +23,8 @@ export function eraName(eras: ErasSnapshot | undefined, event: string): string |
 }
 
 /**
- * The goals panel of the eras mod (experimental): the settlement's era and
- * the milestones that lead to the next one, with progress. Hidden in games
- * without the mod. Click the title to fold it.
+ * The goals panel: the settlement's era and the milestones that lead to the
+ * next one (its Charter tier among them), with progress. Click the title to fold it.
  */
 export function createGoalsPanel(): { element: HTMLElement; update(eras: ErasSnapshot | undefined): void } {
   const element = el('div', { id: 'ui-goals', class: 'ff-panel', hidden: true });
@@ -45,7 +44,7 @@ export function createGoalsPanel(): { element: HTMLElement; update(eras: ErasSna
       const next = eras.eras[eras.era + 1];
       const title = el(
         'div',
-        { class: 'ff-title', title: 'Goals (eras mod, experimental). Click to fold.' },
+        { class: 'ff-title', title: 'Goals: meet them all to reach the next era. Click to fold.' },
         `${folded ? '▸' : '▾'} ${current.name}`,
       );
       title.onclick = () => {

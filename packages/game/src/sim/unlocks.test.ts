@@ -98,8 +98,9 @@ describe('building unlocks', () => {
     expect(lockedSet(c).has('weaponsmith')).toBe(false);
   });
 
-  it('opens the trade house once a second depot network stands', () => {
+  it('opens the trade house once a second depot network stands (and the Hamlet era is reached)', () => {
     const { c, depot } = start();
+    c.exec('milestone rank-hamlet');
     const far = { col: depot.col + depot.radius * 2 + 10, row: depot.row };
     c.exec(`depot ${far.col} ${far.row}; step`);
     for (let t = 0; t < 6000 && (c.exec('depots').value as unknown[]).length < 2; t += 100)

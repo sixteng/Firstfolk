@@ -5,6 +5,7 @@ import type { BuildingSnapshot, ProductionSnapshot, SiteSnapshot } from '@game/p
 import type { Highlight } from '@game/renderer';
 import type { Snapshot } from '@game/sim';
 import type { TimeSnapshot } from '@game/time';
+import type { CharterSnapshot } from '@game/charter';
 import type { TradeHouseSnapshot, TradeSnapshot } from '@game/trade';
 import type { OutcomeSnapshot } from '@game/outcome';
 import type { UnlocksSnapshot } from '@game/unlocks';
@@ -27,6 +28,7 @@ export type Thing =
       quarters?: HouseSnapshot;
     }
   | { kind: 'tradeHouse'; id: number; col: number; row: number; info: TradeHouseSnapshot }
+  | { kind: 'charter'; id: number; col: number; row: number; info: CharterSnapshot }
   /** A house, depot or trade house still being built (production buildings are sites of their own). */
   | { kind: 'site'; id: number; col: number; row: number; info: SiteSnapshot };
 
@@ -47,6 +49,7 @@ export interface UiSnapshot {
   population?: PopulationSnapshot;
   logistics?: LogisticsSnapshot;
   trade?: TradeSnapshot;
+  charter?: CharterSnapshot;
   knowledge?: KnowledgeSnapshot;
 }
 
@@ -61,6 +64,7 @@ export function uiSnapshot(snapshot: Snapshot): UiSnapshot {
     population: m['population'] as PopulationSnapshot | undefined,
     logistics: m['logistics'] as LogisticsSnapshot | undefined,
     trade: m['trade'] as TradeSnapshot | undefined,
+    charter: m['charter'] as CharterSnapshot | undefined,
     knowledge: m['knowledge'] as KnowledgeSnapshot | undefined,
   };
 }
@@ -78,6 +82,8 @@ export function thingKind(t: Thing): string {
       return depotKind(t.info);
     case 'tradeHouse':
       return 'trade-house';
+    case 'charter':
+      return 'charter';
     case 'site':
       return t.info.kind;
   }
@@ -120,6 +126,9 @@ export class MapIndex {
     }
     for (const h of snapshot.trade?.houses ?? [])
       this.add({ kind: 'tradeHouse', id: h.id, col: h.col, row: h.row, info: h });
+    const charter = snapshot.charter;
+    if (charter?.built)
+      this.add({ kind: 'charter', id: 0, col: charter.col, row: charter.row, info: charter });
     // Sites of houses, depots and trade houses: clickable like a production building's site.
     for (const c of snapshot.production?.sites ?? [])
       this.add({ kind: 'site', id: c.site, col: c.col, row: c.row, info: c });
@@ -197,6 +206,8 @@ const REASONS: Record<string, string> = {
   'not-walkable': 'Porters could not reach a depot here',
   'no-depot': 'No depot reaches here: place a depot nearby first',
   'already-founded': 'The settlement is founded already',
+  'charter-exists': 'You have a Charter already: one per settlement',
+  'charter-hq-only': "The Charter stands only in the HQ's network",
   'outside-start-zone': 'Outside your start area: place the headquarters inside the marked zone',
   doorway: "Would block another building's door",
   'no-door': 'No room for a door here',
@@ -268,6 +279,8 @@ export function blueprintRadius(
   depotRadius: Readonly<Record<string, number>> = {},
 ): number | null {
   const kind = kindOf(blueprint.id);
+  // An add-on has no area: placing it shows the areas it may go in.
+  if (kind.addOn) return null;
   if (kind.rule === 'depot') return depotRadius[kind.depotType ?? 'depot'] ?? kind.radius ?? null;
   return kind.radius ?? null;
 }
@@ -307,7 +320,11 @@ export function depotAreaHighlights(
   ghost: { col: number; row: number; radius: number; unserved?: readonly number[] } | null,
 ): Highlight[] {
   const list: Highlight[] = [];
-  for (const d of depots) list.push(...areaHighlights(d.col, d.row, d.radius, 'area', d.unserved, d.network));
+  for (const d of depots) {
+    // Add-ons (warehouses, porter lodges) have no area.
+    if (d.radius <= 0) continue;
+    list.push(...areaHighlights(d.col, d.row, d.radius, 'area', d.unserved, d.network));
+  }
   for (const p of planned)
     list.push(...areaHighlights(p.col, p.row, p.radius ?? NEW_DEPOT_RADIUS, 'planned'));
   if (ghost) list.push(...areaHighlights(ghost.col, ghost.row, ghost.radius, 'ghost', ghost.unserved));
@@ -331,9 +348,38 @@ export function networksTouched(
   const at = offsetToAxial(col, row);
   const out = new Set<number>();
   for (const d of depots) {
+    if (d.radius <= 0) continue;
     if (hexDistance(at, offsetToAxial(d.col, d.row)) <= radius + d.radius + 1) out.add(d.network);
   }
   return [...out].sort((a, b) => a - b);
+}
+
+/**
+ * The depot an add-on placed on a tile would join: the nearest whose area
+ * holds the tile (ties: lowest id), as the logistics module picks it. Null =
+ * none: an add-on can't go there.
+ */
+export function depotJoined<D extends Pick<DepotSnapshot, 'id' | 'col' | 'row' | 'radius' | 'unserved'>>(
+  depots: readonly D[],
+  col: number,
+  row: number,
+): D | null {
+  const at = offsetToAxial(col, row);
+  let best: D | null = null;
+  let bestDist = Infinity;
+  for (const d of depots) {
+    if (d.radius <= 0) continue;
+    const k = hexDistance(at, offsetToAxial(d.col, d.row));
+    if (k > d.radius || k >= bestDist) continue;
+    let unserved = false;
+    for (let i = 0; i + 1 < d.unserved.length; i += 2) {
+      if (d.unserved[i] === col && d.unserved[i + 1] === row) unserved = true;
+    }
+    if (unserved) continue;
+    best = d;
+    bestDist = k;
+  }
+  return best;
 }
 
 /** Does a new depot's area touch a depot still being built (which has no network yet)? */

@@ -10,11 +10,11 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@game/charter": "*",
+    "@game/eras": "*",
     "@game/knowledge": "*",
     "@game/logistics": "*",
     "@game/mod-base": "*",
-    "@game/mod-eras": "*",
-    "@game/eras": "*",
     "@game/outcome": "*",
     "@game/pathfinding": "*",
     "@game/population": "*",

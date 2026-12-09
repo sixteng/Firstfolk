@@ -2,6 +2,7 @@ import { defineModule, isObj, maxArgs, wordArg, type Hasher, type ModuleContext 
 import type {} from '@game/outcome';
 import type {} from '@game/unlocks';
 import type {} from '@game/time';
+import type {} from '@game/charter';
 
 /**
  * One goal of an era, as data. `kind` says what is counted:
@@ -14,12 +15,14 @@ import type {} from '@game/time';
  * - homes: `percent` of finished houses at house level `level` (from 0) or above
  * - meals: one network where every staffed workplace that eats rations last ate
  *   `tier` or better, with at least `min` such workplaces
+ * - charter: Charter tiers finished (`min`): one ladder, so an era's rank-up
+ *   waits for its Charter tier as well as its other milestones
  */
 export interface Milestone {
   id: string;
   /** For the player: "40 settlers". */
   name: string;
-  kind: 'people' | 'winters' | 'made' | 'found' | 'networks' | 'stock' | 'homes' | 'meals';
+  kind: 'people' | 'winters' | 'made' | 'found' | 'networks' | 'stock' | 'homes' | 'meals' | 'charter';
   min?: number;
   recipe?: string;
   deposit?: string;
@@ -37,7 +40,7 @@ export interface Era {
   milestones: Milestone[];
 }
 
-/** Every number is data, set by the mod that switches eras on. */
+/** Every number is data (mods/base/mod.json `eras`). */
 export interface ErasConfig {
   /** In order; the settlement starts in the first. Reaching era `id` emits milestone "rank-<id>". */
   eras: Era[];
@@ -119,6 +122,7 @@ const KINDS: readonly Milestone['kind'][] = [
   'stock',
   'homes',
   'meals',
+  'charter',
 ];
 
 /** Index of an era's first milestone in the flattened list. */
@@ -182,6 +186,8 @@ function progress(s: ErasState, m: Milestone, ctx: Ctx): { have: number; need: n
       // Not met yet: show the closest network, one short of done at best.
       return { have: Math.min(best.fed, best.workplaces - 1), need: best.workplaces };
     }
+    case 'charter':
+      return { have: ctx.service('charter').tiersDone(), need: min };
   }
 }
 
@@ -241,14 +247,14 @@ function validate(cfg: ErasConfig): void {
 
 /**
  * The eras module: a settlement rank (Camp, Hamlet, Village, …) that goes up
- * once every milestone of the current era is met, in any order. Off unless a
- * mod lists eras: the game only adds this module when one does. A rank-up
+ * once every milestone of the current era is met, in any order, its Charter
+ * tier among them. With no eras listed it does nothing. A rank-up
  * emits 'unlocks/milestone' "rank-<era id>", so unlock rules and house levels
  * can wait for it. One rank for the one player there is today.
  */
 export const erasModule = defineModule<ErasState, ErasConfig>({
   id: 'eras',
-  needs: ['time', 'network', 'people', 'homes', 'meals', 'stores'],
+  needs: ['time', 'network', 'people', 'homes', 'meals', 'stores', 'charter'],
   defaults: ERAS_DEFAULTS,
 
   init(ctx) {

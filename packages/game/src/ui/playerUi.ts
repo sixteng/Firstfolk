@@ -6,6 +6,7 @@ import type { TradeHouseSnapshot } from '@game/trade';
 import type { UnlocksSnapshot } from '@game/unlocks';
 import type { ErasSnapshot } from '@game/eras';
 import { createGoalsPanel, eraName, GOALS_CSS } from './goalsPanel';
+import { charterBody, CHARTER_CSS } from './charterPanel';
 import { ALERTS_CSS, createAlertList, type AlertItem } from './alertList';
 import { gameCatalog, statusText, type Catalog } from '../catalog';
 import type { ConsoleResult } from '../console/format';
@@ -13,7 +14,8 @@ import { buildMenu, type MenuItem } from './buildMenu';
 import { capital, el, UI_CSS } from './dom';
 import { icon } from './icons';
 import { statsBody, STATS_CSS, type BuildingStats } from './statsView';
-import { depotName, kindOf, SPECIAL_KINDS } from './kinds';
+import { depotKind, depotName, kindOf, SPECIAL_KINDS } from './kinds';
+import type { DepotSnapshot } from '@game/logistics';
 import { createStockWindow, STOCK_CSS } from './stockWindow';
 import { recipeRows } from './recipeView';
 import { hexDistance, offsetToAxial } from '@game/world';
@@ -36,6 +38,7 @@ import {
   canBuildQuery,
   areaHighlights,
   depotAreaHighlights,
+  depotJoined,
   startZoneHighlights,
   depotReachQuery,
   isUnderConstruction,
@@ -142,7 +145,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   /** A home's fuel by good, with pictures: "3 [firewood] 1 [coal]"; "0" when it has none. */
   const fuelText = (h: { fuel: { good: string; amount: number }[] }): Node | string =>
     h.fuel.length === 0 ? '0' : el('span', {}, ...h.fuel.map((f) => goodAmount(f.good, f.amount)));
-  document.head.append(el('style', {}, UI_CSS + STOCK_CSS + STATS_CSS + GOALS_CSS + ALERTS_CSS));
+  document.head.append(
+    el('style', {}, UI_CSS + STOCK_CSS + STATS_CSS + GOALS_CSS + ALERTS_CSS + CHARTER_CSS),
+  );
 
   // ---- State ------------------------------------------------------------
   let index = new MapIndex({});
@@ -239,13 +244,15 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     () => snap.logistics?.goods ?? [],
     catalog,
   );
-  /** The eras mod's goals (experimental); hidden without the mod. */
+  /** The settlement's era and its goals. */
   const goals = createGoalsPanel();
   /** Warnings (supplies running low, an empty HQ, cold homes) as a list on the right. */
   const alertList = createAlertList();
   let eras: ErasSnapshot | undefined;
   /** The last rank-up the player was told about; -1 before the first snapshot. */
   let lastRank = -1;
+  /** The newest filled charter tier told about; -1 until the first snapshot. */
+  let lastCharter = -1;
   uiRoot.append(
     topbar,
     palette,
@@ -335,6 +342,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
 
   /** What a locked menu item still needs, in words; null when it is open. */
   const lockedNeeds = (id: string): string | null => {
+    if (id === 'charter' && snap.charter?.placed) return 'You have one already: one per settlement';
     const l = snap.unlocks?.locked.find((x) => x.building === id);
     return l ? needsText(l.needs, goodName) || 'Not unlocked yet' : null;
   };
@@ -779,13 +787,16 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       const check = placementAt(hover.col, hover.row);
       const radius = blueprintRadius(placing, depotRadius);
       // A depot says what it does to the networks: the coloured areas show the same.
+      const joins = kindOf(placing.id).addOn ? depotJoined(index.depots, hover.col, hover.row) : null;
       const note =
         radius !== null && kindOf(placing.id).rule === 'depot'
           ? ` · ${networkNote(
               networksTouched(index.depots, hover.col, hover.row, radius),
               touchesPlanned(snap.logistics?.building ?? [], hover.col, hover.row, radius),
             )}`
-          : '';
+          : joins
+            ? ` · joins ${depotName(joins)}`
+            : '';
       const turnKey = host.keyName('rotate');
       tip.textContent = check.ok
         ? `${blueprintName(placing)}${note}: click to place · ${turnKey} to turn · right-click to stop`
@@ -1023,6 +1034,27 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     return b;
   };
 
+  /** A milestone an upgrade waits for, in words: "Level 2 needs the Founding charter (see the Charter)". */
+  const waitsFor = (milestone: string | undefined, level: number): { waits?: string } => {
+    if (!milestone) return {};
+    const tier = snap.charter?.tiers.find((x) => `charter-${x.id}` === milestone);
+    const what = tier
+      ? `the ${tier.name} (build and fill the Charter)`
+      : (eraName(eras, milestone) ?? milestone);
+    return { waits: `Level ${level} needs ${what}` };
+  };
+  /** Where a good comes from in a network: its workshops there, and trade houses. */
+  const sourcesIn = (network: number, good: string): string => {
+    const counts = new Map<string, number>();
+    for (const b of snap.production?.buildings ?? []) {
+      if (b.construction !== undefined || !catalog.makes(b.type).includes(good)) continue;
+      if (networkAt(b.col, b.row) !== network) continue;
+      counts.set(b.type, (counts.get(b.type) ?? 0) + 1);
+    }
+    const parts = [...counts].map(([type, n]) => `${buildingName(type)}${n > 1 ? ` ×${n}` : ''}`);
+    if ((snap.trade?.houses ?? []).some((h) => h.network === network)) parts.push('trade houses');
+    return parts.join(', ');
+  };
   /** A panel's upgrade rows and button, with this panel's row and button makers. */
   const upgradeParts = (u: UpgradeInfo) =>
     upgradeSection(u, { row, goodAmount, goodNamed, goodName, button });
@@ -1304,6 +1336,31 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       body.push(actions);
     } else if (t.kind === 'tradeHouse') {
       body.push(...tradeHouseInfo(t.info, close));
+    } else if (t.kind === 'charter') {
+      body.push(
+        el('div', { class: 'ff-title' }, buildingName('charter'), close),
+        picture(t),
+        ...charterBody(t.info, {
+          row,
+          goodNamed,
+          goodName,
+          button,
+          send: (line) => void send(line),
+          sources: (good) => sourcesIn(t.info.network, good),
+          makers: (good) =>
+            catalog.buildings
+              .filter((b) => catalog.makes(b.id).includes(good))
+              .map((b) => b.name.toLowerCase()),
+        }),
+        el(
+          'div',
+          { class: 'actions' },
+          removeButton(
+            'remove-charter',
+            'The unfinished charter gives its goods back; filled ones stay filled',
+          ),
+        ),
+      );
     } else if (t.kind === 'site') {
       const c = t.info;
       body.push(
@@ -1318,6 +1375,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           removeButton(`remove-site ${c.site}`, 'Goods delivered to it are lost'),
         ),
       );
+    } else if (t.info.parent !== undefined) {
+      body.push(...addOnInfo(t.info, close));
     } else {
       const d = t.info;
       const q = t.quarters;
@@ -1369,6 +1428,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         ),
         row('Area', `${d.radius} tiles`),
         row('Storage', `${stored} / ${d.storage}`),
+        ...addOnRows(d),
       );
       if (q?.cold) body.push(el('div', { class: 'warn' }, 'Cold: short of firewood'));
       const rules = Object.values(d.rules);
@@ -1393,9 +1453,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           level: d.level,
           levels: levels.length,
           cost: [],
-          gives: next
-            ? `Storage ${now.storage} → ${next.storage}, porters ${now.porterSlots} → ${next.porterSlots}, area ${now.radius} → ${next.radius} tiles`
-            : '',
+          gives: next ? levelGains(now, next) : '',
+          ...waitsFor(snap.logistics?.upgradeNeeds?.[d.level + 1], d.level + 2),
           upgrade: `upgrade-depot ${d.id}`,
           cancel: '',
         });
@@ -1412,8 +1471,99 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     info.replaceChildren(...body);
   }
 
-  /** The building panel's tabs a thing has: Storage for depots, Statistics for finished producers. */
+  /**
+   * A depot's add-ons in its panel: how many of each, and what they bring to
+   * the depot's own storage and porters.
+   */
+  function addOnRows(d: DepotSnapshot): Node[] {
+    const ids = d.addOns ?? [];
+    const all = snap.logistics?.depots ?? [];
+    const mine = all.filter((a) => ids.includes(a.id));
+    const store = mine.reduce((n, a) => n + a.storage, 0);
+    const porters = mine.reduce((n, a) => n + a.staff, 0);
+    const counts = new Map<string, number>();
+    for (const a of mine) counts.set(a.type ?? 'depot', (counts.get(a.type ?? 'depot') ?? 0) + 1);
+    const list = [...counts].map(([k, n]) => `${n} ${kindOf(k).name.toLowerCase()}${n > 1 ? 's' : ''}`);
+    if (mine.length === 0)
+      return d.hq
+        ? []
+        : [
+            el(
+              'div',
+              { class: 'dim' },
+              'More storage or porters: build a warehouse or a porter lodge in its area',
+            ),
+          ];
+    const held = mine.reduce((n, a) => n + Object.values(a.stock).reduce((x, y) => x + y, 0), 0);
+    return [
+      row('Add-ons', list.join(', ')),
+      ...(store > 0 ? [row('In warehouses', `${held} / ${store}`)] : []),
+      ...(porters > 0 || mine.some((a) => a.wanted > 0) ? [row('Lodge porters', String(porters))] : []),
+    ];
+  }
+
+  /** A warehouse's or porter lodge's panel: the depot it belongs to and what it holds. */
+  function addOnInfo(d: DepotSnapshot, close: HTMLElement): Node[] {
+    const all = snap.logistics?.depots ?? [];
+    const parent = all.find((a) => a.id === d.parent);
+    const stored = Object.values(d.stock).reduce((a, b) => a + b, 0);
+    const out: Node[] = [
+      el('div', { class: 'ff-title' }, depotName(d), close),
+      ...(d.storage > 0 ? [panelTabs('general', { kind: 'depot', info: d } as Thing)] : []),
+      picture({ kind: 'depot', info: d } as Thing),
+      el('div', { class: 'dim' }, kindOf(depotKind(d)).hint),
+      row(
+        'Belongs to',
+        parent
+          ? depotName(parent)
+          : el('span', { class: 'warn' }, 'none: no depot area reaches it, so it stands idle'),
+      ),
+      ...(parent ? [row('Network', String(d.network))] : []),
+    ];
+    if (d.wanted > 0 || d.staff > 0 || (depotLevels[d.type ?? '']?.[0]?.porterSlots ?? 0) > 0) {
+      out.push(
+        row(
+          'Porters',
+          stepper(
+            `${d.staff} / ${d.wanted}`,
+            d.wanted > 0 ? `porters ${d.id} ${d.wanted - 1}` : null,
+            `porters ${d.id} ${d.wanted + 1}`,
+          ),
+          el('span', { class: 'dim' }, ` granted ${d.granted}`),
+        ),
+      );
+    }
+    if (d.storage > 0) out.push(row('Storage', `${stored} / ${d.storage}`));
+    const rules = Object.values(d.rules);
+    if (rules.length > 0) {
+      const denied = rules.filter((r) => r === 'deny').length;
+      const clearing = rules.length - denied;
+      out.push(
+        row(
+          'Rules',
+          [denied > 0 ? `${denied} denied` : '', clearing > 0 ? `${clearing} clearing out` : '']
+            .filter(Boolean)
+            .join(' · '),
+        ),
+      );
+    }
+    const actions = el('div', { class: 'actions' });
+    if (parent) {
+      const net = el('button', {}, 'Network…');
+      net.onclick = () => openNetwork(d.network);
+      actions.append(net);
+    }
+    actions.append(
+      removeButton(`remove-depot ${d.id}`, d.storage > 0 ? 'Its stock is lost' : 'Its porters move out'),
+    );
+    out.push(actions);
+    return out;
+  }
+
+  /** The building panel's tabs a thing has: Storage for stores, Statistics for finished producers. */
   function tabsOf(t: Thing | null): PanelTab[] {
+    // A porter lodge stores nothing: no Storage tab.
+    if (t?.kind === 'depot' && t.info.storage <= 0) return ['general'];
     if (t?.kind === 'depot') return ['general', 'storage'];
     if (t?.kind === 'building' && t.info.construction === undefined && catalog.makes(t.info.type).length > 0)
       return ['general', 'stats'];
@@ -1862,7 +2012,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     say(`Unlocked: ${fresh.map((r) => buildingName(r.building)).join(', ')}`, 'good');
   }
 
-  /** Say when the settlement reaches a new era (eras mod), once per rank-up. */
+  /** Say when the settlement reaches a new era, once per rank-up. */
   function tellRank(): void {
     if (!eras) return;
     const newest = eras.ranks.at(-1)?.seq ?? 0;
@@ -1872,6 +2022,20 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     if (quiet || newest === 0) return;
     const reached = eras.eras[eras.ranks.at(-1)!.era];
     say(reached ? `Your settlement is now a ${reached.name}!` : 'Every era reached!', 'good');
+  }
+
+  /** Say when a charter tier is filled, once per tier. */
+  function tellCharter(): void {
+    const c = snap.charter;
+    if (!c) return;
+    const newest = c.finished.at(-1)?.seq ?? 0;
+    const quiet = lastCharter < 0;
+    if (newest <= lastCharter) return;
+    lastCharter = newest;
+    if (quiet || newest === 0) return;
+    const name = c.tiers[c.finished.at(-1)!.tier]?.name ?? 'charter';
+    const opens = c.tiers[c.finished.at(-1)!.tier]?.rewards ?? [];
+    say(`${name} filled!${opens.length > 0 ? ` ${opens.join('. ')}.` : ''}`, 'good');
   }
 
   /** Say when settlers give up and leave, once per change. */
@@ -1977,6 +2141,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       eras = m['eras'] as ErasSnapshot | undefined;
       goals.update(eras);
       tellRank();
+      tellCharter();
       tellLeaving();
       showDefeat();
       if (selected) {
@@ -2005,4 +2170,16 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     },
     state: () => ({ placing, selected, hover }),
   };
+}
+
+/** What the next depot level gives: only what changes (upgrades grow the area; storage and porters come from add-ons). */
+export function levelGains(
+  now: { radius: number; storage: number; porterSlots: number },
+  next: { radius: number; storage: number; porterSlots: number },
+): string {
+  const parts: string[] = [];
+  if (next.radius !== now.radius) parts.push(`area ${now.radius} → ${next.radius} tiles`);
+  if (next.storage !== now.storage) parts.push(`storage ${now.storage} → ${next.storage}`);
+  if (next.porterSlots !== now.porterSlots) parts.push(`porters ${now.porterSlots} → ${next.porterSlots}`);
+  return capital(parts.join(', '));
 }

@@ -3,7 +3,7 @@ import type { EncodedState, SnapshotClasses } from '@game/sim';
 import { hashHex, SimConsole, type SimConsoleOptions } from '../console/simConsole';
 import { createGameSim, type GameMod, type GameSim } from './createGameSim';
 import { difficultyConfig, isDifficulty, type Difficulty } from './difficulty';
-import { optionalGameMods, optionalModsById } from './gameMods';
+import { optionalGameMods, optionalModsById, RETIRED_MODS } from './gameMods';
 import {
   encodeMapCode,
   mapConfig,
@@ -238,7 +238,12 @@ export function checkSave(value: unknown): { save: SaveGame | null; problem: str
   if (optional !== undefined) {
     if (!Array.isArray(optional) || !optional.every((id) => typeof id === 'string'))
       return bad('The save has a broken list of optional mods.');
-    const missing = optional.filter((id) => !optionalGameMods().some((m) => m.id === id));
+    // Mods that became part of the base game (the eras) are dropped: the base game has them.
+    v['optionalMods'] = optional.filter((id) => !RETIRED_MODS.includes(id));
+    if ((v['optionalMods'] as string[]).length === 0) delete v['optionalMods'];
+    const missing = ((v['optionalMods'] as string[] | undefined) ?? []).filter(
+      (id) => !optionalGameMods().some((m) => m.id === id),
+    );
     if (missing.length > 0) return bad(`The save needs mods this game does not have: ${missing.join(', ')}.`);
   }
   if (!int(v['tick'])) return bad('The save has no valid tick.');

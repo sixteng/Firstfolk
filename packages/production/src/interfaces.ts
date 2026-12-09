@@ -28,6 +28,11 @@ export interface NetworkService {
   networkOf(site: number): number;
   /** Units of a good in a network, including goods in transit. */
   stock(network: number, good: string): number;
+  /**
+   * Optional: units of a good that sites in a network asked for and nobody is
+   * bringing yet. Lets a low-priority taker (the Charter) wait its turn.
+   */
+  open?(network: number, good: string): number;
   /** The network's Max for a good: production works until the stock reaches it. */
   target(network: number, good: string): number;
   /**
@@ -53,6 +58,14 @@ export interface NetworkService {
    * differently, e.g. from another network while its own can't.
    */
   constructing?(site: number, on: boolean): void;
+  /**
+   * Optional: a site's doorstep is full and its own worker offers to carry one
+   * unit of a good into a store nearby (a warehouse a few tiles off). If the
+   * network has one that takes it, the unit leaves the pile at once (a
+   * 'network/pickedUp' event) and the answer is the ticks the worker needs
+   * there and back; 0 = nowhere to take it.
+   */
+  dropIn?(site: number, good: string): number;
 }
 
 /** Provided by housing and population. */
