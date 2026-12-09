@@ -307,8 +307,6 @@
       }
     },
     "population": {
-      "porterMinPercent": 100,
-      "porterMaxPercent": 100,
       "levels": [
         { "capacity": 6, "firewoodPerDay": 150, "upgradeCost": [] },
         {
