@@ -61,6 +61,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![house-2](house-2.jpg)
 
+### Headquarters (`hq`)
+
+![hq](hq.jpg)
+
 ### Iron mine (`iron-mine`)
 
 ![iron-mine](iron-mine.jpg)

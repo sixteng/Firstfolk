@@ -162,7 +162,7 @@ export interface GoodSpec {
 
 /**
  * The art catalog the art pipeline writes (mods/base/art/assets.json): asset
- * ids match game ids (building types, goods, depot-0..2, house-0..2), each
+ * ids match game ids (building types, goods, depot-0..2, house-0..2, hq), each
  * with seeded variants. Only the parts the renderer reads are typed here.
  */
 export interface ArtCatalog {
@@ -220,11 +220,11 @@ export function withArtCatalog(
     if (asset.variants.length === 0) continue;
     switch (asset.kind) {
       case 'building': {
-        const before = buildings[id] ?? (/^(depot|house)-\d+$/.test(id) ? undefined : buildings['*']);
+        const before = buildings[id] ?? (/^((depot|house)-\d+|hq)$/.test(id) ? undefined : buildings['*']);
         buildings[id] = {
           variants: asset.variants.map((v) => CATALOG_PREFIX + v.file),
           hexUnits: true,
-          placeholder: before?.placeholder ?? manifest.house.placeholder,
+          placeholder: before?.placeholder ?? (id === 'hq' ? manifest.hq : manifest.house).placeholder,
           sockets: asset.variants.map(socketsOf),
         };
         break;

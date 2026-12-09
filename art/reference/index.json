@@ -163,6 +163,10 @@
   "meshHash": "be9625b5cb25c256",
   "image": "house-2.jpg"
  },
+ "hq": {
+  "meshHash": "ef79a2b8ea45b4dc",
+  "image": "hq.jpg"
+ },
  "iron": {
   "meshHash": "99f038ad953415f1",
   "image": "iron.jpg"

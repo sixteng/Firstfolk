@@ -589,12 +589,13 @@ export class Entities {
       const houses: Site[] = [];
       for (const d of f.depots ?? []) {
         if (!d.hq) continue;
+        const hqSpec = mf.buildings['hq'] ?? mf.hq;
         // The HQ: one model for the depot and the quarters; its settlers come and go from it.
-        const v = this.variant(mf.hq, d.col, d.row);
+        const v = this.variant(hqSpec, d.col, d.row);
         this.models
-          .pool(`hq:${v}`, this.modelFor(mf.hq, season, v))
+          .pool(`hq:${v}`, this.modelFor(hqSpec, season, v))
           .add(this.place(d.col, d.row), progressOf(undefined), 1);
-        const site = { col: d.col, row: d.row, yaw: 0, sockets: mf.hq.sockets?.[v] };
+        const site = { col: d.col, row: d.row, yaw: 0, sockets: hqSpec.sockets?.[v] };
         sites.set(siteKey(d.col, d.row), site);
         houses.push(site);
       }
