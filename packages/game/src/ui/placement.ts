@@ -67,6 +67,14 @@ export class MapIndex {
       this.depots.push(d);
       if (d.hq) this.founded = true;
     }
+    // The HQ's model covers the tiles around it (its walls): a click there opens it too.
+    for (const d of this.depots) {
+      if (!d.hq) continue;
+      const hq = this.things.get(key(d.col, d.row))!;
+      for (const t of tilesAround(d.col, d.row, 1)) {
+        if (!this.things.has(key(t.col, t.row))) this.things.set(key(t.col, t.row), hq);
+      }
+    }
     for (const h of snapshot.trade?.houses ?? []) {
       this.things.set(key(h.col, h.row), { kind: 'tradeHouse', id: h.id, col: h.col, row: h.row, info: h });
     }

@@ -169,6 +169,11 @@ export class Simulation {
     return result;
   }
 
+  /** Commands scheduled and not yet run. */
+  get pendingCommands(): number {
+    return this.pending.length;
+  }
+
   get tick(): number {
     return this._tick;
   }

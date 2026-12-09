@@ -88,6 +88,15 @@ function addClockCommands(current: Simulation, c: SimConsole): void {
   });
 }
 
+/** True once the headquarters stands (or the game has no logistics module to found one). */
+function founded(current: Simulation): boolean {
+  try {
+    return current.stateOf<{ hq: number }>('logistics').hq >= 0;
+  } catch {
+    return true;
+  }
+}
+
 function start(setup: GameSetup, save: SaveGame | undefined, paused: boolean, verify: boolean): void {
   // Stepping by hand leaves the clock paused, so what you see stays put.
   const options = {
@@ -128,6 +137,11 @@ function start(setup: GameSetup, save: SaveGame | undefined, paused: boolean, ve
     const maxSteps = Math.ceil(MAX_CATCH_UP_TICKS * clock.speed);
     let steps = 0;
     while (now >= clock.nextTickAt && steps < maxSteps) {
+      // A new game waits for the player to place the headquarters: no time passes until then.
+      if (!founded(current) && current.pendingCommands === 0) {
+        clock.nextTickAt = now + tickMs;
+        break;
+      }
       current.step();
       clock.nextTickAt += tickMs;
       steps++;

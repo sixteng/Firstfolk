@@ -660,7 +660,15 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           ? [
               el('div', { class: 'dim' }, 'Your first settlers live here. It holds the settlement’s first stores.'),
               ...(q
-                ? [row('Residents', `${q.residents} / ${q.capacity}`), row('Firewood', String(q.firewood))]
+                ? [
+                    // Settlers in the quarters and porters in their bunks: everyone who lives here.
+                    row(
+                      'Residents',
+                      `${q.residents + d.staff} / ${q.capacity + d.wanted}`,
+                      el('span', { class: 'dim' }, ` ${q.residents} settlers, ${d.staff} porters`),
+                    ),
+                    row('Firewood', String(q.firewood)),
+                  ]
                 : []),
             ]
           : [row('Level', String(d.level + 1)), row('Network', String(d.network))]),

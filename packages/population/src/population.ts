@@ -700,6 +700,8 @@ function found(s: PopulationState, col: number, row: number, ctx: Ctx, site = -1
   const p = pool(s, s.houseNetwork[h]!);
   p.pop += settlers;
   if (clothed) p.clothed += settlers;
+  // They move in at once rather than at the next dawn.
+  s.houseResidents[h] = Math.max(0, Math.min(Math.max(1, quarters), p.pop - p.porters));
   recountCapacity(s, ctx);
 }
 

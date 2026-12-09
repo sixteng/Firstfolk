@@ -150,7 +150,7 @@ describe('world', () => {
     const houses = sim.query('houses', []) as { id: number; quarters: boolean; network: number }[];
     const depots = sim.query('depots', []) as { id: number; col: number; row: number; hq: boolean; storage: number }[];
     expect(depots).toMatchObject([{ col: start.col, row: start.row, hq: true, storage: 400 }]);
-    expect(houses).toMatchObject([{ quarters: true, network: 0 }]);
+    expect(houses).toMatchObject([{ quarters: true, network: 0, residents: 20 }]);
     expect(sim.query('population', [])).toMatchObject([{ network: 0, pop: 20 }]);
     expect((sim.query('tile', [String(start.col), String(start.row)]) as { tree: number }).tree).toBe(0);
     expect(sim.query('stock', [])).toContainEqual({ good: 'tools', stock: 16, keep: 20 });
