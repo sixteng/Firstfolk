@@ -1,517 +1,208 @@
 {
  "version": 1,
  "assets": {
-  "beer": {
-   "id": "beer",
-   "kind": "good",
-   "name": "Beer",
-   "stack": {
-    "cols": 1,
-    "rows": 3,
-    "step": [0.0, 0.13, 0.16],
-    "max": 6,
-    "taper": true
-   },
-   "source": "art/assets/goods/beer.py",
-   "reference": "art/reference/beer.jpg",
-   "meshHash": "e91238f5f3356dc7",
+  "hat-baker": {
+   "id": "hat-baker",
+   "kind": "prop",
    "variants": [
     {
-     "file": "models/beer/v0.glb",
-     "tris": 248,
+     "file": "models/hat-baker/v0.glb",
+     "tris": 252,
      "bounds": {
-      "min": [-0.105, 0.0037, -0.075],
-      "max": [0.105, 0.1463, 0.0975]
-     },
-     "sockets": {}
-    }
-   ]
-  },
-  "bread": {
-   "id": "bread",
-   "kind": "good",
-   "name": "Bread",
-   "stack": {
-    "cols": 2,
-    "rows": 2,
-    "step": [0.22, 0.075, 0.22],
-    "max": 8
-   },
-   "source": "art/assets/goods/bread.py",
-   "reference": "art/reference/bread.jpg",
-   "meshHash": "37c5d45cba6867ca",
-   "variants": [
-    {
-     "file": "models/bread/v0.glb",
-     "tris": 328,
-     "bounds": {
-      "min": [-0.106, 0.0, -0.106],
-      "max": [0.106, 0.0777, 0.106]
-     },
-     "sockets": {}
-    }
-   ]
-  },
-  "bricks": {
-   "id": "bricks",
-   "kind": "good",
-   "name": "Bricks",
-   "stack": {
-    "cols": 3,
-    "rows": 2,
-    "step": [0.125, 0.145, 0.125],
-    "max": 18
-   },
-   "source": "art/assets/goods/bricks.py",
-   "reference": "art/reference/bricks.jpg",
-   "meshHash": "0ad323220d1e9576",
-   "variants": [
-    {
-     "file": "models/bricks/v0.glb",
-     "tris": 352,
-     "bounds": {
-      "min": [-0.0585, 0.0, -0.0585],
-      "max": [0.0584, 0.143, 0.0584]
-     },
-     "sockets": {}
-    }
-   ]
-  },
-  "charcoal": {
-   "id": "charcoal",
-   "kind": "good",
-   "name": "Charcoal",
-   "stack": {
-    "cols": 2,
-    "rows": 2,
-    "step": [0.22, 0.085, 0.15],
-    "max": 8
-   },
-   "source": "art/assets/goods/charcoal.py",
-   "reference": "art/reference/charcoal.jpg",
-   "meshHash": "8ba16005a9545c78",
-   "variants": [
-    {
-     "file": "models/charcoal/v0.glb",
-     "tris": 172,
-     "bounds": {
-      "min": [-0.1183, -0.0049, -0.0737],
-      "max": [0.1182, 0.09, 0.0781]
-     },
-     "sockets": {}
-    }
-   ]
-  },
-  "clay": {
-   "id": "clay",
-   "kind": "good",
-   "name": "Clay",
-   "stack": {
-    "cols": 2,
-    "rows": 2,
-    "step": [0.23, 0.1, 0.165],
-    "max": 8
-   },
-   "source": "art/assets/goods/clay.py",
-   "reference": "art/reference/clay.jpg",
-   "meshHash": "08623c31832d1e08",
-   "variants": [
-    {
-     "file": "models/clay/v0.glb",
-     "tris": 268,
-     "bounds": {
-      "min": [-0.11, 0.0, -0.08],
-      "max": [0.11, 0.0927, 0.08]
-     },
-     "sockets": {}
-    }
-   ]
-  },
-  "cloth": {
-   "id": "cloth",
-   "kind": "good",
-   "name": "Cloth",
-   "stack": {
-    "cols": 1,
-    "rows": 2,
-    "step": [0.0, 0.085, 0.17],
-    "max": 10
-   },
-   "source": "art/assets/goods/cloth.py",
-   "reference": "art/reference/cloth.jpg",
-   "meshHash": "125d7442c43dc8d8",
-   "variants": [
-    {
-     "file": "models/cloth/v0.glb",
-     "tris": 144,
-     "bounds": {
-      "min": [-0.103, -0.0017, -0.0806],
-      "max": [0.1094, 0.0808, 0.0812]
-     },
-     "sockets": {}
-    }
-   ]
-  },
-  "coal": {
-   "id": "coal",
-   "kind": "good",
-   "name": "Coal",
-   "stack": {
-    "cols": 2,
-    "rows": 2,
-    "step": [0.185, 0.135, 0.185],
-    "max": 8
-   },
-   "source": "art/assets/goods/coal.py",
-   "reference": "art/reference/coal.jpg",
-   "meshHash": "a301299b8759d5cc",
-   "variants": [
-    {
-     "file": "models/coal/v0.glb",
-     "tris": 268,
-     "bounds": {
-      "min": [-0.0869, 0.0, -0.092],
-      "max": [0.0828, 0.1543, 0.0847]
-     },
-     "sockets": {}
-    }
-   ]
-  },
-  "firewood": {
-   "id": "firewood",
-   "kind": "good",
-   "name": "Firewood",
-   "stack": {
-    "cols": 2,
-    "rows": 2,
-    "step": [0.18, 0.1, 0.18],
-    "max": 12
-   },
-   "source": "art/assets/goods/firewood.py",
-   "reference": "art/reference/firewood.jpg",
-   "meshHash": "19c9a29a85317901",
-   "variants": [
-    {
-     "file": "models/firewood/v0.glb",
-     "tris": 72,
-     "bounds": {
-      "min": [-0.0787, 0.0, -0.0737],
-      "max": [0.0787, 0.1135, 0.0737]
-     },
-     "sockets": {}
-    }
-   ]
-  },
-  "fish": {
-   "id": "fish",
-   "kind": "good",
-   "name": "Fish",
-   "stack": {
-    "cols": 2,
-    "rows": 2,
-    "step": [0.18, 0.03, 0.11],
-    "max": 12
-   },
-   "source": "art/assets/goods/fish.py",
-   "reference": "art/reference/fish.jpg",
-   "meshHash": "a3d326460abf7553",
-   "variants": [
-    {
-     "file": "models/fish/v0.glb",
-     "tris": 276,
-     "bounds": {
-      "min": [-0.069, 0.0, -0.07],
-      "max": [0.124, 0.04, 0.07]
-     },
-     "sockets": {}
-    }
-   ]
-  },
-  "flour": {
-   "id": "flour",
-   "kind": "good",
-   "name": "Flour",
-   "stack": {
-    "cols": 2,
-    "rows": 2,
-    "step": [0.17, 0.135, 0.145],
-    "max": 12
-   },
-   "source": "art/assets/goods/flour.py",
-   "reference": "art/reference/flour.jpg",
-   "meshHash": "277f7b65a2931f8e",
-   "variants": [
-    {
-     "file": "models/flour/v0.glb",
-     "tris": 196,
-     "bounds": {
-      "min": [-0.0831, -0.0057, -0.0711],
-      "max": [0.0832, 0.18, 0.0697]
-     },
-     "sockets": {}
-    }
-   ]
-  },
-  "hides": {
-   "id": "hides",
-   "kind": "good",
-   "name": "Hides",
-   "stack": {
-    "cols": 1,
-    "rows": 2,
-    "step": [0.0, 0.035, 0.21],
-    "max": 10
-   },
-   "source": "art/assets/goods/hides.py",
-   "reference": "art/reference/hides.jpg",
-   "meshHash": "cf2fada1594b8490",
-   "variants": [
-    {
-     "file": "models/hides/v0.glb",
-     "tris": 184,
-     "bounds": {
-      "min": [-0.1835, 0.0, -0.1296],
-      "max": [0.1835, 0.0553, 0.1248]
-     },
-     "sockets": {}
-    }
-   ]
-  },
-  "iron": {
-   "id": "iron",
-   "kind": "good",
-   "name": "Iron",
-   "stack": {
-    "cols": 2,
-    "rows": 2,
-    "step": [0.17, 0.055, 0.17],
-    "max": 12
-   },
-   "source": "art/assets/goods/iron.py",
-   "reference": "art/reference/iron.jpg",
-   "meshHash": "99f038ad953415f1",
-   "variants": [
-    {
-     "file": "models/iron/v0.glb",
-     "tris": 60,
-     "bounds": {
-      "min": [-0.0755, 0.0, -0.0788],
-      "max": [0.0755, 0.05, 0.079]
-     },
-     "sockets": {}
-    }
-   ]
-  },
-  "iron-ore": {
-   "id": "iron-ore",
-   "kind": "good",
-   "name": "Iron ore",
-   "stack": {
-    "cols": 2,
-    "rows": 2,
-    "step": [0.18, 0.1, 0.16],
-    "max": 10
-   },
-   "source": "art/assets/goods/iron-ore.py",
-   "reference": "art/reference/iron-ore.jpg",
-   "meshHash": "11768c256a8489d0",
-   "variants": [
-    {
-     "file": "models/iron-ore/v0.glb",
-     "tris": 180,
-     "bounds": {
-      "min": [-0.0976, -0.0069, -0.07],
-      "max": [0.108, 0.1283, 0.0504]
-     },
-     "sockets": {}
-    }
-   ]
-  },
-  "leather": {
-   "id": "leather",
-   "kind": "good",
-   "name": "Leather",
-   "stack": {
-    "cols": 3,
-    "rows": 2,
-    "step": [0.105, 0.2, 0.105],
-    "max": 12
-   },
-   "source": "art/assets/goods/leather.py",
-   "reference": "art/reference/leather.jpg",
-   "meshHash": "45c06799d3eef841",
-   "variants": [
-    {
-     "file": "models/leather/v0.glb",
-     "tris": 120,
-     "bounds": {
-      "min": [-0.049, 0.0, -0.0515],
-      "max": [0.0533, 0.18, 0.0528]
-     },
-     "sockets": {}
-    }
-   ]
-  },
-  "logs": {
-   "id": "logs",
-   "kind": "good",
-   "variants": [
-    {
-     "file": "models/logs/v0.glb",
-     "tris": 28,
-     "bounds": {
-      "min": [-0.1905, -0.0, -0.0425],
-      "max": [0.1905, 0.085, 0.0425]
+      "min": [-0.0838, 0.0397, -0.0838],
+      "max": [0.0838, 0.1953, 0.0838]
      },
      "sockets": {}
     },
     {
-     "file": "models/logs/v1.glb",
-     "tris": 44,
+     "file": "models/hat-baker/v1.glb",
+     "tris": 252,
      "bounds": {
-      "min": [-0.172, -0.0, -0.0518],
-      "max": [0.172, 0.1174, 0.0518]
+      "min": [-0.0838, 0.0346, -0.0838],
+      "max": [0.0838, 0.2004, 0.0838]
      },
      "sockets": {}
     }
    ],
-   "name": "Logs",
-   "stack": {
-    "cols": 1,
-    "rows": 4,
-    "step": [0.0, 0.0775, 0.09],
-    "max": 10,
-    "taper": true
-   },
-   "source": "art/assets/goods/logs.py",
-   "reference": "art/reference/logs.jpg",
-   "meshHash": "9b98b517e06e2800"
+   "name": "Hat (baker)",
+   "attach": "hat",
+   "source": "art/assets/settlers/hats/hat-baker.py",
+   "reference": "art/reference/hat-baker.jpg",
+   "meshHash": "05633f90e5f6bf81"
   },
-  "meat": {
-   "id": "meat",
-   "kind": "good",
-   "name": "Meat",
-   "stack": {
-    "cols": 2,
-    "rows": 2,
-    "step": [0.2, 0.085, 0.13],
-    "max": 8
-   },
-   "source": "art/assets/goods/meat.py",
-   "reference": "art/reference/meat.jpg",
-   "meshHash": "e5623ed0aa9bddf9",
+  "hat-builder": {
+   "id": "hat-builder",
+   "kind": "prop",
    "variants": [
     {
-     "file": "models/meat/v0.glb",
-     "tris": 204,
-     "bounds": {
-      "min": [-0.1066, 0.0014, -0.0625],
-      "max": [0.1552, 0.0931, 0.0624]
-     },
-     "sockets": {}
-    }
-   ]
-  },
-  "offcuts": {
-   "id": "offcuts",
-   "kind": "good",
-   "name": "Offcuts",
-   "stack": {
-    "cols": 2,
-    "rows": 2,
-    "step": [0.21, 0.06, 0.16],
-    "max": 8
-   },
-   "source": "art/assets/goods/offcuts.py",
-   "reference": "art/reference/offcuts.jpg",
-   "meshHash": "86c075c78e6f7d19",
-   "variants": [
-    {
-     "file": "models/offcuts/v0.glb",
+     "file": "models/hat-builder/v0.glb",
      "tris": 276,
      "bounds": {
-      "min": [-0.1012, -0.0102, -0.0779],
-      "max": [0.0895, 0.0522, 0.0809]
+      "min": [-0.086, -0.0037, -0.0855],
+      "max": [0.086, 0.1287, 0.081]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/hat-builder/v1.glb",
+     "tris": 288,
+     "bounds": {
+      "min": [-0.089, -0.0083, -0.0855],
+      "max": [0.086, 0.1333, 0.081]
      },
      "sockets": {}
     }
-   ]
+   ],
+   "name": "Hat (builder)",
+   "attach": "hat",
+   "source": "art/assets/settlers/hats/hat-builder.py",
+   "reference": "art/reference/hat-builder.jpg",
+   "meshHash": "26e2db158c877270"
   },
-  "pigs": {
-   "id": "pigs",
-   "kind": "good",
-   "name": "Pigs",
-   "stack": {
-    "cols": 3,
-    "rows": 2,
-    "step": [0.3, 0.0, 0.24],
-    "max": 6,
-    "spread": true
-   },
-   "source": "art/assets/goods/pigs.py",
-   "reference": "art/reference/pigs.jpg",
-   "meshHash": "9551f7766248a034",
+  "hat-carrier": {
+   "id": "hat-carrier",
+   "kind": "prop",
    "variants": [
     {
-     "file": "models/pigs/v0.glb",
-     "tris": 344,
+     "file": "models/hat-carrier/v0.glb",
+     "tris": 208,
      "bounds": {
-      "min": [-0.0646, 0.0, -0.1571],
-      "max": [0.0646, 0.1993, 0.175]
+      "min": [-0.076, 0.0429, -0.081],
+      "max": [0.076, 0.1271, 0.1081]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/hat-carrier/v1.glb",
+     "tris": 244,
+     "bounds": {
+      "min": [-0.076, 0.0455, -0.081],
+      "max": [0.076, 0.1297, 0.096]
      },
      "sockets": {}
     }
-   ]
+   ],
+   "name": "Hat (carrier)",
+   "attach": "hat",
+   "source": "art/assets/settlers/hats/hat-carrier.py",
+   "reference": "art/reference/hat-carrier.jpg",
+   "meshHash": "4b3d623e7d92dc54"
   },
-  "planks": {
-   "id": "planks",
-   "kind": "good",
-   "name": "Planks",
-   "stack": {
-    "cols": 1,
-    "rows": 2,
-    "step": [0.0, 0.0675, 0.11],
-    "max": 10
-   },
-   "source": "art/assets/goods/planks.py",
-   "reference": "art/reference/planks.jpg",
-   "meshHash": "ce21a3fa0bae534b",
+  "hat-farmer": {
+   "id": "hat-farmer",
+   "kind": "prop",
    "variants": [
     {
-     "file": "models/planks/v0.glb",
-     "tris": 156,
+     "file": "models/hat-farmer/v0.glb",
+     "tris": 148,
      "bounds": {
-      "min": [-0.2058, -0.0068, -0.054],
-      "max": [0.1998, 0.0688, 0.0634]
+      "min": [-0.1424, 0.067, -0.1424],
+      "max": [0.1424, 0.1285, 0.1424]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/hat-farmer/v1.glb",
+     "tris": 148,
+     "bounds": {
+      "min": [-0.1457, 0.067, -0.1457],
+      "max": [0.1457, 0.1264, 0.1457]
      },
      "sockets": {}
     }
-   ]
+   ],
+   "name": "Hat (farmer)",
+   "attach": "hat",
+   "source": "art/assets/settlers/hats/hat-farmer.py",
+   "reference": "art/reference/hat-farmer.jpg",
+   "meshHash": "dd507eb7d67b59a7"
   },
-  "preserved-food": {
-   "id": "preserved-food",
-   "kind": "good",
-   "name": "Preserved food",
-   "stack": {
-    "cols": 3,
-    "rows": 2,
-    "step": [0.155, 0.0, 0.155],
-    "max": 6
-   },
-   "source": "art/assets/goods/preserved-food.py",
-   "reference": "art/reference/preserved-food.jpg",
-   "meshHash": "4cbad488f66c6952",
+  "hat-miner": {
+   "id": "hat-miner",
+   "kind": "prop",
    "variants": [
     {
-     "file": "models/preserved-food/v0.glb",
-     "tris": 204,
+     "file": "models/hat-miner/v0.glb",
+     "tris": 304,
      "bounds": {
-      "min": [-0.0666, 0.0, -0.07],
-      "max": [0.0666, 0.1626, 0.07]
+      "min": [-0.0935, -0.0114, -0.0935],
+      "max": [0.0935, 0.1264, 0.106]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/hat-miner/v1.glb",
+     "tris": 304,
+     "bounds": {
+      "min": [-0.0935, -0.0114, -0.0935],
+      "max": [0.0935, 0.1264, 0.106]
      },
      "sockets": {}
     }
-   ]
+   ],
+   "name": "Hat (miner)",
+   "attach": "hat",
+   "source": "art/assets/settlers/hats/hat-miner.py",
+   "reference": "art/reference/hat-miner.jpg",
+   "meshHash": "32fd56a6cf914dfe"
+  },
+  "hat-stonecutter": {
+   "id": "hat-stonecutter",
+   "kind": "prop",
+   "variants": [
+    {
+     "file": "models/hat-stonecutter/v0.glb",
+     "tris": 256,
+     "bounds": {
+      "min": [-0.077, -0.0033, -0.1203],
+      "max": [0.077, 0.1233, 0.077]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/hat-stonecutter/v1.glb",
+     "tris": 256,
+     "bounds": {
+      "min": [-0.077, -0.0127, -0.1203],
+      "max": [0.077, 0.1233, 0.077]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Hat (stonecutter)",
+   "attach": "hat",
+   "source": "art/assets/settlers/hats/hat-stonecutter.py",
+   "reference": "art/reference/hat-stonecutter.jpg",
+   "meshHash": "640b8c83414c030c"
+  },
+  "hat-woodcutter": {
+   "id": "hat-woodcutter",
+   "kind": "prop",
+   "variants": [
+    {
+     "file": "models/hat-woodcutter/v0.glb",
+     "tris": 148,
+     "bounds": {
+      "min": [-0.1131, 0.0556, -0.116],
+      "max": [0.1131, 0.1636, 0.116]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/hat-woodcutter/v1.glb",
+     "tris": 132,
+     "bounds": {
+      "min": [-0.1131, 0.0533, -0.116],
+      "max": [0.1131, 0.1636, 0.116]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Hat (woodcutter)",
+   "attach": "hat",
+   "source": "art/assets/settlers/hats/hat-woodcutter.py",
+   "reference": "art/reference/hat-woodcutter.jpg",
+   "meshHash": "cc99900957e9cffc"
   },
   "quarry": {
    "id": "quarry",
@@ -680,31 +371,6 @@
    "reference": "art/reference/quarry.jpg",
    "meshHash": "21a31aa9ff350ffb",
    "maxStage": 5
-  },
-  "salt": {
-   "id": "salt",
-   "kind": "good",
-   "name": "Salt",
-   "stack": {
-    "cols": 2,
-    "rows": 2,
-    "step": [0.15, 0.11, 0.13],
-    "max": 12
-   },
-   "source": "art/assets/goods/salt.py",
-   "reference": "art/reference/salt.jpg",
-   "meshHash": "edcaed317b070c34",
-   "variants": [
-    {
-     "file": "models/salt/v0.glb",
-     "tris": 248,
-     "bounds": {
-      "min": [-0.0698, -0.0046, -0.0577],
-      "max": [0.0707, 0.1249, 0.0574]
-     },
-     "sockets": {}
-    }
-   ]
   },
   "sawmill": {
    "id": "sawmill",
@@ -922,139 +588,573 @@
    "meshHash": "d0586578b455e8b8",
    "maxStage": 5
   },
-  "stone": {
-   "id": "stone",
-   "kind": "good",
+  "settler": {
+   "id": "settler",
+   "kind": "settler",
    "variants": [
     {
-     "file": "models/stone/v0.glb",
-     "tris": 44,
+     "file": "models/settler/v0.glb",
+     "tris": 1088,
      "bounds": {
-      "min": [-0.0911, -0.0068, -0.0713],
-      "max": [0.0871, 0.1059, 0.074]
+      "min": [-0.1201, 0.0013, -0.0905],
+      "max": [0.1201, 0.4834, 0.0913]
+     },
+     "sockets": {
+      "socket_carry": {
+       "pos": [0.0, 0.1189, 0.0512],
+       "yaw": -0.0
+      },
+      "socket_hat": {
+       "pos": [0.0, 0.391, -0.0059],
+       "yaw": -0.0
+      },
+      "socket_tool": {
+       "pos": [-0.096, 0.1682, 0.0152],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/settler/v1.glb",
+     "tris": 1204,
+     "bounds": {
+      "min": [-0.1327, 0.0013, -0.1059],
+      "max": [0.1327, 0.4947, 0.1026]
+     },
+     "sockets": {
+      "socket_carry": {
+       "pos": [0.0, 0.1249, 0.0512],
+       "yaw": -0.0
+      },
+      "socket_hat": {
+       "pos": [0.0, 0.4023, -0.006],
+       "yaw": -0.0
+      },
+      "socket_tool": {
+       "pos": [-0.1086, 0.1742, 0.0152],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/settler/v2.glb",
+     "tris": 1088,
+     "bounds": {
+      "min": [-0.1371, 0.0013, -0.1022],
+      "max": [0.1371, 0.5041, 0.1066]
+     },
+     "sockets": {
+      "socket_carry": {
+       "pos": [0.0, 0.1298, 0.0512],
+       "yaw": -0.0
+      },
+      "socket_hat": {
+       "pos": [0.0, 0.4117, -0.0061],
+       "yaw": -0.0
+      },
+      "socket_tool": {
+       "pos": [-0.113, 0.1791, 0.0152],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/settler/v3.glb",
+     "tris": 1124,
+     "bounds": {
+      "min": [-0.1153, 0.0012, -0.0888],
+      "max": [0.1153, 0.4895, 0.0899]
+     },
+     "sockets": {
+      "socket_carry": {
+       "pos": [0.0, 0.1221, 0.0512],
+       "yaw": -0.0
+      },
+      "socket_hat": {
+       "pos": [0.0, 0.397, -0.0059],
+       "yaw": -0.0
+      },
+      "socket_tool": {
+       "pos": [-0.0912, 0.1714, 0.0152],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/settler/v4.glb",
+     "tris": 1124,
+     "bounds": {
+      "min": [-0.1151, 0.0012, -0.0913],
+      "max": [0.1151, 0.494, 0.0898]
+     },
+     "sockets": {
+      "socket_carry": {
+       "pos": [0.0, 0.1245, 0.0512],
+       "yaw": -0.0
+      },
+      "socket_hat": {
+       "pos": [0.0, 0.4016, -0.006],
+       "yaw": -0.0
+      },
+      "socket_tool": {
+       "pos": [-0.091, 0.1738, 0.0152],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/settler/v5.glb",
+     "tris": 1144,
+     "bounds": {
+      "min": [-0.1323, 0.0012, -0.1146],
+      "max": [0.1323, 0.5128, 0.1023]
+     },
+     "sockets": {
+      "socket_carry": {
+       "pos": [0.0, 0.1344, 0.0512],
+       "yaw": -0.0
+      },
+      "socket_hat": {
+       "pos": [0.0, 0.4204, -0.0062],
+       "yaw": -0.0
+      },
+      "socket_tool": {
+       "pos": [-0.1082, 0.184, 0.0152],
+       "yaw": -0.0
+      }
+     }
+    }
+   ],
+   "name": "Settler",
+   "vat": {
+    "json": "models/settler/vat.json",
+    "format": "RGBA16F little-endian, width = vertex count, one row per frame"
+   },
+   "professions": {
+    "carrier": {
+     "hat": "hat-carrier",
+     "tool": null
+    },
+    "woodcutter": {
+     "hat": "hat-woodcutter",
+     "tool": "tool-axe"
+    },
+    "builder": {
+     "hat": "hat-builder",
+     "tool": "tool-hammer"
+    },
+    "stonecutter": {
+     "hat": "hat-stonecutter",
+     "tool": "tool-pick"
+    },
+    "farmer": {
+     "hat": "hat-farmer",
+     "tool": "tool-scythe"
+    },
+    "miner": {
+     "hat": "hat-miner",
+     "tool": "tool-pick"
+    },
+    "baker": {
+     "hat": "hat-baker",
+     "tool": null
+    },
+    "sawyer": {
+     "hat": "hat-builder",
+     "tool": "tool-saw"
+    }
+   },
+   "source": "art/assets/settlers/settler.py",
+   "reference": "art/reference/settler.jpg",
+   "meshHash": "15a0dbd45836330b"
+  },
+  "settler-pose": {
+   "id": "settler-pose",
+   "kind": "settler",
+   "variants": [
+    {
+     "file": "models/settler-pose/v0.glb",
+     "tris": 1296,
+     "bounds": {
+      "min": [-0.1353, 0.0013, -0.1006],
+      "max": [0.1353, 0.5295, 0.1049]
+     },
+     "sockets": {
+      "socket_carry": {
+       "pos": [0.0, 0.1188, 0.0512],
+       "yaw": -0.0
+      },
+      "socket_hat": {
+       "pos": [0.0, 0.3908, -0.0059],
+       "yaw": -0.0
+      },
+      "socket_tool": {
+       "pos": [-0.1112, 0.1681, 0.0152],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/settler-pose/v1.glb",
+     "tris": 1448,
+     "bounds": {
+      "min": [-0.1152, -0.0031, -0.1203],
+      "max": [0.1152, 0.5593, 0.0906]
+     },
+     "sockets": {
+      "socket_carry": {
+       "pos": [0.0, 0.1554, 0.0489],
+       "yaw": -0.0
+      },
+      "socket_hat": {
+       "pos": [0.0, 0.4296, -0.0183],
+       "yaw": -0.0
+      },
+      "socket_tool": {
+       "pos": [-0.0911, 0.2025, 0.01],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/settler-pose/v2.glb",
+     "tris": 1396,
+     "bounds": {
+      "min": [-0.1364, 0.2506, 0.0343],
+      "max": [0.1364, 0.8139, 0.256]
+     },
+     "sockets": {
+      "socket_carry": {
+       "pos": [0.0, 0.2647, 0.1378],
+       "yaw": -0.0
+      },
+      "socket_hat": {
+       "pos": [0.0, 0.409, -0.0103],
+       "yaw": -0.0
+      },
+      "socket_tool": {
+       "pos": [-0.07, 0.3137, 0.1014],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/settler-pose/v3.glb",
+     "tris": 1332,
+     "bounds": {
+      "min": [-0.1131, 0.0013, -0.1027],
+      "max": [0.1131, 0.7477, 0.2151]
+     },
+     "sockets": {
+      "socket_carry": {
+       "pos": [-0.012, 0.4318, 0.0813],
+       "yaw": -0.0
+      },
+      "socket_hat": {
+       "pos": [0.0, 0.387, 0.0079],
+       "yaw": -0.0
+      },
+      "socket_tool": {
+       "pos": [-0.0336, 0.4488, 0.0383],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/settler-pose/v4.glb",
+     "tris": 1464,
+     "bounds": {
+      "min": [-0.1354, 0.0013, -0.2051],
+      "max": [0.1021, 0.598, 0.1169]
+     },
+     "sockets": {
+      "socket_carry": {
+       "pos": [-0.0125, 0.296, 0.1073],
+       "yaw": -0.0
+      },
+      "socket_hat": {
+       "pos": [0.0, 0.3709, -0.0929],
+       "yaw": -0.0
+      },
+      "socket_tool": {
+       "pos": [-0.0834, 0.4292, -0.0139],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/settler-pose/v5.glb",
+     "tris": 1544,
+     "bounds": {
+      "min": [-0.111, 0.0012, -0.1196],
+      "max": [0.111, 0.7246, 0.3525]
+     },
+     "sockets": {
+      "socket_carry": {
+       "pos": [-0.0325, 0.4081, 0.1382],
+       "yaw": -0.0
+      },
+      "socket_hat": {
+       "pos": [0.0, 0.3985, -0.0095],
+       "yaw": -0.0
+      },
+      "socket_tool": {
+       "pos": [-0.0525, 0.4343, 0.0839],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/settler-pose/v6.glb",
+     "tris": 1344,
+     "bounds": {
+      "min": [-0.5567, 0.0012, -0.2186],
+      "max": [0.1809, 0.5111, 0.398]
+     },
+     "sockets": {
+      "socket_carry": {
+       "pos": [-0.0564, 0.217, 0.1108],
+       "yaw": 0.35
+      },
+      "socket_hat": {
+       "pos": [0.0181, 0.3713, -0.0495],
+       "yaw": 0.35
+      },
+      "socket_tool": {
+       "pos": [-0.1001, 0.2184, 0.0148],
+       "yaw": 2.1536
+      }
+     }
+    },
+    {
+     "file": "models/settler-pose/v7.glb",
+     "tris": 1584,
+     "bounds": {
+      "min": [-0.2646, 0.0013, -0.1921],
+      "max": [0.1075, 0.5194, 0.3182]
+     },
+     "sockets": {
+      "socket_carry": {
+       "pos": [0.03, 0.1902, 0.1815],
+       "yaw": -0.0
+      },
+      "socket_hat": {
+       "pos": [0.0, 0.392, -0.0784],
+       "yaw": -0.0
+      },
+      "socket_tool": {
+       "pos": [-0.0413, 0.2511, 0.0897],
+       "yaw": -1.5409
+      }
+     }
+    },
+    {
+     "file": "models/settler-pose/v8.glb",
+     "tris": 1440,
+     "bounds": {
+      "min": [-0.1467, 0.0013, -0.1719],
+      "max": [0.1172, 0.5672, 0.0898]
+     },
+     "sockets": {
+      "socket_carry": {
+       "pos": [0.0075, 0.173, 0.0727],
+       "yaw": -0.0
+      },
+      "socket_hat": {
+       "pos": [0.0, 0.4027, -0.006],
+       "yaw": -0.0
+      },
+      "socket_tool": {
+       "pos": [-0.0792, 0.2702, 0.0583],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/settler-pose/v9.glb",
+     "tris": 1376,
+     "bounds": {
+      "min": [-0.1147, 0.0013, -0.0974],
+      "max": [0.1147, 0.5851, 0.0882]
+     },
+     "sockets": {
+      "socket_carry": {
+       "pos": [0.0, 0.1226, 0.0518],
+       "yaw": -0.0
+      },
+      "socket_hat": {
+       "pos": [0.0, 0.3897, -0.0076],
+       "yaw": -0.0
+      },
+      "socket_tool": {
+       "pos": [-0.0905, 0.1713, 0.0105],
+       "yaw": -0.0
+      }
+     }
+    }
+   ],
+   "name": "Settler poses (review only)",
+   "review_only": true,
+   "poses": [
+    "idle carrier",
+    "walk carrier",
+    "walk-carry carrier",
+    "chop woodcutter",
+    "hammer builder",
+    "pick miner",
+    "scythe farmer",
+    "saw sawyer",
+    "hold stonecutter",
+    "idle baker"
+   ],
+   "source": "art/assets/settlers/settler-pose.py",
+   "reference": "art/reference/settler-pose.jpg",
+   "meshHash": "fb9028533e104616"
+  },
+  "tool-axe": {
+   "id": "tool-axe",
+   "kind": "prop",
+   "variants": [
+    {
+     "file": "models/tool-axe/v0.glb",
+     "tris": 76,
+     "bounds": {
+      "min": [-0.009, -0.04, -0.025],
+      "max": [0.009, 0.3138, 0.095]
      },
      "sockets": {}
     },
     {
-     "file": "models/stone/v1.glb",
-     "tris": 88,
+     "file": "models/tool-axe/v1.glb",
+     "tris": 76,
      "bounds": {
-      "min": [-0.0796, -0.0087, -0.0643],
-      "max": [0.0736, 0.1118, 0.0606]
+      "min": [-0.009, -0.04, -0.025],
+      "max": [0.009, 0.3198, 0.095]
      },
      "sockets": {}
     }
    ],
-   "name": "Stone",
-   "stack": {
-    "cols": 2,
-    "rows": 2,
-    "step": [0.185, 0.1125, 0.15],
-    "max": 12
-   },
-   "source": "art/assets/goods/stone.py",
-   "reference": "art/reference/stone.jpg",
-   "meshHash": "fa12a587d8eafed1"
+   "name": "Tool (axe)",
+   "attach": "tool",
+   "source": "art/assets/settlers/tools/tool-axe.py",
+   "reference": "art/reference/tool-axe.jpg",
+   "meshHash": "cb5cd4e87ad276d5"
   },
-  "tools": {
-   "id": "tools",
-   "kind": "good",
-   "name": "Tools",
-   "stack": {
-    "cols": 2,
-    "rows": 2,
-    "step": [0.22, 0.11, 0.16],
-    "max": 8
-   },
-   "source": "art/assets/goods/tools.py",
-   "reference": "art/reference/tools.jpg",
-   "meshHash": "d0b1fac1963874d5",
+  "tool-hammer": {
+   "id": "tool-hammer",
+   "kind": "prop",
    "variants": [
     {
-     "file": "models/tools/v0.glb",
-     "tris": 220,
+     "file": "models/tool-hammer/v0.glb",
+     "tris": 64,
      "bounds": {
-      "min": [-0.1062, -0.0068, -0.0688],
-      "max": [0.139, 0.1955, 0.0742]
+      "min": [-0.0125, -0.03, -0.0375],
+      "max": [0.0125, 0.1734, 0.0475]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tool-hammer/v1.glb",
+     "tris": 48,
+     "bounds": {
+      "min": [-0.025, -0.03, -0.035],
+      "max": [0.025, 0.1896, 0.045]
      },
      "sockets": {}
     }
-   ]
+   ],
+   "name": "Tool (hammer)",
+   "attach": "tool",
+   "source": "art/assets/settlers/tools/tool-hammer.py",
+   "reference": "art/reference/tool-hammer.jpg",
+   "meshHash": "0df8e9fb5fc8052e"
   },
-  "water": {
-   "id": "water",
-   "kind": "good",
-   "name": "Water",
-   "stack": {
-    "cols": 3,
-    "rows": 2,
-    "step": [0.17, 0.0, 0.17],
-    "max": 6
-   },
-   "source": "art/assets/goods/water.py",
-   "reference": "art/reference/water.jpg",
-   "meshHash": "159b73b66841af88",
+  "tool-pick": {
+   "id": "tool-pick",
+   "kind": "prop",
    "variants": [
     {
-     "file": "models/water/v0.glb",
-     "tris": 156,
+     "file": "models/tool-pick/v0.glb",
+     "tris": 96,
      "bounds": {
-      "min": [-0.0802, 0.0, -0.0725],
-      "max": [0.0802, 0.21, 0.0725]
+      "min": [-0.0105, -0.04, -0.0986],
+      "max": [0.0105, 0.3241, 0.1114]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tool-pick/v1.glb",
+     "tris": 96,
+     "bounds": {
+      "min": [-0.0105, -0.04, -0.0944],
+      "max": [0.0105, 0.3401, 0.1185]
      },
      "sockets": {}
     }
-   ]
+   ],
+   "name": "Tool (pick)",
+   "attach": "tool",
+   "source": "art/assets/settlers/tools/tool-pick.py",
+   "reference": "art/reference/tool-pick.jpg",
+   "meshHash": "09b55008da4c2a85"
   },
-  "weapons": {
-   "id": "weapons",
-   "kind": "good",
-   "name": "Weapons",
-   "stack": {
-    "cols": 1,
-    "rows": 2,
-    "step": [0.0, 0.08, 0.21],
-    "max": 6
-   },
-   "source": "art/assets/goods/weapons.py",
-   "reference": "art/reference/weapons.jpg",
-   "meshHash": "4d03e8173ec3fb80",
+  "tool-saw": {
+   "id": "tool-saw",
+   "kind": "prop",
    "variants": [
     {
-     "file": "models/weapons/v0.glb",
-     "tris": 212,
+     "file": "models/tool-saw/v0.glb",
+     "tris": 80,
      "bounds": {
-      "min": [-0.21, 0.0, -0.095],
-      "max": [0.21, 0.0575, 0.095]
+      "min": [-0.0095, -0.04, -0.0665],
+      "max": [0.0095, 0.2945, 0.0125]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tool-saw/v1.glb",
+     "tris": 92,
+     "bounds": {
+      "min": [-0.0095, -0.04, -0.0665],
+      "max": [0.0095, 0.3067, 0.0125]
      },
      "sockets": {}
     }
-   ]
+   ],
+   "name": "Tool (saw)",
+   "attach": "tool",
+   "source": "art/assets/settlers/tools/tool-saw.py",
+   "reference": "art/reference/tool-saw.jpg",
+   "meshHash": "3ef5e10d9f4fc065"
   },
-  "wheat": {
-   "id": "wheat",
-   "kind": "good",
-   "name": "Wheat",
-   "stack": {
-    "cols": 1,
-    "rows": 3,
-    "step": [0.0, 0.085, 0.11],
-    "max": 9
-   },
-   "source": "art/assets/goods/wheat.py",
-   "reference": "art/reference/wheat.jpg",
-   "meshHash": "61cd5d1a80119459",
+  "tool-scythe": {
+   "id": "tool-scythe",
+   "kind": "prop",
    "variants": [
     {
-     "file": "models/wheat/v0.glb",
-     "tris": 328,
+     "file": "models/tool-scythe/v0.glb",
+     "tris": 108,
      "bounds": {
-      "min": [-0.165, -0.0012, -0.0587],
-      "max": [0.1422, 0.0962, 0.0544]
+      "min": [-0.0511, -0.04, -0.009],
+      "max": [0.017, 0.4517, 0.2434]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tool-scythe/v1.glb",
+     "tris": 108,
+     "bounds": {
+      "min": [-0.0511, -0.04, -0.009],
+      "max": [0.017, 0.4901, 0.2434]
      },
      "sockets": {}
     }
-   ]
+   ],
+   "name": "Tool (scythe)",
+   "attach": "tool",
+   "source": "art/assets/settlers/tools/tool-scythe.py",
+   "reference": "art/reference/tool-scythe.jpg",
+   "meshHash": "119fcf1288daae54"
   },
   "woodcutter": {
    "id": "woodcutter",
@@ -1223,31 +1323,6 @@
    "reference": "art/reference/woodcutter.jpg",
    "meshHash": "81f6ba597221a838",
    "maxStage": 5
-  },
-  "wool": {
-   "id": "wool",
-   "kind": "good",
-   "name": "Wool",
-   "stack": {
-    "cols": 2,
-    "rows": 2,
-    "step": [0.19, 0.11, 0.16],
-    "max": 8
-   },
-   "source": "art/assets/goods/wool.py",
-   "reference": "art/reference/wool.jpg",
-   "meshHash": "18f14a59f25aa308",
-   "variants": [
-    {
-     "file": "models/wool/v0.glb",
-     "tris": 268,
-     "bounds": {
-      "min": [-0.1039, -0.0125, -0.0675],
-      "max": [0.1071, 0.1403, 0.0675]
-     },
-     "sockets": {}
-    }
-   ]
   }
  },
  "units": {

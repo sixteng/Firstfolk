@@ -5,30 +5,6 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ## building
 
-### Depot (level 0) (`depot-0`)
-
-![depot-0](depot-0.jpg)
-
-### Depot (level 1) (`depot-1`)
-
-![depot-1](depot-1.jpg)
-
-### Depot (level 2) (`depot-2`)
-
-![depot-2](depot-2.jpg)
-
-### House (level 0) (`house-0`)
-
-![house-0](house-0.jpg)
-
-### House (level 1) (`house-1`)
-
-![house-1](house-1.jpg)
-
-### House (level 2) (`house-2`)
-
-![house-2](house-2.jpg)
-
 ### Quarry (`quarry`)
 
 ![quarry](quarry.jpg)
@@ -41,112 +17,62 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![woodcutter](woodcutter.jpg)
 
-## good
+## prop
 
-### Beer (`beer`)
+### Hat (baker) (`hat-baker`)
 
-![beer](beer.jpg)
+![hat-baker](hat-baker.jpg)
 
-### Bread (`bread`)
+### Hat (builder) (`hat-builder`)
 
-![bread](bread.jpg)
+![hat-builder](hat-builder.jpg)
 
-### Bricks (`bricks`)
+### Hat (carrier) (`hat-carrier`)
 
-![bricks](bricks.jpg)
+![hat-carrier](hat-carrier.jpg)
 
-### Charcoal (`charcoal`)
+### Hat (farmer) (`hat-farmer`)
 
-![charcoal](charcoal.jpg)
+![hat-farmer](hat-farmer.jpg)
 
-### Clay (`clay`)
+### Hat (miner) (`hat-miner`)
 
-![clay](clay.jpg)
+![hat-miner](hat-miner.jpg)
 
-### Cloth (`cloth`)
+### Hat (stonecutter) (`hat-stonecutter`)
 
-![cloth](cloth.jpg)
+![hat-stonecutter](hat-stonecutter.jpg)
 
-### Coal (`coal`)
+### Hat (woodcutter) (`hat-woodcutter`)
 
-![coal](coal.jpg)
+![hat-woodcutter](hat-woodcutter.jpg)
 
-### Firewood (`firewood`)
+### Tool (axe) (`tool-axe`)
 
-![firewood](firewood.jpg)
+![tool-axe](tool-axe.jpg)
 
-### Fish (`fish`)
+### Tool (hammer) (`tool-hammer`)
 
-![fish](fish.jpg)
+![tool-hammer](tool-hammer.jpg)
 
-### Flour (`flour`)
+### Tool (pick) (`tool-pick`)
 
-![flour](flour.jpg)
+![tool-pick](tool-pick.jpg)
 
-### Hides (`hides`)
+### Tool (saw) (`tool-saw`)
 
-![hides](hides.jpg)
+![tool-saw](tool-saw.jpg)
 
-### Iron (`iron`)
+### Tool (scythe) (`tool-scythe`)
 
-![iron](iron.jpg)
+![tool-scythe](tool-scythe.jpg)
 
-### Iron ore (`iron-ore`)
+## settler
 
-![iron-ore](iron-ore.jpg)
+### Settler (`settler`)
 
-### Leather (`leather`)
+![settler](settler.jpg)
 
-![leather](leather.jpg)
+### Settler poses (review only) (`settler-pose`)
 
-### Logs (`logs`)
-
-![logs](logs.jpg)
-
-### Meat (`meat`)
-
-![meat](meat.jpg)
-
-### Offcuts (`offcuts`)
-
-![offcuts](offcuts.jpg)
-
-### Pigs (`pigs`)
-
-![pigs](pigs.jpg)
-
-### Planks (`planks`)
-
-![planks](planks.jpg)
-
-### Preserved food (`preserved-food`)
-
-![preserved-food](preserved-food.jpg)
-
-### Salt (`salt`)
-
-![salt](salt.jpg)
-
-### Stone (`stone`)
-
-![stone](stone.jpg)
-
-### Tools (`tools`)
-
-![tools](tools.jpg)
-
-### Water (`water`)
-
-![water](water.jpg)
-
-### Weapons (`weapons`)
-
-![weapons](weapons.jpg)
-
-### Wheat (`wheat`)
-
-![wheat](wheat.jpg)
-
-### Wool (`wool`)
-
-![wool](wool.jpg)
+![settler-pose](settler-pose.jpg)
