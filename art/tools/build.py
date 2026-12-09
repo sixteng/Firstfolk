@@ -466,7 +466,7 @@ def render_alive(meta, results, path, samples=64):
                 bpy.ops.mesh.primitive_torus_add(major_radius=.12, minor_radius=.008, location=w)
                 t = bpy.context.object
                 # torus axis is z; the hub axis is the socket's facing (front = -y after yaw)
-                d = Vector((math.sin(yaw), -math.cos(yaw), 0))
+                d = Vector((0, 0, 1)) if e.get("axis") == "up" else Vector((math.sin(yaw), -math.cos(yaw), 0))
                 t.rotation_mode = 'QUATERNION'; t.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(d)
                 t.data.materials.append(hubm)
     g = Piece("ground")
