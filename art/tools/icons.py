@@ -77,17 +77,17 @@ def meshes(assets, parts):
 
 
 def icon_hash(parts, bms):
+    """Order-independent and rounding-tolerant: sorted per-loop rows at 3 decimals (like build.py's
+    mesh_hash), so the same models always give the same hash."""
     h = hashlib.sha1(json.dumps([list(p) for p in parts]).encode())
     h.update(f"{ELEVATION:.4f}{YAW:.4f}".encode())
+    r = lambda x: f"{x + 0.0:.3f}".replace("-0.000", "0.000")
     for bm in bms:
         col = bm.loops.layers.float_color.get("Col") or bm.loops.layers.color.get("Col")
-        for v in bm.verts:
-            h.update(f"{v.co.x:.4f},{v.co.y:.4f},{v.co.z:.4f}".encode())
-        if col:
-            for f in bm.faces:
-                for l in f.loops:
-                    c = l[col]
-                    h.update(f"{c[0]:.3f}{c[1]:.3f}{c[2]:.3f}".encode())
+        rows = sorted(",".join([r(l.vert.co.x), r(l.vert.co.y), r(l.vert.co.z)] +
+                               ([f"{l[col][0]:.2f}", f"{l[col][1]:.2f}", f"{l[col][2]:.2f}"] if col else []))
+                      for f in bm.faces for l in f.loops)
+        h.update(";".join(rows).encode())
     return h.hexdigest()[:16]
 
 
