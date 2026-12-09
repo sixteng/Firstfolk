@@ -17,6 +17,21 @@ export interface CatalogGood {
   group: string;
 }
 
+/** One recipe as the building panel shows it. */
+export interface CatalogRecipe {
+  id: string;
+  /** Ticks one worker needs for one batch, without a ration bonus. */
+  workTicks: number;
+  /** One alternative from every slot, best first. */
+  inputs: { good: string; amount: number }[][];
+  outputs: { good: string; amount: number }[];
+  byproducts: { good: string; amount: number }[];
+  /** Map resource it works ("forest"); empty when none. */
+  resource: string;
+  /** The only season it runs in; empty when all year. */
+  season: string;
+}
+
 export interface CatalogBuilding {
   id: string;
   name: string;
@@ -24,6 +39,8 @@ export interface CatalogBuilding {
   makes: string[];
   /** Map resources its recipes work (the resources module's source names), in recipe order. */
   resources: string[];
+  /** Its recipes, in data order. */
+  recipes: CatalogRecipe[];
   maxWorkers: number;
   upgradeLevels: number;
 }
@@ -40,6 +57,8 @@ export interface Catalog {
   /** A production building type's name; things that are not production buildings go through `kindName`. */
   buildingName(id: string): string;
   makes(type: string): string[];
+  /** A building type's recipes; none for things that are not production buildings. */
+  recipes(type: string): CatalogRecipe[];
 }
 
 /** A mod's ui.json, as far as the catalog reads it. */
@@ -53,8 +72,18 @@ export function catalogOf(data: ProductionData, uis: readonly ModUi[] = [baseUi]
   const buildings = data.buildings.map((b) => {
     const makes: string[] = [];
     const resources: string[] = [];
+    const recipes: CatalogRecipe[] = [];
     for (const r of data.recipes) {
       if (r.building !== b.id) continue;
+      recipes.push({
+        id: r.id,
+        workTicks: r.workTicks,
+        inputs: r.inputs.map((slot) => slot.map((a) => ({ ...a }))),
+        outputs: r.outputs.map((a) => ({ ...a })),
+        byproducts: r.byproducts.map((a) => ({ ...a })),
+        resource: r.resource,
+        season: r.season,
+      });
       for (const o of r.outputs) if (!makes.includes(o.good)) makes.push(o.good);
       if (r.resource && !resources.includes(r.resource)) resources.push(r.resource);
     }
@@ -63,6 +92,7 @@ export function catalogOf(data: ProductionData, uis: readonly ModUi[] = [baseUi]
       name: b.name,
       makes,
       resources,
+      recipes,
       maxWorkers: b.maxWorkers,
       upgradeLevels: b.upgradeLevels,
     };
@@ -82,6 +112,7 @@ export function catalogOf(data: ProductionData, uis: readonly ModUi[] = [baseUi]
     goodGroup: (id) => goodById.get(id)?.group ?? 'other',
     buildingName: (id) => buildingById.get(id)?.name ?? id,
     makes: (type) => buildingById.get(type)?.makes ?? [],
+    recipes: (type) => buildingById.get(type)?.recipes ?? [],
   };
 }
 

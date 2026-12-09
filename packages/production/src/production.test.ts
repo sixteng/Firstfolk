@@ -568,6 +568,36 @@ describe('production', () => {
     expect(sim.stateOf<{ free: number }>('fixedWorkforce').free).toBe(10);
   });
 
+  it('cancels an upgrade waiting for goods: what came goes back, the rest is no longer asked for', () => {
+    const sim = makeSim({
+      fixedWorkforce: { pool: 10 },
+      production: { upgradeCosts: [[g('planks', 3)]] },
+      instantNetwork: { defaultKeep: 1000, startStock: [g('tools', 20), g('planks', 1)] },
+    });
+    place(sim, 'bakery');
+    command(sim, 'production/upgrade', { id: 0 });
+    run(sim, 3);
+    expect(building(sim).upgrading).toEqual({ planks: { have: 1, need: 3 } });
+    expect(stock(sim, 'planks')).toBe(0);
+
+    command(sim, 'production/cancelUpgrade', { id: 0 });
+    run(sim, 3);
+    expect(building(sim).upgrading).toBeUndefined();
+    expect(building(sim).level).toBe(0);
+    // The plank that came is back in the network, and new planks stay there.
+    expect(stock(sim, 'planks')).toBe(1);
+    command(sim, 'network/addStock', { network: 0, good: 'planks', amount: 5 });
+    run(sim, 5);
+    expect(stock(sim, 'planks')).toBe(6);
+    expect(building(sim).level).toBe(0);
+
+    // It can start again, and finishes once the goods come.
+    command(sim, 'production/upgrade', { id: 0 });
+    run(sim, 3);
+    expect(building(sim).level).toBe(1);
+    expect(stock(sim, 'planks')).toBe(3);
+  });
+
   it('ignores malformed commands', () => {
     const sim = makeSim();
     for (const data of [

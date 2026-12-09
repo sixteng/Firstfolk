@@ -857,6 +857,26 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         for (const c of cost) net.request(s.site[b]!, c.good, c.amount);
       },
 
+      /**
+       * { id } — stop an upgrade that waits for goods. What has come goes back
+       * out as a pile for porters; what nobody is bringing yet is no longer
+       * asked for. Goods the building works with still come, for its inputs.
+       */
+      'production/cancelUpgrade'(s, d, ctx) {
+        if (!isObj(d) || !alive(s, d['id'])) return;
+        const b = d['id'];
+        const need = s.upNeed[b]!;
+        if (need.length === 0) return;
+        const def = s.tables.buildings[s.type[b]!]!;
+        const net = ctx.service('network');
+        upgradeCostOf(s.level[b]! + 1, ctx.config).forEach((c, i) => {
+          giveBack(s, b, c.good, c.amount - need[i]!, net);
+          if (def.bufferGoods.includes(c.good)) return;
+          net.withdraw?.(s.site[b]!, c.good, need[i]!);
+        });
+        s.upNeed[b] = [];
+      },
+
       /** { network, building: type id, tier: tier id } — ration cap for a building type in a network. */
       'production/setRationCap'(s, d) {
         if (!isObj(d) || !isInt(d['network']) || d['network'] < 0 || typeof d['building'] !== 'string')
@@ -927,6 +947,12 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         help: 'Upgrade a building one level',
         usage: '<id>',
         command: 'production/upgrade',
+        parse: (args) => (maxArgs(args, 1), { id: intArg(args, 0, 'id') }),
+      },
+      'cancel-upgrade': {
+        help: 'Stop an upgrade that waits for goods; what has come goes back out as a pile',
+        usage: '<id>',
+        command: 'production/cancelUpgrade',
         parse: (args) => (maxArgs(args, 1), { id: intArg(args, 0, 'id') }),
       },
       ration: {
@@ -1152,6 +1178,8 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
               id: b.id,
               maxWorkers: b.maxWorkers,
               upgradeLevels: b.upgradeLevels,
+              /** Max workers each upgrade level adds. */
+              workersPerLevel: b.workersPerLevel,
               recipes: b.recipes.map((r) => r.id),
               cost: ctx.config.construction ? cost.goods.map((c) => ({ ...c })) : [],
               buildTicks: ctx.config.construction ? cost.ticks : 0,
@@ -1256,7 +1284,11 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
           if (left === 0) return;
         }
         const local = def.bufferGoods.indexOf(good);
-        if (local < 0) return;
+        if (local < 0) {
+          // Late goods for a cancelled upgrade: back out as a pile, not lost.
+          giveBack(s, b, good, left, ctx.service('network'));
+          return;
+        }
         s.buffer[b]![local]! += left;
         s.outstanding[b]![local] = Math.max(0, s.outstanding[b]![local]! - left);
         if (s.tables.spoilDays.has(good)) {
@@ -1407,6 +1439,15 @@ function takeDelivery(need: number[], goods: Cost['goods'], good: string, amount
     need[i]! -= n;
     left -= n;
   });
+}
+
+/** Goods put back on a building's doorstep for porters to carry away. */
+function giveBack(s: ProductionState, b: number, good: string, amount: number, net: NetworkService): void {
+  if (amount <= 0) return;
+  net.offer(s.site[b]!, good, amount);
+  // A good the building also makes: count it with its doorstep, as pick-ups will.
+  const local = s.tables.buildings[s.type[b]!]!.doorstepGoods.indexOf(good);
+  if (local >= 0) s.doorstep[b]![local]! += amount;
 }
 
 /** What reaching an upgrade level costs: `upgradeCosts`, nothing when it lists none. */

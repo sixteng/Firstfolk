@@ -383,13 +383,44 @@ const statusStory = (
     await open(d, producer(d));
   });
 
+/** The producer's panel as another building type, for its recipe rows. */
+const recipeStory = (type: string, name: string, notes: string) =>
+  ui(
+    name,
+    async (d) => {
+      const recipes = gameCatalog().recipes(type);
+      const id = producer(d).id;
+      patchBuilding(
+        () => id,
+        (b) => {
+          b.type = type;
+          b.recipe = recipes[0]?.id ?? null;
+        },
+      )(d);
+      await open(
+        d,
+        building(d, (b) => b.id === id, type),
+      );
+    },
+    { notes },
+  );
+
 const buildingPanel = stories(
   'Building panel',
-  [PLAYER_UI, 'ui/statsView.ts'],
+  [PLAYER_UI, 'ui/statsView.ts', 'ui/recipeView.ts'],
   [
     ui('Working', (d) => open(d, producer(d)), {
-      notes: 'General tab: level, status, workers, recipe progress, inputs, doorstep.',
+      notes:
+        'General tab: level, status, workers, recipe progress, the recipe (1 wheat → 1 flour, work per batch), inputs, doorstep.',
     }),
+    recipeStory(
+      'sawmill',
+      'Recipes: two, alternatives, by-products',
+      'Logs → planks and offcuts; the batch it works on now is marked.',
+    ),
+    recipeStory('bakery', 'Recipe: alternative inputs', 'Inputs it can swap are boxed with "or".'),
+    recipeStory('woodcutter', 'Recipe: from the map', 'No inputs: it works the forest.'),
+    recipeStory('farm', 'Recipe: one season', 'The season it runs in under the recipe.'),
     // Every status a finished building can show, from @game/production: a new one gets its story.
     ...Object.values(Status)
       .filter((v) => v !== Status.Working && v !== Status.UnderConstruction)
@@ -419,7 +450,7 @@ const buildingPanel = stories(
       },
       {
         notes:
-          'An upgrade costs goods (bricks for level 2, iron for level 3): the panel shows what has come and the Upgrade button waits. Its tooltip names the cost.',
+          'Porters bring the upgrade goods: a bar for the share that came, have/need per good (done ones green), and Cancel upgrade in place of Upgrade.',
       },
     ),
     ui(
@@ -573,11 +604,77 @@ const housePanel = stories(
     ),
     ui(
       'Upgrading',
-      patchHouse((h) => (h.upgrading = true)),
-      { notes: 'Upgrade hides while it waits for goods.' },
+      patchHouse((h) => {
+        h.upgrading = true;
+        h.upgradeGoods = {
+          planks: { have: 2, need: 2 },
+          bricks: { have: 1, need: 2 },
+          cloth: { have: 0, need: 1 },
+        };
+      }),
+      { notes: 'Goods that came, and Cancel upgrade in place of Upgrade.' },
     ),
   ],
 );
+
+// ------------------------------------------------------------------- Upgrades
+
+const UPGRADE_FILES = [PLAYER_UI, 'ui/upgradeView.ts'];
+
+const upgrades = stories('Upgrades', UPGRADE_FILES, [
+  ui('Workshop: can upgrade', (d) => open(d, producer(d)), {
+    notes: 'Above the buttons: what level 2 gives (one more worker) and its cost as goods icons.',
+  }),
+  ui(
+    'Workshop: highest level',
+    async (d) => {
+      patchBuilding(
+        (x) => producer(x).id,
+        (b) => (b.level = 2),
+      )(d);
+      await open(d, producer(d));
+    },
+    { notes: 'Level 3 of 3 (highest): no Upgrade button, no cost rows.' },
+  ),
+  ui(
+    'Workshop: upgrading, cancel',
+    async (d) => {
+      patchBuilding(
+        (x) => producer(x).id,
+        (b) => (b.upgrading = { planks: { have: 2, need: 2 }, bricks: { have: 0, need: 3 } }),
+      )(d);
+      await open(d, producer(d));
+    },
+    { notes: 'Cancel upgrade sends cancel-upgrade: the 2 planks that came go back out as a pile.' },
+  ),
+  ui(
+    'House: can upgrade',
+    patchHouse(() => undefined),
+    {
+      notes: 'Room for more settlers, and the planks, bricks, leather and cloth it costs.',
+    },
+  ),
+  ui(
+    'House: waits for an era',
+    patchHouse((h) => (h.nextNeeds = 'rank-hamlet')),
+    { notes: 'With the eras mod: the cost shows, the reason is in red and Upgrade is greyed out.' },
+  ),
+  ui('Depot: can upgrade', (d) => open(d, depot(d)), {
+    notes: 'Storage, porters and area now → next. Depot upgrades cost nothing and happen at once.',
+  }),
+  ui(
+    'Depot: highest level',
+    async (d) => {
+      const id = depot(d).id;
+      d.push((m) => {
+        const x = m.logistics.depots.find((y) => y.id === id);
+        if (x) x.level = 2;
+      });
+      await open(d, depot(d));
+    },
+    { notes: 'No Upgrade button at the top size.' },
+  ),
+]);
 
 // ------------------------------------------------------ House/depot/trade-house sites
 
@@ -722,6 +819,7 @@ export default [
   hqPanel,
   depotPanel,
   housePanel,
+  upgrades,
   tradePanel,
   sitePanel,
   networkPanel,

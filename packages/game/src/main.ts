@@ -379,7 +379,11 @@ function startGame(launch: Launch, shell: Shell, prefs: Prefs, params: URLSearch
     new ResizeObserver(resize).observe(canvas);
     resize();
     setupInput(canvas, r, prefs);
-    setupKeyPan(prefs, (dx, dy) => r.panBy(dx, dy), () => shell.menuOpen);
+    setupKeyPan(
+      prefs,
+      (dx, dy) => r.panBy(dx, dy),
+      () => shell.menuOpen,
+    );
 
     let lastSnapshotAt = performance.now();
     let lastHash = '–';
