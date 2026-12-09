@@ -238,7 +238,7 @@
    "name": "Bakery",
    "source": "art/assets/buildings/bakery.py",
    "reference": "art/reference/bakery.jpg",
-   "meshHash": "d9cb0948f01e9f21",
+   "meshHash": "5193c62ea865deb0",
    "maxStage": 5
   },
   "beer": {
@@ -4006,7 +4006,7 @@
    "no_windows": true,
    "source": "art/assets/buildings/salt-works.py",
    "reference": "art/reference/salt-works.jpg",
-   "meshHash": "70b9b1f7e7d29875",
+   "meshHash": "8a43da7322affcbc",
    "maxStage": 5
   },
   "sawmill": {

@@ -1,6 +1,6 @@
 {
  "bakery": {
-  "meshHash": "d9cb0948f01e9f21",
+  "meshHash": "5193c62ea865deb0",
   "image": "bakery.jpg"
  },
  "beer": {
@@ -172,7 +172,7 @@
   "image": "salt.jpg"
  },
  "salt-works": {
-  "meshHash": "70b9b1f7e7d29875",
+  "meshHash": "8a43da7322affcbc",
   "image": "salt-works.jpg"
  },
  "sawmill": {
