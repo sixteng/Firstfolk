@@ -1062,6 +1062,42 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     ];
   };
 
+  /**
+   * A network's settlers, and a button that walks one free settler over from
+   * the network with the most free ones: e.g. to start or revive an outpost.
+   */
+  const settlersRow = (network: number): Node[] => {
+    const nets = snap.population?.networks ?? [];
+    const here = nets.find((p) => p.network === network);
+    if (!here) return [];
+    const room = here.capacity - here.pop - here.incoming;
+    let from: (typeof nets)[number] | undefined;
+    for (const p of nets) if (p.network >= 0 && p.network !== network && p.free > (from?.free ?? 0)) from = p;
+    const move =
+      room > 0 && from
+        ? button(
+            'Move 1 here',
+            `migrate ${from.network} ${network} 1`,
+            `A free settler walks over from network ${from.network} (${from.free} free there)`,
+          )
+        : el(
+            'button',
+            {
+              disabled: true,
+              title: room > 0 ? 'No free settlers elsewhere' : 'No free homes or bunks here',
+            },
+            'Move 1 here',
+          );
+    return [
+      row(
+        'Settlers',
+        `${here.pop} / ${here.capacity}`,
+        here.incoming > 0 ? el('span', { class: 'dim' }, ` +${here.incoming} on the way `) : ' ',
+        move,
+      ),
+    ];
+  };
+
   /** Progress, materials and builders of a construction site. */
   const siteRows = (
     construction: number,
@@ -1135,6 +1171,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       network,
       infoTab,
       afarAt(selected.col, selected.row),
+      // A depot shows its network's settlers and where one could move from.
+      selected.kind === 'depot' ? snap.population?.networks : null,
     ]);
     if (signature === lastInfo || pressingInfo) return;
     lastInfo = signature;
@@ -1299,6 +1337,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           : [
               levelRow(d.level, Math.max(depotLevels.length, d.level + 1), { row }),
               row('Network', String(d.network)),
+              ...settlersRow(d.network),
             ]),
         row(
           'Porters',

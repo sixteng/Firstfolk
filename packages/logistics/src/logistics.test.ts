@@ -386,7 +386,9 @@ describe('logistics', () => {
     command(sim, 'logistics/supplyFromAfar', { col: 53, row: 30, on: true });
     run(sim, 1);
     expect(net.networkOf(plain)).toBe(1);
-    // A site in a staffed network starts supplied by its own area.
+    // A site in a network with porters and goods starts supplied by its own area.
+    command(sim, 'network/addStock', { network: 1, good: 'planks', amount: 2 });
+    run(sim, 1);
     const site = net.addSite(52, 31);
     net.constructing!(site, true);
     expect(net.networkOf(site)).toBe(1);

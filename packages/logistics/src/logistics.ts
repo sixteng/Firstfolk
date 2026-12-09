@@ -419,10 +419,15 @@ function reserve(s: LogisticsState, ctx: Ctx, site: number): void {
   if (d >= 0) s.depotSites[d]!.push(site);
 }
 
+/** Does a network hold nothing at all, in store or on its way in? */
+function emptyStores(s: LogisticsState, network: number): boolean {
+  return (s.netDepots.get(network) ?? []).every((d) => sum(s.dStock[d]) + sum(s.dIncoming[d]) === 0);
+}
+
 /**
  * A site became a construction site, or stopped being one. A new one is
  * supplied from afar when its own network has no porters to bring anything
- * (a fresh outpost): otherwise nothing there could ever be built.
+ * or nothing to bring (a fresh outpost): otherwise nothing there could be built.
  */
 function constructing(s: LogisticsState, ctx: Ctx, site: number, on: boolean): void {
   if (!isInt(site) || site < 0 || site >= s.sCol.length || !s.sAlive[site]) return;
@@ -432,7 +437,8 @@ function constructing(s: LogisticsState, ctx: Ctx, site: number, on: boolean): v
   if (on) {
     if (was !== SiteBuild.None) return;
     const d = coverDepot(s, ctx, s.sCol[site]!, s.sRow[site]!);
-    build[site] = d >= 0 && !staffed(s, s.dNetwork[d]!) ? SiteBuild.Afar : SiteBuild.Local;
+    const own = d >= 0 ? s.dNetwork[d]! : -1;
+    build[site] = own >= 0 && (!staffed(s, own) || emptyStores(s, own)) ? SiteBuild.Afar : SiteBuild.Local;
   } else build[site] = SiteBuild.None;
   if ((was === SiteBuild.Afar) !== (build[site] === SiteBuild.Afar)) reserve(s, ctx, site);
 }
@@ -447,7 +453,12 @@ function supplyFromAfar(s: LogisticsState, ctx: Ctx, site: number, on: boolean):
 
 /** Tell population how many porters the depot houses (0 = gone). */
 function emitBunks(s: LogisticsState, ctx: Ctx, d: number): void {
-  ctx.emit('workforce/depotBunks', { site: s.dSite[d]!, bunks: s.dLevel[d]! >= 0 ? s.dWanted[d]! : 0 });
+  ctx.emit('workforce/depotBunks', {
+    site: s.dSite[d]!,
+    bunks: s.dLevel[d]! >= 0 ? s.dWanted[d]! : 0,
+    col: s.dCol[d]!,
+    row: s.dRow[d]!,
+  });
 }
 
 /** Whether porters can walk onto a tile: a depot must stand on such ground. */
