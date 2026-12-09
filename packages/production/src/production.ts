@@ -394,7 +394,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
 
   return defineModule<ProductionState, ProductionConfig>({
     id: 'production',
-    needs: ['time', 'resources', 'workforce', 'network'],
+    needs: ['time', 'world', 'resources', 'workforce', 'network'],
     defaults: PRODUCTION_DEFAULTS,
 
     init(ctx) {
@@ -452,6 +452,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         if (!isObj(d) || typeof d['building'] !== 'string' || !isInt(d['col']) || !isInt(d['row'])) return;
         const type = s.tables.buildingIndex.get(d['building']);
         if (type === undefined) return;
+        if (!ctx.service('world').permitBuild(d['col'], d['row'], 'building')) return;
         const def = s.tables.buildings[type]!;
         const b = s.type.length;
         const site = ctx.service('network').addSite(d['col'], d['row']);

@@ -583,7 +583,10 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
     /** { col, row }: a trade house, inside a depot's area. */
     'trade/placeHouse'(s, d, ctx) {
       const o = obj(d);
-      if (o && isInt(o['col']) && isInt(o['row'])) placeHouse(s, ctx, o['col'], o['row']);
+      if (!o || !isInt(o['col']) || !isInt(o['row'])) return;
+      // The world's build rules: dry, flat-enough ground, a free tile inside a depot area.
+      if (ctx.service('world').permitBuild(o['col'], o['row'], 'building'))
+        placeHouse(s, ctx, o['col'], o['row']);
     },
     /** { house } */
     'trade/removeHouse'(s, d, ctx) {
