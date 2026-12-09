@@ -17,6 +17,7 @@ import { fail, ok, type ConsoleResult } from '../console/format';
 import { DEFAULT_PREFS, isKey } from '../shell/prefs';
 import { MapIndex, type Thing } from '../ui/placement';
 import { createPlayerUi, type PlayerUi } from '../ui/playerUi';
+import type { KnowledgeSnapshot } from '@game/knowledge';
 import type { StoryContext } from './stories';
 import type { World, WorldName } from './worlds';
 
@@ -27,6 +28,7 @@ export interface UiModules {
   logistics: LogisticsSnapshot;
   trade: TradeSnapshot;
   production: ProductionSnapshot;
+  knowledge: KnowledgeSnapshot;
   world: { rejections: BuildRejection[] };
 }
 
@@ -70,8 +72,13 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /** A stand-in renderer: the gallery draws no map, it only answers what tile the pointer is on. */
 function stubRenderer(pointer: { tile: { col: number; row: number } | null }): Renderer {
+  const overlays: Record<string, boolean> = { minerals: true };
   const stub: Partial<Renderer> = {
     backend: 'gallery',
+    overlays: () => ({ ...overlays }),
+    setOverlay: (name: string, on: boolean) => {
+      overlays[name] = on;
+    },
     pickTile: () => pointer.tile,
     tileToScreen: () => null,
     setHighlights: (list: readonly Highlight[]) => {

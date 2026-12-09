@@ -54,7 +54,7 @@ export interface PlayerUiHost {
    */
   sim(input: string): Promise<ConsoleResult>;
   /** Whether a key press is the player's key for an action (they can rebind them). */
-  isKey(action: 'build' | 'network' | 'stock', e: KeyboardEvent): boolean;
+  isKey(action: 'build' | 'network' | 'stock' | 'minerals', e: KeyboardEvent): boolean;
   /** Goods, buildings and the build menu of the loaded mods. Default: the base game's. */
   catalog?: Catalog;
 }
@@ -311,6 +311,18 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       'Network',
     );
     net.onclick = () => toggleNetwork();
+    // Prospecting markers: only in a game where minerals must be found.
+    const minerals = snap.knowledge?.hiddenDeposits
+      ? el(
+          'button',
+          {
+            class: mineralsShown() ? 'active' : '',
+            title: 'Show or hide prospecting stakes and the Minerals map layer (M)',
+          },
+          'Minerals',
+        )
+      : null;
+    if (minerals) minerals.onclick = toggleMinerals;
     buildBar.replaceChildren(
       ...(index.founded
         ? []
@@ -328,6 +340,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           ]),
       toggle,
       net,
+      ...(minerals ? [minerals] : []),
     );
     if (!tab) {
       palette.replaceChildren();
@@ -680,6 +693,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       if (pickTab(Number(e.key))) e.preventDefault();
     } else if (host.isKey('network', e)) {
       toggleNetwork();
+    } else if (host.isKey('minerals', e) && snap.knowledge?.hiddenDeposits) {
+      toggleMinerals();
     } else if (host.isKey('stock', e) && selected?.kind === 'depot') {
       setTab(infoTab === 'storage' ? 'general' : 'storage');
     }
@@ -1208,6 +1223,16 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     /** Goods coming in by caravan, per good. */
     coming: Record<string, number>;
   } | null = null;
+
+  function mineralsShown(): boolean {
+    return renderer.overlays()['minerals'] ?? true;
+  }
+  function toggleMinerals(): void {
+    const on = !mineralsShown();
+    renderer.setOverlay('minerals', on);
+    say(on ? 'Prospecting markers shown' : 'Prospecting markers hidden (M shows them again)');
+    renderBuildBar();
+  }
 
   function toggleNetwork(): void {
     networkOpen = !networkOpen;

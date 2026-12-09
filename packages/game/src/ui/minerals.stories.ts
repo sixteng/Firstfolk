@@ -110,6 +110,33 @@ const findsNear = (d: { col: number; row: number }): FindTile[] =>
 
 export default [
   stories(
+    'HUD · Minerals toggle',
+    ['ui/minerals.ts'],
+    [
+      ui('Markers shown', () => {}, {
+        notes:
+          'In a game with hidden deposits the HUD has a Minerals button (M): on, stakes, find chips, searched dots and the Minerals map layer show.',
+      }),
+      ui(
+        'Markers hidden',
+        async (d) => {
+          d.key('KeyM');
+          await d.settle();
+        },
+        {
+          notes:
+            'M or the button hides every prospecting marker; surface hints stay, they are part of the ground.',
+        },
+      ),
+      ui('No hidden deposits', () => {}, {
+        patch: (m) => {
+          m.knowledge.hiddenDeposits = false;
+        },
+        notes: 'A game with the Hidden deposits rule off has nothing to prospect, so no button.',
+      }),
+    ],
+  ),
+  stories(
     "Building panel · Prospector's hut",
     ['ui/minerals.ts'],
     [

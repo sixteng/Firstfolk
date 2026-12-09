@@ -17,6 +17,12 @@ export interface NetworkService {
   addSite(col: number, row: number): number;
   /** Forget a site, with its open requests and offers. */
   removeSite(site: number): void;
+  /**
+   * Optional: the building at a site is gone, but goods offered there stay as a
+   * pile until carried away; then the site goes. Open requests close at once.
+   * Without it, the caller falls back to removeSite and the goods are lost.
+   */
+  abandon?(site: number): void;
   /** The network a site belongs to, or -1 if none. May change as the network grows. */
   networkOf(site: number): number;
   /** Units of a good in a network, including goods in transit. */

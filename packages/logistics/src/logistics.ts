@@ -512,6 +512,40 @@ function dropJob(s: LogisticsState, p: number): void {
   }
 }
 
+/**
+ * A building's site is gone but its pile stays (sAlive 2) until porters have
+ * carried it off; then the site goes too. Requests to it close now.
+ */
+function abandonSite(s: LogisticsState, ctx: Ctx, site: number): void {
+  if (s.sAlive[site] !== 1) return;
+  if (sum(s.sPile[site] ?? []) <= 0) {
+    removeSite(s, ctx, site);
+    return;
+  }
+  s.sAlive[site] = 2;
+  for (let i = 0; i < s.rSite.length; i++) if (s.rSite[i] === site) s.rOpen[i] = 0;
+  for (let p = 0; p < s.pState.length; p++) {
+    const st = s.pState[p]!;
+    const g = s.pGood[p]!;
+    if (s.pDestKind[p] !== DEST_SITE || s.pDest[p] !== site) continue;
+    if (st === Porter.Fetch) {
+      add(s.sTaken, s.pSource[p]!, g, -1);
+      goHome(s, ctx, p);
+    } else if (st === Porter.Carry) redirectHome(s, ctx, p, g);
+  }
+}
+
+/** A porter carrying a unit to a site that is gone: to its home depot, or a neighbour with room. */
+function redirectHome(s: LogisticsState, ctx: Ctx, p: number, g: number): void {
+  const home = s.pDepot[p]!;
+  const other = hasRoom(s, ctx, home) ? -1 : storeElsewhere(s, ctx, home, g);
+  const to = other >= 0 ? other : home;
+  s.pDestKind[p] = DEST_DEPOT;
+  s.pDest[p] = to;
+  add(s.dIncoming, to, g, 1);
+  setPath(s, p, pathToDepot(s, ctx, s.pTile[p]!, to));
+}
+
 function removeSite(s: LogisticsState, ctx: Ctx, site: number): void {
   if (!s.sAlive[site]) return;
   s.sAlive[site] = 0;
@@ -534,13 +568,7 @@ function removeSite(s: LogisticsState, ctx: Ctx, site: number): void {
       goHome(s, ctx, p);
     } else if (st === Porter.Carry && s.pDestKind[p] === DEST_SITE && s.pDest[p] === site) {
       // Bring it to the home depot instead, or a neighbour with room when home is full.
-      const home = s.pDepot[p]!;
-      const other = hasRoom(s, ctx, home) ? -1 : storeElsewhere(s, ctx, home, g);
-      const to = other >= 0 ? other : home;
-      s.pDestKind[p] = DEST_DEPOT;
-      s.pDest[p] = to;
-      add(s.dIncoming, to, g, 1);
-      setPath(s, p, pathToDepot(s, ctx, s.pTile[p]!, to));
+      redirectHome(s, ctx, p, g);
     }
   }
 }
@@ -1007,6 +1035,8 @@ function arrive(s: LogisticsState, ctx: Ctx, p: number): void {
       }
       add(s.sPile, src, g, -1);
       ctx.emit('network/pickedUp', { site: src, good: s.goods[g]!, amount: 1 });
+      // The last of a torn-down building's pile: the site goes.
+      if (s.sAlive[src] === 2 && sum(s.sPile[src]!) <= 0) removeSite(s, ctx, src);
       s.pState[p] = Porter.Carry;
       const dest = s.pDest[p]!;
       if (s.pDestKind[p] === DEST_DEPOT) {
@@ -1358,6 +1388,9 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       addSite: (col, row) => addSite(s, ctx, col, row),
       removeSite(site) {
         if (site >= 0 && site < s.sCol.length && !s.dSite.includes(site)) removeSite(s, ctx, site);
+      },
+      abandon(site) {
+        if (site >= 0 && site < s.sCol.length && !s.dSite.includes(site)) abandonSite(s, ctx, site);
       },
       networkOf(site) {
         const d = s.sDepot[site] ?? -1;

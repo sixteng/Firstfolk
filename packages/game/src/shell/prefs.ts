@@ -32,6 +32,7 @@ export const KEY_ACTIONS = [
   { id: 'build', label: 'Open or close the build menu', key: 'KeyB' },
   { id: 'network', label: 'Open or close the network panel', key: 'KeyN' },
   { id: 'stock', label: "Open or close the selected depot's stock", key: 'KeyS' },
+  { id: 'minerals', label: 'Show or hide prospecting markers and the Minerals map layer', key: 'KeyM' },
   { id: 'console', label: 'Developer console', key: 'Backquote' },
   { id: 'perf', label: 'Show or hide the performance overlay', key: 'F3' },
 ] as const;

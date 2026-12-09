@@ -287,7 +287,11 @@ export async function createThreeRenderer(
     life: true,
     /** Lanterns settlers carry at night (with life effects on). Off for comparisons. */
     lanterns: true,
-    /** The logistics map's Minerals layer: known finds in their mineral's colour. */
+    /**
+     * Prospecting markers: stakes, find chips and searched dots on the ground,
+     * and the logistics map's Minerals layer. Surface hints are part of the
+     * ground and always show. The player toggles it (M, or the HUD button).
+     */
     minerals: true,
   };
   const overrides: ViewOverrides = { construction: null, hour: null, season: null };
@@ -491,7 +495,7 @@ export async function createThreeRenderer(
 
   /** What decides the trees and decor of a chunk: the season and which models have loaded. */
   const natureKey = (): string => {
-    const minerals = mineralView.revealAll ? ':all' : '';
+    const minerals = (mineralView.revealAll ? ':all' : '') + (overlays['minerals'] ? '' : ':nomarks');
     if (manifest.trees.models) return `${artSeason}:${pendingNature()}${minerals}`;
     const s = manifest.scale * (manifest.trees.scale ?? 1);
     const leafy = library.plain(modelPath(manifest, manifest.trees.leafy, artSeason), s);
@@ -621,6 +625,7 @@ export async function createThreeRenderer(
     }
     // Prospecting: marker stakes on finds, grey dots on searched rock, surface hints.
     for (const item of mineralItems(chunk, mineralView)) {
+      if (!overlays['minerals'] && !item.standIn.startsWith('hint:')) continue;
       const { col, row } = localTile(chunk, widthChunks, item.local);
       const p = offsetToWorld(col, row, HEX_RADIUS);
       const hash = tileHash(col + 11, row + 5);

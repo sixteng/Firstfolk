@@ -70,6 +70,27 @@ describe('prospecting in the game', () => {
     expect(area.searched).toBeLessThanOrEqual(area.tiles);
   });
 
+  it("leaves half the hut's cost for porters when it is torn down", () => {
+    const { c, hut } = start();
+    c.exec(`place prospector ${hut.col} ${hut.row}; step 20`);
+    const [b] = c.exec('buildings prospector').value as { id: number; col: number; row: number }[];
+    const planks = () =>
+      (c.exec('stock').value as { good: string; stock: number }[]).find((l) => l.good === 'planks')?.stock ??
+      0;
+    const before = planks();
+    c.exec(`remove ${b!.id}; step`);
+    expect(c.exec('buildings prospector').value).toEqual([]);
+    type Pile = { good: string; units: number; col: number; row: number };
+    const piles = (c.exec('piles').value as Pile[]).filter((p) => p.good === 'planks' || p.good === 'stone');
+    // 2 planks and 1 stone: 1 plank comes back, the stone is rounded away.
+    expect(piles.map((p) => [p.good, p.units])).toEqual([['planks', 1]]);
+    c.exec('step 3000');
+    expect((c.exec('piles').value as Pile[]).filter((p) => p.good === 'planks')).toEqual([]);
+    expect(planks()).toBe(before + 1);
+    // The doorstep is free again once the pile is gone.
+    expect(canPlace(c, 'prospector', hut)).toBeNull();
+  });
+
   it('runs a deeper survey ordered on a marker', () => {
     const { c, coal, hut } = start();
     c.exec(`place prospector ${hut.col} ${hut.row}; reveal ${coal.col} ${coal.row} 6; step`);

@@ -52,6 +52,11 @@ export interface ProductionConfig {
   /** Cost and builder-ticks for buildings whose data gives none (buildTicks 0). */
   defaultBuildCost: { good: string; amount: number }[];
   defaultBuildTicks: number;
+  /**
+   * Share of a finished building's cost, in percent, left on its doorstep as a
+   * pile for porters when the player tears it down. Rounded down per good.
+   */
+  refundPercent: number;
   /** Builders a construction site asks for. */
   buildersPerSite: number;
   /**
@@ -90,6 +95,7 @@ export const PRODUCTION_DEFAULTS: ProductionConfig = {
   defaultBuildCost: [{ good: 'planks', amount: 2 }],
   defaultBuildTicks: 300,
   buildersPerSite: 1,
+  refundPercent: 50,
   siteCosts: [],
 };
 
@@ -737,12 +743,26 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         ctx.emit('construction/cancel', { site });
       },
 
-      /** { id } — goods in the building are lost. */
+      /**
+       * { id } — tear a building down. A finished one leaves refundPercent of its
+       * cost, and the goods waiting on its doorstep, as a pile for porters (when
+       * the network can keep one); goods inside it are lost.
+       */
       'production/remove'(s, d, ctx) {
         if (!isObj(d) || !alive(s, d['id'])) return;
         const b = d['id'];
+        const network = ctx.service('network');
         ctx.service('workforce').release(s.site[b]!, s.workers[b]! + s.builders[b]!);
-        ctx.service('network').removeSite(s.site[b]!);
+        if (network.abandon) {
+          if (s.built[b]! < 0) {
+            const def = s.tables.buildings[s.type[b]!]!;
+            for (const c of buildCostOf(def, ctx.config).goods) {
+              const n = Math.floor((c.amount * ctx.config.refundPercent) / 100);
+              if (n > 0) network.offer(s.site[b]!, c.good, n);
+            }
+          }
+          network.abandon(s.site[b]!);
+        } else network.removeSite(s.site[b]!);
         s.bySite.delete(s.site[b]!);
         s.type[b] = REMOVED;
         s.workers[b] = 0;
