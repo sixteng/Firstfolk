@@ -42,16 +42,46 @@ def build(a):
     a.wnd  # (no glow here)
     for i, top in enumerate(tops):
         p.stage = 1 + i     # dug deeper stage by stage: the outer bank first
-        hw_o, hw_i = hw0 - i * step, hw0 - (i + 1) * step
-        b_o, b_i = back0 - i * step * .85, back0 - (i + 1) * step * .85
+        c = hw0 - (i + .5) * step           # centreline of this terrace
+        cb = back0 - (i + .5) * step * .85
+        fr = front + .1 + .08 * i
+        path = [(px - c, py + fr), (px - c, py + cb), (px + c, py + cb), (px + c, py + fr)]
 
         def col(co, n, i=i, top=top):
-            if n.z > .6:
-                if i == 0:  # turf on top of the bank
-                    return mix(C["grass_dark"], C["grass"], .3 + .3 * kit.noise.noise(co * 3 + kit.NOISE_OFS))
-                return ef.wet_clay(co, n, .15)
-            return ef.wet_clay(co, n)
-        ef.pit_step(p, px, py, hw_o, hw_i, b_o, b_i, front, top, col, outer=ef.turf_bank if i == 0 else None)
+            nn = kit.noise.noise(co * 3.2 + kit.NOISE_OFS)
+            earth = mix(C["clay_wet"], C["dirt_dark"], .3 + .4 * nn)
+            if (co.z * 8.3) % 1.0 < .2:
+                earth = kit.mul(earth, .88)          # strata
+            if i == 0:  # the outer bank: grass on its crown and outside, raw earth inside
+                out = (co.x - px) * n.x + max(0.0, co.y - py) * n.y
+                g = mix(C["grass_dark"], C["grass"], .3 + .3 * nn)
+                if n.z > .55 and co.z > top * (.72 + .15 * nn):
+                    return g
+                if out > .25:
+                    return mix(C["dirt"], g, smooth(.05, .35, co.z))
+            return earth
+        ef.dug_bank(p, path, step * 1.35 if i else step * 1.6, top, col, seed=v * 5 + i)
+    # a ragged grass lip on the crown of the bank: little tufts spilling over the edge
+    p.stage = 1
+    for k in range(9):
+        t = k / 8
+        if t < .33:
+            x, y = px - hw0 + step * .25, py + front + .2 + (back0 - front - .3) * t * 3
+        elif t < .67:
+            x, y = px - hw0 + .3 + (2 * hw0 - .6) * (t - .33) * 3, py + back0 - step * .3
+        else:
+            x, y = px + hw0 - step * .25, py + back0 - .3 - (back0 - front - .5) * (t - .67) * 3
+        p.sphere(.11, loc=(x + r.uniform(-.05, .05), y + r.uniform(-.05, .05), tops[0] - .02), scale=(1.3, 1.0, .45),
+                 ico=1, jitter=.25, seed=v * 11 + k, smooth_shade=True,
+                 colour=mix(C["grass_dark"], C["grass_light"], .2 + .3 * (k % 3) / 2))
+    # fresh spade cuts on the inner faces
+    p.stage = 3
+    cut = mix(C["clay"], C["clay_wet"], .35)
+    for k in range(4):
+        side = (-1, 1, -1, 1)[k]
+        i = k % 3
+        ef.spade_cut(p, px + side * (hw0 - (i + 1.05) * step), py + r.uniform(-.5, .4), tops[i] * .55,
+                     side * math.pi / 2 + r.uniform(-.2, .2), cut)
     hwf, bf = hw0 - 3 * step, back0 - 3 * step * .85
     p.stage = 2
     pud = (px + r.uniform(-.25, .25), py + bf - .35)
@@ -59,7 +89,7 @@ def build(a):
     # spoil heaps of dug earth behind the bank
     for k in range(3):
         sx = px + (-.8 + .8 * k) + r.uniform(-.15, .15)
-        ef.dome(p, .5, (sx, py + back0 + .15, 0), (1, .6, .75), ef.earth, u=12, vv=8)
+        ef.lump(p, .5, (sx, py + back0 + .2, 0), (1, .6, .75), ef.earth, seed=v * 7 + k)
 
     p.stage = 3   # a plank ramp from the floor up onto the first step, spade stuck in the clay
     ramp_x = px + hwf - .2

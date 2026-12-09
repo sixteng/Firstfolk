@@ -971,7 +971,7 @@
    "variants": [
     {
      "file": "models/charcoal-burner/v0.glb",
-     "tris": 3646,
+     "tris": 3586,
      "bounds": {
       "min": [-1.2019, -0.0304, -0.8545],
       "max": [1.135, 1.101, 0.985]
@@ -1001,7 +1001,7 @@
     },
     {
      "file": "models/charcoal-burner/v1.glb",
-     "tris": 3454,
+     "tris": 3394,
      "bounds": {
       "min": [-1.135, -0.0353, -0.8273],
       "max": [1.205, 1.0941, 0.985]
@@ -1031,7 +1031,7 @@
     },
     {
      "file": "models/charcoal-burner/v2.glb",
-     "tris": 3434,
+     "tris": 3374,
      "bounds": {
       "min": [-1.1964, -0.0249, -0.8355],
       "max": [1.135, 1.0721, 0.985]
@@ -1061,7 +1061,7 @@
     },
     {
      "file": "models/charcoal-burner/v3.glb",
-     "tris": 3610,
+     "tris": 3550,
      "bounds": {
       "min": [-1.135, -0.0233, -0.8834],
       "max": [1.1927, 1.0454, 0.985]
@@ -1091,7 +1091,7 @@
     },
     {
      "file": "models/charcoal-burner/v4.glb",
-     "tris": 3490,
+     "tris": 3430,
      "bounds": {
       "min": [-1.2113, -0.0303, -0.8346],
       "max": [1.135, 1.0875, 0.985]
@@ -1121,7 +1121,7 @@
     },
     {
      "file": "models/charcoal-burner/v5.glb",
-     "tris": 3510,
+     "tris": 3450,
      "bounds": {
       "min": [-1.135, -0.0347, -0.8353],
       "max": [1.2013, 1.048, 0.985]
@@ -1154,7 +1154,7 @@
    "no_windows": true,
    "source": "art/assets/buildings/charcoal-burner.py",
    "reference": "art/reference/charcoal-burner.jpg",
-   "meshHash": "1f52017a555e8696",
+   "meshHash": "e74eb9bd0cb90d59",
    "maxStage": 5
   },
   "clay": {
@@ -1189,18 +1189,18 @@
    "variants": [
     {
      "file": "models/clay-pit/v0.glb",
-     "tris": 5800,
+     "tris": 6830,
      "bounds": {
-      "min": [-1.2535, -0.0088, -0.8239],
-      "max": [1.0687, 0.9958, 1.0791]
+      "min": [-1.2674, -0.0101, -0.8582],
+      "max": [1.1077, 1.0112, 1.0791]
      },
      "sockets": {
       "socket_door": {
-       "pos": [-0.6953, 0.0, 0.2166],
+       "pos": [-0.687, 0.0, 0.2137],
        "yaw": 0.0
       },
       "socket_entry": {
-       "pos": [-0.6953, 0.0, 0.6766],
+       "pos": [-0.687, 0.0, 0.6737],
        "yaw": 0.0
       },
       "socket_out_0": {
@@ -1215,18 +1215,18 @@
     },
     {
      "file": "models/clay-pit/v1.glb",
-     "tris": 4952,
+     "tris": 6060,
      "bounds": {
-      "min": [-1.056, -0.0095, -0.7827],
-      "max": [1.2333, 0.9898, 1.0791]
+      "min": [-1.0786, -0.0078, -0.8154],
+      "max": [1.2649, 0.9779, 1.0791]
      },
      "sockets": {
       "socket_door": {
-       "pos": [0.6826, 0.0, 0.1897],
+       "pos": [0.6892, 0.0, 0.2094],
        "yaw": -0.0
       },
       "socket_entry": {
-       "pos": [0.6826, 0.0, 0.6497],
+       "pos": [0.6892, 0.0, 0.6694],
        "yaw": -0.0
       },
       "socket_out_0": {
@@ -1241,18 +1241,18 @@
     },
     {
      "file": "models/clay-pit/v2.glb",
-     "tris": 5720,
+     "tris": 6898,
      "bounds": {
-      "min": [-1.265, -0.0085, -0.816],
-      "max": [0.9926, 0.9758, 1.0791]
+      "min": [-1.2506, -0.0085, -0.8503],
+      "max": [1.0469, 0.9769, 1.0791]
      },
      "sockets": {
       "socket_door": {
-       "pos": [-0.7204, 0.0, 0.2152],
+       "pos": [-0.7551, 0.0, 0.2086],
        "yaw": 0.0
       },
       "socket_entry": {
-       "pos": [-0.7204, 0.0, 0.6752],
+       "pos": [-0.7551, 0.0, 0.6686],
        "yaw": 0.0
       },
       "socket_out_0": {
@@ -1267,18 +1267,18 @@
     },
     {
      "file": "models/clay-pit/v3.glb",
-     "tris": 5688,
+     "tris": 6682,
      "bounds": {
-      "min": [-1.0617, -0.0086, -0.802],
-      "max": [1.2442, 1.0081, 1.0791]
+      "min": [-1.0686, -0.0067, -0.8349],
+      "max": [1.2353, 0.9813, 1.0791]
      },
      "sockets": {
       "socket_door": {
-       "pos": [0.6972, 0.0, 0.2056],
+       "pos": [0.7319, 0.0, 0.1941],
        "yaw": -0.0
       },
       "socket_entry": {
-       "pos": [0.6972, 0.0, 0.6656],
+       "pos": [0.7319, 0.0, 0.6541],
        "yaw": -0.0
       },
       "socket_out_0": {
@@ -1293,18 +1293,18 @@
     },
     {
      "file": "models/clay-pit/v4.glb",
-     "tris": 5068,
+     "tris": 6290,
      "bounds": {
-      "min": [-1.2693, -0.0085, -0.8228],
-      "max": [1.0651, 0.9758, 1.0791]
+      "min": [-1.2532, -0.0102, -0.857],
+      "max": [1.081, 0.9844, 1.0791]
      },
      "sockets": {
       "socket_door": {
-       "pos": [-0.7632, 0.0, 0.1814],
+       "pos": [-0.7393, 0.0, 0.2029],
        "yaw": 0.0
       },
       "socket_entry": {
-       "pos": [-0.7632, 0.0, 0.6414],
+       "pos": [-0.7393, 0.0, 0.6629],
        "yaw": 0.0
       },
       "socket_out_0": {
@@ -1319,18 +1319,18 @@
     },
     {
      "file": "models/clay-pit/v5.glb",
-     "tris": 5688,
+     "tris": 6718,
      "bounds": {
-      "min": [-0.977, -0.0075, -0.8002],
-      "max": [1.2637, 0.9736, 1.0791]
+      "min": [-1.0344, -0.007, -0.8352],
+      "max": [1.25, 0.9709, 1.0791]
      },
      "sockets": {
       "socket_door": {
-       "pos": [0.7572, 0.0, 0.2107],
+       "pos": [0.7167, 0.0, 0.1903],
        "yaw": -0.0
       },
       "socket_entry": {
-       "pos": [0.7572, 0.0, 0.6707],
+       "pos": [0.7167, 0.0, 0.6503],
        "yaw": -0.0
       },
       "socket_out_0": {
@@ -1348,7 +1348,7 @@
    "no_windows": true,
    "source": "art/assets/buildings/clay-pit.py",
    "reference": "art/reference/clay-pit.jpg",
-   "meshHash": "7129f1459253a33b",
+   "meshHash": "5f355909302fd44f",
    "maxStage": 5
   },
   "cloth": {
