@@ -151,15 +151,9 @@ export async function mountPlayerUi(ctx: StoryContext, options: UiOptions = {}):
       push(patch);
     },
     things<K extends Thing['kind']>(kind: K) {
-      const index = new MapIndex(modules);
-      const seen = new Set<Thing>();
-      const list: Extract<Thing, { kind: K }>[] = [];
-      for (const t of index.things.values()) {
-        if (t.kind !== kind || seen.has(t)) continue;
-        seen.add(t);
-        list.push(t as Extract<Thing, { kind: K }>);
-      }
-      return list.sort((a, b) => a.id - b.id);
+      return new MapIndex(modules).things
+        .filter((t): t is Extract<Thing, { kind: K }> => t.kind === kind)
+        .sort((a, b) => a.id - b.id);
     },
     clickTile(col, row, opts = {}) {
       pointer.tile = { col, row };

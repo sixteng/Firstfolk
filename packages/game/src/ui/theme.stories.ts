@@ -1,8 +1,9 @@
 /** The "village workshop" style's parts (ui/theme.css), each in its states, for the UI gallery. */
-import baseProduction from '@game/mod-base/production.json';
+import { gameCatalog } from '../catalog';
 import { stories, type Story } from '../uidebug/stories';
 import { el, UI_CSS } from './dom';
 import { icon } from './icons';
+import { SPECIAL_KINDS } from './kinds';
 
 /** A sheet of labelled examples on a plain backdrop. */
 const sheet = (name: string, sections: [string, () => Node[]][], notes?: string): Story => ({
@@ -209,17 +210,16 @@ const icons = sheet(
     [
       'Goods',
       () =>
-        baseProduction.goods.map((g) =>
+        gameCatalog().goods.map((g) =>
           el('span', { class: 'ff-chip', title: g.id }, icon(g.id, g.name), g.name),
         ),
     ],
     [
       'Buildings',
       () =>
-        [
-          ...['headquarters', 'house', 'depot', 'trade-house'],
-          ...baseProduction.buildings.map((b) => b.id),
-        ].map((id) => el('span', { class: 'ff-chip', title: id }, icon(id, id), id)),
+        [...Object.keys(SPECIAL_KINDS), ...gameCatalog().buildings.map((b) => b.id)].map((id) =>
+          el('span', { class: 'ff-chip', title: id }, icon(id, id), id),
+        ),
     ],
     [
       'Missing picture (an id with no icon)',

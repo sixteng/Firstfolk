@@ -19,6 +19,9 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+/** First letter upper case: "winter" → "Winter". */
+export const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
 /**
  * Where the player UI's parts sit on screen. How they look comes from the
  * "village workshop" style (ui/theme.css): the elements carry its classes

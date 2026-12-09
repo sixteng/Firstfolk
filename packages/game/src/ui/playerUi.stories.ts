@@ -3,10 +3,14 @@
  * the real UI on a played world (see uidebug/worlds.ts) and gets to its state
  * the way a player would; patches make the rarer states.
  */
-import baseUi from '@game/mod-base/ui.json';
+import { Status } from '@game/production';
+import { gameCatalog, statusText } from '../catalog';
 import { mountPlayerUi, type UiDriver, type UiOptions } from '../uidebug/playerUiHarness';
 import { stories, type Story, type StoryContext } from '../uidebug/stories';
+import { SPECIAL_KINDS } from './kinds';
 import { NEW_DEPOT_RADIUS, networksTouched, type Thing } from './placement';
+
+const MENU = gameCatalog().buildMenu;
 
 const PLAYER_UI = 'ui/playerUi.ts';
 
@@ -112,7 +116,7 @@ const buildMenu = stories(
   [PLAYER_UI, 'ui/buildMenu.ts', 'ui/icons.ts'],
   [
     // A story per tab of the base mod's menu, so a new tab shows up here by itself.
-    ...baseUi.buildMenu.map((tab) => ui(`${tab.name} tab`, openTab(tab.name))),
+    ...MENU.map((tab) => ui(`${tab.name} tab`, openTab(tab.name))),
     ui(
       'Before founding',
       async (d) => {
@@ -145,7 +149,7 @@ const placeAt =
   (tool: string, tile: (d: UiDriver) => { col: number; row: number }) => async (d: UiDriver) => {
     d.key('KeyB');
     await d.settle();
-    const tab = baseUi.buildMenu.find((t) => t.items.includes(tool));
+    const tab = MENU.find((t) => t.items.includes(tool));
     if (tab) d.click(`[role="tab"][title^="${tab.name} ("]`);
     await d.settle();
     d.click(`[data-id="${tool}"]`);
@@ -259,17 +263,6 @@ const placement = stories(
 
 // ------------------------------------------------------------- Building panel
 
-const STATUS = {
-  working: 0,
-  noWorkers: 1,
-  noTools: 2,
-  unreached: 3,
-  outOfSeason: 5,
-  noResource: 6,
-  inputs: 7,
-  food: 8,
-  doorstep: 9,
-};
 const producer = (d: UiDriver) => building(d, (b) => b.info.type === 'mill', 'mill');
 const farm = (d: UiDriver) => building(d, (b) => b.info.type === 'farm', 'farm');
 const site = (d: UiDriver) =>
@@ -298,14 +291,10 @@ const buildingPanel = stories(
     ui('Working', (d) => open(d, producer(d)), {
       notes: 'General tab: level, status, workers, recipe progress, inputs, doorstep.',
     }),
-    statusStory('No workers', STATUS.noWorkers, (b) => (b.workers = 0)),
-    statusStory('No tools', STATUS.noTools),
-    statusStory('No depot reaches it', STATUS.unreached),
-    statusStory('Out of season', STATUS.outOfSeason),
-    statusStory('No resource nearby', STATUS.noResource),
-    statusStory('Waiting for inputs', STATUS.inputs),
-    statusStory('Waiting for food', STATUS.food),
-    statusStory('Doorstep full', STATUS.doorstep),
+    // Every status a finished building can show, from @game/production: a new one gets its story.
+    ...Object.values(Status)
+      .filter((v) => v !== Status.Working && v !== Status.UnderConstruction)
+      .map((v) => statusStory(statusText(v), v, v === Status.NoWorkers ? (b) => (b.workers = 0) : undefined)),
     ui('Under construction', (d) => open(d, site(d)), {
       notes: 'Progress, materials have/need, builder. No Statistics tab yet.',
     }),
@@ -514,9 +503,14 @@ const sitePanel = stories(
   'Construction site',
   [PLAYER_UI, 'ui/placement.ts'],
   [
-    siteStory('depot', 'Depot, just staked out', 0, { planks: [0, 3], stone: [0, 2] }),
-    siteStory('house', 'House, half built', 50, { planks: [2, 2] }),
-    siteStory('trade-house', 'Trade house, waiting for stone', 20, { planks: [3, 3], stone: [1, 2] }),
+    // Every kind that is built as a site of its own (all but the HQ), in three stages.
+    ...Object.values(SPECIAL_KINDS)
+      .filter((k) => k.rule !== 'hq')
+      .flatMap((k) => [
+        siteStory(k.id, `${k.name}, just staked out`, 0, { planks: [0, 3], stone: [0, 2] }),
+        siteStory(k.id, `${k.name}, half built`, 50, { planks: [2, 2] }),
+        siteStory(k.id, `${k.name}, waiting for stone`, 20, { planks: [3, 3], stone: [1, 2] }),
+      ]),
   ],
 );
 

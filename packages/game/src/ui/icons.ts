@@ -2,9 +2,10 @@ import { el } from './dom';
 
 /**
  * Pictures of buildings and goods for the UI, rendered from the art by
- * art/tools/icons.py into mods/base/art/icons/<id>.png.
+ * art/tools/icons.py into mods/base/art/icons/<id>.png. Any mod in mods/ can
+ * add pictures the same way, in mods/<mod>/art/icons/.
  */
-const URLS = import.meta.glob('../../../../mods/base/art/icons/*.png', {
+const URLS = import.meta.glob('../../../../mods/*/art/icons/*.png', {
   query: '?url',
   import: 'default',
   eager: true,

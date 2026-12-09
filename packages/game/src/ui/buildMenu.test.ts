@@ -1,7 +1,8 @@
 import baseProduction from '@game/mod-base/production.json';
 import baseUi from '@game/mod-base/ui.json';
 import { describe, expect, it } from 'vitest';
-import { blueprintId, buildMenu } from './buildMenu';
+import { buildMenu } from './buildMenu';
+import { kindOf, SPECIAL_KINDS } from './kinds';
 import { iconUrl } from './icons';
 
 const types = baseProduction.buildings.map((b) => b.id);
@@ -36,12 +37,16 @@ describe('build menu', () => {
     ]);
   });
 
-  it('maps menu ids to blueprints and back', () => {
+  it('knows how to place everything in the menu', () => {
     for (const tab of [
       ...buildMenu(baseUi.buildMenu, types, false),
       ...buildMenu(baseUi.buildMenu, types, true),
     ])
-      for (const item of tab.items) expect(blueprintId(item.blueprint)).toBe(item.id);
+      for (const item of tab.items) {
+        const kind = kindOf(item.id);
+        expect(kind.place(3, 4)).toMatch(/ 3 4$/);
+        expect(Boolean(SPECIAL_KINDS[item.id])).toBe(!types.includes(item.id));
+      }
   });
 
   it('has a picture for everything in the menu and every good', () => {

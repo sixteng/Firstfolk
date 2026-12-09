@@ -102,6 +102,8 @@ function loadMod(dir) {
   const mod = JSON.parse(readFileSync(join(dir, 'mod.json'), 'utf8'));
   const production = join(dir, 'production.json');
   if (existsSync(production)) mod.production = JSON.parse(readFileSync(production, 'utf8'));
+  const ui = join(dir, 'ui.json');
+  if (existsSync(ui)) mod.ui = JSON.parse(readFileSync(ui, 'utf8'));
   return mod;
 }
 

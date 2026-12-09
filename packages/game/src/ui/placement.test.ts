@@ -33,12 +33,12 @@ const depot = (col: number, row: number, radius = 6): DepotSnapshot => ({
   incoming: {},
   rules: {},
 });
-const hq = (col: number, row: number): HouseSnapshot => ({
+const house = (col: number, row: number, quarters = false): HouseSnapshot => ({
   id: 0,
   col,
   row,
   level: 0,
-  quarters: true,
+  quarters,
   network: 0,
   residents: 0,
   capacity: 10,
@@ -50,19 +50,42 @@ const hq = (col: number, row: number): HouseSnapshot => ({
 describe('placement', () => {
   const index = new MapIndex({
     logistics: { depots: [depot(10, 10)], goods: [], porters: new Int32Array(), piles: new Int32Array() },
-    population: { networks: [], houses: [hq(12, 10)] },
+    population: { networks: [], houses: [house(12, 10)] },
   });
-  const sawmill = { kind: 'building', building: 'sawmill' } as const;
+  const sawmill = { id: 'sawmill' };
 
   it('finds what stands where', () => {
     expect(index.at(12, 10)?.kind).toBe('house');
     expect(index.at(11, 12)).toBeUndefined();
-    expect(index.founded).toBe(true);
+    expect(index.founded).toBe(false);
+  });
+
+  it('indexes the HQ once, with its quarters, and selects it from the tiles its walls cover', () => {
+    const hqIndex = new MapIndex({
+      logistics: {
+        depots: [{ ...depot(20, 20), hq: true }],
+        goods: [],
+        porters: new Int32Array(),
+        piles: new Int32Array(),
+      },
+      population: { networks: [], houses: [house(20, 20, true)] },
+      production: {
+        buildings: [],
+        sites: [{ site: 4, kind: 'house', col: 21, row: 20, construction: 0, builders: 0, materials: {} }],
+      },
+    });
+    expect(hqIndex.founded).toBe(true);
+    expect(hqIndex.things.map((t) => t.kind)).toEqual(['depot', 'site']);
+    expect(hqIndex.at(20, 20)).toMatchObject({ kind: 'depot', quarters: { quarters: true } });
+    for (const t of tilesAround(20, 20, 1)) {
+      // A site on a wall tile stays clickable.
+      expect(hqIndex.at(t.col, t.row)?.kind).toBe(t.col === 21 && t.row === 20 ? 'site' : 'depot');
+    }
   });
 
   it("asks the simulation's build rules and puts their answer into words", () => {
     expect(canBuildQuery(sawmill, 3, 4)).toBe('can-build building 3 4');
-    expect(canBuildQuery({ kind: 'found' }, 3, 4)).toBe('can-build hq 3 4');
+    expect(canBuildQuery({ id: 'headquarters' }, 3, 4)).toBe('can-build hq 3 4');
     expect(placementVerdict(null)).toEqual({ ok: true, reason: '' });
     expect(placementVerdict(undefined)).toMatchObject({ ok: false, reason: /Checking/ });
     expect(placementVerdict('no-depot').reason).toMatch(/depot/);
@@ -72,14 +95,14 @@ describe('placement', () => {
 
   it('builds the same console lines the dev console takes', () => {
     expect(placeCommand(sawmill, 3, 4)).toBe('place sawmill 3 4');
-    expect(placeCommand({ kind: 'depot' }, 3, 4)).toBe('depot 3 4');
-    expect(placeCommand({ kind: 'house' }, 3, 4)).toBe('house 3 4');
-    expect(placeCommand({ kind: 'found' }, 3, 4)).toBe('found 3 4');
-    expect(placeCommand({ kind: 'tradeHouse' }, 3, 4)).toBe('trade-house 3 4');
+    expect(placeCommand({ id: 'depot' }, 3, 4)).toBe('depot 3 4');
+    expect(placeCommand({ id: 'house' }, 3, 4)).toBe('house 3 4');
+    expect(placeCommand({ id: 'headquarters' }, 3, 4)).toBe('found 3 4');
+    expect(placeCommand({ id: 'trade-house' }, 3, 4)).toBe('trade-house 3 4');
   });
 
   it('checks trade houses with the building rules and indexes them for selection', () => {
-    expect(canBuildQuery({ kind: 'tradeHouse' }, 3, 4)).toBe('can-build building 3 4');
+    expect(canBuildQuery({ id: 'trade-house' }, 3, 4)).toBe('can-build building 3 4');
     const withTrade = new MapIndex({
       trade: {
         houses: [{ id: 3, col: 9, row: 12, network: 0, priority: 0, caravans: 2, wanted: 2, links: [] }],
@@ -131,9 +154,9 @@ describe('depot areas while placing', () => {
   });
 
   it('knows the area of a depot and of the HQ only', () => {
-    expect(blueprintRadius({ kind: 'depot' })).toBe(NEW_DEPOT_RADIUS);
-    expect(blueprintRadius({ kind: 'found' })).toBe(HQ_RADIUS);
-    expect(blueprintRadius({ kind: 'house' })).toBeNull();
+    expect(blueprintRadius({ id: 'depot' })).toBe(NEW_DEPOT_RADIUS);
+    expect(blueprintRadius({ id: 'headquarters' })).toBe(HQ_RADIUS);
+    expect(blueprintRadius({ id: 'house' })).toBeNull();
   });
 });
 

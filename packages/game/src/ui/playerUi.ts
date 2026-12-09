@@ -1,5 +1,3 @@
-import baseProduction from '@game/mod-base/production.json';
-import baseUi from '@game/mod-base/ui.json';
 import type { LogisticsSnapshot } from '@game/logistics';
 import type { PopulationSnapshot } from '@game/population';
 import type { ProductionSnapshot } from '@game/production';
@@ -7,11 +5,13 @@ import type { Highlight, Renderer } from '@game/renderer';
 import type { Snapshot } from '@game/sim';
 import type { TimeSnapshot } from '@game/time';
 import type { TradeHouseSnapshot, TradeSnapshot } from '@game/trade';
+import { gameCatalog, statusText, type Catalog } from '../catalog';
 import type { ConsoleResult } from '../console/format';
-import { blueprintId, buildMenu, type MenuItem } from './buildMenu';
-import { el, UI_CSS } from './dom';
+import { buildMenu, type MenuItem } from './buildMenu';
+import { capital, el, UI_CSS } from './dom';
 import { icon } from './icons';
 import { statsBody, STATS_CSS, type BuildingStats } from './statsView';
+import { depotName, kindOf, SPECIAL_KINDS } from './kinds';
 import { createStockWindow, STOCK_CSS } from './stockWindow';
 import type { BuildRejection, WorldSnapshot } from '@game/world';
 import {
@@ -25,7 +25,9 @@ import {
   placeCommand,
   placementVerdict,
   reasonText,
+  thingKind,
   tilesAround,
+  uiSnapshot,
   type Blueprint,
   type Thing,
 } from './placement';
@@ -42,6 +44,8 @@ export interface PlayerUiHost {
   sim(input: string): Promise<ConsoleResult>;
   /** Whether a key press is the player's key for an action (they can rebind them). */
   isKey(action: 'build' | 'network' | 'stock', e: KeyboardEvent): boolean;
+  /** Goods, buildings and the build menu of the loaded mods. Default: the base game's. */
+  catalog?: Catalog;
 }
 
 export interface PlayerUi {
@@ -54,53 +58,6 @@ export interface PlayerUi {
   /** For agents: what the UI shows right now. */
   state(): { placing: Blueprint | null; selected: Thing | null; hover: { col: number; row: number } | null };
 }
-
-// Labels come from the base mod's data. Ids a mod adds show as their id.
-const BUILDING_NAMES = new Map(baseProduction.buildings.map((b) => [b.id, b.name]));
-const GOOD_NAMES = new Map(baseProduction.goods.map((g) => [g.id, g.name]));
-const TIERS = [...baseProduction.rationTiers].sort((a, b) => a.rank - b.rank);
-/** The build menu's own things, which are not production buildings. */
-const SPECIAL_NAMES: Record<string, string> = {
-  headquarters: 'Headquarters',
-  house: 'House',
-  depot: 'Depot',
-  'trade-house': 'Trade house',
-};
-const SPECIAL_HINTS: Record<string, string> = {
-  headquarters: 'Place your headquarters: the first settlers live here',
-  house: 'Homes for settlers. Houses belong to the depot network that reaches them',
-  depot: 'Porters and storage. Depots whose areas touch form a network',
-  'trade-house': "Caravans bring what this network's Keep list lacks from other networks",
-};
-/** What a finished site does, for its panel while it is being built. */
-const SITE_NOTES: Record<string, string> = {
-  house: 'Settlers move in once it is built.',
-  depot: 'Its area, porters and storage start once it is built. Until then it is no part of a network.',
-  'trade-house': 'Caravans start once it is built.',
-};
-const buildingName = (id: string) => SPECIAL_NAMES[id] ?? BUILDING_NAMES.get(id) ?? id;
-const goodName = (id: string) => GOOD_NAMES.get(id) ?? id;
-/** What each building type makes, from the base mod's recipes. */
-const MAKES = new Map<string, string[]>();
-for (const r of baseProduction.recipes) {
-  const list = MAKES.get(r.building) ?? [];
-  for (const o of r.outputs) if (!list.includes(o.good)) list.push(o.good);
-  MAKES.set(r.building, list);
-}
-
-const STATUS_TEXT: Record<number, string> = {
-  0: 'Working',
-  1: 'No workers',
-  2: 'No tools',
-  3: 'No depot reaches it',
-  4: 'Idle: Keep targets met',
-  5: 'Out of season',
-  6: 'No resource nearby',
-  7: 'Waiting for inputs',
-  8: 'Waiting for food',
-  9: 'Doorstep full',
-  10: 'Under construction',
-};
 
 /** One row of the `trade-balance` query. */
 interface TradeLine {
@@ -123,15 +80,6 @@ const CLICK_SLOP = 5;
 /** How often open panels ask the simulation for details. */
 const POLL_MS = 1000;
 
-const blueprintName = (b: Blueprint) => buildingName(blueprintId(b));
-
-/** A good's picture with an amount: "3 [planks]". */
-const goodAmount = (good: string, amount: number | string) =>
-  el('span', { class: 'ff-good', title: goodName(good) }, String(amount), icon(good, goodName(good)));
-/** A good's picture before its name. */
-const goodLabel = (good: string) =>
-  el('span', { class: 'ff-good named' }, icon(good, goodName(good)), goodName(good));
-
 /**
  * The player's mouse-driven UI: HUD, build menu, selection panels and the
  * network panel. It never touches simulation state: it reads snapshots and
@@ -139,6 +87,17 @@ const goodLabel = (good: string) =>
  */
 export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   const { renderer, canvas, root } = host;
+  const catalog = host.catalog ?? gameCatalog();
+  const goodName = catalog.goodName;
+  /** The name of a kind: headquarters, house, depot, trade house, or a building type. */
+  const buildingName = (id: string) => kindOf(id, catalog.buildingName).name;
+  const blueprintName = (b: Blueprint) => buildingName(b.id);
+  /** A good's picture with an amount: "3 [planks]". */
+  const goodAmount = (good: string, amount: number | string) =>
+    el('span', { class: 'ff-good', title: goodName(good) }, String(amount), icon(good, goodName(good)));
+  /** A good's picture before its name. */
+  const goodLabel = (good: string) =>
+    el('span', { class: 'ff-good named' }, icon(good, goodName(good)), goodName(good));
   document.head.append(el('style', {}, UI_CSS + STOCK_CSS + STATS_CSS));
 
   // ---- State ------------------------------------------------------------
@@ -196,13 +155,14 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       send: (line) => send(line),
       query: (line) => query(line),
       selectDepot(id) {
-        const thing = [...index.things.values()].find((t) => t.kind === 'depot' && t.id === id);
+        const thing = index.things.find((t) => t.kind === 'depot' && t.id === id);
         if (thing) select(thing);
       },
       close: () => select(null),
       tabs: () => panelTabs('storage', selected),
     },
     () => snap.logistics?.goods ?? [],
+    catalog,
   );
   uiRoot.append(topbar, palette, buildBar, info, stock.element, netPanel, tip, toast);
   root.append(uiRoot);
@@ -247,10 +207,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     renderBuildBar();
     refreshHighlights();
   };
-  const isPlacing = (b: Blueprint) =>
-    placing !== null &&
-    placing.kind === b.kind &&
-    (b.kind !== 'building' || (placing.kind === 'building' && placing.building === b.building));
+  const isPlacing = (b: Blueprint) => placing?.id === b.id;
 
   const togglePalette = () => {
     palette.hidden = !palette.hidden;
@@ -259,20 +216,19 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
 
   /** What a menu item costs to build (empty when construction is off). */
   const costOf = (item: MenuItem): { good: string; amount: number }[] => {
-    const b = item.blueprint;
-    if (b.kind === 'found') return [];
-    if (b.kind === 'building') return buildingTypes.find((t) => t.id === b.building)?.cost ?? [];
+    const kind = SPECIAL_KINDS[item.id];
+    if (!kind) return buildingTypes.find((t) => t.id === item.id)?.cost ?? [];
     return siteCosts.find((c) => c.kind === item.id)?.cost ?? [];
   };
 
   /** One card of the build menu: picture, name, cost, and what it makes. */
   const card = (item: MenuItem) => {
-    const b = item.blueprint;
-    const type = b.kind === 'building' ? buildingTypes.find((t) => t.id === b.building) : undefined;
+    const b: Blueprint = item;
+    const type = buildingTypes.find((t) => t.id === item.id);
     const cost = costOf(item);
-    const makes = MAKES.get(item.id) ?? [];
+    const makes = catalog.makes(item.id);
     const hint = [
-      SPECIAL_HINTS[item.id] ?? '',
+      kindOf(item.id).hint,
       makes.length > 0 ? `Makes ${makes.map(goodName).join(', ')}` : '',
       cost.length > 0 ? `Costs ${cost.map((c) => `${c.amount} ${goodName(c.good)}`).join(', ')}` : 'Free',
       type ? `${type.maxWorkers} worker${type.maxWorkers === 1 ? '' : 's'}` : '',
@@ -318,14 +274,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       return;
     }
     buildBar.hidden = false;
-    const tabs = buildMenu(
-      baseUi.buildMenu,
-      buildingTypes.map((t) => t.id),
-      index.founded,
-    );
+    const tabs = menuTabs();
     // Before the settlement is founded, open on the headquarters.
     if (!index.founded && !buildTab)
-      buildTab = tabs.find((t) => t.items.some((i) => i.id === 'headquarters'))?.id ?? '';
+      buildTab = tabs.find((t) => t.items.some((i) => kindOf(i.id).rule === 'hq'))?.id ?? '';
     const tab = tabs.find((t) => t.id === buildTab) ?? tabs[0];
     const toggle = el(
       'button',
@@ -344,16 +296,13 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         ? []
         : [
             (() => {
-              const found: MenuItem = { id: 'headquarters', blueprint: { kind: 'found' } };
+              const found = SPECIAL_KINDS['headquarters']!;
               const b = el(
                 'button',
-                {
-                  class: `primary${isPlacing(found.blueprint) ? ' active' : ''}`,
-                  title: SPECIAL_HINTS['headquarters'],
-                },
+                { class: `primary${isPlacing(found) ? ' active' : ''}`, title: found.hint },
                 'Found settlement',
               );
-              b.onclick = () => (isPlacing(found.blueprint) ? stopPlacing() : startPlacing(found.blueprint));
+              b.onclick = () => (isPlacing(found) ? stopPlacing() : startPlacing(found));
               return b;
             })(),
           ]),
@@ -392,14 +341,16 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       ),
     );
   }
-  /** Number keys pick a tab while the build menu is open. */
-  function pickTab(n: number): boolean {
-    const tabs = buildMenu(
-      baseUi.buildMenu,
+  function menuTabs() {
+    return buildMenu(
+      catalog.buildMenu,
       buildingTypes.map((t) => t.id),
       index.founded,
     );
-    const t = tabs[n - 1];
+  }
+  /** Number keys pick a tab while the build menu is open. */
+  function pickTab(n: number): boolean {
+    const t = menuTabs()[n - 1];
     if (!t) return false;
     buildTab = t.id;
     renderBuildBar();
@@ -447,9 +398,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   let lastHighlights = '';
   function refreshHighlights(): void {
     const list: Highlight[] = [];
-    // Until the renderer draws buildings, mark where things stand, construction sites included.
-    for (const t of index.things.values()) list.push({ col: t.col, row: t.row, style: 'site' });
-    for (const c of snap.production?.sites ?? []) list.push({ col: c.col, row: c.row, style: 'site' });
+    // Mark where things stand, construction sites included.
+    for (const t of index.things) list.push({ col: t.col, row: t.row, style: 'site' });
     if (selected?.kind === 'depot') {
       for (const tile of tilesAround(selected.col, selected.row, selected.info.radius))
         list.push({ ...tile, style: 'area', network: selected.info.network });
@@ -476,7 +426,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     } else if (hover) {
       list.push({ ...hover, style: 'hover' });
     }
-    const signature = list.map((h) => `${h.col},${h.row},${h.style}`).join(';');
+    const signature = list.map((h) => `${h.col},${h.row},${h.style},${h.network ?? ''}`).join(';');
     if (signature === lastHighlights) return;
     lastHighlights = signature;
     renderer.setHighlights(list);
@@ -522,7 +472,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     }
     void send(placeCommand(blueprint, col, row));
     // Shift keeps the tool for placing more; the HQ is placed once.
-    if (!keepTool || blueprint.kind === 'found') stopPlacing();
+    if (!keepTool || kindOf(blueprint.id).once) stopPlacing();
   }
 
   // ---- Pointer ----------------------------------------------------------
@@ -541,7 +491,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       const radius = blueprintRadius(placing);
       // A depot says what it does to the networks: the coloured areas show the same.
       const note =
-        radius !== null && placing.kind === 'depot'
+        radius !== null && kindOf(placing.id).rule === 'depot'
           ? ` · ${networkNote(
               networksTouched(index.depots, hover.col, hover.row, radius),
               touchesPlanned(snap.logistics?.building ?? [], hover.col, hover.row, radius),
@@ -710,7 +660,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   }
 
   /** The selected thing's picture under the panel's title. */
-  const picture = (id: string) => el('div', { class: 'info-pic' }, icon(id, buildingName(id), 'ff-info-pic'));
+  const picture = (t: Thing | string) => {
+    const id = typeof t === 'string' ? t : thingKind(t);
+    return el('div', { class: 'info-pic' }, icon(id, buildingName(id), 'ff-info-pic'));
+  };
   const row = (label: string, ...value: (Node | string)[]) =>
     el('div', { class: 'row' }, el('span', { class: 'label' }, label), el('span', {}, ...value));
   const button = (label: string, line: string, title = '') => {
@@ -793,8 +746,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         panelTabs('stats', t),
         ...statsBody(
           detail && 'stats' in detail ? ((detail['stats'] as BuildingStats | null) ?? 'none') : null,
-          MAKES.get(t.info.type) ?? [],
+          catalog.makes(t.info.type),
           snap.time?.ticksPerDay ?? 600,
+          goodName,
         ),
       );
     } else if (t.kind === 'building') {
@@ -803,12 +757,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       body.push(
         el('div', { class: 'ff-title' }, buildingName(b.type), close),
         panelTabs('general', t),
-        picture(b.type),
+        picture(t),
         row('Level', `${b.level + 1}${type ? ` of ${type.upgradeLevels + 1}` : ''}`),
-        row(
-          'Status',
-          el('span', { class: b.status === 0 ? 'good' : 'warn' }, STATUS_TEXT[b.status] ?? String(b.status)),
-        ),
+        row('Status', el('span', { class: b.status === 0 ? 'good' : 'warn' }, statusText(b.status))),
       );
       if (b.construction !== undefined) body.push(...siteRows(b.construction, b.materials, b.builders));
       body.push(
@@ -847,9 +798,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     } else if (t.kind === 'house') {
       const h = t.info;
       body.push(
-        el('div', { class: 'ff-title' }, h.quarters ? 'Headquarters' : 'House', close),
-        picture(h.quarters ? 'headquarters' : 'house'),
-        row('Level', h.quarters ? 'quarters' : String(h.level + 1)),
+        el('div', { class: 'ff-title' }, buildingName('house'), close),
+        picture(t),
+        row('Level', String(h.level + 1)),
         row('Residents', `${h.residents} / ${h.capacity}`),
         row('Firewood', String(h.firewood)),
         row(
@@ -860,7 +811,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       if (h.cold) body.push(el('div', { class: 'warn' }, 'Cold: short of firewood'));
       if (h.upgrading) body.push(el('div', { class: 'dim' }, 'Upgrading: waiting for goods'));
       const actions = el('div', { class: 'actions' });
-      if (!h.quarters && !h.upgrading) actions.append(button('Upgrade', `upgrade-house ${h.id}`));
+      if (!h.upgrading) actions.append(button('Upgrade', `upgrade-house ${h.id}`));
       actions.append(removeButton(`remove-house ${h.id}`, 'Residents without a home leave'));
       body.push(actions);
     } else if (t.kind === 'tradeHouse') {
@@ -869,19 +820,19 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       const c = t.info;
       body.push(
         el('div', { class: 'ff-title' }, buildingName(c.kind), close),
-        picture(c.kind),
+        picture(t),
         row('Status', el('span', { class: 'warn' }, 'Under construction')),
         ...siteRows(c.construction, c.materials, c.builders),
-        el('div', { class: 'dim' }, SITE_NOTES[c.kind] ?? 'It starts working once it is built.'),
+        el('div', { class: 'dim' }, kindOf(c.kind).siteNote),
       );
     } else {
       const d = t.info;
       const q = t.quarters;
       const stored = Object.values(d.stock).reduce((a, b) => a + b, 0);
       body.push(
-        el('div', { class: 'ff-title' }, d.hq ? 'Headquarters' : `Depot ${d.id}`, close),
+        el('div', { class: 'ff-title' }, depotName(d), close),
         panelTabs('general', t),
-        picture(d.hq ? 'headquarters' : 'depot'),
+        picture(t),
         ...(d.hq
           ? [
               el(
@@ -940,11 +891,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       if (!d.hq)
         actions.append(button('Upgrade', `upgrade-depot ${d.id}`, 'More storage, porters and a larger area'));
       const net = el('button', {}, 'Network…');
-      net.onclick = () => {
-        network = d.network;
-        if (!networkOpen) toggleNetwork();
-        else void pollNetwork();
-      };
+      net.onclick = () => openNetwork(d.network);
       actions.append(net);
       // The HQ stays for the whole game.
       if (!d.hq) actions.append(removeButton(`remove-depot ${d.id}`, 'Its stock is lost'));
@@ -956,11 +903,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   /** The building panel's tabs a thing has: Storage for depots, Statistics for finished producers. */
   function tabsOf(t: Thing | null): PanelTab[] {
     if (t?.kind === 'depot') return ['general', 'storage'];
-    if (
-      t?.kind === 'building' &&
-      t.info.construction === undefined &&
-      (MAKES.get(t.info.type)?.length ?? 0) > 0
-    )
+    if (t?.kind === 'building' && t.info.construction === undefined && catalog.makes(t.info.type).length > 0)
       return ['general', 'stats'];
     return ['general'];
   }
@@ -1100,7 +1043,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       'select',
       {},
       el('option', { value: 'network' }, 'Network setting'),
-      ...TIERS.map((t) => el('option', { value: t.id }, t.name)),
+      ...catalog.rationTiers.map((t) => el('option', { value: t.id }, t.name)),
     );
     select.value = override ?? 'network';
     select.onchange = () => void send(`building-ration ${id} ${select.value}`).then(() => pollDetail());
@@ -1280,7 +1223,11 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     for (const [building, tier] of Object.entries(caps).sort(([a], [b]) =>
       buildingName(a) < buildingName(b) ? -1 : 1,
     )) {
-      const select = el('select', {}, ...TIERS.map((t) => el('option', { value: t.id }, t.name)));
+      const select = el(
+        'select',
+        {},
+        ...catalog.rationTiers.map((t) => el('option', { value: t.id }, t.name)),
+      );
       select.value = tier;
       select.onchange = () => void send(`ration ${building} ${select.value} ${network}`).then(pollNetwork);
       rations.append(el('tr', {}, el('td', {}, buildingName(building)), el('td', {}, select)));
@@ -1321,30 +1268,22 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   return {
     update(snapshot: Snapshot) {
       const m = snapshot.modules;
-      snap = {
-        time: m['time'] as TimeSnapshot | undefined,
-        production: m['production'] as ProductionSnapshot | undefined,
-        population: m['population'] as PopulationSnapshot | undefined,
-        logistics: m['logistics'] as LogisticsSnapshot | undefined,
-        trade: m['trade'] as TradeSnapshot | undefined,
-      };
+      snap = uiSnapshot(snapshot);
       const wasFounded = started ? index.founded : null;
       started = true;
-      index = new MapIndex({
-        production: snap.production,
-        population: snap.population,
-        logistics: snap.logistics,
-        trade: snap.trade,
-      });
+      index = new MapIndex(snap);
       if (wasFounded !== index.founded) {
         renderBuildBar();
         // A new game: the HQ tool is in hand from the start.
-        if (wasFounded === null && !index.founded) startPlacing({ kind: 'found' });
+        if (wasFounded === null && !index.founded) startPlacing(SPECIAL_KINDS['headquarters']!);
         // Founded some other way (the console, a save): put the HQ tool down.
-        if (index.founded && placing?.kind === 'found') stopPlacing();
+        if (index.founded && placing && kindOf(placing.id).rule === 'hq') stopPlacing();
       }
       // Something was built or removed: the rules may answer differently now.
-      const signature = [...index.things.keys()].sort().join(';');
+      const signature = index.things
+        .map((t) => `${t.kind}:${t.id}:${t.col},${t.row}`)
+        .sort()
+        .join(';');
       if (signature !== thingsSignature) {
         thingsSignature = signature;
         verdicts.clear();
@@ -1374,5 +1313,3 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     state: () => ({ placing, selected, hover }),
   };
 }
-
-const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
