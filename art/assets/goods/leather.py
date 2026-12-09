@@ -1,22 +1,22 @@
-"""Leather: a tanned roll standing on end, the spiral showing on top, two thongs round it."""
+"""Leather: a tanned roll lying on its side, the pale hide edge showing at the ends and along the loose
+flap, two dark thongs round it."""
 import math
-from kit import C, mul
-from parts.goods import carried, stack
+from kit import C, mix, mul
+from parts.goods import carried, stack, rope_x
 
 META = {"id": "leather", "kind": "good", "name": "Leather",
-        "stack": stack(3, 2, (.21, .21, .4), 12)}
+        "stack": stack(1, 3, (0, .2, .17), 9, taper=True)}
 
 
 def build(a):
     p, r = a.p, a.rng
-    R, H = .095, .36
-    def roll(co, n):
-        if n.z > .9:   # rings of the rolled hide on the top
-            d = math.hypot(co.x, co.y)
-            return mul(C["leather"], .55) if int(d / .022) % 2 else mul(C["leather"], 1.1)
-        return C["leather"]
+    R, L = .09, .46
+    edge = mix(C["hide"], C["fat"], .35)                      # the lighter flesh-side edge
     with carried():
-        p.cyl(R, R, H, loc=(0, 0, H / 2), seg=10, colour=roll)
-        p.box((.012, .1, H * .9), loc=(R * .7, -R * .7, H * .45), rot=(0, 0, -.8), colour=mul(C["leather"], .9), wobble=0)
-        for z in (.09, .27):
-            p.cyl(R + .008, R + .008, .025, loc=(0, 0, z), seg=10, colour=mul(C["leather"], .45))
+        p.cyl(R, R, L, loc=(0, 0, R), rot=(0, math.pi / 2, 0), seg=10, smooth_shade=True,
+              colour=lambda co, n: edge if abs(n.x) > .9 else C["leather"])
+        # loose outer layer lying flat in front: leather on top, pale edge around
+        p.box((L * .96, .14, .02), loc=(0, -R - .05, .01), wobble=0,
+              colour=lambda co, n: mul(C["leather"], 1.05) if n.z > .9 else edge)
+        for x in (-.14, .14):
+            rope_x(p, x, 0, R, R + .008, colour=mul(C["leather"], .45), w=.025)

@@ -1,18 +1,19 @@
-"""Clay: two big, smooth, wet lumps of clay on a carrying board."""
+"""Clay: a shallow wooden tub of wet clay, two cut slabs standing up out of it, grey-brown sheen."""
 from kit import C, mix, smooth
-from parts.goods import carried, stack
+from parts.goods import carried, stack, ring
 
 META = {"id": "clay", "kind": "good", "name": "Clay",
-        "stack": stack(2, 2, (.46, .33, .2), 8)}
+        "stack": stack(2, 2, (.44, .44, .17), 8)}
 
 
 def build(a):
     p, r = a.p, a.rng
+    wet = mix(C["clay_wet"], C["stone_dark"], .3)          # grey-brown, wet
+    sheen = lambda co, n: mix(C["clay_wet"], C["clay"], .25 + .45 * smooth(.6, 1, n.z))
     with carried():
-        p.box((.44, .3, .04), loc=(0, 0, .02), colour=C["plank_dark"], bevel=.008, wobble=0)
-        for x in (-.2, .2):
-            p.box((.04, .32, .03), loc=(x, 0, .055), colour=C["plank_dark"], wobble=0)
-        col = lambda co, n: mix(C["clay_wet"], C["clay"], .55 * smooth(.6, 1, n.z))
-        for i, (x, s) in enumerate(((-.085, 1.0), (.1, .85))):
-            p.sphere(.12 * s, loc=(x, r.uniform(-.02, .02), .04 + .07 * s), scale=(1.0, 1.05, .62), u=10, vv=6,
-                     colour=col, jitter=.07, seed=i * 3 + 1)
+        p.cyl(.17, .2, .12, loc=(0, 0, .06), seg=12, smooth_shade=False,
+              colour=lambda co, n: wet if n.z > .9 else C["plank_dark"])
+        ring(p, .205, .095, C["iron"], h=.02, seg=12)
+        for i, (x, y, yaw) in enumerate(((-.06, .01, .3), (.07, -.02, -.25))):
+            p.box((.17, .075, .16), loc=(x, y, .17), rot=(r.uniform(-.25, .25), 0, yaw + r.uniform(-.1, .1)),
+                  colour=sheen, bevel=.02, wobble=.01)

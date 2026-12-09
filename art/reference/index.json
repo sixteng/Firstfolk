@@ -16,7 +16,7 @@
   "image": "charcoal.jpg"
  },
  "clay": {
-  "meshHash": "08623c31832d1e08",
+  "meshHash": "7ae65e5e76a695ef",
   "image": "clay.jpg"
  },
  "cloth": {
@@ -104,7 +104,7 @@
   "image": "iron-ore.jpg"
  },
  "leather": {
-  "meshHash": "45c06799d3eef841",
+  "meshHash": "b6a4abe02de54b3c",
   "image": "leather.jpg"
  },
  "logs": {

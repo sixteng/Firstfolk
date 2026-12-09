@@ -109,19 +109,19 @@
    "stack": {
     "cols": 2,
     "rows": 2,
-    "step": [0.23, 0.1, 0.165],
+    "step": [0.22, 0.085, 0.22],
     "max": 8
    },
    "source": "art/assets/goods/clay.py",
    "reference": "art/reference/clay.jpg",
-   "meshHash": "08623c31832d1e08",
+   "meshHash": "7ae65e5e76a695ef",
    "variants": [
     {
      "file": "models/clay/v0.glb",
-     "tris": 268,
+     "tris": 176,
      "bounds": {
-      "min": [-0.11, 0.0, -0.08],
-      "max": [0.11, 0.0927, 0.08]
+      "min": [-0.1025, 0.0, -0.1025],
+      "max": [0.1025, 0.127, 0.1025]
      },
      "sockets": {}
     }
@@ -2053,21 +2053,22 @@
    "kind": "good",
    "name": "Leather",
    "stack": {
-    "cols": 3,
-    "rows": 2,
-    "step": [0.105, 0.2, 0.105],
-    "max": 12
+    "cols": 1,
+    "rows": 3,
+    "step": [0.0, 0.085, 0.1],
+    "max": 9,
+    "taper": true
    },
    "source": "art/assets/goods/leather.py",
    "reference": "art/reference/leather.jpg",
-   "meshHash": "45c06799d3eef841",
+   "meshHash": "b6a4abe02de54b3c",
    "variants": [
     {
      "file": "models/leather/v0.glb",
-     "tris": 120,
+     "tris": 104,
      "bounds": {
-      "min": [-0.049, 0.0, -0.0515],
-      "max": [0.0533, 0.18, 0.0528]
+      "min": [-0.115, -0.004, -0.049],
+      "max": [0.115, 0.094, 0.105]
      },
      "sockets": {}
     }
