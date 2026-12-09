@@ -1219,6 +1219,11 @@ function advanceSite(
   const cap = units === 0 ? total : Math.floor((total * (units - missing)) / units);
   const workforce = ctx.service('workforce');
   const want = work.built[i]! < cap ? ctx.config.buildersPerSite : 0;
+  // Builders with nothing to build until more goods come go back to work elsewhere.
+  if (work.builders[i]! > want) {
+    workforce.release(site, work.builders[i]! - want);
+    work.builders[i] = want;
+  }
   if (network >= 0 && (ctx.tick + i) % ctx.config.refreshTicks === 0 && work.builders[i]! < want)
     work.builders[i]! += workforce.claim(site, want - work.builders[i]!);
   if (work.builders[i]! === 0) return false;

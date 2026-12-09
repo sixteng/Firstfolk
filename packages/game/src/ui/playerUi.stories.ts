@@ -468,6 +468,13 @@ const housePanel = stories(
 
 // ------------------------------------------------------ House/depot/trade-house sites
 
+/** The share of the materials delivered, in percent: how far builders can get. */
+const share = (materials: Record<string, [number, number]>) => {
+  const list = Object.values(materials);
+  const need = list.reduce((a, [, n]) => a + n, 0);
+  return need === 0 ? 100 : Math.floor((100 * list.reduce((a, [h]) => a + h, 0)) / need);
+};
+
 /** Stake out a house, depot or trade-house site on a free tile near the HQ, then open it. */
 const siteStory = (kind: string, name: string, built: number, materials: Record<string, [number, number]>) =>
   ui(name, async (d) => {
@@ -483,7 +490,8 @@ const siteStory = (kind: string, name: string, built: number, materials: Record<
         col: at.col,
         row: at.row,
         construction: built,
-        builders: built > 0 ? 1 : 0,
+        // A builder works while there are goods on site to build with, then goes home until more come.
+        builders: built > 0 && built < share(materials) ? 1 : 0,
         materials: Object.fromEntries(
           Object.entries(materials).map(([g, [have, need]]) => [g, { have, need }]),
         ),
@@ -509,7 +517,7 @@ const sitePanel = stories(
       .flatMap((k) => [
         siteStory(k.id, `${k.name}, just staked out`, 0, { planks: [0, 3], stone: [0, 2] }),
         siteStory(k.id, `${k.name}, half built`, 50, { planks: [2, 2] }),
-        // Builders go as far as the goods delivered allow (4 of 5 here: 80%), then wait.
+        // Builders go as far as the goods delivered allow (4 of 5 here: 80%), then go home until more come.
         siteStory(k.id, `${k.name}, built with part of the stone`, 20, { planks: [3, 3], stone: [1, 2] }),
         siteStory(k.id, `${k.name}, waiting for stone`, 80, { planks: [3, 3], stone: [1, 2] }),
       ]),

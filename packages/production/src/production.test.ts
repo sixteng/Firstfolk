@@ -583,11 +583,17 @@ describe('construction', () => {
     expect(building(sim).builders).toBe(0);
     expect(stock(sim, 'logs')).toBe(0);
 
-    // One plank of three units: the builder gets a third of the way, then waits.
+    // One plank of three units: the builder gets a third of the way, then goes
+    // back to the free settlers until more goods come.
     command(sim, 'network/addStock', { network: 0, good: 'planks', amount: 1 });
-    run(sim, 200);
-    expect(building(sim).builders).toBe(1);
-    expect(free(sim)).toBe(4);
+    let worked = false;
+    for (let t = 0; t < 200; t++) {
+      sim.step();
+      if (building(sim).builders === 1) worked = true;
+    }
+    expect(worked).toBe(true);
+    expect(building(sim).builders).toBe(0);
+    expect(free(sim)).toBe(5);
     expect(building(sim).construction).toBe(33);
     expect(building(sim).status).toBe(Status.UnderConstruction);
 
@@ -622,7 +628,8 @@ describe('construction', () => {
 
   it('removing a site sends its builder home', () => {
     const sim = site();
-    command(sim, 'network/addStock', { network: 0, good: 'planks', amount: 1 });
+    command(sim, 'network/addStock', { network: 0, good: 'planks', amount: 2 });
+    command(sim, 'network/addStock', { network: 0, good: 'logs', amount: 1 });
     place(sim, 'woodcutter');
     run(sim, 30);
     expect(free(sim)).toBe(4);
