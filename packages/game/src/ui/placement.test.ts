@@ -61,19 +61,16 @@ describe('placement', () => {
     expect(placeCommand({ kind: 'tradeHouse' }, 3, 4)).toBe('trade-house 3 4');
   });
 
-  it('places trade houses only where a depot reaches, and indexes them for selection', () => {
+  it('checks trade houses with the building rules and indexes them for selection', () => {
+    expect(canBuildQuery({ kind: 'tradeHouse' }, 3, 4)).toBe('can-build building 3 4');
     const withTrade = new MapIndex({
-      logistics: { depots: [depot(10, 10)], goods: [], porters: new Int32Array(), piles: new Int32Array() },
       trade: {
         houses: [{ id: 3, col: 9, row: 12, network: 0, priority: 0, caravans: 2, wanted: 2, links: [] }],
         goods: [],
         caravans: new Int32Array(),
       },
     });
-    expect(checkPlacement({ kind: 'tradeHouse' }, 11, 12, 'grass', withTrade).ok).toBe(true);
-    expect(checkPlacement({ kind: 'tradeHouse' }, 30, 30, 'grass', withTrade).reason).toMatch(/depot/);
     expect(withTrade.at(9, 12)).toMatchObject({ kind: 'tradeHouse', id: 3 });
-    expect(checkPlacement({ kind: 'tradeHouse' }, 9, 12, 'grass', withTrade).reason).toMatch(/already/);
   });
 
   it('counts a hex area of radius r as 3r(r+1)+1 tiles', () => {

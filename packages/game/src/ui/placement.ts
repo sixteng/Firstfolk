@@ -66,7 +66,8 @@ export class MapIndex {
 
 /** The simulation's name for what a blueprint puts down (see `can-build`). */
 export function buildKind(blueprint: Blueprint): 'hq' | 'house' | 'depot' | 'building' {
-  return blueprint.kind === 'found' ? 'hq' : blueprint.kind;
+  // A trade house follows the same rules as a production building.
+  return blueprint.kind === 'found' ? 'hq' : blueprint.kind === 'tradeHouse' ? 'building' : blueprint.kind;
 }
 
 /** The query that asks the simulation's build rules about a tile. */
