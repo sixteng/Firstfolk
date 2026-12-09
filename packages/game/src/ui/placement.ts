@@ -5,6 +5,7 @@ import type { BuildingSnapshot, ProductionSnapshot, SiteSnapshot } from '@game/p
 import type { Highlight } from '@game/renderer';
 import type { Snapshot } from '@game/sim';
 import type { TimeSnapshot } from '@game/time';
+import type { CharterSnapshot } from '@game/charter';
 import type { TradeHouseSnapshot, TradeSnapshot } from '@game/trade';
 import type { OutcomeSnapshot } from '@game/outcome';
 import type { UnlocksSnapshot } from '@game/unlocks';
@@ -27,6 +28,7 @@ export type Thing =
       quarters?: HouseSnapshot;
     }
   | { kind: 'tradeHouse'; id: number; col: number; row: number; info: TradeHouseSnapshot }
+  | { kind: 'charter'; id: number; col: number; row: number; info: CharterSnapshot }
   /** A house, depot or trade house still being built (production buildings are sites of their own). */
   | { kind: 'site'; id: number; col: number; row: number; info: SiteSnapshot };
 
@@ -47,6 +49,7 @@ export interface UiSnapshot {
   population?: PopulationSnapshot;
   logistics?: LogisticsSnapshot;
   trade?: TradeSnapshot;
+  charter?: CharterSnapshot;
   knowledge?: KnowledgeSnapshot;
 }
 
@@ -61,6 +64,7 @@ export function uiSnapshot(snapshot: Snapshot): UiSnapshot {
     population: m['population'] as PopulationSnapshot | undefined,
     logistics: m['logistics'] as LogisticsSnapshot | undefined,
     trade: m['trade'] as TradeSnapshot | undefined,
+    charter: m['charter'] as CharterSnapshot | undefined,
     knowledge: m['knowledge'] as KnowledgeSnapshot | undefined,
   };
 }
@@ -78,6 +82,8 @@ export function thingKind(t: Thing): string {
       return depotKind(t.info);
     case 'tradeHouse':
       return 'trade-house';
+    case 'charter':
+      return 'charter';
     case 'site':
       return t.info.kind;
   }
@@ -120,6 +126,9 @@ export class MapIndex {
     }
     for (const h of snapshot.trade?.houses ?? [])
       this.add({ kind: 'tradeHouse', id: h.id, col: h.col, row: h.row, info: h });
+    const charter = snapshot.charter;
+    if (charter?.built)
+      this.add({ kind: 'charter', id: 0, col: charter.col, row: charter.row, info: charter });
     // Sites of houses, depots and trade houses: clickable like a production building's site.
     for (const c of snapshot.production?.sites ?? [])
       this.add({ kind: 'site', id: c.site, col: c.col, row: c.row, info: c });
@@ -197,6 +206,8 @@ const REASONS: Record<string, string> = {
   'not-walkable': 'Porters could not reach a depot here',
   'no-depot': 'No depot reaches here: place a depot nearby first',
   'already-founded': 'The settlement is founded already',
+  'charter-exists': 'You have a Charter already: one per settlement',
+  'charter-hq-only': "The Charter stands only in the HQ's network",
   'outside-start-zone': 'Outside your start area: place the headquarters inside the marked zone',
   doorway: "Would block another building's door",
   'no-door': 'No room for a door here',

@@ -125,6 +125,17 @@ export const SPECIAL_KINDS: Readonly<Record<string, BuildKind>> = {
     place: (c, r) => `trade-house ${c} ${r}`,
     reach: 0,
   },
+  charter: {
+    id: 'charter',
+    art: 'charter',
+    name: 'Charter',
+    hint: "The settlement's standing order to the crown: big deliveries, tier by tier, open new upgrades and eras. One, in the HQ's network",
+    siteNote: 'Porters start bringing the first tier once it is built.',
+    rule: 'building',
+    place: (c, r) => `place-charter ${c} ${r}`,
+    reach: 0,
+    once: true,
+  },
 };
 
 /** The kind for an id: one of the special kinds, else a production building type named `name`. */

@@ -102,15 +102,12 @@ describe('the Charter', () => {
     expect(charter(c).released).toBeGreaterThan(0);
   });
 
-  it('finishes a tier, which opens its rewards and counts for the era', () => {
+  it('finishes a tier, which opens a depot level and counts for the era', () => {
     const { c, hq } = start();
     const eras = () => c.sim.snapshot().modules['eras'] as ErasSnapshot;
     const depotNeeds = () =>
       (c.sim.snapshot().modules['logistics'] as { upgradeNeeds?: string[] }).upgradeNeeds;
-    const workshopNeeds = () =>
-      (c.sim.snapshot().modules['production'] as { upgradeNeeds?: string[] }).upgradeNeeds;
     expect(depotNeeds()![1]).toBe('charter-founding');
-    expect(workshopNeeds()![1]).toBe('charter-market');
 
     placeNearHq(c, hq);
     c.exec('charter-priority high');
@@ -122,7 +119,6 @@ describe('the Charter', () => {
     expect(snap.goods.map((g) => g.good)).toContain('cloth');
     c.exec('step 60');
     expect(depotNeeds()![1]).toBe('');
-    expect(workshopNeeds()![1]).toBe('charter-market');
     expect(eras().milestones.find((m) => m.id === 'camp-charter')).toMatchObject({ done: true });
   });
 

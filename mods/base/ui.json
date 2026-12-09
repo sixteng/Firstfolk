@@ -1,10 +1,10 @@
 {
-  "$note": "How the player UI groups things. buildMenu: the build menu's tabs, in order, each listing what it places. Ids are production building ids, or headquarters, house, depot and trade-house. A building type no tab lists (a mod's, say) shows under Other. Pictures: mods/base/art/icons/<id>.png, rendered by art/tools/icons.py.",
+  "$note": "How the player UI groups things. buildMenu: the build menu's tabs, in order, each listing what it places. Ids are production building ids, or headquarters, house, depot, trade-house and charter. A building type no tab lists (a mod's, say) shows under Other. Pictures: mods/base/art/icons/<id>.png, rendered by art/tools/icons.py.",
   "buildMenu": [
     {
       "id": "logistics",
       "name": "Logistics",
-      "items": ["depot", "warehouse", "porter-lodge", "mountain-depot", "trade-house"]
+      "items": ["depot", "warehouse", "porter-lodge", "mountain-depot", "trade-house", "charter"]
     },
     { "id": "housing", "name": "Housing", "items": ["headquarters", "house"] },
     {

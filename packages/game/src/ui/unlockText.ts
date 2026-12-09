@@ -12,11 +12,14 @@ const EVENTS: Record<string, string> = {
   military: 'the military (not in the game yet)',
 };
 
-/** "rank-hamlet" (an era of the eras mod) as "the Hamlet era (see Goals)". */
+const capitalized = (id: string) => `${id.charAt(0).toUpperCase()}${id.slice(1)}`;
+
+/** "rank-hamlet" as "the Hamlet era (see Goals)"; "charter-market" as "the Market charter (fill it at the Charter)". */
 function eraText(event: string): string | undefined {
-  if (!event.startsWith('rank-')) return undefined;
-  const id = event.slice(5);
-  return `the ${id.charAt(0).toUpperCase()}${id.slice(1)} era (see Goals)`;
+  if (event.startsWith('rank-')) return `the ${capitalized(event.slice(5))} era (see Goals)`;
+  if (event.startsWith('charter-'))
+    return `the ${capitalized(event.slice(8))} charter (fill it at the Charter)`;
+  return undefined;
 }
 
 /**

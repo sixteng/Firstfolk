@@ -5,6 +5,7 @@ import { Status, type ProductionSnapshot } from '@game/production';
 import { createThreeRenderer, type FrameSnapshot, type Renderer } from '@game/renderer';
 import { TICKS_PER_SECOND, type Snapshot } from '@game/sim';
 import type { TimeSnapshot } from '@game/time';
+import type { CharterSnapshot } from '@game/charter';
 import type { TradeSnapshot } from '@game/trade';
 import type { WorldSnapshot } from '@game/world';
 import { MANIFEST, modelUrl } from './art';
@@ -46,6 +47,8 @@ const VIEW_BATCH = 4;
 const TRADE_IDS = 1_000_000;
 /** Frame ids for other modules' construction sites, by site id. */
 const SITE_IDS = 2_000_000;
+/** Frame id for the Charter (one per player). */
+const CHARTER_ID = 3_000_000;
 
 /** Caravans for the renderer, laid out like porters, their goods by logistics' index. */
 function caravansOf(logistics?: LogisticsSnapshot, trade?: TradeSnapshot): Int32Array | undefined {
@@ -76,6 +79,7 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
   const population = m['population'] as PopulationSnapshot | undefined;
   const production = m['production'] as ProductionSnapshot | undefined;
   const trade = m['trade'] as TradeSnapshot | undefined;
+  const charter = m['charter'] as CharterSnapshot | undefined;
   const knowledge = m['knowledge'] as KnowledgeSnapshot | undefined;
   // Where prospectors dig, by their hut's tile.
   const digs = new Map((knowledge?.digs ?? []).map((d) => [`${d.col},${d.row}`, d.at]));
@@ -127,6 +131,20 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
         // Caravans, not a worker, are what makes it busy.
         workers: 0,
       })) ?? []),
+      // The Charter: busy while porters bring it goods.
+      ...(charter?.built
+        ? [
+            {
+              id: CHARTER_ID,
+              type: 'charter',
+              col: charter.col,
+              row: charter.row,
+              level: 0,
+              working: charter.feeding && charter.goods.some((g) => g.coming > 0),
+              workers: 0,
+            },
+          ]
+        : []),
     ],
     houses: population?.houses.map((h) => ({
       id: h.id,

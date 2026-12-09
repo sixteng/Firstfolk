@@ -770,7 +770,10 @@ const upgrades = stories('Upgrades', UPGRADE_FILES, [
   ui(
     'House: waits for an era',
     patchHouse((h) => (h.nextNeeds = 'rank-hamlet')),
-    { notes: 'With the eras mod: the cost shows, the reason is in red and Upgrade is greyed out.' },
+    {
+      notes:
+        'While the Hamlet era is not reached: the cost shows, the reason is in red and Upgrade is greyed out.',
+    },
   ),
   ui('Depot: can upgrade', (d) => open(d, depot(d)), {
     notes: 'Storage, porters and area now → next. Depot upgrades cost nothing and happen at once.',
