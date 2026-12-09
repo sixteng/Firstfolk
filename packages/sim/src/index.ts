@@ -15,6 +15,14 @@ export {
 export { modListHash, orderMods, type ModManifest } from './mods';
 export { Rng } from './rng';
 export {
+  decodeState,
+  encodeState,
+  fixedState,
+  type EncodedState,
+  type SelfSaving,
+  type SnapshotClasses,
+} from './snapshot';
+export {
   Simulation,
   TICKS_PER_SECOND,
   type Command,

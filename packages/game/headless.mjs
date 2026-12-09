@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { runnerImport } from 'vite';
 
 const USAGE = `Usage: npm run headless -- [options]
-  --seed <n>        Game seed (default 1)
+  --seed <n>        Game seed (default 1), with normal map settings
+  --code <code>     Seed code from the New Game screen (seed plus map settings), e.g. 45AMW-V943C
   --script <file>   Console script to run ("-" reads stdin)
   --exec "<cmds>"   Console commands to run after the script (repeatable)
   --ticks <n>       Ticks to run at the end
@@ -25,6 +26,7 @@ Prints a JSON report (tick, state hash, timing, module stats) to stdout. Exits 1
 function parseArgs(argv) {
   const opts = {
     seed: 1,
+    code: undefined,
     scripts: [],
     mods: [],
     ticks: 0,
@@ -48,6 +50,9 @@ function parseArgs(argv) {
     switch (flag) {
       case '--seed':
         opts.seed = int() >>> 0;
+        break;
+      case '--code':
+        opts.code = value();
         break;
       case '--script': {
         const file = value();
@@ -141,14 +146,21 @@ const { module } = await runnerImport(resolve(here, 'src/headless/runHeadless.ts
   root: here,
   logLevel: 'error',
 });
-const report = module.runHeadless({
-  seed: opts.seed,
-  script: opts.scripts.join('\n'),
-  mods: opts.mods,
-  ticks: opts.ticks,
-  clock: () => performance.now(),
-  log: opts.quiet ? undefined : (line) => console.error(line),
-});
+let report;
+try {
+  report = module.runHeadless({
+    seed: opts.seed,
+    ...(opts.code ? { code: opts.code } : {}),
+    script: opts.scripts.join('\n'),
+    mods: opts.mods,
+    ticks: opts.ticks,
+    clock: () => performance.now(),
+    log: opts.quiet ? undefined : (line) => console.error(line),
+  });
+} catch (error) {
+  console.error(error.message);
+  process.exit(2);
+}
 const json = JSON.stringify(report, null, 2);
 console.log(json);
 if (opts.out) writeFileSync(opts.out, json + '\n');

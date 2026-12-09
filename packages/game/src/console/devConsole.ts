@@ -21,6 +21,8 @@ export interface DevConsoleHost {
   setHud(visible: boolean): void;
   /** The player's start tile. */
   start(): { col: number; row: number } | null;
+  /** Whether a key press opens or closes the console (the player can rebind it). */
+  isToggleKey(e: KeyboardEvent): boolean;
 }
 
 /** What agents (and people in devtools) get as `window.gameConsole`. */
@@ -314,7 +316,7 @@ export function createDevConsole(host: DevConsoleHost, root: HTMLElement): GameC
   };
 
   window.addEventListener('keydown', (e) => {
-    if (e.code !== 'Backquote') return;
+    if (!host.isToggleKey(e)) return;
     e.preventDefault();
     if (panel.hidden) open();
     else close();
@@ -343,7 +345,7 @@ export function createDevConsole(host: DevConsoleHost, root: HTMLElement): GameC
       const matches = allCommands().filter((c) => c.name.startsWith(word));
       if (matches.length === 1) input.value = matches[0]!.name + ' ';
       else if (matches.length > 1) print(matches.map((c) => c.name).join('  '));
-    } else if (e.code === 'Backquote') {
+    } else if (host.isToggleKey(e)) {
       e.preventDefault();
       close();
     }

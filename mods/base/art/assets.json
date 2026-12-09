@@ -1,6 +1,246 @@
 {
  "version": 1,
  "assets": {
+  "bakery": {
+   "id": "bakery",
+   "kind": "building",
+   "size": "small",
+   "variants": [
+    {
+     "file": "models/bakery/v0.glb",
+     "tris": 6356,
+     "bounds": {
+      "min": [-1.2962, -0.051, -0.6999],
+      "max": [1.3711, 1.2686, 1.0254]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.5268, 0.0, 0.5807],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.5268, 0.0, 1.0307],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-1.0889, 0.0, -0.225],
+       "yaw": 1.5708
+      },
+      "socket_in_1": {
+       "pos": [-1.0639, 0.0, 0.7057],
+       "yaw": 0
+      },
+      "socket_in_2": {
+       "pos": [0.6764, 0.0, -0.7174],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [-0.0518, 0.0, 0.7307],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.6764, 0.0, 0.5959],
+       "yaw": 3.1416
+      }
+     }
+    },
+    {
+     "file": "models/bakery/v1.glb",
+     "tris": 6820,
+     "bounds": {
+      "min": [-1.3992, -0.0545, -0.9243],
+      "max": [1.3244, 1.3143, 1.0244]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.5122, 0.0, 0.5825],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.5122, 0.0, 1.0325],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [1.1154, 0.0, -0.225],
+       "yaw": -1.5708
+      },
+      "socket_in_1": {
+       "pos": [1.0904, 0.0, 0.7075],
+       "yaw": 0
+      },
+      "socket_in_2": {
+       "pos": [-0.7072, 0.0, -0.7251],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [0.0372, 0.0, 0.7325],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.7072, 0.0, 0.5964],
+       "yaw": -3.1416
+      }
+     }
+    },
+    {
+     "file": "models/bakery/v2.glb",
+     "tris": 7336,
+     "bounds": {
+      "min": [-1.3019, -0.0576, -0.73],
+      "max": [1.3886, 1.2799, 1.0553]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.5017, 0.0, 0.6099],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.5017, 0.0, 1.0599],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-1.0985, 0.0, -0.225],
+       "yaw": 1.5708
+      },
+      "socket_in_1": {
+       "pos": [-1.0735, 0.0, 0.7349],
+       "yaw": 0
+      },
+      "socket_in_2": {
+       "pos": [0.6941, 0.0, -0.7025],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [-0.0267, 0.0, 0.7599],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.6941, 0.0, 0.6263],
+       "yaw": 3.1416
+      }
+     }
+    },
+    {
+     "file": "models/bakery/v3.glb",
+     "tris": 6448,
+     "bounds": {
+      "min": [-1.3495, -0.0479, -0.6896],
+      "max": [1.2782, 1.3025, 1.0298]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.5213, 0.0, 0.5884],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.5213, 0.0, 1.0384],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [1.0745, 0.0, -0.225],
+       "yaw": -1.5708
+      },
+      "socket_in_1": {
+       "pos": [1.0495, 0.0, 0.7134],
+       "yaw": 0
+      },
+      "socket_in_2": {
+       "pos": [-0.6583, 0.0, -0.7415],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [0.0463, 0.0, 0.7384],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.6583, 0.0, 0.5646],
+       "yaw": -3.1416
+      }
+     }
+    },
+    {
+     "file": "models/bakery/v4.glb",
+     "tris": 6432,
+     "bounds": {
+      "min": [-1.3136, -0.0481, -0.9384],
+      "max": [1.375, 1.2565, 1.021]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.4856, 0.0, 0.5781],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.4856, 0.0, 1.0281],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-1.1053, 0.0, -0.225],
+       "yaw": 1.5708
+      },
+      "socket_in_1": {
+       "pos": [-1.0803, 0.0, 0.7031],
+       "yaw": 0
+      },
+      "socket_in_2": {
+       "pos": [0.6894, 0.0, -0.7422],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [-0.0106, 0.0, 0.7281],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.6894, 0.0, 0.5643],
+       "yaw": 3.1416
+      }
+     }
+    },
+    {
+     "file": "models/bakery/v5.glb",
+     "tris": 6532,
+     "bounds": {
+      "min": [-1.3696, -0.0537, -0.693],
+      "max": [1.2986, 1.2583, 1.0196]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.4839, 0.0, 0.577],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.4839, 0.0, 1.027],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [1.088, 0.0, -0.225],
+       "yaw": -1.5708
+      },
+      "socket_in_1": {
+       "pos": [1.063, 0.0, 0.702],
+       "yaw": 0
+      },
+      "socket_in_2": {
+       "pos": [-0.6788, 0.0, -0.7426],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [0.0089, 0.0, 0.727],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.6788, 0.0, 0.577],
+       "yaw": -3.1416
+      }
+     }
+    }
+   ],
+   "name": "Bakery",
+   "source": "art/assets/buildings/bakery.py",
+   "reference": "art/reference/bakery.jpg",
+   "meshHash": "5193c62ea865deb0",
+   "maxStage": 5
+  },
   "beer": {
    "id": "beer",
    "kind": "good",
@@ -51,6 +291,222 @@
      "sockets": {}
     }
    ]
+  },
+  "brewery": {
+   "id": "brewery",
+   "kind": "building",
+   "size": "medium",
+   "variants": [
+    {
+     "file": "models/brewery/v0.glb",
+     "tris": 7976,
+     "bounds": {
+      "min": [-1.3614, -0.0087, -1.008],
+      "max": [1.2345, 1.9972, 1.0048]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.0717, 0.0, 0.5299],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.1967, 0.0, 1.0549],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [0.9215, 0.03, -0.175],
+       "yaw": 1.5708
+      },
+      "socket_in_1": {
+       "pos": [-1.1715, 0.0, 0.7799],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [0.5092, 0.0, 0.8299],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.5033, 0.0, 0.9399],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/brewery/v1.glb",
+     "tris": 7968,
+     "bounds": {
+      "min": [-1.2191, -0.0084, -0.9934],
+      "max": [1.3456, 2.0069, 0.9909]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.1374, 0.0, 0.5157],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.2624, 0.0, 1.0407],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.912, 0.03, -0.175],
+       "yaw": -1.5708
+      },
+      "socket_in_1": {
+       "pos": [1.162, 0.0, 0.7657],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [-0.5749, 0.0, 0.8157],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.4376, 0.0, 0.9257],
+       "yaw": -1.5708
+      }
+     }
+    },
+    {
+     "file": "models/brewery/v2.glb",
+     "tris": 9028,
+     "bounds": {
+      "min": [-1.3462, -0.008, -0.9936],
+      "max": [1.0708, 2.0192, 0.9833]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.098, 0.0, 0.5142],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.223, 0.0, 1.0392],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [0.9348, 0.0, -0.325],
+       "yaw": 1.5708
+      },
+      "socket_in_1": {
+       "pos": [-1.1598, 0.0, 0.7642],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [0.5355, 0.0, 0.8142],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.477, 0.0, 0.9242],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/brewery/v3.glb",
+     "tris": 7744,
+     "bounds": {
+      "min": [-1.2005, -0.0101, -0.9872],
+      "max": [1.3188, 2.0712, 0.9872]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.018, 0.0, 0.5107],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.143, 0.0, 1.0357],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.8893, 0.03, -0.175],
+       "yaw": -1.5708
+      },
+      "socket_in_1": {
+       "pos": [1.1393, 0.0, 0.7607],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [-0.4555, 0.0, 0.8107],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.557, 0.0, 0.9207],
+       "yaw": -1.5708
+      }
+     }
+    },
+    {
+     "file": "models/brewery/v4.glb",
+     "tris": 8344,
+     "bounds": {
+      "min": [-1.3473, -0.0089, -1.0109],
+      "max": [1.2288, 2.0344, 1.0077]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.0972, 0.0, 0.5372],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.2222, 0.0, 1.0622],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [0.9222, 0.03, -0.175],
+       "yaw": 1.5708
+      },
+      "socket_in_1": {
+       "pos": [-1.1722, 0.0, 0.7872],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [0.5347, 0.0, 0.8372],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.4778, 0.0, 0.9472],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/brewery/v5.glb",
+     "tris": 8928,
+     "bounds": {
+      "min": [-1.0478, -0.0068, -1.0037],
+      "max": [1.3176, 2.0074, 1.0039]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.0261, 0.0, 0.5275],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.1511, 0.0, 1.0525],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.9137, 0.0, -0.325],
+       "yaw": -1.5708
+      },
+      "socket_in_1": {
+       "pos": [1.1387, 0.0, 0.7775],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [-0.4636, 0.0, 0.8275],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.5489, 0.0, 0.9375],
+       "yaw": -1.5708
+      }
+     }
+    }
+   ],
+   "name": "Brewery",
+   "source": "art/assets/buildings/brewery.py",
+   "reference": "art/reference/brewery.jpg",
+   "meshHash": "ebb58d3a6483ac70",
+   "maxStage": 5
   },
   "bricks": {
    "id": "bricks",
@@ -265,7 +721,223 @@
    "name": "Bush",
    "source": "art/assets/nature/bush.py",
    "reference": "art/reference/bush.jpg",
-   "meshHash": "a753cf1b04d89dd8"
+   "meshHash": "5bcf7d8d444f86ab"
+  },
+  "butcher": {
+   "id": "butcher",
+   "kind": "building",
+   "size": "small",
+   "variants": [
+    {
+     "file": "models/butcher/v0.glb",
+     "tris": 7048,
+     "bounds": {
+      "min": [-1.149, -0.0565, -1.0523],
+      "max": [0.9531, 1.4141, 0.7026]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.3839, 0.0, 0.2073],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.3839, 0.0, 0.6823],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.9014, 0.0, -0.4662],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [0.2269, 0.0, 0.775],
+       "yaw": 0
+      },
+      "socket_out_1": {
+       "pos": [0.8839, 0.0, -0.75],
+       "yaw": 1.5708
+      },
+      "socket_work_0": {
+       "pos": [-0.1496, 0.0, 0.75],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/butcher/v1.glb",
+     "tris": 7660,
+     "bounds": {
+      "min": [-0.9345, -0.0559, -1.0261],
+      "max": [1.1234, 1.4326, 0.6764]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.3584, 0.0, 0.1811],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.3584, 0.0, 0.6561],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [0.8759, 0.0, -0.453],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [-0.2059, 0.0, 0.775],
+       "yaw": 0
+      },
+      "socket_out_1": {
+       "pos": [-0.8584, 0.0, -0.75],
+       "yaw": -1.5708
+      },
+      "socket_work_0": {
+       "pos": [0.1365, 0.0, 0.75],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/butcher/v2.glb",
+     "tris": 7108,
+     "bounds": {
+      "min": [-1.1509, -0.0539, -1.03],
+      "max": [0.9573, 1.4083, 0.6807]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.3855, 0.0, 0.185],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.3855, 0.0, 0.66],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.903, 0.0, -0.455],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [0.2091, 0.0, 0.775],
+       "yaw": 0
+      },
+      "socket_out_1": {
+       "pos": [0.8855, 0.0, -0.75],
+       "yaw": 1.5708
+      },
+      "socket_work_0": {
+       "pos": [-0.0786, 0.0, 0.75],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/butcher/v3.glb",
+     "tris": 6752,
+     "bounds": {
+      "min": [-0.923, -0.0548, -1.0239],
+      "max": [1.1137, 1.3959, 0.6775]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.3485, 0.0, 0.1789],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.3485, 0.0, 0.6539],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [0.866, 0.0, -0.4519],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [-0.2303, 0.0, 0.775],
+       "yaw": 0
+      },
+      "socket_out_1": {
+       "pos": [-0.8485, 0.0, -0.75],
+       "yaw": -1.5708
+      },
+      "socket_work_0": {
+       "pos": [0.0708, 0.0, 0.75],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/butcher/v4.glb",
+     "tris": 7940,
+     "bounds": {
+      "min": [-1.126, -0.0582, -1.0273],
+      "max": [0.9341, 1.414, 0.6726]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.361, 0.0, 0.1823],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.361, 0.0, 0.6573],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.8785, 0.0, -0.4537],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [0.2392, 0.0, 0.775],
+       "yaw": 0
+      },
+      "socket_out_1": {
+       "pos": [0.861, 0.0, -0.75],
+       "yaw": 1.5708
+      },
+      "socket_work_0": {
+       "pos": [-0.1075, 0.0, 0.75],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/butcher/v5.glb",
+     "tris": 6728,
+     "bounds": {
+      "min": [-0.9056, -0.0554, -1.0208],
+      "max": [1.104, 1.4331, 0.6736]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.3384, 0.0, 0.1758],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.3384, 0.0, 0.6508],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [0.8559, 0.0, -0.4504],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [-0.2338, 0.0, 0.775],
+       "yaw": 0
+      },
+      "socket_out_1": {
+       "pos": [-0.8384, 0.0, -0.75],
+       "yaw": -1.5708
+      },
+      "socket_work_0": {
+       "pos": [0.0554, 0.0, 0.75],
+       "yaw": 0
+      }
+     }
+    }
+   ],
+   "name": "Butcher",
+   "source": "art/assets/buildings/butcher.py",
+   "reference": "art/reference/butcher.jpg",
+   "meshHash": "07280a5edad0bca2",
+   "maxStage": 5
   },
   "charcoal": {
    "id": "charcoal",
@@ -292,6 +964,199 @@
     }
    ]
   },
+  "charcoal-burner": {
+   "id": "charcoal-burner",
+   "kind": "building",
+   "size": "small",
+   "variants": [
+    {
+     "file": "models/charcoal-burner/v0.glb",
+     "tris": 3646,
+     "bounds": {
+      "min": [-1.2019, -0.0304, -0.8545],
+      "max": [1.135, 1.101, 0.985]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.725, 0.0, 0.1573],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.725, 0.0, 0.6323],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [0.375, 0.0, 0.625],
+       "yaw": 1.5708
+      },
+      "socket_out_0": {
+       "pos": [-0.375, 0.045, 0.675],
+       "yaw": -0.0319
+      },
+      "socket_work_0": {
+       "pos": [0.2, 0.0, 0.6345],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/charcoal-burner/v1.glb",
+     "tris": 3454,
+     "bounds": {
+      "min": [-1.135, -0.0353, -0.8273],
+      "max": [1.205, 1.0941, 0.985]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.725, 0.0, 0.1599],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.725, 0.0, 0.6349],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.375, 0.0, 0.625],
+       "yaw": -1.5708
+      },
+      "socket_out_0": {
+       "pos": [0.375, 0.045, 0.675],
+       "yaw": -0.149
+      },
+      "socket_work_0": {
+       "pos": [-0.2, 0.0, 0.6073],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/charcoal-burner/v2.glb",
+     "tris": 3434,
+     "bounds": {
+      "min": [-1.1964, -0.0249, -0.8355],
+      "max": [1.135, 1.0721, 0.985]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.725, 0.0, 0.1528],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.725, 0.0, 0.6278],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [0.375, 0.0, 0.625],
+       "yaw": 1.5708
+      },
+      "socket_out_0": {
+       "pos": [-0.375, 0.045, 0.675],
+       "yaw": 0.2
+      },
+      "socket_work_0": {
+       "pos": [0.2, 0.0, 0.6155],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/charcoal-burner/v3.glb",
+     "tris": 3610,
+     "bounds": {
+      "min": [-1.135, -0.0233, -0.8834],
+      "max": [1.1927, 1.0454, 0.985]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.725, 0.0, 0.1498],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.725, 0.0, 0.6248],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.375, 0.0, 0.625],
+       "yaw": -1.5708
+      },
+      "socket_out_0": {
+       "pos": [0.375, 0.045, 0.675],
+       "yaw": -0.0438
+      },
+      "socket_work_0": {
+       "pos": [-0.2, 0.0, 0.6634],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/charcoal-burner/v4.glb",
+     "tris": 3490,
+     "bounds": {
+      "min": [-1.2113, -0.0303, -0.8346],
+      "max": [1.135, 1.0875, 0.985]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.725, 0.0, 0.165],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.725, 0.0, 0.64],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [0.375, 0.0, 0.625],
+       "yaw": 1.5708
+      },
+      "socket_out_0": {
+       "pos": [-0.375, 0.045, 0.675],
+       "yaw": 0.0853
+      },
+      "socket_work_0": {
+       "pos": [0.2, 0.0, 0.6146],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/charcoal-burner/v5.glb",
+     "tris": 3510,
+     "bounds": {
+      "min": [-1.135, -0.0347, -0.8353],
+      "max": [1.2013, 1.048, 0.985]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.725, 0.0, 0.1568],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.725, 0.0, 0.6318],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.375, 0.0, 0.625],
+       "yaw": -1.5708
+      },
+      "socket_out_0": {
+       "pos": [0.375, 0.045, 0.675],
+       "yaw": -0.1557
+      },
+      "socket_work_0": {
+       "pos": [-0.2, 0.0, 0.6153],
+       "yaw": 0
+      }
+     }
+    }
+   ],
+   "name": "Charcoal burner",
+   "no_windows": true,
+   "source": "art/assets/buildings/charcoal-burner.py",
+   "reference": "art/reference/charcoal-burner.jpg",
+   "meshHash": "1f52017a555e8696",
+   "maxStage": 5
+  },
   "clay": {
    "id": "clay",
    "kind": "good",
@@ -316,6 +1181,175 @@
      "sockets": {}
     }
    ]
+  },
+  "clay-pit": {
+   "id": "clay-pit",
+   "kind": "building",
+   "size": "small",
+   "variants": [
+    {
+     "file": "models/clay-pit/v0.glb",
+     "tris": 5800,
+     "bounds": {
+      "min": [-1.2535, -0.0088, -0.8239],
+      "max": [1.0687, 0.9958, 1.0791]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.6953, 0.0, 0.2166],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.6953, 0.0, 0.6766],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [0.275, 0.0, 0.875],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.225, 0.025, -0.0679],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/clay-pit/v1.glb",
+     "tris": 4952,
+     "bounds": {
+      "min": [-1.056, -0.0095, -0.7827],
+      "max": [1.2333, 0.9898, 1.0791]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.6826, 0.0, 0.1897],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.6826, 0.0, 0.6497],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.275, 0.0, 0.875],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.225, 0.025, -0.0267],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/clay-pit/v2.glb",
+     "tris": 5720,
+     "bounds": {
+      "min": [-1.265, -0.0085, -0.816],
+      "max": [0.9926, 0.9758, 1.0791]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.7204, 0.0, 0.2152],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.7204, 0.0, 0.6752],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [0.275, 0.0, 0.875],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.225, 0.025, -0.06],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/clay-pit/v3.glb",
+     "tris": 5688,
+     "bounds": {
+      "min": [-1.0617, -0.0086, -0.802],
+      "max": [1.2442, 1.0081, 1.0791]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.6972, 0.0, 0.2056],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.6972, 0.0, 0.6656],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.275, 0.0, 0.875],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.225, 0.025, -0.046],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/clay-pit/v4.glb",
+     "tris": 5068,
+     "bounds": {
+      "min": [-1.2693, -0.0085, -0.8228],
+      "max": [1.0651, 0.9758, 1.0791]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.7632, 0.0, 0.1814],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.7632, 0.0, 0.6414],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [0.275, 0.0, 0.875],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.225, 0.025, -0.0668],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/clay-pit/v5.glb",
+     "tris": 5688,
+     "bounds": {
+      "min": [-0.977, -0.0075, -0.8002],
+      "max": [1.2637, 0.9736, 1.0791]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.7572, 0.0, 0.2107],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.7572, 0.0, 0.6707],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.275, 0.0, 0.875],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.225, 0.025, -0.0442],
+       "yaw": 0
+      }
+     }
+    }
+   ],
+   "name": "Clay pit",
+   "no_windows": true,
+   "source": "art/assets/buildings/clay-pit.py",
+   "reference": "art/reference/clay-pit.jpg",
+   "meshHash": "7129f1459253a33b",
+   "maxStage": 5
   },
   "cloth": {
    "id": "cloth",
@@ -1450,6 +2484,414 @@
    "meshHash": "9ca5081035e058fe",
    "maxStage": 5
   },
+  "farm": {
+   "id": "farm",
+   "kind": "building",
+   "size": "medium",
+   "variants": [
+    {
+     "file": "models/farm/v0.glb",
+     "tris": 7948,
+     "bounds": {
+      "min": [-1.7202, -0.0507, -1.2417],
+      "max": [1.6654, 1.5487, 1.1224]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.6464, 0.0, 0.3833],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.6464, 0.0, 0.8733],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [0.525, 0.03, 0.5217],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.925, 0.0, 0.7467],
+       "yaw": 3.1416
+      }
+     }
+    },
+    {
+     "file": "models/farm/v1.glb",
+     "tris": 9540,
+     "bounds": {
+      "min": [-1.7138, -0.0513, -1.2446],
+      "max": [1.5837, 1.5406, 1.1482]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.6247, 0.0, 0.3795],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.6247, 0.0, 0.8695],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.525, 0.03, 0.5246],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.925, 0.0, 0.7496],
+       "yaw": -3.1416
+      }
+     }
+    },
+    {
+     "file": "models/farm/v2.glb",
+     "tris": 9236,
+     "bounds": {
+      "min": [-1.717, -0.0498, -1.2433],
+      "max": [1.7478, 1.6171, 1.1244]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.5274, 0.0, 0.3913],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.5274, 0.0, 0.8813],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [0.525, 0.03, 0.5233],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.925, 0.0, 0.7483],
+       "yaw": 3.1416
+      }
+     }
+    },
+    {
+     "file": "models/farm/v3.glb",
+     "tris": 8072,
+     "bounds": {
+      "min": [-1.6544, -0.0519, -1.1957],
+      "max": [1.7209, 1.51, 1.175]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.5298, 0.0, 0.395],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.5298, 0.0, 0.885],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.525, 0.03, 0.4757],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.925, 0.0, 0.7007],
+       "yaw": -3.1416
+      }
+     }
+    },
+    {
+     "file": "models/farm/v4.glb",
+     "tris": 10080,
+     "bounds": {
+      "min": [-1.5805, -0.049, -1.2035],
+      "max": [1.7172, 1.5276, 1.1558]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.6411, 0.0, 0.3946],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.6411, 0.0, 0.8846],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [0.525, 0.03, 0.4835],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.925, 0.0, 0.7085],
+       "yaw": 3.1416
+      }
+     }
+    },
+    {
+     "file": "models/farm/v5.glb",
+     "tris": 8484,
+     "bounds": {
+      "min": [-1.714, -0.0504, -1.2011],
+      "max": [1.7188, 1.5558, 1.1596]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.6326, 0.0, 0.3868],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.6326, 0.0, 0.8768],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.525, 0.03, 0.4811],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.925, 0.0, 0.7061],
+       "yaw": -3.1416
+      }
+     }
+    }
+   ],
+   "name": "Farm",
+   "source": "art/assets/buildings/farm.py",
+   "reference": "art/reference/farm.jpg",
+   "meshHash": "b7a9c13d7bb84e59",
+   "maxStage": 5
+  },
+  "field-wheat-0": {
+   "id": "field-wheat-0",
+   "kind": "nature",
+   "variants": [
+    {
+     "file": "models/field-wheat-0/v0.glb",
+     "tris": 132,
+     "bounds": {
+      "min": [-0.853, -0.015, -0.985],
+      "max": [0.853, 0.0868, 0.985]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/field-wheat-0/v1.glb",
+     "tris": 152,
+     "bounds": {
+      "min": [-0.853, -0.015, -0.985],
+      "max": [0.853, 0.0882, 0.985]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/field-wheat-0/v2.glb",
+     "tris": 132,
+     "bounds": {
+      "min": [-0.853, -0.015, -0.985],
+      "max": [0.853, 0.0868, 0.985]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/field-wheat-0/v3.glb",
+     "tris": 152,
+     "bounds": {
+      "min": [-0.853, -0.015, -0.985],
+      "max": [0.853, 0.083, 0.985]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Wheat field (ploughed)",
+   "crop": "wheat",
+   "growthStage": 0,
+   "source": "art/assets/nature/field-wheat-0.py",
+   "reference": "art/reference/field-wheat-0.jpg",
+   "meshHash": "976f1a71e0cce7ca"
+  },
+  "field-wheat-1": {
+   "id": "field-wheat-1",
+   "kind": "nature",
+   "variants": [
+    {
+     "file": "models/field-wheat-1/v0.glb",
+     "tris": 1136,
+     "bounds": {
+      "min": [-0.853, -0.015, -0.985],
+      "max": [0.853, 0.1398, 0.985]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/field-wheat-1/v1.glb",
+     "tris": 1176,
+     "bounds": {
+      "min": [-0.853, -0.015, -0.985],
+      "max": [0.853, 0.1411, 0.985]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/field-wheat-1/v2.glb",
+     "tris": 1136,
+     "bounds": {
+      "min": [-0.853, -0.015, -0.985],
+      "max": [0.853, 0.1284, 0.985]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/field-wheat-1/v3.glb",
+     "tris": 1176,
+     "bounds": {
+      "min": [-0.853, -0.015, -0.985],
+      "max": [0.853, 0.1429, 0.985]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Wheat field (green shoots)",
+   "crop": "wheat",
+   "growthStage": 1,
+   "source": "art/assets/nature/field-wheat-1.py",
+   "reference": "art/reference/field-wheat-1.jpg",
+   "meshHash": "14456932d8336c6a"
+  },
+  "field-wheat-2": {
+   "id": "field-wheat-2",
+   "kind": "nature",
+   "variants": [
+    {
+     "file": "models/field-wheat-2/v0.glb",
+     "tris": 1364,
+     "bounds": {
+      "min": [-0.853, -0.015, -0.985],
+      "max": [0.853, 0.2951, 0.985]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/field-wheat-2/v1.glb",
+     "tris": 1300,
+     "bounds": {
+      "min": [-0.853, -0.015, -0.985],
+      "max": [0.853, 0.3189, 0.985]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/field-wheat-2/v2.glb",
+     "tris": 1316,
+     "bounds": {
+      "min": [-0.853, -0.015, -0.985],
+      "max": [0.853, 0.3013, 0.985]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/field-wheat-2/v3.glb",
+     "tris": 1364,
+     "bounds": {
+      "min": [-0.853, -0.015, -0.985],
+      "max": [0.853, 0.3055, 0.985]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Wheat field (tall green)",
+   "crop": "wheat",
+   "growthStage": 2,
+   "source": "art/assets/nature/field-wheat-2.py",
+   "reference": "art/reference/field-wheat-2.jpg",
+   "meshHash": "00120e7fb438e150"
+  },
+  "field-wheat-3": {
+   "id": "field-wheat-3",
+   "kind": "nature",
+   "variants": [
+    {
+     "file": "models/field-wheat-3/v0.glb",
+     "tris": 1364,
+     "bounds": {
+      "min": [-0.853, -0.015, -0.985],
+      "max": [0.853, 0.4496, 0.985]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/field-wheat-3/v1.glb",
+     "tris": 1332,
+     "bounds": {
+      "min": [-0.853, -0.015, -0.985],
+      "max": [0.853, 0.477, 0.985]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/field-wheat-3/v2.glb",
+     "tris": 1364,
+     "bounds": {
+      "min": [-0.853, -0.015, -0.985],
+      "max": [0.853, 0.4312, 0.985]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/field-wheat-3/v3.glb",
+     "tris": 1316,
+     "bounds": {
+      "min": [-0.853, -0.015, -0.985],
+      "max": [0.853, 0.4106, 0.985]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Wheat field (golden ripe)",
+   "crop": "wheat",
+   "growthStage": 3,
+   "source": "art/assets/nature/field-wheat-3.py",
+   "reference": "art/reference/field-wheat-3.jpg",
+   "meshHash": "9548ca95aebc46ef"
+  },
+  "field-wheat-stubble": {
+   "id": "field-wheat-stubble",
+   "kind": "nature",
+   "variants": [
+    {
+     "file": "models/field-wheat-stubble/v0.glb",
+     "tris": 1192,
+     "bounds": {
+      "min": [-0.853, -0.015, -0.985],
+      "max": [0.853, 0.0819, 0.985]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/field-wheat-stubble/v1.glb",
+     "tris": 1224,
+     "bounds": {
+      "min": [-0.853, -0.015, -0.985],
+      "max": [0.853, 0.0836, 0.985]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/field-wheat-stubble/v2.glb",
+     "tris": 1192,
+     "bounds": {
+      "min": [-0.853, -0.015, -0.985],
+      "max": [0.853, 0.0769, 0.985]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/field-wheat-stubble/v3.glb",
+     "tris": 1224,
+     "bounds": {
+      "min": [-0.853, -0.015, -0.985],
+      "max": [0.853, 0.0821, 0.985]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Wheat field (stubble)",
+   "crop": "wheat",
+   "growthStage": "stubble",
+   "source": "art/assets/nature/field-wheat-stubble.py",
+   "reference": "art/reference/field-wheat-stubble.jpg",
+   "meshHash": "8577cdc40b09291c"
+  },
   "firewood": {
    "id": "firewood",
    "kind": "good",
@@ -1499,6 +2941,174 @@
      "sockets": {}
     }
    ]
+  },
+  "fisher": {
+   "id": "fisher",
+   "kind": "building",
+   "size": "small",
+   "variants": [
+    {
+     "file": "models/fisher/v0.glb",
+     "tris": 6236,
+     "bounds": {
+      "min": [-1.2219, -0.0477, -1.0174],
+      "max": [1.0135, 1.3664, 1.36]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.0652, 0.0, 0.5474],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.0652, 0.0, 0.9724],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [0.4, 0.0, 0.375],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.375, 0.185, 1.175],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/fisher/v1.glb",
+     "tris": 6684,
+     "bounds": {
+      "min": [-1.0384, -0.0498, -0.9985],
+      "max": [1.2196, 1.3727, 1.36]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.0658, 0.0, 0.5285],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.0658, 0.0, 0.9535],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.4, 0.0, 0.375],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.375, 0.185, 1.175],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/fisher/v2.glb",
+     "tris": 6584,
+     "bounds": {
+      "min": [-1.2305, -0.0513, -0.988],
+      "max": [1.0525, 1.3232, 1.36]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.1264, 0.0, 0.518],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.1264, 0.0, 0.943],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [0.4, 0.0, 0.375],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.375, 0.185, 1.175],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/fisher/v3.glb",
+     "tris": 6212,
+     "bounds": {
+      "min": [-1.0276, -0.0505, -1.0011],
+      "max": [1.2057, 1.4022, 1.36]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.0991, 0.0, 0.5311],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.0991, 0.0, 0.9561],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.4, 0.0, 0.375],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.375, 0.185, 1.175],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/fisher/v4.glb",
+     "tris": 6076,
+     "bounds": {
+      "min": [-1.2123, -0.0498, -0.9827],
+      "max": [1.0122, 1.4055, 1.36]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.0842, 0.0, 0.5127],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.0842, 0.0, 0.9377],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [0.4, 0.0, 0.375],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.375, 0.185, 1.175],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/fisher/v5.glb",
+     "tris": 6992,
+     "bounds": {
+      "min": [-1.0291, -0.0504, -0.9904],
+      "max": [1.2308, 1.3746, 1.36]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.1403, 0.0, 0.5204],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.1403, 0.0, 0.9454],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.4, 0.0, 0.375],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.375, 0.185, 1.175],
+       "yaw": 0
+      }
+     }
+    }
+   ],
+   "name": "Fisher's hut",
+   "source": "art/assets/buildings/fisher.py",
+   "reference": "art/reference/fisher.jpg",
+   "meshHash": "03b9c9200329dd03",
+   "maxStage": 5
   },
   "flour": {
    "id": "flour",
@@ -2618,6 +4228,222 @@
     }
    ]
   },
+  "kiln": {
+   "id": "kiln",
+   "kind": "building",
+   "size": "medium",
+   "variants": [
+    {
+     "file": "models/kiln/v0.glb",
+     "tris": 5956,
+     "bounds": {
+      "min": [-1.3653, -0.0102, -1.0021],
+      "max": [1.3284, 1.6531, 0.9662]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.952, 0.0, 0.1935],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.952, 0.0, 0.6685],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.225, 0.0, 0.375],
+       "yaw": 0
+      },
+      "socket_in_1": {
+       "pos": [1.05, 0.035, -0.275],
+       "yaw": 1.5708
+      },
+      "socket_out_0": {
+       "pos": [0.875, 0.045, 0.575],
+       "yaw": 0.0088
+      },
+      "socket_work_0": {
+       "pos": [0.275, 0.0, 0.7321],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/kiln/v1.glb",
+     "tris": 6476,
+     "bounds": {
+      "min": [-1.3259, -0.0124, -1.0191],
+      "max": [1.3621, 1.6727, 1.1416]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.9451, 0.0, 0.1678],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.9451, 0.0, 0.6428],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [0.225, 0.0, 0.375],
+       "yaw": 0
+      },
+      "socket_in_1": {
+       "pos": [-1.05, 0.035, -0.275],
+       "yaw": -1.5708
+      },
+      "socket_out_0": {
+       "pos": [-0.875, 0.045, 0.575],
+       "yaw": -0.1107
+      },
+      "socket_work_0": {
+       "pos": [-0.275, 0.0, 0.7491],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/kiln/v2.glb",
+     "tris": 5720,
+     "bounds": {
+      "min": [-1.3385, -0.01, -0.9732],
+      "max": [1.3348, 1.7269, 0.966]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.9386, 0.0, 0.1777],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.9386, 0.0, 0.6527],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.225, 0.0, 0.375],
+       "yaw": 0
+      },
+      "socket_in_1": {
+       "pos": [1.05, 0.035, -0.275],
+       "yaw": 1.5708
+      },
+      "socket_out_0": {
+       "pos": [0.875, 0.045, 0.575],
+       "yaw": -0.1008
+      },
+      "socket_work_0": {
+       "pos": [0.275, 0.0, 0.7032],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/kiln/v3.glb",
+     "tris": 5756,
+     "bounds": {
+      "min": [-1.3338, -0.01, -1.0003],
+      "max": [1.3605, 1.7144, 0.9725]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.9326, 0.0, 0.1728],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.9326, 0.0, 0.6478],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [0.225, 0.0, 0.375],
+       "yaw": 0
+      },
+      "socket_in_1": {
+       "pos": [-1.05, 0.035, -0.275],
+       "yaw": -1.5708
+      },
+      "socket_out_0": {
+       "pos": [-0.875, 0.045, 0.575],
+       "yaw": 0.0201
+      },
+      "socket_work_0": {
+       "pos": [-0.275, 0.0, 0.7303],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/kiln/v4.glb",
+     "tris": 6864,
+     "bounds": {
+      "min": [-1.3547, -0.01, -1.0181],
+      "max": [1.3332, 1.7436, 1.1196]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.9833, 0.0, 0.1956],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.9833, 0.0, 0.6706],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.225, 0.0, 0.375],
+       "yaw": 0
+      },
+      "socket_in_1": {
+       "pos": [1.05, 0.035, -0.275],
+       "yaw": 1.5708
+      },
+      "socket_out_0": {
+       "pos": [0.875, 0.045, 0.575],
+       "yaw": 0.0224
+      },
+      "socket_work_0": {
+       "pos": [0.275, 0.0, 0.7481],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/kiln/v5.glb",
+     "tris": 5408,
+     "bounds": {
+      "min": [-1.3321, -0.0119, -1.0189],
+      "max": [1.3732, 1.6994, 0.9697]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.9446, 0.0, 0.1682],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.9446, 0.0, 0.6432],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [0.225, 0.0, 0.375],
+       "yaw": 0
+      },
+      "socket_in_1": {
+       "pos": [-1.05, 0.035, -0.275],
+       "yaw": -1.5708
+      },
+      "socket_out_0": {
+       "pos": [-0.875, 0.045, 0.575],
+       "yaw": -0.0332
+      },
+      "socket_work_0": {
+       "pos": [-0.275, 0.0, 0.7489],
+       "yaw": 0
+      }
+     }
+    }
+   ],
+   "name": "Kiln",
+   "source": "art/assets/buildings/kiln.py",
+   "reference": "art/reference/kiln.jpg",
+   "meshHash": "1d996188358dff9c",
+   "maxStage": 5
+  },
   "leather": {
    "id": "leather",
    "kind": "good",
@@ -2704,6 +4530,198 @@
     }
    ]
   },
+  "mill": {
+   "id": "mill",
+   "kind": "building",
+   "size": "medium",
+   "variants": [
+    {
+     "file": "models/mill/v0.glb",
+     "tris": 4392,
+     "bounds": {
+      "min": [-1.3172, -0.0079, -1.1198],
+      "max": [1.3172, 3.7238, 1.2222]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.0, 0.0, 0.807],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.0, 0.0, 1.282],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.925, 0.0, 0.275],
+       "yaw": 1.5708
+      },
+      "socket_out_0": {
+       "pos": [1.0, 0.03, -0.125],
+       "yaw": 1.5708
+      },
+      "socket_sail_hub": {
+       "pos": [0.0, 2.4066, 0.7139],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/mill/v1.glb",
+     "tris": 7712,
+     "bounds": {
+      "min": [-1.4039, -0.0113, -1.2691],
+      "max": [1.4039, 3.1264, 1.2202]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-1.05, 0.0, 0.225],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-1.05, 0.0, 0.7],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [0.925, 0.0, 0.275],
+       "yaw": -1.5708
+      },
+      "socket_out_0": {
+       "pos": [-1.0, 0.03, -0.425],
+       "yaw": -1.5708
+      },
+      "socket_sail_hub": {
+       "pos": [-0.0, 1.7226, 0.7989],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/mill/v2.glb",
+     "tris": 4500,
+     "bounds": {
+      "min": [-1.4269, -0.0074, -1.1198],
+      "max": [1.4269, 3.8428, 1.2227]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.0, 0.0, 0.8165],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.0, 0.0, 1.2915],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.925, 0.0, 0.275],
+       "yaw": 1.5708
+      },
+      "socket_out_0": {
+       "pos": [1.0, 0.03, -0.125],
+       "yaw": 1.5708
+      },
+      "socket_sail_hub": {
+       "pos": [0.0, 2.4159, 0.7042],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/mill/v3.glb",
+     "tris": 4100,
+     "bounds": {
+      "min": [-1.3187, -0.0069, -1.0496],
+      "max": [1.3187, 3.7143, 1.2194]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.0, 0.0, 0.8032],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.0, 0.0, 1.2782],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [0.925, 0.0, 0.275],
+       "yaw": -1.5708
+      },
+      "socket_out_0": {
+       "pos": [-1.0, 0.03, -0.125],
+       "yaw": -1.5708
+      },
+      "socket_sail_hub": {
+       "pos": [-0.0, 2.3956, 0.7014],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/mill/v4.glb",
+     "tris": 7228,
+     "bounds": {
+      "min": [-1.2581, -0.0079, -1.2615],
+      "max": [1.3058, 3.0065, 1.2226]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [1.05, 0.0, 0.225],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [1.05, 0.0, 0.7],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.925, 0.0, 0.275],
+       "yaw": 1.5708
+      },
+      "socket_out_0": {
+       "pos": [1.0, 0.03, -0.425],
+       "yaw": 1.5708
+      },
+      "socket_sail_hub": {
+       "pos": [0.0, 1.7484, 0.7913],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/mill/v5.glb",
+     "tris": 4156,
+     "bounds": {
+      "min": [-1.4056, -0.007, -1.0382],
+      "max": [1.4056, 3.8418, 1.2187]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.0, 0.0, 0.8105],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.0, 0.0, 1.2855],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [0.925, 0.0, 0.275],
+       "yaw": -1.5708
+      },
+      "socket_out_0": {
+       "pos": [-1.0, 0.03, -0.125],
+       "yaw": -1.5708
+      },
+      "socket_sail_hub": {
+       "pos": [-0.0, 2.4362, 0.6898],
+       "yaw": -0.0
+      }
+     }
+    }
+   ],
+   "name": "Mill",
+   "source": "art/assets/buildings/mill.py",
+   "reference": "art/reference/mill.jpg",
+   "meshHash": "1539d41bbaf99a23",
+   "maxStage": 5
+  },
   "offcuts": {
    "id": "offcuts",
    "kind": "good",
@@ -2728,6 +4746,222 @@
      "sockets": {}
     }
    ]
+  },
+  "pig-farm": {
+   "id": "pig-farm",
+   "kind": "building",
+   "size": "medium",
+   "variants": [
+    {
+     "file": "models/pig-farm/v0.glb",
+     "tris": 8548,
+     "bounds": {
+      "min": [-1.4999, -0.052, -1.2403],
+      "max": [1.6412, 1.3261, 1.492]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.4844, 0.0, 0.0953],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.4844, 0.0, 0.5703],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.975, 0.0, 0.4453],
+       "yaw": 0
+      },
+      "socket_in_1": {
+       "pos": [-0.95, 0.0, 0.9678],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [0.7018, 0.015, 0.6428],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.375, 0.0, 0.7821],
+       "yaw": -1.5708
+      }
+     }
+    },
+    {
+     "file": "models/pig-farm/v1.glb",
+     "tris": 8128,
+     "bounds": {
+      "min": [-1.655, -0.0536, -1.2093],
+      "max": [1.5175, 1.3518, 1.4713]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.4925, 0.0, 0.0643],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.4925, 0.0, 0.5393],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [0.975, 0.0, 0.4143],
+       "yaw": 0
+      },
+      "socket_in_1": {
+       "pos": [0.95, 0.0, 0.9431],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [-0.712, 0.015, 0.6181],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.375, 0.0, 0.6769],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/pig-farm/v2.glb",
+     "tris": 7812,
+     "bounds": {
+      "min": [-1.5248, -0.0541, -1.2107],
+      "max": [1.6577, 1.3145, 1.4412]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.4501, 0.0, 0.0657],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.4501, 0.0, 0.5407],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.975, 0.0, 0.4157],
+       "yaw": 0
+      },
+      "socket_in_1": {
+       "pos": [-0.95, 0.0, 0.9117],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [0.7156, 0.015, 0.5867],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.375, 0.0, 0.6682],
+       "yaw": -1.5708
+      }
+     }
+    },
+    {
+     "file": "models/pig-farm/v3.glb",
+     "tris": 9524,
+     "bounds": {
+      "min": [-1.6697, -0.0535, -1.2268],
+      "max": [1.5132, 1.3005, 1.4458]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.465, 0.0, 0.0818],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.465, 0.0, 0.5568],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [0.975, 0.0, 0.4318],
+       "yaw": 0
+      },
+      "socket_in_1": {
+       "pos": [0.95, 0.0, 0.9141],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [-0.7212, 0.015, 0.5891],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.375, 0.0, 0.651],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/pig-farm/v4.glb",
+     "tris": 7236,
+     "bounds": {
+      "min": [-1.5229, -0.0525, -1.2382],
+      "max": [1.6601, 1.3456, 1.4762]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.4275, 0.0, 0.0932],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.4275, 0.0, 0.5682],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.975, 0.0, 0.4432],
+       "yaw": 0
+      },
+      "socket_in_1": {
+       "pos": [-0.95, 0.0, 0.9471],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [0.7143, 0.015, 0.6221],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.375, 0.0, 0.7125],
+       "yaw": -1.5708
+      }
+     }
+    },
+    {
+     "file": "models/pig-farm/v5.glb",
+     "tris": 8548,
+     "bounds": {
+      "min": [-1.6723, -0.0554, -1.2351],
+      "max": [1.5411, 1.3232, 1.474]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.4958, 0.0, 0.0901],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.4958, 0.0, 0.5651],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [0.975, 0.0, 0.4401],
+       "yaw": 0
+      },
+      "socket_in_1": {
+       "pos": [0.95, 0.0, 0.9427],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [-0.72, 0.015, 0.6177],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.375, 0.0, 0.6886],
+       "yaw": 1.5708
+      }
+     }
+    }
+   ],
+   "name": "Pig farm",
+   "source": "art/assets/buildings/pig-farm.py",
+   "reference": "art/reference/pig-farm.jpg",
+   "meshHash": "68ec84f28eb494ab",
+   "maxStage": 5
   },
   "pigs": {
    "id": "pigs",
@@ -3191,6 +5425,175 @@
      "sockets": {}
     }
    ]
+  },
+  "salt-works": {
+   "id": "salt-works",
+   "kind": "building",
+   "size": "small",
+   "variants": [
+    {
+     "file": "models/salt-works/v0.glb",
+     "tris": 6172,
+     "bounds": {
+      "min": [-1.1156, -0.0451, -0.7913],
+      "max": [1.0053, 1.3967, 0.9282]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.1, 0.0, 0.4612],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.1, 0.0, 0.9112],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.86, 0.0, 0.6112],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.05, 0.05, 0.2612],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/salt-works/v1.glb",
+     "tris": 6112,
+     "bounds": {
+      "min": [-1.0129, -0.0403, -0.7673],
+      "max": [1.1311, 1.3942, 0.9099]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.1, 0.0, 0.4383],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.1, 0.0, 0.8883],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [0.8735, 0.0, 0.5883],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.05, 0.05, 0.2383],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/salt-works/v2.glb",
+     "tris": 5968,
+     "bounds": {
+      "min": [-1.1099, -0.0415, -0.7575],
+      "max": [0.9943, 1.4171, 0.9021]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.1, 0.0, 0.4297],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.1, 0.0, 0.8797],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.8539, 0.0, 0.5797],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.05, 0.05, 0.2297],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/salt-works/v3.glb",
+     "tris": 6436,
+     "bounds": {
+      "min": [-0.9965, -0.0416, -0.7755],
+      "max": [1.1084, 1.4213, 0.9202]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.1, 0.0, 0.4482],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.1, 0.0, 0.8982],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [0.8552, 0.0, 0.5982],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.05, 0.05, 0.2482],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/salt-works/v4.glb",
+     "tris": 5816,
+     "bounds": {
+      "min": [-1.0872, -0.0401, -0.7664],
+      "max": [0.9639, 1.4335, 0.9075]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.1, 0.0, 0.4384],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.1, 0.0, 0.8884],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.8288, 0.0, 0.5884],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.05, 0.05, 0.2384],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/salt-works/v5.glb",
+     "tris": 6308,
+     "bounds": {
+      "min": [-0.9841, -0.0429, -0.7888],
+      "max": [1.0955, 1.4664, 0.9315]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.1, 0.0, 0.4608],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.1, 0.0, 0.9108],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [0.8464, 0.0, 0.6108],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.05, 0.05, 0.2608],
+       "yaw": 0
+      }
+     }
+    }
+   ],
+   "name": "Salt works",
+   "no_windows": true,
+   "source": "art/assets/buildings/salt-works.py",
+   "reference": "art/reference/salt-works.jpg",
+   "meshHash": "8a43da7322affcbc",
+   "maxStage": 5
   },
   "sawmill": {
    "id": "sawmill",
@@ -3831,6 +6234,390 @@
    "reference": "art/reference/settler-pose.jpg",
    "meshHash": "8a28f4e69fded75c"
   },
+  "sheep-farm": {
+   "id": "sheep-farm",
+   "kind": "building",
+   "size": "medium",
+   "variants": [
+    {
+     "file": "models/sheep-farm/v0.glb",
+     "tris": 7780,
+     "bounds": {
+      "min": [-1.3915, -0.0428, -1.3272],
+      "max": [1.6357, 1.1952, 1.2302]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.7087, 0.0, -0.1678],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.7087, 0.0, 0.3072],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [1.2286, 0.0, 1.075],
+       "yaw": 0
+      },
+      "socket_pen": {
+       "pos": [-0.3482, 0.0, 0.5705],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.8786, 0.0, 0.475],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/sheep-farm/v1.glb",
+     "tris": 7684,
+     "bounds": {
+      "min": [-1.633, -0.0434, -1.3358],
+      "max": [1.393, 1.2228, 1.2462]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.7461, 0.0, -0.1592],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.7461, 0.0, 0.3158],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-1.2259, 0.0, 1.075],
+       "yaw": 0
+      },
+      "socket_pen": {
+       "pos": [0.3496, 0.0, 0.551],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.8759, 0.0, 0.475],
+       "yaw": -1.5708
+      }
+     }
+    },
+    {
+     "file": "models/sheep-farm/v2.glb",
+     "tris": 8468,
+     "bounds": {
+      "min": [-1.3953, -0.0455, -1.3419],
+      "max": [1.6674, 1.188, 1.3645]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.6757, 0.0, -0.1531],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.6757, 0.0, 0.3219],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [1.2603, 0.0, 1.075],
+       "yaw": 0
+      },
+      "socket_pen": {
+       "pos": [-0.3324, 0.0, 0.5728],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.9103, 0.0, 0.475],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/sheep-farm/v3.glb",
+     "tris": 8072,
+     "bounds": {
+      "min": [-1.6376, -0.0474, -1.3378],
+      "max": [1.3974, 1.2039, 1.214]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.6723, 0.0, -0.1572],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.6723, 0.0, 0.3178],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-1.2306, 0.0, 1.075],
+       "yaw": 0
+      },
+      "socket_pen": {
+       "pos": [0.3472, 0.0, 0.5703],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.8806, 0.0, 0.475],
+       "yaw": -1.5708
+      }
+     }
+    },
+    {
+     "file": "models/sheep-farm/v4.glb",
+     "tris": 7348,
+     "bounds": {
+      "min": [-1.3892, -0.0436, -1.3264],
+      "max": [1.6664, 1.199, 1.2403]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.7061, 0.0, -0.1686],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.7061, 0.0, 0.3064],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [1.2593, 0.0, 1.075],
+       "yaw": 0
+      },
+      "socket_pen": {
+       "pos": [-0.3328, 0.0, 0.5433],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.9093, 0.0, 0.475],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/sheep-farm/v5.glb",
+     "tris": 8176,
+     "bounds": {
+      "min": [-1.6653, -0.0456, -1.3219],
+      "max": [1.3929, 1.2169, 1.3871]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.6606, 0.0, -0.1731],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.6606, 0.0, 0.3019],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-1.2582, 0.0, 1.075],
+       "yaw": 0
+      },
+      "socket_pen": {
+       "pos": [0.3334, 0.0, 0.5741],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.9082, 0.0, 0.475],
+       "yaw": -1.5708
+      }
+     }
+    }
+   ],
+   "name": "Sheep farm",
+   "source": "art/assets/buildings/sheep-farm.py",
+   "reference": "art/reference/sheep-farm.jpg",
+   "meshHash": "c6f45f7f6c934b17",
+   "maxStage": 5
+  },
+  "smokehouse": {
+   "id": "smokehouse",
+   "kind": "building",
+   "size": "small",
+   "variants": [
+    {
+     "file": "models/smokehouse/v0.glb",
+     "tris": 7288,
+     "bounds": {
+      "min": [-0.9913, -0.0112, -0.7461],
+      "max": [0.7295, 1.9647, 0.7872]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.2, 0.0, 0.3409],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.2, 0.0, 0.7909],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [0.5777, 0.0, -0.1],
+       "yaw": 1.5708
+      },
+      "socket_in_1": {
+       "pos": [-0.7777, 0.03, -0.15],
+       "yaw": 1.5708
+      },
+      "socket_out_0": {
+       "pos": [0.15, 0.0, 0.6909],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/smokehouse/v1.glb",
+     "tris": 7656,
+     "bounds": {
+      "min": [-0.7164, -0.0076, -0.7692],
+      "max": [0.9636, 1.934, 0.8136]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.2, 0.0, 0.3674],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.2, 0.0, 0.8174],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.5577, 0.0, -0.1],
+       "yaw": -1.5708
+      },
+      "socket_in_1": {
+       "pos": [0.7577, 0.03, -0.15],
+       "yaw": -1.5708
+      },
+      "socket_out_0": {
+       "pos": [-0.15, 0.0, 0.7174],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/smokehouse/v2.glb",
+     "tris": 7728,
+     "bounds": {
+      "min": [-0.9714, -0.0078, -0.758],
+      "max": [0.7185, 1.9577, 0.7964]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.2, 0.0, 0.3524],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.2, 0.0, 0.8024],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [0.5601, 0.0, -0.1],
+       "yaw": 1.5708
+      },
+      "socket_in_1": {
+       "pos": [-0.7601, 0.03, -0.15],
+       "yaw": 1.5708
+      },
+      "socket_out_0": {
+       "pos": [0.15, 0.0, 0.7024],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/smokehouse/v3.glb",
+     "tris": 6408,
+     "bounds": {
+      "min": [-0.7207, -0.0099, -0.7485],
+      "max": [0.9755, 1.9078, 0.7895]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.2, 0.0, 0.3458],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.2, 0.0, 0.7958],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.5648, 0.0, -0.1],
+       "yaw": -1.5708
+      },
+      "socket_in_1": {
+       "pos": [0.7648, 0.03, -0.15],
+       "yaw": -1.5708
+      },
+      "socket_out_0": {
+       "pos": [-0.15, 0.0, 0.6958],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/smokehouse/v4.glb",
+     "tris": 7256,
+     "bounds": {
+      "min": [-0.9879, -0.0078, -0.7527],
+      "max": [0.736, 1.9185, 0.7935]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.2, 0.0, 0.3511],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.2, 0.0, 0.8011],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [0.5799, 0.0, -0.1],
+       "yaw": 1.5708
+      },
+      "socket_in_1": {
+       "pos": [-0.7799, 0.03, -0.15],
+       "yaw": 1.5708
+      },
+      "socket_out_0": {
+       "pos": [0.15, 0.0, 0.7011],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/smokehouse/v5.glb",
+     "tris": 7644,
+     "bounds": {
+      "min": [-0.7427, -0.006, -0.7596],
+      "max": [0.9981, 1.9962, 0.8008]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.2, 0.0, 0.3579],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.2, 0.0, 0.8079],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.5873, 0.0, -0.1],
+       "yaw": -1.5708
+      },
+      "socket_in_1": {
+       "pos": [0.7873, 0.03, -0.15],
+       "yaw": -1.5708
+      },
+      "socket_out_0": {
+       "pos": [-0.15, 0.0, 0.7079],
+       "yaw": 0
+      }
+     }
+    }
+   ],
+   "name": "Smokehouse",
+   "source": "art/assets/buildings/smokehouse.py",
+   "reference": "art/reference/smokehouse.jpg",
+   "meshHash": "99f178cbadc9b894",
+   "maxStage": 5
+  },
   "stone": {
    "id": "stone",
    "kind": "good",
@@ -4103,6 +6890,198 @@
    "reference": "art/reference/stump.jpg",
    "meshHash": "1774240f7afbb486"
   },
+  "tannery": {
+   "id": "tannery",
+   "kind": "building",
+   "size": "small",
+   "variants": [
+    {
+     "file": "models/tannery/v0.glb",
+     "tris": 6480,
+     "bounds": {
+      "min": [-1.2472, -0.0499, -0.9822],
+      "max": [1.0904, 1.3073, 0.9952]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.1202, 0.0, 0.1372],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.1202, 0.0, 0.6122],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [1.0222, 0.0, -0.75],
+       "yaw": 1.5708
+      },
+      "socket_out_0": {
+       "pos": [0.425, 0.0, 0.275],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.425, 0.0, 0.475],
+       "yaw": 2.3562
+      }
+     }
+    },
+    {
+     "file": "models/tannery/v1.glb",
+     "tris": 6584,
+     "bounds": {
+      "min": [-1.0904, -0.0509, -0.9838],
+      "max": [1.2483, 1.2844, 0.9893]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.1314, 0.0, 0.1388],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.1314, 0.0, 0.6138],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [-1.0233, 0.0, -0.75],
+       "yaw": -1.5708
+      },
+      "socket_out_0": {
+       "pos": [-0.425, 0.0, 0.275],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.425, 0.0, 0.475],
+       "yaw": -2.3562
+      }
+     }
+    },
+    {
+     "file": "models/tannery/v2.glb",
+     "tris": 5720,
+     "bounds": {
+      "min": [-1.2164, -0.0509, -0.9863],
+      "max": [1.0348, 1.271, 0.9689]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.1026, 0.0, 0.1413],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.1026, 0.0, 0.6163],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [0.9914, 0.0, -0.75],
+       "yaw": 1.5708
+      },
+      "socket_out_0": {
+       "pos": [0.425, 0.0, 0.275],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.425, 0.0, 0.475],
+       "yaw": 2.3562
+      }
+     }
+    },
+    {
+     "file": "models/tannery/v3.glb",
+     "tris": 7100,
+     "bounds": {
+      "min": [-1.0557, -0.0493, -0.9924],
+      "max": [1.2312, 1.2525, 1.0217]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.1284, 0.0, 0.1474],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.1284, 0.0, 0.6224],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [-1.0062, 0.0, -0.75],
+       "yaw": -1.5708
+      },
+      "socket_out_0": {
+       "pos": [-0.425, 0.0, 0.275],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.425, 0.0, 0.475],
+       "yaw": -2.3562
+      }
+     }
+    },
+    {
+     "file": "models/tannery/v4.glb",
+     "tris": 5864,
+     "bounds": {
+      "min": [-1.2011, -0.0505, -0.9795],
+      "max": [1.0232, 1.3011, 0.979]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.0648, 0.0, 0.1345],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.0648, 0.0, 0.6095],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [0.9761, 0.0, -0.75],
+       "yaw": 1.5708
+      },
+      "socket_out_0": {
+       "pos": [0.425, 0.0, 0.275],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.425, 0.0, 0.475],
+       "yaw": 2.3562
+      }
+     }
+    },
+    {
+     "file": "models/tannery/v5.glb",
+     "tris": 5672,
+     "bounds": {
+      "min": [-1.0454, -0.05, -0.984],
+      "max": [1.2255, 1.2706, 0.9859]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.0698, 0.0, 0.139],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.0698, 0.0, 0.614],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [-1.0005, 0.0, -0.75],
+       "yaw": -1.5708
+      },
+      "socket_out_0": {
+       "pos": [-0.425, 0.0, 0.275],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.425, 0.0, 0.475],
+       "yaw": -2.3562
+      }
+     }
+    }
+   ],
+   "name": "Tannery",
+   "source": "art/assets/buildings/tannery.py",
+   "reference": "art/reference/tannery.jpg",
+   "meshHash": "5efd63fe37b6a83b",
+   "maxStage": 5
+  },
   "tool-axe": {
    "id": "tool-axe",
    "kind": "prop",
@@ -4300,10 +7279,10 @@
     {
      "file": "models/tree-leafy-0/v0_winter.glb",
      "season": "winter",
-     "tris": 48,
+     "tris": 152,
      "bounds": {
       "min": [-0.0233, -0.0216, -0.025],
-      "max": [0.0457, 0.341, 0.0713]
+      "max": [0.0587, 0.2797, 0.0722]
      },
      "sockets": {}
     },
@@ -4330,10 +7309,10 @@
     {
      "file": "models/tree-leafy-0/v1_winter.glb",
      "season": "winter",
-     "tris": 48,
+     "tris": 132,
      "bounds": {
-      "min": [-0.0284, -0.021, -0.0683],
-      "max": [0.0247, 0.3626, 0.0223]
+      "min": [-0.0545, -0.021, -0.0828],
+      "max": [0.0247, 0.3278, 0.0223]
      },
      "sockets": {}
     },
@@ -4360,10 +7339,10 @@
     {
      "file": "models/tree-leafy-0/v2_winter.glb",
      "season": "winter",
-     "tris": 48,
+     "tris": 132,
      "bounds": {
-      "min": [-0.0885, -0.021, -0.0229],
-      "max": [0.0249, 0.3196, 0.025]
+      "min": [-0.0924, -0.021, -0.0229],
+      "max": [0.0249, 0.2662, 0.0417]
      },
      "sockets": {}
     },
@@ -4390,10 +7369,10 @@
     {
      "file": "models/tree-leafy-0/v3_winter.glb",
      "season": "winter",
-     "tris": 48,
+     "tris": 152,
      "bounds": {
-      "min": [-0.0696, -0.0203, -0.0319],
-      "max": [0.0213, 0.3487, 0.0243]
+      "min": [-0.0787, -0.0203, -0.0502],
+      "max": [0.0213, 0.2913, 0.0243]
      },
      "sockets": {}
     },
@@ -4420,10 +7399,10 @@
     {
      "file": "models/tree-leafy-0/v4_winter.glb",
      "season": "winter",
-     "tris": 48,
+     "tris": 132,
      "bounds": {
-      "min": [-0.0203, -0.021, -0.0237],
-      "max": [0.1033, 0.3391, 0.0238]
+      "min": [-0.0203, -0.021, -0.0327],
+      "max": [0.1018, 0.2813, 0.0238]
      },
      "sockets": {}
     },
@@ -4450,10 +7429,10 @@
     {
      "file": "models/tree-leafy-0/v5_winter.glb",
      "season": "winter",
-     "tris": 48,
+     "tris": 132,
      "bounds": {
-      "min": [-0.0326, -0.0217, -0.0248],
-      "max": [0.023, 0.329, 0.031]
+      "min": [-0.0544, -0.0217, -0.0285],
+      "max": [0.023, 0.3057, 0.0345]
      },
      "sockets": {}
     }
@@ -4465,7 +7444,7 @@
    "felled": "stump",
    "source": "art/assets/nature/tree-leafy-0.py",
    "reference": "art/reference/tree-leafy-0.jpg",
-   "meshHash": "175b621099712384"
+   "meshHash": "846d2ac106a64db6"
   },
   "tree-leafy-1": {
    "id": "tree-leafy-1",
@@ -4494,10 +7473,10 @@
     {
      "file": "models/tree-leafy-1/v0_winter.glb",
      "season": "winter",
-     "tris": 160,
+     "tris": 456,
      "bounds": {
-      "min": [-0.0723, -0.0236, -0.1055],
-      "max": [0.1585, 0.5946, 0.1608]
+      "min": [-0.0536, -0.0236, -0.1917],
+      "max": [0.1462, 0.5268, 0.1749]
      },
      "sockets": {}
     },
@@ -4524,10 +7503,10 @@
     {
      "file": "models/tree-leafy-1/v1_winter.glb",
      "season": "winter",
-     "tris": 200,
+     "tris": 628,
      "bounds": {
-      "min": [-0.1024, -0.0223, -0.1359],
-      "max": [0.0823, 0.7528, 0.0984]
+      "min": [-0.1612, -0.0223, -0.2611],
+      "max": [0.1222, 0.7924, 0.1814]
      },
      "sockets": {}
     },
@@ -4554,10 +7533,10 @@
     {
      "file": "models/tree-leafy-1/v2_winter.glb",
      "season": "winter",
-     "tris": 200,
+     "tris": 508,
      "bounds": {
-      "min": [-0.1706, -0.0223, -0.1408],
-      "max": [0.1073, 0.563, 0.1593]
+      "min": [-0.2079, -0.0223, -0.153],
+      "max": [0.1635, 0.5111, 0.2065]
      },
      "sockets": {}
     },
@@ -4584,10 +7563,10 @@
     {
      "file": "models/tree-leafy-1/v3_winter.glb",
      "season": "winter",
-     "tris": 160,
+     "tris": 416,
      "bounds": {
-      "min": [-0.1451, -0.0206, -0.1034],
-      "max": [0.1578, 0.6085, 0.1411]
+      "min": [-0.1615, -0.0206, -0.1302],
+      "max": [0.2103, 0.508, 0.1265]
      },
      "sockets": {}
     },
@@ -4614,10 +7593,10 @@
     {
      "file": "models/tree-leafy-1/v4_winter.glb",
      "season": "winter",
-     "tris": 200,
+     "tris": 508,
      "bounds": {
-      "min": [-0.1308, -0.0225, -0.1867],
-      "max": [0.1878, 0.6132, 0.1312]
+      "min": [-0.1577, -0.0225, -0.2701],
+      "max": [0.2615, 0.5475, 0.1771]
      },
      "sockets": {}
     },
@@ -4644,10 +7623,10 @@
     {
      "file": "models/tree-leafy-1/v5_winter.glb",
      "season": "winter",
-     "tris": 200,
+     "tris": 628,
      "bounds": {
-      "min": [-0.106, -0.0236, -0.0845],
-      "max": [0.1199, 0.683, 0.1264]
+      "min": [-0.1082, -0.0236, -0.162],
+      "max": [0.1918, 0.6792, 0.1418]
      },
      "sockets": {}
     }
@@ -4659,7 +7638,7 @@
    "felled": "stump",
    "source": "art/assets/nature/tree-leafy-1.py",
    "reference": "art/reference/tree-leafy-1.jpg",
-   "meshHash": "82f58fc699bfe049"
+   "meshHash": "25938e764338034f"
   },
   "tree-leafy-2": {
    "id": "tree-leafy-2",
@@ -4688,10 +7667,10 @@
     {
      "file": "models/tree-leafy-2/v0_winter.glb",
      "season": "winter",
-     "tris": 200,
+     "tris": 620,
      "bounds": {
-      "min": [-0.1549, -0.0254, -0.1703],
-      "max": [0.2216, 0.8665, 0.2305]
+      "min": [-0.2082, -0.0254, -0.1934],
+      "max": [0.259, 0.7696, 0.2544]
      },
      "sockets": {}
     },
@@ -4718,10 +7697,10 @@
     {
      "file": "models/tree-leafy-2/v1_winter.glb",
      "season": "winter",
-     "tris": 240,
+     "tris": 840,
      "bounds": {
-      "min": [-0.1659, -0.0234, -0.1986],
-      "max": [0.1636, 1.0887, 0.129]
+      "min": [-0.2536, -0.0234, -0.3651],
+      "max": [0.349, 1.13, 0.2299]
      },
      "sockets": {}
     },
@@ -4748,10 +7727,10 @@
     {
      "file": "models/tree-leafy-2/v2_winter.glb",
      "season": "winter",
-     "tris": 240,
+     "tris": 680,
      "bounds": {
-      "min": [-0.2431, -0.0234, -0.2102],
-      "max": [0.2106, 0.8183, 0.236]
+      "min": [-0.3024, -0.0234, -0.287],
+      "max": [0.3021, 0.7436, 0.3309]
      },
      "sockets": {}
     },
@@ -4778,10 +7757,10 @@
     {
      "file": "models/tree-leafy-2/v3_winter.glb",
      "season": "winter",
-     "tris": 200,
+     "tris": 600,
      "bounds": {
-      "min": [-0.2283, -0.0209, -0.1892],
-      "max": [0.2054, 0.8843, 0.2084]
+      "min": [-0.2349, -0.0209, -0.1894],
+      "max": [0.2958, 0.739, 0.3392]
      },
      "sockets": {}
     },
@@ -4808,10 +7787,10 @@
     {
      "file": "models/tree-leafy-2/v4_winter.glb",
      "season": "winter",
-     "tris": 240,
+     "tris": 660,
      "bounds": {
-      "min": [-0.2229, -0.0238, -0.2772],
-      "max": [0.2705, 0.8998, 0.2571]
+      "min": [-0.3366, -0.0238, -0.38],
+      "max": [0.3803, 0.8404, 0.3962]
      },
      "sockets": {}
     },
@@ -4838,10 +7817,10 @@
     {
      "file": "models/tree-leafy-2/v5_winter.glb",
      "season": "winter",
-     "tris": 240,
+     "tris": 820,
      "bounds": {
-      "min": [-0.1503, -0.0253, -0.1596],
-      "max": [0.1982, 0.9668, 0.1905]
+      "min": [-0.1299, -0.0253, -0.2157],
+      "max": [0.255, 1.0202, 0.3363]
      },
      "sockets": {}
     }
@@ -4853,7 +7832,7 @@
    "felled": "stump",
    "source": "art/assets/nature/tree-leafy-2.py",
    "reference": "art/reference/tree-leafy-2.jpg",
-   "meshHash": "bc740bbba8f1ad78"
+   "meshHash": "b027d26bc19420b9"
   },
   "tree-leafy-3": {
    "id": "tree-leafy-3",
@@ -4882,10 +7861,10 @@
     {
      "file": "models/tree-leafy-3/v0_winter.glb",
      "season": "winter",
-     "tris": 240,
+     "tris": 880,
      "bounds": {
-      "min": [-0.1936, -0.0285, -0.1927],
-      "max": [0.2586, 1.0857, 0.2625]
+      "min": [-0.267, -0.0285, -0.3266],
+      "max": [0.4132, 0.9643, 0.3182]
      },
      "sockets": {}
     },
@@ -4912,10 +7891,10 @@
     {
      "file": "models/tree-leafy-3/v1_winter.glb",
      "season": "winter",
-     "tris": 280,
+     "tris": 1144,
      "bounds": {
-      "min": [-0.216, -0.0254, -0.2599],
-      "max": [0.2208, 1.3696, 0.202]
+      "min": [-0.3791, -0.0254, -0.4579],
+      "max": [0.4286, 1.4358, 0.2739]
      },
      "sockets": {}
     },
@@ -4942,10 +7921,10 @@
     {
      "file": "models/tree-leafy-3/v2_winter.glb",
      "season": "winter",
-     "tris": 280,
+     "tris": 964,
      "bounds": {
-      "min": [-0.3042, -0.0253, -0.2812],
-      "max": [0.2941, 1.0049, 0.2942]
+      "min": [-0.3789, -0.0253, -0.387],
+      "max": [0.3315, 0.9965, 0.4141]
      },
      "sockets": {}
     },
@@ -4972,10 +7951,10 @@
     {
      "file": "models/tree-leafy-3/v3_winter.glb",
      "season": "winter",
-     "tris": 240,
+     "tris": 880,
      "bounds": {
-      "min": [-0.2773, -0.0214, -0.2521],
-      "max": [0.2566, 1.1267, 0.2984]
+      "min": [-0.2955, -0.0214, -0.2371],
+      "max": [0.2727, 0.924, 0.3951]
      },
      "sockets": {}
     },
@@ -5002,10 +7981,10 @@
     {
      "file": "models/tree-leafy-3/v4_winter.glb",
      "season": "winter",
-     "tris": 280,
+     "tris": 944,
      "bounds": {
-      "min": [-0.3059, -0.0259, -0.3399],
-      "max": [0.3511, 1.1155, 0.3236]
+      "min": [-0.3818, -0.0259, -0.4263],
+      "max": [0.4763, 1.0493, 0.469]
      },
      "sockets": {}
     },
@@ -5032,10 +8011,10 @@
     {
      "file": "models/tree-leafy-3/v5_winter.glb",
      "season": "winter",
-     "tris": 280,
+     "tris": 1144,
      "bounds": {
-      "min": [-0.2238, -0.0283, -0.1744],
-      "max": [0.2399, 1.1994, 0.2803]
+      "min": [-0.2215, -0.0283, -0.2647],
+      "max": [0.4024, 1.2214, 0.3952]
      },
      "sockets": {}
     }
@@ -5047,7 +8026,7 @@
    "felled": "stump",
    "source": "art/assets/nature/tree-leafy-3.py",
    "reference": "art/reference/tree-leafy-3.jpg",
-   "meshHash": "21179b8de8f951a3"
+   "meshHash": "1f5bcd1144cc40b7"
   },
   "tree-pine-0": {
    "id": "tree-pine-0",
@@ -5241,7 +8220,7 @@
    "felled": "stump",
    "source": "art/assets/nature/tree-pine-0.py",
    "reference": "art/reference/tree-pine-0.jpg",
-   "meshHash": "60a0e2e088e97bc0"
+   "meshHash": "86703d5b9dd0132c"
   },
   "tree-pine-1": {
    "id": "tree-pine-1",
@@ -5435,7 +8414,7 @@
    "felled": "stump",
    "source": "art/assets/nature/tree-pine-1.py",
    "reference": "art/reference/tree-pine-1.jpg",
-   "meshHash": "b53731ae404a196f"
+   "meshHash": "53d99549fe2bea04"
   },
   "tree-pine-2": {
    "id": "tree-pine-2",
@@ -5629,7 +8608,7 @@
    "felled": "stump",
    "source": "art/assets/nature/tree-pine-2.py",
    "reference": "art/reference/tree-pine-2.jpg",
-   "meshHash": "e1a7dea90cf66ffe"
+   "meshHash": "c76bff6a3a98d52d"
   },
   "tree-pine-3": {
    "id": "tree-pine-3",
@@ -5823,7 +8802,7 @@
    "felled": "stump",
    "source": "art/assets/nature/tree-pine-3.py",
    "reference": "art/reference/tree-pine-3.jpg",
-   "meshHash": "036d66d8adab8c22"
+   "meshHash": "fa5f5bf0b90e448d"
   },
   "tree-spruce-0": {
    "id": "tree-spruce-0",
@@ -6017,7 +8996,7 @@
    "felled": "stump",
    "source": "art/assets/nature/tree-spruce-0.py",
    "reference": "art/reference/tree-spruce-0.jpg",
-   "meshHash": "e4b75e15f8a7c068"
+   "meshHash": "6a45fb2003ddf2d5"
   },
   "tree-spruce-1": {
    "id": "tree-spruce-1",
@@ -6211,7 +9190,7 @@
    "felled": "stump",
    "source": "art/assets/nature/tree-spruce-1.py",
    "reference": "art/reference/tree-spruce-1.jpg",
-   "meshHash": "592328ced8f1af0a"
+   "meshHash": "1e6aab6055cbb5dc"
   },
   "tree-spruce-2": {
    "id": "tree-spruce-2",
@@ -6405,7 +9384,7 @@
    "felled": "stump",
    "source": "art/assets/nature/tree-spruce-2.py",
    "reference": "art/reference/tree-spruce-2.jpg",
-   "meshHash": "de20ae5455474c68"
+   "meshHash": "3f501417b75d1126"
   },
   "tree-spruce-3": {
    "id": "tree-spruce-3",
@@ -6599,7 +9578,7 @@
    "felled": "stump",
    "source": "art/assets/nature/tree-spruce-3.py",
    "reference": "art/reference/tree-spruce-3.jpg",
-   "meshHash": "f47da3e27726816a"
+   "meshHash": "ba05888bac394d1e"
   },
   "water": {
    "id": "water",
@@ -6650,6 +9629,367 @@
      "sockets": {}
     }
    ]
+  },
+  "weaver": {
+   "id": "weaver",
+   "kind": "building",
+   "size": "small",
+   "variants": [
+    {
+     "file": "models/weaver/v0.glb",
+     "tris": 6860,
+     "bounds": {
+      "min": [-1.2783, -0.0088, -0.8808],
+      "max": [1.1295, 1.4426, 0.8699]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.2013, 0.0, 0.3358],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.2013, 0.0, 0.8108],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-1.1462, 0.0, -0.325],
+       "yaw": 1.5708
+      },
+      "socket_out_0": {
+       "pos": [0.5438, 0.0, 0.45],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.4938, 0.04, 0.075],
+       "yaw": 3.1416
+      }
+     }
+    },
+    {
+     "file": "models/weaver/v1.glb",
+     "tris": 7900,
+     "bounds": {
+      "min": [-1.1459, -0.009, -0.8861],
+      "max": [1.2735, 1.3904, 0.8808]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.234, 0.0, 0.3411],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.234, 0.0, 0.8161],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [1.1413, 0.0, -0.325],
+       "yaw": -1.5708
+      },
+      "socket_out_0": {
+       "pos": [-0.5471, 0.0, 0.45],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.4971, 0.04, 0.075],
+       "yaw": -3.1416
+      }
+     }
+    },
+    {
+     "file": "models/weaver/v2.glb",
+     "tris": 6672,
+     "bounds": {
+      "min": [-1.3028, -0.0099, -0.8914],
+      "max": [1.1914, 1.4173, 0.8656]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.1679, 0.0, 0.3464],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.1679, 0.0, 0.8214],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-1.1706, 0.0, -0.325],
+       "yaw": 1.5708
+      },
+      "socket_out_0": {
+       "pos": [0.589, 0.0, 0.45],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.539, 0.04, 0.075],
+       "yaw": 3.1416
+      }
+     }
+    },
+    {
+     "file": "models/weaver/v3.glb",
+     "tris": 7104,
+     "bounds": {
+      "min": [-1.1651, -0.0077, -0.8935],
+      "max": [1.3089, 1.3772, 0.8645]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.1706, 0.0, 0.3485],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.1706, 0.0, 0.8235],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [1.1768, 0.0, -0.325],
+       "yaw": -1.5708
+      },
+      "socket_out_0": {
+       "pos": [-0.5751, 0.0, 0.45],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.5251, 0.04, 0.075],
+       "yaw": -3.1416
+      }
+     }
+    },
+    {
+     "file": "models/weaver/v4.glb",
+     "tris": 7992,
+     "bounds": {
+      "min": [-1.2817, -0.0092, -0.8718],
+      "max": [1.1703, 1.3708, 0.8824]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.2119, 0.0, 0.3268],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.2119, 0.0, 0.8018],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-1.1495, 0.0, -0.325],
+       "yaw": 1.5708
+      },
+      "socket_out_0": {
+       "pos": [0.5691, 0.0, 0.45],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.5191, 0.04, 0.075],
+       "yaw": 3.1416
+      }
+     }
+    },
+    {
+     "file": "models/weaver/v5.glb",
+     "tris": 6708,
+     "bounds": {
+      "min": [-1.177, -0.0075, -0.8892],
+      "max": [1.2884, 1.4075, 0.8706]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.1661, 0.0, 0.3442],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.1661, 0.0, 0.8192],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [1.1563, 0.0, -0.325],
+       "yaw": -1.5708
+      },
+      "socket_out_0": {
+       "pos": [-0.5706, 0.0, 0.45],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.5206, 0.04, 0.075],
+       "yaw": -3.1416
+      }
+     }
+    }
+   ],
+   "name": "Weaver",
+   "source": "art/assets/buildings/weaver.py",
+   "reference": "art/reference/weaver.jpg",
+   "meshHash": "fd6b2467eecda937",
+   "maxStage": 5
+  },
+  "well": {
+   "id": "well",
+   "kind": "building",
+   "size": "small",
+   "variants": [
+    {
+     "file": "models/well/v0.glb",
+     "tris": 4476,
+     "bounds": {
+      "min": [-1.0072, -0.0159, -0.8775],
+      "max": [1.0041, 1.2946, 0.7655]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.15, 0.02, 0.3233],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.15, 0.0, 0.7983],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.775, 0.02, 0.325],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.3833, 0.02, -0.025],
+       "yaw": -1.5708
+      }
+     }
+    },
+    {
+     "file": "models/well/v1.glb",
+     "tris": 4584,
+     "bounds": {
+      "min": [-1.0175, -0.015, -0.8238],
+      "max": [1.0072, 1.3066, 0.7686]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.15, 0.02, 0.3366],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.15, 0.0, 0.8116],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [0.775, 0.02, 0.325],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.3966, 0.02, -0.025],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/well/v2.glb",
+     "tris": 4476,
+     "bounds": {
+      "min": [-1.1243, -0.0159, -0.8757],
+      "max": [0.9645, 1.2817, 0.7669]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.15, 0.02, 0.3207],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.15, 0.0, 0.7957],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.775, 0.02, 0.325],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.6807, 0.02, -0.025],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/well/v3.glb",
+     "tris": 4640,
+     "bounds": {
+      "min": [-1.1081, -0.015, -0.9607],
+      "max": [1.0072, 1.2896, 0.7695]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.15, 0.02, 0.3099],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.15, 0.0, 0.7849],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [0.775, 0.02, 0.325],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.3699, 0.02, -0.025],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/well/v4.glb",
+     "tris": 4112,
+     "bounds": {
+      "min": [-1.1602, -0.015, -0.8172],
+      "max": [0.9491, 1.3041, 0.7681]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.15, 0.02, 0.3352],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.15, 0.0, 0.8102],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.775, 0.02, 0.325],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.3952, 0.02, -0.025],
+       "yaw": -1.5708
+      }
+     }
+    },
+    {
+     "file": "models/well/v5.glb",
+     "tris": 4572,
+     "bounds": {
+      "min": [-0.9642, -0.0155, -0.8774],
+      "max": [1.0072, 1.2604, 0.7671]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.15, 0.02, 0.3336],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.15, 0.0, 0.8086],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [0.775, 0.02, 0.325],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.6936, 0.02, -0.025],
+       "yaw": -1.5708
+      }
+     }
+    }
+   ],
+   "name": "Well",
+   "no_windows": true,
+   "source": "art/assets/buildings/well.py",
+   "reference": "art/reference/well.jpg",
+   "meshHash": "b784711177d3f8c8",
+   "maxStage": 5
   },
   "wheat": {
    "id": "wheat",

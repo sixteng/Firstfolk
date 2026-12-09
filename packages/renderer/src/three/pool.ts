@@ -48,6 +48,7 @@ export class InstancePool {
     const cap = Math.max(16, 1 << Math.ceil(Math.log2(Math.max(1, capacity))));
     const g = new THREE.BufferGeometry();
     for (const [name, attr] of Object.entries(model.geometry.attributes)) g.setAttribute(name, attr);
+    g.setIndex(model.geometry.index);
     this.inst = new Float32Array(cap * INST_ITEM_SIZE);
     const attr = new THREE.InstancedBufferAttribute(this.inst, INST_ITEM_SIZE);
     attr.setUsage(THREE.DynamicDrawUsage);
@@ -56,6 +57,8 @@ export class InstancePool {
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     if (this.coloured) mesh.setColorAt(0, new THREE.Color(1, 1, 1));
     mesh.frustumCulled = false;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
     mesh.count = 0;
     mesh.renderOrder = this.renderOrder;
     this.scene.add(mesh);

@@ -1,4 +1,4 @@
-import { defineModule, hashString, intArg, maxArgs, wordArg } from '@game/sim';
+import { defineModule, fixedState, hashString, intArg, maxArgs, wordArg } from '@game/sim';
 import {
   BuildRules,
   BUILD_KINDS,
@@ -124,8 +124,6 @@ export interface WorldState {
   starts: Offset[];
   fish: Uint32Array;
   fishCap: Uint32Array;
-  /** View only: whether the overview went out in a snapshot yet. Not game state. */
-  overviewSent: boolean;
   /** Placement vetoes and recent rejections. */
   build: BuildRules;
 }
@@ -256,6 +254,12 @@ function fillChunk(state: WorldState, input: ChunkGenInput, index: number): void
 }
 
 /** One chunk for the renderer. Generates it if needed, which never changes the state hash. */
+/**
+ * The worlds whose overview went out in a snapshot already. View only, so it is kept
+ * outside the state: a game loaded from a save sends it again.
+ */
+const overviewSent = new WeakSet<WorldState>();
+
 export function chunkData(state: WorldState, index: number): WorldChunkData {
   const width = state.layers.widthTiles;
   const baseCol = (index % state.layers.size.widthChunks) << CHUNK_SHIFT;
@@ -422,7 +426,6 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
       starts: [],
       fish: new Uint32Array(1),
       fishCap: new Uint32Array(1),
-      overviewSent: false,
       build: new BuildRules(),
     };
     state.build.add(groundVeto(state, config));
@@ -438,7 +441,8 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
 
     const terrain = {} as Record<GeneratedTerrain, number>;
     for (const name of GENERATED_TERRAINS) terrain[name] = terrainId(config, name);
-    const plan = buildPlan(seed, layers.widthTiles, layers.heightTiles, config.generation);
+    // Made from the seed and settings, read-only afterwards: saves leave it out.
+    const plan = fixedState(buildPlan(seed, layers.widthTiles, layers.heightTiles, config.generation));
     state.plan = plan;
     state.starts = plan.starts;
 
@@ -748,8 +752,8 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
       chunks: state.layers.takeDirtyChunks().map((index) => chunkData(state, index)),
       rejections: state.build.rejections.map((r) => ({ ...r })),
     };
-    if (!state.overviewSent) {
-      state.overviewSent = true;
+    if (!overviewSent.has(state)) {
+      overviewSent.add(state);
       snapshot.terrains = [...ctx.config.terrains];
       snapshot.overview = state.plan ? overviewOf(state.plan, ctx.config) : null;
       snapshot.starts = state.starts.map((s) => ({ ...s }));

@@ -1,5 +1,5 @@
 {
-  "$note": "Which model draws each thing the game shows. Paths are under art/models; {season} becomes the season art, {stage} 0..5. Colours are palette names from art/palette.json or #rrggbb. Things without a model are drawn as placeholders that follow the construction stages too.",
+  "$note": "Which model draws each thing the game shows. Paths are under art/models; {season} becomes the season art, {stage} 0..5. Colours are palette names from art/palette.json or #rrggbb. Things without a model are drawn as placeholders that follow the construction stages too. jobs: what each job wears (catalog props) and its work clip; decor: looks-only scatter of catalog nature models.",
   "scale": 0.55,
   "seasonArt": {
     "spring": "summer",
@@ -27,8 +27,59 @@
     "leafy": "pieces/tree_leafy_0_{season}.glb",
     "pine": "pieces/tree_pine_0_{season}.glb",
     "pineTerrains": ["tundra"],
-    "scale": 1.25
+    "scale": 1.25,
+    "species": {
+      "default": "leafy",
+      "terrains": {
+        "tundra": "spruce",
+        "mountain": "pine"
+      },
+      "mix": {
+        "species": "pine",
+        "percent": 15
+      }
+    },
+    "modelScale": 1.5
   },
+  "decor": [
+    {
+      "model": "grass-tuft",
+      "terrains": ["grass", "forest", "swamp"],
+      "percent": 22,
+      "scale": 1.8
+    },
+    {
+      "model": "flowers",
+      "terrains": ["grass"],
+      "percent": 6,
+      "scale": 1.6
+    },
+    {
+      "model": "bush",
+      "terrains": ["grass", "forest"],
+      "percent": 5,
+      "scale": 1.3
+    },
+    {
+      "model": "reeds",
+      "terrains": ["grass", "swamp", "sand"],
+      "percent": 45,
+      "shore": true,
+      "scale": 1.3
+    },
+    {
+      "model": "rock",
+      "terrains": ["mountain", "tundra"],
+      "percent": 18,
+      "scale": 1.4
+    },
+    {
+      "model": "rock",
+      "terrains": ["grass", "sand"],
+      "percent": 2,
+      "scale": 1.4
+    }
+  ],
   "buildings": {
     "*": {
       "placeholder": {
@@ -253,6 +304,70 @@
     "placeholder": {
       "shape": "figure",
       "body": "shirt"
+    }
+  },
+  "settlerScale": 1.4,
+  "jobs": {
+    "*": {},
+    "porter": {
+      "hat": "hat-carrier"
+    },
+    "woodcutter": {
+      "hat": "hat-woodcutter",
+      "tool": "tool-axe"
+    },
+    "sawmill": {
+      "tool": "tool-saw"
+    },
+    "quarry": {
+      "hat": "hat-stonecutter",
+      "tool": "tool-pick",
+      "work": "work-hammer"
+    },
+    "farm": {
+      "hat": "hat-farmer",
+      "tool": "tool-scythe"
+    },
+    "sheep-farm": {
+      "hat": "hat-farmer"
+    },
+    "pig-farm": {
+      "hat": "hat-farmer"
+    },
+    "mill": {
+      "hat": "hat-baker"
+    },
+    "bakery": {
+      "hat": "hat-baker"
+    },
+    "coal-mine": {
+      "hat": "hat-miner",
+      "tool": "tool-pick",
+      "work": "work-hammer"
+    },
+    "iron-mine": {
+      "hat": "hat-miner",
+      "tool": "tool-pick",
+      "work": "work-hammer"
+    },
+    "clay-pit": {
+      "hat": "hat-miner",
+      "tool": "tool-pick"
+    },
+    "smelter": {
+      "tool": "tool-hammer",
+      "work": "work-hammer"
+    },
+    "toolsmith": {
+      "tool": "tool-hammer",
+      "work": "work-hammer"
+    },
+    "weaponsmith": {
+      "tool": "tool-hammer",
+      "work": "work-hammer"
+    },
+    "kiln": {
+      "hat": "hat-builder"
     }
   },
   "goods": {

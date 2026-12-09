@@ -5,7 +5,14 @@ import { pathfindingModule } from '@game/pathfinding';
 import { populationModule } from '@game/population';
 import { createProductionModule, mergeProduction, parseProduction } from '@game/production';
 import { resourcesModule } from '@game/resources';
-import { modListHash, orderMods, Simulation, type AnyModule, type ModManifest } from '@game/sim';
+import {
+  modListHash,
+  orderMods,
+  Simulation,
+  type AnyModule,
+  type ConfigLayer,
+  type ModManifest,
+} from '@game/sim';
 import { timeModule } from '@game/time';
 import { tradeModule } from '@game/trade';
 import { worldModule } from '@game/world';
@@ -52,14 +59,22 @@ export interface GameSim {
   modHash: number;
 }
 
-/** A new game from a seed. The base game loads as a mod, like any other. */
-export function createGameSim(seed: number, extraMods: readonly GameMod[] = []): GameSim {
+/**
+ * A new game from a seed. The base game loads as a mod, like any other.
+ * `settings` are config layers put over the mods, such as the map settings a
+ * player picked: they are part of the game, so a save stores them too.
+ */
+export function createGameSim(
+  seed: number,
+  extraMods: readonly GameMod[] = [],
+  settings: readonly ConfigLayer[] = [],
+): GameSim {
   const base: GameMod = { ...(baseMod as ModManifest), production: baseProduction };
   const mods = orderMods([base, ...extraMods]) as GameMod[];
   const sim = new Simulation({
     seed,
     modules: gameModules(mods),
-    config: mods.map((mod) => mod.config ?? {}),
+    config: [...mods.map((mod) => mod.config ?? {}), ...settings],
   });
   return { sim, mods, modHash: modListHash(mods) };
 }

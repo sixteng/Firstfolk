@@ -8,10 +8,12 @@ Needs Node 22.12 or newer.
 
 ```sh
 npm install
-npm run dev        # http://localhost:5173  (add ?seed=123 for a fixed map)
+npm run dev        # http://localhost:5173  (?seed=123 or ?code=<seed code> skips the start screen)
 ```
 
-Drag to pan, scroll to zoom. The corner shows the seed, graphics backend, tick, game date and the state hash. Zoom out past 0.4 for the logistics map (depot areas, networks, porter flows).
+The game opens on a start screen: New game (a seed code plus map settings), Load game, Settings. A **seed code** such as `45AMW-V943C` packs the seed and the map settings with a check digit, so the same code gives the same world everywhere. **Saves** hold the seed, map settings, the game's state and every command sent. Loading restores the state and checks its hash (a long game loads in under a second); if that fails it replays the commands instead. Settings → Game → "Check saves on load", or `?verify=1`, always replays. They live in the browser's IndexedDB, and Export/Import moves them as `.json` files. Esc in a game cancels what you are doing, or opens the game menu (pause, save, load, settings). Settings → Controls rebinds the keys (saved in the browser, with a warning when two actions share one). The UI uses the "village workshop" style in `packages/game/src/ui/theme.css` (see `art/ui/README.md`).
+
+Drag to pan, scroll to zoom. The corner shows the seed code, graphics backend, tick, game date and the state hash. Zoom out past 0.4 for the logistics map (depot areas, networks, porter flows).
 
 What draws each thing is data: `mods/base/assets.json` maps building types, goods, depots, houses and porters to models in `art/models` (or placeholders until the art exists). When the art pipeline's catalog `mods/base/art/assets.json` exists, its assets replace the placeholders for matching ids. In the dev console, `view construction 40`, `view hour 22` and `view season winter` preview construction stages, night and seasons without touching the game.
 

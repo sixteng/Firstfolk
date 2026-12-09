@@ -3,6 +3,7 @@ import { Hasher, hashString } from './hash';
 import type { Services, SimEvents } from './index';
 import type { AnyModule, EventType, ModuleContext, ServiceName } from './module';
 import { Rng } from './rng';
+import { decodeState, encodeState, type EncodedState, type SnapshotClasses } from './snapshot';
 
 /** Simulation ticks per second of game time at normal speed. */
 export const TICKS_PER_SECOND = 10;
@@ -232,6 +233,52 @@ export class Simulation {
       if (entry.module.snapshot) modules[entry.module.id] = entry.module.snapshot(entry.state, entry.ctx);
     }
     return { tick: this._tick, modules };
+  }
+
+  /**
+   * Everything the game is, as JSON-safe data: tick, scheduled commands, each
+   * module's random generator and state. Call between ticks. `classes`: classes
+   * whose instances modules make during play (see snapshot.ts).
+   */
+  saveState(classes: SnapshotClasses = {}): EncodedState {
+    return encodeState(
+      {
+        tick: this._tick,
+        pending: this.pending,
+        modules: this.entries.map((e) => ({ id: e.module.id, rng: e.rng.state, state: e.state })),
+      },
+      classes,
+    );
+  }
+
+  /**
+   * Put saved state into this simulation, which must be freshly made with the
+   * same seed, modules and config. State is written into the existing objects,
+   * so services keep working. Check `hash()` against the saved hash afterwards.
+   */
+  loadState(data: EncodedState, classes: SnapshotClasses = {}): void {
+    if (this._tick !== 0) throw new Error('Load state only into a new simulation');
+    const target = {
+      tick: 0,
+      pending: this.pending,
+      modules: this.entries.map((e) => ({ id: e.module.id, rng: e.rng.state, state: e.state })),
+    };
+    const loaded = decodeState(data, target, classes) as typeof target;
+    if (
+      loaded.modules.length !== this.entries.length ||
+      loaded.modules.some((m, i) => m.id !== this.entries[i]!.module.id)
+    ) {
+      throw new Error('The saved state is for a different set of modules');
+    }
+    for (let i = 0; i < this.entries.length; i++) {
+      const entry = this.entries[i]!;
+      const m = loaded.modules[i]!;
+      if (m.rng !== entry.rng.state) entry.rng.state.set(m.rng);
+      entry.state = m.state;
+      entry.ctx.tick = loaded.tick;
+    }
+    this.pending = loaded.pending;
+    this._tick = loaded.tick;
   }
 
   /** A module's state, for tests and debugging tools. Game code goes through services. */

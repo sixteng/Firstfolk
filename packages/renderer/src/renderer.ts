@@ -22,6 +22,8 @@ export interface FrameBuilding {
   level: number;
   /** Someone works here right now. */
   working: boolean;
+  /** Workers assigned, whether or not they work right now (they still commute). */
+  workers?: number;
   /**
    * Construction progress in percent, 0 (staked out) to 100 (finished).
    * Left out for finished buildings.
@@ -140,4 +142,8 @@ export interface RendererOptions {
   assets?: AssetManifest;
   /** URL for a model file named in the manifest; null if the file is missing. */
   assetUrl?: (file: string) => string | null;
+  /** Canvas pixels per CSS pixel (the graphics setting). Default: the screen's, up to 2. */
+  pixelRatio?: number;
+  /** Smooth jagged edges. Default on. */
+  antialias?: boolean;
 }

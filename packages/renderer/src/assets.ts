@@ -20,7 +20,11 @@ export interface AssetManifest {
   vegetated: string[];
   /** How the `path-band` layer is drawn. */
   paths: PathStyle;
-  trees: { leafy: string; pine: string; pineTerrains: string[]; scale?: number };
+  trees: TreeStyle;
+  /** Natural models by id (catalog `nature` assets: rocks, bushes, stumps…), variants with `{season}`. */
+  nature?: Record<string, string[]>;
+  /** Small things scattered over the land by tile hash: grass, flowers, bushes, rocks. Looks only. */
+  decor?: DecorRule[];
   /** By building type id; `*` for types with no entry. */
   buildings: Record<string, ModelSpec>;
   depot: ModelSpec;
@@ -30,8 +34,74 @@ export interface AssetManifest {
   porter: ModelSpec;
   /** A worker standing by a building that is working. */
   worker: ModelSpec;
+  /** The animated settler (vertex animation textures) from the art catalog. Without it, placeholders. */
+  settler?: { vat: string };
+  /** Extra scale for settlers (and what they carry), so they read among buildings and trees. */
+  settlerScale?: number;
+  /** Things settlers wear or hold, by id (hat-*, tool-*): variant files. */
+  props?: Record<string, string[]>;
+  /** What settlers of a job wear, hold and do: by building type, `porter` for porters, `*` otherwise. */
+  jobs?: Record<string, JobSpec>;
   /** By good id; `*` for goods with no entry. */
   goods: Record<string, GoodSpec>;
+}
+
+export interface TreeStyle {
+  leafy: string;
+  pine: string;
+  pineTerrains: string[];
+  scale?: number;
+  /**
+   * Catalog trees by species, then growth stage (0 = sapling), then variants;
+   * `{season}` in the paths. Replaces `leafy` and `pine` when present.
+   */
+  models?: Record<string, string[][]>;
+  /** Extra scale for `models`: trees read larger than life from above. */
+  modelScale?: number;
+  /** Species on terrains that have none here: the default, then by terrain name. */
+  species?: {
+    default: string;
+    terrains?: Record<string, string>;
+    mix?: { species: string; percent: number };
+  };
+}
+
+export interface DecorRule {
+  /** Nature model id (see `nature`). */
+  model: string;
+  /** Terrains it grows on. */
+  terrains: string[];
+  /** Chance per tile without a tree, in percent. */
+  percent: number;
+  /** Also needs a water tile next to it (reeds). */
+  shore?: boolean;
+  scale?: number;
+}
+
+export interface JobSpec {
+  /** Prop ids (see `props`). */
+  hat?: string;
+  tool?: string;
+  /** Animation clip while working, such as "work" or "work-hammer". */
+  work?: string;
+}
+
+/** A place on a model: position in world units (front is +z) and a turn about y. */
+export interface Socket {
+  pos: [number, number, number];
+  yaw: number;
+}
+
+/** How a good stacks in a pile: a grid of cols (x) by rows (z) per layer, layers up by step y. */
+export interface StackSpec {
+  cols: number;
+  rows: number;
+  step: [number, number, number];
+  max: number;
+  /** Each layer one row shorter, like a log pile. */
+  taper?: boolean;
+  /** Side by side, never stacked (animals). */
+  spread?: boolean;
 }
 
 export interface PathStyle {
@@ -59,6 +129,8 @@ export interface ModelSpec {
   placeholder?: PlaceholderSpec;
   /** Extra scale on top of the manifest's. */
   scale?: number;
+  /** Sockets of each variant, by name without the `socket_` prefix (door, entry, work_0, out_0…). */
+  sockets?: Record<string, Socket>[];
 }
 
 export interface PlaceholderSpec {
@@ -80,6 +152,10 @@ export interface GoodSpec {
   colour: string;
   /** A doorstep pile model, `{season}` allowed. Otherwise the pile is stacked from `shape`. */
   pile?: string;
+  /** Catalog models of one unit (world units), variants. Drawn instead of `shape` once loaded. */
+  models?: string[];
+  /** How units stack in a pile, for `models`. */
+  stack?: StackSpec;
 }
 
 /**
@@ -89,7 +165,33 @@ export interface GoodSpec {
  */
 export interface ArtCatalog {
   version: number;
-  assets: Record<string, { kind: string; variants: { file: string; season?: string }[] }>;
+  assets: Record<string, CatalogAsset>;
+}
+
+interface CatalogAsset {
+  kind: string;
+  variants: { file: string; season?: string; sockets?: Record<string, Socket> }[];
+  /** Trees: species and growth stage. */
+  tree?: string;
+  growthStage?: number;
+  stack?: StackSpec;
+}
+
+/** Variant files with the season part turned into `{season}`, each once, in order. */
+function seasonTemplates(variants: CatalogAsset['variants']): string[] {
+  const out: string[] = [];
+  for (const v of variants) {
+    const file = CATALOG_PREFIX + (v.season ? v.file.replace(`_${v.season}.`, '_{season}.') : v.file);
+    if (!out.includes(file)) out.push(file);
+  }
+  return out;
+}
+
+/** Socket names without the exporter's `socket_` prefix. */
+function socketsOf(v: CatalogAsset['variants'][number]): Record<string, Socket> {
+  const out: Record<string, Socket> = {};
+  for (const [name, socket] of Object.entries(v.sockets ?? {})) out[name.replace(/^socket_/, '')] = socket;
+  return out;
 }
 
 /** Prefix for files that live in the art catalog's folder rather than art/models. */
@@ -105,17 +207,53 @@ export function withArtCatalog(
 ): AssetManifest {
   if (!catalog) return manifest;
   const buildings = { ...manifest.buildings };
+  const goods = { ...manifest.goods };
+  const props: Record<string, string[]> = { ...manifest.props };
+  const nature: Record<string, string[]> = { ...manifest.nature };
+  const treeModels: Record<string, string[][]> = {};
+  let settler = manifest.settler;
   for (const id of Object.keys(catalog.assets).sort()) {
     const asset = catalog.assets[id]!;
-    if (asset.kind !== 'building' || asset.variants.length === 0) continue;
-    const before = buildings[id] ?? (/^(depot|house)-\d+$/.test(id) ? undefined : buildings['*']);
-    buildings[id] = {
-      variants: asset.variants.map((v) => CATALOG_PREFIX + v.file),
-      hexUnits: true,
-      placeholder: before?.placeholder ?? manifest.house.placeholder,
-    };
+    if (asset.variants.length === 0) continue;
+    switch (asset.kind) {
+      case 'building': {
+        const before = buildings[id] ?? (/^(depot|house)-\d+$/.test(id) ? undefined : buildings['*']);
+        buildings[id] = {
+          variants: asset.variants.map((v) => CATALOG_PREFIX + v.file),
+          hexUnits: true,
+          placeholder: before?.placeholder ?? manifest.house.placeholder,
+          sockets: asset.variants.map(socketsOf),
+        };
+        break;
+      }
+      case 'good':
+        goods[id] = {
+          ...(goods[id] ?? goods['*'] ?? { shape: 'sack', colour: 'sack' }),
+          models: asset.variants.map((v) => CATALOG_PREFIX + v.file),
+          ...(asset.stack ? { stack: asset.stack } : {}),
+        };
+        break;
+      case 'prop':
+        props[id] = asset.variants.map((v) => CATALOG_PREFIX + v.file);
+        break;
+      case 'settler':
+        // The animated settler; its vertex animation bake sits next to its models.
+        if (id === 'settler') {
+          const dir = asset.variants[0]!.file.replace(/[^/]*$/, '');
+          settler = { vat: `${CATALOG_PREFIX}${dir}vat.json` };
+        }
+        break;
+      case 'nature':
+        if (asset.tree !== undefined && asset.growthStage !== undefined) {
+          const stages = (treeModels[asset.tree] ??= []);
+          stages[asset.growthStage] = seasonTemplates(asset.variants);
+        } else nature[id] = seasonTemplates(asset.variants);
+        break;
+    }
   }
-  return { ...manifest, buildings };
+  const trees =
+    Object.keys(treeModels).length > 0 ? { ...manifest.trees, models: treeModels } : manifest.trees;
+  return { ...manifest, buildings, goods, props, nature, trees, ...(settler ? { settler } : {}) };
 }
 
 /** Everything a placeholder: used when no manifest is given. */
