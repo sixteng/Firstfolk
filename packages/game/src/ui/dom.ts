@@ -65,7 +65,6 @@ export const UI_CSS = `
 #ui-palette .ff-card .free { font-style: italic; }
 /* locked: greyed, with what it still needs instead of what it makes */
 /* warnings in the top bar */
-#ui-top .ff-chip.alert { background: rgb(122 38 24 / 0.9); border-color: var(--ff-tile); cursor: help; }
 /* the defeat screen: a board over a dimmed world */
 #ui-defeat { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgb(20 12 6 / 0.55); z-index: 40; pointer-events: auto; }
 #ui-defeat[hidden] { display: none; }

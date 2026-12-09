@@ -79,6 +79,15 @@ const patchBuilding =
 
 // ------------------------------------------------------------------------ HUD
 
+/** Tools and food running low, and cold homes. */
+function warnings(m: Parameters<NonNullable<UiOptions['patch']>>[0]): void {
+  for (const n of m.population.networks) n.coldHouses = 3;
+  for (const s of m.outcome.supplies) {
+    if (s.id === 'tools') Object.assign(s, { stock: 4, daysLeft: 2, alert: true });
+    if (s.id === 'food') Object.assign(s, { stock: 31, daysLeft: 6, alert: true });
+  }
+}
+
 const hud = stories(
   'HUD',
   [PLAYER_UI],
@@ -86,11 +95,17 @@ const hud = stories(
     ui('Settled', () => undefined, {
       notes: 'Date, settlers, idle, porters. The build bar sits at the bottom.',
     }),
-    ui('Cold homes', () => undefined, {
-      patch: (m) => {
-        for (const n of m.population.networks) n.coldHouses = 3;
-      },
-      notes: 'An extra chip appears when homes are short of firewood.',
+    ui('Warnings', () => undefined, {
+      patch: warnings,
+      notes: 'Warnings sit in a list on the right, not in the top bar. Cold homes are a warning too.',
+    }),
+    ui('Warnings beside a building panel', (d) => open(d, hq(d)), {
+      patch: warnings,
+      notes: 'The list moves left of the open building panel instead of hiding under it.',
+    }),
+    ui('Warnings behind the Storage window', (d) => open(d, hq(d), 'storage'), {
+      patch: warnings,
+      notes: 'The wide Storage window leaves no room: the list hides until it closes.',
     }),
     ui('Before founding', () => undefined, {
       world: 'new',

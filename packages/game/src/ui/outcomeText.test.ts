@@ -42,6 +42,8 @@ describe('outcome texts', () => {
     });
     expect(alerts.map((a) => a.text)).toEqual(['Tools: 2 days left', 'Food: 5 days left', 'HQ empty 2 days']);
     expect(alerts[2]!.title).toContain('6 more days');
+    expect(alerts.map((a) => a.severity)).toEqual(['danger', 'warn', 'danger']);
+    expect(alerts.map((a) => a.id)).toEqual(['supply:tools', 'supply:food', 'hq-empty']);
   });
 
   it('words leaving and defeat', () => {
