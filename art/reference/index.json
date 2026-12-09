@@ -12,7 +12,7 @@
   "image": "bread.jpg"
  },
  "brewery": {
-  "meshHash": "ae66653fd9d9fc74",
+  "meshHash": "ebb58d3a6483ac70",
   "image": "brewery.jpg"
  },
  "bricks": {
@@ -188,7 +188,7 @@
   "image": "settler-pose.jpg"
  },
  "smokehouse": {
-  "meshHash": "58ab0d9ec67451ab",
+  "meshHash": "ac38dd9c228cc36a",
   "image": "smokehouse.jpg"
  },
  "stone": {
