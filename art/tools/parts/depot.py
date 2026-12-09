@@ -12,6 +12,7 @@ import kit
 from kit import C, mix, smooth
 from parts import settlement as S
 from parts import life
+from parts import yards as Y
 
 LEVELS = {  # x/y in kit metres; yard = (x, y) of the yard pallets, fence = (x_left, x_right, y_front, gate_l, gate_r)
     0: dict(W=(3.0, 3.2), D=1.7, cy=.75, hgt=(1.45, 1.55), room=1.05, z0=.22, upper=0,
@@ -172,6 +173,19 @@ def build(a, level):
             S.bench(p, -W / 2 - .35, cy - .1, yaw=math.pi / 2, L=.6)
         elif e == "scales":
             S.scales(p, x_open0 - .3 if room else -W / 2 - .45, front - .5 if room else front - .3)
+
+    # ---- back and gable (batch 6, every side counts): the depot reads as a depot from all six turns
+    rr = Y.rng(a, 61)
+    Y.sign_board(p, xc, back, z0 + hgt - .55, sz[0], player, facing=1)       # the sign, readable from behind
+    hz = top + .04
+    Y.gable_hatch(p, W / 2, cy, hz, 1, w=.44 + .06 * level, h=min(.5, rise * .62))   # loading hatch, hoist beam
+    if room:
+        Y.back_window(a, -W / 2 + room / 2, back, z0 + .82)
+    if up:
+        for x in (-1.15, 1.15):
+            Y.back_window(a, x * W / 5.4, back, z0 + hgt + .08 + up * .55, shutter=False)
+    Y.cart(p, .15 - .35 * level, back + .62, yaw=math.pi + rr.uniform(-.2, .2), load="crates" if level else None, r=rr)
+    Y.crate_stack(p, W / 2 - .5, back + .45, rr, yaw=rr.uniform(-.3, .3), n=3 + (level > 0) + (level > 1))
 
     a.socket("door", (xc, front - .3, 0))
     a.socket("entry", (xc, L["entry"], 0))

@@ -14,6 +14,7 @@ from parts import settlement as st
 from parts import producers as pr
 from parts import farmstead as fs
 from parts import smithy as sm
+from parts import yards as Y
 
 META = {
     "id": "weaponsmith",
@@ -118,6 +119,7 @@ def build(a):
               smooth_shade=False)
         p.player = keep
         p.limb((tx + .05, ty - .1, .7), (tx + .2, ty - .55, .98), .014, .012, seg=4, colour=C["plank"])
+    Y.ridge_pennant(p, cx, d / 2 - .02, z0 + hgt + rise - .08, C["p_blue"], h=.6)   # batch 6: colour from every side
     kit.banner(p, xl - .1, d / 2 - .2, 0, C["p_blue"], h=r.uniform(1.6, 1.85))
     # a grinding stone for edges, by the chimney
     pr.grindstone(p, sx + .15, sy - .85)

@@ -11,6 +11,7 @@ from kit import C, mix, smooth
 from parts import food as fd
 from parts import settlement as st
 from parts import producers as pr
+from parts import yards as Y
 
 META = {
     "id": "salt-works",
@@ -87,6 +88,7 @@ def build(a):
             kit.log_x(p, (cx - w / 2 - .3, cy + .1 + (i - 1 + k * .5) * .17, .08 + k * .14), length=.7, r=.07, yaw=math.pi / 2)
     a.socket("out_0", (cx - w / 2 - .4, cy - d / 2 - .55, 0), yaw=0)
     a.socket("work_0", (cx, cy - d / 2 + .15, .1), yaw=0)
+    Y.ridge_pennant(p, cx + w / 2 - .02, cy, ph + .2 + pitch - .08, C["p_blue"], h=.6)   # batch 6: colour from every side
     kit.banner(p, cx - w / 2 - .1, cy + d / 2 + .1, 0, C["p_blue"], h=r.uniform(1.3, 1.6))
     if r.random() < .5:
         st.barrel(p, bx + .05, by - .7)
