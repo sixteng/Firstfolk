@@ -608,7 +608,12 @@ export class Entities {
       }
       for (const b of f.buildings ?? []) {
         // A house or depot site draws as the house or depot it will be.
-        const site0 = b.type === 'house' ? mf.house : b.type === 'depot' ? mf.depot : undefined;
+        const site0 =
+          b.type === 'house'
+            ? (mf.buildings['house-0'] ?? mf.house)
+            : b.type === 'depot'
+              ? (mf.buildings['depot-0'] ?? mf.depot)
+              : undefined;
         const spec = mf.buildings[b.type] ??
           site0 ??
           mf.buildings['*'] ?? { placeholder: { shape: 'house' as const } };
