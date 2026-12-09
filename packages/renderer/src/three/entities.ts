@@ -270,6 +270,11 @@ export class Entities {
   /** Each farm's fields draped over the ground as one model, by layout; `used` is the last refill that drew it. */
   private readonly draped = new Map<string, { model: Model; used: number }>();
   private refills = 0;
+  /** Each farm's latest draped fields (key into `draped`), drawn while newer ones wait their turn. */
+  private readonly lastDraped = new Map<string, string>();
+  /** Farms draped in this refill; a farm left waiting asks for another refill next frame. */
+  private drapedThisRefill = 0;
+  private drapePending = false;
   /** Footprint half sizes by model geometry (see footprintOf). */
   private readonly footprints = new WeakMap<THREE.BufferGeometry, { hx: number; hz: number }>();
 
@@ -593,6 +598,7 @@ export class Entities {
     }
     const items: DrapeItem[] = [];
     const layout: string[] = [];
+    const fieldTiles: [number, number][] = [];
     for (const [c, r] of candidates) {
       if (items.length >= FIELDS_PER_FARM) break;
       const p = offsetToWorld(c, r);
@@ -614,23 +620,45 @@ export class Entities {
       const yaw = ((hash >>> 9) % 6) * (Math.PI / 3);
       items.push({ geometry: fine, x: p.x, z: p.y, yaw });
       layout.push(`${c},${r},${file}`);
+      fieldTiles.push([c, r]);
     }
     if (items.length === 0) return;
     // One model per farm, following the ground under every vertex, so slopes and hilltops don't cover it.
-    const key = `${farm.col},${farm.row}|${this.standGround}|${this.lib.version}|${layout.join(';')}`;
+    // Draped again only when the ground under these fields changes, not for every change on the map.
+    const farmKey = `${farm.col},${farm.row}`;
+    const key = `${farmKey}|${this.lib.version}|${layout.join(';')}|${this.groundUnder(fieldTiles)}`;
     let d = this.draped.get(key);
     if (!d) {
-      const origin = { x: centre.x, y: this.tileTop(farm.col, farm.row), z: centre.y };
-      const geometry = drape(items, this.groundAt, origin);
-      d = { model: { geometry, height: 0, final: true }, used: 0 };
-      d.model.geometry.userData.origin = origin;
-      this.draped.set(key, d);
+      // Draping is slow (tens of ms): one farm per refill. The others keep their last fields
+      // and are draped on the next frames.
+      const last = this.draped.get(this.lastDraped.get(farmKey) ?? '');
+      if (this.drapedThisRefill > 0) {
+        this.drapePending = true;
+        if (!last) return;
+        d = last;
+      } else {
+        this.drapedThisRefill++;
+        const origin = { x: centre.x, y: this.tileTop(farm.col, farm.row), z: centre.y };
+        const geometry = drape(items, this.groundAt, origin);
+        d = { model: { geometry, height: 0, final: true }, used: 0 };
+        d.model.geometry.userData.origin = origin;
+        this.draped.set(key, d);
+        this.lastDraped.set(farmKey, key);
+      }
     }
     d.used = this.refills;
     const o = d.model.geometry.userData.origin as { x: number; y: number; z: number };
-    this.fixed
-      .pool(`fields:${farm.col},${farm.row}`, d.model)
-      .add(this.m.makeTranslation(o.x, o.y, o.z), FINISHED);
+    this.fixed.pool(`fields:${farmKey}`, d.model).add(this.m.makeTranslation(o.x, o.y, o.z), FINISHED);
+  }
+
+  /** The heights of some tiles and their neighbours, as a key: the ground a draped model lies on. */
+  private groundUnder(tiles: readonly (readonly [number, number])[]): string {
+    const heights: number[] = [];
+    for (const [c, r] of tiles) {
+      heights.push(this.tileTop(c, r));
+      for (const [dc, dr] of offsetSteps(r)) heights.push(this.tileTop(c + dc, r + dr));
+    }
+    return heights.map((h) => h.toFixed(3)).join(',');
   }
 
   /** Free draped fields no refill has drawn for a while (off screen, or the stage moved on). */
@@ -639,6 +667,8 @@ export class Entities {
       if (this.refills - d.used > DRAPED_KEEP_REFILLS) {
         d.model.geometry.dispose();
         this.draped.delete(key);
+        const farm = key.slice(0, key.indexOf('|'));
+        if (this.lastDraped.get(farm) === key) this.lastDraped.delete(farm);
       }
   }
 
@@ -790,7 +820,7 @@ export class Entities {
       `${this.serial}|${ground}|${this.lib.version}|${season}|${overrides.construction}|${map}|${fieldStage}` +
       (rect ? `|${rect.x0},${rect.x1},${rect.z0},${rect.z1}` : '');
     const t0 = performance.now();
-    if (key !== this.fixedKey) {
+    if (key !== this.fixedKey || this.drapePending) {
       if (ground !== this.standGround || this.lib.version !== this.standModels) {
         this.stands.clear();
         this.standGround = ground;
@@ -865,6 +895,8 @@ export class Entities {
     rect: DrawRect | null,
   ): void {
     this.refills++;
+    this.drapedThisRefill = 0;
+    this.drapePending = false;
     this.fixed.begin();
     this.fixedGoods.begin();
     this.placed = [];
