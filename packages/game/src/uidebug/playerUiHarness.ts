@@ -76,6 +76,13 @@ function stubRenderer(pointer: { tile: { col: number; row: number } | null }): R
     tileToScreen: () => null,
     setHighlights: (list: readonly Highlight[]) => {
       document.body.dataset['highlights'] = String(list.length);
+      // Tiles per style (and network), for agents checking what the map would show.
+      const styles = new Map<string, number>();
+      for (const h of list) {
+        const k = h.network === undefined ? h.style : `${h.style}:${h.network}`;
+        styles.set(k, (styles.get(k) ?? 0) + 1);
+      }
+      document.body.dataset['highlightStyles'] = [...styles].map(([k, n]) => `${k}=${n}`).join(' ');
     },
   };
   return new Proxy(stub as Renderer, {

@@ -1,6 +1,7 @@
-import type { DepotSnapshot, LogisticsSnapshot } from '@game/logistics';
+import { LOGISTICS_DEFAULTS, type DepotSnapshot, type LogisticsSnapshot } from '@game/logistics';
 import type { HouseSnapshot, PopulationSnapshot } from '@game/population';
 import type { BuildingSnapshot, ProductionSnapshot } from '@game/production';
+import type { Highlight } from '@game/renderer';
 import type { TradeHouseSnapshot, TradeSnapshot } from '@game/trade';
 import { hexDistance, offsetToAxial } from '@game/world';
 
@@ -153,4 +154,75 @@ export function tilesAround(col: number, row: number, radius: number): { col: nu
     }
   }
   return out;
+}
+
+/** Area radius of a new depot, and of the HQ, in tiles (the base game's numbers). */
+export const NEW_DEPOT_RADIUS = LOGISTICS_DEFAULTS.depotLevels[0]!.radius;
+export const HQ_RADIUS = LOGISTICS_DEFAULTS.hq.radius;
+
+/** Area radius of what a blueprint puts down, if it is a depot (or the HQ). */
+export function blueprintRadius(blueprint: Blueprint): number | null {
+  return blueprint.kind === 'depot' ? NEW_DEPOT_RADIUS : blueprint.kind === 'found' ? HQ_RADIUS : null;
+}
+
+/**
+ * Depot areas for the map while the player places something: every depot's
+ * area in its network's colour (overlaps show darker), depots still being
+ * built as planned areas, and the area of the depot under the cursor.
+ */
+export function depotAreaHighlights(
+  depots: readonly Pick<DepotSnapshot, 'col' | 'row' | 'radius' | 'network'>[],
+  planned: readonly { col: number; row: number }[],
+  ghost: { col: number; row: number; radius: number } | null,
+): Highlight[] {
+  const list: Highlight[] = [];
+  for (const d of depots) {
+    for (const t of tilesAround(d.col, d.row, d.radius))
+      list.push({ ...t, style: 'area', network: d.network });
+  }
+  for (const p of planned) {
+    for (const t of tilesAround(p.col, p.row, NEW_DEPOT_RADIUS)) list.push({ ...t, style: 'planned' });
+  }
+  if (ghost)
+    for (const t of tilesAround(ghost.col, ghost.row, ghost.radius)) list.push({ ...t, style: 'ghost' });
+  return list;
+}
+
+/**
+ * The networks a new depot's area would touch, lowest first: depots whose
+ * areas overlap or touch form one network (the logistics module's rule).
+ */
+export function networksTouched(
+  depots: readonly Pick<DepotSnapshot, 'col' | 'row' | 'radius' | 'network'>[],
+  col: number,
+  row: number,
+  radius: number,
+): number[] {
+  const at = offsetToAxial(col, row);
+  const out = new Set<number>();
+  for (const d of depots) {
+    if (hexDistance(at, offsetToAxial(d.col, d.row)) <= radius + d.radius + 1) out.add(d.network);
+  }
+  return [...out].sort((a, b) => a - b);
+}
+
+/** Does a new depot's area touch a depot still being built (which has no network yet)? */
+export function touchesPlanned(
+  planned: readonly { col: number; row: number }[],
+  col: number,
+  row: number,
+  radius: number,
+): boolean {
+  const at = offsetToAxial(col, row);
+  return planned.some((p) => hexDistance(at, offsetToAxial(p.col, p.row)) <= radius + NEW_DEPOT_RADIUS + 1);
+}
+
+/**
+ * Words for what a new depot does to the networks, for the placement tip.
+ * `planned`: it touches a depot still being built, whose network it will share.
+ */
+export function networkNote(touched: readonly number[], planned = false): string {
+  if (touched.length === 0) return planned ? 'joins the depot being built nearby' : 'starts a new network';
+  if (touched.length === 1) return `joins network ${touched[0]}`;
+  return `links networks ${touched.slice(0, -1).join(', ')} and ${touched[touched.length - 1]} into one`;
 }

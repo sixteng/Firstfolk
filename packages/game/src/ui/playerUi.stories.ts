@@ -6,7 +6,7 @@
 import baseUi from '@game/mod-base/ui.json';
 import { mountPlayerUi, type UiDriver, type UiOptions } from '../uidebug/playerUiHarness';
 import { stories, type Story, type StoryContext } from '../uidebug/stories';
-import type { Thing } from './placement';
+import { NEW_DEPOT_RADIUS, networksTouched, type Thing } from './placement';
 
 const PLAYER_UI = 'ui/playerUi.ts';
 
@@ -175,6 +175,44 @@ const placement = stories(
       {
         notes: 'Red, with the rules’ reason, over a tile that is taken.',
       },
+    ),
+    ui(
+      'Depot joining a network',
+      placeAt('depot', (d) =>
+        must(
+          d.world.q<{ col: number; row: number } | null>(`build-spot depot ${hq(d).col + 10} ${hq(d).row} 4`),
+          'free tile',
+        ),
+      ),
+      {
+        notes:
+          'The tip says which network the new depot joins (or links). This gallery draws no map: in the game, every depot area also shows in its network’s colour, with the new depot’s own area at the pointer.',
+      },
+    ),
+    ui(
+      'Depot starting a new network',
+      placeAt('depot', (d) => {
+        // A free tile out of reach of every depot area, wherever the world has one.
+        const depots = d.things('depot').map((t) => t.info);
+        const h = hq(d);
+        for (const [dc, dr] of [
+          [30, 0],
+          [-30, 0],
+          [0, 30],
+          [0, -30],
+          [24, 24],
+          [-24, 24],
+          [24, -24],
+          [-24, -24],
+        ] as const) {
+          const at = d.world.q<{ col: number; row: number } | null>(
+            `build-spot depot ${h.col + dc} ${h.row + dr} 6`,
+          );
+          if (at && networksTouched(depots, at.col, at.row, NEW_DEPOT_RADIUS).length === 0) return at;
+        }
+        throw new Error('The world has no free tile away from every depot');
+      }),
+      { notes: 'Far from every depot area: the tip says it starts a new network.' },
     ),
     ui(
       'Headquarters tool',

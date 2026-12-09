@@ -1,7 +1,20 @@
 import type { DepotSnapshot } from '@game/logistics';
 import type { HouseSnapshot } from '@game/population';
 import { describe, expect, it } from 'vitest';
-import { canBuildQuery, MapIndex, placeCommand, placementVerdict, tilesAround } from './placement';
+import {
+  blueprintRadius,
+  canBuildQuery,
+  depotAreaHighlights,
+  HQ_RADIUS,
+  MapIndex,
+  networkNote,
+  networksTouched,
+  NEW_DEPOT_RADIUS,
+  placeCommand,
+  placementVerdict,
+  tilesAround,
+  touchesPlanned,
+} from './placement';
 
 const depot = (col: number, row: number, radius = 6): DepotSnapshot => ({
   id: 0,
@@ -81,5 +94,45 @@ describe('placement', () => {
     expect(tilesAround(10, 11, 0)).toHaveLength(1);
     expect(tilesAround(10, 11, 1)).toHaveLength(7);
     expect(tilesAround(10, 10, 6)).toHaveLength(127);
+  });
+});
+
+describe('depot areas while placing', () => {
+  const depots = [
+    { col: 10, row: 10, radius: 6, network: 0 },
+    { col: 40, row: 10, radius: 6, network: 2 },
+  ];
+
+  it('colours each depot area by its network and adds planned and ghost areas', () => {
+    const list = depotAreaHighlights(depots, [{ col: 10, row: 30 }], { col: 25, row: 10, radius: 6 });
+    const count = (pred: (h: (typeof list)[number]) => boolean) => list.filter(pred).length;
+    const area = tilesAround(0, 0, 6).length;
+    expect(count((h) => h.style === 'area' && h.network === 0)).toBe(area);
+    expect(count((h) => h.style === 'area' && h.network === 2)).toBe(area);
+    expect(count((h) => h.style === 'planned')).toBe(tilesAround(0, 0, NEW_DEPOT_RADIUS).length);
+    expect(count((h) => h.style === 'ghost')).toBe(area);
+  });
+
+  it('finds the networks a new depot would touch', () => {
+    // Areas of radius 6 touch up to 13 tiles apart.
+    expect(networksTouched(depots, 23, 10, 6)).toEqual([0]);
+    expect(networksTouched(depots, 25, 10, 6)).toEqual([]);
+    expect(networksTouched(depots, 25, 10, 8)).toEqual([0, 2]);
+  });
+
+  it('says what a new depot does to the networks', () => {
+    expect(networkNote([])).toBe('starts a new network');
+    expect(networkNote([3])).toBe('joins network 3');
+    expect(networkNote([0, 2])).toBe('links networks 0 and 2 into one');
+    expect(networkNote([0, 2, 5])).toBe('links networks 0, 2 and 5 into one');
+    expect(networkNote([], true)).toBe('joins the depot being built nearby');
+    expect(touchesPlanned([{ col: 10, row: 10 }], 23, 10, 6)).toBe(true);
+    expect(touchesPlanned([{ col: 10, row: 10 }], 24, 10, 6)).toBe(false);
+  });
+
+  it('knows the area of a depot and of the HQ only', () => {
+    expect(blueprintRadius({ kind: 'depot' })).toBe(NEW_DEPOT_RADIUS);
+    expect(blueprintRadius({ kind: 'found' })).toBe(HQ_RADIUS);
+    expect(blueprintRadius({ kind: 'house' })).toBeNull();
   });
 });
