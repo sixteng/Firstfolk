@@ -2,9 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { drawnLoop, walkPhase, workDress } from './settlers';
 
 const FS = 'node:fs';
-const { readFileSync } = (await import(/* @vite-ignore */ FS)) as {
-  readFileSync(path: URL, enc: 'utf8'): string;
-};
+const { readFileSync } = (await import(/* @vite-ignore */ FS)) as { readFileSync(path: URL, enc: 'utf8'): string };
 const mod = new URL('../../../../mods/base/', import.meta.url);
 const manifest = JSON.parse(readFileSync(new URL('assets.json', mod), 'utf8')) as {
   jobs: Record<string, { hat?: string; tool?: string; work?: string; carry?: string }>;
@@ -47,7 +45,7 @@ describe('walkPhase', () => {
 });
 
 describe('workDress', () => {
-  it("plays the job's work clip with its hat, tool and carried good", () => {
+  it('plays the job\'s work clip with its hat, tool and carried good', () => {
     expect(workDress({ hat: 'hat-baker', work: 'work-carry-sack', carry: 'flour' })).toEqual({
       clip: 'work-carry-sack',
       hat: 'hat-baker',
