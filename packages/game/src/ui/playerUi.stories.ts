@@ -46,8 +46,14 @@ const hq = (d: UiDriver) =>
 /** A depot that isn't the HQ, in the home network (it has store rules). */
 const depot = (d: UiDriver) =>
   must(
-    d.things('depot').find((t) => !t.info.hq && t.info.network === 0),
+    d.things('depot').find((t) => !t.info.hq && t.info.network === 0 && t.info.parent === undefined),
     'depot',
+  );
+/** A depot add-on of a type (warehouse, porter-lodge), built by the HQ in the settled world. */
+const addOn = (d: UiDriver, type: string) =>
+  must(
+    d.things('depot').find((t) => t.info.type === type),
+    type,
   );
 const building = (d: UiDriver, pick: (t: Extract<Thing, { kind: 'building' }>) => boolean, what: string) =>
   must(d.things('building').find(pick), what);
@@ -512,6 +518,68 @@ const hqPanel = stories(
   ],
 );
 
+const addOnPanels = stories(
+  'Warehouse and porter lodge',
+  [PLAYER_UI, 'ui/stockWindow.ts', 'ui/kinds.ts'],
+  [
+    ui('Warehouse', (d) => open(d, addOn(d, 'warehouse')), {
+      notes: 'Belongs to the HQ: no area, porters or upgrade, just storage and its rules.',
+    }),
+    ui('Warehouse: Storage tab', (d) => open(d, addOn(d, 'warehouse'), 'storage'), {
+      notes: 'The same Allow / Deny / Clear out ledger as a depot; ◀ ▶ step through the network’s stores.',
+    }),
+    ui('Porter lodge', (d) => open(d, addOn(d, 'porter-lodge')), {
+      notes: 'Porters with a stepper like a depot’s; no Storage tab, it holds nothing.',
+    }),
+    ui(
+      'Add-on outside every area',
+      async (d) => {
+        const id = addOn(d, 'porter-lodge').id;
+        d.push((m) => {
+          const x = m.logistics.depots.find((y) => y.id === id);
+          if (x) {
+            x.parent = -1;
+            x.network = -1;
+            x.staff = 0;
+            x.granted = 0;
+          }
+        });
+        await open(d, addOn(d, 'porter-lodge'));
+      },
+      { notes: 'Its depot was torn down: it stands idle until a depot area reaches it again.' },
+    ),
+    ui(
+      'Depot with add-ons',
+      (d) =>
+        open(
+          d,
+          must(
+            d.things('depot').find((t) => (t.info.addOns?.length ?? 0) > 0),
+            'depot with add-ons',
+          ),
+        ),
+      {
+        notes: 'The Add-ons row counts them; what its warehouses hold and how many porters its lodges add.',
+      },
+    ),
+    ui(
+      'Placing a warehouse',
+      placeAt('warehouse', (d) =>
+        must(
+          d.world.q<{ col: number; row: number } | null>(
+            `build-spot depot:warehouse ${hq(d).col} ${hq(d).row} 14`,
+          ),
+          'warehouse spot',
+        ),
+      ),
+      {
+        notes:
+          'The tip names the depot it would join. Outside every area the tip says no depot reaches here.',
+      },
+    ),
+  ],
+);
+
 const depotPanel = stories(
   'Depot',
   [PLAYER_UI, 'ui/stockWindow.ts'],
@@ -865,6 +933,7 @@ export default [
   buildingPanel,
   hqPanel,
   depotPanel,
+  addOnPanels,
   housePanel,
   upgrades,
   tradePanel,

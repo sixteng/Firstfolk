@@ -268,6 +268,8 @@ export function blueprintRadius(
   depotRadius: Readonly<Record<string, number>> = {},
 ): number | null {
   const kind = kindOf(blueprint.id);
+  // An add-on has no area: placing it shows the areas it may go in.
+  if (kind.addOn) return null;
   if (kind.rule === 'depot') return depotRadius[kind.depotType ?? 'depot'] ?? kind.radius ?? null;
   return kind.radius ?? null;
 }
@@ -307,7 +309,11 @@ export function depotAreaHighlights(
   ghost: { col: number; row: number; radius: number; unserved?: readonly number[] } | null,
 ): Highlight[] {
   const list: Highlight[] = [];
-  for (const d of depots) list.push(...areaHighlights(d.col, d.row, d.radius, 'area', d.unserved, d.network));
+  for (const d of depots) {
+    // Add-ons (warehouses, porter lodges) have no area.
+    if (d.radius <= 0) continue;
+    list.push(...areaHighlights(d.col, d.row, d.radius, 'area', d.unserved, d.network));
+  }
   for (const p of planned)
     list.push(...areaHighlights(p.col, p.row, p.radius ?? NEW_DEPOT_RADIUS, 'planned'));
   if (ghost) list.push(...areaHighlights(ghost.col, ghost.row, ghost.radius, 'ghost', ghost.unserved));
@@ -331,9 +337,38 @@ export function networksTouched(
   const at = offsetToAxial(col, row);
   const out = new Set<number>();
   for (const d of depots) {
+    if (d.radius <= 0) continue;
     if (hexDistance(at, offsetToAxial(d.col, d.row)) <= radius + d.radius + 1) out.add(d.network);
   }
   return [...out].sort((a, b) => a - b);
+}
+
+/**
+ * The depot an add-on placed on a tile would join: the nearest whose area
+ * holds the tile (ties: lowest id), as the logistics module picks it. Null =
+ * none: an add-on can't go there.
+ */
+export function depotJoined<D extends Pick<DepotSnapshot, 'id' | 'col' | 'row' | 'radius' | 'unserved'>>(
+  depots: readonly D[],
+  col: number,
+  row: number,
+): D | null {
+  const at = offsetToAxial(col, row);
+  let best: D | null = null;
+  let bestDist = Infinity;
+  for (const d of depots) {
+    if (d.radius <= 0) continue;
+    const k = hexDistance(at, offsetToAxial(d.col, d.row));
+    if (k > d.radius || k >= bestDist) continue;
+    let unserved = false;
+    for (let i = 0; i + 1 < d.unserved.length; i += 2) {
+      if (d.unserved[i] === col && d.unserved[i + 1] === row) unserved = true;
+    }
+    if (unserved) continue;
+    best = d;
+    bestDist = k;
+  }
+  return best;
 }
 
 /** Does a new depot's area touch a depot still being built (which has no network yet)? */

@@ -911,7 +911,11 @@ function removeDepot(s: LogisticsState, ctx: Ctx, d: number): void {
         if (s.pFinal[p]! >= 0) add(s.dInbound, s.pFinal[p]!, s.pGood[p]!, -1);
       }
       goHome(s, ctx, p);
-    } else if ((st === Porter.Carry || st === Porter.Collect) && s.pDestKind[p] === DEST_DEPOT && s.pDest[p] === d) {
+    } else if (
+      (st === Porter.Carry || st === Porter.Collect) &&
+      s.pDestKind[p] === DEST_DEPOT &&
+      s.pDest[p] === d
+    ) {
       // A relay into the removed depot: the unit is lost (one still on a shelf stays there).
       dropJob(s, p);
       goHome(s, ctx, p);
@@ -1787,7 +1791,11 @@ function depotSnapshots(s: LogisticsState, ctx: Ctx): DepotSnapshot[] {
       row: s.dRow[d]!,
       level: s.dLevel[d]!,
       hq: d === s.hq,
-      ...(isAddOn(s, ctx, d) ? { parent: parentOf(s, d) } : group.length > 1 ? { addOns: group.slice(1) } : {}),
+      ...(isAddOn(s, ctx, d)
+        ? { parent: parentOf(s, d) }
+        : group.length > 1
+          ? { addOns: group.slice(1) }
+          : {}),
       radius: level(s, ctx, d).radius,
       storage: level(s, ctx, d).storage,
       network: s.dNetwork[d]!,
@@ -2469,11 +2477,13 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       help: 'Every depot type (depot first) with its sizes from level 0 up; add-ons (warehouse, porter lodge) say so',
       run: (_s, args, ctx) => (
         maxArgs(args, 0),
-        [{ type: 'depot', levels: ctx.config.depotLevels, addOn: false }, ...ctx.config.depotTypes].map((t) => ({
-          type: t.type,
-          levels: t.levels.map((l) => ({ ...l })),
-          addOn: t.addOn === true,
-        }))
+        [{ type: 'depot', levels: ctx.config.depotLevels, addOn: false }, ...ctx.config.depotTypes].map(
+          (t) => ({
+            type: t.type,
+            levels: t.levels.map((l) => ({ ...l })),
+            addOn: t.addOn === true,
+          }),
+        )
       ),
     },
     'depot-reach': {

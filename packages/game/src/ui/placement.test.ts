@@ -6,6 +6,7 @@ import {
   blueprintRadius,
   canBuildQuery,
   depotAreaHighlights,
+  depotJoined,
   HQ_RADIUS,
   isUnderConstruction,
   MapIndex,
@@ -220,5 +221,26 @@ describe('isUnderConstruction', () => {
     expect(isUnderConstruction({ kind: 'building', id: 1, col: 3, row: 4, info: building() })).toBe(false);
     expect(isUnderConstruction({ kind: 'house', id: 0, col: 1, row: 2, info: house(1, 2) })).toBe(false);
     expect(isUnderConstruction({ kind: 'depot', id: 0, col: 5, row: 6, info: depot(5, 6) })).toBe(false);
+  });
+});
+
+describe('depot add-ons when placing', () => {
+  const at = (id: number, col: number, row: number, radius = 6) => ({ ...depot(col, row, radius), id });
+  it('has no area of its own: placing one shows only the areas it may go in', () => {
+    expect(blueprintRadius({ id: 'warehouse' })).toBeNull();
+    expect(blueprintRadius({ id: 'porter-lodge' })).toBeNull();
+    const warehouse = { ...at(3, 12, 10, 0), parent: 0 };
+    expect(depotAreaHighlights([warehouse], [], null)).toEqual([]);
+    expect(networksTouched([warehouse], 13, 10, 6)).toEqual([]);
+  });
+
+  it('joins the nearest depot whose area holds the tile, as the game does', () => {
+    const depots = [at(0, 10, 10), at(1, 16, 10), { ...at(2, 12, 10, 0), parent: 0 }];
+    expect(depotJoined(depots, 11, 10)?.id).toBe(0);
+    expect(depotJoined(depots, 15, 10)?.id).toBe(1);
+    expect(depotJoined(depots, 40, 40)).toBeNull();
+    // A tile its porters can't reach isn't in its area.
+    const cut = [{ ...at(0, 10, 10), unserved: [11, 10] }];
+    expect(depotJoined(cut, 11, 10)).toBeNull();
   });
 });

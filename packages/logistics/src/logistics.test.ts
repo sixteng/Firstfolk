@@ -712,8 +712,11 @@ describe('logistics', () => {
       ],
     };
     const snapDepots = (sim: Simulation) =>
-      (sim.snapshot().modules['logistics'] as { depots: { id: number; parent?: number; addOns?: number[] }[] })
-        .depots;
+      (
+        sim.snapshot().modules['logistics'] as {
+          depots: { id: number; parent?: number; addOns?: number[] }[];
+        }
+      ).depots;
 
     it('joins the network of the depot whose area holds it, with no area of its own', () => {
       const sim = makeSim({ logistics: ADDONS });
@@ -777,7 +780,9 @@ describe('logistics', () => {
     });
 
     it("lets lodge porters serve the depot's area from the lodge, home again after", () => {
-      const sim = makeSim({ logistics: { ...ADDONS, depotLevels: [{ radius: 6, storage: 4, porterSlots: 0 }] } });
+      const sim = makeSim({
+        logistics: { ...ADDONS, depotLevels: [{ radius: 6, storage: 4, porterSlots: 0 }] },
+      });
       command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
       command(sim, 'logistics/placeDepot', { col: 33, row: 33, type: 'porter-lodge' });
       run(sim, 2);
@@ -840,7 +845,9 @@ describe('logistics', () => {
     });
 
     it('clears a warehouse out to the depot on request', () => {
-      const sim = makeSim({ logistics: { ...ADDONS, depotLevels: [{ radius: 6, storage: 20, porterSlots: 2 }] } });
+      const sim = makeSim({
+        logistics: { ...ADDONS, depotLevels: [{ radius: 6, storage: 20, porterSlots: 2 }] },
+      });
       command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
       command(sim, 'logistics/placeDepot', { col: 34, row: 30, type: 'warehouse' });
       run(sim, 2);
@@ -856,7 +863,9 @@ describe('logistics', () => {
     it('turns down an add-on with an area in the config', () => {
       expect(() =>
         makeSim({
-          logistics: { depotTypes: [{ type: 'w', addOn: true, levels: [{ radius: 2, storage: 5, porterSlots: 0 }] }] },
+          logistics: {
+            depotTypes: [{ type: 'w', addOn: true, levels: [{ radius: 2, storage: 5, porterSlots: 0 }] }],
+          },
         }),
       ).toThrow(/radius must be 0/);
     });

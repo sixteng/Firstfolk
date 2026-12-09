@@ -45,6 +45,17 @@ export const KIND_LOOKS: Readonly<Record<string, KindLook>> = {
     home: true,
     residents: false,
   },
+  // A depot's add-ons. The warehouse is only a store: a lantern at the door, nobody home.
+  warehouse: { levelled: false, turned: true, lit: 'always', works: 'never', home: false, residents: false },
+  // Porters sleep here: lit and smoking like a depot.
+  'porter-lodge': {
+    levelled: false,
+    turned: true,
+    lit: 'always',
+    works: 'never',
+    home: true,
+    residents: false,
+  },
 };
 
 export const lookOf = (type: string): KindLook => KIND_LOOKS[type] ?? DEFAULT_LOOK;
@@ -76,6 +87,10 @@ export function buildingSpec(mf: AssetManifest, id: string): ModelSpec {
   if (kind === 'depot') return mf.buildings['depot-0'] ?? mf.depot;
   // Stand-in until the mountain depot has art of its own: the small depot.
   if (kind === 'mountain-depot') return mf.buildings['depot-0'] ?? mf.depot;
+  // Stand-ins until the depot add-ons have art of their own: the big depot's
+  // store for the warehouse, a small house for the porter lodge.
+  if (kind === 'warehouse') return mf.buildings['depot-2'] ?? mf.depot;
+  if (kind === 'porter-lodge') return mf.buildings['house-0'] ?? mf.house;
   return mf.buildings['*'] ?? { placeholder: { shape: 'house' } };
 }
 

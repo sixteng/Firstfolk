@@ -160,6 +160,8 @@ export class LogisticsMap {
     const y = (col: number, row: number) => tileTop(col, row) + 0.3;
     if (full || areas) {
       for (const d of depots) {
+        // Add-ons (warehouses, porter lodges) have no area of their own.
+        if (d.radius <= 0) continue;
         const p = offsetToWorld(d.col, d.row);
         const r = (d.radius + 0.5) * SQRT3;
         this.add(this.areas, p.x, y(d.col, d.row), p.y, r, r, 0, networkColour(d.network));
@@ -172,7 +174,7 @@ export class LogisticsMap {
         for (let b = a + 1; b < depots.length; b++) {
           const da = depots[a]!;
           const db = depots[b]!;
-          if (da.network !== db.network) continue;
+          if (da.network !== db.network || da.radius <= 0 || db.radius <= 0) continue;
           const pa = offsetToWorld(da.col, da.row);
           const pb = offsetToWorld(db.col, db.row);
           const reach = (da.radius + db.radius + 1) * SQRT3;

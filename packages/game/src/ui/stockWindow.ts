@@ -131,7 +131,12 @@ export function createStockWindow(
   function render(d: DepotSnapshot | null, depots: DepotSnapshot[]): void {
     const changed = d?.id !== depot?.id || d?.network !== depot?.network;
     depot = d;
-    members = d ? depots.filter((x) => x.network === d.network).sort((a, b) => a.id - b.id) : [];
+    // Stores only: a porter lodge holds nothing.
+    members = d
+      ? depots
+          .filter((x) => x.network === d.network && (x.storage > 0 || x.id === d.id))
+          .sort((a, b) => a.id - b.id)
+      : [];
     if (changed) {
       lines = null;
       chosen = null;

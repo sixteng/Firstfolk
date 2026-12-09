@@ -211,7 +211,8 @@ export class ScenarioBot {
   /** Depots of a network, nearest to a tile first. */
   nearestDepot(network: number, to: Tile): DepotInfo | null {
     const list = this.depots()
-      .filter((d) => d.network === network)
+      // Add-ons (warehouses, porter lodges) have no area to chain from.
+      .filter((d) => d.network === network && d.radius > 0)
       .sort((a, b) => dist(a, to) - dist(b, to) || a.id - b.id);
     return list[0] ?? null;
   }

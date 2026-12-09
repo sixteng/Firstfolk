@@ -13,7 +13,8 @@ import { buildMenu, type MenuItem } from './buildMenu';
 import { capital, el, UI_CSS } from './dom';
 import { icon } from './icons';
 import { statsBody, STATS_CSS, type BuildingStats } from './statsView';
-import { depotName, kindOf, SPECIAL_KINDS } from './kinds';
+import { depotKind, depotName, kindOf, SPECIAL_KINDS } from './kinds';
+import type { DepotSnapshot } from '@game/logistics';
 import { createStockWindow, STOCK_CSS } from './stockWindow';
 import { recipeRows } from './recipeView';
 import { hexDistance, offsetToAxial } from '@game/world';
@@ -36,6 +37,7 @@ import {
   canBuildQuery,
   areaHighlights,
   depotAreaHighlights,
+  depotJoined,
   startZoneHighlights,
   depotReachQuery,
   isUnderConstruction,
@@ -779,13 +781,16 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       const check = placementAt(hover.col, hover.row);
       const radius = blueprintRadius(placing, depotRadius);
       // A depot says what it does to the networks: the coloured areas show the same.
+      const joins = kindOf(placing.id).addOn ? depotJoined(index.depots, hover.col, hover.row) : null;
       const note =
         radius !== null && kindOf(placing.id).rule === 'depot'
           ? ` · ${networkNote(
               networksTouched(index.depots, hover.col, hover.row, radius),
               touchesPlanned(snap.logistics?.building ?? [], hover.col, hover.row, radius),
             )}`
-          : '';
+          : joins
+            ? ` · joins ${depotName(joins)}`
+            : '';
       const turnKey = host.keyName('rotate');
       tip.textContent = check.ok
         ? `${blueprintName(placing)}${note}: click to place · ${turnKey} to turn · right-click to stop`
@@ -1318,6 +1323,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           removeButton(`remove-site ${c.site}`, 'Goods delivered to it are lost'),
         ),
       );
+    } else if (t.info.parent !== undefined) {
+      body.push(...addOnInfo(t.info, close));
     } else {
       const d = t.info;
       const q = t.quarters;
@@ -1369,6 +1376,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         ),
         row('Area', `${d.radius} tiles`),
         row('Storage', `${stored} / ${d.storage}`),
+        ...addOnRows(d),
       );
       if (q?.cold) body.push(el('div', { class: 'warn' }, 'Cold: short of firewood'));
       const rules = Object.values(d.rules);
@@ -1393,9 +1401,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           level: d.level,
           levels: levels.length,
           cost: [],
-          gives: next
-            ? `Storage ${now.storage} → ${next.storage}, porters ${now.porterSlots} → ${next.porterSlots}, area ${now.radius} → ${next.radius} tiles`
-            : '',
+          gives: next ? levelGains(now, next) : '',
           upgrade: `upgrade-depot ${d.id}`,
           cancel: '',
         });
@@ -1412,8 +1418,99 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     info.replaceChildren(...body);
   }
 
-  /** The building panel's tabs a thing has: Storage for depots, Statistics for finished producers. */
+  /**
+   * A depot's add-ons in its panel: how many of each, and what they bring to
+   * the depot's own storage and porters.
+   */
+  function addOnRows(d: DepotSnapshot): Node[] {
+    const ids = d.addOns ?? [];
+    const all = snap.logistics?.depots ?? [];
+    const mine = all.filter((a) => ids.includes(a.id));
+    const store = mine.reduce((n, a) => n + a.storage, 0);
+    const porters = mine.reduce((n, a) => n + a.staff, 0);
+    const counts = new Map<string, number>();
+    for (const a of mine) counts.set(a.type ?? 'depot', (counts.get(a.type ?? 'depot') ?? 0) + 1);
+    const list = [...counts].map(([k, n]) => `${n} ${kindOf(k).name.toLowerCase()}${n > 1 ? 's' : ''}`);
+    if (mine.length === 0)
+      return d.hq
+        ? []
+        : [
+            el(
+              'div',
+              { class: 'dim' },
+              'More storage or porters: build a warehouse or a porter lodge in its area',
+            ),
+          ];
+    const held = mine.reduce((n, a) => n + Object.values(a.stock).reduce((x, y) => x + y, 0), 0);
+    return [
+      row('Add-ons', list.join(', ')),
+      ...(store > 0 ? [row('In warehouses', `${held} / ${store}`)] : []),
+      ...(porters > 0 || mine.some((a) => a.wanted > 0) ? [row('Lodge porters', String(porters))] : []),
+    ];
+  }
+
+  /** A warehouse's or porter lodge's panel: the depot it belongs to and what it holds. */
+  function addOnInfo(d: DepotSnapshot, close: HTMLElement): Node[] {
+    const all = snap.logistics?.depots ?? [];
+    const parent = all.find((a) => a.id === d.parent);
+    const stored = Object.values(d.stock).reduce((a, b) => a + b, 0);
+    const out: Node[] = [
+      el('div', { class: 'ff-title' }, depotName(d), close),
+      ...(d.storage > 0 ? [panelTabs('general', { kind: 'depot', info: d } as Thing)] : []),
+      picture({ kind: 'depot', info: d } as Thing),
+      el('div', { class: 'dim' }, kindOf(depotKind(d)).hint),
+      row(
+        'Belongs to',
+        parent
+          ? depotName(parent)
+          : el('span', { class: 'warn' }, 'none: no depot area reaches it, so it stands idle'),
+      ),
+      ...(parent ? [row('Network', String(d.network))] : []),
+    ];
+    if (d.wanted > 0 || d.staff > 0 || (depotLevels[d.type ?? '']?.[0]?.porterSlots ?? 0) > 0) {
+      out.push(
+        row(
+          'Porters',
+          stepper(
+            `${d.staff} / ${d.wanted}`,
+            d.wanted > 0 ? `porters ${d.id} ${d.wanted - 1}` : null,
+            `porters ${d.id} ${d.wanted + 1}`,
+          ),
+          el('span', { class: 'dim' }, ` granted ${d.granted}`),
+        ),
+      );
+    }
+    if (d.storage > 0) out.push(row('Storage', `${stored} / ${d.storage}`));
+    const rules = Object.values(d.rules);
+    if (rules.length > 0) {
+      const denied = rules.filter((r) => r === 'deny').length;
+      const clearing = rules.length - denied;
+      out.push(
+        row(
+          'Rules',
+          [denied > 0 ? `${denied} denied` : '', clearing > 0 ? `${clearing} clearing out` : '']
+            .filter(Boolean)
+            .join(' · '),
+        ),
+      );
+    }
+    const actions = el('div', { class: 'actions' });
+    if (parent) {
+      const net = el('button', {}, 'Network…');
+      net.onclick = () => openNetwork(d.network);
+      actions.append(net);
+    }
+    actions.append(
+      removeButton(`remove-depot ${d.id}`, d.storage > 0 ? 'Its stock is lost' : 'Its porters move out'),
+    );
+    out.push(actions);
+    return out;
+  }
+
+  /** The building panel's tabs a thing has: Storage for stores, Statistics for finished producers. */
   function tabsOf(t: Thing | null): PanelTab[] {
+    // A porter lodge stores nothing: no Storage tab.
+    if (t?.kind === 'depot' && t.info.storage <= 0) return ['general'];
     if (t?.kind === 'depot') return ['general', 'storage'];
     if (t?.kind === 'building' && t.info.construction === undefined && catalog.makes(t.info.type).length > 0)
       return ['general', 'stats'];
@@ -2005,4 +2102,16 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     },
     state: () => ({ placing, selected, hover }),
   };
+}
+
+/** What the next depot level gives: only what changes (upgrades grow the area; storage and porters come from add-ons). */
+export function levelGains(
+  now: { radius: number; storage: number; porterSlots: number },
+  next: { radius: number; storage: number; porterSlots: number },
+): string {
+  const parts: string[] = [];
+  if (next.radius !== now.radius) parts.push(`area ${now.radius} → ${next.radius} tiles`);
+  if (next.storage !== now.storage) parts.push(`storage ${now.storage} → ${next.storage}`);
+  if (next.porterSlots !== now.porterSlots) parts.push(`porters ${now.porterSlots} → ${next.porterSlots}`);
+  return capital(parts.join(', '));
 }
