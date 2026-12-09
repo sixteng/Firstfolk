@@ -13,6 +13,7 @@
     "@game/sim": "*",
     "@game/time": "*",
     "@game/trade": "*",
+    "@game/unlocks": "*",
     "@game/world": "*"
   }
 }

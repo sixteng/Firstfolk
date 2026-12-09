@@ -45,6 +45,8 @@ npm run headless -- --scenario settlement --seed 3              # about two year
                                                                 # outpost with trade houses, a reach for iron
 npm run headless -- --scenario settlement --seed 3 --days 20 --exec requests   # stop on day 20 and look around
 npm run headless -- --scenario stress --mod <dir>               # 7×7 busy depot areas, for timing
+npm run headless -- --scenario progression --seed 3 --years 3   # one of every building as it unlocks, and the day
+                                                                # each opened (tops up planks: tests reach, not balance)
 ```
 
 A watcher samples every game day and reports findings: buildings stuck in a bad status (stall), requests the network could serve from stock that stay open for days (deadlock), a network losing a quarter of its people (population), the same good on the road both ways (trade) and slow ticks. `--replay <file>` writes the run as a console script that reaches the same state hash with `--script`: that is the determinism check. `--out <file>` writes every daily sample as JSON. Scenarios also take `--code` for other map settings.
@@ -78,6 +80,9 @@ packages/
   production/ Production module: data-driven goods, buildings and recipes, plus
              stand-ins (instant network, fixed worker pool) for testing it on
              its own. Data format: DATA_FORMAT.md.
+  unlocks/   Unlocks module: building types open the first time the player holds
+             their inputs, sees or finds their deposit, or reaches a milestone;
+             place commands for locked ones are refused (reason "locked").
   resources/ Resources module: gives production the map's resources (deposits that
              run dry, trees to fell, fish stocks per water body, winter ice).
   renderer/  Renderer interface and the three.js implementation: terrain with

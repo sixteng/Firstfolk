@@ -628,7 +628,7 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
       const o = obj(d);
       if (!o || !isInt(o['col']) || !isInt(o['row'])) return;
       // The world's build rules: dry, flat-enough ground, a free tile inside a depot area.
-      if (ctx.service('world').permitBuild(o['col'], o['row'], 'building'))
+      if (ctx.service('world').permitBuild(o['col'], o['row'], 'building', 'trade-house'))
         placeHouse(s, ctx, o['col'], o['row']);
     },
     /** { house } */

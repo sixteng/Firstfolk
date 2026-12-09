@@ -228,7 +228,7 @@ describe('chunk detail', () => {
     expect(found).toBeGreaterThan(0);
   });
 
-  it('gives every start stone, mature trees and fertile grass a short walk away', () => {
+  it('gives every start stone, mature trees and fertile grass a short walk away, and clay a depot away', () => {
     const base = inputFor(42, plan);
     const stone = {
       name: 'stone',
@@ -259,9 +259,14 @@ describe('chunk detail', () => {
       let stoneTiles = 0;
       let matureTrees = 0;
       let fields = 0;
-      for (let row = start.row - 12; row <= start.row + 12; row++) {
-        for (let col = start.col - 12; col <= start.col + 12; col++) {
+      let clayTiles = 0;
+      for (let row = start.row - 18; row <= start.row + 18; row++) {
+        for (let col = start.col - 18; col <= start.col + 18; col++) {
+          if (col < 0 || row < 0 || col >= SIZE || row >= SIZE) continue;
           const t = at(col, row);
+          // Kind 1 is the test input's clay.
+          if (t.deposit >>> 16 === 1 && (t.deposit & 0xffff) > 0) clayTiles++;
+          if (Math.abs(col - start.col) > 12 || Math.abs(row - start.row) > 12) continue;
           if (t.deposit >>> 16 === 2 && (t.deposit & 0xffff) > 0) stoneTiles++;
           if (t.trees === kit.trees.stages) matureTrees++;
           if (t.terrain === TERRAIN.grass && t.fertility >= 200) fields++;
@@ -270,6 +275,7 @@ describe('chunk detail', () => {
       expect(stoneTiles).toBeGreaterThanOrEqual(10);
       expect(matureTrees).toBeGreaterThanOrEqual(20);
       expect(fields).toBeGreaterThanOrEqual(20);
+      expect(clayTiles).toBeGreaterThanOrEqual(5);
     }
   });
 

@@ -1,14 +1,14 @@
 {
   "seed 1, normal map": {
-    "start": "cf5b3ceb",
-    "chunks": "a88974f9"
+    "start": "6638db1d",
+    "chunks": "3b1a5a89"
   },
   "big seed, small wet rugged scarce extreme map": {
-    "start": "a689e492",
-    "chunks": "762ef915"
+    "start": "d3fe109a",
+    "chunks": "823d4ab1"
   },
   "seed 0, huge dry flat rich mild map": {
-    "start": "04dbc222",
-    "chunks": "bd14412c"
+    "start": "2b25c438",
+    "chunks": "4f846783"
   }
 }

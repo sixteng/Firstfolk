@@ -234,7 +234,7 @@ describe('production console', () => {
 
   it("overrides one building's ration cap and hands it back to the network", () => {
     const c = start();
-    c.exec(`place smelter ${spot(c)}; step; building-ration 0 good; step`);
+    c.exec(`unlock smelter; place smelter ${spot(c)}; step; building-ration 0 good; step`);
     expect(c.exec('building 0').value).toMatchObject({ type: 'smelter', rationOverride: 'good' });
     c.exec('building-ration 0 network; step');
     expect(c.exec('building 0').value).toMatchObject({ rationOverride: null });
@@ -278,18 +278,22 @@ describe('headless runner', () => {
 
 describe('logistics and pathfinding console', () => {
   it('places depots and reports networks, piles, jobs, wear and routes', () => {
-    const sim = createGameSim(2, [
-      {
-        id: 'small-flat',
-        version: '0.0.0',
-        title: 'Small flat test map',
-        dependencies: ['base'],
-        config: {
-          world: { widthChunks: 2, heightChunks: 2, generator: 'flat' },
-          logistics: { constructDepots: false },
+    const sim = createGameSim(
+      2,
+      [
+        {
+          id: 'small-flat',
+          version: '0.0.0',
+          title: 'Small flat test map',
+          dependencies: ['base'],
+          config: {
+            world: { widthChunks: 2, heightChunks: 2, generator: 'flat' },
+            logistics: { constructDepots: false },
+          },
         },
-      },
-    ], [FOUND_AT_START]).sim;
+      ],
+      [FOUND_AT_START],
+    ).sim;
     const c = new SimConsole(sim, { seed: 2 });
     expect(c.exec('depot 52 64; step').ok).toBe(true);
     const depots = c.exec('depots').value as { id: number; network: number }[];

@@ -293,7 +293,7 @@ export function generateChunk(input: ChunkGenInput, index: number): ChunkArrays 
 
 /** One patch of the start kit: what it holds, how far from the start and how big. */
 interface KitPatch {
-  kind: 'stone' | 'grove' | 'field';
+  kind: 'stone' | 'clay' | 'grove' | 'field';
   distance: number;
   radius: number;
 }
@@ -301,7 +301,9 @@ interface KitPatch {
 /**
  * A fair start: every start position gets, a short walk from the HQ, a stone
  * outcrop with a quarry's worth of stone, a stand of mature trees and a patch
- * of fertile grass, whatever the land around it is like. Each patch sits in
+ * of fertile grass, whatever the land around it is like; and a little further
+ * out, one depot away, a clay bank (clay shows on the surface and opens the
+ * clay pit, the way to bricks). Each patch sits in
  * its own direction, turned per start by the seed, on dry land of the plan.
  * Only the plan decides where, so every chunk stamps its share of a patch
  * without looking at its neighbours, and the map stays the same chunk by chunk.
@@ -310,6 +312,7 @@ const START_KIT: readonly KitPatch[] = [
   { kind: 'stone', distance: 9, radius: 2 },
   { kind: 'grove', distance: 9, radius: 3 },
   { kind: 'field', distance: 9, radius: 3 },
+  { kind: 'clay', distance: 16, radius: 1 },
 ];
 /** Fertility a start field has at least (of 255). */
 const KIT_FERTILITY = 200;
@@ -317,6 +320,7 @@ const KIT_FERTILITY = 200;
 function placeStartKit(input: ChunkGenInput, baseCol: number, baseRow: number, out: ChunkArrays): void {
   const { plan, terrain: T } = input;
   const stone = input.deposits.findIndex((d) => d.name === 'stone');
+  const clay = input.deposits.findIndex((d) => d.name === 'clay');
   const kitSeed = subSeed(input.seed, SALT.startKit);
   plan.starts.forEach((start, n) => {
     const origin = offsetToAxial(start.col, start.row);
@@ -348,7 +352,7 @@ function placeStartKit(input: ChunkGenInput, baseCol: number, baseRow: number, o
       }
       dir = (dir + 2) % 6;
       if (!centre) continue;
-      stampPatch(input, patch, centre, stone, baseCol, baseRow, out, T);
+      stampPatch(input, patch, centre, patch.kind === 'clay' ? clay : stone, baseCol, baseRow, out, T);
     }
   });
 }
@@ -357,7 +361,8 @@ function stampPatch(
   input: ChunkGenInput,
   patch: KitPatch,
   centre: { col: number; row: number },
-  stone: number,
+  /** The deposit kind a stone or clay patch holds. */
+  deposit: number,
   baseCol: number,
   baseRow: number,
   out: ChunkArrays,
@@ -373,15 +378,26 @@ function stampPatch(
       if (dist > patch.radius) continue;
       const i = ((row - baseRow) << CHUNK_SHIFT) | (col - baseCol);
       if (out.body[i]) continue; // rivers and lakes stay
-      if (patch.kind === 'stone') {
+      if (patch.kind === 'stone' || patch.kind === 'clay') {
         // The ground keeps its terrain: a lone patch of mountain tiles drew as a
         // raised, hard-edged grey hexagon under the outcrop. The outcrop shows the stone.
         out.fertility[i] = 0;
         out.trees[i] = 0;
-        if (stone >= 0) {
-          const d = input.deposits[stone]!;
-          const amount = Math.max(1, Math.floor((d.maxAmount * (patch.radius + 1 - dist)) / (patch.radius + 1)));
-          added.push([i, (stone << 16) | Math.min(0xffff, amount)]);
+        // Clay may only lie on its own ground (grass by a river, say): the bank brings it.
+        const ground = input.depositTerrains[deposit]?.[0];
+        if (
+          patch.kind === 'clay' &&
+          ground !== undefined &&
+          !input.depositTerrains[deposit]!.includes(out.terrain[i]!)
+        )
+          out.terrain[i] = ground;
+        if (deposit >= 0) {
+          const d = input.deposits[deposit]!;
+          const amount = Math.max(
+            1,
+            Math.floor((d.maxAmount * (patch.radius + 1 - dist)) / (patch.radius + 1)),
+          );
+          added.push([i, (deposit << 16) | Math.min(0xffff, amount)]);
         }
       } else if (patch.kind === 'grove') {
         out.terrain[i] = T.forest;

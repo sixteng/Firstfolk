@@ -60,6 +60,13 @@ export interface ProductionConfig {
    * the defaults. A list, so mods replace it whole.
    */
   siteCosts: SiteCost[];
+  /**
+   * Goods porters bring before a workshop's upgrade takes effect, by the level
+   * it reaches: entry 0 for level 1, entry 1 for level 2. A level with no
+   * entry (or an empty one) upgrades at once, for free. The building keeps
+   * working while it waits.
+   */
+  upgradeCosts: { good: string; amount: number }[][];
 }
 
 export interface SiteCost {
@@ -91,6 +98,7 @@ export const PRODUCTION_DEFAULTS: ProductionConfig = {
   defaultBuildTicks: 300,
   buildersPerSite: 1,
   siteCosts: [],
+  upgradeCosts: [],
 };
 
 /** Why a building is or is not working. Shown as an icon in the UI. */
@@ -164,6 +172,8 @@ export interface ProductionState {
   builders: number[];
   /** Per building, per entry of its cost: units still to arrive. Empty once finished. */
   buildNeed: number[][];
+  /** Per building, per entry of its next level's upgrade cost: units still to arrive. Empty unless upgrading. */
+  upNeed: number[][];
   /**
    * Other modules' construction sites (houses, depots, trade houses), one
    * array per field like buildings. `cSite` is -1 once finished or cancelled.
@@ -213,6 +223,8 @@ export interface BuildingSnapshot {
   builders?: number;
   /** Construction goods: units delivered and units needed, per good. */
   materials?: Record<string, { have: number; need: number }>;
+  /** While an upgrade waits for its goods: units delivered and needed, per good. */
+  upgrading?: Record<string, { have: number; need: number }>;
 }
 
 /** Another module's site while it is being built. */
@@ -566,6 +578,14 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     }
   }
 
+  /** One level up: more max workers; a building at its max keeps hiring up to the new one. */
+  function levelUp(s: ProductionState, b: number, ctx: Ctx): void {
+    const def = s.tables.buildings[s.type[b]!]!;
+    const wasMax = s.workersWanted[b] === maxWorkersOf(def, s.level[b]!);
+    s.level[b]! += 1;
+    if (wasMax) setWorkers(s, b, maxWorkersOf(def, s.level[b]!), ctx);
+  }
+
   function goodsAt(s: ProductionState, site: number): number | undefined {
     const b = s.bySite.get(site);
     return b !== undefined && s.type[b] !== REMOVED ? b : undefined;
@@ -627,6 +647,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         built: [],
         builders: [],
         buildNeed: [],
+        upNeed: [],
         cSite: [],
         cKind: [],
         cCol: [],
@@ -658,7 +679,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         if (!isObj(d) || typeof d['building'] !== 'string' || !isInt(d['col']) || !isInt(d['row'])) return;
         const type = s.tables.buildingIndex.get(d['building']);
         if (type === undefined) return;
-        if (!ctx.service('world').permitBuild(d['col'], d['row'], 'building')) return;
+        if (!ctx.service('world').permitBuild(d['col'], d['row'], 'building', d['building'])) return;
         const def = s.tables.buildings[type]!;
         const b = s.type.length;
         const site = ctx.service('network').addSite(d['col'], d['row']);
@@ -693,6 +714,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
           s.buildNeed.push([]);
         }
         s.builders.push(0);
+        s.upNeed.push([]);
       },
 
       /**
@@ -729,6 +751,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         s.batches[b] = [];
         s.builders[b] = 0;
         s.buildNeed[b] = [];
+        s.upNeed[b] = [];
       },
 
       /** { id, count } — how many workers should be active, up to the building's max. */
@@ -737,15 +760,23 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         setWorkers(s, d['id'], d['count'], ctx);
       },
 
-      /** { id } — one upgrade level: more max workers, and so a bigger buffer. Costs come later. */
+      /**
+       * { id } — one upgrade level: more max workers, and so a bigger buffer.
+       * With an upgrade cost, porters bring it first (see `upgradeCosts`).
+       */
       'production/upgrade'(s, d, ctx) {
         if (!isObj(d) || !alive(s, d['id'])) return;
         const b = d['id'];
         const def = s.tables.buildings[s.type[b]!]!;
-        if (s.level[b]! >= def.upgradeLevels || s.built[b]! >= 0) return;
-        const wasMax = s.workersWanted[b] === maxWorkersOf(def, s.level[b]!);
-        s.level[b]! += 1;
-        if (wasMax) setWorkers(s, b, maxWorkersOf(def, s.level[b]!), ctx);
+        if (s.level[b]! >= def.upgradeLevels || s.built[b]! >= 0 || s.upNeed[b]!.length > 0) return;
+        const cost = upgradeCostOf(s.level[b]! + 1, ctx.config);
+        if (cost.length === 0) {
+          levelUp(s, b, ctx);
+          return;
+        }
+        s.upNeed[b] = cost.map((c) => c.amount);
+        const net = ctx.service('network');
+        for (const c of cost) net.request(s.site[b]!, c.good, c.amount);
       },
 
       /** { network, building: type id, tier: tier id } — ration cap for a building type in a network. */
@@ -1030,6 +1061,10 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
               recipes: b.recipes.map((r) => r.id),
               cost: ctx.config.construction ? cost.goods.map((c) => ({ ...c })) : [],
               buildTicks: ctx.config.construction ? cost.ticks : 0,
+              /** What each upgrade costs: entry 0 reaches level 1. */
+              upgradeCosts: Array.from({ length: b.upgradeLevels }, (_, i) =>
+                upgradeCostOf(i + 1, ctx.config).map((c) => ({ ...c })),
+              ),
             };
           }),
       },
@@ -1095,15 +1130,31 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
           takeDelivery(s.buildNeed[b]!, buildCostOf(def, ctx.config).goods, good, amount);
           return;
         }
+        let left = amount;
+        const up = s.upNeed[b]!;
+        if (up.length > 0) {
+          // Upgrade goods first. A good the building also works with (planks at
+          // a toolsmith) was asked for twice, so the rest still arrive for its buffer.
+          const cost = upgradeCostOf(s.level[b]! + 1, ctx.config);
+          const before = up.reduce((a, n) => a + n, 0);
+          takeDelivery(up, cost, good, left);
+          const after = up.reduce((a, n) => a + n, 0);
+          left -= before - after;
+          if (after === 0) {
+            s.upNeed[b] = [];
+            levelUp(s, b, ctx);
+          }
+          if (left === 0) return;
+        }
         const local = def.bufferGoods.indexOf(good);
         if (local < 0) return;
-        s.buffer[b]![local]! += amount;
-        s.outstanding[b]![local] = Math.max(0, s.outstanding[b]![local]! - amount);
+        s.buffer[b]![local]! += left;
+        s.outstanding[b]![local] = Math.max(0, s.outstanding[b]![local]! - left);
         if (s.tables.spoilDays.has(good)) {
           const batches = s.batches[b]!;
           const n = batches.length;
-          if (n > 0 && batches[n - 3] === local && batches[n - 2] === s.day) batches[n - 1]! += amount;
-          else batches.push(local, s.day, amount);
+          if (n > 0 && batches[n - 3] === local && batches[n - 2] === s.day) batches[n - 1]! += left;
+          else batches.push(local, s.day, left);
         }
       },
 
@@ -1170,6 +1221,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         ints(s.batches[b]!);
         ints(s.toolWear[b]!);
         ints(s.buildNeed[b]!);
+        ints(s.upNeed[b]!);
       }
       hashSorted(h, [...s.rationCaps.keys()], (k) => h.i32(k).i32(s.rationCaps.get(k)!));
       hashSorted(h, [...s.blocked], (k) => h.i32(k));
@@ -1248,6 +1300,11 @@ function takeDelivery(need: number[], goods: Cost['goods'], good: string, amount
   });
 }
 
+/** What reaching an upgrade level costs: `upgradeCosts`, nothing when it lists none. */
+function upgradeCostOf(level: number, config: ProductionConfig): { good: string; amount: number }[] {
+  return config.upgradeCosts[level - 1] ?? [];
+}
+
 /** What another module's site costs: `siteCosts` for its kind, or the defaults. */
 function siteCostOf(kind: string, config: ProductionConfig): Cost {
   const own = config.siteCosts.find((c) => c.kind === kind);
@@ -1298,6 +1355,14 @@ function buildingInfo(s: ProductionState, b: number, config: ProductionConfig): 
       const m = (site.materials![c.good] ??= { have: 0, need: 0 });
       m.need += c.amount;
       m.have += c.amount - s.buildNeed[b]![i]!;
+    });
+  }
+  if (s.upNeed[b]!.length > 0) {
+    site.upgrading = {};
+    upgradeCostOf(s.level[b]! + 1, config).forEach((c, i) => {
+      const m = (site.upgrading![c.good] ??= { have: 0, need: 0 });
+      m.need += c.amount;
+      m.have += c.amount - s.upNeed[b]![i]!;
     });
   }
   return {

@@ -86,6 +86,7 @@ export function buildWorld(name: WorldName): World {
     if (at) {
       bot.q(`add-stock planks 6 ${home.network}`);
       bot.q(`add-stock stone 4 ${home.network}`);
+      bot.q(`add-stock bricks 2 ${home.network}`);
       bot.act(`trade-house ${at.col} ${at.row}`);
     }
     bot.act(`keep fish 16 ${home.network}`);

@@ -186,6 +186,10 @@
         },
         {
           "good": "stone",
+          "amount": 1
+        },
+        {
+          "good": "bricks",
           "amount": 2
         }
       ],
@@ -238,7 +242,10 @@
           "amount": 2
         }
       ],
-      "buildTicks": 240
+      "buildTicks": 240,
+      "unlock": {
+        "deposit": "clay"
+      }
     },
     {
       "id": "coal-mine",
@@ -256,7 +263,10 @@
           "amount": 1
         }
       ],
-      "buildTicks": 360
+      "buildTicks": 360,
+      "unlock": {
+        "deposit": "coal"
+      }
     },
     {
       "id": "farm",
@@ -317,7 +327,10 @@
           "amount": 1
         }
       ],
-      "buildTicks": 360
+      "buildTicks": 360,
+      "unlock": {
+        "deposit": "iron-ore"
+      }
     },
     {
       "id": "kiln",
@@ -401,7 +414,10 @@
           "amount": 1
         }
       ],
-      "buildTicks": 300
+      "buildTicks": 300,
+      "unlock": {
+        "deposit": "salt"
+      }
     },
     {
       "id": "sawmill",
@@ -525,7 +541,10 @@
           "amount": 3
         }
       ],
-      "buildTicks": 360
+      "buildTicks": 360,
+      "unlock": {
+        "event": "military"
+      }
     },
     {
       "id": "weaver",

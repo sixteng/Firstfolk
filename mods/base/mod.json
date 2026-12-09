@@ -80,7 +80,8 @@
           "minAmount": 100,
           "maxAmount": 300,
           "minRadius": 1,
-          "maxRadius": 3
+          "maxRadius": 3,
+          "visible": true
         }
       ],
       "trees": {
@@ -244,9 +245,8 @@
       "constructDepots": true,
       "startStock": [
         { "good": "tools", "amount": 16 },
-        { "good": "planks", "amount": 22 },
+        { "good": "planks", "amount": 32 },
         { "good": "stone", "amount": 10 },
-        { "good": "logs", "amount": 8 },
         { "good": "firewood", "amount": 12 },
         { "good": "fish", "amount": 8 },
         { "good": "bread", "amount": 8 },
@@ -272,6 +272,28 @@
       }
     },
     "population": {
+      "levels": [
+        { "capacity": 6, "firewoodPerDay": 150, "upgradeCost": [] },
+        {
+          "capacity": 10,
+          "firewoodPerDay": 170,
+          "upgradeCost": [
+            { "good": "planks", "amount": 2 },
+            { "good": "bricks", "amount": 2 },
+            { "good": "leather", "amount": 1 },
+            { "good": "cloth", "amount": 1 }
+          ]
+        },
+        {
+          "capacity": 16,
+          "firewoodPerDay": 200,
+          "upgradeCost": [
+            { "good": "planks", "amount": 3 },
+            { "good": "bricks", "amount": 3 },
+            { "good": "iron", "amount": 1 }
+          ]
+        }
+      ],
       "start": { "settlers": 20, "quarters": 20, "clothed": true },
       "constructHouses": true
     },
@@ -312,11 +334,26 @@
           "kind": "trade-house",
           "cost": [
             { "good": "planks", "amount": 3 },
-            { "good": "stone", "amount": 2 }
+            { "good": "stone", "amount": 2 },
+            { "good": "bricks", "amount": 2 }
           ],
           "ticks": 420
         }
+      ],
+      "upgradeCosts": [
+        [
+          { "good": "planks", "amount": 2 },
+          { "good": "bricks", "amount": 3 }
+        ],
+        [
+          { "good": "planks", "amount": 2 },
+          { "good": "bricks", "amount": 2 },
+          { "good": "iron", "amount": 2 }
+        ]
       ]
+    },
+    "unlocks": {
+      "rules": [{ "building": "trade-house", "event": "second-network" }]
     }
   }
 }

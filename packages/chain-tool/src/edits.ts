@@ -44,6 +44,7 @@ export function newBuilding(data: ProductionData): Building {
     buildTicks: 0,
     rations: true,
     noTools: false,
+    unlock: 'inputs',
   };
   data.buildings.push(building);
   return building;
