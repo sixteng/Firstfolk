@@ -4,6 +4,9 @@ usage:
   python art/tools/goods_overview.py OUT.jpg [--samples N] [--units]
   python art/tools/goods_overview.py --each DIR [--samples N]
 
+Reference images live in the repo next to the assets: art/assets/goods/ref/ (<id>.jpg from --each,
+plus goods-overview.jpg and goods-units.jpg). Regenerate them with every change to a good.
+
 --units: close-up of the carried units only (no piles), to check the details.
 --each:  one reference image per good, DIR/<id>.jpg: every variant of the unit, the full pile, and a
          settler for scale. Run it after build.py --sheet (it replaces build.py's small goods sheets),
