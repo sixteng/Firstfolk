@@ -102,7 +102,8 @@ export interface WorldService {
    * Travel profiles with an `entryLayer` then enter and leave the tile only
    * through the door. Returns the door's direction (0..5, as in
    * AXIAL_DIRECTIONS), or -1 if no neighbour can be a door: the tile then stays
-   * open to walk through.
+   * open to walk through. The other five neighbours become walls (the art is
+   * wider than a tile): nobody walks onto them while the building stands.
    */
   occupy(col: number, row: number): number;
   /** The building on a tile is gone: the tile is open again. */
@@ -123,9 +124,15 @@ declare module '@game/sim' {
 
 /**
  * Layer of building footprints: 0 = open ground, 1..6 = a building stands
- * here and its door is the neighbour in direction value - 1.
+ * here and its door is the neighbour in direction value - 1, FOOTPRINT_WALL =
+ * next to a building and under its walls (the art is wider than one tile):
+ * nobody walks onto it. The door tile itself stays open.
  */
 export const FOOTPRINT_LAYER = 'footprint';
+/** Footprint value of a tile beside a building that is not its door. */
+export const FOOTPRINT_WALL = 7;
+
+const isCentre = (v: number) => v >= 1 && v <= 6;
 
 /** Door directions to try, best first: the front faces south (the camera), then the sides, then the back. */
 const DOOR_ORDER = [4, 5, 3, 0, 2, 1] as const;
@@ -437,9 +444,32 @@ function isDoor(state: WorldState, col: number, row: number): boolean {
     const nr = row + steps[d]![1];
     if (!state.layers.inBounds(nc, nr)) continue;
     const v = state.footprint.get(nc, nr);
-    if (v === 0) continue;
+    if (!isCentre(v)) continue;
     const back = offsetSteps(nr)[v - 1]!;
     if (nc + back[0] === col && nr + back[1] === row) return true;
+  }
+  return false;
+}
+
+/**
+ * The doorstep of a building: the tile one step further out than its door, in
+ * the same direction. It is kept free of walls, so the door always opens onto
+ * open ground and no ring of buildings can close it off.
+ */
+function isFront(state: WorldState, col: number, row: number): boolean {
+  const steps = offsetSteps(row);
+  for (let d = 0; d < 6; d++) {
+    // The door would be the neighbour opposite d's way back: one step from the front towards the building.
+    const dc = col + steps[d]![0];
+    const dr = row + steps[d]![1];
+    if (!state.layers.inBounds(dc, dr)) continue;
+    const back = offsetSteps(dr)[d]!;
+    const cc = dc + back[0];
+    const cr = dr + back[1];
+    if (!state.layers.inBounds(cc, cr)) continue;
+    const v = state.footprint.get(cc, cr);
+    // The building's door is in direction v - 1, which points back the way we came: (d + 3) % 6.
+    if (isCentre(v) && v - 1 === (d + 3) % 6) return true;
   }
   return false;
 }
@@ -452,19 +482,23 @@ function doorFor(state: WorldState, water: ReadonlySet<number>, col: number, row
     const nr = row + steps[d]![1];
     if (!state.layers.inBounds(nc, nr)) continue;
     if (state.footprint.get(nc, nr) !== 0 || water.has(state.terrain.get(nc, nr))) continue;
+    // Its doorstep, one more step out, must be open land too.
+    const [fc, fr] = [nc + offsetSteps(nr)[d]![0], nr + offsetSteps(nr)[d]![1]];
+    if (!state.layers.inBounds(fc, fr)) continue;
+    if (state.footprint.get(fc, fr) !== 0 || water.has(state.terrain.get(fc, fr))) continue;
     return d;
   }
   return -1;
 }
 
-/** In a building's yard: on a footprint or next to one. Trees don't grow there. */
+/** In a building's yard: on a building, its walls or its door. Trees don't grow there. */
 function inYard(state: WorldState, col: number, row: number): boolean {
   if (state.footprint.get(col, row) !== 0) return true;
   const steps = offsetSteps(row);
   for (let d = 0; d < 6; d++) {
     const nc = col + steps[d]![0];
     const nr = row + steps[d]![1];
-    if (state.layers.inBounds(nc, nr) && state.footprint.get(nc, nr) !== 0) return true;
+    if (state.layers.inBounds(nc, nr) && isCentre(state.footprint.get(nc, nr))) return true;
   }
   return false;
 }
@@ -475,8 +509,17 @@ function footprintVeto(state: WorldState, water: ReadonlySet<number>): BuildVeto
     id: 'world/footprint',
     priority: 10,
     check(col, row) {
+      // On a building or beside one (under its walls): too close.
       if (state.footprint.get(col, row) !== 0) return 'occupied';
-      if (isDoor(state, col, row)) return 'doorway';
+      if (isDoor(state, col, row) || isFront(state, col, row)) return 'doorway';
+      // The walls take the six tiles around: none of them may be another building's door or doorstep.
+      const steps = offsetSteps(row);
+      for (let d = 0; d < 6; d++) {
+        const nc = col + steps[d]![0];
+        const nr = row + steps[d]![1];
+        if (!state.layers.inBounds(nc, nr)) continue;
+        if (isDoor(state, nc, nr) || isFront(state, nc, nr)) return 'doorway';
+      }
       if (doorFor(state, water, col, row) < 0) return 'no-door';
       return null;
     },
@@ -690,18 +733,40 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
           const door = doorFor(state, water, col, row);
           if (door < 0) return -1;
           state.footprint.set(col, row, door + 1);
+          // The walls: every neighbour but the door.
+          for (let d = 0; d < 6; d++) {
+            const nc = col + steps[d]![0];
+            const nr = row + steps[d]![1];
+            if (d !== door && layers.inBounds(nc, nr) && state.footprint.get(nc, nr) === 0)
+              state.footprint.set(nc, nr, FOOTPRINT_WALL);
+          }
           ctx.emit('world/footprint', { col, row, occupied: true });
           return door;
         },
         vacate(col, row) {
-          if (!layers.inBounds(col, row) || state.footprint.get(col, row) === 0) return;
+          if (!layers.inBounds(col, row) || !isCentre(state.footprint.get(col, row))) return;
           state.footprint.set(col, row, 0);
+          // Walls no other building stands beside open up again.
+          const steps = offsetSteps(row);
+          for (let d = 0; d < 6; d++) {
+            const nc = col + steps[d]![0];
+            const nr = row + steps[d]![1];
+            if (!layers.inBounds(nc, nr) || state.footprint.get(nc, nr) !== FOOTPRINT_WALL) continue;
+            const around = offsetSteps(nr);
+            let beside = false;
+            for (let e = 0; e < 6 && !beside; e++) {
+              const ac = nc + around[e]![0];
+              const ar = nr + around[e]![1];
+              beside = layers.inBounds(ac, ar) && isCentre(state.footprint.get(ac, ar));
+            }
+            if (!beside) state.footprint.set(nc, nr, 0);
+          }
           ctx.emit('world/footprint', { col, row, occupied: false });
         },
         doorOf(col, row) {
           if (!layers.inBounds(col, row)) return null;
           const v = state.footprint.get(col, row);
-          if (v === 0) return null;
+          if (!isCentre(v)) return null;
           const [dc, dr] = offsetSteps(row)[v - 1]!;
           return { col: col + dc, row: row + dr };
         },

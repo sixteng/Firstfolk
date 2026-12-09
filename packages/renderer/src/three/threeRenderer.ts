@@ -728,7 +728,7 @@ export async function createThreeRenderer(
     const t = tileOf(col, row);
     return t !== null && ((terrainFlags[t.data.terrain?.[t.i] ?? 0] ?? 0) & FLAG_LAND) !== 0;
   };
-  /** Open, vegetated land with no tree, stump, rock or worn path: room for a farm's field. */
+  /** Open, vegetated land with no tree, stump, rock, building or worn path: room for a farm's field. */
   const fieldable = (col: number, row: number): boolean => {
     if (widthChunks === 0 || col < 0 || row < 0) return false;
     const t = tileOf(col, row);
@@ -736,6 +736,8 @@ export async function createThreeRenderer(
     const flags = terrainFlags[t.data.terrain?.[t.i] ?? 0] ?? 0;
     if ((flags & FLAG_LAND) === 0 || (flags & FLAG_VEGETATED) === 0) return false;
     if ((t.data.trees?.[t.i] ?? 0) > 0 || (t.data.layers?.[STUMP_LAYER]?.[t.i] ?? 0) > 0) return false;
+    // Not under a building or its walls: the game sows no field there either.
+    if ((t.data.layers?.[FOOTPRINT_LAYER]?.[t.i] ?? 0) !== 0) return false;
     return (t.data.layers?.[PATH_LAYER]?.[t.i] ?? 0) === 0;
   };
   const paths = new TilePaths(

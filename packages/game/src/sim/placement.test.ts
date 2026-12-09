@@ -27,13 +27,15 @@ describe('placement rules in the simulation', () => {
     const { c, depot } = start();
     const { col, row, radius } = depot;
     const far = col + radius + 10;
+    // A free tile in the depot's area: the depot and HQ wall in their neighbours.
+    const spot = c.exec(`build-spot building ${col} ${row} ${radius}`).value as { col: number; row: number };
 
     expect(canBuild(c, 'house', col, row)).toBe('occupied');
     expect(canBuild(c, 'building', far, row)).toBe('no-depot');
     expect(canBuild(c, 'house', far, row)).toBe('no-depot');
     expect(canBuild(c, 'depot', far, row)).toBeNull();
     expect(canBuild(c, 'hq', far, row)).toBe('already-founded');
-    expect(canBuild(c, 'building', col + 2, row + 1)).toBeNull();
+    expect(canBuild(c, 'building', spot.col, spot.row)).toBeNull();
 
     c.exec(`house ${far} ${row}; place woodcutter ${col} ${row}; found ${far} ${row}; step`);
     expect(c.exec('houses').value).toHaveLength(1);
@@ -45,12 +47,12 @@ describe('placement rules in the simulation', () => {
       ['hq', 'already-founded'],
     ]);
 
-    c.exec(`place woodcutter ${col + 2} ${row + 1}; depot ${far} ${row}; step`);
+    c.exec(`place woodcutter ${spot.col} ${spot.row}; depot ${far} ${row}; step`);
     expect(c.exec('buildings').value).toHaveLength(1);
     expect(c.exec('depots').value).toHaveLength(2);
     // Now the tile is taken, and the new depot's area takes houses.
-    expect(canBuild(c, 'building', col + 2, row + 1)).toBe('occupied');
-    expect(canBuild(c, 'house', far + 1, row)).toBeNull();
+    expect(canBuild(c, 'building', spot.col, spot.row)).toBe('occupied');
+    expect(canBuild(c, 'house', far + 2, row)).toBeNull();
     expect(c.exec('rejections').value).toHaveLength(3);
   });
 

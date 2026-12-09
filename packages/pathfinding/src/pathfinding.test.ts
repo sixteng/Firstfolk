@@ -1,6 +1,12 @@
 import { defineModule, Simulation } from '@game/sim';
 import { timeModule } from '@game/time';
-import { hexDistance, offsetToAxial, type DenseLayerWriter, type WorldService } from '@game/world';
+import {
+  hexDistance,
+  offsetSteps,
+  offsetToAxial,
+  type DenseLayerWriter,
+  type WorldService,
+} from '@game/world';
 import { worldModule } from '@game/world';
 import { describe, expect, it } from 'vitest';
 import { pathfindingModule, type PathfindingService } from './index';
@@ -189,6 +195,16 @@ describe('buildings (entryLayer)', () => {
     // Walls are walls: from a side neighbour straight in costs nothing, i.e. is no step.
     expect(pf.stepCost(0, 26, 20, 25, 20)).toBe(0);
     expect(pf.stepCost(0, door.col, door.row, 25, 20)).toBeGreaterThan(0);
+    // The other neighbours lie under its walls: routes keep off them, though anyone caught there may leave.
+    const walls = offsetSteps(20)
+      .map(([dc, dr]) => ({ col: 25 + dc, row: 20 + dr }))
+      .filter((t) => t.col !== door.col || t.row !== door.row);
+    expect(walls).toHaveLength(5);
+    for (const t of walls) {
+      expect([...round]).not.toContain(t.row * W + t.col);
+      expect(pf.stepCost(0, t.col + 1, t.row + 2, t.col, t.row)).toBe(0);
+    }
+    expect(pf.stepCost(0, 26, 20, 27, 20)).toBeGreaterThan(0);
     // Gone again: the straight line is back.
     world.vacate(25, 20);
     expect(pf.route(0, 20, 20, 30, 20)!.length).toBe(10);

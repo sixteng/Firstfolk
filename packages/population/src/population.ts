@@ -686,7 +686,11 @@ function found(s: PopulationState, col: number, row: number, ctx: Ctx): void {
 const founded = (s: PopulationState): boolean =>
   s.houseQuarters.some((q, h) => q > 0 && s.houseLevel[h] !== REMOVED);
 
-/** Where the game founds the HQ by itself: the first neighbour of the start the build rules allow. */
+/**
+ * Where the game founds the HQ by itself: the first tile near the start the
+ * build rules allow. The start depot's walls take its neighbours, so this is
+ * usually two steps out.
+ */
 function startQuartersTile(ctx: Ctx): { col: number; row: number } | null {
   const world = ctx.service('world');
   const start = world.starts[0];
@@ -694,6 +698,13 @@ function startQuartersTile(ctx: Ctx): { col: number; row: number } | null {
   for (let dir = 0; dir < 6; dir++) {
     const n = neighbor(start.col, start.row, dir);
     if (world.canBuild(n.col, n.row, 'hq') === null) return n;
+  }
+  for (let dir = 0; dir < 6; dir++) {
+    const n = neighbor(start.col, start.row, dir);
+    for (const step of [dir, (dir + 1) % 6]) {
+      const m = neighbor(n.col, n.row, step);
+      if (world.canBuild(m.col, m.row, 'hq') === null) return m;
+    }
   }
   return null;
 }

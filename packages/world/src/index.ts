@@ -34,6 +34,7 @@ export {
 export {
   chunkData,
   FOOTPRINT_LAYER,
+  FOOTPRINT_WALL,
   TREE_WAKE,
   worldModule,
   type DepositInfo,

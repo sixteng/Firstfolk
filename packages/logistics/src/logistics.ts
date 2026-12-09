@@ -10,6 +10,7 @@ import {
   CHUNK_TILES,
   chunkIndex,
   hexDistance,
+  offsetSteps,
   offsetToAxial,
   type DenseLayerWriter,
 } from '@game/world';
@@ -877,18 +878,20 @@ function move(s: LogisticsState, ctx: Ctx): void {
 function footprintChanged(s: LogisticsState, ctx: Ctx, col: number, row: number, occupied: boolean): void {
   for (const d of liveDepots(s)) {
     const r = fieldRadius(s, ctx, d);
-    if (Math.abs(s.dCol[d]! - col) > r || Math.abs(s.dRow[d]! - row) > r) continue;
+    if (Math.abs(s.dCol[d]! - col) > r + 1 || Math.abs(s.dRow[d]! - row) > r + 1) continue;
     computeField(s, ctx, d);
   }
   if (!occupied) return;
-  const tile = row * s.width + col;
+  // The building's tile and the walls around it.
+  const blocked = new Set<number>([row * s.width + col]);
+  for (const [dc, dr] of offsetSteps(row)) blocked.add((row + dr) * s.width + col + dc);
   for (let p = 0; p < s.pState.length; p++) {
     const st = s.pState[p]!;
     if (st === Porter.Gone || st === Porter.Idle) continue;
     const path = s.pPath[p]!;
     const end = path.length - 1;
-    let crosses = s.pTile[p] === tile;
-    for (let k = s.pStep[p]!; k < end && !crosses; k++) crosses = path[k] === tile;
+    let crosses = blocked.has(s.pTile[p]!);
+    for (let k = s.pStep[p]!; k < end && !crosses; k++) crosses = blocked.has(path[k]!);
     if (!crosses || end < 0) continue;
     const goal = path[end]!;
     const way = pf(ctx).route(

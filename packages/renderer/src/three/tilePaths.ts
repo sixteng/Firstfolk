@@ -16,7 +16,7 @@ export class TilePaths {
   constructor(
     /** Can a settler stand on this tile (land, on the map)? */
     private readonly land: (col: number, row: number) => boolean,
-    /** Footprint layer value: 0 open, 1..6 a building whose door is in direction value - 1. */
+    /** Footprint layer value: 0 open, 1..6 a building whose door is in direction value - 1, 7 a wall beside one. */
     private readonly footprint: (col: number, row: number) => number,
   ) {}
 
@@ -45,11 +45,12 @@ export class TilePaths {
   private open(fc: number, fr: number, tc: number, tr: number): boolean {
     if (!this.land(tc, tr)) return false;
     const from = this.footprint(fc, fr);
-    if (from > 0) {
+    if (from >= 1 && from <= 6) {
       const [dc, dr] = offsetSteps(fr)[from - 1]!;
       if (fc + dc !== tc || fr + dr !== tr) return false;
     }
     const to = this.footprint(tc, tr);
+    if (to > 6) return false; // a wall beside a building
     if (to > 0) {
       const [dc, dr] = offsetSteps(tr)[to - 1]!;
       if (tc + dc !== fc || tr + dr !== fr) return false;

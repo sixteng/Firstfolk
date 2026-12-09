@@ -31,7 +31,8 @@ export interface TravelProfileConfig {
   modifiers: { layer: string; percent: number[] }[];
   /**
    * Layer of buildings: a tile whose value is 1..6 can only be entered from, and
-   * left towards, its neighbour in direction value - 1 (the building's door).
+   * left towards, its neighbour in direction value - 1 (the building's door);
+   * a tile with any higher value is a wall, never entered (only left).
    * So routes go round buildings and in at the door. Optional; a layer nobody
    * registered is ignored.
    */
@@ -243,12 +244,15 @@ export const pathfindingModule = defineModule<PathfindingState, PathfindingConfi
         entryLayers.set(layerId, layer);
       }
       if (!layer) return false;
+      // 1..6: a building, entered and left only by the neighbour in direction value - 1.
+      // Any other non-zero value: a wall, never entered (anyone caught on one may leave).
       const from = layer.get(fc, fr);
-      if (from > 0) {
+      if (from >= 1 && from <= 6) {
         const [dc, dr] = offsetSteps(fr)[from - 1]!;
         if (fc + dc !== tc || fr + dr !== tr) return true;
       }
       const to = layer.get(tc, tr);
+      if (to > 6) return true;
       if (to > 0) {
         const [dc, dr] = offsetSteps(tr)[to - 1]!;
         if (tc + dc !== fc || tr + dr !== fr) return true;

@@ -134,6 +134,11 @@ interface Walker {
   lastZ: number;
   /** A trade caravan: a leader with a pack donkey, not a porter. */
   caravan: boolean;
+  /**
+   * When a snapshot moved it more than one tile (a fast game), the tiles in
+   * between, round any building: a straight line could cut through one.
+   */
+  walk: Walk | null;
 }
 
 /** A building, house or depot as placed this frame: where it stands and its model's sockets. */
@@ -301,6 +306,12 @@ export class Entities {
     });
   }
 
+  /** Where a walker is, `t` (0..1) of the way through its current move. */
+  private walkerAt(w: Walker, t: number): { x: number; z: number } {
+    if (w.walk) return alongWalk(w.walk, t * w.walk.length);
+    return { x: w.fromX + (w.toX - w.fromX) * t, z: w.fromZ + (w.toZ - w.fromZ) * t };
+  }
+
   /** New snapshot: remember it and move porters towards their new tiles. */
   update(frame: FrameSnapshot, now: number): void {
     this.frame = frame;
@@ -349,14 +360,31 @@ export class Entities {
           lastX: p.x,
           lastZ: p.y,
           caravan,
+          walk: null,
         };
         this.walkers.set(id, w);
       } else if (w.col !== col || w.row !== row) {
         const t = Math.min(1, (now - w.start) / w.duration);
-        w.fromX = w.fromX + (w.toX - w.fromX) * t;
-        w.fromZ = w.fromZ + (w.toZ - w.fromZ) * t;
+        const was = this.walkerAt(w, t);
+        w.fromX = was.x;
+        w.fromZ = was.z;
         w.toX = p.x;
         w.toZ = p.y;
+        w.walk = null;
+        const [oldCol, oldRow] = [w.col, w.row];
+        const adjacent = offsetSteps(oldRow).some(([dc, dr]) => oldCol + dc === col && oldRow + dr === row);
+        if (!adjacent) {
+          const tiles = this.paths.between(oldCol, oldRow, col, row);
+          if (tiles && tiles.length > 2 && tiles.length < 40) {
+            const points = [{ x: was.x, z: was.z }];
+            for (let k = 1; k < tiles.length - 1; k++) {
+              const q = offsetToWorld(tiles[k]![0], tiles[k]![1]);
+              points.push({ x: q.x, z: q.y });
+            }
+            points.push({ x: p.x, z: p.y });
+            w.walk = walkOf(points);
+          }
+        }
         // A step takes about as long as the last one did.
         w.duration = Math.min(2000, Math.max(90, now - w.lastChange));
         w.start = now;
@@ -610,10 +638,10 @@ export class Entities {
       const porterJob = this.job('porter');
       for (const [id, w] of this.walkers) {
         const t = Math.min(1, (now - w.start) / w.duration);
-        const x = w.fromX + (w.toX - w.fromX) * t;
-        const z = w.fromZ + (w.toZ - w.fromZ) * t;
-        const dx = w.toX - w.fromX;
-        const dz = w.toZ - w.fromZ;
+        const { x, z } = this.walkerAt(w, t);
+        const ahead = w.walk ? this.walkerAt(w, Math.min(1, t + 0.05)) : null;
+        const dx = ahead ? ahead.x - x : w.toX - w.fromX;
+        const dz = ahead ? ahead.z - z : w.toZ - w.fromZ;
         if (dx * dx + dz * dz > 1e-4) {
           const target = Math.atan2(dx, dz);
           let d = target - w.yaw;
@@ -797,10 +825,11 @@ export class Entities {
     const out: Walking[] = [];
     for (const [id, w] of this.walkers) {
       const t = Math.min(1, (now - w.start) / w.duration);
+      const { x, z } = this.walkerAt(w, t);
       out.push({
-        x: w.fromX + (w.toX - w.fromX) * t,
+        x,
         y: this.tileTop(w.col, w.row),
-        z: w.fromZ + (w.toZ - w.fromZ) * t,
+        z,
         good: w.good,
         id,
       });

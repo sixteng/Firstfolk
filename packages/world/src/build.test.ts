@@ -3,7 +3,7 @@ import { timeModule } from '@game/time';
 import { describe, expect, it } from 'vitest';
 import type { BuildKind } from './build';
 import { offsetSteps } from './hex';
-import { worldModule, type WorldService } from './world';
+import { FOOTPRINT_LAYER, FOOTPRINT_WALL, worldModule, type WorldService } from './world';
 
 /** A module that adds vetoes in init and places things with a command, like real modules do. */
 function probe(vetoes: { id: string; priority: number; reason: string; at: number }[]) {
@@ -156,17 +156,34 @@ describe('building footprints', () => {
 
   it('never block a door or wall a building in', () => {
     const { world } = makeSim();
+    const footprint = world.layers.denseLayer(FOOTPRINT_LAYER);
     world.occupy(10, 10);
     const door = world.doorOf(10, 10)!;
+    expect(door).toEqual({ col: 9, row: 11 });
     expect(world.canBuild(10, 10, 'house')).toBe('occupied');
     expect(world.canBuild(door.col, door.row, 'building')).toBe('doorway');
-    // The other neighbours may take buildings; each gets a door of its own.
-    expect(world.canBuild(11, 10, 'building')).toBeNull();
-    world.occupy(11, 10);
-    expect(world.doorOf(11, 10)).not.toEqual(door);
-    // A tile whose every neighbour is a building has nowhere for a door.
-    const ring = offsetSteps(20).map(([dc, dr]) => [20 + dc, 20 + dr] as const);
-    for (const [c, r] of ring) world.occupy(c, r);
-    expect(world.canBuild(20, 20, 'building')).not.toBeNull();
+    // The other neighbours are under its walls: nobody builds or walks there.
+    for (const [dc, dr] of offsetSteps(10)) {
+      const c = 10 + dc;
+      const r = 10 + dr;
+      if (c === door.col && r === door.row) expect(footprint.get(c, r)).toBe(0);
+      else {
+        expect(footprint.get(c, r)).toBe(FOOTPRINT_WALL);
+        expect(world.canBuild(c, r, 'building')).toBe('occupied');
+      }
+    }
+    // Two steps out is free, unless the new walls would close the door.
+    expect(world.canBuild(12, 10, 'building')).toBeNull();
+    expect(world.canBuild(8, 11, 'building')).toBe('doorway');
+    // Nor may they close the doorstep, the tile beyond the door: (9, 12), next to (8, 12).
+    expect(world.canBuild(8, 12, 'building')).toBe('doorway');
+    world.occupy(12, 10);
+    expect(footprint.get(11, 10)).toBe(FOOTPRINT_WALL);
+    // A wall two buildings share stays up until both are gone.
+    world.vacate(10, 10);
+    expect(footprint.get(11, 10)).toBe(FOOTPRINT_WALL);
+    expect(footprint.get(9, 10)).toBe(0);
+    world.vacate(12, 10);
+    expect(footprint.get(11, 10)).toBe(0);
   });
 });
