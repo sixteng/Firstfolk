@@ -228,6 +228,10 @@ def check(meta, results):
             E.append(f"effects {k}: kind must be hearth, soot or steam")
         if k.startswith("hub_") and e.get("motion") not in ("spin", "pump"):
             E.append(f"effects {k}: motion must be spin or pump")
+        if k.startswith("hub_") and e.get("axis", "facing") not in ("facing", "up"):
+            E.append(f"effects {k}: axis must be up (or left out for the socket facing)")
+        if k.startswith("hub_") and not 0 <= e.get("phase", 0) <= 1:
+            E.append(f"effects {k}: phase must be 0..1")
     for v, season, bm, socks, s in results:
         tag = f"v{v}" + (f"/{season}" if season else "")
         if budget and s["tris"] > budget:
