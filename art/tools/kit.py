@@ -126,6 +126,17 @@ class Piece:
         self._last_player = 0.0
         self.lay = {k: self.bm.verts.layers.float.new(k) for k in ATTRS}
 
+    def mark(self):
+        """Remember which verts exist now; since() returns the ones added after. (Don't use set(bm.verts):
+        bmesh hands out new Python wrappers as the mesh grows, so old verts look new.)"""
+        g = self.bm.verts.layers.int.get("kit_old") or self.bm.verts.layers.int.new("kit_old")
+        for v in self.bm.verts:
+            v[g] = 1
+
+    def since(self):
+        g = self.bm.verts.layers.int.get("kit_old")
+        return [v for v in self.bm.verts if not v[g]]
+
     def hidden(self):
         return self.stage > self.max_stage or (self.max_stage < 99 and self.until <= self.max_stage)
 
@@ -404,7 +415,7 @@ def log_pile(p, x, y, yaw=0.0, rows=(4, 3, 2)):
 # ================================================================ settler
 def settler(p, pose="carry", carry="sack", hat=C["p_blue"], tunic=C["shirt"], x=0, y=0, yaw=0.0, step=0.0):
     """Chunky settler ~1.0 tall, facing -Y in local space."""
-    bm_before = set(p.bm.verts)
+    p.mark()
     # legs + boots (step offsets one leg forward)
     for side, st in ((-1, step), (1, -step)):
         lx = side * .075
@@ -454,7 +465,7 @@ def settler(p, pose="carry", carry="sack", hat=C["p_blue"], tunic=C["shirt"], x=
         p.limb((0, -.08, 1.1), (0, .12, 1.48), .022, .022, colour=C["plank_dark"], seg=6)
         p.box((.03, .17, .12), loc=(0, .16, 1.5), rot=(.5, 0, 0), colour=C["iron"], bevel=.01)
     # place
-    new = [v for v in p.bm.verts if v not in bm_before]
+    new = p.since()
     M = mat((x, y, 0), (0, 0, yaw))
     bmesh.ops.transform(p.bm, matrix=M, verts=new)
 
