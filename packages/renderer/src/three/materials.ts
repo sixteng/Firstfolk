@@ -10,6 +10,7 @@ import {
   floor,
   Fn,
   fract,
+  instanceIndex,
   If,
   max,
   mix,
@@ -60,7 +61,7 @@ export type SharedUniforms = ReturnType<typeof sharedUniforms>;
 
 /**
  * Per-instance data for models, in a `vec4` instanced attribute named `inst`:
- * x construction progress in stages (6 = finished), y windows lit (0..1),
+ * x construction progress in stages (6 = finished), y someone in: windows lit at night, fires burning (0..1),
  * z animation phase (buildings: BUILDING_WORKING + yaw while working, turns sails), w walking (0..1).
  */
 export const INST_ITEM_SIZE = 4;
@@ -164,6 +165,8 @@ export function modelMaterial(u: SharedUniforms, snowColour: THREE.Color): THREE
     delta.y,
     delta.z.mul(cy).sub(delta.x.mul(sy)),
   );
+  // Fires and lanterns burn while someone is in (inst.y: occupied or working), not only while working.
+  const alight = inst.y.greaterThan(0.5);
   const moving = spin.w.greaterThan(0.5).and(working).and(u.life.greaterThan(0.5));
   const placed = positionLocal.add(select(moving, placedDelta, vec3(0, 0, 0)));
   m.positionNode = select(shown, placed.add(vec3(0, bob, 0)), vec3(0, -1000, 0));
@@ -183,8 +186,8 @@ export function modelMaterial(u: SharedUniforms, snowColour: THREE.Color): THREE
     const snow = smoothstep(0.55, 0.85, normalWorld.y)
       .mul(snowAt(u, mx_noise_float(positionWorld.xz.mul(1.1))))
       .mul(smoothstep(0.08, 0.3, positionGeometry.y));
-    // Live fire that isn't burning (an idle workshop) dulls to embers.
-    const cold = select(working, float(0), fireAmount).mul(0.75);
+    // Live fire that isn't burning (nobody in) dulls to embers.
+    const cold = select(alight, float(0), fireAmount).mul(0.75);
     const base = mix(vertexColour.mul(g), EMBER_DARK, cold);
     return vec4(mix(base, vec3(snowColour.r, snowColour.g, snowColour.b), snow.mul(0.9)), 1);
   })();
@@ -192,8 +195,8 @@ export function modelMaterial(u: SharedUniforms, snowColour: THREE.Color): THREE
   // Windows glow at night where someone is in; fire flickers while the building works
   // and glows brighter at night, and idle hearths keep a dim ember.
   const lit = inst.y.mul(u.night).mul(window);
-  const seed = fract(inst.z.mul(7.31));
-  const burning = select(working, flicker(u.seconds, seed), embers(u.seconds, seed)).mul(u.life);
+  const seed = hash11(float(instanceIndex).mul(0.731));
+  const burning = select(alight, flicker(u.seconds, seed), embers(u.seconds, seed)).mul(u.life);
   const fire = fireAmount.mul(burning).mul(float(0.55).add(u.night.mul(1.6)));
   m.emissiveNode = vec3(1.0, 0.72, 0.32).mul(lit.mul(1.6)).add(FIRE_COLOUR.mul(fire));
   return m;

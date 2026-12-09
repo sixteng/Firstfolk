@@ -35,8 +35,8 @@ export const MAX_PUFFS = 4000;
 /** Most light pools and spark emitters drawn at once. */
 export const MAX_POOLS = 1500;
 export const MAX_SPARK_EMITTERS = 160;
-/** Houses smoke a little thinner than workshops. */
-const HOUSE_SMOKE = 0.8;
+/** Homes smoke a little thinner than workshops. */
+const HOME_SMOKE = 0.8;
 /** Pools sit this far above the floor, so they don't fight the ground for depth. */
 const POOL_LIFT = 0.04;
 
@@ -304,8 +304,10 @@ export class LifeEffects {
   }
 
   /**
-   * A placed building, house or HQ at world (x, z), turned by `yaw`, its floor
-   * at `base`. `active`: working (houses: someone home), so it smokes and glows.
+   * A placed building, house, depot or HQ at world (x, z), turned by `yaw`, its
+   * floor at `base`. `lit`: someone is in, so its fires and lanterns cast light
+   * pools (and homes smoke). `working`: workshops smoke and spark. `home`: a
+   * house, depot or HQ, which smokes while lit, a little thinner.
    */
   site(
     spec: ModelSpec,
@@ -314,10 +316,11 @@ export class LifeEffects {
     z: number,
     yaw: number,
     base: number,
-    active: boolean,
-    house: boolean,
+    lit: boolean,
+    working: boolean,
+    home: boolean,
   ): void {
-    if (!active || !this.on) return;
+    if ((!lit && !working) || !this.on) return;
     const sockets = spec.sockets?.[variant];
     if (!sockets) return;
     let list = this.cache.get(sockets);
@@ -336,11 +339,11 @@ export class LifeEffects {
       const wz = z + e.z * c - e.x * s;
       const wy = base + e.y;
       if (e.type === 'smoke') {
-        if (this.lod.smoke > 0)
-          this.smokeC.push(wx, wy, wz, SMOKE_KIND_INDEX[e.kind], house ? HOUSE_SMOKE : 1, e.rate);
+        if (this.lod.smoke > 0 && (home ? lit : working))
+          this.smokeC.push(wx, wy, wz, SMOKE_KIND_INDEX[e.kind], home ? HOME_SMOKE : 1, e.rate);
       } else if (e.type === 'glow') {
-        if (this.lod.pools > 0) this.poolC.push(wx, wy + POOL_LIFT, wz, e.radius, seedAt(wx, wz));
-      } else if (this.lod.sparks > 0) this.sparkC.push(wx, wy, wz, seedAt(wx, wz), 0);
+        if (this.lod.pools > 0 && lit) this.poolC.push(wx, wy + POOL_LIFT, wz, e.radius, seedAt(wx, wz));
+      } else if (this.lod.sparks > 0 && working) this.sparkC.push(wx, wy, wz, seedAt(wx, wz), 0);
     }
   }
 
