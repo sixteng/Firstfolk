@@ -2,8 +2,9 @@
 import { TICKS_PER_SECOND, type Simulation } from '@game/sim';
 import { chunkData, type WorldState } from '@game/world';
 import { SimConsole } from '../console/simConsole';
-import { createGameSim } from './createGameSim';
+import type { GameSim } from './createGameSim';
 import type { FromWorker, ToWorker } from './protocol';
+import { restoreGame, saveGame, startGame, type GameSetup, type SaveGame } from './saveGame';
 
 /** Most map chunks sent for one view request, so the tick loop never stalls for long. */
 const MAX_VIEW_CHUNKS = 6;
@@ -20,6 +21,7 @@ const MAX_SPEED = 32;
 
 let sim: Simulation | null = null;
 let simConsole: SimConsole | null = null;
+let game: { setup: GameSetup; game: GameSim } | null = null;
 /** The real-time clock. Paused, the game only moves on the console's `step`. */
 const clock = { paused: false, speed: 1, nextTickAt: 0 };
 
@@ -86,20 +88,31 @@ function addClockCommands(current: Simulation, c: SimConsole): void {
   });
 }
 
-function start(seed: number, paused: boolean): void {
-  const current = createGameSim(seed).sim;
-  sim = current;
-  clock.paused = paused;
-  simConsole = new SimConsole(current, {
-    seed,
+function start(setup: GameSetup, save: SaveGame | undefined, paused: boolean): void {
+  // Stepping by hand leaves the clock paused, so what you see stays put.
+  const options = {
     clock: () => performance.now(),
-    // Stepping by hand leaves the clock paused, so what you see stays put.
     afterStep: () => {
       clock.paused = true;
-      sendSnapshot(current, true);
+      if (sim) sendSnapshot(sim, true);
     },
-  });
+  };
+  let warnings: string[] = [];
+  let made;
+  if (save) {
+    const restored = restoreGame(save, (done, total) => post({ type: 'loading', done, total }), options);
+    warnings = restored.warnings;
+    made = restored;
+  } else {
+    made = startGame(setup, options);
+  }
+  const current = made.game.sim;
+  sim = current;
+  simConsole = made.console;
+  game = { setup: { seed: setup.seed, map: { ...setup.map } }, game: made.game };
+  clock.paused = paused;
   addClockCommands(current, simConsole);
+  post({ type: 'ready', warnings });
   sendSnapshot(current, true);
 
   clock.nextTickAt = performance.now() + TICK_MS;
@@ -125,7 +138,11 @@ self.onmessage = (event: MessageEvent<ToWorker>) => {
     switch (message.type) {
       case 'start':
         if (sim) throw new Error('Simulation already started');
-        start(message.seed, message.paused ?? false);
+        start(message.setup, message.save, message.paused ?? false);
+        break;
+      case 'save':
+        if (!game || !simConsole) throw new Error('Simulation not started');
+        post({ type: 'saved', id: message.id, save: saveGame(game.setup, game.game, simConsole) });
         break;
       case 'view': {
         if (!sim) throw new Error('Simulation not started');

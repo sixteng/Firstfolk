@@ -1,23 +1,30 @@
 import type { DepotSnapshot, LogisticsSnapshot } from '@game/logistics';
 import type { HouseSnapshot, PopulationSnapshot } from '@game/population';
 import type { BuildingSnapshot, ProductionSnapshot } from '@game/production';
+import type { TradeHouseSnapshot, TradeSnapshot } from '@game/trade';
 import { hexDistance, offsetToAxial } from '@game/world';
 
 /** Something on the map the player can select. */
 export type Thing =
   | { kind: 'building'; id: number; col: number; row: number; info: BuildingSnapshot }
   | { kind: 'house'; id: number; col: number; row: number; info: HouseSnapshot }
-  | { kind: 'depot'; id: number; col: number; row: number; info: DepotSnapshot };
+  | { kind: 'depot'; id: number; col: number; row: number; info: DepotSnapshot }
+  | { kind: 'tradeHouse'; id: number; col: number; row: number; info: TradeHouseSnapshot };
 
 /** What the build menu can place. `building` is a production building type id. */
 export type Blueprint =
-  { kind: 'found' } | { kind: 'house' } | { kind: 'depot' } | { kind: 'building'; building: string };
+  | { kind: 'found' }
+  | { kind: 'house' }
+  | { kind: 'depot' }
+  | { kind: 'tradeHouse' }
+  | { kind: 'building'; building: string };
 
 /** The parts of a snapshot the UI reads, by module id. */
 export interface UiSnapshot {
   production?: ProductionSnapshot;
   population?: PopulationSnapshot;
   logistics?: LogisticsSnapshot;
+  trade?: TradeSnapshot;
 }
 
 const key = (col: number, row: number) => `${col},${row}`;
@@ -41,6 +48,9 @@ export class MapIndex {
       this.things.set(key(d.col, d.row), { kind: 'depot', id: d.id, col: d.col, row: d.row, info: d });
       this.depots.push(d);
     }
+    for (const h of snapshot.trade?.houses ?? []) {
+      this.things.set(key(h.col, h.row), { kind: 'tradeHouse', id: h.id, col: h.col, row: h.row, info: h });
+    }
   }
 
   at(col: number, row: number): Thing | undefined {
@@ -56,7 +66,8 @@ export class MapIndex {
 
 /** The simulation's name for what a blueprint puts down (see `can-build`). */
 export function buildKind(blueprint: Blueprint): 'hq' | 'house' | 'depot' | 'building' {
-  return blueprint.kind === 'found' ? 'hq' : blueprint.kind;
+  // A trade house follows the same rules as a production building.
+  return blueprint.kind === 'found' ? 'hq' : blueprint.kind === 'tradeHouse' ? 'building' : blueprint.kind;
 }
 
 /** The query that asks the simulation's build rules about a tile. */
@@ -95,6 +106,8 @@ export function placeCommand(blueprint: Blueprint, col: number, row: number): st
       return `house ${col} ${row}`;
     case 'depot':
       return `depot ${col} ${row}`;
+    case 'tradeHouse':
+      return `trade-house ${col} ${row}`;
     case 'building':
       return `place ${blueprint.building} ${col} ${row}`;
   }
