@@ -40,6 +40,7 @@ PAL = {
     "iron_bar": "#7b858e", "iron_light": "#a9b2b8", "flour": "#f1e9d6", "wool": "#f3efe4",
     "cloth": "#5e9a94", "cloth_dark": "#457a75", "hide": "#9b6b45", "meat": "#c0504a", "fat": "#efd9c4",
     "pig": "#e8a8a0", "salt": "#e6eef2", "crock": "#9a7f5c", "beer": "#d39a2c", "firewood": "#b98a5c",
+    "copper": "#c0703a", "copper_dark": "#8a4a2a", "soot": "#3a3330",
     # people (skin and hair ranges for settler variants)
     "skin_light": "#f2c9a5", "skin_mid": "#c98d62", "skin_dark": "#8d5a3b",
     "hair_blond": "#d6b36a", "hair_red": "#a4522c", "hair_dark": "#3a2a20", "hair_grey": "#a8a29a",
