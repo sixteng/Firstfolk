@@ -303,14 +303,18 @@ function runGallery(): void {
             const title = h('button', { title: 'Open this state' }, e.story.name);
             title.onclick = () => go(e.id, null);
             const { w, h: ht } = sizeOf(e);
-            return h(
+            const preview = frame(e, Math.min(room, 560));
+            const card = h(
               'div',
               { class: 'card' },
               title,
-              frame(e, Math.min(room, 560)),
+              preview,
               h('div', { class: 'size' }, `${w} × ${ht}`),
               ...(e.story.notes ? [h('p', { class: 'notes' }, e.story.notes)] : []),
             );
+            // As wide as its preview, so long notes don't stretch it across the page.
+            card.style.width = preview.style.width;
+            return card;
           }),
         ),
       );
