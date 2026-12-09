@@ -105,19 +105,32 @@ describe('plan', () => {
 
   it('drains every land cell downhill to the sea, without loops', () => {
     const n = plan.w * plan.h;
+    // Cells whose way to the sea is already checked: a walk can stop there.
+    // Plain checks and one expect at the end keep this fast (an expect per step took seconds).
+    const drains = new Uint8Array(n);
+    const problems: string[] = [];
     let rivers = 0;
     for (let c = 0; c < n; c++) {
       if (plan.kind[c] === CELL_OCEAN) continue;
       if (plan.river[c]) rivers++;
+      const path: number[] = [];
       let at = c;
-      for (let steps = 0; plan.kind[at] !== CELL_OCEAN; steps++) {
+      while (plan.kind[at] !== CELL_OCEAN && !drains[at]) {
         const next = plan.receiver[at]!;
-        expect(next).toBeGreaterThanOrEqual(0);
-        expect(plan.filled[next]).toBeLessThanOrEqual(plan.filled[at]!);
-        expect(steps).toBeLessThan(n);
-        at = next;
+        if (next < 0) problems.push(`cell ${at} has no receiver`);
+        else if (plan.filled[next]! > plan.filled[at]!) problems.push(`cell ${at} drains uphill to ${next}`);
+        else if (path.length >= n) problems.push(`cell ${c} loops`);
+        else {
+          path.push(at);
+          at = next;
+          continue;
+        }
+        break;
       }
+      for (const p of path) drains[p] = 1;
+      if (problems.length > 10) break;
     }
+    expect(problems).toEqual([]);
     expect(rivers).toBeGreaterThan(20);
   });
 
@@ -178,10 +191,13 @@ describe('chunk detail', () => {
     let mismatches = 0;
     let riverEdges = 0;
     const water = new Set([TERRAIN['deep-water'], TERRAIN['shallow-water']]);
+    let steepest = 0;
     for (let cy = 8; cy < 24; cy++) {
+      // Each chunk once: it is the right side of one border and the left of the next.
+      let right = generateChunk(input, cy * 32);
       for (let cx = 0; cx < 31; cx++) {
-        const left = generateChunk(input, cy * 32 + cx);
-        const right = generateChunk(input, cy * 32 + cx + 1);
+        const left = right;
+        right = generateChunk(input, cy * 32 + cx + 1);
         for (let y = 0; y < CHUNK_SIZE; y++) {
           const l = left.terrain[y * CHUNK_SIZE + CHUNK_SIZE - 1]!;
           const r = right.terrain[y * CHUNK_SIZE]!;
@@ -189,10 +205,11 @@ describe('chunk detail', () => {
           if (water.has(l) !== water.has(r)) mismatches++;
           // Neighbouring tiles never jump in height like a seam would.
           const dh = Math.abs(left.height[y * CHUNK_SIZE + CHUNK_SIZE - 1]! - right.height[y * CHUNK_SIZE]!);
-          expect(dh).toBeLessThan(40);
+          if (dh > steepest) steepest = dh;
         }
       }
     }
+    expect(steepest).toBeLessThan(40);
     expect(riverEdges).toBeGreaterThan(0);
     expect(mismatches / riverEdges).toBeLessThan(0.35);
   });
