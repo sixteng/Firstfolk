@@ -27,6 +27,10 @@
   "meshHash": "07280a5edad0bca2",
   "image": "butcher.jpg"
  },
+ "caravan": {
+  "meshHash": "369b1f908173847b",
+  "image": "caravan.jpg"
+ },
  "charcoal": {
   "meshHash": "8ba16005a9545c78",
   "image": "charcoal.jpg"

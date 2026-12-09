@@ -339,6 +339,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ## prop
 
+### Caravan (pack donkey) (`caravan`)
+
+![caravan](caravan.jpg)
+
 ### Hat (baker) (`hat-baker`)
 
 ![hat-baker](hat-baker.jpg)
