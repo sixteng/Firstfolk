@@ -91,14 +91,17 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   const terrainAsked = new Map<string, Promise<void>>();
 
   // ---- Elements ---------------------------------------------------------
-  const topbar = el('div', { id: 'ui-top' });
-  const buildBar = el('div', { id: 'ui-build' });
-  const palette = el('div', { id: 'ui-palette', hidden: true });
-  const info = el('div', { id: 'ui-info', class: 'ui-panel', hidden: true });
-  const netPanel = el('div', { id: 'ui-network', class: 'ui-panel', hidden: true });
-  const tip = el('div', { id: 'ui-tip', hidden: true });
-  const toast = el('div', { id: 'ui-toast', hidden: true });
-  root.append(topbar, palette, buildBar, info, netPanel, tip, toast);
+  // Everything sits in one root with the "village workshop" style (ui/theme.css).
+  const uiRoot = el('div', { id: 'ui-root', class: 'ff' });
+  const topbar = el('div', { id: 'ui-top', class: 'ff-bar' });
+  const buildBar = el('div', { id: 'ui-build', class: 'ff-bar' });
+  const palette = el('div', { id: 'ui-palette', class: 'ff-bar', hidden: true });
+  const info = el('div', { id: 'ui-info', class: 'ui-panel ff-panel', hidden: true });
+  const netPanel = el('div', { id: 'ui-network', class: 'ui-panel ff-panel', hidden: true });
+  const tip = el('div', { id: 'ui-tip', class: 'ff-tip', hidden: true });
+  const toast = el('div', { id: 'ui-toast', class: 'ff-toast bad', hidden: true });
+  uiRoot.append(topbar, palette, buildBar, info, netPanel, tip, toast);
+  root.append(uiRoot);
 
   let toastTimer = 0;
   const say = (text: string) => {
@@ -213,10 +216,24 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     }
     parts.push(`Settlers ${pop} / ${capacity}`, `Idle ${freeSettlers}`, `Porters ${porters}`);
     const cold = nets.reduce((sum, n) => sum + n.coldHouses, 0);
-    if (cold > 0) parts.push(`⚠ ${cold} cold homes`);
-    const text = parts.join('   ');
-    if (topbar.textContent !== text) topbar.textContent = text;
+    if (cold > 0) parts.push(`${cold} cold homes`);
+    const text = parts.join('|');
+    if (text === lastTop) return;
+    lastTop = text;
+    // A chip per figure; the dot's colour says what kind of figure it is.
+    const dots = ['var(--ff-grass)', 'var(--ff-plank)', 'var(--ff-parchment-shade)', 'var(--ff-thatch)'];
+    topbar.replaceChildren(
+      ...parts.map((part, i) =>
+        el(
+          'span',
+          { class: 'ff-chip' },
+          el('i', { style: `--good: ${i < dots.length ? dots[i] : 'var(--ff-tile)'}` }),
+          part,
+        ),
+      ),
+    );
   }
+  let lastTop = '';
 
   // ---- Highlights -------------------------------------------------------
   let lastHighlights = '';
@@ -300,7 +317,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       tip.textContent = check.ok
         ? `${blueprintName(placing)}: click to place · right-click to stop`
         : `${blueprintName(placing)}: ${check.reason}`;
-      tip.className = check.ok ? 'ok' : 'bad';
+      tip.className = `ff-tip ${check.ok ? 'ok' : 'bad'}`;
       tip.style.left = `${Math.min(pointer.x + 16, window.innerWidth - 300)}px`;
       tip.style.top = `${pointer.y + 18}px`;
       tip.hidden = false;
@@ -436,7 +453,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     if (signature === lastInfo || pressingInfo) return;
     lastInfo = signature;
     info.hidden = false;
-    const close = el('button', { class: 'close', title: 'Close (Esc)' }, '×');
+    const close = el('button', { class: 'close', title: 'Close (Esc)' }, '✕');
     close.onclick = () => select(null);
     const body: Node[] = [];
     const t = selected;
@@ -444,7 +461,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       const b = t.info;
       const type = buildingTypes.find((x) => x.id === b.type);
       body.push(
-        el('h3', {}, buildingName(b.type), close),
+        el('div', { class: 'ff-title' }, buildingName(b.type), close),
         row('Level', `${b.level + 1}${type ? ` of ${type.upgradeLevels + 1}` : ''}`),
         row(
           'Status',
@@ -485,7 +502,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     } else if (t.kind === 'house') {
       const h = t.info;
       body.push(
-        el('h3', {}, h.quarters ? 'Headquarters' : 'House', close),
+        el('div', { class: 'ff-title' }, h.quarters ? 'Headquarters' : 'House', close),
         row('Level', h.quarters ? 'quarters' : String(h.level + 1)),
         row('Residents', `${h.residents} / ${h.capacity}`),
         row('Firewood', String(h.firewood)),
@@ -503,7 +520,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     } else {
       const d = t.info;
       body.push(
-        el('h3', {}, 'Depot', close),
+        el('div', { class: 'ff-title' }, 'Depot', close),
         row('Level', String(d.level + 1)),
         row('Network', String(d.network)),
         row(
@@ -590,7 +607,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     if (signature === lastNet || editingNet) return;
     lastNet = signature;
 
-    const close = el('button', { class: 'close', title: 'Close (N)' }, '×');
+    const close = el('button', { class: 'close', title: 'Close (N)' }, '✕');
     close.onclick = () => toggleNetwork();
     const pick = el('select', {}, ...networks.map((n) => el('option', { value: String(n) }, `Network ${n}`)));
     if (networks.length === 0) pick.append(el('option', { value: '0' }, 'No depots yet'));
@@ -601,7 +618,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       void pollNetwork();
     };
 
-    const body: Node[] = [el('h3', {}, pick, close)];
+    const body: Node[] = [el('div', { class: 'ff-title' }, pick, close)];
     if (pop) {
       body.push(
         row('Settlers', `${pop.pop} / ${pop.capacity} (${pop.free} idle, ${pop.employed} at work)`),
@@ -652,7 +669,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       };
       table.append(el('tr', {}, el('td', {}, add), el('td', {}), el('td', {}, amount, ok)));
     }
-    body.push(el('h4', {}, 'Stock and Keep'), table);
+    body.push(el('h3', {}, 'Stock and Keep'), table);
 
     // Ration caps: the best meal each building type may eat in this network.
     const caps = netData?.settings?.rationCaps ?? {};
@@ -665,7 +682,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       select.onchange = () => void send(`ration ${building} ${select.value} ${network}`).then(pollNetwork);
       rations.append(el('tr', {}, el('td', {}, buildingName(building)), el('td', {}, select)));
     }
-    if (Object.keys(caps).length > 0) body.push(el('h4', {}, 'Ration caps'), rations);
+    if (Object.keys(caps).length > 0) body.push(el('h3', {}, 'Ration caps'), rations);
     netPanel.replaceChildren(...body);
   }
 

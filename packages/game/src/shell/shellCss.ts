@@ -79,6 +79,6 @@ kbd {
   font: 700 12px var(--ff-font); color: var(--ff-ink);
 }
 .view-loading { width: 360px; align-self: center; }
-#shell-toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 30; pointer-events: none; }
+#shell-toast { position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%); z-index: 30; pointer-events: none; }
 #shell-menu-button { position: fixed; top: 8px; right: 10px; z-index: 5; width: 40px; height: 40px; font-size: 18px; }
 `;
