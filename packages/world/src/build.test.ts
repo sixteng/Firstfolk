@@ -154,6 +154,20 @@ describe('building footprints', () => {
     expect(world.plantTree(10, 10)).toBe(true);
   });
 
+  it('only permit tiles where a door fits, so a placed building always gets one', () => {
+    // A generated map with water and slopes, packed with buildings wherever the rules allow.
+    const { world } = makeSim([], { generator: 'continents' });
+    let placed = 0;
+    for (let row = 0; row < 64; row++) {
+      for (let col = 0; col < 64; col++) {
+        if (world.canBuild(col, row, 'building') !== null) continue;
+        expect(world.occupy(col, row), `${col} ${row}`).toBeGreaterThanOrEqual(0);
+        placed++;
+      }
+    }
+    expect(placed).toBeGreaterThan(20);
+  });
+
   it('never block a door or wall a building in', () => {
     const { world } = makeSim();
     const footprint = world.layers.denseLayer(FOOTPRINT_LAYER);
