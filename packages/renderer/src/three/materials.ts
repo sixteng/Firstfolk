@@ -9,6 +9,7 @@ import {
   float,
   floor,
   Fn,
+  fract,
   If,
   max,
   mix,
@@ -27,7 +28,9 @@ import {
   vec4,
 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
-import { SPIN_FLAG } from './soup';
+import type { Node } from 'three/webgpu';
+import { AMOUNT_STEP, SPEED_STEP } from './life';
+import { FIRE_GLOW } from './soup';
 
 /** Uniforms every material reads: light, season and view mode. Set once per frame. */
 export function sharedUniforms() {
@@ -49,6 +52,8 @@ export function sharedUniforms() {
     grid: uniform(0),
     /** Animation clock in seconds (sails, bobbing, water), from the renderer's clock so a debug view can pause it. */
     seconds: uniform(0),
+    /** 1 draws life effects (fire flicker, moving parts); 0 leaves buildings still, for comparisons. */
+    life: uniform(1),
   };
 }
 export type SharedUniforms = ReturnType<typeof sharedUniforms>;
@@ -59,10 +64,34 @@ export type SharedUniforms = ReturnType<typeof sharedUniforms>;
  * z animation phase (buildings: BUILDING_WORKING + yaw while working, turns sails), w walking (0..1).
  */
 export const INST_ITEM_SIZE = 4;
-/** How fast a working mill's sails turn. */
-const SAIL_TURNS_PER_SECOND = 0.16;
 /** A working building's `inst.z`: this plus the building's yaw. 0 when idle. */
 export const BUILDING_WORKING = 10;
+
+/** Warm orange of live fire's glow (linear). */
+export const FIRE_COLOUR = vec3(1.0, 0.46, 0.14);
+/** What an idle fire's faces darken towards. */
+const EMBER_DARK = vec3(0.32, 0.12, 0.06);
+
+/** A cheap hash of a float to 0..1. */
+export const hash11 = (x: Node<'float'>) => fract(sin(x.mul(12.9898)).mul(43758.5453));
+
+/**
+ * Fire brightness over time, 0.45..1, never dark: three sine octaves and a
+ * smoothed random step, offset by a seed (0..1) so neighbouring fires differ.
+ */
+export const flicker = (t: Node<'float'>, seed: Node<'float'>) => {
+  const a = sin(t.mul(7.3).add(seed.mul(6.28)));
+  const b = sin(t.mul(13.1).add(seed.mul(17.0)));
+  const c = sin(t.mul(23.7).add(seed.mul(41.0)));
+  const x = t.mul(6).add(seed.mul(50));
+  const k = floor(x);
+  const r = mix(hash11(k), hash11(k.add(1)), smoothstep(0, 1, fract(x)));
+  return clamp(float(0.62).add(a.mul(0.11)).add(b.mul(0.07)).add(c.mul(0.04)).add(r.mul(0.2)), 0.45, 1);
+};
+
+/** An idle hearth: a dim, slow glow. */
+export const embers = (t: Node<'float'>, seed: Node<'float'>) =>
+  float(0.07).add(sin(t.mul(0.9).add(seed.mul(6.28))).mul(0.025));
 
 /** Snow cover at a fragment: 1 north of the snow line, fading over a short band. */
 const snowAt = (u: SharedUniforms, noise: ReturnType<typeof mx_noise_float>) => {
@@ -94,23 +123,39 @@ export function modelMaterial(u: SharedUniforms, snowColour: THREE.Color): THREE
   const bob = abs(sin(u.seconds.mul(11).add(inst.z)))
     .mul(0.05)
     .mul(inst.w);
-  // Turning parts (mill sails) turn about their hub while the building works. A working
-  // building's inst.z is BUILDING_WORKING plus its yaw. The turn is worked out in the
-  // model's own space and added, turned by the yaw, to the placed position.
+  // Moving parts turn about their hub or pump along its axis while the building works
+  // (see packMotion). A working building's inst.z is BUILDING_WORKING plus its yaw. The
+  // move is worked out in the model's own space and added, turned by the yaw, to the
+  // placed position (positionLocal is already placed by the instance matrix here).
   const spin = attribute('spin', 'vec4');
   const hub = spin.xyz;
-  const facing = spin.w.sub(SPIN_FLAG);
-  const axis = vec3(sin(facing), 0, cos(facing));
+  const code = spin.w.sub(1);
+  const bits = (shift: number, n: number) => mod(floor(code.div(2 ** shift)), 2 ** n);
+  const facing = bits(0, 7).mul((Math.PI * 2) / 128);
+  const up = bits(7, 1);
+  const pump = bits(8, 1);
+  const speed = bits(9, 6).mul(SPEED_STEP);
+  const amount = bits(15, 6).mul(AMOUNT_STEP);
+  const phase = bits(21, 3).div(8);
+  const axis = mix(vec3(sin(facing), 0, cos(facing)), vec3(0, 1, 0), up);
   const working = inst.z.greaterThan(BUILDING_WORKING / 2);
-  const angle = select(working, u.seconds.mul(SAIL_TURNS_PER_SECOND * Math.PI * 2), float(0));
-  const c = cos(angle);
-  const s = sin(angle);
+  const cycle = u.seconds
+    .mul(speed)
+    .add(phase)
+    .mul(Math.PI * 2);
+  const c = cos(cycle);
+  const s = sin(cycle);
   const arm = positionGeometry.sub(hub);
   const turned = arm
     .mul(c)
     .add(cross(axis, arm).mul(s))
     .add(axis.mul(dot(axis, arm).mul(float(1).sub(c))));
-  const delta = turned.sub(arm);
+  // Pump: out along the axis and back, from rest to `amount`.
+  const delta = select(
+    pump.greaterThan(0.5),
+    axis.mul(amount.mul(float(0.5).sub(c.mul(0.5)))),
+    turned.sub(arm),
+  );
   const yaw = inst.z.sub(BUILDING_WORKING);
   const cy = cos(yaw);
   const sy = sin(yaw);
@@ -119,9 +164,14 @@ export function modelMaterial(u: SharedUniforms, snowColour: THREE.Color): THREE
     delta.y,
     delta.z.mul(cy).sub(delta.x.mul(sy)),
   );
-  const sail = spin.w.greaterThan(SPIN_FLAG / 2).and(working);
-  const placed = positionLocal.add(select(sail, placedDelta, vec3(0, 0, 0)));
+  const moving = spin.w.greaterThan(0.5).and(working).and(u.life.greaterThan(0.5));
+  const placed = positionLocal.add(select(moving, placedDelta, vec3(0, 0, 0)));
   m.positionNode = select(shown, placed.add(vec3(0, bob, 0)), vec3(0, -1000, 0));
+
+  // Live fire (see Soup.glow): its strength, and window glow without it.
+  const isFire = glow.greaterThan(FIRE_GLOW);
+  const fireAmount = select(isFire, glow.sub(1), float(0));
+  const window = select(isFire, float(0), glow);
 
   m.colorNode = Fn(() => {
     // The stage being built rises from the ground: parts above the progress line are not there yet.
@@ -133,11 +183,19 @@ export function modelMaterial(u: SharedUniforms, snowColour: THREE.Color): THREE
     const snow = smoothstep(0.55, 0.85, normalWorld.y)
       .mul(snowAt(u, mx_noise_float(positionWorld.xz.mul(1.1))))
       .mul(smoothstep(0.08, 0.3, positionGeometry.y));
-    return vec4(mix(vertexColour.mul(g), vec3(snowColour.r, snowColour.g, snowColour.b), snow.mul(0.9)), 1);
+    // Live fire that isn't burning (an idle workshop) dulls to embers.
+    const cold = select(working, float(0), fireAmount).mul(0.75);
+    const base = mix(vertexColour.mul(g), EMBER_DARK, cold);
+    return vec4(mix(base, vec3(snowColour.r, snowColour.g, snowColour.b), snow.mul(0.9)), 1);
   })();
 
-  const lit = inst.y.mul(u.night).mul(glow);
-  m.emissiveNode = vec3(1.0, 0.72, 0.32).mul(lit.mul(1.6));
+  // Windows glow at night where someone is in; fire flickers while the building works
+  // and glows brighter at night, and idle hearths keep a dim ember.
+  const lit = inst.y.mul(u.night).mul(window);
+  const seed = fract(inst.z.mul(7.31));
+  const burning = select(working, flicker(u.seconds, seed), embers(u.seconds, seed)).mul(u.life);
+  const fire = fireAmount.mul(burning).mul(float(0.55).add(u.night.mul(1.6)));
+  m.emissiveNode = vec3(1.0, 0.72, 0.32).mul(lit.mul(1.6)).add(FIRE_COLOUR.mul(fire));
   return m;
 }
 

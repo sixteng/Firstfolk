@@ -116,6 +116,10 @@ const STATUS_NAMES = Object.fromEntries(Object.entries(Status).map(([name, v]) =
 
 const REMOVED = -1;
 
+/** Days of history each building keeps for its statistics. */
+export const HISTORY_DAYS = 12;
+const STATUS_COUNT = Object.keys(Status).length;
+
 /**
  * One array per field, indexed by building id. Ids are never reused: a removed
  * building keeps its slot with type -1.
@@ -173,6 +177,13 @@ export interface ProductionState {
   rationCaps: Map<number, number>;
   /** Blocked inputs. Key: (network * 1024 + type) * 4096 + good index. */
   blocked: Set<number>;
+  /**
+   * Statistics per building, one slot per day (day % HISTORY_DAYS): units
+   * made per doorstep good, units used per buffer good, then ticks spent in
+   * each status. Only shown to the player, never read by the game, so not
+   * hashed. Saves from before statistics lack it.
+   */
+  history?: (number[] | undefined)[];
   /** site id → building id. Derived from `site`, not hashed. */
   bySite: Map<number, number>;
   /** site id → index in the c* arrays, for sites still being built. Derived, not hashed. */
@@ -275,9 +286,19 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     return cap ?? s.tables.tierIds.indexOf(ctx.config.defaultRationCap);
   }
 
+  /** Count something in building b's statistics for today. `offset` is into the day's slot. */
+  function record(s: ProductionState, b: number, offset: number, amount: number): void {
+    const def = s.tables.buildings[s.type[b]!]!;
+    const stride = def.doorstepGoods.length + def.bufferGoods.length + STATUS_COUNT;
+    const history = (s.history ??= []);
+    const days = (history[b] ??= new Array<number>(HISTORY_DAYS * stride).fill(0));
+    days[(s.day % HISTORY_DAYS) * stride + offset]! += amount;
+  }
+
   /** Take `amount` from a buffer, oldest batches first. */
   function consume(s: ProductionState, b: number, local: number, amount: number): void {
     s.buffer[b]![local]! -= amount;
+    record(s, b, s.tables.buildings[s.type[b]!]!.doorstepGoods.length + local, amount);
     const batches = s.batches[b]!;
     let left = amount;
     for (let i = 0; i < batches.length && left > 0; i += 3) {
@@ -415,6 +436,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
       for (const out of [...recipe.outputs, ...recipe.byproducts]) {
         s.doorstep[b]![out.local]! += out.amount;
         net.offer(s.site[b]!, out.good, out.amount);
+        record(s, b, out.local, out.amount);
       }
       s.recipe[b] = -1;
       s.progress[b] = 0;
@@ -619,7 +641,10 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
 
     tick(s, ctx) {
       for (let b = 0; b < s.type.length; b++) {
-        if (s.type[b] !== REMOVED) tickBuilding(s, b, ctx);
+        if (s.type[b] === REMOVED) continue;
+        tickBuilding(s, b, ctx);
+        const def = s.tables.buildings[s.type[b]!]!;
+        record(s, b, def.doorstepGoods.length + def.bufferGoods.length + s.status[b]!, 1);
       }
       for (let c = 0; c < s.cSite.length; c++) if (s.cSite[c]! >= 0) tickForeignSite(s, c, ctx);
     },
@@ -863,6 +888,43 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
           };
         },
       },
+      'building-stats': {
+        help: `One building's last ${HISTORY_DAYS} days, oldest first, today last: units made and used, ticks in each status`,
+        usage: '<id>',
+        run(s, args) {
+          maxArgs(args, 1);
+          const b = intArg(args, 0, 'id');
+          if (!alive(s, b)) throw new Error(`No building ${b}`);
+          const def = s.tables.buildings[s.type[b]!]!;
+          const days = s.history?.[b];
+          const count = Math.min(HISTORY_DAYS, s.day + 1);
+          const stride = def.doorstepGoods.length + def.bufferGoods.length + STATUS_COUNT;
+          // Day by day, oldest first, for one offset into the slot.
+          const series = (offset: number) => {
+            const out: number[] = [];
+            for (let day = s.day - count + 1; day <= s.day; day++)
+              out.push(days?.[(day % HISTORY_DAYS) * stride + offset] ?? 0);
+            return out;
+          };
+          const named = (names: readonly string[], base: number) => {
+            const out: Record<string, number[]> = {};
+            names.forEach((name, i) => {
+              const v = series(base + i);
+              if (v.some((n) => n > 0)) out[name] = v;
+            });
+            return out;
+          };
+          return {
+            day: s.day,
+            made: named(def.doorstepGoods, 0),
+            used: named(def.bufferGoods, def.doorstepGoods.length),
+            status: named(
+              Object.values(Status).map((v) => STATUS_NAMES[v]),
+              def.doorstepGoods.length + def.bufferGoods.length,
+            ),
+          };
+        },
+      },
       'build-cost': {
         help: 'What a building type costs to put up: goods and builder-ticks',
         usage: '<building>',
@@ -952,7 +1014,11 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         help: "What other modules' sites (houses, depots, trade houses) cost to build, by kind",
         run: (_s, _args, ctx) =>
           ctx.config.construction
-            ? ctx.config.siteCosts.map((c) => ({ kind: c.kind, cost: c.cost.map((g) => ({ ...g })), ticks: c.ticks }))
+            ? ctx.config.siteCosts.map((c) => ({
+                kind: c.kind,
+                cost: c.cost.map((g) => ({ ...g })),
+                ticks: c.ticks,
+              }))
             : [],
       },
       'production-stats': {
@@ -1036,6 +1102,12 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
 
       'time/dayStarted'(s, { day }, ctx) {
         s.day = day;
+        // A new day's slot starts empty.
+        s.history?.forEach((days) => {
+          if (!days) return;
+          const stride = days.length / HISTORY_DAYS;
+          days.fill(0, (day % HISTORY_DAYS) * stride, ((day % HISTORY_DAYS) + 1) * stride);
+        });
         if (!ctx.config.spoilage) return;
         for (let b = 0; b < s.type.length; b++) {
           if (s.type[b] === REMOVED) continue;

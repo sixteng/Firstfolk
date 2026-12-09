@@ -1,7 +1,7 @@
 import baseProduction from '@game/mod-base/production.json';
 import { describe, expect, it } from 'vitest';
 import { MANIFEST } from '../art';
-import { BASE_HEIGHT, Gallery, galleryBuildingTypes, STATES } from './galleryLayout';
+import { BASE_HEIGHT, Gallery, galleryBuildingTypes, STATES, withStandInLife } from './galleryLayout';
 
 const make = () =>
   new Gallery({
@@ -34,7 +34,8 @@ describe('graphics gallery layout', () => {
       'trade-house',
     ];
     for (const id of ids) {
-      for (let k = 0; k < STATES.length; k++) expect(g.item(`b:${id}:${k}`), `${id} state ${k}`).toBeDefined();
+      for (let k = 0; k < STATES.length; k++)
+        expect(g.item(`b:${id}:${k}`), `${id} state ${k}`).toBeDefined();
       expect(g.item(`v:${id}:0`), `${id} variant 0`).toBeDefined();
     }
     // The HQ in every construction stage, and every variant of it.
@@ -74,5 +75,36 @@ describe('graphics gallery layout', () => {
     g.resetAll();
     expect(g.ringHeights(item).centre).toBe(BASE_HEIGHT);
     expect(g.chunk(0).height![0]).toBe(BASE_HEIGHT);
+  });
+
+  it('adds a stress town of working buildings and lived-in houses on free tiles', () => {
+    const plain = make();
+    const g = new Gallery({
+      manifest: MANIFEST,
+      buildingTypes: baseProduction.buildings.map((b) => b.id),
+      goods: baseProduction.goods.map((g) => g.id),
+      variant: 0,
+      stress: 100,
+    });
+    expect(g.frame.buildings!.length - plain.frame.buildings!.length).toBe(100);
+    expect(g.frame.houses!.length - plain.frame.houses!.length).toBe(50);
+    const tiles = [...g.frame.buildings!, ...g.frame.houses!.filter((h) => !h.quarters)].map(
+      (b) => `${b.col},${b.row}`,
+    );
+    expect(new Set(tiles).size).toBe(tiles.length);
+    for (const b of g.frame.buildings!) expect(b.row).toBeLessThan(g.heightChunks * 64);
+  });
+
+  it('gives stand-in life effects only to buildings whose art has none', () => {
+    const m = withStandInLife(MANIFEST);
+    for (const [id, spec] of Object.entries(m.buildings)) {
+      if (!spec.sockets) continue;
+      const own = MANIFEST.buildings[id]!.effects;
+      if (own) expect(spec.effects).toBe(own);
+      else {
+        expect(spec.effects?.['smoke_0']).toBeDefined();
+        for (const s of spec.sockets) expect(s['smoke_0']).toBeDefined();
+      }
+    }
   });
 });

@@ -29,6 +29,7 @@ export const KEY_ACTIONS = [
   { id: 'menu', label: 'Cancel, close a panel; with nothing open, the game menu', key: 'Escape' },
   { id: 'build', label: 'Open or close the build menu', key: 'KeyB' },
   { id: 'network', label: 'Open or close the network panel', key: 'KeyN' },
+  { id: 'stock', label: "Open or close the selected depot's stock", key: 'KeyS' },
   { id: 'console', label: 'Developer console', key: 'Backquote' },
 ] as const;
 

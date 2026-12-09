@@ -10,6 +10,8 @@ export {
 export {
   logisticsModule,
   Porter,
+  Rule,
+  type RuleName,
   type DepotSnapshot,
   type LogisticsSnapshot,
   type LogisticsState,

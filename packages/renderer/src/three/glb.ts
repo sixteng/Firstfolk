@@ -20,6 +20,9 @@ export interface GlbPrimitive {
   stage: Float32Array | null;
   until: Float32Array | null;
   emit: Float32Array | null;
+  /** _FIRE: live fire 0..1 (flickers while the building works). _MOVE: n moves with hub_<n-1>, 0 still. */
+  fire: Float32Array | null;
+  move: Float32Array | null;
   /** _VID: the vertex's column in the settler's vertex animation textures. */
   vid: Float32Array | null;
 }
@@ -127,6 +130,8 @@ export function parseGlb(data: ArrayBuffer): GlbPrimitive[] {
         stage: a['_STAGE'] !== undefined ? (read(a['_STAGE']) as Float32Array) : null,
         until: a['_UNTIL'] !== undefined ? (read(a['_UNTIL']) as Float32Array) : null,
         emit: a['_EMIT'] !== undefined ? (read(a['_EMIT']) as Float32Array) : null,
+        fire: a['_FIRE'] !== undefined ? (read(a['_FIRE']) as Float32Array) : null,
+        move: a['_MOVE'] !== undefined ? (read(a['_MOVE']) as Float32Array) : null,
         vid: a['_VID'] !== undefined ? (read(a['_VID']) as Float32Array) : null,
       });
     }

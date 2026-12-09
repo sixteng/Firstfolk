@@ -148,6 +148,46 @@ describe('production', () => {
     expect(Math.abs(produced(2) - 2 * one)).toBeLessThanOrEqual(2);
   });
 
+  it('keeps a day-by-day history of what a building made, used and did', () => {
+    const sim = makeSim();
+    place(sim, 'woodcutter');
+    place(sim, 'sawmill', 6, 5);
+    run(sim, 3 * TICKS_PER_DAY);
+    type Stats = {
+      day: number;
+      made: Record<string, number[]>;
+      used: Record<string, number[]>;
+      status: Record<string, number[]>;
+    };
+    const stats = sim.query('building-stats', ['1']) as Stats;
+    expect(stats.day).toBe(3);
+    const planks = stats.made['planks']!;
+    expect(planks).toHaveLength(4);
+    // Day by day, and nothing lost: the history adds up to the stock.
+    expect(planks.reduce((a, b) => a + b, 0)).toBe(stock(sim, 'planks'));
+    expect(planks[1]).toBeGreaterThan(0);
+    expect(stats.used['logs']!.reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
+    // Every tick of every day is in some status.
+    const ticks = Object.values(stats.status).reduce((a, v) => a + v[1]!, 0);
+    expect(ticks).toBe(TICKS_PER_DAY);
+
+    // Old days roll off: only the last 12 are kept, and a new day starts empty.
+    run(sim, 12 * TICKS_PER_DAY);
+    const later = sim.query('building-stats', ['1']) as Stats;
+    expect(later.made['planks']).toHaveLength(12);
+    expect(later.made['planks']!.reduce((a, b) => a + b, 0)).toBeLessThan(stock(sim, 'planks'));
+  });
+
+  it('leaves the state hash alone with statistics', () => {
+    const sim = makeSim();
+    place(sim, 'woodcutter');
+    run(sim, 150);
+    const before = sim.hash();
+    delete prod(sim).history;
+    expect(sim.hash()).toBe(before);
+    run(sim, 10);
+  });
+
   it('turns inputs into outputs and byproducts through the network', () => {
     const sim = makeSim();
     place(sim, 'woodcutter');
