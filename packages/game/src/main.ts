@@ -19,6 +19,7 @@ import { setupKeyPan } from './shell/keyPan';
 import { getSave, type SaveRecord } from './shell/saveStore';
 import { createShell, type Launch, type Shell } from './shell/shell';
 import './ui/theme.css';
+import { preloadIcons } from './ui/icons';
 import { createPerfOverlay } from './ui/perfOverlay';
 import { createPlayerUi, type PlayerUi } from './ui/playerUi';
 
@@ -35,6 +36,9 @@ declare global {
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const hud = document.querySelector<HTMLElement>('#hud')!;
+// Fetch and decode the UI's pictures during the start screen, so the build
+// menu shows them at once instead of blank cards.
+void preloadIcons();
 /** Map chunks asked for per request. */
 const VIEW_BATCH = 4;
 

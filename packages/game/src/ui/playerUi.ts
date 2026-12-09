@@ -6,6 +6,7 @@ import type { TradeHouseSnapshot } from '@game/trade';
 import type { UnlocksSnapshot } from '@game/unlocks';
 import type { ErasSnapshot } from '@game/eras';
 import { createGoalsPanel, eraName, GOALS_CSS } from './goalsPanel';
+import { ALERTS_CSS, createAlertList, type AlertItem } from './alertList';
 import { gameCatalog, statusText, type Catalog } from '../catalog';
 import type { ConsoleResult } from '../console/format';
 import { buildMenu, type MenuItem } from './buildMenu';
@@ -118,7 +119,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   /** A good's picture before its name. */
   const goodLabel = (good: string) =>
     el('span', { class: 'ff-good named' }, icon(good, goodName(good)), goodName(good));
-  document.head.append(el('style', {}, UI_CSS + STOCK_CSS + STATS_CSS + GOALS_CSS));
+  document.head.append(el('style', {}, UI_CSS + STOCK_CSS + STATS_CSS + GOALS_CSS + ALERTS_CSS));
 
   // ---- State ------------------------------------------------------------
   let index = new MapIndex({});
@@ -201,6 +202,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   );
   /** The eras mod's goals (experimental); hidden without the mod. */
   const goals = createGoalsPanel();
+  /** Warnings (supplies running low, an empty HQ, cold homes) as a list on the right. */
+  const alertList = createAlertList();
   let eras: ErasSnapshot | undefined;
   /** The last rank-up the player was told about; -1 before the first snapshot. */
   let lastRank = -1;
@@ -211,7 +214,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     info,
     stock.element,
     netPanel,
+    // After the network panel and stock window: its CSS hides it while either is open.
     goals.element,
+    alertList.element,
     tip,
     toast,
     defeatScreen,
@@ -223,6 +228,19 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     uiRoot.style.setProperty('--ui-top-space', `${Math.ceil(bottom) + 8}px`);
   };
   new ResizeObserver(topSpace).observe(topbar);
+  // The alert list moves left of an open building panel; behind the wide Storage window it hides.
+  const rightSpace = () => {
+    let used = 0;
+    for (const panel of [info, stock.element])
+      if (panel.offsetWidth > 0) used = Math.max(used, panel.getBoundingClientRect().width);
+    const right = used > 0 ? Math.ceil(used) + 18 : 10;
+    uiRoot.style.setProperty('--ui-right-space', `${right}px`);
+    alertList.element.classList.toggle('covered', window.innerWidth - right < 250);
+  };
+  const rightObserver = new ResizeObserver(rightSpace);
+  rightObserver.observe(info);
+  rightObserver.observe(stock.element);
+  window.addEventListener('resize', rightSpace);
 
   let toastTimer = 0;
   const say = (text: string, tone: 'good' | 'bad' = 'bad') => {
@@ -454,10 +472,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       porters += n.porters;
     }
     parts.push(`Settlers ${pop} / ${capacity}`, `Idle ${freeSettlers}`, `Porters ${porters}`);
-    const cold = nets.reduce((sum, n) => sum + n.coldHouses, 0);
-    if (cold > 0) parts.push(`${cold} cold homes`);
-    const alerts = snap.outcome ? outcomeAlerts(snap.outcome) : [];
-    const text = [...parts, ...alerts.map((a) => `!${a.text}`)].join('|');
+    renderAlerts(nets.reduce((sum, n) => sum + n.coldHouses, 0));
+    const text = parts.join('|');
     if (text === lastTop) return;
     lastTop = text;
     // A chip per figure; the dot's colour says what kind of figure it is.
@@ -471,18 +487,55 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           part,
         ),
       ),
-      // Warnings: a supply running low, an empty HQ. Red, with the why on hover.
-      ...alerts.map((a) =>
-        el(
-          'span',
-          { class: 'ff-chip alert', title: a.title },
-          el('i', { style: '--good: var(--ff-tile)' }),
-          a.text,
-        ),
-      ),
     );
   }
   let lastTop = '';
+
+  /** The HQ, once placed. */
+  const hqThing = () => index.things.find((t) => t.kind === 'depot' && t.info.hq) ?? null;
+  /** Select a thing and bring it on screen. */
+  const showThing = (t: Thing) => {
+    renderer.lookAt(t.col, t.row);
+    select(t);
+  };
+  /** The warnings: what runs low (outcome), an empty HQ, cold homes. A click goes to what it is about. */
+  function renderAlerts(cold: number): void {
+    const items: AlertItem[] = (snap.outcome ? outcomeAlerts(snap.outcome) : []).map((a) => {
+      if (a.id === 'hq-empty')
+        return {
+          ...a,
+          detail: a.title,
+          actionLabel: 'Show the headquarters',
+          action: () => {
+            const hq = hqThing();
+            if (hq) showThing(hq);
+          },
+        };
+      return {
+        ...a,
+        detail: a.title,
+        actionLabel: 'Open the network panel: stock and Keep lines',
+        action: () => {
+          const hq = hqThing();
+          openNetwork(hq?.kind === 'depot' && hq.info.network >= 0 ? hq.info.network : network);
+        },
+      };
+    });
+    if (cold > 0)
+      items.push({
+        id: 'cold-homes',
+        text: `${cold} cold ${cold === 1 ? 'home' : 'homes'}`,
+        detail: 'Short of firewood. Cold homes slow work and drive settlers away.',
+        severity: 'warn',
+        actionLabel: 'Show a cold home',
+        action: () => {
+          const home = index.things.find((t) => t.kind === 'house' && t.info.cold);
+          if (home) showThing(home);
+          else openNetwork(network);
+        },
+      });
+    alertList.render(items);
+  }
 
   // ---- Highlights -------------------------------------------------------
   let lastHighlights = '';
