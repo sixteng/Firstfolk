@@ -23,6 +23,11 @@ export interface PlayerUiHost {
 
 export interface PlayerUi {
   update(snapshot: Snapshot): void;
+  /**
+   * Back out of what the player is doing (placing, the build palette, a
+   * selection), as Escape does. False if there was nothing to back out of.
+   */
+  cancel(): boolean;
   /** For agents: what the UI shows right now. */
   state(): { placing: Blueprint | null; selected: Thing | null; hover: { col: number; row: number } | null };
 }
@@ -349,13 +354,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
 
   window.addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
-    if (e.key === 'Escape') {
-      if (placing) stopPlacing();
-      else if (!palette.hidden) {
-        palette.hidden = true;
-        renderBuildBar();
-      } else select(null);
-    } else if (e.key === 'b' || e.key === 'B') {
+    // Escape goes through cancel(), which the game shell calls before it opens its menu.
+    if (e.key === 'b' || e.key === 'B') {
       palette.hidden = !palette.hidden;
       renderBuildBar();
     } else if (e.key === 'n' || e.key === 'N') {
@@ -705,6 +705,16 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       renderInfo();
       renderNetwork();
       refreshHighlights();
+    },
+    cancel: () => {
+      if (placing) stopPlacing();
+      else if (!palette.hidden) {
+        palette.hidden = true;
+        renderBuildBar();
+      } else if (selected) select(null);
+      else if (networkOpen) toggleNetwork();
+      else return false;
+      return true;
     },
     state: () => ({ placing, selected, hover }),
   };

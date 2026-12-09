@@ -1,11 +1,17 @@
 import type { Snapshot } from '@game/sim';
 import type { WorldChunkData } from '@game/world';
 import type { ConsoleResult } from '../console/format';
+import type { GameSetup, SaveGame } from './saveGame';
 
 /** Messages from the main thread to the simulation worker. */
 export type ToWorker =
-  /** `paused`: start with the real-time clock stopped (for scripted playtests). */
-  | { type: 'start'; seed: number; paused?: boolean }
+  /**
+   * Start a new game from `setup`, or rebuild `save` by replaying it.
+   * `paused`: start with the real-time clock stopped (for scripted playtests and loaded games).
+   */
+  | { type: 'start'; setup: GameSetup; save?: SaveGame; paused?: boolean }
+  /** Make a save of the game as it is now. Answered with a 'saved' message of the same id. */
+  | { type: 'save'; id: number }
   /** A player command. The worker schedules it a few ticks ahead, as lockstep will. */
   | { type: 'command'; command: { type: string; data?: unknown } }
   /** Map chunks the camera wants to draw. Not a command: it never changes the game. */
@@ -18,4 +24,9 @@ export type FromWorker =
   | { type: 'snapshot'; snapshot: Snapshot; hash?: number; clock: { paused: boolean; speed: number } }
   | { type: 'chunks'; chunks: WorldChunkData[] }
   | { type: 'console'; id: number; result: ConsoleResult }
+  /** Replaying a save: ticks done of the total. */
+  | { type: 'loading'; done: number; total: number }
+  /** The game is ready. `warnings`: why a loaded save may not match what was saved. */
+  | { type: 'ready'; warnings: string[] }
+  | { type: 'saved'; id: number; save: SaveGame }
   | { type: 'error'; message: string };

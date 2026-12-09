@@ -104,9 +104,9 @@ export async function createThreeRenderer(
   canvas: HTMLCanvasElement,
   options: RendererOptions = {},
 ): Promise<Renderer> {
-  const renderer = new THREE.WebGPURenderer({ canvas, antialias: true });
+  const renderer = new THREE.WebGPURenderer({ canvas, antialias: options.antialias ?? true });
   await renderer.init();
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(options.pixelRatio ?? Math.min(window.devicePixelRatio, 2));
 
   const manifest: AssetManifest = options.assets ?? EMPTY_MANIFEST;
   const library = new ModelLibrary(manifest, options.assetUrl ?? (() => null));

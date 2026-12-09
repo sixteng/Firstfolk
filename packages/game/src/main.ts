@@ -18,6 +18,11 @@ import palette from '../../../art/palette.json';
 import { createDevConsole, type GameConsoleApi } from './console/devConsole';
 import type { ConsoleResult } from './console/format';
 import type { FromWorker, ToWorker } from './sim/protocol';
+import { encodeMapCode, NORMAL_MAP, parseMapCode } from './sim/mapSettings';
+import type { GameSetup, SaveGame } from './sim/saveGame';
+import { loadPrefs, pixelRatioFor, type Prefs } from './shell/prefs';
+import { getSave, type SaveRecord } from './shell/saveStore';
+import { createShell, type Launch, type Shell } from './shell/shell';
 import { createPlayerUi, type PlayerUi } from './ui/playerUi';
 
 declare global {
@@ -26,6 +31,8 @@ declare global {
     gameConsole?: GameConsoleApi;
     /** The player UI, for agents: what is selected, hovered or being placed. */
     playerUi?: PlayerUi;
+    /** The game shell, for agents: start a game, open the menu. */
+    gameShell?: Shell & { launch(launch: Launch): void };
   }
 }
 
@@ -111,13 +118,32 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
   };
 }
 
-function seedFromUrl(): number {
-  const param = new URLSearchParams(location.search).get('seed');
-  const parsed = param === null ? NaN : Number(param);
-  return Number.isInteger(parsed) ? parsed >>> 0 : Math.floor(Math.random() * 0x100000000);
+/** A game to start after the page reloads (leaving a running game reloads the page). */
+type PendingLaunch = { kind: 'new'; setup: GameSetup } | { kind: 'load'; id: string };
+const PENDING_KEY = 'firstfolk.launch';
+
+function takePendingLaunch(): PendingLaunch | null {
+  const text = sessionStorage.getItem(PENDING_KEY);
+  sessionStorage.removeItem(PENDING_KEY);
+  try {
+    return text ? (JSON.parse(text) as PendingLaunch) : null;
+  } catch {
+    return null;
+  }
 }
 
-function setupInput(target: HTMLCanvasElement, renderer: Renderer): void {
+/** `?seed=123` or `?code=1K2M4-9XFA3` starts that world straight away, skipping the start screen. */
+function launchFromUrl(params: URLSearchParams): Launch | null {
+  const code = params.get('code');
+  const parsed = code !== null ? parseMapCode(code) : null;
+  if (parsed) return { kind: 'new', setup: parsed };
+  const seed = params.get('seed');
+  const n = seed === null ? NaN : Number(seed);
+  if (Number.isInteger(n)) return { kind: 'new', setup: { seed: n >>> 0, map: { ...NORMAL_MAP } } };
+  return null;
+}
+
+function setupInput(target: HTMLCanvasElement, renderer: Renderer, prefs: Prefs): void {
   let dragging = false;
   let lastX = 0;
   let lastY = 0;
@@ -144,128 +170,297 @@ function setupInput(target: HTMLCanvasElement, renderer: Renderer): void {
     'wheel',
     (e) => {
       e.preventDefault();
-      renderer.zoomBy(Math.exp(-e.deltaY * 0.0015));
+      const { zoomSpeed, invertZoom } = prefs.controls;
+      renderer.zoomBy(Math.exp(-e.deltaY * 0.0015 * (zoomSpeed / 100) * (invertZoom ? -1 : 1)));
     },
     { passive: false },
   );
 }
 
-async function main(): Promise<void> {
-  const seed = seedFromUrl();
-  const params = new URLSearchParams(location.search);
-  const renderer = await createThreeRenderer(canvas, {
-    showDeposits: params.get('deposits') === '1',
-    assets: MANIFEST,
-    assetUrl: modelUrl,
-  });
-
-  const resize = () => renderer.resize(canvas.clientWidth, canvas.clientHeight);
-  new ResizeObserver(resize).observe(canvas);
-  resize();
-  setupInput(canvas, renderer);
-
-  let lastSnapshotAt = performance.now();
-  let lastHash = '–';
-  let date = '';
-  let tick = 0;
-  let viewRequestPending = false;
-  let clock = '';
-  let start: { col: number; row: number } | null = null;
-  const showHud = () => {
-    hud.textContent =
-      `seed ${seed}   ${renderer.backend}\ntick ${tick}${clock}   ${date}\nstate hash ${lastHash}` +
-      '\n` opens the console';
-  };
-
-  // Console requests waiting for the worker's answer, by id.
-  const pending = new Map<number, (result: ConsoleResult) => void>();
-  let nextConsoleId = 1;
-  const simExec = (input: string) =>
-    new Promise<ConsoleResult>((resolve) => {
-      const id = nextConsoleId++;
-      pending.set(id, resolve);
-      worker.postMessage({ type: 'console', id, input } satisfies ToWorker);
-    });
-  let ui: PlayerUi | null = null;
-
-  const worker = new Worker(new URL('./sim/worker.ts', import.meta.url), { type: 'module' });
-  worker.onmessage = (event: MessageEvent<FromWorker>) => {
-    const message = event.data;
-    if (message.type === 'error') {
-      console.error('[sim]', message.message);
-      return;
-    }
-    if (message.type === 'console') {
-      pending.get(message.id)?.(message.result);
-      pending.delete(message.id);
-      return;
-    }
-    if (message.type === 'chunks') {
-      renderer.loadChunks(message.chunks);
-      viewRequestPending = false;
-      return;
-    }
-    const { snapshot } = message;
-    tick = snapshot.tick;
-    const world = snapshot.modules['world'] as WorldSnapshot | undefined;
-    if (world?.starts) start = world.starts[0] ?? null;
-    renderer.update(frameOf(snapshot));
-    ui?.update(snapshot);
-    clock = message.clock.paused
-      ? '   paused'
-      : message.clock.speed === 1
-        ? ''
-        : `   speed ${message.clock.speed}`;
-    lastSnapshotAt = performance.now();
-    const time = snapshot.modules['time'] as TimeSnapshot | undefined;
-    if (time) {
-      const d = time.date;
-      date = `year ${d.year + 1}, ${d.seasonName} day ${d.day + 1}`;
-    }
-    if (message.hash !== undefined) lastHash = message.hash.toString(16).padStart(8, '0');
-    showHud();
-  };
-  worker.onerror = (event) => {
-    hud.textContent = `Simulation worker failed: ${event.message}`;
-  };
-  worker.postMessage({ type: 'start', seed, paused: params.get('paused') === '1' } satisfies ToWorker);
-
-  window.gameConsole = createDevConsole(
-    {
-      renderer,
-      sim: simExec,
-      loading: () => viewRequestPending || renderer.wantedChunks(1).length > 0,
-      setHud: (visible) => {
-        hud.hidden = !visible;
-      },
-      start: () => start,
-    },
-    document.body,
-  );
-  if (params.get('console') === '1') window.gameConsole.open();
-  ui = createPlayerUi({ renderer, canvas, root: document.body, sim: simExec });
-  window.playerUi = ui;
-
-  // Ask the worker for map chunks the camera needs, one batch at a time.
-
-  const requestChunks = () => {
-    if (viewRequestPending) return;
-    const chunks = renderer.wantedChunks(VIEW_BATCH);
-    if (chunks.length === 0) return;
-    viewRequestPending = true;
-    worker.postMessage({ type: 'view', chunks } satisfies ToWorker);
-  };
-
-  const frame = (now: number) => {
-    requestChunks();
-    const alpha = Math.min(1, (now - lastSnapshotAt) / (1000 / TICKS_PER_SECOND));
-    renderer.render(alpha);
-    requestAnimationFrame(frame);
-  };
-  requestAnimationFrame(frame);
+/** A small JPEG of the view for the load screen. */
+async function thumbnail(renderer: Renderer): Promise<string | undefined> {
+  try {
+    const image = new Image();
+    image.src = renderer.capture();
+    await image.decode();
+    const c = document.createElement('canvas');
+    c.width = 192;
+    c.height = 120;
+    const g = c.getContext('2d');
+    if (!g) return undefined;
+    // Cover: crop the middle of the view to the thumbnail's shape.
+    const scale = Math.max(c.width / image.width, c.height / image.height);
+    const w = c.width / scale;
+    const h = c.height / scale;
+    g.drawImage(image, (image.width - w) / 2, (image.height - h) / 2, w, h, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.7);
+  } catch {
+    return undefined;
+  }
 }
 
-main().catch((error: unknown) => {
-  console.error(error);
-  hud.textContent = `Could not start: ${error instanceof Error ? error.message : String(error)}`;
-});
+function boot(): void {
+  const params = new URLSearchParams(location.search);
+  const prefs = loadPrefs();
+  hud.hidden = true;
+  let game: RunningGame | null = null;
+
+  const launchGame = (launch: Launch): void => {
+    if (!game) {
+      game = startGame(launch, shell, prefs, params);
+      return;
+    }
+    // A running game owns the worker, renderer and UI: start the next one in a fresh page.
+    const pending: PendingLaunch = launch.kind === 'new' ? launch : { kind: 'load', id: launch.record.id };
+    sessionStorage.setItem(PENDING_KEY, JSON.stringify(pending));
+    location.reload();
+  };
+
+  const shell = createShell(
+    document.body,
+    {
+      launch: (launch) => launchGame(launch),
+      quitToMenu() {
+        location.href = location.pathname;
+      },
+      save: () => {
+        if (!game) return Promise.reject(new Error('No game is running'));
+        return game.save();
+      },
+      setMenuOpen: (open) => game?.setMenuOpen(open),
+      prefsChanged: () => game?.prefsChanged(),
+    },
+    prefs,
+  );
+  window.gameShell = Object.assign(shell, { launch: launchGame });
+
+  const pending = takePendingLaunch();
+  if (pending?.kind === 'load') {
+    void getSave(pending.id).then((record) => {
+      if (record) game = startGame({ kind: 'load', record }, shell, prefs, params);
+      else {
+        shell.showStart();
+        shell.notify('That save is gone', true);
+      }
+    });
+    return;
+  }
+  const launch = pending ?? launchFromUrl(params);
+  if (launch) game = startGame(launch, shell, prefs, params);
+  else shell.showStart();
+}
+
+interface RunningGame {
+  save(): Promise<Omit<SaveRecord, 'id' | 'name' | 'savedAt'>>;
+  setMenuOpen(open: boolean): void;
+  prefsChanged(): void;
+}
+
+function startGame(launch: Launch, shell: Shell, prefs: Prefs, params: URLSearchParams): RunningGame {
+  const setup: GameSetup = launch.kind === 'new' ? launch.setup : launch.record.game;
+  const save: SaveGame | undefined = launch.kind === 'load' ? launch.record.game : undefined;
+  const pendingView = launch.kind === 'load' ? launch.record.view : undefined;
+  const code = encodeMapCode(setup.seed, setup.map);
+  shell.showLoading(save ? 'Loading the save…' : 'Making the world…', 0);
+
+  let renderer: Renderer | null = null;
+  let worker: Worker | null = null;
+  let lastDate = '';
+  /** The real-time clock was paused before the menu opened. */
+  let pausedBeforeMenu = false;
+  let clockPaused = false;
+  const saves = new Map<number, (save: SaveGame) => void>();
+  let nextSaveId = 1;
+  let simExec: ((input: string) => Promise<ConsoleResult>) | null = null;
+
+  const running: RunningGame = {
+    async save() {
+      if (!worker || !renderer) throw new Error('The game is still starting');
+      const id = nextSaveId++;
+      const w = worker;
+      const game = await new Promise<SaveGame>((resolve) => {
+        saves.set(id, resolve);
+        w.postMessage({ type: 'save', id } satisfies ToWorker);
+      });
+      const view = renderer.camera();
+      const thumb = await thumbnail(renderer);
+      return { date: lastDate || `tick ${game.tick}`, view, ...(thumb ? { thumbnail: thumb } : {}), game };
+    },
+    setMenuOpen(open) {
+      if (!simExec) return;
+      if (open) {
+        pausedBeforeMenu = clockPaused;
+        void simExec('pause');
+      } else if (!pausedBeforeMenu) void simExec('resume');
+    },
+    prefsChanged() {
+      hud.hidden = !prefs.graphics.showDebugInfo;
+    },
+  };
+
+  void (async () => {
+    renderer = await createThreeRenderer(canvas, {
+      showDeposits: params.get('deposits') === '1',
+      assets: MANIFEST,
+      assetUrl: modelUrl,
+      pixelRatio: pixelRatioFor(prefs),
+      antialias: prefs.graphics.antialias,
+    });
+    const r = renderer;
+    const resize = () => r.resize(canvas.clientWidth, canvas.clientHeight);
+    new ResizeObserver(resize).observe(canvas);
+    resize();
+    setupInput(canvas, r, prefs);
+
+    let lastSnapshotAt = performance.now();
+    let lastHash = '–';
+    let date = '';
+    let tick = 0;
+    let viewRequestPending = false;
+    let clock = '';
+    let start: { col: number; row: number } | null = null;
+    let viewToRestore = pendingView;
+    const showHud = () => {
+      hud.textContent =
+        `world ${code}   ${r.backend}\ntick ${tick}${clock}   ${date}\nstate hash ${lastHash}` +
+        '\n` opens the console';
+    };
+
+    // Console requests waiting for the worker's answer, by id.
+    const pending = new Map<number, (result: ConsoleResult) => void>();
+    let nextConsoleId = 1;
+    const exec = (input: string) =>
+      new Promise<ConsoleResult>((resolve) => {
+        const id = nextConsoleId++;
+        pending.set(id, resolve);
+        w.postMessage({ type: 'console', id, input } satisfies ToWorker);
+      });
+    let ui: PlayerUi | null = null;
+
+    const w = new Worker(new URL('./sim/worker.ts', import.meta.url), { type: 'module' });
+    worker = w;
+    w.onmessage = (event: MessageEvent<FromWorker>) => {
+      const message = event.data;
+      switch (message.type) {
+        case 'error':
+          console.error('[sim]', message.message);
+          return;
+        case 'console':
+          pending.get(message.id)?.(message.result);
+          pending.delete(message.id);
+          return;
+        case 'chunks':
+          r.loadChunks(message.chunks);
+          viewRequestPending = false;
+          return;
+        case 'loading':
+          shell.showLoading(
+            `Replaying the game… tick ${message.done} of ${message.total}`,
+            message.done / message.total,
+          );
+          return;
+        case 'ready':
+          shell.setInGame(setup);
+          hud.hidden = !prefs.graphics.showDebugInfo;
+          for (const warning of message.warnings) {
+            console.warn('[load]', warning);
+            shell.notify(warning, true);
+          }
+          return;
+        case 'saved':
+          saves.get(message.id)?.(message.save);
+          saves.delete(message.id);
+          return;
+        case 'snapshot':
+          break;
+      }
+      const { snapshot } = message;
+      tick = snapshot.tick;
+      const world = snapshot.modules['world'] as WorldSnapshot | undefined;
+      if (world?.starts) start = world.starts[0] ?? null;
+      r.update(frameOf(snapshot));
+      if (viewToRestore && world) {
+        const v = viewToRestore;
+        viewToRestore = undefined;
+        if (Number.isFinite(v.col) && Number.isFinite(v.row) && Number.isFinite(v.zoom)) {
+          r.lookAt(v.col, v.row);
+          r.setZoom(v.zoom);
+        }
+      }
+      ui?.update(snapshot);
+      clockPaused = message.clock.paused;
+      clock = message.clock.paused
+        ? '   paused'
+        : message.clock.speed === 1
+          ? ''
+          : `   speed ${message.clock.speed}`;
+      lastSnapshotAt = performance.now();
+      const time = snapshot.modules['time'] as TimeSnapshot | undefined;
+      if (time) {
+        const d = time.date;
+        date = `year ${d.year + 1}, ${d.seasonName} day ${d.day + 1}`;
+        lastDate = `Year ${d.year + 1}, ${d.seasonName} day ${d.day + 1}`;
+      }
+      if (message.hash !== undefined) lastHash = message.hash.toString(16).padStart(8, '0');
+      showHud();
+    };
+    w.onerror = (event) => {
+      shell.showLoading(`The simulation failed: ${event.message}`, 0);
+    };
+    w.postMessage({
+      type: 'start',
+      setup,
+      ...(save ? { save } : {}),
+      paused: params.get('paused') === '1',
+    } satisfies ToWorker);
+    simExec = exec;
+
+    window.gameConsole = createDevConsole(
+      {
+        renderer: r,
+        sim: exec,
+        loading: () => viewRequestPending || r.wantedChunks(1).length > 0,
+        setHud: (visible) => {
+          hud.hidden = !visible;
+        },
+        start: () => start,
+      },
+      document.body,
+    );
+    if (params.get('console') === '1') window.gameConsole.open();
+    ui = createPlayerUi({ renderer: r, canvas, root: document.body, sim: exec });
+    window.playerUi = ui;
+    const playerUi = ui;
+
+    // Escape backs out of what the player is doing; with nothing to back out of, it opens the menu.
+    window.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || shell.menuOpen) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+      if (!playerUi.cancel()) shell.openMenu();
+    });
+
+    // Ask the worker for map chunks the camera needs, one batch at a time.
+    const requestChunks = () => {
+      if (viewRequestPending) return;
+      const chunks = r.wantedChunks(VIEW_BATCH);
+      if (chunks.length === 0) return;
+      viewRequestPending = true;
+      w.postMessage({ type: 'view', chunks } satisfies ToWorker);
+    };
+
+    const frame = (now: number) => {
+      requestChunks();
+      const alpha = Math.min(1, (now - lastSnapshotAt) / (1000 / TICKS_PER_SECOND));
+      r.render(alpha);
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  })().catch((error: unknown) => {
+    console.error(error);
+    shell.showLoading(`Could not start: ${error instanceof Error ? error.message : String(error)}`, 0);
+  });
+
+  return running;
+}
+
+boot();
