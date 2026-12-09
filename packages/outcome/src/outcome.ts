@@ -10,8 +10,9 @@ export interface Supply {
   /** Goods that count, summed over every network's stock. */
   goods: string[];
   /**
-   * "firewood": days left are the winter days the stock (in depots and homes)
-   * heats today's homes. Otherwise days left follow the stock's daily trend.
+   * "firewood": the stock is every fuel homes may burn, in depots and homes,
+   * counted in firewood (`goods` is ignored), and days left are the winter
+   * days it heats today's homes. Otherwise days left follow the stock's daily trend.
    */
   forecast?: 'firewood';
   /** Warn only in these seasons (all seasons when empty). */
@@ -43,7 +44,7 @@ export const OUTCOME_DEFAULTS: OutcomeConfig = {
     { id: 'tools', name: 'Tools', goods: ['tools', 'wooden-tools'] },
     {
       id: 'firewood',
-      name: 'Firewood',
+      name: 'Fuel',
       goods: ['firewood'],
       forecast: 'firewood',
       seasons: ['autumn', 'winter'],
@@ -65,8 +66,8 @@ export interface PeopleService {
   hqPeople(): number;
   /** Firewood homes burn per winter day at today's size and clothing, in units (rounded up). */
   firewoodPerWinterDay(): number;
-  /** Firewood already in homes. */
-  firewoodInHomes(): number;
+  /** Fuel homes may burn, in homes and in the networks' stock, counted in firewood (coal and charcoal last longer). */
+  heatingFuel(): number;
 }
 
 export type DefeatReason = 'population' | 'hq-empty' | 'hq-lost' | 'console';
@@ -145,9 +146,9 @@ type Ctx = ModuleContext<OutcomeConfig>;
 function supplyStock(supply: Supply, ctx: Ctx): number {
   const net: Pick<NetworkService, 'stock'> = ctx.service('network');
   const people = ctx.service('people');
+  if (supply.forecast === 'firewood') return people.heatingFuel();
   let total = 0;
   for (const n of people.networks()) for (const good of supply.goods) total += net.stock(n, good);
-  if (supply.forecast === 'firewood') total += people.firewoodInHomes();
   return total;
 }
 

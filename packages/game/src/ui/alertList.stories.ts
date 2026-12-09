@@ -27,7 +27,7 @@ const HQ: AlertItem = {
 const COLD: AlertItem = {
   id: 'cold-homes',
   text: '3 cold homes',
-  detail: 'Short of firewood. Cold homes slow work and drive settlers away.',
+  detail: 'Short of fuel. Cold homes slow work and drive settlers away.',
   severity: 'warn',
   actionLabel: 'Show a cold home',
 };

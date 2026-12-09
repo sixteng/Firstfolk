@@ -24,7 +24,7 @@ const fake = defineModule<Fake, object>({
       networks: () => [0],
       hqPeople: () => s.hq,
       firewoodPerWinterDay: () => s.burn,
-      firewoodInHomes: () => 0,
+      heatingFuel: () => s.stock['firewood'] ?? 0,
     } satisfies PeopleService,
   }),
   hash: () => {},

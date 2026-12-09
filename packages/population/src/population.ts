@@ -1,4 +1,4 @@
-import { defineModule, intArg, isInt, isObj, maxArgs, type ModuleContext } from '@game/sim';
+import { defineModule, intArg, isInt, isObj, maxArgs, wordArg, type ModuleContext } from '@game/sim';
 import type { HomesService } from '@game/eras';
 import type { PeopleService } from '@game/outcome';
 import type { NetworkService, WorkforceService } from '@game/production';
@@ -9,10 +9,20 @@ import { hexDistance, offsetToAxial } from '@game/world';
 export interface HouseLevel {
   /** Settlers the house holds. */
   capacity: number;
-  /** Firewood the house burns per winter day while anyone lives in it, in hundredths of a unit. */
+  /**
+   * Heat the house burns per winter day while anyone lives in it, in hundredths
+   * of a firewood (see `fuels`: other fuels last longer per unit).
+   */
   firewoodPerDay: number;
   /** Goods needed to reach this level from the one below. Ignored for level 0. */
   upgradeCost: { good: string; amount: number }[];
+}
+
+/** Something homes burn in winter. */
+export interface Fuel {
+  good: string;
+  /** Heat in one unit, in hundredths of a firewood: 100 = burns as long as one firewood. */
+  heat: number;
 }
 
 /** After `days` cold days in a row, work slows by up to `percent`. */
@@ -56,10 +66,15 @@ export interface PopulationConfig {
   commuteLossPerTile: number;
   /** Most a commute can cost, in percent. Also the cost when no house is in the network. */
   commuteMaxLoss: number;
-  /** The season in which homes burn firewood and the cold slows work. */
+  /** The season in which homes burn fuel and the cold slows work. */
   winterSeason: string;
-  firewoodGood: string;
-  /** Firewood a house keeps in stock, in units. */
+  /**
+   * What homes burn, best liked first. A house asks for the first one its
+   * network has in stock (and has not blocked for homes), else the first one
+   * not blocked; it burns what it holds in this order.
+   */
+  fuels: Fuel[];
+  /** Fuel a house keeps in stock, counted in firewood. */
   firewoodBuffer: number;
   clothingGood: string;
   /** Clothing a house asks for at a time while its network has unclothed settlers. */
@@ -141,7 +156,13 @@ export const POPULATION_DEFAULTS: PopulationConfig = {
   commuteLossPerTile: 3,
   commuteMaxLoss: 30,
   winterSeason: 'winter',
-  firewoodGood: 'firewood',
+  // Firewood first: coal and charcoal step in when it runs short. Charcoal
+  // last, since it costs the most wood (3 logs make 2; 1 log makes 2 firewood).
+  fuels: [
+    { good: 'firewood', heat: 100 },
+    { good: 'coal', heat: 300 },
+    { good: 'charcoal', heat: 250 },
+  ],
   firewoodBuffer: 4,
   clothingGood: 'cloth',
   clothingBuffer: 2,
@@ -225,11 +246,15 @@ export interface PopulationState {
   houseNetwork: number[];
   /** Settlers living there, set each day. */
   houseResidents: number[];
-  firewood: number[];
-  firewoodOut: number[];
+  /** Fuel in each house: [fuel index][house id], in units. */
+  fuel: number[][];
+  /** Fuel asked for and not yet delivered: [fuel index][house id]. */
+  fuelOut: number[][];
+  /** "network:good" pairs homes may not burn there, sorted. */
+  blockedFuel: string[];
   cloth: number[];
   clothOut: number[];
-  /** Hundredths of firewood burned but not yet taken from stock. */
+  /** Heat burned but not yet paid for with fuel, in hundredths of a firewood. Below 0: heat left from the last unit. */
   burnAcc: number[];
   /** 1 if the house went cold today. */
   houseShort: number[];
@@ -266,7 +291,10 @@ export interface HouseSnapshot {
   network: number;
   residents: number;
   capacity: number;
+  /** All the fuel in the house, counted in firewood. */
   firewood: number;
+  /** The fuel in the house by good, in units; only goods it has. */
+  fuel: { good: string; amount: number }[];
   cold: boolean;
   upgrading: boolean;
   /** While upgrading: the next level's goods, delivered and needed. */
@@ -298,7 +326,7 @@ export interface NetworkSnapshot {
   coldHouses: number;
   /** Winter forecast: firewood the network's homes burn per winter day at today's size and clothing. */
   firewoodPerWinterDay: number;
-  /** Firewood in homes and in the network's stock. */
+  /** Fuel homes may burn, in homes and in the network's stock, counted in firewood. */
   firewoodHave: number;
 }
 
@@ -415,7 +443,7 @@ function siteRecord(s: PopulationState, site: number, net: NetworkService): Site
   return rec;
 }
 
-/** Firewood a house burns per winter day, in hundredths, given its network's clothing. */
+/** Heat a house burns per winter day, in hundredths of a firewood, given its network's clothing. */
 function burnPerDay(s: PopulationState, h: number, p: NetworkPool, ctx: Ctx): number {
   const base = ctx.config.levels[s.houseQuarters[h]! > 0 ? 0 : s.houseLevel[h]!]!.firewoodPerDay;
   const clothedPercent = p.pop > 0 ? Math.floor((p.clothed * 100) / p.pop) : 0;
@@ -442,8 +470,8 @@ function addHouse(
   s.houseQuarters.push(quarters);
   s.houseNetwork.push(net.networkOf(site));
   s.houseResidents.push(0);
-  s.firewood.push(0);
-  s.firewoodOut.push(0);
+  for (const list of s.fuel) list.push(0);
+  for (const list of s.fuelOut) list.push(0);
   s.cloth.push(0);
   s.clothOut.push(0);
   s.burnAcc.push(0);
@@ -538,6 +566,7 @@ function porterFloor(s: PopulationState, network: number, ctx: Ctx): number {
 function refresh(s: PopulationState, ctx: Ctx): void {
   const net = ctx.service('network');
   const cfg = ctx.config;
+  fitFuel(s, cfg);
 
   for (let h = 0; h < s.houseLevel.length; h++) {
     if (s.houseLevel[h] === REMOVED) continue;
@@ -602,13 +631,7 @@ function refresh(s: PopulationState, ctx: Ctx): void {
   for (let h = 0; h < s.houseLevel.length; h++) {
     if (s.houseLevel[h] === REMOVED || s.houseNetwork[h]! < 0) continue;
     const site = s.houseSite[h]!;
-    if (cfg.winterNeeds) {
-      const ask = cfg.firewoodBuffer - s.firewood[h]! - s.firewoodOut[h]!;
-      if (ask > 0) {
-        net.request(site, cfg.firewoodGood, ask);
-        s.firewoodOut[h]! += ask;
-      }
-    }
+    if (cfg.winterNeeds) askFuel(s, h, site, net, cfg);
     const n = s.houseNetwork[h]!;
     const wanted = clothingWanted.get(n) ?? 0;
     const ask = Math.min(wanted, cfg.clothingBuffer - s.cloth[h]! - s.clothOut[h]!);
@@ -620,10 +643,80 @@ function refresh(s: PopulationState, ctx: Ctx): void {
   }
 }
 
-/** Once a day: homes burn firewood, clothes wear, settlers arrive or leave, penalties update. */
+/** Fuel homes may burn in a network's stock, in hundredths of a firewood. */
+function stockHeat(s: PopulationState, network: number, net: NetworkService, cfg: PopulationConfig): number {
+  let heat = 0;
+  for (const f of cfg.fuels)
+    if (!fuelBlocked(s, network, f.good)) heat += net.stock(network, f.good) * f.heat;
+  return heat;
+}
+
+const blockKey = (network: number, good: string) => `${network}:${good}`;
+
+function fuelBlocked(s: PopulationState, network: number, good: string): boolean {
+  return s.blockedFuel.includes(blockKey(network, good));
+}
+
+/** Fuel lists for every fuel and house: a save from before home fuels has none. */
+function fitFuel(s: PopulationState, cfg: PopulationConfig): void {
+  for (const lists of [s.fuel, s.fuelOut]) {
+    while (lists.length < cfg.fuels.length) lists.push([]);
+    for (const list of lists) while (list.length < s.houseLevel.length) list.push(0);
+  }
+  s.blockedFuel ??= [];
+}
+
+/** Fuel in a house, in hundredths of a firewood. */
+function heatIn(s: PopulationState, h: number, cfg: PopulationConfig): number {
+  let heat = 0;
+  cfg.fuels.forEach((f, k) => (heat += s.fuel[k]![h]! * f.heat));
+  return heat;
+}
+
+/**
+ * Top a house's fuel up to `firewoodBuffer`: ask for the best fuel the network
+ * has in stock, or for the best allowed one when it has none. Fuel already asked
+ * for counts while the network holds some of it: an order the network can't
+ * fill must not keep the house from asking for a fallback.
+ */
+function askFuel(
+  s: PopulationState,
+  h: number,
+  site: number,
+  net: NetworkService,
+  cfg: PopulationConfig,
+): void {
+  const n = s.houseNetwork[h]!;
+  let chosen = -1;
+  let first = -1;
+  const inStock = cfg.fuels.map((f) => net.stock(n, f.good) > 0);
+  for (let k = 0; k < cfg.fuels.length; k++) {
+    if (fuelBlocked(s, n, cfg.fuels[k]!.good)) continue;
+    if (first < 0) first = k;
+    if (inStock[k]) {
+      chosen = k;
+      break;
+    }
+  }
+  if (chosen < 0) chosen = first;
+  if (chosen < 0) return;
+  let heat = heatIn(s, h, cfg);
+  cfg.fuels.forEach((f, k) => {
+    if (k === chosen || inStock[k]) heat += s.fuelOut[k]![h]! * f.heat;
+  });
+  const missing = cfg.firewoodBuffer * 100 - heat;
+  if (missing <= 0) return;
+  const fuel = cfg.fuels[chosen]!;
+  const ask = Math.floor((missing + fuel.heat - 1) / fuel.heat);
+  net.request(site, fuel.good, ask);
+  s.fuelOut[chosen]![h]! += ask;
+}
+
+/** Once a day: homes burn fuel, clothes wear, settlers arrive or leave, penalties update. */
 function newDay(s: PopulationState, ctx: Ctx): void {
   const cfg = ctx.config;
   const winter = ctx.service('time').date().seasonName === cfg.winterSeason;
+  fitFuel(s, cfg);
 
   recountCapacity(s, ctx);
   const residentsLeft = new Map<number, number>();
@@ -649,15 +742,17 @@ function newDay(s: PopulationState, ctx: Ctx): void {
     if (!winter || !cfg.winterNeeds) continue;
     s.burnAcc[h]! += burnPerDay(s, h, p, ctx);
     while (s.burnAcc[h]! >= 100) {
-      if (s.firewood[h]! === 0) {
+      // Light the best fuel the house holds (blocked or not: it is already here).
+      const k = s.fuel.findIndex((list) => list[h]! > 0);
+      if (k < 0) {
         // A cold house carries no debt into the next day.
         s.burnAcc[h] = 0;
         s.houseShort[h] = 1;
         p.shortHouses++;
         break;
       }
-      s.firewood[h]!--;
-      s.burnAcc[h]! -= 100;
+      s.fuel[k]![h]!--;
+      s.burnAcc[h]! -= cfg.fuels[k]!.heat;
     }
   }
 
@@ -949,6 +1044,13 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       if (!isInt(level.capacity) || level.capacity < 1)
         throw new Error('House capacity must be a positive integer');
     }
+    const fuelGoods = cfg.fuels.map((f) => f.good);
+    if (cfg.winterNeeds && cfg.fuels.length === 0) throw new Error('fuels must list at least one good');
+    for (const f of cfg.fuels) {
+      if (typeof f.good !== 'string' || !isInt(f.heat) || f.heat < 1)
+        throw new Error('Each fuel needs a good and a whole heat of at least 1');
+    }
+    if (new Set(fuelGoods).size !== fuelGoods.length) throw new Error('fuels lists a good twice');
     if (cfg.clothingWearDays < 1) throw new Error('clothingWearDays must be at least 1');
     if (cfg.refreshTicks < 1) throw new Error('refreshTicks must be at least 1');
     for (let i = 1; i < cfg.penaltySteps.length; i++) {
@@ -966,8 +1068,9 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       houseQuarters: [],
       houseNetwork: [],
       houseResidents: [],
-      firewood: [],
-      firewoodOut: [],
+      fuel: cfg.fuels.map(() => []),
+      fuelOut: cfg.fuels.map(() => []),
+      blockedFuel: [],
       cloth: [],
       clothOut: [],
       burnAcc: [],
@@ -1061,10 +1164,14 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
         }
         return ctx.config.winterNeeds ? Math.ceil(burn / 100) : 0;
       },
-      firewoodInHomes() {
-        let have = 0;
-        for (let h = 0; h < s.houseLevel.length; h++) if (s.houseLevel[h] !== REMOVED) have += s.firewood[h]!;
-        return have;
+      heatingFuel() {
+        const net = ctx.service('network');
+        let heat = 0;
+        for (let h = 0; h < s.houseLevel.length; h++)
+          if (s.houseLevel[h] !== REMOVED) heat += heatIn(s, h, ctx.config);
+        const networks = sortedKeys(s.nets).filter((n) => n >= 0 && firstHouse(s, n) >= 0);
+        for (const n of networks) heat += stockHeat(s, n, net, ctx.config);
+        return Math.floor(heat / 100);
       },
     } satisfies PeopleService,
     homes: {
@@ -1143,7 +1250,7 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
     /**
      * { id } — stop a house upgrade that waits for goods. What has come goes
      * back out as a pile for porters; what nobody is bringing yet is no longer
-     * asked for. Firewood and cloth still come, for the home.
+     * asked for. Fuel and cloth still come, for the home.
      */
     'population/cancelHouseUpgrade'(s, d, ctx) {
       if (!isObj(d) || !alive(s, d['id'])) return;
@@ -1155,7 +1262,7 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       const site = s.houseSite[h]!;
       cfg.levels[s.houseLevel[h]! + 1]!.upgradeCost.forEach((c, i) => {
         if (c.amount - need[i]! > 0) net.offer(site, c.good, c.amount - need[i]!);
-        if (c.good !== cfg.firewoodGood && c.good !== cfg.clothingGood)
+        if (!cfg.fuels.some((f) => f.good === c.good) && c.good !== cfg.clothingGood)
           net.withdraw?.(site, c.good, need[i]!);
       });
       s.upgradeNeed[h] = [];
@@ -1169,14 +1276,26 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       s.bySite.delete(s.houseSite[h]!);
       s.houseLevel[h] = REMOVED;
       s.houseResidents[h] = 0;
-      s.firewood[h] = 0;
-      s.firewoodOut[h] = 0;
+      for (const list of s.fuel) list[h] = 0;
+      for (const list of s.fuelOut) list[h] = 0;
       s.cloth[h] = 0;
       s.clothOut[h] = 0;
       s.burnAcc[h] = 0;
       s.upgradeNeed[h] = [];
       s.commute.clear();
       recountCapacity(s, ctx);
+    },
+
+    /** { network, good, blocked } — e.g. "homes here burn no charcoal". Fuel already in a house still burns. */
+    'population/blockFuel'(s, d, ctx) {
+      if (!isObj(d) || !isInt(d['network']) || d['network'] < 0 || typeof d['good'] !== 'string') return;
+      if (!ctx.config.fuels.some((f) => f.good === d['good'])) return;
+      const key = blockKey(d['network'], d['good']);
+      const at = s.blockedFuel.indexOf(key);
+      if (d['blocked'] === true && at < 0) {
+        s.blockedFuel.push(key);
+        s.blockedFuel.sort();
+      } else if (d['blocked'] === false && at >= 0) s.blockedFuel.splice(at, 1);
     },
 
     /** { from, to, count } — free settlers walk to another network that has free homes. */
@@ -1222,6 +1341,21 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       command: 'population/removeHouse',
       parse: (args) => (maxArgs(args, 1), { id: intArg(args, 0, 'id') }),
     },
+    'block-fuel': {
+      help: 'Block or unblock a fuel for homes in a network',
+      usage: '<good> <on|off> [network=0]',
+      command: 'population/blockFuel',
+      parse(args) {
+        maxArgs(args, 3);
+        const flag = wordArg(args, 1, 'on|off');
+        if (flag !== 'on' && flag !== 'off') throw new Error('Second argument must be on or off');
+        return {
+          good: wordArg(args, 0, 'good'),
+          blocked: flag === 'on',
+          network: intArg(args, 2, 'network', 0),
+        };
+      },
+    },
     migrate: {
       help: 'Walk free settlers to another network that has free homes',
       usage: '<from network> <to network> <count>',
@@ -1235,7 +1369,7 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
 
   queries: {
     houses: {
-      help: 'List houses: level, residents, firewood, cold; then houses still being built',
+      help: 'List houses: level, residents, fuel, cold; then houses still being built',
       run: (s, args, ctx): (HouseSnapshot | HouseSite)[] => {
         maxArgs(args, 0);
         const sites: HouseSite[] = [];
@@ -1311,9 +1445,10 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
         }
       }
       if (left === 0) return;
-      if (good === cfg.firewoodGood) {
-        s.firewood[h]! += left;
-        s.firewoodOut[h] = Math.max(0, s.firewoodOut[h]! - left);
+      const k = cfg.fuels.findIndex((f) => f.good === good);
+      if (k >= 0) {
+        s.fuel[k]![h]! += left;
+        s.fuelOut[k]![h] = Math.max(0, s.fuelOut[k]![h]! - left);
       } else if (good === cfg.clothingGood) {
         s.cloth[h]! += left;
         s.clothOut[h] = Math.max(0, s.clothOut[h]! - left);
@@ -1363,8 +1498,8 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       s.houseQuarters,
       s.houseNetwork,
       s.houseResidents,
-      s.firewood,
-      s.firewoodOut,
+      s.fuel[0] ?? [],
+      s.fuelOut[0] ?? [],
       s.cloth,
       s.clothOut,
       s.burnAcc,
@@ -1413,6 +1548,17 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
     for (let i = 0; i < s.migrantTo.length; i++) {
       h.i32(s.migrantTo[i]!).i32(s.migrantCount[i]!).i32(s.migrantClothed[i]!).i32(s.migrantArrive[i]!);
     }
+    // Fuels past the first, and blocks, only once there are any: firewood-only games hash as before.
+    for (let k = 1; k < s.fuel.length; k++) {
+      if (!s.fuel[k]!.some((v) => v !== 0) && !s.fuelOut[k]!.some((v) => v !== 0)) continue;
+      h.u32(k);
+      for (const v of s.fuel[k]!) h.i32(v);
+      for (const v of s.fuelOut[k]!) h.i32(v);
+    }
+    if (s.blockedFuel.length > 0) {
+      h.u32(s.blockedFuel.length);
+      for (const key of s.blockedFuel) h.string(key);
+    }
     // Only games with level milestones (the eras mod) have any: others hash as before.
     if (s.milestones.length > 0) {
       h.u32(s.milestones.length);
@@ -1430,7 +1576,12 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       const n = s.houseNetwork[h]!;
       const p = s.nets.get(n) ?? newPool();
       if (s.houseResidents[h]! > 0) burn.set(n, (burn.get(n) ?? 0) + burnPerDay(s, h, p, ctx));
-      have.set(n, (have.get(n) ?? 0) + s.firewood[h]!);
+      const heat = heatIn(s, h, ctx.config);
+      have.set(n, (have.get(n) ?? 0) + heat);
+      const fuel: { good: string; amount: number }[] = [];
+      ctx.config.fuels.forEach((f, k) => {
+        if (s.fuel[k]![h]! > 0) fuel.push({ good: f.good, amount: s.fuel[k]![h]! });
+      });
       houses.push({
         id: h,
         col: s.houseCol[h]!,
@@ -1440,7 +1591,8 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
         network: n,
         residents: s.houseResidents[h]!,
         capacity: capacityOf(s, h, ctx),
-        firewood: s.firewood[h]!,
+        firewood: Math.floor(heat / 100),
+        fuel,
         cold: s.houseShort[h] === 1,
         upgrading: s.upgradeNeed[h]!.length > 0,
         ...(s.upgradeNeed[h]!.length > 0 ? { upgradeGoods: upgradeGoods(s, h, ctx) } : {}),
@@ -1464,7 +1616,9 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
         penaltyPercent: p.penalty,
         coldHouses: p.shortHouses,
         firewoodPerWinterDay: Math.ceil((burn.get(n) ?? 0) / 100),
-        firewoodHave: (have.get(n) ?? 0) + (n >= 0 ? net.stock(n, ctx.config.firewoodGood) : 0),
+        firewoodHave: Math.floor(
+          ((have.get(n) ?? 0) + (n >= 0 ? stockHeat(s, n, net, ctx.config) : 0)) / 100,
+        ),
       };
     });
     const building: { col: number; row: number }[] = [];

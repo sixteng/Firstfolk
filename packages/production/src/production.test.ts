@@ -251,6 +251,25 @@ describe('production', () => {
     expect(100 - stock(sim, 'firewood')).toBe(2 * (stock(sim, 'bread') - 3) + firewoodInBuffer(sim));
   });
 
+  it('a sawmill makes firewood from logs while planks are at their Keep', () => {
+    // As in the base game: firewood is the sawmill's own recipe (offcuts, else logs),
+    // so a full plank store never stops it.
+    const data: ProductionData = {
+      ...DATA,
+      recipes: DATA.recipes.map((r) => (r.id === 'firewood' ? { ...r, building: 'sawmill' } : r)),
+    };
+    const sim = makeSim({}, data);
+    command(sim, 'network/setKeep', { network: 0, good: 'planks', amount: 10 });
+    command(sim, 'network/setKeep', { network: 0, good: 'firewood', amount: 20 });
+    command(sim, 'network/addStock', { network: 0, good: 'planks', amount: 10 });
+    command(sim, 'network/addStock', { network: 0, good: 'logs', amount: 100 });
+    place(sim, 'sawmill');
+    run(sim, 300);
+    expect(stock(sim, 'planks')).toBe(10);
+    expect(stock(sim, 'firewood')).toBe(20);
+    expect(building(sim).status).toBe(Status.KeepMet);
+  });
+
   it('falls back when a leftover of the preferred input is too little for a cycle', () => {
     // Regression: a sawmill holding 1 offcut (it needs 2) kept asking for offcuts
     // nobody had, and never took the logs in stock. No firewood all winter.

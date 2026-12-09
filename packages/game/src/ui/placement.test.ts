@@ -46,6 +46,7 @@ const house = (col: number, row: number, quarters = false): HouseSnapshot => ({
   residents: 0,
   capacity: 10,
   firewood: 0,
+  fuel: [],
   cold: false,
   upgrading: false,
 });

@@ -128,6 +128,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   /** A good's picture before its name. */
   const goodLabel = (good: string) =>
     el('span', { class: 'ff-good named' }, icon(good, goodName(good)), goodName(good));
+  /** A home's fuel by good, with pictures: "3 [firewood] 1 [coal]"; "0" when it has none. */
+  const fuelText = (h: { fuel: { good: string; amount: number }[] }): Node | string =>
+    h.fuel.length === 0 ? '0' : el('span', {}, ...h.fuel.map((f) => goodAmount(f.good, f.amount)));
   document.head.append(el('style', {}, UI_CSS + STOCK_CSS + STATS_CSS + GOALS_CSS + ALERTS_CSS));
 
   // ---- State ------------------------------------------------------------
@@ -1148,13 +1151,13 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         picture(t),
         ...(h.quarters ? [] : [levelRow(h.level, Math.max(houseLevels.length, h.level + 1), { row })]),
         row('Residents', `${h.residents} / ${h.capacity}`),
-        row('Firewood', String(h.firewood)),
+        row('Fuel', fuelText(h)),
         row(
           'Network',
           h.network >= 0 ? String(h.network) : el('span', { class: 'warn' }, 'none: no depot reaches it'),
         ),
       );
-      if (h.cold) body.push(el('div', { class: 'warn' }, 'Cold: short of firewood'));
+      if (h.cold) body.push(el('div', { class: 'warn' }, 'Cold: out of fuel'));
       const waits = h.nextNeeds ? (eraName(eras, h.nextNeeds) ?? h.nextNeeds) : null;
       const next = houseLevels[h.level + 1];
       const actions = el('div', { class: 'actions' });
@@ -1214,7 +1217,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
                       `${q.residents + d.staff} / ${q.capacity + d.wanted}`,
                       el('span', { class: 'dim' }, ` ${q.residents} settlers, ${d.staff} porters`),
                     ),
-                    row('Firewood', String(q.firewood)),
+                    row('Fuel', fuelText(q)),
                   ]
                 : []),
             ]
@@ -1506,7 +1509,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       body.push(
         row('Settlers', `${pop.pop} / ${pop.capacity} (${pop.free} idle, ${pop.employed} at work)`),
         row('Porters', String(pop.porters)),
-        row('Firewood', `${pop.firewoodHave} (winter needs ${pop.firewoodPerWinterDay} a day)`),
+        row(
+          'Fuel',
+          `${pop.firewoodHave} (winter needs ${pop.firewoodPerWinterDay} a day, counted in firewood)`,
+        ),
       );
     }
 

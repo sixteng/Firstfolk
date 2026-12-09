@@ -504,6 +504,7 @@ const hqPanel = stories(
         if (q) {
           q.cold = true;
           q.firewood = 0;
+          q.fuel = [];
         }
       });
       await open(d, hq(d));
@@ -596,7 +597,19 @@ const housePanel = stories(
     ),
     ui(
       'Cold',
-      patchHouse((h) => ((h.cold = true), (h.firewood = 0))),
+      patchHouse((h) => ((h.cold = true), (h.firewood = 0), (h.fuel = []))),
+    ),
+    ui(
+      'Mixed fuel',
+      patchHouse(
+        (h) => (
+          (h.firewood = 8),
+          (h.fuel = [
+            { good: 'firewood', amount: 2 },
+            { good: 'coal', amount: 2 },
+          ])
+        ),
+      ),
     ),
     ui(
       'No depot reaches it',

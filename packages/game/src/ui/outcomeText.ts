@@ -41,7 +41,7 @@ export function outcomeAlerts(o: OutcomeSnapshot): OutcomeAlert[] {
       severity: (s.daysLeft ?? 0) <= DANGER_DAYS ? 'danger' : 'warn',
       title:
         s.id === 'firewood'
-          ? `${s.stock} firewood heats today's homes for ${plural(s.daysLeft ?? 0, 'winter day')}. Cold homes drive settlers away.`
+          ? `Fuel worth ${s.stock} firewood heats today's homes for ${plural(s.daysLeft ?? 0, 'winter day')}. Cold homes drive settlers away.`
           : `${s.stock} in stock. At the last few days' rate it lasts ${plural(s.daysLeft ?? 0, 'day')}.`,
     }));
   if (o.hqEmptyDays > 0 && !o.defeat) {

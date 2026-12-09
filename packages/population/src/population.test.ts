@@ -283,6 +283,101 @@ describe('winter', () => {
     expect(long.workforce.efficiency(long.home, 5, 5)).toBe(50);
   });
 
+  describe('fuels', () => {
+    /** 10 settlers in the quarters burning 3 firewood's worth a day: one coal (300) a day. */
+    const fuelSim = (
+      stock: { good: string; amount: number }[],
+      population: DeepPartial<PopulationConfig> = {},
+    ) =>
+      makeSim({
+        population: {
+          start: { settlers: 10, quarters: 10, clothed: true },
+          levels: [{ capacity: 10, firewoodPerDay: 300, upgradeCost: [] }],
+          clothingFirewoodSaving: 0,
+          ...population,
+        },
+        stock,
+      });
+    const net = (t: ReturnType<typeof makeSim>) =>
+      t.sim.stateOf<{ network: NetworkService }>('probe').network;
+    const COAL = 1;
+
+    it('homes burn coal when there is no firewood, and a unit lasts as long as its heat says', () => {
+      const t = fuelSim([{ good: 'coal', amount: 50 }]);
+      t.run('population/found', warm);
+      t.until(WINTER_START + 2 * TICKS_PER_DAY - 1);
+      expect(t.pool().shortHouses).toBe(0);
+      expect(t.pool().penalty).toBe(0);
+      const inHouse = t.state().fuel[COAL]![0]!;
+      expect(50 - net(t).stock(0, 'coal') - inHouse).toBe(2);
+      expect(t.state().fuel[0]![0]).toBe(0);
+    });
+
+    it('prefer firewood while the network has it', () => {
+      const t = fuelSim([
+        { good: 'firewood', amount: 100 },
+        { good: 'coal', amount: 50 },
+      ]);
+      t.run('population/found', warm);
+      t.until(WINTER_START + 2 * TICKS_PER_DAY - 1);
+      expect(t.pool().shortHouses).toBe(0);
+      expect(net(t).stock(0, 'coal')).toBe(50);
+      expect(t.state().fuelOut[COAL]![0]).toBe(0);
+    });
+
+    it('fall back to coal when firewood runs out', () => {
+      const t = fuelSim([
+        { good: 'firewood', amount: 4 },
+        { good: 'coal', amount: 50 },
+      ]);
+      t.run('population/found', warm);
+      t.until(WINTER_START + 2 * TICKS_PER_DAY - 1);
+      expect(t.pool().shortHouses).toBe(0);
+      expect(net(t).stock(0, 'firewood')).toBe(0);
+      expect(net(t).stock(0, 'coal')).toBeLessThan(50);
+    });
+
+    it('a fuel blocked for homes in a network is not asked for there', () => {
+      const t = fuelSim([{ good: 'coal', amount: 50 }]);
+      t.run('population/blockFuel', { network: 0, good: 'coal', blocked: true });
+      t.run('population/found', warm);
+      t.until(WINTER_START + 1);
+      expect(t.pool().shortHouses).toBe(1);
+      expect(net(t).stock(0, 'coal')).toBe(50);
+      expect(t.state().blockedFuel).toEqual(['0:coal']);
+      t.run('population/blockFuel', { network: 0, good: 'coal', blocked: false });
+      expect(t.state().blockedFuel).toEqual([]);
+    });
+
+    it('counts all fuel homes may burn in firewood for the forecast', () => {
+      const t = fuelSim([
+        { good: 'firewood', amount: 10 },
+        { good: 'coal', amount: 2 },
+      ]);
+      t.run('population/found', warm);
+      t.steps(2);
+      const have = () => (t.sim.query('population', []) as { firewoodHave: number }[])[0]!.firewoodHave;
+      expect(have()).toBe(16);
+      t.run('population/blockFuel', { network: 0, good: 'coal', blocked: true });
+      expect(have()).toBe(10);
+    });
+
+    it('checks its fuel list', () => {
+      expect(() => makeSim({ population: { fuels: [] } })).toThrow(/at least one/);
+      expect(() =>
+        makeSim({
+          population: {
+            fuels: [
+              { good: 'coal', heat: 300 },
+              { good: 'coal', heat: 200 },
+            ],
+          },
+        }),
+      ).toThrow(/twice/);
+      expect(() => makeSim({ population: { fuels: [{ good: 'coal', heat: 0 }] } })).toThrow(/heat/);
+    });
+  });
+
   it('spring ends the penalty', () => {
     const t = makeSim({
       population: { start: { settlers: 4, quarters: 10, clothed: true }, firewoodBuffer: 0 },
@@ -307,7 +402,7 @@ describe('winter', () => {
       });
       t.run('population/found', warm);
       t.until(WINTER_START + 1);
-      return { firewood: t.state().firewood[0]!, efficiency: t.workforce.efficiency(t.home, 5, 5) };
+      return { firewood: t.state().fuel[0]![0]!, efficiency: t.workforce.efficiency(t.home, 5, 5) };
     };
     const cold = run(false);
     const warmClothes = run(true);
