@@ -73,9 +73,12 @@ export const UI_CSS = `
 .ui-panel .info-pic { display: flex; justify-content: center; margin: -6px 0 4px; }
 .ui-panel .ff-info-pic { width: 120px; height: 120px; object-fit: contain; filter: drop-shadow(0 3px 2px rgb(60 35 15 / 0.35)); }
 #ui-palette[hidden], .ui-panel[hidden], #ui-tip[hidden], #ui-toast[hidden] { display: none; }
-.ui-panel { position: fixed; width: 290px; max-height: calc(100% - 150px); overflow: auto; box-sizing: border-box; }
-#ui-info { right: 10px; top: 60px; }
-#ui-network { left: 10px; top: 110px; width: 370px; }
+/* --ui-top-space: just below the top bar, which wraps onto more lines on narrow screens (set in playerUi.ts) */
+.ui-panel {
+  position: fixed; width: 290px; max-height: calc(100% - var(--ui-top-space, 60px) - 90px); overflow: auto; box-sizing: border-box;
+}
+#ui-info { right: 10px; top: max(60px, var(--ui-top-space, 60px)); }
+#ui-network { left: 10px; top: max(110px, var(--ui-top-space, 110px)); width: min(390px, calc(100% - 20px)); }
 .ui-panel .ff-title select { padding: 4px 28px 4px 8px; font-size: 14px; }
 .ui-panel .row { margin: 0; }
 .ui-panel .actions { display: flex; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
@@ -95,6 +98,10 @@ export const UI_CSS = `
 .ui-panel .links > div { display: flex; align-items: center; gap: 4px; margin: 2px 0; }
 .ui-panel .links button { padding: 2px 7px 3px; }
 .ui-panel select.flag { max-width: 96px; padding: 3px 24px 3px 6px; }
+#ui-network .add-line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+#ui-network .add-line > * { flex: none; }
+#ui-network .add-line select:not(.flag) { flex: 1 1 130px; min-width: 0; }
+#ui-network .add-line button { padding: 4px 10px 5px; }
 #ui-tip { position: fixed; pointer-events: none; z-index: 4; }
 #ui-toast { position: fixed; bottom: 76px; left: 50%; transform: translateX(-50%); pointer-events: none; }
 `;

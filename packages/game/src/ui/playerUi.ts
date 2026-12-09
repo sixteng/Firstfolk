@@ -194,6 +194,12 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   );
   uiRoot.append(topbar, palette, buildBar, info, stock.element, netPanel, tip, toast);
   root.append(uiRoot);
+  // Panels open below the top bar, which wraps onto more lines on a narrow screen.
+  const topSpace = () => {
+    const bottom = topbar.offsetHeight > 0 ? topbar.getBoundingClientRect().bottom : 0;
+    uiRoot.style.setProperty('--ui-top-space', `${Math.ceil(bottom) + 8}px`);
+  };
+  new ResizeObserver(topSpace).observe(topbar);
 
   let toastTimer = 0;
   const say = (text: string) => {
@@ -652,7 +658,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       infoTab === 'stats' ? query<BuildingStats>(`building-stats ${id}`) : null,
     ]);
     if (selected?.kind === 'building' && selected.id === id) {
-      detail = value && stats ? { ...value, stats } : value;
+      // On the Statistics tab, `stats: null` means the query answered nothing (not "still loading").
+      detail = value && infoTab === 'stats' ? { ...value, stats } : value;
       renderInfo();
     }
   }
@@ -723,7 +730,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         el('div', { class: 'ff-title' }, buildingName(t.info.type), close),
         panelTabs('stats', t),
         ...statsBody(
-          (detail?.['stats'] as BuildingStats | undefined) ?? null,
+          detail && 'stats' in detail ? ((detail['stats'] as BuildingStats | null) ?? 'none') : null,
           MAKES.get(t.info.type) ?? [],
           snap.time?.ticksPerDay ?? 600,
         ),
@@ -1173,6 +1180,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       shown.add(line.good);
     }
     const goods = (snap.logistics?.goods ?? []).filter((g) => !shown.has(g));
+    let addLine: HTMLElement | null = null;
     if (goods.length > 0) {
       const add = el(
         'select',
@@ -1193,11 +1201,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         const n = Math.max(0, Math.floor(Number(amount.value)));
         void send(`keep ${add.value} ${n} ${network} ${flag.value}`).then(pollNetwork);
       };
-      table.append(
-        el('tr', {}, el('td', {}, add), el('td', {}), el('td', {}, amount), el('td', {}, flag, ok)),
-      );
+      // A line of its own under the table: in a row of it, its wide controls would widen every column.
+      addLine = el('div', { class: 'add-line' }, add, amount, flag, ok);
     }
-    body.push(el('h3', {}, 'Stock and Keep'), table);
+    body.push(el('h3', {}, 'Stock and Keep'), table, ...(addLine ? [addLine] : []));
     if (trading) {
       body.push(
         el(

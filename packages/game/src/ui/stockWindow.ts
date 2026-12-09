@@ -390,7 +390,7 @@ export function createStockWindow(host: StockWindowHost, goodsSeen: () => string
 /** How the stock window sits and looks; added to the player UI's styles. */
 export const STOCK_CSS = `
 #ui-stock {
-  right: 10px; top: 60px; width: min(1120px, calc(100vw - 20px)); padding-bottom: 12px;
+  right: 10px; top: max(60px, var(--ui-top-space, 60px)); width: min(1120px, calc(100vw - 20px)); padding-bottom: 12px;
 }
 /* the building panel's tabs, under its title beam */
 .ui-panel .panel-tabs {
@@ -480,7 +480,7 @@ export const STOCK_CSS = `
 .ff .ff-seg > button.on.deny { background: linear-gradient(var(--ff-tile), var(--ff-tile-dark)); color: var(--ff-cream); }
 /* narrower screens: the inspector folds under the list, then the columns stack */
 @media (max-width: 900px) {
-  #ui-stock { top: 100px; max-height: calc(100% - 190px); }
+  #ui-stock { max-height: calc(100% - var(--ui-top-space, 60px) - 90px); }
   #ui-stock .stock-cols { flex-direction: column; align-items: stretch; }
   #ui-stock .stock-insp { width: auto; min-height: 0; }
 }

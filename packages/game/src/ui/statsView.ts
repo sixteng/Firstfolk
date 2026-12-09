@@ -175,7 +175,9 @@ function sinceStarted(raw: BuildingStats, makes: string[]): BuildingStats {
   return { day: raw.day, made, used: cut(raw.used), status: cut(raw.status) };
 }
 
-export function statsBody(raw: BuildingStats | null, makes: string[], ticksPerDay: number): Node[] {
+/** `raw`: the building's stats, null while they load, or 'none' when the simulation had none to give. */
+export function statsBody(raw: BuildingStats | null | 'none', makes: string[], ticksPerDay: number): Node[] {
+  if (raw === 'none') return [el('div', { class: 'dim' }, 'No statistics for this building right now.')];
   if (!raw) return [el('div', { class: 'dim' }, 'Loading…')];
   const stats = sinceStarted(raw, makes);
   const goods = Object.keys(stats.made);

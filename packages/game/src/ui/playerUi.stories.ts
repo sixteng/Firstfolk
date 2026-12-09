@@ -305,7 +305,13 @@ const buildingPanel = stories(
       notes: '12 days of goods made and time spent, from the building-stats query.',
     }),
     ui('Statistics: no history yet', (d) => open(d, producer(d), 'stats'), {
+      answers: { 'building-stats': { day: 0, made: {}, used: {}, status: {} } },
+      notes: 'A building finished today: what it makes shows at zero.',
+    }),
+    ui('Statistics: none available', (d) => open(d, producer(d), 'stats'), {
       answers: { 'building-stats': null },
+      notes:
+        'The query answered nothing (the building went, say): the tab says so instead of loading forever.',
     }),
     ui('Statistics: narrow screen', (d) => open(d, farm(d), 'stats'), { width: 600 }),
   ],
