@@ -102,8 +102,11 @@ function madeChart(stats: BuildingStats, goods: string[]): string {
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Units made per day">${parts.join('')}</svg>`;
 }
 
-/** 100% columns: how each day's time was spent. */
-function timeChart(stats: BuildingStats): string {
+/**
+ * Columns as tall as the time the building stood finished that day (a full
+ * day is full height), split by how it was spent.
+ */
+function timeChart(stats: BuildingStats, ticksPerDay: number): string {
   const n = Math.max(1, ...Object.values(stats.status).map((v) => v.length));
   const plotW = W - PAD.left - PAD.right;
   const plotH = 70;
@@ -116,10 +119,12 @@ function timeChart(stats: BuildingStats): string {
     const total = per.reduce((a, b) => a + b, 0);
     const x = PAD.left + i * slot + (slot - barW) / 2;
     // Stacked up from the baseline, working first; 2px surface gap between segments.
+    // The whole day, faintly: a short column is a day it only partly stood (or today, still running).
+    parts.push(`<rect x="${x}" y="0" width="${barW}" height="${plotH}" rx="2" class="day"/>`);
     let yBottom = plotH;
     if (total > 0) {
       TIME_GROUPS.forEach((grp, k) => {
-        const seg = (per[k]! / total) * plotH;
+        const seg = (per[k]! / Math.max(total, ticksPerDay)) * plotH;
         if (seg <= 0) return;
         const gap = yBottom < plotH ? 2 : 0;
         parts.push(
@@ -152,19 +157,44 @@ function niceStep(max: number): number {
 }
 
 /** The Statistics tab's body for a producing building. */
-export function statsBody(stats: BuildingStats | null): Node[] {
-  if (!stats) return [el('div', { class: 'dim' }, 'Loading…')];
+/**
+ * The days the building has been at work: from the first day it spent a tick
+ * finished (days before it stood, or while it was built, are left out).
+ */
+function sinceStarted(raw: BuildingStats, makes: string[]): BuildingStats {
+  const n = Math.max(0, ...Object.values(raw.status).map((v) => v.length));
+  const active = (i: number) =>
+    Object.entries(raw.status).reduce((a, [st, v]) => a + (st === 'UnderConstruction' ? 0 : (v[i] ?? 0)), 0);
+  let first = 0;
+  while (first < n - 1 && active(first) === 0) first++;
+  const cut = (rec: Record<string, number[]>) =>
+    Object.fromEntries(Object.entries(rec).map(([k, v]) => [k, v.slice(first)]));
+  const made = cut(raw.made);
+  // What the building makes shows even before the first unit.
+  for (const g of makes) made[g] ??= new Array<number>(n - first).fill(0);
+  return { day: raw.day, made, used: cut(raw.used), status: cut(raw.status) };
+}
+
+export function statsBody(raw: BuildingStats | null, makes: string[], ticksPerDay: number): Node[] {
+  if (!raw) return [el('div', { class: 'dim' }, 'Loading…')];
+  const stats = sinceStarted(raw, makes);
   const goods = Object.keys(stats.made);
   const n = Math.max(0, ...Object.values(stats.status).map((v) => v.length));
-  // Full days only for the average: today is still running.
-  const full = Math.max(0, n - 1);
-  const avg = (v: number[]) => (full > 0 ? v.slice(0, full).reduce((a, b) => a + b, 0) / full : 0);
+  // Per day at work: everything made over the ticks it stood finished, so a
+  // first day that began mid-day or today's unfinished one don't drag it down.
+  const activeTicks = Object.entries(stats.status).reduce(
+    (a, [st, v]) => a + (st === 'UnderConstruction' ? 0 : v.reduce((x, y) => x + y, 0)),
+    0,
+  );
+  const workDays = activeTicks / Math.max(1, ticksPerDay);
+  const full = workDays >= 1 ? Math.floor(workDays) : 0;
+  const avg = (v: number[]) => (workDays >= 1 ? v.reduce((a, b) => a + b, 0) / workDays : 0);
   const fmt = (x: number) => (x >= 10 || Number.isInteger(x) ? String(Math.round(x)) : x.toFixed(1));
 
   const body: Node[] = [];
   // Headline: today, and per day lately, for each good made.
   const tiles = el('div', { class: 'stat-tiles' });
-  if (goods.length === 0) tiles.append(el('div', { class: 'dim' }, 'Nothing made in the last days yet.'));
+  if (goods.length === 0) tiles.append(el('div', { class: 'dim' }, 'It makes nothing.'));
   goods.forEach((g, k) => {
     const v = stats.made[g]!;
     tiles.append(
@@ -177,7 +207,11 @@ export function statsBody(stats: BuildingStats | null): Node[] {
         el('span', { class: 'big' }, fmt(v[v.length - 1] ?? 0)),
         el('span', { class: 'dim' }, 'today'),
         el('span', { class: 'big' }, full > 0 ? fmt(avg(v)) : '—'),
-        el('span', { class: 'dim' }, full > 0 ? `a day, last ${full}` : 'a day'),
+        el(
+          'span',
+          { class: 'dim' },
+          full > 0 ? `a day, over ${full} day${full === 1 ? '' : 's'}` : 'a day: after its first full day',
+        ),
       ),
     );
   });
@@ -190,7 +224,7 @@ export function statsBody(stats: BuildingStats | null): Node[] {
 
   // Time spent, as a share of each day.
   const chart = el('div', { class: 'stat-chart' });
-  chart.innerHTML = timeChart(stats);
+  chart.innerHTML = timeChart(stats, ticksPerDay);
   const totals = TIME_GROUPS.map((grp) =>
     grp.statuses.reduce((a, st) => a + (stats.status[st]?.reduce((x, y) => x + y, 0) ?? 0), 0),
   );
@@ -208,7 +242,11 @@ export function statsBody(stats: BuildingStats | null): Node[] {
       ),
     ),
   );
-  body.push(el('h3', {}, `How the time was spent · last ${n} days`), chart, legend);
+  body.push(
+    el('h3', {}, n === 1 ? 'How the time is spent today' : `How the time was spent · last ${n} days`),
+    chart,
+    legend,
+  );
 
   // Inputs used.
   const used = Object.entries(stats.used);
@@ -247,6 +285,7 @@ export const STATS_CSS = `
 #ui-info .stat-chart .axis { stroke: var(--ff-plank-dark); stroke-width: 1.5; }
 #ui-info .stat-chart .tick { font: 600 10px var(--ff-font); fill: var(--ff-ink-soft); }
 #ui-info .stat-chart .hit { fill: transparent; }
+#ui-info .stat-chart .day { fill: rgb(148 104 61 / .12); }
 #ui-info .stat-chart .hit:hover { fill: rgb(227 195 90 / .18); }
 #ui-info .stat-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--ff-ink-soft); margin-top: 4px; }
 #ui-info .stat-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }

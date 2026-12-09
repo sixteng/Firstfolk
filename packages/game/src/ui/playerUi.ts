@@ -722,7 +722,11 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       body.push(
         el('div', { class: 'ff-title' }, buildingName(t.info.type), close),
         panelTabs('stats', t),
-        ...statsBody((detail?.['stats'] as BuildingStats | undefined) ?? null),
+        ...statsBody(
+          (detail?.['stats'] as BuildingStats | undefined) ?? null,
+          MAKES.get(t.info.type) ?? [],
+          snap.time?.ticksPerDay ?? 600,
+        ),
       );
     } else if (t.kind === 'building') {
       const b = t.info;
