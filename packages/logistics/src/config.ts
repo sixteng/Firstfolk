@@ -17,6 +17,14 @@ export interface DepotType {
   type: string;
   /** Sizes from level 0 up, as `depotLevels`. */
   levels: DepotLevel[];
+  /**
+   * An add-on (a warehouse, a porter lodge): no area of its own (radius 0).
+   * It must stand inside a depot's area and joins the network of the nearest
+   * depot whose area holds it: its storage and porters add to that depot's.
+   * Its porters serve that depot's area but start and end every trip at the
+   * add-on. Outside every area it stands idle: stock stays, porters leave.
+   */
+  addOn?: boolean;
 }
 
 export interface WearConfig {
@@ -132,6 +140,10 @@ export function checkConfig(c: LogisticsConfig): void {
     if (typeof t.type !== 'string' || t.type === '' || types.has(t.type))
       throw new Error(`logistics: depot type "${String(t.type)}" must be a new, non-empty name`);
     if (t.levels.length === 0) throw new Error(`logistics: depot type "${t.type}" needs at least one level`);
+    if (t.addOn !== undefined && typeof t.addOn !== 'boolean')
+      throw new Error(`logistics: depot type "${t.type}": addOn must be true or false`);
+    if (t.addOn && t.levels.some((l) => l.radius !== 0))
+      throw new Error(`logistics: add-on "${t.type}" has no area: its radius must be 0`);
     types.add(t.type);
   }
   for (const l of [...c.depotLevels, ...c.depotTypes.flatMap((t) => t.levels), c.hq]) {

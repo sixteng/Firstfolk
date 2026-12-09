@@ -249,30 +249,28 @@
     "logistics": {
       "profile": "porter",
       "depotLevels": [
-        {
-          "radius": 6,
-          "storage": 80,
-          "porterSlots": 4
-        },
-        {
-          "radius": 8,
-          "storage": 200,
-          "porterSlots": 8
-        },
-        {
-          "radius": 10,
-          "storage": 400,
-          "porterSlots": 14
-        }
+        { "radius": 6, "storage": 40, "porterSlots": 2 },
+        { "radius": 8, "storage": 40, "porterSlots": 2 },
+        { "radius": 10, "storage": 40, "porterSlots": 2 }
       ],
       "foundAtStart": false,
       "depotTypes": [
         {
           "type": "mountain-depot",
           "levels": [
-            { "radius": 5, "storage": 40, "porterSlots": 3 },
-            { "radius": 6, "storage": 80, "porterSlots": 5 }
+            { "radius": 5, "storage": 30, "porterSlots": 2 },
+            { "radius": 6, "storage": 30, "porterSlots": 2 }
           ]
+        },
+        {
+          "type": "warehouse",
+          "addOn": true,
+          "levels": [{ "radius": 0, "storage": 200, "porterSlots": 0 }]
+        },
+        {
+          "type": "porter-lodge",
+          "addOn": true,
+          "levels": [{ "radius": 0, "storage": 0, "porterSlots": 4 }]
         }
       ],
       "hq": { "radius": 6, "storage": 400, "porterSlots": 8 },
@@ -308,6 +306,8 @@
       }
     },
     "population": {
+      "porterMinPercent": 100,
+      "porterMaxPercent": 100,
       "levels": [
         { "capacity": 6, "firewoodPerDay": 150, "upgradeCost": [] },
         {
@@ -373,6 +373,22 @@
             { "good": "stone", "amount": 5 }
           ],
           "ticks": 480
+        },
+        {
+          "kind": "warehouse",
+          "cost": [
+            { "good": "planks", "amount": 4 },
+            { "good": "stone", "amount": 3 }
+          ],
+          "ticks": 420
+        },
+        {
+          "kind": "porter-lodge",
+          "cost": [
+            { "good": "planks", "amount": 3 },
+            { "good": "stone", "amount": 1 }
+          ],
+          "ticks": 300
         },
         {
           "kind": "trade-house",
