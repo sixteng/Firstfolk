@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { FrameTime, ViewOverrides } from '../renderer';
+import { daylight } from './daylight';
 import type { SharedUniforms } from './materials';
 
 /** The calendar as the renderer sees it: hour 0..24, season name, 0..1 through the season. */
@@ -30,11 +31,13 @@ const smooth = (a: number, b: number, x: number) => {
 
 const DAY_SKY = new THREE.Color(0xa9cfe6);
 const DUSK_SKY = new THREE.Color(0xe9b88a);
+const BLUE_HOUR_SKY = new THREE.Color(0x3f5688);
 const NIGHT_SKY = new THREE.Color(0x2a3a5e);
 const SUN_DAY = new THREE.Color(0xffe9c8);
 const SUN_LOW = new THREE.Color(0xffb46a);
 const MOON = new THREE.Color(0x9fb4e8);
 const HEMI_DAY = new THREE.Color(0xfff6e6);
+const HEMI_GOLD = new THREE.Color(0xffdcb4);
 const HEMI_NIGHT = new THREE.Color(0x8ea6e0);
 
 /** Season looks: the colour vegetation leans towards, and how far. */
@@ -64,35 +67,41 @@ export class Lighting {
     scene.background = this.sky;
   }
 
+  private readonly sunDir = new THREE.Vector3();
+  private readonly moonDir = new THREE.Vector3(-30, 80, 45).normalize();
+
   apply(sky: Sky, u: SharedUniforms, target: THREE.Vector3): void {
-    // Sun angle: rises at 6, sets at 18.
+    // Everything eases over a couple of hours round sunrise and sunset (see daylight.ts):
+    // golden hour, blue hour, then night, with no step anywhere.
+    const d = daylight(sky.hour);
     const angle = ((sky.hour - 6) / 12) * Math.PI;
-    const elevation = Math.sin(angle);
-    const day = smooth(-0.12, 0.3, elevation);
-    const low = 1 - smooth(0.05, 0.45, Math.abs(elevation)); // golden hour near the horizon
-    const night = 1 - day;
 
     // The sun swings east to west; at night a moon lights from high in the south-west.
-    // Not too high even at noon, so the land keeps some modelling.
-    const sunDir = new THREE.Vector3(-Math.cos(angle) * 60, Math.max(0.15, elevation) * 58 + 10, 38);
-    const moonDir = new THREE.Vector3(-30, 80, 45);
-    const dir = (day > 0.15 ? sunDir : moonDir).setLength(200);
+    // Not too high even at noon, so the land keeps some modelling. The key light turns
+    // from the sun to the moon as the sun goes down, rather than jumping.
+    this.sunDir.set(-Math.cos(angle) * 60, Math.max(0.15, d.elevation) * 58 + 10, 38).normalize();
+    const dir = this.sunDir.lerp(this.moonDir, 1 - d.sun).setLength(200);
     u.lightXZ.value.set(dir.x, dir.z).normalize();
     this.sun.position.copy(target).add(dir);
     this.sun.target.position.copy(target);
     this.sun.target.updateMatrixWorld();
 
-    const sunColour = this.tmp.copy(SUN_DAY).lerp(SUN_LOW, low * day);
-    this.sun.color.copy(day > 0.15 ? sunColour : MOON);
-    this.sun.intensity = day > 0.15 ? 0.7 + 2.2 * day : 0.55;
-    this.hemi.color.copy(HEMI_DAY).lerp(HEMI_NIGHT, night);
-    this.hemi.intensity = 1.15 - 0.3 * night;
+    const sunColour = this.tmp.copy(SUN_DAY).lerp(SUN_LOW, d.gold);
+    this.sun.color.copy(MOON).lerp(sunColour, d.sun);
+    const sunIntensity = 0.7 + 2.2 * d.day;
+    this.sun.intensity = 0.55 + (sunIntensity - 0.55) * d.sun;
+    this.hemi.color
+      .copy(HEMI_DAY)
+      .lerp(HEMI_GOLD, d.gold * 0.5)
+      .lerp(HEMI_NIGHT, d.night);
+    this.hemi.intensity = 1.15 - 0.3 * d.night;
 
     this.sky
       .copy(DAY_SKY)
-      .lerp(DUSK_SKY, low * 0.6)
-      .lerp(NIGHT_SKY, night);
-    u.night.value = smooth(0.25, 0.85, night);
+      .lerp(DUSK_SKY, d.gold * 0.7)
+      .lerp(BLUE_HOUR_SKY, d.blue * 0.8)
+      .lerp(NIGHT_SKY, d.night * d.night);
+    u.night.value = d.glow;
 
     // Season tint, blended into the next season over the last fifth of this one.
     const order = ['spring', 'summer', 'autumn', 'winter'];
