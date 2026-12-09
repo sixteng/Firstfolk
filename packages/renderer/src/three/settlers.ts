@@ -34,7 +34,11 @@ export interface SettlerPose {
   tool?: string;
 }
 
-/** Loop timing when there is no bake to read it from. */
+/**
+ * Loop timing when the bake doesn't give it. `units` is the stride: how far
+ * the planted foot moves back over one loop, in the settler's own units, as
+ * the bake's unitsPerLoop gives it (its feet measure about 0.25 and 0.21).
+ */
 const DEFAULT_LOOPS: Record<string, { seconds: number; units: number }> = {
   idle: { seconds: 2, units: 0 },
   walk: { seconds: 1, units: 0.26 },
@@ -42,6 +46,34 @@ const DEFAULT_LOOPS: Record<string, { seconds: number; units: number }> = {
   work: { seconds: 1.25, units: 0 },
   'work-hammer': { seconds: 0.9, units: 0 },
 };
+
+/**
+ * A clip's loop as drawn: the bake's (or the default) timing, with the stride
+ * grown by the scale settlers are drawn at, so a walk advances one loop per
+ * drawn stride and the feet keep to the ground.
+ */
+export function drawnLoop(
+  baked: { seconds: number; units: number } | null,
+  clip: string,
+  scale: number,
+): { seconds: number; units: number } {
+  const fallback = DEFAULT_LOOPS[clip] ?? DEFAULT_LOOPS['idle']!;
+  const seconds = baked?.seconds ?? fallback.seconds;
+  // A bake without unitsPerLoop gives 0 for walks too: use the default stride.
+  const units = baked && baked.units > 0 ? baked.units : fallback.units;
+  return { seconds, units: units * scale };
+}
+
+/** Where in a walk clip a settler is after walking `distance` world units: one loop per stride. */
+export function walkPhase(distance: number, units: number): number {
+  return distance / Math.max(0.01, units);
+}
+
+/** How a carried good sits: logs go on the shoulder, along the way the settler walks. */
+const SHOULDER = new THREE.Matrix4()
+  .makeRotationY(Math.PI / 2)
+  .premultiply(new THREE.Matrix4().makeRotationX(-0.12))
+  .premultiply(new THREE.Matrix4().makeTranslation(0.09, 0, -0.11));
 
 /**
  * Draws settlers: the art catalog's animated settler (vertex animation
@@ -101,9 +133,15 @@ export class Settlers {
     return this.vat !== null;
   }
 
-  /** How long a clip's loop lasts in seconds, and how far a walk clip goes per loop. */
+  /** How long a clip's loop lasts in seconds, and how far a walk clip goes per loop in world units. */
   loop(clip: string): { seconds: number; units: number } {
-    return this.vat?.loop(clip) ?? DEFAULT_LOOPS[clip] ?? DEFAULT_LOOPS['idle']!;
+    return drawnLoop(this.vat?.loop(clip) ?? null, clip, this.size.x);
+  }
+
+  /** Turn the hands' carry socket into where this good rides. */
+  private carry(good: string, socket: THREE.Matrix4): THREE.Matrix4 {
+    const spec = this.manifest.goods[good] ?? this.manifest.goods['*'];
+    return spec?.shape === 'log' ? socket.multiply(SHOULDER) : socket;
   }
 
   begin(): void {
@@ -134,7 +172,7 @@ export class Settlers {
     const frame: VatFrame = vat.frame(p.clip, p.phase);
     this.vatPools[variant]!.add(this.m, frame.row0, frame.row1, frame.frac, p.yaw);
     if (p.good !== undefined && vat.socket(variant, 'carry', frame, this.socket))
-      this.drawGood(this.socket.premultiply(this.m), p.good);
+      this.drawGood(this.carry(p.good, this.socket).premultiply(this.m), p.good);
     for (const [prop, name] of [
       [p.hat, 'hat'],
       [p.tool, 'tool'],

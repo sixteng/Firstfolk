@@ -11,9 +11,10 @@ import {
 } from '../assets';
 import type { FrameBuilding, FrameFigure, FrameSnapshot, ViewOverrides } from '../renderer';
 import { BUILDING_WORKING, type SharedUniforms } from './materials';
-import type { ModelLibrary } from './models';
+import { footing, FOOTPRINT_SHARE } from './footing';
+import type { Model, ModelLibrary } from './models';
 import { PoolSet } from './pool';
-import { Settlers } from './settlers';
+import { Settlers, walkPhase } from './settlers';
 import { FINISHED } from './soup';
 import type { TilePaths } from './tilePaths';
 
@@ -65,6 +66,13 @@ export function tileHash(col: number, row: number): number {
   h = Math.imul(h ^ (h >>> 13), 0x5bd1e995) >>> 0;
   return (h ^ (h >>> 15)) >>> 0;
 }
+
+/** Ground falling away less than this under a building needs no foundation. */
+const PLINTH_MIN = 0.03;
+/** The foundation reaches this far into the ground below its lowest point. */
+const PLINTH_SINK = 0.06;
+/** Footprints never reach past the building's own tile and its walled-off neighbours. */
+const MAX_FOOTPRINT = 1.6;
 
 /** A caravan donkey carries at most this many loads, one per carry socket. */
 const CARAVAN_LOADS = 6;
@@ -146,6 +154,8 @@ interface Site {
   col: number;
   row: number;
   yaw: number;
+  /** Floor height: the highest ground under the footprint (see Entities.stand). */
+  base: number;
   sockets: Record<string, Socket> | undefined;
 }
 
@@ -173,6 +183,8 @@ export class Entities {
   private goodColours = new Map<string, THREE.Color>();
   /** When each construction site's builder was first seen, for the walk there. By building id. */
   private readonly builderSince = new Map<number, number>();
+  /** Footprint half sizes by model geometry (see footprintOf). */
+  private readonly footprints = new WeakMap<THREE.BufferGeometry, { hx: number; hz: number }>();
 
   constructor(
     scene: THREE.Scene,
@@ -397,11 +409,46 @@ export class Entities {
     }
   }
 
-  private place(col: number, row: number, dx = 0, dz = 0, yaw = 0, scale = 1): THREE.Matrix4 {
+  private place(col: number, row: number, dx = 0, dz = 0, yaw = 0, scale = 1, y?: number): THREE.Matrix4 {
     const p = offsetToWorld(col, row);
     this.q.setFromAxisAngle(this.up, yaw);
     this.s.setScalar(scale);
-    return this.m.compose(this.v.set(p.x + dx, this.tileTop(col, row), p.y + dz), this.q, this.s);
+    return this.m.compose(this.v.set(p.x + dx, y ?? this.tileTop(col, row), p.y + dz), this.q, this.s);
+  }
+
+  /** Half size of a model's footprint along its own x and z, from its bounds. */
+  private footprintOf(model: Model): { hx: number; hz: number } {
+    let f = this.footprints.get(model.geometry);
+    if (!f) {
+      const g = model.geometry;
+      if (!g.boundingBox) g.computeBoundingBox();
+      const b = g.boundingBox!;
+      // Centred on the tile: the larger side of the box from the origin.
+      const hx = Math.max(-b.min.x, b.max.x) * FOOTPRINT_SHARE;
+      const hz = Math.max(-b.min.z, b.max.z) * FOOTPRINT_SHARE;
+      f = { hx: Math.min(hx, MAX_FOOTPRINT), hz: Math.min(hz, MAX_FOOTPRINT) };
+      this.footprints.set(g, f);
+    }
+    return f;
+  }
+
+  /**
+   * The floor height for a building model on its tile: the highest ground
+   * under its footprint, so no corner sinks into a slope. Where the ground
+   * falls away below that, a stone foundation reaches down to it.
+   */
+  private stand(model: Model, col: number, row: number, yaw: number): number {
+    const p = offsetToWorld(col, row);
+    const { hx, hz } = this.footprintOf(model);
+    const { base, low } = footing(this.groundAt, p.x, p.y, yaw, hx, hz);
+    const depth = base - low;
+    if (depth > PLINTH_MIN) {
+      this.q.setFromAxisAngle(this.up, yaw);
+      this.s.set(hx * 2, depth + PLINTH_SINK, hz * 2);
+      this.m2.compose(this.v.set(p.x, base - 0.01, p.y), this.q, this.s);
+      this.models.pool('plinth', this.lib.plinth()).add(this.m2, FINISHED);
+    }
+    return base;
   }
 
   /**
@@ -539,7 +586,7 @@ export class Entities {
         z: p.z,
         yaw: p.yaw,
         clip: 'walk',
-        phase: walked / Math.max(0.01, loop.units),
+        phase: walkPhase(walked, loop.units),
         look,
         role: 'worker',
         hat: job.hat,
@@ -593,10 +640,12 @@ export class Entities {
         const hqSpec = mf.buildings['hq'] ?? mf.hq;
         // The HQ: one model for the depot and the quarters; its settlers come and go from it.
         const v = this.variant(hqSpec, d.col, d.row, d.variant);
+        const model = this.modelFor(hqSpec, season, v);
+        const base = this.stand(model, d.col, d.row, 0);
         this.models
-          .pool(`hq:${v}`, this.modelFor(hqSpec, season, v))
-          .add(this.place(d.col, d.row), progressOf(undefined), 1);
-        const site = { col: d.col, row: d.row, yaw: 0, sockets: hqSpec.sockets?.[v] };
+          .pool(`hq:${v}`, model)
+          .add(this.place(d.col, d.row, 0, 0, 0, 1, base), progressOf(undefined), 1);
+        const site = { col: d.col, row: d.row, yaw: 0, base, sockets: hqSpec.sockets?.[v] };
         sites.set(siteKey(d.col, d.row), site);
         houses.push(site);
       }
@@ -605,10 +654,12 @@ export class Entities {
         const spec = mf.buildings[`house-${h.level}`] ?? mf.house;
         const v = this.variant(spec, h.col, h.row, h.variant);
         const yaw = yawAt(h.col, h.row);
+        const model = this.modelFor(spec, season, v);
+        const base = this.stand(model, h.col, h.row, yaw);
         this.models
-          .pool(`house-${h.level}:${v}`, this.modelFor(spec, season, v))
-          .add(this.place(h.col, h.row, 0, 0, yaw), progressOf(undefined), h.residents > 0 ? 1 : 0);
-        const site = { col: h.col, row: h.row, yaw, sockets: spec.sockets?.[v] };
+          .pool(`house-${h.level}:${v}`, model)
+          .add(this.place(h.col, h.row, 0, 0, yaw, 1, base), progressOf(undefined), h.residents > 0 ? 1 : 0);
+        const site = { col: h.col, row: h.row, yaw, base, sockets: spec.sockets?.[v] };
         sites.set(siteKey(h.col, h.row), site);
         houses.push(site);
       }
@@ -616,10 +667,12 @@ export class Entities {
         if (d.hq) continue;
         const spec = mf.buildings[`depot-${d.level}`] ?? mf.depot;
         const v = this.variant(spec, d.col, d.row, d.variant);
+        const model = this.modelFor(spec, season, v);
+        const base = this.stand(model, d.col, d.row, 0);
         this.models
-          .pool(`depot-${d.level}:${v}`, this.modelFor(spec, season, v))
-          .add(this.place(d.col, d.row), progressOf(undefined), 1);
-        sites.set(siteKey(d.col, d.row), { col: d.col, row: d.row, yaw: 0, sockets: spec.sockets?.[v] });
+          .pool(`depot-${d.level}:${v}`, model)
+          .add(this.place(d.col, d.row, 0, 0, 0, 1, base), progressOf(undefined), 1);
+        sites.set(siteKey(d.col, d.row), { col: d.col, row: d.row, yaw: 0, base, sockets: spec.sockets?.[v] });
       }
       for (const b of f.buildings ?? []) {
         // A house or depot site draws as the house or depot it will be.
@@ -636,15 +689,16 @@ export class Entities {
         const model = this.modelFor(spec, season, v);
         const yaw = yawAt(b.col, b.row);
         const progress = progressOf(b.construction);
+        const base = this.stand(model, b.col, b.row, yaw);
         this.models
           .pool(`b:${b.type}:${v}`, model)
           .add(
-            this.place(b.col, b.row, 0, 0, yaw),
+            this.place(b.col, b.row, 0, 0, yaw, 1, base),
             progress,
             b.working ? 1 : 0,
             b.working ? BUILDING_WORKING + yaw : 0,
           );
-        const site = { col: b.col, row: b.row, yaw, sockets: spec.sockets?.[v] };
+        const site = { col: b.col, row: b.row, yaw, base, sockets: spec.sockets?.[v] };
         sites.set(siteKey(b.col, b.row), site);
         if (progress >= FINISHED) this.drawWorker(b, site, houses, now, clock);
         else this.drawBuilder(b, site, houses, now);
@@ -713,7 +767,7 @@ export class Entities {
           const slot = slots.get(key) ?? 0;
           slots.set(key, slot + 1);
           this.drawPile(
-            sites.get(key) ?? { col, row, yaw: 0, sockets: undefined },
+            sites.get(key) ?? { col, row, yaw: 0, base: this.tileTop(col, row), sockets: undefined },
             slot,
             gid,
             amount,
@@ -824,7 +878,7 @@ export class Entities {
       z,
       yaw: backwards ? p.yaw + Math.PI : p.yaw,
       clip: 'walk',
-      phase: (along * dist) / Math.max(0.01, loop.units),
+      phase: walkPhase(along * dist, loop.units),
       look,
       role: 'worker',
       hat: job.hat,
@@ -838,7 +892,7 @@ export class Entities {
     const spec = this.goodSpec(gid);
     const socket = site.sockets?.[`out_${slot}`];
     const out = this.socketAt(site, `out_${slot}`, [-0.95 + slot * 0.55, 0.95, 0.3]);
-    const y = this.tileTop(site.col, site.row) + (socket?.pos[1] ?? 0);
+    const y = site.base + (socket?.pos[1] ?? 0);
     this.q.setFromAxisAngle(this.up, out.yaw);
     const base = new THREE.Matrix4().compose(this.v.set(out.x, y, out.z), this.q, this.s.setScalar(1));
 

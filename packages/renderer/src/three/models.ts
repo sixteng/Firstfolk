@@ -189,6 +189,21 @@ function placeholderFigure(manifest: AssetManifest, spec: PlaceholderSpec, scale
   return b.finish();
 }
 
+/**
+ * A building's stone foundation on uneven ground: a unit box from y = -1 to 0,
+ * x and z from -0.5 to 0.5, stretched under the building to reach the ground.
+ * There from the first construction stage.
+ */
+function plinthSoup(manifest: AssetManifest): Soup {
+  const b = new SoupBuilder();
+  const stone = linear(colourOf(manifest, 'stone', 0xa29c90));
+  const top = stone.map((c) => c * 1.08);
+  b.box(-0.5, -1, -0.5, 0.5, -0.04, 0.5, stone, 0);
+  // A lighter cap course, so the step up to the floor reads.
+  b.box(-0.52, -0.04, -0.52, 0.52, 0, 0.52, top, 0);
+  return b.finish();
+}
+
 /** A carried or piled good, about 0.3 m, in white: the instance colour paints it. */
 export function goodSoup(shape: GoodSpec['shape'], scale: number): Soup {
   const b = new SoupBuilder();
@@ -372,6 +387,11 @@ export class ModelLibrary {
     const file = this.file(path);
     if (!file) return null;
     return this.cached(`model:${path}:${scale}`, () => soupFromGlb(file, scale), true);
+  }
+
+  /** The stone foundation under buildings on slopes (see plinthSoup). */
+  plinth(): Model {
+    return this.cached('plinth', () => plinthSoup(this.manifest), true)!;
   }
 
   good(shape: GoodSpec['shape']): Model {
