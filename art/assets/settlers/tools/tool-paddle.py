@@ -7,3 +7,7 @@ META = {"id": "tool-paddle", "kind": "prop", "variants": 2, "name": "Tool (paddl
 def build(a):
     P.tool(a.p, "paddle", a.rng, a.variant)
 
+
+
+def reference(meta, results, path):
+    P.front_reference(meta, results, path)

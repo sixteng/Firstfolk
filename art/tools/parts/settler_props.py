@@ -227,9 +227,17 @@ def tool(p, kind, r, v):
         raise ValueError(kind)
 
 
+def _lift(b):
+    """Stand a tool on the ground for its picture: some hang below their grip origin (the scythe's blade,
+    T grips), which the ground would hide."""
+    import bmesh
+    lo = min(x.co.z for x in b.verts)
+    bmesh.ops.translate(b, vec=(0, 0, -lo), verts=b.verts[:])
+
+
 def side_reference(meta, results, path):
     """build.py reference hook for tools: turn them a quarter so the camera sees the edge in profile
-    (tools are modelled edge toward -y, which is straight at the review camera)."""
+    (tools are modelled edge toward -y, which is straight at the review camera), standing on the ground."""
     import os, math
     import bmesh
     from mathutils import Matrix
@@ -240,5 +248,19 @@ def side_reference(meta, results, path):
         bmesh.ops.rotate(b, cent=(0, 0, 0), matrix=Matrix.Rotation(-math.pi / 2, 3, 'Z'), verts=b.verts[:])
         xs = [x.co.x for x in b.verts]
         bmesh.ops.translate(b, vec=(-(min(xs) + max(xs)) / 2, 0, 0), verts=b.verts[:])   # centre in its cell
+        _lift(b)
         turned.append((v, season, b, socks, build.stats(b)))
     build.render_sheet(meta, turned, os.path.dirname(path))
+
+
+def front_reference(meta, results, path):
+    """build.py reference hook for tools whose working face is the point (spade, rake, paddle):
+    seen face-on, standing on the ground."""
+    import os
+    import build
+    out = []
+    for v, season, bm, socks, s in results:
+        b = bm.copy()
+        _lift(b)
+        out.append((v, season, b, socks, build.stats(b)))
+    build.render_sheet(meta, out, os.path.dirname(path))
