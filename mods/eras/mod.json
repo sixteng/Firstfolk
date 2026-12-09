@@ -1,0 +1,60 @@
+{
+  "id": "eras",
+  "version": "0.1.0",
+  "title": "Eras (experimental)",
+  "description": "The settlement grows from Camp to Hamlet to Village by meeting milestones, in any order. Trade houses and level 2 homes wait for the Hamlet, level 3 homes for the Village. Buildings still unlock by material.",
+  "dependencies": ["base"],
+  "config": {
+    "eras": {
+      "eras": [
+        {
+          "id": "camp",
+          "name": "Camp",
+          "milestones": [
+            { "id": "camp-people", "name": "40 settlers", "kind": "people", "min": 40 },
+            { "id": "camp-winter", "name": "Live through a winter", "kind": "winters", "min": 1 },
+            { "id": "camp-bread", "name": "Bake the first bread", "kind": "made", "recipe": "bread", "min": 1 }
+          ]
+        },
+        {
+          "id": "hamlet",
+          "name": "Hamlet",
+          "milestones": [
+            { "id": "hamlet-iron", "name": "Find an iron seam", "kind": "found", "deposit": "iron-ore" },
+            { "id": "hamlet-network", "name": "Found a second depot network", "kind": "networks", "min": 2 },
+            {
+              "id": "hamlet-tools",
+              "name": "Bring iron tools home to the HQ's network",
+              "kind": "stock",
+              "goods": ["tools"],
+              "where": "hq",
+              "min": 1
+            }
+          ]
+        },
+        {
+          "id": "village",
+          "name": "Village",
+          "milestones": [
+            { "id": "village-homes", "name": "Half the homes at level 2", "kind": "homes", "level": 1, "percent": 50 },
+            {
+              "id": "village-food",
+              "name": "Good food at every workplace of one network (3 or more)",
+              "kind": "meals",
+              "tier": "good",
+              "min": 3
+            }
+          ]
+        }
+      ],
+      "checkTicks": 50,
+      "winterSeason": "winter"
+    },
+    "unlocks": {
+      "rules": [{ "building": "trade-house", "event": ["second-network", "rank-hamlet"] }]
+    },
+    "population": {
+      "levelMilestones": ["", "rank-hamlet", "rank-village"]
+    }
+  }
+}

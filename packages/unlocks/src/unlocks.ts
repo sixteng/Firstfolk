@@ -14,8 +14,11 @@ export interface UnlockRule {
   inputs?: string[][][];
   /** A deposit kind (world config name): opens once one is seen near a depot (visible kinds) or found by prospecting. */
   deposit?: string;
-  /** A milestone: "second-network" (built in), or any name a 'unlocks/milestone' event or the console gives. */
-  event?: string;
+  /**
+   * A milestone: "second-network" (built in), or any name a 'unlocks/milestone'
+   * event or the console gives. A list needs every one of them.
+   */
+  event?: string | string[];
 }
 
 export interface UnlocksConfig {
@@ -120,11 +123,17 @@ function insertSorted(list: string[], v: string): boolean {
 const missingSlots = (list: string[][], held: Set<string>) =>
   list.filter((slot) => !slot.some((g) => held.has(g)));
 
+/** The first milestone a rule still waits for, or undefined. */
+function missingEvent(s: UnlocksState, rule: UnlockRule): string | undefined {
+  const events = rule.event === undefined ? [] : typeof rule.event === 'string' ? [rule.event] : rule.event;
+  return events.find((e) => !s.events.includes(e));
+}
+
 function satisfied(s: UnlocksState, rule: UnlockRule): boolean {
   if (rule.inputs && rule.inputs.length > 0 && !rule.inputs.some((l) => missingSlots(l, s.held).length === 0))
     return false;
   if (rule.deposit && !s.deposits.includes(rule.deposit)) return false;
-  if (rule.event && !s.events.includes(rule.event)) return false;
+  if (missingEvent(s, rule) !== undefined) return false;
   return true;
 }
 
@@ -177,7 +186,8 @@ function needsOf(s: UnlocksState, rule: UnlockRule, visible: (deposit: string) =
     need.deposit = rule.deposit;
     if (!visible(rule.deposit)) need.hidden = true;
   }
-  if (rule.event && !s.events.includes(rule.event)) need.event = rule.event;
+  const event = missingEvent(s, rule);
+  if (event !== undefined) need.event = event;
   return need;
 }
 
@@ -224,7 +234,7 @@ export function createUnlocksModule(dataRules: readonly UnlockRule[]) {
       };
       // Open from the start: rules without a condition, or every rule when unlocks are off.
       rules.forEach((r, i) => {
-        if (!ctx.config.enabled || (!r.inputs?.length && !r.deposit && !r.event)) s.open[i] = 1;
+        if (!ctx.config.enabled || (!r.inputs?.length && !r.deposit && !r.event?.length)) s.open[i] = 1;
       });
       ctx.service('world').addBuildVeto({
         id: 'unlocks/locked',

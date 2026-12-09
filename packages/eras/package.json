@@ -1,0 +1,16 @@
+{
+  "name": "@game/eras",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Eras module (experimental, off unless a mod configures it): the settlement ranks up Camp, Hamlet, Village… once every milestone of its era is met. Milestones are data conditions; a rank-up emits 'unlocks/milestone' so unlock rules and house levels can wait for it.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@game/outcome": "*",
+    "@game/sim": "*",
+    "@game/time": "*",
+    "@game/unlocks": "*"
+  }
+}

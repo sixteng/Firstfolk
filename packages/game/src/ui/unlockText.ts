@@ -12,6 +12,13 @@ const EVENTS: Record<string, string> = {
   military: 'the military (not in the game yet)',
 };
 
+/** "rank-hamlet" (an era of the eras mod) as "the Hamlet era (see Goals)". */
+function eraText(event: string): string | undefined {
+  if (!event.startsWith('rank-')) return undefined;
+  const id = event.slice(5);
+  return `the ${id.charAt(0).toUpperCase()}${id.slice(1)} era (see Goals)`;
+}
+
 /**
  * What a locked building still needs, in words, with how to get it:
  * "Needs flour and water", "Needs iron ore (prospect the mountains)".
@@ -35,6 +42,6 @@ export function needsText(needs: UnlockNeed, goodName: (good: string) => string)
         : `${a} ${name} deposit near a depot (it shows on the ground)`,
     );
   }
-  if (needs.event) parts.push(EVENTS[needs.event] ?? needs.event);
+  if (needs.event) parts.push(EVENTS[needs.event] ?? eraText(needs.event) ?? needs.event);
   return parts.length > 0 ? `Needs ${either(parts, 'and')}` : '';
 }
