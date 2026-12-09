@@ -13,6 +13,7 @@ import {
   placeCommand,
   placementVerdict,
   tilesAround,
+  touchesPlanned,
 } from './placement';
 
 const depot = (col: number, row: number, radius = 6): DepotSnapshot => ({
@@ -124,6 +125,9 @@ describe('depot areas while placing', () => {
     expect(networkNote([3])).toBe('joins network 3');
     expect(networkNote([0, 2])).toBe('links networks 0 and 2 into one');
     expect(networkNote([0, 2, 5])).toBe('links networks 0, 2 and 5 into one');
+    expect(networkNote([], true)).toBe('joins the depot being built nearby');
+    expect(touchesPlanned([{ col: 10, row: 10 }], 23, 10, 6)).toBe(true);
+    expect(touchesPlanned([{ col: 10, row: 10 }], 24, 10, 6)).toBe(false);
   });
 
   it('knows the area of a depot and of the HQ only', () => {

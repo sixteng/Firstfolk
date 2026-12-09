@@ -21,6 +21,7 @@ import {
   MapIndex,
   networkNote,
   networksTouched,
+  touchesPlanned,
   placeCommand,
   placementVerdict,
   reasonText,
@@ -535,7 +536,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       // A depot says what it does to the networks: the coloured areas show the same.
       const note =
         radius !== null && placing.kind === 'depot'
-          ? ` · ${networkNote(networksTouched(index.depots, hover.col, hover.row, radius))}`
+          ? ` · ${networkNote(
+              networksTouched(index.depots, hover.col, hover.row, radius),
+              touchesPlanned(snap.logistics?.building ?? [], hover.col, hover.row, radius),
+            )}`
           : '';
       tip.textContent = check.ok
         ? `${blueprintName(placing)}${note}: click to place · right-click to stop`

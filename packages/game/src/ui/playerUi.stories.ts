@@ -186,7 +186,7 @@ const placement = stories(
       ),
       {
         notes:
-          'Every depot area shows on the map in its network’s colour with a rim, depots being built as planned areas, and the new depot’s own area at the pointer. The tip says which network it joins (or links).',
+          'The tip says which network the new depot joins (or links). This gallery draws no map: in the game, every depot area also shows in its network’s colour, with the new depot’s own area at the pointer.',
       },
     ),
     ui(

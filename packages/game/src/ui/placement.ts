@@ -206,9 +206,23 @@ export function networksTouched(
   return [...out].sort((a, b) => a - b);
 }
 
-/** Words for what a new depot does to the networks, for the placement tip. */
-export function networkNote(touched: readonly number[]): string {
-  if (touched.length === 0) return 'starts a new network';
+/** Does a new depot's area touch a depot still being built (which has no network yet)? */
+export function touchesPlanned(
+  planned: readonly { col: number; row: number }[],
+  col: number,
+  row: number,
+  radius: number,
+): boolean {
+  const at = offsetToAxial(col, row);
+  return planned.some((p) => hexDistance(at, offsetToAxial(p.col, p.row)) <= radius + NEW_DEPOT_RADIUS + 1);
+}
+
+/**
+ * Words for what a new depot does to the networks, for the placement tip.
+ * `planned`: it touches a depot still being built, whose network it will share.
+ */
+export function networkNote(touched: readonly number[], planned = false): string {
+  if (touched.length === 0) return planned ? 'joins the depot being built nearby' : 'starts a new network';
   if (touched.length === 1) return `joins network ${touched[0]}`;
   return `links networks ${touched.slice(0, -1).join(', ')} and ${touched[touched.length - 1]} into one`;
 }
