@@ -21,6 +21,11 @@ META = {
     "size": "small",
     "variants": 6,
     "name": "Toolsmith",
+    # life effects (ASSET_SPEC): forge coals flicker and light the open wing, hearth smoke from the flue,
+    # sparks off the anvil, the bellows pump ("axis": "up"; variants without bellows keep an empty hub_0)
+    "effects": {"smoke_0": {"kind": "hearth", "rate": 1.1}, "glow_0": {"radius": 1.2},
+                "spark_0": {"rate": 1.0},
+                "hub_0": {"motion": "pump", "axis": "up", "speed": .8, "amount": .04}},
 }
 
 
@@ -78,7 +83,10 @@ def build(a):
     sm.tool_rack(p, door_x + .62, -d / 2 - .02, facing=-1, L=.66, z=z0 + .02, h=.78, seed=v)
 
     # the forge near the front of the wing (hearth 1/3, flue 4.5, bellows 5 inside the helper)
-    sm.hearth(a, bx + .12, db / 2 - .5, w=.85, d=.7, h=.85, flue_h=r.uniform(1.35, 1.5), bellows=v % 3 != 2)
+    fs_ = sm.hearth(a, bx + .12, db / 2 - .5, w=.85, d=.7, h=.85, flue_h=r.uniform(1.35, 1.5), bellows=v % 3 != 2,
+                    move=1)
+    a.socket("smoke_0", fs_["flue"])
+    a.socket("hub_0", fs_["bellows"])
 
     p.stage = 4
     kit.gable_roof(p, wr, d, pitch, z0 + hgt, oh=r.uniform(.26, .32), kind=roof, cx=rx)
@@ -88,7 +96,9 @@ def build(a):
     p.stage = 5
     # the anvil in front of the forge, the job prop, with a quench tub and a grindstone
     ax, ay = bx - .05, -d / 2 - .55
-    sm.anvil(p, ax, ay, yaw=r.uniform(-.15, .15), s=1.35)
+    az = sm.anvil(p, ax, ay, yaw=r.uniform(-.15, .15), s=1.35)
+    a.socket("spark_0", (ax, ay, az))
+    a.socket("glow_0", (bx + .05, -db / 2 - .1, 0))          # at the open front of the forge wing
     a.socket("work_0", (ax - .5, ay - .05, 0), yaw=math.pi / 2)
     sm.quench_tub(p, ax + .6, ay + .25)
     pr.grindstone(p, xr + .55, .45)

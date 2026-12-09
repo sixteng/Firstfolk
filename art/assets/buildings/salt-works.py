@@ -19,6 +19,10 @@ META = {
     "variants": 6,
     "name": "Salt works",
     "no_windows": True,
+    # life effects (ASSET_SPEC): the pan fires flicker and light the open front, steam rises off the
+    # ridge, hearth smoke from the flue
+    "effects": {"smoke_0": {"kind": "hearth", "rate": .9}, "smoke_1": {"kind": "steam", "rate": 1.3},
+                "glow_0": {"radius": 1.3}},
 }
 
 
@@ -57,6 +61,8 @@ def build(a):
     for i in range(pans):
         x = cx - (w - .5) / 2 + (w - .5) * (i + .5) / pans
         fd.salt_pan(a, x, cy - d / 2 + .3, w=pw, d=.8)
+    a.socket("glow_0", (cx - .25, cy - d / 2 - .45, 0))                       # in front of the pan fires
+    a.socket("smoke_1", (cx + .2, cy, ph + .2 + pitch + .1))                 # steam out along the ridge
     bx, by = cx + w / 2 + .5, cy + .25
     fd.brine_tank(p, bx, by, w=.75, d=.7, h=.5, legs=.45)
 
@@ -64,6 +70,7 @@ def build(a):
     kit.gable_roof(p, w, d, pitch, ph + .2, oh=r.uniform(.18, .22), kind=roof, cx=cx, cy=cy)
     p.stage = 4.6     # a short stone flue above each hearth, through the roof
     st.chimney(p, cx - w / 2 + .45, cy + .35, ph + .3, .9, s=.26)
+    a.socket("smoke_0", (cx - w / 2 + .45, cy + .35, ph + .3 + .9 - .18))
 
     p.stage = 5
     # white salt heaps drying in front of the pans, a rake, a shovel

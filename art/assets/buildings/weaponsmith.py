@@ -21,6 +21,10 @@ META = {
     "size": "small",
     "variants": 6,
     "name": "Weaponsmith",
+    # life effects (ASSET_SPEC): the barred forge opening flickers and lights the yard, sparks spit out
+    # through the bars, hearth smoke from the big stack (the forge is inside: no bellows to show)
+    "effects": {"smoke_0": {"kind": "hearth", "rate": 1.2}, "glow_0": {"radius": 1.1},
+                "spark_0": {"rate": .8}},
 }
 
 
@@ -50,7 +54,10 @@ def build(a):
     p.box((.66, .1, .1), loc=(door_x, -d / 2 - .05, z0 + .93), colour=C["stone"], bevel=.02)   # lintel stone
     # the forge opening: a deep glowing hole behind iron bars, a sooty lintel above
     fx = cx + .45
-    a.wnd.box((.5, .05, .42), loc=(fx, -d / 2 - .02, z0 + .62), colour=C["window_lit"])
+    a.fire.box((.5, .05, .42), loc=(fx, -d / 2 - .02, z0 + .62),                  # live forge fire (_FIRE)
+               colour=lambda co, n: mix(C["fire"], C["ember"], smooth(z0 + .45, z0 + .83, co.z)))
+    a.socket("glow_0", (fx, -d / 2 - .45, 0))
+    a.socket("spark_0", (fx, -d / 2 - .12, z0 + .55))
     for i in range(4):
         p.box((.03, .04, .46), loc=(fx - .18 + i * .12, -d / 2 - .06, z0 + .62), colour=C["iron"], wobble=0)
     p.box((.66, .1, .1), loc=(fx, -d / 2 - .05, z0 + .89), colour=C["soot"], bevel=.02)
@@ -92,6 +99,7 @@ def build(a):
     p.box((sw2 + .12, sd2 + .12, .1), loc=(sx, sy, top), colour=C["soot"], bevel=.02)
     for k in (-1, 1):   # two flue pots
         p.cyl(.08, .07, .22, loc=(sx, sy + k * sd2 * .22, top + .14), seg=6, colour=C["soot"], smooth_shade=False)
+    a.socket("smoke_0", (sx, sy - sd2 * .22, top + .3))   # the front pot smokes
 
     p.stage = 5
     # the yard: the weapon rack (job prop) on the left, the dummy or a butt target on the right

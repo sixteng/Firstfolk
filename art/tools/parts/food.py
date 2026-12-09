@@ -154,7 +154,8 @@ def salt_pan(a, x, y, w=1.1, d=.8):
     """A shallow iron pan over a low stone hearth with a glowing fire mouth at the front, white crust in it."""
     p = a.p
     p.box((w + .2, d + .2, .38), loc=(x, y, .19), colour=stone_col, bevel=.03)
-    a.wnd.box((w * .45, .05, .14), loc=(x, y - d / 2 - .11, .16), colour=C["window_lit"])     # fire mouth
+    a.fire.box((w * .45, .05, .14), loc=(x, y - d / 2 - .11, .16),                                   # fire mouth (_FIRE)
+               colour=lambda co, n: mix(C["ember"], C["fire"], smooth(.1, .22, co.z)))
     p.box((w * .55, .04, .05), loc=(x, y - d / 2 - .12, .27), colour=SOOT)
     p.box((w, d, .1), loc=(x, y, .43), colour=C["iron"], bevel=.015)
     p.box((w - .1, d - .1, .03), loc=(x, y, .48),

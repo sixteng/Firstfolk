@@ -18,6 +18,8 @@ META = {
     "size": "medium",
     "variants": 6,
     "name": "Kiln",
+    # life effects (ASSET_SPEC): thick soot from the bottle's neck, the firebox lights the yard in front
+    "effects": {"smoke_0": {"kind": "soot", "rate": 1.0}, "glow_0": {"radius": 1.3}},
 }
 
 
@@ -32,7 +34,9 @@ def build(a):
     kr = r.uniform(1.0, 1.1)
     kh = r.uniform(2.9, 3.2)
     fx, fy = ef.bottle_kiln(a, kx, ky, r=kr, h=kh, neck=r.uniform(.33, .4))
-    a.socket("work_0", (fx, fy - .45, 0), yaw=0)
+    a.socket("work_0", (fx + .65, fy - .35, 0), yaw=math.pi * 1.25)   # beside the firebox, not in front of the fire
+    a.socket("glow_0", (fx, fy - .2, 0))
+    a.socket("smoke_0", (kx, ky, kh + .2))
 
     # ---- the moulding shed on the left
     sx_, sy_ = -1.75, .55

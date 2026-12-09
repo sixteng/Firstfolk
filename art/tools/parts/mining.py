@@ -438,23 +438,25 @@ def furnace(a, x, y, h, round_=False, seed=0):
     zt = zb + h
     p.cyl(r1 + .06, r1 - .02, .16, loc=(x, y, zt + .06), rot=rot, seg=seg, colour=lambda co, n: mix(SOOT, C["stone_dark"], .3),
           smooth_shade=False, bevel=.02)
-    a.wnd.cyl(face(r1) * .55, face(r1) * .55, .04, loc=(x, y, zt + .13), seg=8, colour=C["window_lit"])
+    a.fire.cyl(face(r1) * .55, face(r1) * .55, .04, loc=(x, y, zt + .13), seg=8, colour=C["fire"])   # glowing throat (_FIRE)
     # tap hole at the front foot: stone arch, glowing mouth, runnel down onto the casting floor
     p.stage = 3
     ty = y - face(rad(zb + .35)) - .04
     p.box((.62, .22, .66), loc=(x, ty + .04, zb + .3), colour=lambda co, n: mix(C["stone_dark"], SOOT, .5), bevel=.03)
     p.box((.7, .26, .14), loc=(x, ty, zb + .66), colour=C["stone_dark"], bevel=.03)
-    a.wnd.box((.3, .06, .32), loc=(x, ty - .08, zb + .22), colour=C["window_lit"], wobble=0)
+    a.fire.box((.3, .06, .32), loc=(x, ty - .08, zb + .22), wobble=0,                       # tap hole fire (_FIRE)
+               colour=lambda co, n: mix(C["fire"], C["ember"], smooth(zb + .1, zb + .38, co.z)))
     p.stage = 5
     p.box((.24, .9, .08), loc=(x, ty - .5, .05), rot=(-.08, 0, 0), colour=SOOT, wobble=0)          # runnel
-    a.wnd.box((.12, .8, .03), loc=(x, ty - .52, .1), rot=(-.08, 0, 0), colour=C["au_light"], wobble=0)
+    a.fire(.6).box((.12, .8, .03), loc=(x, ty - .52, .1), rot=(-.08, 0, 0), colour=C["ember"], wobble=0)   # molten runnel
     p.stage = s0
     return ty, lambda z: face(rad(z))
 
 
-def bellows(p, x, y, L=1.15, W=.55, open_=.3, yaw=0.0):
+def bellows(p, x, y, L=1.15, W=.55, open_=.3, yaw=0.0, move=0):
     """A big leather bellows lying on a low trestle, nozzle pointing along +x (rotated by yaw):
-    two wedge boards with the leather pleats between, a handle on top. Stage 5."""
+    two wedge boards with the leather pleats between, a handle on top. Stage 5.
+    move: _MOVE id for the top board, its leather and the handle (they pump while working)."""
     ca, sa = math.cos(yaw), math.sin(yaw)
 
     def at(u, v, z):
@@ -464,16 +466,22 @@ def bellows(p, x, y, L=1.15, W=.55, open_=.3, yaw=0.0):
         p.box((.1, W * .9, z0 - .03), loc=at(u, 0, (z0 - .03) / 2), rot=(0, 0, yaw), colour=C["beam"], bevel=.01)
     p.box((L, W, .05), loc=at(0, 0, z0), rot=(0, 0, yaw), colour=C["plank_dark"], bevel=.01)                # bottom board
     ang = math.atan2(open_, L)
+    m0, p.move = p.move, move
     p.box((L + .05, W + .02, .05), loc=at(-.02, 0, z0 + open_ / 2 + .03), rot=(0, ang, yaw), colour=C["plank"], bevel=.01)
+    p.move = m0
     # leather pleats: three wedge-shaped folds between the boards
     for k, f in enumerate((.25, .5, .75)):
         hz = open_ * (1 - f) + .02
         p.box((.12, W + .07, hz), loc=at(L / 2 - L * f - .05, 0, z0 + hz / 2 + .02), rot=(0, 0, yaw),
               colour=mix(C["hide"], C["leather"], .4 * (k % 2)), bevel=.02, smooth_shade=True)
+    p.move = move
     p.box((L * .5, W + .06, .04), loc=at(-L * .2, 0, z0 + open_ * .5 + .04), rot=(0, ang, yaw), colour=C["leather"])
+    p.move = m0
     p.cyl(.06, .035, .45, loc=at(L / 2 + .2, 0, z0 + .05), rot=(0, math.pi / 2, yaw), seg=6, colour=C["iron"])  # nozzle
+    p.move = move
     p.limb(at(-L / 2 - .02, 0, z0 + open_ + .05), at(-L / 2 - .3, 0, z0 + open_ + .2), .025, .025, seg=4,
            colour=C["plank_dark"])   # handle
+    p.move = m0
 
 
 def water_wheel(p, x, y, R=.85, wood="dark", paddles=10):
@@ -495,9 +503,10 @@ def water_wheel(p, x, y, R=.85, wood="dark", paddles=10):
         p.box((.22, .4, .05), loc=(x + math.cos(a0) * (R - .03), y, hz + math.sin(a0) * (R - .03)),
               rot=(0, -a0, 0), colour=C["plank_dark"] if i % 2 else C["plank"], bevel=.008)
     p.cyl(.07, .07, .9, loc=(x, y + .2, hz), rot=(math.pi / 2, 0, 0), seg=8, colour=C["beam"])     # axle
-    for sx in (-1, 1):   # axle bearings on stone blocks
-        pass
+    m0, p.move = p.move, 0   # the bearing block stands still
     p.box((.3, .3, hz - .05), loc=(x, y + .55, (hz - .05) / 2), colour=lambda co, n: mix(C["stone_dark"], C["stone"], .4 + .5 * max(0, n.z)), bevel=.03)
+    p.move = m0
+    return x, y, hz
 
 
 def leat(p, x, y0, y1, z, wood="dark"):

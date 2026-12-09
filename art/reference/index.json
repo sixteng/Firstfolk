@@ -12,7 +12,7 @@
   "image": "bread.jpg"
  },
  "brewery": {
-  "meshHash": "ebb58d3a6483ac70",
+  "meshHash": "68bba420cff321cd",
   "image": "brewery.jpg"
  },
  "bricks": {
@@ -24,7 +24,7 @@
   "image": "bush.jpg"
  },
  "butcher": {
-  "meshHash": "07280a5edad0bca2",
+  "meshHash": "e9b4ebb399aadc8b",
   "image": "butcher.jpg"
  },
  "caravan": {
@@ -36,7 +36,7 @@
   "image": "charcoal.jpg"
  },
  "charcoal-burner": {
-  "meshHash": "e74eb9bd0cb90d59",
+  "meshHash": "1c0f10619cbb92e9",
   "image": "charcoal-burner.jpg"
  },
  "clay": {
@@ -168,7 +168,7 @@
   "image": "house-2.jpg"
  },
  "hq": {
-  "meshHash": "ef79a2b8ea45b4dc",
+  "meshHash": "1d71a00ddc53d3a4",
   "image": "hq.jpg"
  },
  "iron": {
@@ -184,7 +184,7 @@
   "image": "iron-ore.jpg"
  },
  "kiln": {
-  "meshHash": "1d996188358dff9c",
+  "meshHash": "9bbaa1a21a92156c",
   "image": "kiln.jpg"
  },
  "leather": {
@@ -240,7 +240,7 @@
   "image": "salt.jpg"
  },
  "salt-works": {
-  "meshHash": "8a43da7322affcbc",
+  "meshHash": "c6052b3895d73569",
   "image": "salt-works.jpg"
  },
  "sawmill": {
@@ -260,11 +260,11 @@
   "image": "sheep-farm.jpg"
  },
  "smelter": {
-  "meshHash": "d477d965ac44df76",
+  "meshHash": "fd8de6050353f282",
   "image": "smelter.jpg"
  },
  "smokehouse": {
-  "meshHash": "99f178cbadc9b894",
+  "meshHash": "3b39139f925dd765",
   "image": "smokehouse.jpg"
  },
  "stone": {
@@ -292,7 +292,7 @@
   "image": "stump.jpg"
  },
  "tannery": {
-  "meshHash": "5efd63fe37b6a83b",
+  "meshHash": "b18a5e4d603f3790",
   "image": "tannery.jpg"
  },
  "tool-axe": {
@@ -320,7 +320,7 @@
   "image": "tools.jpg"
  },
  "toolsmith": {
-  "meshHash": "c659d68dc220bcd3",
+  "meshHash": "27c5daafd8e05f0a",
   "image": "toolsmith.jpg"
  },
  "trade-house": {
@@ -384,7 +384,7 @@
   "image": "weapons.jpg"
  },
  "weaponsmith": {
-  "meshHash": "0e32c21db7ded906",
+  "meshHash": "445b8f387aaf8f5e",
   "image": "weaponsmith.jpg"
  },
  "weaver": {

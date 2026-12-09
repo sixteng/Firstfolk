@@ -46,18 +46,21 @@ def anvil(p, x, y, yaw=0.0, s=1.0):
     return z + .28 * s
 
 
-def hearth(a, x, y, w=.9, d=.75, h=.62, hood=True, flue_h=1.6, bellows=True, big=False):
-    """Stone forge hearth with glowing coals (through a.wnd) and a sooty hood + flue going up.
-    Stages: hearth 1 (base) / 3 (fire, hood), flue 4.5, bellows 5."""
+def hearth(a, x, y, w=.9, d=.75, h=.62, hood=True, flue_h=1.6, bellows=True, big=False, move=0):
+    """Stone forge hearth with live glowing coals (a.fire) and a sooty hood + flue going up.
+    Stages: hearth 1 (base) / 3 (fire, hood), flue 4.5, bellows 5.
+    move: _MOVE id for the bellows' top board and handle (they pump while working).
+    Returns where the life-effect sockets go: {"fire": coals, "flue": top of the flue, "bellows": the
+    bellows board (or where it would be)}."""
     p = a.p
     s0 = p.stage
     p.stage = max(s0, 1)
     p.box((w, d, h), loc=(x, y, h / 2), colour=stone_col, bevel=.04)
     p.stage = max(s0, 3)
     p.box((w * .7, d * .6, .06), loc=(x, y - d * .05, h + .01), colour=C["coal"], wobble=0)
-    a.wnd.sphere(.16 if not big else .2, loc=(x, y - d * .05, h + .03), scale=(1.5, 1.1, .45), u=8, vv=4,
-                 colour=C["window_lit"], smooth_shade=True)
-    a.wnd.box((w * .35, .04, .12), loc=(x, y - d / 2 - .01, h - .2), colour=C["au_light"])   # glow through the tuyere hole
+    a.fire.sphere(.16 if not big else .2, loc=(x, y - d * .05, h + .03), scale=(1.5, 1.1, .45), u=8, vv=4,
+                  colour=lambda co, n: mix(C["ember"], C["fire"], smooth(h, h + .08, co.z)), smooth_shade=True)
+    a.fire(.6).box((w * .35, .04, .12), loc=(x, y - d / 2 - .01, h - .2), colour=C["ember"])   # glow through the tuyere hole
     if hood:
         ht = h + .55
 
@@ -78,16 +81,22 @@ def hearth(a, x, y, w=.9, d=.75, h=.62, hood=True, flue_h=1.6, bellows=True, big
     p.box((fw, fw, flue_h), loc=(x, y + d * .15, h + .5 + flue_h / 2), colour=fc, bevel=.03)
     p.box((fw + .1, fw + .1, .08), loc=(x, y + d * .15, h + .5 + flue_h), colour=SOOT, bevel=.02)
     p.stage = max(s0, 5)
+    bx = x - w / 2 - .32
     if bellows:   # leather bellows on the side of the hearth, nozzle into it
-        bx = x - w / 2 - .32
         p.prism([(bx - .22, y - .2, h - .05), (bx + .22, y - .2, h - .05), (bx + .3, y - .2, h + .08),
                  (bx - .3, y - .2, h + .1)], (0, .4, 0), C["leather"])
+        m0, p.move = p.move, move
         p.box((.66, .44, .04), loc=(bx, y, h + .12), rot=(0, .12, 0), colour=C["plank_dark"], wobble=0)
+        p.move = m0
         p.limb((bx + .25, y, h + .0), (x - w / 2 + .02, y, h - .1), .03, .025, seg=5, colour=C["iron"])
         for sx in (-1, 1):
             p.box((.06, .06, h - .05), loc=(bx + sx * .2, y, (h - .05) / 2), colour=C["plank_dark"], wobble=0)
+        m0, p.move = p.move, move
         p.limb((bx - .3, y, h + .14), (bx - .55, y, h + .32), .02, .02, seg=4, colour=C["plank"])   # handle
+        p.move = m0
     p.stage = s0
+    return {"fire": (x, y - d * .05, h + .03), "flue": (x, y + d * .15, h + .5 + flue_h + .1),
+            "bellows": (bx, y, h + .12)}
 
 
 def quench_tub(p, x, y, r=.27, h=.26):

@@ -25,6 +25,9 @@ META = {
     "size": "large",
     "variants": 6,
     "name": "Headquarters",
+    # life effects (ASSET_SPEC): the warm heart of the settlement at night. Two flickering lanterns on
+    # the porch posts pool light on the steps, hearth smoke from the big chimney (one chimney smokes)
+    "effects": {"smoke_0": {"kind": "hearth", "rate": 1.1}, "glow_0": {"radius": 1.6}},
 }
 
 
@@ -140,6 +143,7 @@ def build(a):
           smooth_shade=False)
     p.stage = 4.6
     st.chimney(p, cx - w * .28, cy + .35, top + .06, rise + .45)
+    a.socket("smoke_0", (cx - w * .28, cy + .35, top + .06 + rise + .45 - .18))
     st.chimney(p, cx + w * .3, cy + .3, top + .06, rise + .35, s=.28)
 
     # ---- 5 finishing: horn boards, flag, sign, pallets, fence, props
@@ -158,6 +162,18 @@ def build(a):
     p.player = keep
     p.box((.98, .05, .05), loc=(cx, yw - pd - .05, z0 + 1.25), colour=C["beam"])
     p.box((.2, .03, .16), loc=(cx - .18, yw - pd - .07, z0 + 1.08), colour=C["plank"], wobble=0)   # crate
+    # porch lanterns: an iron bracket out of the front of each post, a small cage with a live flame
+    for k in (-1, 1):
+        lx, ly, lz = cx + k * (pw / 2 - .05), yw - pd - .06, z0 + .98
+        p.box((.03, .14, .03), loc=(lx, ly + .02, lz + .16), colour=C["iron"], wobble=0)                # bracket
+        p.box((.13, .13, .03), loc=(lx, ly - .06, lz + .1), colour=C["iron"], wobble=0)                 # cap
+        p.cyl(.035, .0, .05, loc=(lx, ly - .06, lz + .14), seg=4, colour=C["iron"], smooth_shade=False)
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                p.box((.015, .015, .16), loc=(lx + sx * .055, ly - .06 + sy * .055, lz), colour=C["iron"], wobble=0)
+        p.box((.12, .12, .025), loc=(lx, ly - .06, lz - .09), colour=C["iron"], wobble=0)               # base
+        a.fire(.8).box((.08, .08, .12), loc=(lx, ly - .06, lz), colour=C["fire"], wobble=0)             # flame (_FIRE)
+    a.socket("glow_0", (cx, yw - pd - .3, 0))
     p.box((.22, .03, .14), loc=(cx + .16, yw - pd - .07, z0 + 1.07), colour=C["sack"], wobble=0)   # sack
 
     # goods: 4 pallets under the wing, 10 in the fenced yard in front

@@ -18,6 +18,10 @@ META = {
     "variants": 6,
     "name": "Charcoal burner",
     "no_windows": True,
+    # life effects (ASSET_SPEC): the job is smoke, so the clamp smokes from the crown and one side vent;
+    # the embers at its foot light the ground a little
+    "effects": {"smoke_0": {"kind": "soot", "rate": 1.2}, "smoke_1": {"kind": "soot", "rate": .5},
+                "glow_0": {"radius": .9}},
 }
 
 
@@ -31,6 +35,12 @@ def build(a):
     H = r.uniform(.72, .82)
     ef.clamp(a, cx, cy, R=R, H=H, seed=v, vents=6 + v % 2)
     a.socket("work_0", (cx - .15, cy - R - .45, 0), yaw=0)
+    a.socket("smoke_0", (cx, cy, H + .08))
+    nv = 6 + v % 2                                   # the ring vent (see ef.clamp) nearest the front right
+    th = min((i * 2 * math.pi / nv + v * .7 for i in range(nv)), key=lambda t: (math.cos(t) - .75) ** 2 + (math.sin(t) + .65) ** 2)   # front right
+    a.socket("smoke_1", (cx + math.cos(th) * R * .55, cy + math.sin(th) * R * .55,
+                         H * math.sqrt(1 - .55 ** 2) + .06))
+    a.socket("glow_0", (cx - .2, cy - R - .15, 0))
 
     hx, hy = -1.45, .65
     hr = r.uniform(.78, .86)
