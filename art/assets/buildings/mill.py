@@ -5,6 +5,11 @@ whitewashed tower mill with a conical cap, and a timber post mill (a plank body 
 trestle, with a tail pole). The job prop is the big four-armed sail set on the front (-y), drawn at
 stage 4.9 so it can be split off and spun later around the hub socket `sail_hub` (axis = kit y,
 the sails face -y). A small sack store at the foot holds the stock sockets.
+
+Buildings turn on their hex, but a mill turns its cap into the wind: the cap (tower mill) or the
+whole timber body (post mill, which turns on its post) is a windward part (_MOVE 2, hub_1 on the
+tower axis), and the renderer keeps it facing the turn-0 way whatever the building's turn, so the
+sails never hide behind the tower. The sails spin (_MOVE 1, hub_0) in the cap's frame.
 """
 import math
 import kit
@@ -21,8 +26,10 @@ META = {
     "size": "medium",
     "variants": 6,
     "name": "Mill",
-    # life effects: the sails turn while the mill works (sail_hub kept for the old renderer path)
-    "effects": {"hub_0": {"motion": "spin", "speed": 0.12}},
+    # life effects: the sails turn while the mill works (sail_hub kept for the old renderer path);
+    # cap/body and sails face the wind whatever the building's turn
+    "effects": {"hub_0": {"motion": "spin", "speed": 0.12, "windward": True},
+                "hub_1": {"motion": "windward"}},
 }
 
 
@@ -47,6 +54,7 @@ def build(a):
         fd.sail_rig(p, hub, R, angle=angle, furl=furl)
     a.socket("sail_hub", hub, yaw=0.0)
     a.socket("hub_0", hub, yaw=0.0)       # axis = kit y (facing the front)
+    a.socket("hub_1", (0, 0, hub[2]), yaw=0.0)   # windward: turns about the tower axis (model origin)
 
     # finishing: sack store lean-to at the foot, banner, props
     p.stage = 5
@@ -110,9 +118,22 @@ def tower_mill(a, wall, cap):
         st.window(a, x, -rr + .03, z, "front", shutter=False, w=.22, h=.28)
     rr = rad(2.3)
     st.window(a, rr - .02, 0, 2.5, "right", w=.22, h=.28)
+    # every side counts: a window on the left and one at the back, so no turn shows a blank tower
+    rr = rad(1.35)
+    st.window(a, -rr + .02, .2, 1.6, "left", shutter=False, w=.22, h=.28)
+    rr, zb = rad(2.75), 3.0
+    p.box((.32, .06, .38), loc=(-.15, rr + .02 - .03, zb), colour=C["beam"], wobble=0)
+    a.wnd.box((.22, .05, .28), loc=(-.15, rr + .045 - .03, zb), colour=C["window"])
+    p.box((.26, .02, .03), loc=(-.15, rr + .07 - .03, zb), colour=C["beam"])
 
     # the cap, turned to the wind: a cone (thatch) or a boat-shaped tiled cap
     zc = .25 + H + .05
+    with life.moving(p, 2):
+        return tower_cap(a, rt, zc, cap)
+
+
+def tower_cap(a, rt, zc, cap):
+    p = a.p
     p.stage = 4
     lo, hi = (C["thatch_dark"], C["thatch"]) if cap == "thatch" else (C["roof_tile_dark"], C["roof_tile"])
     capc = lambda co, n: mix(mix(lo, hi, .3 + .7 * smooth(zc, zc + 1.2, co.z)), C["moss"],
@@ -151,6 +172,13 @@ def post_mill(a, cap):
         x, y = math.cos(ang) * 1.0, math.sin(ang) * 1.0
         p.limb((x, y, .55), (x * .12, y * .12, 1.55), .07, .06, seg=6, colour=C["beam"])
     p.cyl(.2, .18, 1.5, loc=(0, 0, .55 + .75), seg=8, colour=C["beam"], smooth_shade=False)
+    with life.moving(p, 2):     # the whole body turns on its post into the wind
+        return post_body(a, cap, bw, bd, bh, z0, lx0, ly)
+
+
+def post_body(a, cap, bw, bd, bh, z0, lx0, ly):
+    p = a.p
+    p.stage = 2
     p.box((bw + .1, bd + .1, .16), loc=(0, 0, z0 - .05), colour=C["beam"], bevel=.02)    # crown tree / floor
     for sx in (-1, 1):
         for sy in (-1, 1):

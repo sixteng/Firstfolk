@@ -16,6 +16,7 @@ import {
   mix,
   mod,
   mx_noise_float,
+  normalLocal,
   normalWorld,
   positionGeometry,
   positionLocal,
@@ -30,7 +31,7 @@ import {
 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import type { Node } from 'three/webgpu';
-import { AMOUNT_STEP, SPEED_STEP } from './life';
+import { AMOUNT_STEP, BUILDING_WORKING, SPEED_STEP, WIND_YAW } from './life';
 import { FIRE_GLOW } from './soup';
 
 /** Uniforms every material reads: light, season and view mode. Set once per frame. */
@@ -62,11 +63,11 @@ export type SharedUniforms = ReturnType<typeof sharedUniforms>;
 /**
  * Per-instance data for models, in a `vec4` instanced attribute named `inst`:
  * x construction progress in stages (6 = finished), y someone in: windows lit at night, fires burning (0..1),
- * z animation phase (buildings: BUILDING_WORKING + yaw while working, turns sails), w walking (0..1).
+ * z animation phase (buildings: their yaw in [0, 2pi), plus BUILDING_WORKING while working: moving
+ * parts move, windward parts face the wind), w walking (0..1).
  */
 export const INST_ITEM_SIZE = 4;
-/** A working building's `inst.z`: this plus the building's yaw. 0 when idle. */
-export const BUILDING_WORKING = 10;
+export { BUILDING_WORKING };
 
 /** Warm orange of live fire's glow (linear). */
 export const FIRE_COLOUR = vec3(1.0, 0.46, 0.14);
@@ -125,9 +126,11 @@ export function modelMaterial(u: SharedUniforms, snowColour: THREE.Color): THREE
     .mul(0.05)
     .mul(inst.w);
   // Moving parts turn about their hub or pump along its axis while the building works
-  // (see packMotion). A working building's inst.z is BUILDING_WORKING plus its yaw. The
-  // move is worked out in the model's own space and added, turned by the yaw, to the
-  // placed position (positionLocal is already placed by the instance matrix here).
+  // (see packMotion). Windward parts (a mill's cap and sails) then turn about the model's
+  // vertical axis to undo the building's yaw, so they face the wind whatever its turn.
+  // inst.z is the building's yaw, plus BUILDING_WORKING while it works. The move is
+  // worked out in the model's own space and added, turned by the yaw, to the placed
+  // position (positionLocal is already placed by the instance matrix here).
   const spin = attribute('spin', 'vec4');
   const hub = spin.xyz;
   const code = spin.w.sub(1);
@@ -138,38 +141,47 @@ export function modelMaterial(u: SharedUniforms, snowColour: THREE.Color): THREE
   const speed = bits(9, 6).mul(SPEED_STEP);
   const amount = bits(15, 6).mul(AMOUNT_STEP);
   const phase = bits(21, 3).div(8);
+  // Spins carry no travel: their lowest travel bit marks a windward part.
+  const windward = spin.w.greaterThan(0.5).and(pump.lessThan(0.5)).and(bits(15, 1).greaterThan(0.5));
   const axis = mix(vec3(sin(facing), 0, cos(facing)), vec3(0, 1, 0), up);
-  const working = inst.z.greaterThan(BUILDING_WORKING / 2);
+  const working = inst.z.greaterThan(BUILDING_WORKING - 0.5);
   const cycle = u.seconds
     .mul(speed)
     .add(phase)
     .mul(Math.PI * 2);
   const c = cos(cycle);
   const s = sin(cycle);
+  const rodrigues = (v: Node<'vec3'>) =>
+    v
+      .mul(c)
+      .add(cross(axis, v).mul(s))
+      .add(axis.mul(dot(axis, v).mul(float(1).sub(c))));
   const arm = positionGeometry.sub(hub);
-  const turned = arm
-    .mul(c)
-    .add(cross(axis, arm).mul(s))
-    .add(axis.mul(dot(axis, arm).mul(float(1).sub(c))));
   // Pump: out along the axis and back, from rest to `amount`.
   const delta = select(
     pump.greaterThan(0.5),
     axis.mul(amount.mul(float(0.5).sub(c.mul(0.5)))),
-    turned.sub(arm),
+    rodrigues(arm).sub(arm),
   );
-  const yaw = inst.z.sub(BUILDING_WORKING);
-  const cy = cos(yaw);
-  const sy = sin(yaw);
-  const placedDelta = vec3(
-    delta.x.mul(cy).add(delta.z.mul(sy)),
-    delta.y,
-    delta.z.mul(cy).sub(delta.x.mul(sy)),
-  );
+  const yaw = inst.z.sub(select(working, float(BUILDING_WORKING), float(0)));
+  /** v turned by angle a about the vertical (three's y), as the instance matrix turns a model. */
+  const turnY = (v: Node<'vec3'>, a: Node<'float'>) =>
+    vec3(v.x.mul(cos(a)).add(v.z.mul(sin(a))), v.y, v.z.mul(cos(a)).sub(v.x.mul(sin(a))));
   // Fires and lanterns burn while someone is in (inst.y: occupied or working), not only while working.
   const alight = inst.y.greaterThan(0.5);
   const moving = spin.w.greaterThan(0.5).and(working).and(u.life.greaterThan(0.5));
-  const placed = positionLocal.add(select(moving, placedDelta, vec3(0, 0, 0)));
-  m.positionNode = select(shown, placed.add(vec3(0, bob, 0)), vec3(0, -1000, 0));
+  const wind = float(WIND_YAW).sub(yaw);
+  const moved = positionGeometry.add(select(moving, delta, vec3(0, 0, 0)));
+  const total = select(windward, turnY(moved, wind), moved).sub(positionGeometry);
+  m.positionNode = Fn(() => {
+    // Normals turn with the part, so a windward cap is lit like the one at turn 0.
+    const n0 = turnY(normalLocal, yaw.negate());
+    const spun = select(moving.and(pump.lessThan(0.5)), rodrigues(n0), n0);
+    const n1 = select(windward, turnY(spun, wind), spun);
+    normalLocal.assign(turnY(n1, yaw));
+    const placed = positionLocal.add(turnY(total, yaw));
+    return select(shown, placed.add(vec3(0, bob, 0)), vec3(0, -1000, 0));
+  })();
 
   // Live fire (see Soup.glow): its strength, and window glow without it.
   const isFire = glow.greaterThan(FIRE_GLOW);

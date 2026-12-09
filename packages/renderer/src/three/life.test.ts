@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Socket } from '../assets';
 import { parseGlb } from './glb';
 import {
+  BUILDING_WORKING,
+  buildingInstZ,
   emittersOf,
   hubMotions,
   LIFE_ZOOM,
@@ -11,6 +13,8 @@ import {
   poolFloor,
   SAIL_TURNS_PER_SECOND,
   unpackMotion,
+  WIND_YAW,
+  windwardTurn,
 } from './life';
 import { FIRE_GLOW, soupFromGlb } from './soup';
 
@@ -179,5 +183,61 @@ describe('light pools', () => {
     expect(poolFloor({ x: 0.6, z: 0.5 }, 1, 1, 5, 3.2)).toBe(5);
     expect(poolFloor({ x: 0.6, z: 1.4 }, 1, 1, 5, 3.2)).toBe(3.2);
     expect(poolFloor({ x: -1.2, z: 0 }, 1, 1, 5, 6)).toBe(6);
+  });
+
+  it('packs a windward spin and a windward-only hub, and keeps pumps free of it', () => {
+    const hubs = hubMotions(
+      { hub_0: sock(0, -1, 4), hub_1: sock(0, 0, 4), hub_2: sock(1, 0, 0) },
+      {
+        hub_0: { motion: 'spin', speed: 0.12, windward: true },
+        hub_1: { motion: 'windward' },
+        hub_2: { motion: 'pump', amount: 0.31, windward: true },
+      },
+      1,
+    );
+    expect(hubs.get(1)).toMatchObject({ motion: 'spin', windward: true, speed: 0.12 });
+    expect(hubs.get(2)).toMatchObject({ motion: 'spin', windward: true, speed: 0 });
+    expect(hubs.get(3)).toMatchObject({ motion: 'pump', windward: false });
+    const sail = unpackMotion(packMotion(hubs.get(1)!))!;
+    expect(sail).toMatchObject({ motion: 'spin', windward: true, amount: 0 });
+    expect(sail.speed).toBeCloseTo(0.12, 1);
+    expect(unpackMotion(packMotion(hubs.get(2)!))).toMatchObject({ windward: true, speed: 0 });
+    // A pump's travel uses the same bits: an odd travel must not read as windward.
+    const pump = unpackMotion(packMotion(hubs.get(3)!))!;
+    expect(pump.windward).toBe(false);
+    expect(pump.amount).toBeCloseTo(0.31, 2);
+  });
+
+  it('turns windward parts back to the wind at every turn, idle or working', () => {
+    for (let k = 0; k < 6; k++) {
+      const yaw = k * (Math.PI / 3) + 0.05;
+      for (const working of [false, true]) {
+        const z = buildingInstZ(yaw, working);
+        // The shader reads working and the yaw back out of inst.z like this.
+        const isWorking = z > BUILDING_WORKING - 0.5;
+        expect(isWorking).toBe(working);
+        const back = z - (isWorking ? BUILDING_WORKING : 0);
+        // Placed: the building's yaw, then the windward turn in the model's frame.
+        const facing = back + windwardTurn(back);
+        expect(facing).toBeCloseTo(WIND_YAW, 9);
+        expect(Math.cos(back - yaw)).toBeCloseTo(1, 9);
+      }
+    }
+  });
+
+  it("marks the mill's cap and sails windward in every variant", () => {
+    const mill = assets.assets['mill']!;
+    for (const v of mill.variants) {
+      const sockets = Object.fromEntries(
+        Object.entries(v.sockets as Record<string, Socket>).map(([k, s]) => [k.replace(/^socket_/, ''), s]),
+      );
+      const soup = soupFromGlb(load(v.file), 1, { hubs: hubMotions(sockets, mill.effects as never, 1) });
+      const kinds = new Set<string>();
+      for (let i = 3; i < soup.spin!.length; i += 4) {
+        const m = unpackMotion(soup.spin![i]!);
+        if (m) kinds.add(`${m.windward ? 'windward' : 'still'}:${m.speed > 0 ? 'spin' : 'cap'}`);
+      }
+      expect([...kinds].sort()).toEqual(['windward:cap', 'windward:spin']);
+    }
   });
 });

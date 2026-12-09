@@ -6,6 +6,7 @@ tall headframe there is a low windlass over the shaft and a square ore stamp (th
 over a stone mortar) as the job prop. Front = -y.
 """
 import math
+import random
 import kit
 from kit import C
 from parts import mining as mn
@@ -37,7 +38,19 @@ def build(a):
 
     ax, face = .3, .35
     p.stage = 0      # the mountain is there before anyone digs
-    mn.mountain(p, 0, 1.15, r.uniform(3.2, 3.4), 1.9, r.uniform(1.6, 1.8), seed=v * 17 + 5, seam="iron", face_y=face)
+    mw, mh = r.uniform(3.2, 3.4), r.uniform(1.6, 1.8)
+    mn.mountain(p, 0, 1.15, mw, 1.9, mh, seed=v * 17 + 5, seam="iron", face_y=face)
+
+    # every side counts: the back of the mound is a second front (rust streaks, a vent shaft with a
+    # spoil chute down the slope to a little rusty heap); its own random stream so the front stays
+    rb = random.Random(v * 37 + 11)
+    mn.back_seams(p, 0, 1.15, mw, 1.9, mh, "iron", seed=v * 5 + 3)
+    vang = -.65 + rb.uniform(-.15, .15)
+    (vx, vy, vz), nrm = mn.vent(p, 0, 1.15, mw, 1.9, mh, vang, .7, wood, roof if roof != "none" else "plank")
+    (fx, fy, _), _n = mn._on_mound(0, 1.15, mw, 1.9, mh, vang - .35, 1.1, sink=1.0)
+    mn.spoil_chute(p, (vx + nrm[0] * .25, vy + nrm[1] * .25, vz + .25), (fx, fy, .25), wood)
+    p.stage = 5
+    mn.spoil_tip(p, fx + (fx - 0) * .08, fy + (fy - 1.15) * .12, .38, .32, .26, "iron", seed=v * 7 + 9)
 
     p.stage = 2      # the rust seam lumps show once the face is dug (they floated on bare rock at 0-1)
     for k, zz in enumerate((r.uniform(.45, .55), r.uniform(.85, .95))):

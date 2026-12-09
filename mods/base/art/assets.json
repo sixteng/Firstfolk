@@ -1992,9 +1992,9 @@
    "variants": [
     {
      "file": "models/coal-mine/v0.glb",
-     "tris": 4586,
+     "tris": 5434,
      "bounds": {
-      "min": [-1.265, -0.02, -1.0471],
+      "min": [-1.265, -0.02, -1.1104],
       "max": [0.9805, 1.3755, 0.8914]
      },
      "sockets": {
@@ -2030,9 +2030,9 @@
     },
     {
      "file": "models/coal-mine/v1.glb",
-     "tris": 4464,
+     "tris": 5312,
      "bounds": {
-      "min": [-1.0525, -0.02, -1.0478],
+      "min": [-1.0525, -0.02, -1.0992],
       "max": [1.265, 1.4481, 0.9338]
      },
      "sockets": {
@@ -2068,9 +2068,9 @@
     },
     {
      "file": "models/coal-mine/v2.glb",
-     "tris": 4066,
+     "tris": 4914,
      "bounds": {
-      "min": [-1.265, -0.0206, -1.0607],
+      "min": [-1.265, -0.0206, -1.0982],
       "max": [1.004, 1.3979, 0.9107]
      },
      "sockets": {
@@ -2106,9 +2106,9 @@
     },
     {
      "file": "models/coal-mine/v3.glb",
-     "tris": 4434,
+     "tris": 5282,
      "bounds": {
-      "min": [-1.0312, -0.02, -1.0436],
+      "min": [-1.0312, -0.02, -1.1226],
       "max": [1.265, 1.3201, 0.9382]
      },
      "sockets": {
@@ -2144,9 +2144,9 @@
     },
     {
      "file": "models/coal-mine/v4.glb",
-     "tris": 4390,
+     "tris": 5238,
      "bounds": {
-      "min": [-1.265, -0.0211, -1.0403],
+      "min": [-1.265, -0.0211, -1.1149],
       "max": [0.9577, 1.4007, 0.9192]
      },
      "sockets": {
@@ -2182,9 +2182,9 @@
     },
     {
      "file": "models/coal-mine/v5.glb",
-     "tris": 4314,
+     "tris": 5162,
      "bounds": {
-      "min": [-0.9978, -0.02, -1.0424],
+      "min": [-0.9978, -0.02, -1.1275],
       "max": [1.265, 1.3345, 0.8965]
      },
      "sockets": {
@@ -2235,7 +2235,7 @@
    },
    "source": "art/assets/buildings/coal-mine.py",
    "reference": "art/reference/coal-mine.jpg",
-   "meshHash": "09a74108b1dc7165",
+   "meshHash": "c06b20cef0c4e1d5",
    "maxStage": 5
   },
   "depot-0": {
@@ -6386,9 +6386,9 @@
    "variants": [
     {
      "file": "models/iron-mine/v0.glb",
-     "tris": 5226,
+     "tris": 6356,
      "bounds": {
-      "min": [-1.0516, -0.0208, -1.0378],
+      "min": [-1.0929, -0.0208, -1.0936],
       "max": [1.1705, 1.0374, 0.8446]
      },
      "sockets": {
@@ -6436,10 +6436,10 @@
     },
     {
      "file": "models/iron-mine/v1.glb",
-     "tris": 5180,
+     "tris": 6310,
      "bounds": {
-      "min": [-1.2152, -0.02, -1.0572],
-      "max": [0.9893, 1.037, 1.0634]
+      "min": [-1.2152, -0.02, -1.0985],
+      "max": [1.0195, 1.037, 1.0634]
      },
      "sockets": {
       "socket_door": {
@@ -6486,9 +6486,9 @@
     },
     {
      "file": "models/iron-mine/v2.glb",
-     "tris": 5360,
+     "tris": 6490,
      "bounds": {
-      "min": [-0.9029, -0.02, -1.0497],
+      "min": [-1.0544, -0.02, -1.0721],
       "max": [1.1061, 1.0386, 0.8487]
      },
      "sockets": {
@@ -6536,10 +6536,10 @@
     },
     {
      "file": "models/iron-mine/v3.glb",
-     "tris": 5570,
+     "tris": 6700,
      "bounds": {
-      "min": [-1.1734, -0.02, -1.0513],
-      "max": [0.9301, 1.0387, 1.0505]
+      "min": [-1.1734, -0.02, -1.0933],
+      "max": [1.0625, 1.0387, 1.0505]
      },
      "sockets": {
       "socket_door": {
@@ -6586,9 +6586,9 @@
     },
     {
      "file": "models/iron-mine/v4.glb",
-     "tris": 5168,
+     "tris": 6298,
      "bounds": {
-      "min": [-1.0665, -0.02, -1.0433],
+      "min": [-1.1004, -0.02, -1.0918],
       "max": [1.141, 1.0395, 0.8524]
      },
      "sockets": {
@@ -6636,10 +6636,10 @@
     },
     {
      "file": "models/iron-mine/v5.glb",
-     "tris": 5606,
+     "tris": 6736,
      "bounds": {
-      "min": [-1.1655, -0.02, -1.0209],
-      "max": [1.0, 1.0333, 1.0552]
+      "min": [-1.1655, -0.02, -1.098],
+      "max": [1.0398, 1.0333, 1.0552]
      },
      "sockets": {
       "socket_door": {
@@ -6722,7 +6722,7 @@
    },
    "source": "art/assets/buildings/iron-mine.py",
    "reference": "art/reference/iron-mine.jpg",
-   "meshHash": "3210fcbad1833183",
+   "meshHash": "e571edf6e5432135",
    "maxStage": 5
   },
   "iron-ore": {
@@ -7160,7 +7160,7 @@
    "variants": [
     {
      "file": "models/mill/v0.glb",
-     "tris": 4392,
+     "tris": 4464,
      "bounds": {
       "min": [-1.3172, -0.0079, -1.1198],
       "max": [1.3172, 3.7238, 1.2222]
@@ -7176,6 +7176,10 @@
       },
       "socket_hub_0": {
        "pos": [0.0, 2.4066, 0.7139],
+       "yaw": 0.0
+      },
+      "socket_hub_1": {
+       "pos": [0.0, 2.4066, -0.0],
        "yaw": 0.0
       },
       "socket_in_0": {
@@ -7212,6 +7216,10 @@
        "pos": [-0.0, 1.7226, 0.7989],
        "yaw": -0.0
       },
+      "socket_hub_1": {
+       "pos": [-0.0, 1.7226, -0.0],
+       "yaw": -0.0
+      },
       "socket_in_0": {
        "pos": [0.925, 0.0, 0.275],
        "yaw": -1.5708
@@ -7228,7 +7236,7 @@
     },
     {
      "file": "models/mill/v2.glb",
-     "tris": 4500,
+     "tris": 4572,
      "bounds": {
       "min": [-1.4269, -0.0074, -1.1198],
       "max": [1.4269, 3.8428, 1.2227]
@@ -7244,6 +7252,10 @@
       },
       "socket_hub_0": {
        "pos": [0.0, 2.4159, 0.7042],
+       "yaw": 0.0
+      },
+      "socket_hub_1": {
+       "pos": [0.0, 2.4159, -0.0],
        "yaw": 0.0
       },
       "socket_in_0": {
@@ -7262,7 +7274,7 @@
     },
     {
      "file": "models/mill/v3.glb",
-     "tris": 4100,
+     "tris": 4172,
      "bounds": {
       "min": [-1.3187, -0.0069, -1.0496],
       "max": [1.3187, 3.7143, 1.2194]
@@ -7278,6 +7290,10 @@
       },
       "socket_hub_0": {
        "pos": [-0.0, 2.3956, 0.7014],
+       "yaw": -0.0
+      },
+      "socket_hub_1": {
+       "pos": [-0.0, 2.3956, -0.0],
        "yaw": -0.0
       },
       "socket_in_0": {
@@ -7314,6 +7330,10 @@
        "pos": [0.0, 1.7484, 0.7913],
        "yaw": 0.0
       },
+      "socket_hub_1": {
+       "pos": [0.0, 1.7484, -0.0],
+       "yaw": 0.0
+      },
       "socket_in_0": {
        "pos": [-0.925, 0.0, 0.275],
        "yaw": 1.5708
@@ -7330,7 +7350,7 @@
     },
     {
      "file": "models/mill/v5.glb",
-     "tris": 4156,
+     "tris": 4228,
      "bounds": {
       "min": [-1.4056, -0.007, -1.0382],
       "max": [1.4056, 3.8418, 1.2187]
@@ -7346,6 +7366,10 @@
       },
       "socket_hub_0": {
        "pos": [-0.0, 2.4362, 0.6898],
+       "yaw": -0.0
+      },
+      "socket_hub_1": {
+       "pos": [-0.0, 2.4362, -0.0],
        "yaw": -0.0
       },
       "socket_in_0": {
@@ -7367,12 +7391,16 @@
    "effects": {
     "hub_0": {
      "motion": "spin",
-     "speed": 0.12
+     "speed": 0.12,
+     "windward": true
+    },
+    "hub_1": {
+     "motion": "windward"
     }
    },
    "source": "art/assets/buildings/mill.py",
    "reference": "art/reference/mill.jpg",
-   "meshHash": "27f369687abdf268",
+   "meshHash": "ce97945642e6d305",
    "maxStage": 5
   },
   "offcuts": {

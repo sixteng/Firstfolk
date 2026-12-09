@@ -72,7 +72,7 @@
   "image": "coal.jpg"
  },
  "coal-mine": {
-  "meshHash": "09a74108b1dc7165",
+  "meshHash": "c06b20cef0c4e1d5",
   "image": "coal-mine.jpg"
  },
  "depot-0": {
@@ -216,7 +216,7 @@
   "image": "iron.jpg"
  },
  "iron-mine": {
-  "meshHash": "3210fcbad1833183",
+  "meshHash": "e571edf6e5432135",
   "image": "iron-mine.jpg"
  },
  "iron-ore": {
@@ -244,7 +244,7 @@
   "image": "meat.jpg"
  },
  "mill": {
-  "meshHash": "27f369687abdf268",
+  "meshHash": "ce97945642e6d305",
   "image": "mill.jpg"
  },
  "offcuts": {

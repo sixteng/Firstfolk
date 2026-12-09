@@ -226,8 +226,10 @@ def check(meta, results):
     for k, e in effects.items():
         if k.startswith("smoke_") and e.get("kind") not in ("hearth", "soot", "steam"):
             E.append(f"effects {k}: kind must be hearth, soot or steam")
-        if k.startswith("hub_") and e.get("motion") not in ("spin", "pump"):
-            E.append(f"effects {k}: motion must be spin or pump")
+        if k.startswith("hub_") and e.get("motion") not in ("spin", "pump", "windward"):
+            E.append(f"effects {k}: motion must be spin, pump or windward")
+        if k.startswith("hub_") and e.get("windward") and e.get("motion") != "spin":
+            E.append(f"effects {k}: only a spin can also be windward")
         if k.startswith("hub_") and e.get("axis", "facing") not in ("facing", "up"):
             E.append(f"effects {k}: axis must be up (or left out for the socket facing)")
         if k.startswith("hub_") and not 0 <= e.get("phase", 0) <= 1:
@@ -503,10 +505,17 @@ def render_turns(meta, results, out_dir):
     """Buildings turn in 60-degree steps on their hex and the camera never turns, so backs and sides
     show in the game: variant 0, finished, at 0, 60 .. 300 degrees -> extra/<id>-turns.jpg."""
     b0 = filtered([r for r in results if r[1] in (None, "summer")][0][2], 5)
+    # windward parts (a mill's cap and sails) face the wind as in the game: they keep their turn-0 facing
+    wind = {int(k[4:]) + 1 for k, e in meta.get("effects", {}).items()
+            if k.startswith("hub_") and (e.get("motion") == "windward" or e.get("windward"))}
     turned = []
     for k in range(6):
         b = b0.copy()
         bmesh.ops.rotate(b, cent=(0, 0, 0), matrix=Matrix.Rotation(math.radians(60 * k), 3, 'Z'), verts=b.verts[:])
+        M = b.verts.layers.float.get("_MOVE")
+        if wind and M is not None:
+            back = [v for v in b.verts if int(round(v[M])) in wind]
+            bmesh.ops.rotate(b, cent=(0, 0, 0), matrix=Matrix.Rotation(math.radians(-60 * k), 3, 'Z'), verts=back)
         turned.append((k, None, b, {}, stats(b)))
     m = {**meta, "id": f"{meta['id']}-turns", "kind": "turns"}
     return render_sheet(m, turned, out_dir)
