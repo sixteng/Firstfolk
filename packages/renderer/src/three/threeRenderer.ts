@@ -794,7 +794,7 @@ export async function createThreeRenderer(
       return t?.data.layers?.[FOOTPRINT_LAYER]?.[t.i] ?? 0;
     },
   );
-  const life = new LifeEffects(scene, uniforms, manifest);
+  const life = new LifeEffects(scene, uniforms, manifest, (x, z) => groundAt(x, z) ?? 0);
   const entities = new Entities(
     scene,
     objectMaterial,

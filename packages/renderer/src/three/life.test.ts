@@ -8,6 +8,7 @@ import {
   lifeLod,
   nearestFirst,
   packMotion,
+  poolFloor,
   SAIL_TURNS_PER_SECOND,
   unpackMotion,
 } from './life';
@@ -169,5 +170,14 @@ describe('the effect cap', () => {
     expect(nearestFirst(4, 2, xs, zs, 0, 0)).toEqual([0, 2]);
     // Weighted: item 2 costs 4, so after item 0 (cost 1) only item 3 still fits in 2.
     expect(nearestFirst(4, 2, xs, zs, 0, 0, (i) => (i === 2 ? 4 : 1))).toEqual([0, 3]);
+  });
+});
+
+describe('light pools', () => {
+  it('lie on the floor over the footprint and on the ground outside it', () => {
+    // A house 1 either side, its floor at 5 on a slope falling to 3.2 at its door.
+    expect(poolFloor({ x: 0.6, z: 0.5 }, 1, 1, 5, 3.2)).toBe(5);
+    expect(poolFloor({ x: 0.6, z: 1.4 }, 1, 1, 5, 3.2)).toBe(3.2);
+    expect(poolFloor({ x: -1.2, z: 0 }, 1, 1, 5, 6)).toBe(6);
   });
 });

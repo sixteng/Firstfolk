@@ -200,6 +200,9 @@ interface Site {
   yaw: number;
   /** Floor height: the highest ground under the footprint (see Entities.stand). */
   base: number;
+  /** Half the footprint along the model's own x and z (0 where nothing stands). */
+  hx: number;
+  hz: number;
   sockets: Record<string, Socket> | undefined;
 }
 
@@ -600,7 +603,7 @@ export class Entities {
   ): void {
     if (!this.life || (!lit && !working)) return;
     const p = offsetToWorld(site.col, site.row);
-    this.life.site(spec, variant, p.x, p.y, site.yaw, site.base, lit, working, home);
+    this.life.site(spec, variant, p.x, p.y, site.yaw, site.base, site.hx, site.hz, lit, working, home);
   }
 
   /** A site's socket in world space: x, z and facing. Falls back to [x, z, yaw] from the centre. */
@@ -797,7 +800,15 @@ export class Entities {
         // Homes off screen still send their commuters into view.
         if (!shown) {
           if (look.residents && standing.construction === undefined && overrides.construction === null)
-            this.homes.push({ col: standing.col, row: standing.row, yaw: 0, base: 0, sockets: undefined });
+            this.homes.push({
+              col: standing.col,
+              row: standing.row,
+              yaw: 0,
+              base: 0,
+              hx: 0,
+              hz: 0,
+              sockets: undefined,
+            });
           continue;
         }
         const spec = buildingSpec(this.manifest, standing.art);
@@ -822,7 +833,14 @@ export class Entities {
             lit ? 1 : 0,
             working ? BUILDING_WORKING + yaw : 0,
           );
-        const site = { col: standing.col, row: standing.row, yaw, base, sockets: spec.sockets?.[v] };
+        const site = {
+          col: standing.col,
+          row: standing.row,
+          yaw,
+          base,
+          ...this.footprintOf(model),
+          sockets: spec.sockets?.[v],
+        };
         sites.set(siteKey(standing.col, standing.row), site);
         this.placed.push({ standing, look, spec, variant: v, site, finished, lit, working });
         if (look.residents && finished) this.homes.push(site);
@@ -845,7 +863,15 @@ export class Entities {
           const slot = slots.get(k) ?? 0;
           slots.set(k, slot + 1);
           this.drawPile(
-            sites.get(k) ?? { col, row, yaw: 0, base: this.tileTop(col, row), sockets: undefined },
+            sites.get(k) ?? {
+              col,
+              row,
+              yaw: 0,
+              base: this.tileTop(col, row),
+              hx: 0,
+              hz: 0,
+              sockets: undefined,
+            },
             slot,
             goods[piles[i + 2]!],
             piles[i + 3]!,

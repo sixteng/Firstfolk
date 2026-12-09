@@ -21,6 +21,7 @@ import type { Node } from 'three/webgpu';
 import { colourOf, type AssetManifest, type ModelSpec, type Socket } from '../assets';
 import {
   emittersOf,
+  poolFloor,
   lifeLod,
   nearestFirst,
   SMOKE_KIND_INDEX,
@@ -189,6 +190,8 @@ export class LifeEffects {
     private readonly scene: THREE.Scene,
     u: SharedUniforms,
     manifest: AssetManifest,
+    /** Ground height at world (x, z), for light pools outside a footprint. */
+    private readonly ground: (x: number, z: number) => number,
   ) {
     this.lanterns = new Lanterns(scene, u, manifest.settlerScale ?? 1);
     const col = (name: string, fallback: number) => {
@@ -335,7 +338,7 @@ export class LifeEffects {
 
   /**
    * A placed building, house, depot or HQ at world (x, z), turned by `yaw`, its
-   * floor at `base`. `lit`: someone is in, so its fires and lanterns cast light
+   * floor at `base`, its footprint `hx` by `hz` either side. `lit`: someone is in, so its fires and lanterns cast light
    * pools (and homes smoke). `working`: workshops smoke and spark. `home`: a
    * house, depot or HQ, which smokes while lit, a little thinner.
    */
@@ -346,6 +349,8 @@ export class LifeEffects {
     z: number,
     yaw: number,
     base: number,
+    hx: number,
+    hz: number,
     lit: boolean,
     working: boolean,
     home: boolean,
@@ -372,7 +377,10 @@ export class LifeEffects {
         if (this.lod.smoke > 0 && (home ? lit : working))
           this.smokeC.push(wx, wy, wz, SMOKE_KIND_INDEX[e.kind], home ? HOME_SMOKE : 1, e.rate);
       } else if (e.type === 'glow') {
-        if (this.lod.pools > 0 && lit) this.poolC.push(wx, wy + POOL_LIFT, wz, e.radius, seedAt(wx, wz));
+        if (this.lod.pools > 0 && lit) {
+          const floor = poolFloor(e, hx, hz, base, this.ground(wx, wz));
+          this.poolC.push(wx, floor + e.y + POOL_LIFT, wz, e.radius, seedAt(wx, wz));
+        }
       } else if (this.lod.sparks > 0 && working) this.sparkC.push(wx, wy, wz, seedAt(wx, wz), e.rate);
     }
   }
