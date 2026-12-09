@@ -3,6 +3,7 @@ import './events';
 export {
   LOGISTICS_DEFAULTS,
   type DepotLevel,
+  type DepotType,
   type LogisticsConfig,
   type MudConfig,
   type WearConfig,

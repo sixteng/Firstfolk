@@ -103,7 +103,8 @@
         "maxSlope": 3,
         "mountain": {
           "terrains": ["mountain"],
-          "buildings": ["quarry", "coal-mine", "iron-mine", "salt-works", "prospector"],
+          "buildings": ["quarry", "coal-mine", "iron-mine", "salt-works", "prospector", "mountain-depot"],
+          "only": ["mountain-depot"],
           "maxSlope": 4
         },
         "startZoneRadius": 8
@@ -265,6 +266,15 @@
         }
       ],
       "foundAtStart": false,
+      "depotTypes": [
+        {
+          "type": "mountain-depot",
+          "levels": [
+            { "radius": 5, "storage": 40, "porterSlots": 3 },
+            { "radius": 6, "storage": 80, "porterSlots": 5 }
+          ]
+        }
+      ],
       "hq": { "radius": 6, "storage": 400, "porterSlots": 8 },
       "constructDepots": true,
       "startStock": [
@@ -355,6 +365,14 @@
             { "good": "stone", "amount": 2 }
           ],
           "ticks": 360
+        },
+        {
+          "kind": "mountain-depot",
+          "cost": [
+            { "good": "planks", "amount": 2 },
+            { "good": "stone", "amount": 5 }
+          ],
+          "ticks": 480
         },
         {
           "kind": "trade-house",

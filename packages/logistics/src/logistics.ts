@@ -67,6 +67,11 @@ export interface LogisticsState {
 
   // Depots. Level -1 = removed.
   dLevel: number[];
+  /**
+   * Depot type: 0 = a plain depot, i + 1 = `depotTypes[i]` (the mountain
+   * depot). Saves from before depot types lack it: all plain.
+   */
+  dType?: number[];
   /** The headquarters' depot id, or -1 before the settlement is founded. */
   hq: number;
   dCol: number[];
@@ -93,6 +98,8 @@ export interface LogisticsState {
   bSite: number[];
   bCol: number[];
   bRow: number[];
+  /** The depot type each site becomes (as dType). Saves from before depot types lack it. */
+  bType?: number[];
   dStock: number[][];
   /** Units being carried into this depot. They count as network stock and use storage. */
   dIncoming: number[][];
@@ -199,10 +206,33 @@ function goodId(s: LogisticsState, good: string): number {
   return g;
 }
 
+/** The sizes of a depot type (0 = plain depot, i + 1 = `depotTypes[i]`). */
+const levelsOf = (ctx: Ctx, type: number) =>
+  type > 0 ? ctx.config.depotTypes[type - 1]!.levels : ctx.config.depotLevels;
+const typeOf = (s: LogisticsState, d: number) => s.dType?.[d] ?? 0;
 const level = (s: LogisticsState, ctx: Ctx, d: number) =>
-  d === s.hq ? ctx.config.hq : ctx.config.depotLevels[s.dLevel[d]!]!;
+  d === s.hq ? ctx.config.hq : levelsOf(ctx, typeOf(s, d))[s.dLevel[d]!]!;
 const maxRadius = (ctx: Ctx) =>
-  Math.max(ctx.config.hq.radius, ...ctx.config.depotLevels.map((l) => l.radius));
+  Math.max(
+    ctx.config.hq.radius,
+    ...ctx.config.depotLevels.map((l) => l.radius),
+    ...ctx.config.depotTypes.flatMap((t) => t.levels.map((l) => l.radius)),
+  );
+/** A depot type's number from its name ("depot" or left out = 0), or -1 if there is no such type. */
+function typeNumber(ctx: Ctx, name: unknown): number {
+  if (name === undefined || name === 'depot') return 0;
+  const i = ctx.config.depotTypes.findIndex((t) => t.type === name);
+  return i < 0 ? -1 : i + 1;
+}
+/** A depot type's name: "depot" for a plain one. */
+const typeName = (ctx: Ctx, type: number) => (type > 0 ? ctx.config.depotTypes[type - 1]!.type : 'depot');
+/** Set a per-depot type, creating the list (all plain) for saves from before depot types. */
+function setType(list: number[] | undefined, length: number, i: number, type: number): number[] {
+  const out = list ?? [];
+  while (out.length < length) out.push(0);
+  out[i] = type;
+  return out;
+}
 const dist = (c1: number, r1: number, c2: number, r2: number) =>
   hexDistance(offsetToAxial(c1, r1), offsetToAxial(c2, r2));
 const tileCol = (s: LogisticsState, t: number) => t % s.width;
@@ -520,6 +550,7 @@ function placeDepot(
   site = -1,
   hq = false,
   rotation?: number,
+  type = 0,
 ): number {
   const world = ctx.service('world');
   if (!world.layers.inBounds(col, row)) return -1;
@@ -528,6 +559,8 @@ function placeDepot(
 
   const d = s.dLevel.length;
   if (hq) s.hq = d;
+  // Only games with a typed depot carry the list, so the rest keep their hashes.
+  if (type > 0 || s.dType) s.dType = setType(s.dType, d + 1, d, type);
   s.dLevel.push(0);
   s.dCol.push(col);
   s.dRow.push(row);
@@ -1415,6 +1448,8 @@ const depotArg = (s: LogisticsState, d: unknown): number => {
 
 export interface DepotSnapshot {
   id: number;
+  /** Its depot type (e.g. "mountain-depot"); left out for a plain depot and the HQ. */
+  type?: string;
   col: number;
   row: number;
   level: number;
@@ -1442,8 +1477,8 @@ export interface DepotSnapshot {
 
 export interface LogisticsSnapshot {
   depots: DepotSnapshot[];
-  /** Depots being built: col, row. */
-  building?: { col: number; row: number }[];
+  /** Depots being built: col, row, and the area radius they will have. */
+  building?: { col: number; row: number; radius: number; type?: string }[];
   /** Construction sites and whether each is supplied from afar (see 'logistics/supplyFromAfar'). */
   constructing?: { col: number; row: number; afar: boolean }[];
   /** Walking porters: col, row, good index (-1 = empty hands), porter id, per porter. */
@@ -1469,6 +1504,7 @@ function depotSnapshots(s: LogisticsState, ctx: Ctx): DepotSnapshot[] {
     });
     return {
       id: d,
+      ...(typeOf(s, d) > 0 ? { type: typeName(ctx, typeOf(s, d)) } : {}),
       col: s.dCol[d]!,
       row: s.dRow[d]!,
       level: s.dLevel[d]!,
@@ -1705,19 +1741,24 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
   },
 
   commands: {
-    /** { col, row } */
+    /** { col, row, type? }: type names a depot type (mountain-depot); left out = a plain depot. */
     'logistics/placeDepot'(s, d, ctx) {
       const o = obj(d);
       if (!o || !isInt(o['col']) || !isInt(o['row'])) return;
       const rotation = rotationOf(o);
       if (rotation === null) return;
-      if (!ctx.service('world').permitBuild(o['col'], o['row'], 'depot', undefined, rotation)) return;
+      const type = typeNumber(ctx, o['type']);
+      if (type < 0) return;
+      // A typed depot names its type to the build rules (mountain ground takes only some).
+      const ruleType = type > 0 ? typeName(ctx, type) : undefined;
+      if (!ctx.service('world').permitBuild(o['col'], o['row'], 'depot', ruleType, rotation)) return;
       if (!ctx.config.constructDepots) {
-        placeDepot(s, ctx, o['col'], o['row'], -1, false, rotation);
+        placeDepot(s, ctx, o['col'], o['row'], -1, false, rotation, type);
         return;
       }
       if (!walkable(ctx, o['col'], o['row'])) return;
       // A construction site first: it becomes a depot once 'construction/finished' says so.
+      if (type > 0 || s.bType) s.bType = setType(s.bType, s.bSite.length + 1, s.bSite.length, type);
       s.bSite.push(-1);
       s.bCol.push(o['col']);
       s.bRow.push(o['row']);
@@ -1728,7 +1769,8 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
         s.sDepot[site] = serveDepot(s, ctx, site);
         if (s.sDepot[site]! >= 0) s.depotSites[s.sDepot[site]!]!.push(site);
       }
-      ctx.emit('construction/start', { site, kind: 'depot', col: o['col'], row: o['row'] });
+      // The site's kind is its type: a mountain depot costs what its own line says.
+      ctx.emit('construction/start', { site, kind: typeName(ctx, type), col: o['col'], row: o['row'] });
     },
     /**
      * { col, row, on }: a construction site's goods and builder come from the
@@ -1765,7 +1807,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
     /** { depot }: next size: more storage, more porter slots, a larger area. */
     'logistics/upgradeDepot'(s, d, ctx) {
       const id = depotArg(s, d);
-      if (id < 0 || id === s.hq || s.dLevel[id]! + 1 >= ctx.config.depotLevels.length) return;
+      if (id < 0 || id === s.hq || s.dLevel[id]! + 1 >= levelsOf(ctx, typeOf(s, id)).length) return;
       const before = level(s, ctx, id).porterSlots;
       s.dLevel[id]!++;
       if (s.dWanted[id] === before) s.dWanted[id] = level(s, ctx, id).porterSlots;
@@ -1877,7 +1919,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       const b = s.bSite.indexOf(site);
       if (b < 0) return;
       s.bSite[b] = -1;
-      placeDepot(s, ctx, s.bCol[b]!, s.bRow[b]!, site);
+      placeDepot(s, ctx, s.bCol[b]!, s.bRow[b]!, site, false, undefined, s.bType?.[b] ?? 0);
     },
     'world/footprint'(s, { col, row, occupied }, ctx) {
       footprintChanged(s, ctx, col, row, occupied);
@@ -2004,6 +2046,12 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       h.string('min');
       ints(mins);
     }
+    // Depot types only in games that have a typed depot, so the rest keep their hashes.
+    if (s.dType || s.bType) {
+      h.string('types');
+      ints(s.dType ?? []);
+      ints(s.bType ?? []);
+    }
   },
 
   console: {
@@ -2019,10 +2067,14 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       },
     },
     depot: {
-      help: 'Place a depot: a porter station and store; depots whose areas touch form a network',
-      usage: '<col> <row> [rotation 0..5]',
+      help: 'Place a depot: a porter station and store; depots whose areas touch form a network. A type first (mountain-depot) places that kind of depot',
+      usage: '[type] <col> <row> [rotation 0..5]',
       command: 'logistics/placeDepot',
-      parse: placeArgs,
+      parse(args) {
+        // A first word that isn't a number is the depot type.
+        if (args[0] === undefined || /^-?\d+$/.test(args[0])) return placeArgs(args);
+        return { type: args[0], ...placeArgs(args.slice(1)) };
+      },
     },
     found: {
       help: 'Found the settlement: the headquarters, with the start stock and the first settlers',
@@ -2118,7 +2170,23 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
   queries: {
     'depot-levels': {
       help: 'Depot sizes, from level 0 up: area radius, storage, porter slots',
-      run: (_s, args, ctx) => (maxArgs(args, 0), ctx.config.depotLevels.map((l) => ({ ...l }))),
+      usage: '[type=depot]',
+      run(_s, args, ctx) {
+        maxArgs(args, 1);
+        const type = typeNumber(ctx, args[0]);
+        if (type < 0) throw new Error(`No depot type "${args[0]}"`);
+        return levelsOf(ctx, type).map((l) => ({ ...l }));
+      },
+    },
+    'depot-types': {
+      help: 'Every depot type (depot first) with its sizes from level 0 up',
+      run: (_s, args, ctx) => (
+        maxArgs(args, 0),
+        [{ type: 'depot', levels: ctx.config.depotLevels }, ...ctx.config.depotTypes].map((t) => ({
+          type: t.type,
+          levels: t.levels.map((l) => ({ ...l })),
+        }))
+      ),
     },
     'depot-reach': {
       help: "Tiles a new depot's area here would not serve (its porters can't walk there), as col, row pairs",
@@ -2345,9 +2413,17 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
         if (n > 0) piles.push(s.sCol[site]!, s.sRow[site]!, g, n);
       });
     }
-    const building: { col: number; row: number }[] = [];
-    for (let b = 0; b < s.bSite.length; b++)
-      if (s.bSite[b]! >= 0) building.push({ col: s.bCol[b]!, row: s.bRow[b]! });
+    const building: NonNullable<LogisticsSnapshot['building']> = [];
+    for (let b = 0; b < s.bSite.length; b++) {
+      if (s.bSite[b]! < 0) continue;
+      const type = s.bType?.[b] ?? 0;
+      building.push({
+        col: s.bCol[b]!,
+        row: s.bRow[b]!,
+        radius: levelsOf(ctx, type)[0]!.radius,
+        ...(type > 0 ? { type: typeName(ctx, type) } : {}),
+      });
+    }
     const constructing: { col: number; row: number; afar: boolean }[] = [];
     s.sBuild?.forEach((b, site) => {
       if (b !== SiteBuild.None && s.sAlive[site] === 1)

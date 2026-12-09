@@ -19,6 +19,11 @@ export interface BuildKind {
   siteNote: string;
   /** The build rules it is checked against (the `can-build` query's kind). */
   rule: 'hq' | 'house' | 'depot' | 'building';
+  /**
+   * A depot type (the logistics module's `depotTypes`): named to the build
+   * rules and sized by that type's levels. Left out for a plain depot.
+   */
+  depotType?: string;
   /** The console line that places it on a tile. */
   place(col: number, row: number): string;
   /** Its area radius in tiles, for a depot or the HQ; shown while placing. */
@@ -67,6 +72,19 @@ export const SPECIAL_KINDS: Readonly<Record<string, BuildKind>> = {
     radius: NEW_DEPOT_RADIUS,
     reach: 0,
   },
+  'mountain-depot': {
+    id: 'mountain-depot',
+    art: 'mountain-depot',
+    name: 'Mountain depot',
+    hint: 'A small depot that stands only on mountains: porters and storage for mines and quarries deep in a range',
+    siteNote: 'Its area, porters and storage start once it is built. Until then it is no part of a network.',
+    rule: 'depot',
+    depotType: 'mountain-depot',
+    place: (c, r) => `depot mountain-depot ${c} ${r}`,
+    // Until the game says how big this type is (see `blueprintRadius`).
+    radius: NEW_DEPOT_RADIUS,
+    reach: 0,
+  },
   'trade-house': {
     id: 'trade-house',
     art: 'trade-house',
@@ -96,6 +114,10 @@ export function kindOf(id: string, name: (id: string) => string = (x) => x): Bui
   );
 }
 
-/** A depot's name in panels and lists: "Headquarters" or "Depot 3". */
-export const depotName = (d: { hq: boolean; id: number }): string =>
-  d.hq ? SPECIAL_KINDS['headquarters']!.name : `Depot ${d.id}`;
+/** A depot's kind id: headquarters, depot, or its depot type (mountain-depot). */
+export const depotKind = (d: { hq: boolean; type?: string }): string =>
+  d.hq ? 'headquarters' : (d.type ?? 'depot');
+
+/** A depot's name in panels and lists: "Headquarters", "Depot 3" or "Mountain depot 5". */
+export const depotName = (d: { hq: boolean; id: number; type?: string }): string =>
+  d.hq ? SPECIAL_KINDS['headquarters']!.name : `${kindOf(depotKind(d)).name} ${d.id}`;

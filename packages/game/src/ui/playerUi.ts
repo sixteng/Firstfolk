@@ -184,8 +184,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     firewoodPerDay: number;
     upgradeCost: { good: string; amount: number }[];
   }[] = [];
-  /** Depot sizes (the `depot-levels` query), from level 0 up. */
-  let depotLevels: { radius: number; storage: number; porterSlots: number }[] = [];
+  /** Depot sizes per depot type (the `depot-types` query; "depot" = the plain one), from level 0 up. */
+  let depotLevels: Record<string, { radius: number; storage: number; porterSlots: number }[]> = {};
+  /** A new depot's area radius per depot type, from the same query. */
+  let depotRadius: Record<string, number> = {};
   /** What houses, depots and trade houses cost, by site kind. */
   let siteCosts: { kind: string; cost: { good: string; amount: number }[] }[] = [];
   /** The build menu's open tab. */
@@ -613,7 +615,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       list.push(...startZoneHighlights(startZone));
     if (placing && hover) {
       // Every depot's area in its network's colour, depots being built, and a new depot's own area.
-      const radius = blueprintRadius(placing);
+      const radius = blueprintRadius(placing, depotRadius);
       list.push(
         ...depotAreaHighlights(
           index.depots,
@@ -775,7 +777,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     hover = pointerOnMap ? renderer.pickTile(pointer.x - rect.left, pointer.y - rect.top) : null;
     if (placing && hover) {
       const check = placementAt(hover.col, hover.row);
-      const radius = blueprintRadius(placing);
+      const radius = blueprintRadius(placing, depotRadius);
       // A depot says what it does to the networks: the coloured areas show the same.
       const note =
         radius !== null && kindOf(placing.id).rule === 'depot'
@@ -1344,7 +1346,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
                 : []),
             ]
           : [
-              levelRow(d.level, Math.max(depotLevels.length, d.level + 1), { row }),
+              levelRow(d.level, Math.max(depotLevels[d.type ?? 'depot']?.length ?? 0, d.level + 1), { row }),
               row('Network', String(d.network)),
               ...settlersRow(d.network),
             ]),
@@ -1383,12 +1385,13 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         );
       }
       const actions = el('div', { class: 'actions' });
-      const now = depotLevels[d.level];
-      const next = depotLevels[d.level + 1];
+      const levels = depotLevels[d.type ?? 'depot'] ?? [];
+      const now = levels[d.level];
+      const next = levels[d.level + 1];
       if (!d.hq && now) {
         const up = upgradeParts({
           level: d.level,
-          levels: depotLevels.length,
+          levels: levels.length,
           cost: [],
           gives: next
             ? `Storage ${now.storage} → ${next.storage}, porters ${now.porterSlots} → ${next.porterSlots}, area ${now.radius} → ${next.radius} tiles`
@@ -1832,8 +1835,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     houseLevels = levels ?? [];
     lastInfo = '';
   });
-  void query<typeof depotLevels>('depot-levels').then((levels) => {
-    depotLevels = levels ?? [];
+  void query<{ type: string; levels: (typeof depotLevels)[string] }[]>('depot-types').then((types) => {
+    depotLevels = Object.fromEntries((types ?? []).map((x) => [x.type, x.levels]));
+    depotRadius = Object.fromEntries((types ?? []).map((x) => [x.type, x.levels[0]?.radius ?? 0]));
     lastInfo = '';
   });
   void query<typeof siteCosts>('site-costs').then((costs) => {

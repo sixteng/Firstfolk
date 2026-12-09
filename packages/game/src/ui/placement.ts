@@ -9,7 +9,7 @@ import type { TradeHouseSnapshot, TradeSnapshot } from '@game/trade';
 import type { OutcomeSnapshot } from '@game/outcome';
 import type { UnlocksSnapshot } from '@game/unlocks';
 import { hexDistance, offsetToAxial } from '@game/world';
-import { kindOf, NEW_DEPOT_RADIUS, SPECIAL_KINDS, type BuildKind } from './kinds';
+import { depotKind, kindOf, NEW_DEPOT_RADIUS, SPECIAL_KINDS, type BuildKind } from './kinds';
 
 export { HQ_RADIUS, NEW_DEPOT_RADIUS } from './kinds';
 
@@ -75,7 +75,7 @@ export function thingKind(t: Thing): string {
     case 'house':
       return 'house';
     case 'depot':
-      return t.info.hq ? 'headquarters' : 'depot';
+      return depotKind(t.info);
     case 'tradeHouse':
       return 'trade-house';
     case 'site':
@@ -179,8 +179,9 @@ export function canBuildQuery(
   // A production building also asks its resources (a mine needs a known find).
   if (!SPECIAL_KINDS[blueprint.id]) return `can-place ${blueprint.id} ${col} ${row}${rotationWord(rotation)}`;
   const kind = buildKind(blueprint);
-  // Buildings name their type too, for rules about what rather than where (unlocks).
-  return `can-build ${kind} ${col} ${row}${kind === 'building' ? ` ${blueprint.id}` : ''}${rotationWord(rotation)}`;
+  // Buildings name their type too, for rules about what rather than where (unlocks), and so do typed depots.
+  const type = kind === 'building' ? blueprint.id : kindOf(blueprint.id).depotType;
+  return `can-build ${kind} ${col} ${row}${type ? ` ${type}` : ''}${rotationWord(rotation)}`;
 }
 
 /** Words for the build rules' reason codes. A code a mod adds shows as itself. */
@@ -190,7 +191,8 @@ const REASONS: Record<string, string> = {
   'bad-ground': "Can't build on this ground",
   'too-steep': 'Too steep to build on',
   cliff: 'Too close to a cliff edge',
-  mountain: 'Only mines, quarries and prospectors build on mountains',
+  mountain: 'Only mines, quarries, prospectors and mountain depots build on mountains',
+  'not-mountain': 'A mountain depot stands only on mountain ground',
   occupied: 'Something already stands here',
   'not-walkable': 'Porters could not reach a depot here',
   'no-depot': 'No depot reaches here: place a depot nearby first',
@@ -256,9 +258,18 @@ export function startZoneHighlights(zone: {
   return list;
 }
 
-/** Area radius of what a blueprint puts down, if it is a depot (or the HQ). */
-export function blueprintRadius(blueprint: Blueprint): number | null {
-  return kindOf(blueprint.id).radius ?? null;
+/**
+ * Area radius of what a blueprint puts down, if it is a depot (or the HQ).
+ * `depotRadius`: a new depot's radius per depot type ("depot" for the plain
+ * one), as the game's `depot-types` query says; the base numbers until then.
+ */
+export function blueprintRadius(
+  blueprint: Blueprint,
+  depotRadius: Readonly<Record<string, number>> = {},
+): number | null {
+  const kind = kindOf(blueprint.id);
+  if (kind.rule === 'depot') return depotRadius[kind.depotType ?? 'depot'] ?? kind.radius ?? null;
+  return kind.radius ?? null;
 }
 
 /**
@@ -292,12 +303,13 @@ export function areaHighlights(
  */
 export function depotAreaHighlights(
   depots: readonly (Pick<DepotSnapshot, 'col' | 'row' | 'radius' | 'network'> & { unserved?: number[] })[],
-  planned: readonly { col: number; row: number }[],
+  planned: readonly { col: number; row: number; radius?: number }[],
   ghost: { col: number; row: number; radius: number; unserved?: readonly number[] } | null,
 ): Highlight[] {
   const list: Highlight[] = [];
   for (const d of depots) list.push(...areaHighlights(d.col, d.row, d.radius, 'area', d.unserved, d.network));
-  for (const p of planned) list.push(...areaHighlights(p.col, p.row, NEW_DEPOT_RADIUS, 'planned'));
+  for (const p of planned)
+    list.push(...areaHighlights(p.col, p.row, p.radius ?? NEW_DEPOT_RADIUS, 'planned'));
   if (ghost) list.push(...areaHighlights(ghost.col, ghost.row, ghost.radius, 'ghost', ghost.unserved));
   return list;
 }
@@ -326,13 +338,15 @@ export function networksTouched(
 
 /** Does a new depot's area touch a depot still being built (which has no network yet)? */
 export function touchesPlanned(
-  planned: readonly { col: number; row: number }[],
+  planned: readonly { col: number; row: number; radius?: number }[],
   col: number,
   row: number,
   radius: number,
 ): boolean {
   const at = offsetToAxial(col, row);
-  return planned.some((p) => hexDistance(at, offsetToAxial(p.col, p.row)) <= radius + NEW_DEPOT_RADIUS + 1);
+  return planned.some(
+    (p) => hexDistance(at, offsetToAxial(p.col, p.row)) <= radius + (p.radius ?? NEW_DEPOT_RADIUS) + 1,
+  );
 }
 
 /**

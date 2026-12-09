@@ -525,6 +525,101 @@ describe('logistics', () => {
     expect(log(sim).dRule![0]).toBeDefined();
   });
 
+  describe('depot types', () => {
+    const MOUNTAIN = {
+      depotTypes: [
+        {
+          type: 'mountain-depot',
+          levels: [
+            { radius: 3, storage: 20, porterSlots: 2 },
+            { radius: 4, storage: 30, porterSlots: 3 },
+          ],
+        },
+      ],
+    };
+    const starts: { site: number; kind: string }[] = [];
+    const sites = defineModule<object, object>({
+      id: 'sites',
+      defaults: {},
+      init: () => ({}),
+      on: { 'construction/start': (_s, e) => void starts.push({ site: e.site, kind: e.kind }) },
+      commands: { 'sites/finish': (_s, d, ctx) => ctx.emit('construction/finished', { site: d as number }) },
+      hash: () => {},
+    });
+
+    it("sizes a typed depot by its type's levels and upgrades it within them", () => {
+      const sim = makeSim({ logistics: MOUNTAIN });
+      command(sim, 'logistics/placeDepot', { col: 30, row: 30, type: 'mountain-depot' });
+      command(sim, 'logistics/placeDepot', { col: 50, row: 30 });
+      run(sim, 2);
+      const s = log(sim);
+      expect(s.dType).toEqual([1, 0]);
+      expect(s.dStaff[0]).toBe(2);
+      const { net } = p(sim);
+      expect(net.networkOf(net.addSite(33, 30))).toBe(0);
+      expect(net.networkOf(net.addSite(34, 30))).toBe(-1);
+      const snap = sim.snapshot().modules['logistics'] as { depots: { type?: string; radius: number }[] };
+      expect(snap.depots.map((d) => [d.type, d.radius])).toEqual([
+        ['mountain-depot', 3],
+        [undefined, 6],
+      ]);
+      command(sim, 'logistics/upgradeDepot', { depot: 0 });
+      command(sim, 'logistics/upgradeDepot', { depot: 0 });
+      run(sim, 2);
+      expect(s.dLevel[0]).toBe(1);
+      expect(s.dStaff[0]).toBe(3);
+      expect(net.networkOf(net.addSite(34, 30))).toBe(0);
+    });
+
+    it('turns down an unknown depot type', () => {
+      const sim = makeSim({ logistics: MOUNTAIN });
+      command(sim, 'logistics/placeDepot', { col: 30, row: 30, type: 'sky-depot' });
+      run(sim, 2);
+      expect(log(sim).dLevel).toEqual([]);
+    });
+
+    it("builds a typed depot as a site of its type's kind and keeps the type when finished", () => {
+      starts.length = 0;
+      const sim = new Simulation({
+        seed: 1,
+        modules: [timeModule, worldModule, pathfindingModule, fullBunksModule, logisticsModule, probe, sites],
+        config: [
+          {
+            time: { ticksPerDay: 200, daysPerSeason: 5 },
+            world: { widthChunks: 2, heightChunks: 2, generator: 'flat' },
+            pathfinding: { profiles: [PORTER] },
+          },
+          { logistics: { ...MOUNTAIN, constructDepots: true } },
+        ],
+      });
+      command(sim, 'logistics/placeDepot', { col: 20, row: 20 });
+      command(sim, 'logistics/placeDepot', { col: 30, row: 30, type: 'mountain-depot' });
+      run(sim, 1);
+      expect(starts.map((x) => x.kind)).toEqual(['depot', 'mountain-depot']);
+      const snap = () =>
+        sim.snapshot().modules['logistics'] as { building: { radius: number; type?: string }[] };
+      expect(snap().building).toEqual([
+        { col: 20, row: 20, radius: 6 },
+        { col: 30, row: 30, radius: 3, type: 'mountain-depot' },
+      ]);
+      sim.enqueue({ tick: sim.tick, player: 0, type: 'sites/finish', data: starts[1]!.site });
+      sim.enqueue({ tick: sim.tick, player: 0, type: 'sites/finish', data: starts[0]!.site });
+      run(sim, 2);
+      expect(log(sim).dType).toEqual([1, 0]);
+    });
+
+    it('hashes games without typed depots as before', () => {
+      const sim = makeSim({ logistics: MOUNTAIN });
+      command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+      run(sim, 2);
+      expect(log(sim).dType).toBeUndefined();
+      const plain = makeSim();
+      command(plain, 'logistics/placeDepot', { col: 30, row: 30 });
+      run(plain, 2);
+      expect(sim.hash()).toBe(plain.hash());
+    });
+  });
+
   it('is deterministic', () => {
     const hash = () => {
       const sim = makeSim({}, 9);

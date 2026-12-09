@@ -37,6 +37,14 @@ export const KIND_LOOKS: Readonly<Record<string, KindLook>> = {
   house: { levelled: true, turned: true, lit: 'working', works: 'working', home: true, residents: true },
   // Porters live and work here: lanterns and hearth always lit.
   depot: { levelled: true, turned: false, lit: 'always', works: 'never', home: true, residents: false },
+  'mountain-depot': {
+    levelled: true,
+    turned: false,
+    lit: 'always',
+    works: 'never',
+    home: true,
+    residents: false,
+  },
 };
 
 export const lookOf = (type: string): KindLook => KIND_LOOKS[type] ?? DEFAULT_LOOK;
@@ -66,6 +74,8 @@ export function buildingSpec(mf: AssetManifest, id: string): ModelSpec {
   if (kind === 'hq') return mf.hq;
   if (kind === 'house') return mf.buildings['house-0'] ?? mf.house;
   if (kind === 'depot') return mf.buildings['depot-0'] ?? mf.depot;
+  // Stand-in until the mountain depot has art of its own: the small depot.
+  if (kind === 'mountain-depot') return mf.buildings['depot-0'] ?? mf.depot;
   return mf.buildings['*'] ?? { placeholder: { shape: 'house' } };
 }
 
@@ -113,7 +123,7 @@ export function standingOf(frame: FrameSnapshot): Standing[] {
       building: b,
     });
   for (const d of frame.depots ?? []) {
-    const type = d.hq ? 'hq' : 'depot';
+    const type = d.hq ? 'hq' : (d.type ?? 'depot');
     add(
       { id: d.id, type, col: d.col, row: d.row, level: d.level, working: true, workers: 0, ...variantOf(d) },
       true,
