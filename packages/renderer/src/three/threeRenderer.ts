@@ -11,6 +11,7 @@ import {
 import * as THREE from 'three/webgpu';
 import { colourOf, EMPTY_MANIFEST, modelPath, type AssetManifest } from '../assets';
 import type { FrameSnapshot, Highlight, Renderer, RendererOptions, ViewOverrides } from '../renderer';
+import { TilePaths } from './tilePaths';
 import { Entities, tileHash } from './entities';
 import { Lighting, skyAt } from './lighting';
 import { LogisticsMap } from './logisticsMap';
@@ -54,6 +55,8 @@ const WATER = new Set(['deep-water', 'shallow-water']);
 const PATH_LAYER = 'path-band';
 /** World's stump layer: 1 where a felled tree's stump stands. */
 const STUMP_LAYER = 'stumps';
+/** World's building footprints: 1..6 = a building whose door is in direction value - 1. */
+const FOOTPRINT_LAYER = 'footprint';
 /** Stone outcrops are drawn a little larger than their model, so a quarry's stone reads from afar. */
 const OUTCROP_SCALE = 1.5;
 /** Nature models the game itself places (not decor): stumps and stone outcrops by depletion stage. */
@@ -735,6 +738,18 @@ export async function createThreeRenderer(
     if ((t.data.trees?.[t.i] ?? 0) > 0 || (t.data.layers?.[STUMP_LAYER]?.[t.i] ?? 0) > 0) return false;
     return (t.data.layers?.[PATH_LAYER]?.[t.i] ?? 0) === 0;
   };
+  const paths = new TilePaths(
+    (col, row) => {
+      if (widthChunks === 0 || col < 0 || row < 0) return false;
+      const t = tileOf(col, row);
+      return t !== null && ((terrainFlags[t.data.terrain?.[t.i] ?? 0] ?? 0) & FLAG_LAND) !== 0;
+    },
+    (col, row) => {
+      if (col < 0 || row < 0) return 0;
+      const t = tileOf(col, row);
+      return t?.data.layers?.[FOOTPRINT_LAYER]?.[t.i] ?? 0;
+    },
+  );
   const entities = new Entities(
     scene,
     objectMaterial,
@@ -744,6 +759,7 @@ export async function createThreeRenderer(
     (x, z) => groundAt(x, z) ?? 0,
     walkable,
     fieldable,
+    paths,
     uniforms,
     options.assetUrl ?? (() => null),
   );

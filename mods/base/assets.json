@@ -312,6 +312,11 @@
     "porter": {
       "hat": "hat-carrier"
     },
+    "builder": {
+      "hat": "hat-builder",
+      "tool": "tool-hammer",
+      "work": "work-hammer"
+    },
     "caravan": {
       "hat": "hat-carrier"
     },

@@ -5,6 +5,8 @@ import { SQRT3, type Walking } from './entities';
 
 /** Network colours, by network id. Not player colours: networks are one player's depot groups. */
 const NETWORK_COLOURS = [0x3b8fd6, 0xe0782f, 0x47a05a, 0xb84fa6, 0xd6c13b, 0x2fb8b0, 0xc64545, 0x7d6cd6];
+/** Trade links between trade houses. */
+const TRADE_LINK_COLOUR = 0xf2c230;
 /** Trail points kept per porter for the flow lines. */
 const TRAIL = 10;
 
@@ -57,7 +59,7 @@ export class LogisticsMap {
     const flat = (g: THREE.BufferGeometry) => g.rotateX(-Math.PI / 2);
     this.areas = marks(flat(new THREE.CircleGeometry(1, 64)), 256, 0.13, 0);
     this.rings = marks(flat(new THREE.RingGeometry(0.975, 1, 96)), 256, 0.85, 1);
-    this.links = marks(flat(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0)), 512, 0.9, 2);
+    this.links = marks(flat(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0)), 2048, 0.9, 2);
     this.trails = marks(flat(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0)), 4096, 0.55, 3);
     this.icons = marks(flat(new THREE.CircleGeometry(1, 4).rotateZ(Math.PI / 4)), 1024, 0.95, 4);
     this.depots = marks(flat(new THREE.CircleGeometry(1, 6).rotateZ(Math.PI / 6)), 256, 1, 5);
@@ -171,6 +173,31 @@ export class LogisticsMap {
             y(da.col, da.row),
             pixel * 5,
             networkColour(da.network),
+          );
+        }
+      }
+      // Trade links: a dashed gold line between trade houses that trade; solid where the player linked them.
+      const trade = frame?.tradeLinks;
+      for (let i = 0; trade && i + 4 < trade.length; i += 5) {
+        const pa = offsetToWorld(trade[i]!, trade[i + 1]!);
+        const pb = offsetToWorld(trade[i + 2]!, trade[i + 3]!);
+        const ty = Math.max(y(trade[i]!, trade[i + 1]!), y(trade[i + 2]!, trade[i + 3]!)) + 0.05;
+        const len = Math.hypot(pb.x - pa.x, pb.y - pa.y);
+        const dash = pixel * 16;
+        const solid = trade[i + 4] === 1;
+        const pieces = solid ? 1 : Math.max(1, Math.floor(len / (dash * 1.6)));
+        for (let k = 0; k < pieces; k++) {
+          const t0 = solid ? 0 : (k * dash * 1.6) / len;
+          const t1 = solid ? 1 : Math.min(1, t0 + dash / len);
+          this.bar(
+            this.links,
+            pa.x + (pb.x - pa.x) * t0,
+            pa.y + (pb.y - pa.y) * t0,
+            pa.x + (pb.x - pa.x) * t1,
+            pa.y + (pb.y - pa.y) * t1,
+            ty,
+            pixel * (solid ? 5 : 4),
+            TRADE_LINK_COLOUR,
           );
         }
       }

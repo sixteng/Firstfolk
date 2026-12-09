@@ -29,6 +29,10 @@ export interface FrameBuilding {
    * Left out for finished buildings.
    */
   construction?: number;
+  /** Builders at work on a construction site. */
+  builders?: number;
+  /** Finds nothing to work in reach, e.g. a farm without field land: it draws no fields. */
+  noResource?: boolean;
 }
 
 export interface FrameHouse {
@@ -77,6 +81,11 @@ export interface FrameSnapshot {
   caravans?: Int32Array;
   /** Doorstep piles: col, row, good index, amount. */
   piles?: Int32Array;
+  /**
+   * Trade links between trade houses: col, row, col, row, linked, per pair.
+   * linked = 1 for a link the player made; 0 for two unlinked houses, which may trade with each other too.
+   */
+  tradeLinks?: Int32Array;
 }
 
 /** View settings that override what the snapshot says. For playtests and art review; never game state. */

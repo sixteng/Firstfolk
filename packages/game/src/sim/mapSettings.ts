@@ -41,7 +41,8 @@ export const MAP_OPTIONS: readonly MapOption[] = [
       { label: 'Large (6k tiles)', value: 96 },
       { label: 'Huge (8k tiles)', value: 128 },
     ],
-    normal: 3,
+    // Medium: plenty of room, and a new game starts quicker than on the huge map.
+    normal: 1,
   },
   {
     key: 'water',

@@ -79,6 +79,8 @@ function modelUrl(file: string): string | null {
 
 /** Status value of a production building that is working (see @game/production). */
 const WORKING = 0;
+/** Status of a building that finds nothing to work in reach (a farm with no field land). */
+const NO_RESOURCE = 6;
 
 /** Ids for trade houses and caravans among buildings and porters, clear of theirs. */
 const TRADE_IDS = 1_000_000;
@@ -124,6 +126,8 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
         level: b.level,
         working: b.status === WORKING && b.workers > 0,
         workers: b.workers,
+        ...(b.construction !== undefined ? { construction: b.construction, builders: b.builders ?? 0 } : {}),
+        ...(b.status === NO_RESOURCE ? { noResource: true } : {}),
       })) ?? []),
       // Trade houses draw as a building type until they have their own art.
       ...(trade?.houses.map((h) => ({
@@ -155,7 +159,25 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
     porters: logistics?.porters,
     caravans: caravansOf(logistics, trade),
     piles: logistics?.piles,
+    tradeLinks: tradeLinksOf(trade),
   };
+}
+
+/** Pairs of trade houses that trade, for the logistics map: links, and unlinked houses in different networks. */
+function tradeLinksOf(trade?: TradeSnapshot): Int32Array | undefined {
+  const houses = trade?.houses ?? [];
+  if (houses.length < 2) return undefined;
+  const out: number[] = [];
+  for (let i = 0; i < houses.length; i++) {
+    for (let j = i + 1; j < houses.length; j++) {
+      const a = houses[i]!;
+      const b = houses[j]!;
+      const linked = a.links.includes(b.id);
+      const open = a.links.length === 0 && b.links.length === 0 && a.network !== b.network;
+      if (linked || open) out.push(a.col, a.row, b.col, b.row, linked ? 1 : 0);
+    }
+  }
+  return out.length > 0 ? Int32Array.from(out) : undefined;
 }
 
 /** A game to start after the page reloads (leaving a running game reloads the page). */

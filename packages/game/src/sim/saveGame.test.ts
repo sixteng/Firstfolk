@@ -167,9 +167,10 @@ describe('headless runs from a seed code', () => {
 describe('map settings', () => {
   it('change the generated world', () => {
     const small = startGame({ seed: 3, map: SMALL }).game.sim;
-    const huge = startGame({ seed: 3, map: NORMAL_MAP }).game.sim;
+    const normal = startGame({ seed: 3, map: NORMAL_MAP }).game.sim;
     expect((small.snapshot().modules['world'] as WorldSnapshot).widthChunks).toBe(32);
-    expect((huge.snapshot().modules['world'] as WorldSnapshot).widthChunks).toBe(128);
+    // A new game defaults to a medium map.
+    expect((normal.snapshot().modules['world'] as WorldSnapshot).widthChunks).toBe(64);
     const wet = startGame({ seed: 3, map: { ...SMALL, water: 3 } }).game.sim;
     expect(wet.hash()).not.toBe(small.hash());
   });

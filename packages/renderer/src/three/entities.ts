@@ -15,6 +15,7 @@ import type { ModelLibrary } from './models';
 import { PoolSet } from './pool';
 import { Settlers } from './settlers';
 import { FINISHED } from './soup';
+import type { TilePaths } from './tilePaths';
 
 const SQRT3 = 1.7320508075688772;
 /** A porter's first step, before we have seen how fast they walk. */
@@ -23,6 +24,40 @@ const FIRST_STEP_MS = 700;
 const COMMUTE_UNITS_PER_TICK = 0.17;
 /** Commutes longer than this part of a day aren't walked: those workers are simply at work. */
 const LONGEST_COMMUTE = 0.18;
+/** How fast a builder walks to a new construction site, in world units per second. */
+const BUILDER_UNITS_PER_SECOND = 1.7;
+
+/** A walk along tile centres: points and the distance to each from the start. */
+interface Walk {
+  xs: number[];
+  zs: number[];
+  at: number[];
+  length: number;
+}
+
+function walkOf(points: { x: number; z: number }[]): Walk {
+  const w: Walk = { xs: [], zs: [], at: [], length: 0 };
+  for (const p of points) {
+    if (w.xs.length > 0) w.length += Math.hypot(p.x - w.xs[w.xs.length - 1]!, p.z - w.zs[w.zs.length - 1]!);
+    w.xs.push(p.x);
+    w.zs.push(p.z);
+    w.at.push(w.length);
+  }
+  return w;
+}
+
+/** Position and heading `d` world units along a walk. */
+function alongWalk(w: Walk, d: number): { x: number; z: number; yaw: number } {
+  let k = 1;
+  while (k < w.xs.length - 1 && w.at[k]! < d) k++;
+  const ax = w.xs[k - 1]!;
+  const az = w.zs[k - 1]!;
+  const bx = w.xs[k] ?? ax;
+  const bz = w.zs[k] ?? az;
+  const seg = Math.max(1e-6, (w.at[k] ?? 0) - w.at[k - 1]!);
+  const t = Math.min(1, Math.max(0, (d - w.at[k - 1]!) / seg));
+  return { x: ax + (bx - ax) * t, z: az + (bz - az) * t, yaw: Math.atan2(bx - ax, bz - az) };
+}
 
 /** Small stable number per tile, for variety that never changes between frames or machines. */
 export function tileHash(col: number, row: number): number {
@@ -131,8 +166,8 @@ export class Entities {
   private readonly s = new THREE.Vector3(1, 1, 1);
   private readonly up = new THREE.Vector3(0, 1, 0);
   private goodColours = new Map<string, THREE.Color>();
-  /** Commute pairs (building:house) whose straight walk crosses water. */
-  private readonly wet = new Map<string, boolean>();
+  /** When each construction site's builder was first seen, for the walk there. By building id. */
+  private readonly builderSince = new Map<number, number>();
 
   constructor(
     scene: THREE.Scene,
@@ -147,6 +182,8 @@ export class Entities {
     private readonly walkable: (x: number, z: number) => boolean,
     /** Could a field lie on this tile: open, vegetated land with no tree, rock or worn path? */
     private readonly fieldable: (col: number, row: number) => boolean,
+    /** Walks round buildings, for commuters and builders. */
+    private readonly paths: TilePaths,
     uniforms: SharedUniforms,
     url: (file: string) => string | null,
   ) {
@@ -271,6 +308,17 @@ export class Entities {
     this.track(frame.porters, false, now);
     this.track(frame.caravans, true, now);
     for (const [id, w] of this.walkers) if (w.seen !== this.serial) this.walkers.delete(id);
+    // Cached walks hold while the buildings stand where they did.
+    const places: number[] = [];
+    for (const list of [frame.buildings, frame.houses, frame.depots])
+      for (const b of list ?? []) places.push(b.row * 65536 + b.col);
+    places.sort((a, b) => a - b);
+    this.paths.setVersion(places.join(','));
+    const building = new Set<number>();
+    for (const b of frame.buildings ?? [])
+      if (b.construction !== undefined && (b.builders ?? 0) > 0) building.add(b.id);
+    for (const id of [...this.builderSince.keys()]) if (!building.has(id)) this.builderSince.delete(id);
+    for (const id of building) if (!this.builderSince.has(id)) this.builderSince.set(id, now);
   }
 
   /** Move walkers (porters or caravans) towards the tiles a snapshot gives them. */
@@ -407,18 +455,86 @@ export class Entities {
     return this.manifest.jobs?.[type] ?? this.manifest.jobs?.['*'] ?? {};
   }
 
-  /** Is the straight walk between two points dry the whole way? Cached per pair. */
-  private dry(key: string, ax: number, az: number, bx: number, bz: number): boolean {
-    let wet = this.wet.get(key);
-    if (wet === undefined) {
-      const d = Math.hypot(bx - ax, bz - az);
-      const steps = Math.max(1, Math.ceil(d / 0.8));
-      wet = false;
-      for (let k = 0; k <= steps && !wet; k++)
-        wet = !this.walkable(ax + ((bx - ax) * k) / steps, az + ((bz - az) * k) / steps);
-      this.wet.set(key, wet);
+  /**
+   * The walk from one site's entry to another's, over land and round the
+   * buildings between, or null if there is no way.
+   */
+  private walkBetween(a: Site, b: Site): Walk | null {
+    const tiles = this.paths.between(a.col, a.row, b.col, b.row);
+    if (!tiles) return null;
+    const points = [this.socketAt(a, 'entry', [0, 0.95, 0])];
+    for (let k = 1; k < tiles.length - 1; k++) {
+      const p = offsetToWorld(tiles[k]![0], tiles[k]![1]);
+      points.push({ x: p.x, z: p.y, yaw: 0 });
     }
-    return !wet;
+    points.push(this.socketAt(b, 'entry', [0, 0.95, 0]));
+    return walkOf(points);
+  }
+
+  /** The house nearest to a site, or null. */
+  private nearestHouse(site: Site, houses: Site[]): Site | null {
+    const door = this.socketAt(site, 'entry', [0, 0.95, 0]);
+    let home: Site | null = null;
+    let best = Infinity;
+    for (const h of houses) {
+      const p = offsetToWorld(h.col, h.row);
+      const d = (p.x - door.x) ** 2 + (p.y - door.z) ** 2;
+      if (d < best) {
+        best = d;
+        home = h;
+      }
+    }
+    return home;
+  }
+
+  /**
+   * The builder of a construction site: walking there from the nearest house
+   * when first sent, then hammering in front of it. Looks only: the game
+   * counts a builder as a worker of the site.
+   */
+  private drawBuilder(b: FrameBuilding, site: Site, houses: Site[], now: number): void {
+    if ((b.builders ?? 0) === 0) return;
+    const job = this.job('builder');
+    const look = tileHash(b.col + 11, b.row + 5) >>> 4;
+    const spot = this.socketAt(site, 'entry', [0, 0.95, 0]);
+    const since = this.builderSince.get(b.id) ?? now;
+    const home = this.nearestHouse(site, houses);
+    const walk = home ? this.walkBetween(home, site) : null;
+    const walked = ((now - since) / 1000) * BUILDER_UNITS_PER_SECOND;
+    if (walk && walked < walk.length) {
+      const p = alongWalk(walk, walked);
+      const loop = this.settlers.loop('walk');
+      this.settlers.add({
+        x: p.x,
+        y: this.groundAt(p.x, p.z),
+        z: p.z,
+        yaw: p.yaw,
+        clip: 'walk',
+        phase: walked / Math.max(0.01, loop.units),
+        look,
+        role: 'worker',
+        hat: job.hat,
+        tool: job.tool,
+      });
+      return;
+    }
+    const clip = job.work ?? 'work-hammer';
+    // Facing the building, a little to one side of its entry.
+    const side = ((look & 7) - 3.5) * 0.08;
+    const x = spot.x + Math.cos(site.yaw) * side;
+    const z = spot.z - Math.sin(site.yaw) * side;
+    this.settlers.add({
+      x,
+      y: this.groundAt(x, z),
+      z,
+      yaw: site.yaw + Math.PI,
+      clip,
+      phase: now / 1000 / this.settlers.loop(clip).seconds + (look & 1023) * 0.01,
+      look,
+      role: 'worker',
+      hat: job.hat,
+      tool: job.tool,
+    });
   }
 
   /**
@@ -480,10 +596,12 @@ export class Entities {
         const site = { col: b.col, row: b.row, yaw, sockets: spec.sockets?.[v] };
         sites.set(siteKey(b.col, b.row), site);
         if (progress >= FINISHED) this.drawWorker(b, site, houses, now, clock);
+        else this.drawBuilder(b, site, houses, now);
       }
       const fieldStage = fieldStageAt(overrides.season ?? f.time?.season ?? 'summer', f.time, overrides);
       for (const b of f.buildings ?? []) {
-        if (FIELD_BUILDINGS.has(b.type) && progressOf(b.construction) >= FINISHED)
+        // No fields where the farm finds no field land: the game wouldn't farm there.
+        if (FIELD_BUILDINGS.has(b.type) && !b.noResource && progressOf(b.construction) >= FINISHED)
           this.drawFields(b, sites, siteKey, season, fieldStage);
       }
 
@@ -587,48 +705,35 @@ export class Entities {
     };
     if (!clock || houses.length === 0) return atWork();
 
-    // Home: the nearest house.
-    const door = this.socketAt(site, 'entry', [0, 0.95, 0]);
-    let home = houses[0]!;
-    let best = Infinity;
-    for (const h of houses) {
-      const p = offsetToWorld(h.col, h.row);
-      const d = (p.x - door.x) ** 2 + (p.y - door.z) ** 2;
-      if (d < best) {
-        best = d;
-        home = h;
-      }
-    }
-    const from = this.socketAt(home, 'entry', [0, 0.95, 0]);
-    const dist = Math.hypot(door.x - from.x, door.z - from.z);
+    // Home: the nearest house. The walk goes round the buildings in between.
+    const home = this.nearestHouse(site, houses)!;
+    const route = this.walkBetween(home, site);
+    if (!route) return atWork();
+    const dist = route.length;
     const tpd = clock.ticksPerDay;
     const walk = Math.max(1, dist / COMMUTE_UNITS_PER_TICK);
-    const key = `${b.col},${b.row}:${home.col},${home.row}`;
-    if (walk > tpd * LONGEST_COMMUTE || !this.dry(key, from.x, from.z, door.x, door.z)) return atWork();
+    if (walk > tpd * LONGEST_COMMUTE) return atWork();
 
     // The game day starts at dawn (see lighting): out early in the morning, home at dusk.
     const t = clock.tickOfDay;
     const leave = tpd * (0.02 + ((look & 255) / 255) * 0.05);
     const back = tpd * (0.5 + (((look >> 8) & 255) / 255) * 0.05);
     let along: number;
-    let ax = from.x;
-    let az = from.z;
-    let bx = door.x;
-    let bz = door.z;
+    let backwards = false;
     if (t >= leave && t < leave + walk) along = (t - leave) / walk;
     else if (t >= back && t < back + walk) {
       along = (t - back) / walk;
-      [ax, az, bx, bz] = [door.x, door.z, from.x, from.z];
+      backwards = true;
     } else if (t >= leave + walk && t < back) return atWork();
     else return; // at home
-    const x = ax + (bx - ax) * along;
-    const z = az + (bz - az) * along;
+    const p = alongWalk(route, (backwards ? 1 - along : along) * dist);
+    const { x, z } = p;
     const loop = this.settlers.loop('walk');
     this.settlers.add({
       x,
       y: this.groundAt(x, z),
       z,
-      yaw: Math.atan2(bx - ax, bz - az),
+      yaw: backwards ? p.yaw + Math.PI : p.yaw,
       clip: 'walk',
       phase: (along * dist) / Math.max(0.01, loop.units),
       look,
