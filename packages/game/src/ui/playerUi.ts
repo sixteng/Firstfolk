@@ -32,6 +32,7 @@ import {
   depotAreaHighlights,
   startZoneHighlights,
   depotReachQuery,
+  isUnderConstruction,
   MapIndex,
   networkNote,
   networksTouched,
@@ -469,8 +470,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   let lastHighlights = '';
   function refreshHighlights(): void {
     const list: Highlight[] = [];
-    // Mark where things stand, construction sites included.
-    for (const t of index.things) list.push({ col: t.col, row: t.row, style: 'site' });
+    // Mark construction sites on the ground. Finished buildings get no ground mark: the model shows them.
+    for (const t of index.things)
+      if (isUnderConstruction(t)) list.push({ col: t.col, row: t.row, style: 'site' });
     if (selected?.kind === 'depot') {
       const d = selected.info;
       list.push(...areaHighlights(d.col, d.row, d.radius, 'area', d.unserved, d.network));

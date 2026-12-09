@@ -1,4 +1,5 @@
 import type { DepotSnapshot } from '@game/logistics';
+import { Status, type BuildingSnapshot } from '@game/production';
 import type { HouseSnapshot } from '@game/population';
 import { describe, expect, it } from 'vitest';
 import {
@@ -6,6 +7,7 @@ import {
   canBuildQuery,
   depotAreaHighlights,
   HQ_RADIUS,
+  isUnderConstruction,
   MapIndex,
   networkNote,
   networksTouched,
@@ -183,5 +185,33 @@ describe('construction sites in the map index', () => {
       logistics: { depots: [depot(5, 6)], porters: new Int32Array(), goods: [], piles: new Int32Array() },
     });
     expect(after.same(before)).toMatchObject({ kind: 'depot', col: 5, row: 6 });
+  });
+});
+
+describe('isUnderConstruction', () => {
+  const building = (construction?: number): BuildingSnapshot => ({
+    id: 1,
+    type: 'woodcutter',
+    col: 3,
+    row: 4,
+    level: 0,
+    workers: 0,
+    workersWanted: 1,
+    maxWorkers: 1,
+    status: Status.Working,
+    recipe: null,
+    percent: 0,
+    rationTier: null,
+    doorstep: 0,
+    ...(construction === undefined ? {} : { construction }),
+  });
+
+  it('marks sites and unfinished buildings, not finished ones', () => {
+    const site = { site: 2, kind: 'house', col: 1, row: 1, construction: 40, builders: 1, materials: {} };
+    expect(isUnderConstruction({ kind: 'site', id: 2, col: 1, row: 1, info: site })).toBe(true);
+    expect(isUnderConstruction({ kind: 'building', id: 1, col: 3, row: 4, info: building(0) })).toBe(true);
+    expect(isUnderConstruction({ kind: 'building', id: 1, col: 3, row: 4, info: building() })).toBe(false);
+    expect(isUnderConstruction({ kind: 'house', id: 0, col: 1, row: 2, info: house(1, 2) })).toBe(false);
+    expect(isUnderConstruction({ kind: 'depot', id: 0, col: 5, row: 6, info: depot(5, 6) })).toBe(false);
   });
 });

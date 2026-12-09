@@ -83,6 +83,11 @@ export function thingKind(t: Thing): string {
   }
 }
 
+/** Whether a thing is still being built: a house/depot/trade-house site, or a production building under construction. */
+export function isUnderConstruction(t: Thing): boolean {
+  return t.kind === 'site' || (t.kind === 'building' && t.info.construction !== undefined);
+}
+
 /**
  * Where everything stands, rebuilt from each snapshot: every building of every
  * kind once in `things`, and the tiles a click selects it on. A thing owns its
