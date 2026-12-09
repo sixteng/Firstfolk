@@ -107,8 +107,8 @@ export function buildWorld(name: WorldName): World {
     }
     bot.advanceDays(3);
     // A building site to show, if the town has finished them all by now.
-    const sites = bot.q('sites') as { kind: string }[];
-    if (!sites.some((x) => x.kind !== 'trade-house')) {
+    const building = bot.q('buildings') as { construction?: number }[];
+    if (!building.some((b) => b.construction !== undefined)) {
       for (const d of depots) if (bot.build('well', d, 8)) break;
     }
   }

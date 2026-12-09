@@ -236,6 +236,9 @@ export interface DepotRecord {
   network: number;
   bunks: number;
   porters: number;
+  /** Its tile, where settlers moving in walk to when the network has no house. Old saves lack it. */
+  col?: number;
+  row?: number;
 }
 
 const REMOVED = -1;
@@ -351,9 +354,9 @@ declare module '@game/sim' {
   interface SimEvents {
     /**
      * Logistics: a depot at `site` has this many bunks (0 when it is removed).
-     * Porters live there and are recruited from the network's pool.
+     * Porters live there and are recruited from the network's pool. `col`, `row`: its tile.
      */
-    'workforce/depotBunks': { site: number; bunks: number };
+    'workforce/depotBunks': { site: number; bunks: number; col?: number; row?: number };
     /** The network founded the HQ: a finished depot at `site`. Its quarters and the first settlers move in. */
     'settlement/founded': { site: number; col: number; row: number };
     /** Population: newcomers came to the player's settlement, bound for `network`. */
@@ -870,9 +873,9 @@ function hqHouse(s: PopulationState): number {
  * where they came from: the caller has taken them out.
  */
 function walk(s: PopulationState, from: number, to: number, count: number, clothed: number, ctx: Ctx): void {
-  const b = firstHouse(s, to);
+  const [toCol, toRow] = homeTile(s, to)!;
   pool(s, to).incoming += count;
-  const tiles = distance(s.houseCol[from]!, s.houseRow[from]!, s.houseCol[b]!, s.houseRow[b]!);
+  const tiles = distance(s.houseCol[from]!, s.houseRow[from]!, toCol, toRow);
   s.migrantTo.push(to);
   s.migrantCount.push(count);
   s.migrantClothed.push(clothed);
@@ -880,8 +883,8 @@ function walk(s: PopulationState, from: number, to: number, count: number, cloth
   ctx.emit('population/traffic', {
     fromCol: s.houseCol[from]!,
     fromRow: s.houseRow[from]!,
-    toCol: s.houseCol[b]!,
-    toRow: s.houseRow[b]!,
+    toCol,
+    toRow,
     amount: count,
   });
 }
@@ -997,6 +1000,20 @@ function leave(s: PopulationState, ctx: Ctx): void {
 }
 
 /** The house with the lowest id in a network, or -1. Migrants walk between these. */
+/**
+ * Where settlers moving into a network go: its first house, or else its first
+ * depot's bunks (an outpost with no house yet). Null if it has neither.
+ */
+function homeTile(s: PopulationState, network: number): [number, number] | null {
+  const h = firstHouse(s, network);
+  if (h >= 0) return [s.houseCol[h]!, s.houseRow[h]!];
+  for (const site of sortedKeys(s.depots)) {
+    const d = s.depots.get(site)!;
+    if (d.network === network && d.bunks > 0 && isInt(d.col) && isInt(d.row)) return [d.col, d.row];
+  }
+  return null;
+}
+
 function firstHouse(s: PopulationState, network: number): number {
   for (let h = 0; h < s.houseLevel.length; h++) {
     if (s.houseLevel[h] !== REMOVED && s.houseNetwork[h] === network) return h;
@@ -1313,15 +1330,14 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       } else if (d['blocked'] === false && at >= 0) s.blockedFuel.splice(at, 1);
     },
 
-    /** { from, to, count } — free settlers walk to another network that has free homes. */
+    /** { from, to, count } — free settlers walk to another network that has free homes or depot bunks. */
     'population/migrate'(s, d, ctx) {
       if (!isObj(d) || !isInt(d['from']) || !isInt(d['to']) || !isInt(d['count'])) return;
       const from = s.nets.get(d['from']);
       const to = s.nets.get(d['to']);
       if (!from || !to || d['from'] === d['to'] || d['to'] < 0) return;
       const a = firstHouse(s, d['from']);
-      const b = firstHouse(s, d['to']);
-      if (a < 0 || b < 0) return;
+      if (a < 0 || !homeTile(s, d['to'])) return;
       const count = Math.min(d['count'], free(from), roomIn(to));
       if (count <= 0) return;
       const clothed = Math.floor((count * from.clothed) / from.pop);
@@ -1473,13 +1489,17 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       }
     },
 
-    'workforce/depotBunks'(s, { site, bunks }, ctx) {
+    'workforce/depotBunks'(s, { site, bunks, col, row }, ctx) {
       const d = s.depots.get(site) ?? {
         network: ctx.service('network').networkOf(site),
         bunks: 0,
         porters: 0,
       };
       d.bunks = Math.max(0, bunks);
+      if (isInt(col) && isInt(row)) {
+        d.col = col;
+        d.row = row;
+      }
       s.depots.set(site, d);
       if (d.bunks === 0 && d.porters > 0) {
         pool(s, d.network).porters -= d.porters;
