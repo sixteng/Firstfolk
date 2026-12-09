@@ -940,7 +940,8 @@ export class Entities {
     if (pace > 0) {
       // Back and forth along the facing at the clip's own speed, so feet don't slide.
       const speed = loop.units > 0 ? loop.units / loop.seconds : 1;
-      const d = ((now / 1000) * speed) % (2 * pace);
+      // Starts (now = 0) on the figure's own tile, walking out.
+      const d = ((now / 1000) * speed + pace / 2) % (2 * pace);
       const out = d < pace;
       const along = (out ? d : 2 * pace - d) - pace / 2;
       x += Math.sin(yaw) * along;

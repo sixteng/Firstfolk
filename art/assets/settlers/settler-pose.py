@@ -13,7 +13,7 @@ POSES = [  # (label, look variant, pose, hat, tool)
     ("chop woodcutter",       3, lambda: S.pose_chop(.55),      "woodcutter",  "axe"),
     ("hammer builder",        4, lambda: S.pose_hammer(.55),    "builder",     "hammer"),
     ("pick miner",            5, lambda: S.pose_chop(.3),       "miner",       "pick"),
-    ("scythe farmer",         0, S.pose_scythe,                 "farmer",      "scythe"),
+    ("scythe farmer",         0, lambda: S.pose_mow(.0),                 "farmer",      "scythe"),
     ("saw sawyer",            1, S.pose_saw,                    "builder",     "saw"),
     ("hold stonecutter",      2, S.pose_hold,                   "stonecutter", "pick"),
     ("idle baker",            3, lambda: S.pose_idle(.3),       "baker",       None),

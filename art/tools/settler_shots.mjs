@@ -17,6 +17,9 @@ const ids = await p.evaluate((f) => window.gallery.gallery.items.filter((i) => i
 const shots = {};
 for (const id of ids) {
   await p.evaluate((id) => window.gallery.focus(id, 40), id);
+  // Pacing figures (walk, walk-carry) stand on their own tile at clock 0; the others keep the clock
+  // where it is, so the sheet shows a moment mid-clip.
+  await p.evaluate((walk) => window.gallery.setClock(walk ? 120 : 600), id.includes(':walk'));
   await p.waitForTimeout(500);
   shots[id] = (await p.screenshot({ clip: { x: 440, y: 250, width: 120, height: 120 } })).toString('base64');
 }
