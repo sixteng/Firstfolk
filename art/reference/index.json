@@ -51,6 +51,10 @@
   "meshHash": "a301299b8759d5cc",
   "image": "coal.jpg"
  },
+ "coal-mine": {
+  "meshHash": "018abea48aff00b3",
+  "image": "coal-mine.jpg"
+ },
  "depot-0": {
   "meshHash": "f25f4eed5e9b798c",
   "image": "depot-0.jpg"
@@ -159,6 +163,10 @@
   "meshHash": "99f038ad953415f1",
   "image": "iron.jpg"
  },
+ "iron-mine": {
+  "meshHash": "8c69e37a09b0d45d",
+  "image": "iron-mine.jpg"
+ },
  "iron-ore": {
   "meshHash": "11768c256a8489d0",
   "image": "iron-ore.jpg"
@@ -238,6 +246,10 @@
  "sheep-farm": {
   "meshHash": "c6f45f7f6c934b17",
   "image": "sheep-farm.jpg"
+ },
+ "smelter": {
+  "meshHash": "d477d965ac44df76",
+  "image": "smelter.jpg"
  },
  "smokehouse": {
   "meshHash": "99f178cbadc9b894",
