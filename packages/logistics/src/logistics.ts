@@ -901,8 +901,8 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
         let avail = pile[g]! - val(s.sTaken, site, g);
         const allowed = ruleOf(s, d, g) === Rule.Allow;
         while (avail > 0 && idle[d]!.length > 0 && wanted(s, ctx, s.dNetwork[d]!, g)) {
-          // A good this depot doesn't store goes to a neighbour that does.
-          const to = allowed ? (hasRoom(s, ctx, d) ? d : -1) : storeElsewhere(s, ctx, d, g);
+          // A good this depot doesn't store, or has no room for, goes to a neighbour that does.
+          const to = allowed && hasRoom(s, ctx, d) ? d : storeElsewhere(s, ctx, d, g);
           if (to < 0) break;
           const p = take(d);
           startFetch(s, p, site, g, DEST_DEPOT, to, field.pathFromOrigin(s.sCol[site]!, s.sRow[site]!)!);

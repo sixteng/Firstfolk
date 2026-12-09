@@ -141,6 +141,23 @@ describe('logistics', () => {
     expect(units(p(sim).pickedUp, site, 'planks')).toBe(2);
   });
 
+  it('stores goods at a neighbour when their own depot is full', () => {
+    const sim = makeSim({ logistics: { startStock: [] } });
+    command(sim, 'logistics/placeDepot', { col: 20, row: 30 });
+    command(sim, 'logistics/placeDepot', { col: 33, row: 30 });
+    run(sim, 1);
+    command(sim, 'network/addStock', { network: 0, good: 'stone', amount: 80 });
+    command(sim, 'network/setKeep', { network: 0, good: 'planks', amount: 50 });
+    const { net } = p(sim);
+    const site = net.addSite(23, 30);
+    expect(log(sim).sDepot[site]).toBe(0);
+    net.offer(site, 'planks', 6);
+    run(sim, 1500);
+    const s = log(sim);
+    expect(units(p(sim).pickedUp, site, 'planks')).toBe(6);
+    expect(s.dStock[1]![s.goods.indexOf('planks')]).toBe(6);
+  });
+
   it('relays goods between depots of one network', () => {
     const sim = makeSim({ logistics: { startStock: [] } });
     command(sim, 'logistics/placeDepot', { col: 20, row: 30 });
