@@ -18,7 +18,7 @@ export interface StockWindowHost {
   selectDepot(id: number): void;
   close(): void;
   /** The building panel's tab strip, Storage chosen. */
-  tabs(): HTMLElement;
+  tabs(): Node;
 }
 
 export interface StockWindow {
