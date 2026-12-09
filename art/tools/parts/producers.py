@@ -77,11 +77,13 @@ def side_lean_to_roof(p, x, y, w, d, high_h, low_h, oh=.2, th=.08, kind="plank")
     p.stage = s0
 
 
-def sawing_trestle(p, x, y, L, zl, r=.2, boards=2):
+def sawing_trestle(p, x, y, L, zl, r=.2, boards=2, move=0):
     """The sawmill's job prop: a fat log raised high on two trestles along x, half sawn.
 
     The right half is cut flat on top and pale boards peel off it; a wide bright pit-saw blade stands
     in the cut (blade face towards the camera), with handles above and below the log.
+    move: _MOVE tag for the saw (blade and both handles), which pumps up and down through the cut.
+    Returns the saw's centre (the hub).
     """
     for tx in (x - L * .3, x + L * .3):
         zt = zl - r - .06
@@ -102,12 +104,15 @@ def sawing_trestle(p, x, y, L, zl, r=.2, boards=2):
               colour=lambda co, n: C["log_end"] if n.z > .5 else C["plank"], bevel=.012)
     # the pit saw: a wide blade through the log, tiller handle on top, box handle below
     bz0, bz1 = zl - .75, zl + .85
+    keep, p.move = p.move, move
     p.box((.32, .035, bz1 - bz0), loc=(cut, y - .02, (bz0 + bz1) / 2), colour=C["iron_light"], bevel=.008)
     for k in range(5):  # teeth on the leading edge
         p.box((.05, .036, .05), loc=(cut - .17, y - .02, bz0 + .2 + k * .25), rot=(0, .78, 0), colour=C["iron_light"])
     p.box((.07, .6, .07), loc=(cut, y - .02, bz1 + .05), colour=C["plank_dark"], bevel=.01)      # tiller
     p.box((.06, .06, .3), loc=(cut, y - .02, bz1 + .2), colour=C["plank_dark"], bevel=.01)
     p.box((.06, .45, .06), loc=(cut, y - .02, bz0 - .03), colour=C["plank_dark"], bevel=.01)     # box handle
+    p.move = keep
+    return (cut, y - .02, zl)
 
 
 def sawdust(p, x, y, r=.4, pale=False):

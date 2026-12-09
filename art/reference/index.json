@@ -56,23 +56,23 @@
   "image": "coal.jpg"
  },
  "coal-mine": {
-  "meshHash": "018abea48aff00b3",
+  "meshHash": "09a74108b1dc7165",
   "image": "coal-mine.jpg"
  },
  "depot-0": {
-  "meshHash": "f25f4eed5e9b798c",
+  "meshHash": "7b5d3af71779a84e",
   "image": "depot-0.jpg"
  },
  "depot-1": {
-  "meshHash": "a50abc33f5880034",
+  "meshHash": "2f7eea7a80e82b1e",
   "image": "depot-1.jpg"
  },
  "depot-2": {
-  "meshHash": "9ca5081035e058fe",
+  "meshHash": "aa314bda69a65a0c",
   "image": "depot-2.jpg"
  },
  "farm": {
-  "meshHash": "b7a9c13d7bb84e59",
+  "meshHash": "1db931873bef159e",
   "image": "farm.jpg"
  },
  "field-wheat-0": {
@@ -104,7 +104,7 @@
   "image": "fish.jpg"
  },
  "fisher": {
-  "meshHash": "03b9c9200329dd03",
+  "meshHash": "91526b545018dffd",
   "image": "fisher.jpg"
  },
  "flour": {
@@ -156,15 +156,15 @@
   "image": "hides.jpg"
  },
  "house-0": {
-  "meshHash": "c6b866a3328734d8",
+  "meshHash": "e01f23e8b3b84edd",
   "image": "house-0.jpg"
  },
  "house-1": {
-  "meshHash": "38b09898b037fdc3",
+  "meshHash": "c8e97fc9314c1d98",
   "image": "house-1.jpg"
  },
  "house-2": {
-  "meshHash": "be9625b5cb25c256",
+  "meshHash": "7195815aa4f68575",
   "image": "house-2.jpg"
  },
  "hq": {
@@ -176,7 +176,7 @@
   "image": "iron.jpg"
  },
  "iron-mine": {
-  "meshHash": "8c69e37a09b0d45d",
+  "meshHash": "3210fcbad1833183",
   "image": "iron-mine.jpg"
  },
  "iron-ore": {
@@ -200,7 +200,7 @@
   "image": "meat.jpg"
  },
  "mill": {
-  "meshHash": "1539d41bbaf99a23",
+  "meshHash": "27f369687abdf268",
   "image": "mill.jpg"
  },
  "offcuts": {
@@ -244,7 +244,7 @@
   "image": "salt-works.jpg"
  },
  "sawmill": {
-  "meshHash": "d0586578b455e8b8",
+  "meshHash": "e0c6104f837e8abd",
   "image": "sawmill.jpg"
  },
  "settler": {
@@ -324,7 +324,7 @@
   "image": "toolsmith.jpg"
  },
  "trade-house": {
-  "meshHash": "2f9f6b42051be739",
+  "meshHash": "da81fc402443dac5",
   "image": "trade-house.jpg"
  },
  "tree-leafy-0": {
@@ -388,11 +388,11 @@
   "image": "weaponsmith.jpg"
  },
  "weaver": {
-  "meshHash": "fd6b2467eecda937",
+  "meshHash": "cf78e2f33218b046",
   "image": "weaver.jpg"
  },
  "well": {
-  "meshHash": "b784711177d3f8c8",
+  "meshHash": "235fdc32f0eb45ee",
   "image": "well.jpg"
  },
  "wheat": {
@@ -400,7 +400,7 @@
   "image": "wheat.jpg"
  },
  "woodcutter": {
-  "meshHash": "81f6ba597221a838",
+  "meshHash": "86aef53fbe1afa5b",
   "image": "woodcutter.jpg"
  },
  "wooden-tools": {

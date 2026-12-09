@@ -8,6 +8,8 @@ META = {
     "variants": 6,
     "name": "Depot (level 2)",
     "level": 2,
+    # life effects: the porters' hearth smoke, a flickering yard lantern
+    "effects": {"smoke_0": {"kind": "hearth", "rate": 0.8}, "glow_0": {"radius": 0.6}},
 }
 
 

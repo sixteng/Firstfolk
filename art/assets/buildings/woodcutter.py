@@ -10,6 +10,7 @@
 - Goods are NOT baked in: stock piles are sockets, the game stacks real goods there.
 """
 import math
+import random
 import kit
 from kit import C, mix, smooth
 
@@ -19,6 +20,8 @@ META = {
     "size": "small",
     "variants": 6,
     "name": "Woodcutter's hut",
+    # life effects: hearth smoke from the chimney
+    "effects": {"smoke_0": {"kind": "hearth", "rate": 0.8}},
 }
 
 
@@ -55,11 +58,14 @@ def build(a):
 
     p.stage = 4  # roof, from the eaves up
     kit.gable_roof(p, w, d, pitch, z0 + hgt, oh=r.uniform(.28, .36), kind=roof)
-    if r.random() < .75:  # chimney
-        p.stage = 4.5
-        cx = r.uniform(.3, .85) * (1 if r.random() < .6 else -1)
-        p.box((.32, .32, 1.3), loc=(cx, .35, z0 + hgt + .55),
-              colour=lambda co, n: mix(C["stone_dark"], C["stone"], smooth(1.5, 3.2, co.z)), bevel=.03)
+    # chimney: 75% of huts drew one from the main rng; the rest now get one from their own rng (so
+    # every hut can smoke and the rng order of everything after stays as it was)
+    rc = r if r.random() < .75 else random.Random(a.seed + 1)
+    p.stage = 4.5
+    cx = rc.uniform(.3, .85) * (1 if rc.random() < .6 else -1)
+    p.box((.32, .32, 1.3), loc=(cx, .35, z0 + hgt + .55),
+          colour=lambda co, n: mix(C["stone_dark"], C["stone"], smooth(1.5, 3.2, co.z)), bevel=.03)
+    a.socket("smoke_0", (cx, .35, z0 + hgt + .55 + .65 + .02))
 
     p.stage = 5  # finishing: lean-to woodshed, chopping block, banner, props
     lw = r.uniform(.85, 1.05)

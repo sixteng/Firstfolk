@@ -8,12 +8,15 @@ Level 0: timber or plank cottage with a thatch roof.                       capac
 Level 1: same core raised on a stone socle, plus a side wing, more windows.  capacity 10
 Level 2: two storeys: brick ground floor, jettied timber upper floor, tile roof, wing.  capacity 16
 Sockets: door, entry, in_0 (the firewood rack on the right).
+Life (batch 4): smoke_0 (hearth) on the main chimney, smoking while someone is home. Levels 1 and 2 hang a
+small flickering lantern by the door (glow_0, a lit doorway for the street at night).
 """
 import math
 import random
 import kit
 from kit import C, mix, smooth
 from parts import settlement as S
+from parts import life
 
 CX = .3   # the core sits right of centre; the wing grows on the left
 
@@ -127,11 +130,14 @@ def build(a, level):
     p.stage = 4.5
     chx = CX + (w / 2 - .45) * (1 if fam.random() < .6 else -1)
     S.chimney(p, chx, .3, top, rise * .7 + .55, s=.3 + .03 * level)
+    a.socket("smoke_0", (chx, .3, top + rise * .7 + .55 - .25 + .07))
     if level == 2:
         S.chimney(p, wcx, wcy + .2, z0 + whgt, wd / 2 * .9 + .45, s=.26)
 
     # ---- 5 finishing: firewood rack, door sign, pennant, little props
     p.stage = 5
+    if level:   # a door lantern on the wall right of the door, between the porch post and the window
+        life.lantern(a, x_door + .53, front - .03, z0 + 1.02 + .04 * level, "glow_0")
     S.log_rack(a, CX + w / 2 + .5, .15, w=.75, d=min(1.3, d - .3), yaw_sock=math.pi / 2)
     keep, p.player = p.player, True
     p.box((.3, .04, .18), loc=(x_door, front - .07 - (jet if False else 0), z0 + .84 + .04 * level + .2),

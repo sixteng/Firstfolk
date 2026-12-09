@@ -16,6 +16,14 @@ META = {
     "size": "small",
     "variants": 6,
     "name": "Iron mine",
+    # life effects: windlass turns; the three stamps pound in turn, driven by the turning cam shaft;
+    # the adit lantern flickers
+    "effects": {"hub_0": {"motion": "spin", "speed": 0.25},
+                "hub_1": {"motion": "pump", "axis": "up", "speed": 0.6, "amount": 0.14, "phase": 0.0},
+                "hub_2": {"motion": "pump", "axis": "up", "speed": 0.6, "amount": 0.14, "phase": 0.33},
+                "hub_3": {"motion": "pump", "axis": "up", "speed": 0.6, "amount": 0.14, "phase": 0.67},
+                "hub_4": {"motion": "spin", "speed": 0.6},
+                "glow_0": {"radius": 0.5}},
 }
 
 
@@ -31,6 +39,7 @@ def build(a):
     p.stage = 0      # the mountain is there before anyone digs
     mn.mountain(p, 0, 1.15, r.uniform(3.2, 3.4), 1.9, r.uniform(1.6, 1.8), seed=v * 17 + 5, seam="iron", face_y=face)
 
+    p.stage = 2      # the rust seam lumps show once the face is dug (they floated on bare rock at 0-1)
     for k, zz in enumerate((r.uniform(.45, .55), r.uniform(.85, .95))):
         mn.seam(p, ax - 1.15 + .15 * k, ax - .58, zz, face, "iron", seed=v * 11 + k)
         mn.seam(p, ax + .58, ax + 1.05 - .15 * k, zz + .05, face, "iron", seed=v * 11 + k + 5)
@@ -47,9 +56,10 @@ def build(a):
 
     wx, wy = 1.5, -.05
     mn.shaft_collar(p, wx, wy, .62, wood)
-    mn.windlass(p, wx, wy, wood)
+    a.socket("hub_0", mn.windlass(p, wx, wy, wood, move=1), yaw=math.pi / 2)    # axis = kit x
     stx, sty = -1.15, -1.1
-    mn.ore_stamp(p, stx, sty, wood)
+    for k, h in enumerate(mn.ore_stamp(p, stx, sty, wood, move=2)):
+        a.socket(f"hub_{k + 1}", h, yaw=math.pi / 2)    # stamps pump up (axis in META), cam shaft along x
 
     p.stage = 5
     t = r.uniform(.35, .65)

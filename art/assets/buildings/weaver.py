@@ -16,6 +16,8 @@ META = {
     "size": "small",
     "variants": 6,
     "name": "Weaver",
+    # life effects: the loom's beater swings while the weaver works
+    "effects": {"hub_0": {"motion": "pump", "speed": 0.8, "amount": 0.07}},
 }
 
 
@@ -47,7 +49,7 @@ def build(a):
               colour=mix(C["plank_dark"], C["plank"], .3 + .2 * (i % 2)), bevel=.008)
 
     p.stage = 5
-    fy.loom(p, lx, cy + .1, yaw=0, w=lw - .35)
+    a.socket("hub_0", fy.loom(p, lx, cy + .1, yaw=0, w=lw - .35, move=1), yaw=0.0)   # swings along kit y
     a.socket("work_0", (lx, cy - .6, .08), yaw=math.pi)
 
     # drying rail in the front yard, left of the path

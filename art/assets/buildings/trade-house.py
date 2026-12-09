@@ -15,6 +15,7 @@ from parts import settlement as st
 from parts import producers as pr
 from parts import farmstead as fs
 from parts import smithy as sm
+from parts import life
 
 META = {
     "id": "trade-house",
@@ -22,6 +23,8 @@ META = {
     "size": "medium",
     "variants": 6,
     "name": "Trade house",
+    # life effects: a flickering lantern on the porch post
+    "effects": {"glow_0": {"radius": 0.6}},
 }
 
 
@@ -30,7 +33,8 @@ def build(a):
     walls = ("plank", "timber", "stone", "plank", "timber", "stone")[v % 6]
     roof = ("tile", "thatch", "tile", "thatch", "tile", "tile")[v % 6]
     canopy = ("plank", "plank", "tile")[v % 3]
-    bay_roof = ("plank", "tile", "plank")[(v + 1) % 3]
+    # the cart bay roof is the other material from the main roof, so it reads from the game camera
+    # (it was plank on a near-flat pitch and vanished); see the steeper pitch below
     a.mirror = v % 2 == 1
     w, d = r.uniform(3.2, 3.45), r.uniform(2.1, 2.3)
     hgt, pitch = r.uniform(1.85, 1.95), r.uniform(.95, 1.05)
@@ -67,6 +71,9 @@ def build(a):
     for k in (-1, 1):
         p.box((.12, .12, 1.0), loc=(cx + k * cw_ / 2, yf + .15, zp + .5), colour=C["beam"], bevel=.012)
     p.box((cw_ + .2, .13, .13), loc=(cx, yf + .15, zp + 1.0), colour=C["beam"], bevel=.012)
+    p.stage = 5
+    life.lantern(a, cx - cw_ / 2, yf + .15 - .06, zp + .92, "glow_0", bracket=.18)   # on the left porch post
+    p.stage = 2
     for k in (-1, 1):
         x_end = cx + k * (w / 2 - .05)
         p.box((.08, .08, .5), loc=(x_end, yf + .12, zp + .25), colour=C["beam"], wobble=0)
@@ -143,10 +150,12 @@ def build(a):
     # covered cart bay against the right end with the wagon inside
     bw = r.uniform(1.25, 1.4)
     bxx = xr + bw / 2 + .05
+    bay_lo = 1.0
     for y in (cy - d / 2 + .05, cy + d / 2 - .05):
-        p.box((.1, .1, 1.35), loc=(xr + bw, y, .67), colour=C["beam"], bevel=.01)
-    pr.side_lean_to_roof(p, xr + bw / 2 + .02, cy, bw + .05, d, z0 + 1.45, 1.4, oh=.15, kind=bay_roof)
-    p.box((.06, d - .1, .9), loc=(xr + bw, cy + .1, .45), colour=C["plank_dark"], wobble=0) if v % 3 == 0 else None
+        p.box((.1, .1, bay_lo - .05), loc=(xr + bw, y, (bay_lo - .05) / 2), colour=C["beam"], bevel=.01)
+    pr.side_lean_to_roof(p, xr + bw / 2 + .02, cy, bw + .05, d, z0 + 1.55, bay_lo, oh=.15,
+                         kind="thatch" if roof == "tile" else "tile")
+    p.box((.06, d - .1, .8), loc=(xr + bw, cy + .1, .4), colour=C["plank_dark"], wobble=0) if v % 3 == 0 else None
     sm.wagon(p, bxx, cy - .45, yaw=-math.pi / 2, L=1.5, w=.8)
 
     # hitching rail out front on the left: the caravan stands here to load

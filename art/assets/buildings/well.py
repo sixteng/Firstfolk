@@ -17,6 +17,8 @@ META = {
     "variants": 6,
     "name": "Well",
     "no_windows": True,          # an open well: nothing to glow at night
+    # life effects: the winch drum and crank turn while water is drawn
+    "effects": {"hub_0": {"motion": "spin", "speed": 0.25}},
 }
 
 
@@ -85,7 +87,8 @@ def build(a):
         p.box((2 * R + .08, 2 * R + .08, .07), loc=(wx, wy, hw + .03), colour=C["beam"], bevel=.01)
     fs.water_surface(p, wx, wy, 2 * R - .3, 2 * R - .3, hw + .06, colour=mix(C["water_deep"], C["window"], .5))
     crank = -1 if v % 3 == 2 else 1
-    fs.winch(p, wx, wy, 2 * post_x - .14, top - .5, crank_side=crank, rope_to=hw + .25)
+    fs.winch(p, wx, wy, 2 * post_x - .14, top - .5, crank_side=crank, rope_to=hw + .25, move=1)
+    a.socket("hub_0", (wx, wy, top - .5), yaw=math.pi / 2)   # axis = kit x, along the drum
     tx = wx + R + 1.05
     fs.trough(p, tx, wy - .35, L=r.uniform(1.0, 1.2), kind=trough, yaw=math.pi / 2 + r.uniform(-.15, .15))
 
