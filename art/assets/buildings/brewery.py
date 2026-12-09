@@ -37,7 +37,7 @@ def build(a):
 
     p.stage = 1
     st.plinth(p, w + .3, d + .3, z0, cx=cx, cy=cy)
-    p.box((dw + .3, .55, .14), loc=(dx, cy - d / 2 - .3, .07), colour=C["stone"], bevel=.03)   # threshold apron
+    p.box((dw + .4, 1.0, .14), loc=(dx, cy - d / 2 - .5, .07), colour=C["stone"], bevel=.03)   # threshold apron
 
     p.stage = 2
     if walls == "plank":
@@ -61,10 +61,11 @@ def build(a):
     st.window(a, cx - w / 2, cy + .3, z0 + 1.0, "left")
     st.window(a, cx + w / 2, cy - .1, z0 + 1.0, "right")
 
-    # the kettle stands in the doorway on its firebox, the flue goes up the wall into the roof
+    # the kettle stands on the apron right in front of the open doorway, out from under the eave,
+    # its vapour pipe running back into the wall
     p.stage = 3.5
-    kx, ky = dx, fy - .05
-    fd.kettle(p, kx, ky, z0=.14, r=r.uniform(.42, .47), h=.7)
+    kx, ky = dx, fy - .62
+    fd.kettle(p, kx, ky, z0=.14, r=r.uniform(.42, .47), h=.7, pipe_back=.62)
     a.wnd.box((.3, .05, .12), loc=(kx, ky - .55, .27), colour=C["window_lit"])   # fire under the kettle
 
     p.stage = 4
@@ -98,6 +99,6 @@ def build(a):
     if r.random() < .6:
         st.bench(p, cx + w / 2 - .45, fy - .45, yaw=0)
 
-    a.socket("door", (dx, fy - .5, 0))
+    a.socket("door", (dx + .5, fy - .25, 0))
     a.socket("entry", (dx + .75, fy - 1.3, 0))
     pr.construction_site_at(p, cx, w, d, z0, hgt, cy=cy)

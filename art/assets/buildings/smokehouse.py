@@ -8,6 +8,7 @@ Nothing else in the village is this tall and thin except the mill. Front = -y.
 import math
 import kit
 from kit import C, mix, smooth
+from mathutils import noise, Vector
 from parts import food as fd
 from parts import settlement as st
 from parts import producers as pr
@@ -38,18 +39,23 @@ def build(a):
     p.box((.6, .3, .1), loc=(cx - .2, cy - d / 2 - .25, .05), colour=C["stone"], bevel=.03)
 
     p.stage = 2
+    p.mark()
     if walls == "timber":
         kit.timber_walls(p, w, d, hgt, z0, cx=cx, cy=cy, braces=True)
     else:
         kit.plank_walls(p, w, d, hgt, z0, cx=cx, cy=cy, boards=5)
     p.stage = 3
     if walls == "stone":
-        p.box((w + .1, d + .1, hgt * .7), loc=(cx, cy, z0 + hgt * .35), bevel=.04,
+        p.box((w + .1, d + .1, hgt * .7), loc=(cx, cy, z0 + hgt * .35), bevel=.04, wobble=0,
               colour=lambda co, n: mix(fd.stone_col(co, n), fd.SOOT, .3 * smooth(z0, z0 + hgt, co.z)))
-    # smoke stains running up the walls
-    for sy in (-1,):
-        p.box((w * .7, .02, hgt * .45), loc=(cx, cy + sy * (d / 2 + .035), z0 + hgt * .78),
-              colour=lambda co, n: mix(C["plank_dark"], fd.SOOT, .55 * smooth(z0 + hgt * .55, z0 + hgt, co.z)), wobble=0)
+    # smoke stains: the upper walls darken toward soot under the eaves, in uneven vertical streaks
+    zs0, zs1 = z0 + hgt * .3, z0 + hgt
+
+    def wall_soot(co):
+        streak = .6 + .4 * noise.noise(Vector(((co.x + co.y) * 5.0, v * 1.7, co.z * .4)))
+        return .8 * smooth(zs0, zs1, co.z) * streak
+    fd.soot_paint(p, p.since(), wall_soot)
+    p.box((w + .06, d + .06, .14), loc=(cx, cy, z0 + hgt - .07), colour=fd.SOOT, wobble=0)   # black band under the eaves
     kit.gable_end(p, w, d, pitch, z0 + hgt, fd.SOOT if vents else C["plank_dark"], cx=cx, cy=cy)
     if vents:
         for sx in (-1, 1):
@@ -58,14 +64,39 @@ def build(a):
     st.window(a, cx + w / 2, cy + .1, z0 + 1.0, "right", w=.2, h=.2)
 
     p.stage = 4
-    kit.gable_roof(p, w, d, pitch, z0 + hgt, oh=r.uniform(.22, .28), kind=roof, cx=cx, cy=cy)
+    roh = r.uniform(.22, .28)
+    p.mark()
+    kit.gable_roof(p, w, d, pitch, z0 + hgt, oh=roh, kind=roof, cx=cx, cy=cy)
+    # soot on the roof: darkest at the ridge where the vent smokes, running down the slopes in streaks,
+    # and along the gable verges and the eaves
+    z_top = z0 + hgt + pitch
+
+    def roof_soot(co):
+        streak = .7 + .3 * noise.noise(Vector((co.x * 4.5, v * 2.3, 0.0)))
+        ridge = .95 * smooth(z_top - pitch * 1.25, z_top - pitch * .3, co.z) * streak
+        verge = .55 * smooth(w / 2 + roh - .35, w / 2 + roh, abs(co.x - cx))
+        eave = .45 * smooth(z0 + hgt + .05, z0 + hgt - .3, co.z)
+        return max(ridge, verge, eave)
+    fd.soot_paint(p, p.since(), roof_soot)
+    # soot-black barge boards along both gable verges and a dark eave fascia: the roof edge reads smoky
+    p.stage = 4.8
+    oh_ = roh
+    ang = math.atan2(pitch, d / 2)
+    Lv = (d / 2 + oh_) / math.cos(ang)
+    for sx in (-1, 1):
+        for side in (-1, 1):
+            yy = cy + side * (Lv / 2 * math.cos(ang))
+            zz = z0 + hgt + pitch - Lv / 2 * math.sin(ang) + .2
+            p.box((.07, Lv, .16), loc=(cx + sx * (w / 2 + oh_ + .02), yy, zz), rot=(-side * ang, 0, 0), colour=fd.SOOT, wobble=0)
     p.stage = 4.9  # the ridge vent: a raised mini roof on stubby posts, black gap below
     zr = z0 + hgt + pitch + .08
     vw = w * .7
     p.box((vw, .3, .2), loc=(cx, cy, zr + .02), colour=fd.SOOT, wobble=0)
     for sx in (-1, 0, 1):
         p.box((.06, .06, .28), loc=(cx + sx * (vw / 2 - .03), cy, zr + .1), colour=C["beam"], wobble=0)
+    p.mark()
     st.lean_roof(p, vw + .1, .55, .18, zr + .22, oh=.1, kind="tile" if roof == "tile" else "thatch", cx=cx, cy=cy)
+    fd.soot_paint(p, p.since(), lambda co: .7)      # the vent's little roof is smoked black
 
     p.stage = 5   # front pent eave with the hanging rail
     ez = z0 + hgt * .78

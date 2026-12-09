@@ -8,15 +8,13 @@ import kit
 from kit import C, mix, mul, smooth
 from mathutils import noise, Vector
 
-# Copper has no palette entry: a roof-tile red pulled towards the autumn orange reads as copper
-# without borrowing a good's hue. (Asked the art director for a "copper" entry.)
-COPPER = mix(C["roof_tile_dark"], C["au"], .3)
-COPPER_LIGHT = mix(C["roof_tile"], C["au_light"], .4)
-SOOT = mix(C["coal"], C["stone_dark"], .35)
+COPPER = C["copper_dark"]
+COPPER_LIGHT = C["copper"]
+SOOT = C["soot"]
 
 
 def copper(co, n):
-    return mix(COPPER, COPPER_LIGHT, .25 + .55 * max(0.0, n.z) + .2 * noise.noise(co * 6))
+    return mix(C["copper_dark"], C["copper"], .35 + .5 * max(0.0, n.z) + .2 * noise.noise(co * 6))
 
 
 def stone_col(co, n):
@@ -100,15 +98,15 @@ def peel(p, x, y, lean=.25, yaw=0.0):
 
 
 # ---------------------------------------------------------------- brewery
-def kettle(p, x, y, z0=0.0, r=.5, h=.6):
+def kettle(p, x, y, z0=0.0, r=.5, h=.6, pipe_back=.45):
     """A copper brew kettle on a brick-and-stone firebox, with a domed lid and a flue pipe."""
     p.cyl(r + .1, r + .12, .3, loc=(x, y, z0 + .15), seg=12, colour=stone_col, smooth_shade=False, bevel=.02)
     p.cyl(r, r * .92, h, loc=(x, y, z0 + .3 + h / 2), seg=16, colour=copper, smooth_shade=True)
     p.sphere(r * .97, loc=(x, y, z0 + .3 + h), scale=(1, 1, .6), u=16, vv=7, colour=copper)
-    p.cyl(r + .03, r + .03, .05, loc=(x, y, z0 + .3 + h), seg=16, colour=C["iron"])          # riveted rim
+    p.cyl(r + .03, r + .03, .05, loc=(x, y, z0 + .3 + h), seg=16, colour=C["copper_dark"])          # riveted rim
     zt = z0 + .3 + h + r * .55
     p.cyl(.07, .1, .45, loc=(x, y, zt + .2), seg=8, colour=copper)                            # swan neck
-    p.limb((x, y, zt + .4), (x + .1, y + .45, zt + .55), .06, .06, seg=6, colour=copper)       # vapour pipe into the wall
+    p.limb((x, y, zt + .4), (x + .1, y + pipe_back, zt + .55), .06, .06, seg=6, colour=copper)       # vapour pipe into the wall
 
 
 def tun(p, x, y, r=.38, h=.75, lid=False):
@@ -146,7 +144,7 @@ def hanging_fish(p, x, y, z):
 
 def hanging_ham(p, x, y, z):
     p.limb((x, y, z), (x, y, z - .08), .006, .006, seg=3, colour=C["sack_tie"])
-    p.sphere(.11, loc=(x, y, z - .24), scale=(.8, .65, 1.3), u=7, vv=5,
+    p.sphere(.11, loc=(x, y, z - .24), scale=(.8, .65, 1.3), u=6, vv=5,
              colour=lambda co, n: mix(mix(C["meat"], C["bark"], .5), C["fat"], .25 * smooth(z - .1, z - .4, co.z)))
     p.cyl(.025, .02, .08, loc=(x, y, z - .1), seg=5, colour=C["fat"])
 
@@ -177,3 +175,35 @@ def brine_tank(p, x, y, w=1.0, d=.7, h=.55, legs=.5):
           colour=lambda co, n: C["iron"] if abs(co.z - (legs + h * .5)) < .03 else mix(C["plank_dark"], C["plank"], .3), bevel=.015)
     p.box((w - .1, d - .1, .02), loc=(x, y, legs + h - .03), colour=C["water_deep"], wobble=0)
     p.box((.12, .6, .08), loc=(x - w * .2, y - d / 2 - .25, legs + h * .6), rot=(-.25, 0, 0), colour=C["plank_dark"], wobble=0)
+
+
+def soot_streaks(p, x0, x1, y, z_lo, z_hi, facing=-1, n=5, seed=0):
+    """Smoke streaks on a wall face (facing -1 = front/-y side, 1 = back): thin dark boards whose
+    soot thickens upwards. For side walls (x faces) pass the y range as x0/x1 and y = the wall x
+    with facing +-2."""
+    for i in range(n):
+        t = (i + .5) / n
+        u = x0 + (x1 - x0) * t + ((i * 37 + seed * 11) % 7 - 3) * .02
+        wid = (x1 - x0) / n * (.55 + .35 * ((i * 5 + seed) % 3) / 2)
+        zl = z_lo + (z_hi - z_lo) * (.1 + .35 * ((i * 3 + seed) % 4) / 3)
+        col = lambda co, nn, zl=zl: mix(C["plank_dark"], SOOT, .35 + .6 * smooth(zl, z_hi, co.z))
+        if abs(facing) == 1:
+            p.box((wid, .02, z_hi - zl), loc=(u, y + facing * .012, (zl + z_hi) / 2), colour=col, wobble=0)
+        else:
+            s = 1 if facing > 0 else -1
+            p.box((.02, wid, z_hi - zl), loc=(y + s * .012, u, (zl + z_hi) / 2), colour=col, wobble=0)
+
+
+def soot_paint(p, verts, amount):
+    """Repaint already-drawn geometry: mix each face corner's colour toward soot by amount(co) (0..1).
+    verts = p.since() after the parts were drawn. A vertex-colour gradient, no extra geometry."""
+    faces = {}
+    for v in verts:
+        for f in v.link_faces:
+            faces[f.index] = f
+    for f in faces.values():
+        for l in f.loops:
+            c = l[p.col]
+            t = max(0.0, min(1.0, amount(l.vert.co)))
+            m = mix((c[0], c[1], c[2]), SOOT, t)
+            l[p.col] = (*m, 1.0)
