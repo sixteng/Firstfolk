@@ -86,6 +86,8 @@ export interface Standing {
   /** Someone works or lives here right now (before the kind's look applies). */
   active: boolean;
   variant?: number;
+  /** Turned this many 60° steps from its default look, if the frame says (see FrameBuilding.rotation). */
+  rotation?: number;
   /** The production building, for its workers, builders and fields. */
   building: FrameBuilding;
 }
@@ -107,6 +109,7 @@ export function standingOf(frame: FrameSnapshot): Standing[] {
       ...(b.construction !== undefined ? { construction: b.construction } : {}),
       active,
       ...(b.variant !== undefined ? { variant: b.variant } : {}),
+      ...(b.rotation !== undefined ? { rotation: b.rotation } : {}),
       building: b,
     });
   for (const d of frame.depots ?? []) {
@@ -136,4 +139,7 @@ export function standingOf(frame: FrameSnapshot): Standing[] {
   return out;
 }
 
-const variantOf = (x: { variant?: number }) => (x.variant !== undefined ? { variant: x.variant } : {});
+const variantOf = (x: { variant?: number; rotation?: number }) => ({
+  ...(x.variant !== undefined ? { variant: x.variant } : {}),
+  ...(x.rotation !== undefined ? { rotation: x.rotation } : {}),
+});

@@ -35,6 +35,11 @@ export interface FrameBuilding {
   noResource?: boolean;
   /** Model variant to draw; left out, the tile's hash picks one (debug views set it). */
   variant?: number;
+  /**
+   * Turned this many 60° steps (0..5) from its default look, as the player
+   * placed it. Left out, its door on the map says (debug views set it).
+   */
+  rotation?: number;
   /** Its worker works away from the building, on this tile (a prospector digging). */
   workAt?: { col: number; row: number };
 }
@@ -49,6 +54,11 @@ export interface FrameHouse {
   residents: number;
   /** Model variant to draw; left out, the tile's hash picks one (debug views set it). */
   variant?: number;
+  /**
+   * Turned this many 60° steps (0..5) from its default look, as the player
+   * placed it. Left out, its door on the map says (debug views set it).
+   */
+  rotation?: number;
 }
 
 export interface FrameDepot {
@@ -63,6 +73,11 @@ export interface FrameDepot {
   hq?: boolean;
   /** Model variant to draw; left out, the tile's hash picks one (debug views set it). */
   variant?: number;
+  /**
+   * Turned this many 60° steps (0..5) from its default look, as the player
+   * placed it. Left out, its door on the map says (debug views set it).
+   */
+  rotation?: number;
 }
 
 /**
@@ -82,6 +97,16 @@ export interface FrameFigure {
   good?: string;
   /** Walk back and forth over this many world units, facing the way it goes. 0 or left out: stays put. */
   pace?: number;
+}
+
+/** A see-through building where the player is about to place one, turned as it would stand. */
+export interface GhostBuilding {
+  /** Building type as in FrameBuilding (house, depot, hq, trade-house, a production type). */
+  type: string;
+  col: number;
+  row: number;
+  /** 0..5 steps of 60° from the default look (see FrameBuilding.rotation). */
+  rotation: number;
 }
 
 /** How a highlighted tile is drawn. */
@@ -225,6 +250,8 @@ export interface Renderer {
   tileToScreen(col: number, row: number): { x: number; y: number } | null;
   /** Replace the highlighted tiles. The UI decides what is marked; the renderer only draws it. */
   setHighlights(list: readonly Highlight[]): void;
+  /** Show a see-through building where the player is placing one, or none. */
+  setGhost(ghost: GhostBuilding | null): void;
   /** Where the last frame's time went, for the performance overlay. */
   frameStats(): FrameStats;
   /** Draw a frame now and return it as a PNG data URL. Only the 3D view, no HTML on top. */

@@ -1,4 +1,4 @@
-import { offsetSteps } from '@game/world';
+import { offsetSteps, rotationOfDoor } from '@game/world';
 
 /** Tiles a looks-only walk may search before it gives up. */
 const MAX_SEARCH = 3000;
@@ -19,6 +19,12 @@ export class TilePaths {
     /** Footprint layer value: 0 open, 1..6 a building whose door is in direction value - 1, 7 a wall beside one. */
     private readonly footprint: (col: number, row: number) => number,
   ) {}
+
+  /** The rotation (0..5) of the building on a tile, from its door; undefined if none stands there. */
+  rotationAt(col: number, row: number): number | undefined {
+    const v = this.footprint(col, row);
+    return v >= 1 && v <= 6 ? rotationOfDoor(v - 1) : undefined;
+  }
 
   /** Forget cached walks when buildings went up or came down. */
   setVersion(version: string): void {

@@ -20,8 +20,11 @@ export interface BuildVeto {
   id: string;
   /** Lower runs first. World's ground rules are 0. */
   priority: number;
-  /** `type` names what exactly goes up (a building type, "trade-house"), when the caller knows it: unlocks and mountain ground care. */
-  check(col: number, row: number, kind: BuildKind, type?: string): string | null;
+  /**
+   * `type` names what exactly goes up (a building type, "trade-house"), when the caller knows it: unlocks and mountain ground care.
+   * `rotation` (0..5 steps of 60°) is the way the player turned it; left out, World picks the door.
+   */
+  check(col: number, row: number, kind: BuildKind, type?: string, rotation?: number): string | null;
 }
 
 export interface BuildConfig {
@@ -75,9 +78,9 @@ export class BuildRules {
   }
 
   /** The first veto's reason, or null if the tile takes it. */
-  check(col: number, row: number, kind: BuildKind, type?: string): string | null {
+  check(col: number, row: number, kind: BuildKind, type?: string, rotation?: number): string | null {
     for (const veto of this.vetoes) {
-      const reason = veto.check(col, row, kind, type);
+      const reason = veto.check(col, row, kind, type, rotation);
       if (reason !== null) return reason;
     }
     return null;

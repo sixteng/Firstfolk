@@ -1,7 +1,7 @@
 import type { PathfindingService } from '@game/pathfinding';
 // Type-only: these interfaces are declared by production, their first consumer.
 import type { NetworkService, WorkforceService } from '@game/production';
-import { defineModule, intArg, isInt, maxArgs, type ModuleContext } from '@game/sim';
+import { defineModule, intArg, isInt, maxArgs, placeArgs, rotationOf, type ModuleContext } from '@game/sim';
 import { hexDistance, offsetSteps, offsetToAxial } from '@game/world';
 import { checkConfig, TRADE_DEFAULTS, type TradeConfig } from './config';
 import type { KeepLine } from './interfaces';
@@ -449,7 +449,14 @@ function footprintChanged(s: TradeState, ctx: Ctx, col: number, row: number): vo
 
 // --- Houses ------------------------------------------------------------------------
 
-function placeHouse(s: TradeState, ctx: Ctx, col: number, row: number, built = -1): number {
+function placeHouse(
+  s: TradeState,
+  ctx: Ctx,
+  col: number,
+  row: number,
+  built = -1,
+  rotation?: number,
+): number {
   const world = ctx.service('world');
   if (!world.layers.inBounds(col, row)) return -1;
   let site = built;
@@ -461,7 +468,7 @@ function placeHouse(s: TradeState, ctx: Ctx, col: number, row: number, built = -
       ([dc, dr]) => pf(ctx).stepCost(p, col + dc, row + dr, col, row) > 0,
     );
     if (!walkable) return -1;
-    site = net(ctx).addSite(col, row);
+    site = net(ctx).addSite(col, row, rotation);
     // A trade house belongs to a network: it must stand in a depot's area.
     if (net(ctx).networkOf(site) < 0) {
       net(ctx).removeSite(site);
@@ -627,9 +634,11 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
     'trade/placeHouse'(s, d, ctx) {
       const o = obj(d);
       if (!o || !isInt(o['col']) || !isInt(o['row'])) return;
+      const rotation = rotationOf(o);
+      if (rotation === null) return;
       // The world's build rules: dry, flat-enough ground, a free tile inside a depot area.
-      if (ctx.service('world').permitBuild(o['col'], o['row'], 'building', 'trade-house'))
-        placeHouse(s, ctx, o['col'], o['row']);
+      if (ctx.service('world').permitBuild(o['col'], o['row'], 'building', 'trade-house', rotation))
+        placeHouse(s, ctx, o['col'], o['row'], -1, rotation);
     },
     /** { house } */
     'trade/removeHouse'(s, d, ctx) {
@@ -754,9 +763,9 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
   console: {
     'trade-house': {
       help: "Place a trade house in a depot's area: it imports what the network's Keep list lacks, by caravan",
-      usage: '<col> <row>',
+      usage: '<col> <row> [rotation 0..5]',
       command: 'trade/placeHouse',
-      parse: (args) => (maxArgs(args, 2), { col: intArg(args, 0, 'col'), row: intArg(args, 1, 'row') }),
+      parse: placeArgs,
     },
     'remove-trade-house': {
       help: 'Remove a trade house. Its caravans and what they carry are lost',

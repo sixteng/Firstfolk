@@ -1,4 +1,4 @@
-import { defineModule, fixedState, hashString, intArg, maxArgs, wordArg } from '@game/sim';
+import { defineModule, fixedState, hashString, intArg, maxArgs, rotationArg, wordArg } from '@game/sim';
 import {
   ANY_MOUNTAIN_BUILDING,
   BuildRules,
@@ -120,12 +120,12 @@ export interface WorldService {
    * can. `type` names the exact thing (a building type), for rules about what
    * rather than only where: unlocks, and mountain ground taking only some.
    */
-  canBuild(col: number, row: number, kind: BuildKind, type?: string): string | null;
+  canBuild(col: number, row: number, kind: BuildKind, type?: string, rotation?: number): string | null;
   /**
    * For place commands: true if the tile takes it. A false answer is kept in
    * the snapshot so the player's HUD can say why the command did nothing.
    */
-  permitBuild(col: number, row: number, kind: BuildKind, type?: string): boolean;
+  permitBuild(col: number, row: number, kind: BuildKind, type?: string, rotation?: number): boolean;
   /**
    * A place command another module's own rule turned down (a mine with no
    * known find): kept with the build rules' rejections for the player's HUD.
@@ -143,8 +143,17 @@ export interface WorldService {
    * The ground is levelled first: the tile and its neighbours become one flat
    * pad, the ring beyond eases into it (see levelPad). Water and other
    * buildings' pads keep their height.
+   *
+   * `rotation` (0..5 steps of 60°, see doorOfRotation) fixes the door: the
+   * player turned the building. Left out, World tries the doors best first.
    */
-  occupy(col: number, row: number): number;
+  occupy(col: number, row: number, rotation?: number): number;
+  /**
+   * The rotation a building placed here would stand in (0..5), or -1 if it
+   * would get no door: `rotation` itself if that door is free, else -1; left
+   * out, the one World would pick. For the placement preview.
+   */
+  facingFor(col: number, row: number, rotation?: number): number;
   /** The building on a tile is gone: the tile is open again. */
   vacate(col: number, row: number): void;
   /** The door tile of the building on a tile, or null if none stands there. */
@@ -175,6 +184,14 @@ const isCentre = (v: number) => v >= 1 && v <= 6;
 
 /** Door directions to try, best first: the front faces south (the camera), then the sides, then the back. */
 const DOOR_ORDER = [4, 5, 3, 0, 2, 1] as const;
+
+/**
+ * A building's rotation and its door. Rotation 0 is the default look, front
+ * to the camera, door to the south-west (direction 4); each step turns it 60°
+ * anticlockwise seen from above, and its door with it, as directions count.
+ */
+export const doorOfRotation = (rotation: number): number => (rotation + 4) % 6;
+export const rotationOfDoor = (door: number): number => (door + 2) % 6;
 
 export interface WorldState {
   layers: LayerRegistry;
@@ -622,10 +639,19 @@ function isFront(state: WorldState, col: number, row: number): boolean {
   return false;
 }
 
-/** Where a building on this tile would have its door: a direction from DOOR_ORDER, or -1. */
-function doorFor(state: WorldState, water: ReadonlySet<number>, col: number, row: number): number {
+/**
+ * Where a building on this tile would have its door: a direction from
+ * DOOR_ORDER, or -1. With a rotation, only that rotation's door.
+ */
+function doorFor(
+  state: WorldState,
+  water: ReadonlySet<number>,
+  col: number,
+  row: number,
+  rotation?: number,
+): number {
   const steps = offsetSteps(row);
-  for (const d of DOOR_ORDER) {
+  for (const d of rotation === undefined ? DOOR_ORDER : [doorOfRotation(rotation)]) {
     const nc = col + steps[d]![0];
     const nr = row + steps[d]![1];
     if (!state.layers.inBounds(nc, nr)) continue;
@@ -637,6 +663,23 @@ function doorFor(state: WorldState, water: ReadonlySet<number>, col: number, row
     return d;
   }
   return -1;
+}
+
+/** Terrain indices of water: no building, door or doorstep there. */
+const waterOf = (config: WorldConfig): ReadonlySet<number> =>
+  new Set([config.terrains.indexOf('deep-water'), config.terrains.indexOf('shallow-water')]);
+
+/** The rotation a building on this tile would stand in, or -1 (see WorldService.facingFor). */
+function facingAt(
+  state: WorldState,
+  water: ReadonlySet<number>,
+  col: number,
+  row: number,
+  rotation?: number,
+): number {
+  if (!state.layers.inBounds(col, row)) return -1;
+  const door = doorFor(state, water, col, row, rotation);
+  return door < 0 ? -1 : rotationOfDoor(door);
 }
 
 /** In a building's yard: on a building, its walls or its door. Trees don't grow there. */
@@ -723,7 +766,7 @@ function footprintVeto(state: WorldState, water: ReadonlySet<number>): BuildVeto
   return {
     id: 'world/footprint',
     priority: 10,
-    check(col, row) {
+    check(col, row, _kind, _type, rotation) {
       // On a building or beside one (under its walls): too close.
       if (state.footprint.get(col, row) !== 0) return 'occupied';
       if (isDoor(state, col, row) || isFront(state, col, row)) return 'doorway';
@@ -735,7 +778,7 @@ function footprintVeto(state: WorldState, water: ReadonlySet<number>): BuildVeto
         if (!state.layers.inBounds(nc, nr)) continue;
         if (isDoor(state, nc, nr) || isFront(state, nc, nr)) return 'doorway';
       }
-      const door = doorFor(state, water, col, row);
+      const door = doorFor(state, water, col, row, rotation);
       if (door < 0) return 'no-door';
       if (sealsPocket(state, water, col, row, door)) return 'seals-in';
       return null;
@@ -893,7 +936,7 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
       state.treeGrowth.set(col, row, 1);
       time.wakeAt(time.now() + config.trees.ticksPerStage, TREE_WAKE, row * layers.widthTiles + col);
     };
-    const water = new Set([config.terrains.indexOf('deep-water'), config.terrains.indexOf('shallow-water')]);
+    const water = waterOf(config);
     const mountain = config.terrains.indexOf('mountain');
     /** Remove a tile's tree and stump, and stop it growing back. */
     const clear = (col: number, row: number): boolean => {
@@ -966,7 +1009,7 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
           return taken;
         },
         addBuildVeto: (veto) => state.build.add(veto),
-        occupy(col, row) {
+        occupy(col, row, rotation) {
           if (!layers.inBounds(col, row) || state.footprint.get(col, row) !== 0) return -1;
           const steps = offsetSteps(row);
           clear(col, row);
@@ -986,7 +1029,7 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
             row,
             config.cliffStep,
           );
-          const door = doorFor(state, water, col, row);
+          const door = doorFor(state, water, col, row, rotation);
           if (door < 0) return -1;
           state.footprint.set(col, row, door + 1);
           // The walls: every neighbour but the door.
@@ -1027,9 +1070,10 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
           return { col: col + dc, row: row + dr };
         },
         cliffStep: config.cliffStep,
-        canBuild: (col, row, kind, type) => state.build.check(col, row, kind, type),
-        permitBuild(col, row, kind, type) {
-          const reason = state.build.check(col, row, kind, type);
+        facingFor: (col, row, rotation) => facingAt(state, water, col, row, rotation),
+        canBuild: (col, row, kind, type, rotation) => state.build.check(col, row, kind, type, rotation),
+        permitBuild(col, row, kind, type, rotation) {
+          const reason = state.build.check(col, row, kind, type, rotation);
           if (reason !== null) state.build.reject(ctx.tick, kind, col, row, reason);
           return reason === null;
         },
@@ -1082,7 +1126,7 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
       }),
     },
     tile: {
-      help: "One tile's terrain, height, tree, climate, water body and fish, fertility and hidden deposit",
+      help: "One tile's terrain, height, tree, climate, water body and fish, fertility, hidden deposit and building rotation",
       usage: '<col> <row>',
       run(state, args, ctx) {
         maxArgs(args, 2);
@@ -1099,6 +1143,10 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
           treeGrowing: state.treeGrowth.get(col, row) !== undefined,
           ...climateAt(state, col, row),
           fertility: state.fertility.get(col, row),
+          // The building standing here: its rotation (0..5), from its door.
+          rotation: isCentre(state.footprint.get(col, row))
+            ? rotationOfDoor(state.footprint.get(col, row) - 1)
+            : null,
           waterBody,
           fish: waterBody ? (state.fish[waterBody] ?? 0) : null,
           deposit:
@@ -1176,16 +1224,22 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
     },
     'can-build': {
       help: `Whether a tile takes a ${BUILD_KINDS.join('|')}, and the reason if not`,
-      usage: '<kind>[:type] <col> <row> [type]',
-      run(state, args) {
-        maxArgs(args, 4);
+      usage: '<kind>[:type] <col> <row> [type] [rotation 0..5]',
+      run(state, args, ctx) {
+        maxArgs(args, 5);
         const parsed = kindArg(args, 0);
         const kind = parsed.kind;
         const col = intArg(args, 1, 'col');
         const row = intArg(args, 2, 'row');
-        const type = args[3] ?? parsed.type;
-        const reason = state.build.check(col, row, kind, type);
-        return { kind, col, row, ok: reason === null, reason };
+        // A fourth word that is a number is the rotation (`building:sawmill 3 4 2`).
+        const typed = args[3] !== undefined && !/^\d+$/.test(args[3]);
+        const type = typed ? args[3] : parsed.type;
+        const { rotation } = rotationArg(args, typed ? 4 : 3);
+        if (!typed) maxArgs(args, 4);
+        const reason = state.build.check(col, row, kind, type, rotation);
+        // The way it would stand: the player's turn, or the one World picks.
+        const facing = facingAt(state, waterOf(ctx.config), col, row, rotation);
+        return { kind, col, row, ok: reason === null, reason, rotation: facing };
       },
     },
     'build-spot': {

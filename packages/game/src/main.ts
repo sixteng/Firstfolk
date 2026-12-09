@@ -523,6 +523,7 @@ function startGame(launch: Launch, shell: Shell, prefs: Prefs, params: URLSearch
       root: document.body,
       sim: exec,
       isKey: (action, e) => isKey(prefs, action, e),
+      keyName: (action) => keyName(prefs.controls.keys[action]),
       openMenu: () => shell.openMenu(),
     });
     window.playerUi = ui;

@@ -1,4 +1,14 @@
-export { intArg, isInt, isObj, maxArgs, wordArg } from './consoleArgs';
+export {
+  intArg,
+  isInt,
+  isObj,
+  maxArgs,
+  placeArgs,
+  ROTATIONS,
+  rotationArg,
+  rotationOf,
+  wordArg,
+} from './consoleArgs';
 export { mergeConfig, type ConfigLayer, type DeepPartial } from './config';
 export { Hasher, hashString } from './hash';
 export {

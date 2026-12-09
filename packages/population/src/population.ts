@@ -1,4 +1,14 @@
-import { defineModule, intArg, isInt, isObj, maxArgs, wordArg, type ModuleContext } from '@game/sim';
+import {
+  defineModule,
+  intArg,
+  isInt,
+  isObj,
+  maxArgs,
+  placeArgs,
+  rotationOf,
+  wordArg,
+  type ModuleContext,
+} from '@game/sim';
 import type { HomesService } from '@game/eras';
 import type { PeopleService } from '@game/outcome';
 import type { NetworkService, WorkforceService } from '@game/production';
@@ -459,9 +469,10 @@ function addHouse(
   quarters: number,
   ctx: Ctx,
   built = -1,
+  rotation?: number,
 ): number {
   const net = ctx.service('network');
-  const site = built >= 0 ? built : net.addSite(col, row);
+  const site = built >= 0 ? built : net.addSite(col, row, rotation);
   const h = s.houseLevel.length;
   s.houseCol.push(col);
   s.houseRow.push(row);
@@ -994,9 +1005,9 @@ function firstHouse(s: PopulationState, network: number): number {
 }
 
 /** The HQ: quarters for the first settlers, who arrive with it. `site`: the HQ's own, if it has one. */
-function found(s: PopulationState, col: number, row: number, ctx: Ctx, site = -1): void {
+function found(s: PopulationState, col: number, row: number, ctx: Ctx, site = -1, rotation?: number): void {
   const { settlers, quarters, clothed } = ctx.config.start;
-  const h = addHouse(s, col, row, Math.max(1, quarters), ctx, site);
+  const h = addHouse(s, col, row, Math.max(1, quarters), ctx, site, rotation);
   const p = pool(s, s.houseNetwork[h]!);
   p.pop += settlers;
   if (clothed) p.clothed += settlers;
@@ -1209,24 +1220,28 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
     /** { col, row } — the HQ: quarters for the first settlers, who arrive with it. */
     'population/found'(s, d, ctx) {
       if (!isObj(d) || !isInt(d['col']) || !isInt(d['row'])) return;
-      if (!ctx.service('world').permitBuild(d['col'], d['row'], 'hq')) return;
-      found(s, d['col'], d['row'], ctx);
+      const rotation = rotationOf(d);
+      if (rotation === null) return;
+      if (!ctx.service('world').permitBuild(d['col'], d['row'], 'hq', undefined, rotation)) return;
+      found(s, d['col'], d['row'], ctx, -1, rotation);
     },
 
     /** { col, row } — a finished level-0 house. */
     'population/placeHouse'(s, d, ctx) {
       if (!isObj(d) || !isInt(d['col']) || !isInt(d['row'])) return;
-      if (!ctx.service('world').permitBuild(d['col'], d['row'], 'house')) return;
+      const rotation = rotationOf(d);
+      if (rotation === null) return;
+      if (!ctx.service('world').permitBuild(d['col'], d['row'], 'house', undefined, rotation)) return;
       if (ctx.config.constructHouses) {
         // A construction site first: it becomes a house once 'construction/finished' says so.
-        const site = ctx.service('network').addSite(d['col'], d['row']);
+        const site = ctx.service('network').addSite(d['col'], d['row'], rotation);
         s.bSite.push(site);
         s.bCol.push(d['col']);
         s.bRow.push(d['row']);
         ctx.emit('construction/start', { site, kind: 'house', col: d['col'], row: d['row'] });
         return;
       }
-      addHouse(s, d['col'], d['row'], 0, ctx);
+      addHouse(s, d['col'], d['row'], 0, ctx, -1, rotation);
       recountCapacity(s, ctx);
     },
 
@@ -1319,9 +1334,9 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
   console: {
     house: {
       help: 'Place a finished level-0 house',
-      usage: '<col> <row>',
+      usage: '<col> <row> [rotation 0..5]',
       command: 'population/placeHouse',
-      parse: (args) => (maxArgs(args, 2), { col: intArg(args, 0, 'col'), row: intArg(args, 1, 'row') }),
+      parse: placeArgs,
     },
     'upgrade-house': {
       help: 'Start upgrading a house to the next level',

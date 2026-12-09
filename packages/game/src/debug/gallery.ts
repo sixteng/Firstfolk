@@ -40,6 +40,8 @@ interface GalleryApi {
   setSeason(season: string | null): void;
   setHour(hour: number | null): void;
   setVariant(variant: number): void;
+  /** Turn every building this many 60° steps (0..5), to see its sides and back. */
+  setRotation(rotation: number): void;
   labels(on: boolean): void;
   /** Resolves once no chunk or model is still loading. */
   ready(): Promise<void>;
@@ -117,7 +119,8 @@ async function main(): Promise<void> {
   const buildingTypes = catalog.buildings.map((b) => b.id);
   const goods = catalog.goods.map((g) => g.id);
   let variant = 0;
-  let gallery = new Gallery({ manifest, buildingTypes, goods, variant, stress, walkers });
+  let rotation = 0;
+  let gallery = new Gallery({ manifest, buildingTypes, goods, variant, rotation, stress, walkers });
   let selected: GalleryItem | null = null;
   let showLabels = true;
 
@@ -311,6 +314,12 @@ async function main(): Promise<void> {
     [0, 1, 2, 3, 4, 5].map((v) => el('option', { value: String(v), textContent: `variant ${v}` })),
   );
   variantSel.addEventListener('change', () => api.setVariant(Number(variantSel.value)));
+  const rotationSel = el(
+    'select',
+    { title: 'Turn every building as a player may (R while placing), to see its sides and back' },
+    [0, 1, 2, 3, 4, 5].map((r) => el('option', { value: String(r), textContent: `turned ${r * 60}°` })),
+  );
+  rotationSel.addEventListener('change', () => api.setRotation(Number(rotationSel.value)));
   const labelsBox = el('input', { type: 'checkbox', checked: true });
   labelsBox.addEventListener('change', () => api.labels(labelsBox.checked));
   const lifeBox = el('input', { type: 'checkbox', checked: true });
@@ -337,6 +346,7 @@ async function main(): Promise<void> {
     el('label', {}, ['hour ', hour, ' ', hourOut]),
     el('span', {}, [play, ' ', step, ' ', speedSel]),
     variantSel,
+    rotationSel,
     el('label', {}, [labelsBox, ' labels']),
     el('label', {}, [gridBox, ' hex grid']),
     el('label', { title: 'fire flicker, smoke, light pools, sparks, moving parts' }, [lifeBox, ' life']),
@@ -380,6 +390,21 @@ async function main(): Promise<void> {
   );
 
   // ---- API for agents ---------------------------------------------------------------
+  /** Lay the gallery out again for a new variant or rotation: same tiles, and the ground edits that still have their item. */
+  function relayout(): void {
+    const edits = [...gallery.edits];
+    gallery = new Gallery({ manifest, buildingTypes, goods, variant, rotation, stress, walkers });
+    for (const [id, e] of edits) if (gallery.item(id)) gallery.edits.set(id, e);
+    gallery.edit('', null);
+    selected = selected ? (gallery.item(selected.id) ?? null) : null;
+    sendWorld(false);
+    renderer.loadChunks(
+      Array.from({ length: gallery.widthChunks * gallery.heightChunks }, (_, i) => gallery.chunk(i)),
+    );
+    buildLabels();
+    highlight();
+  }
+
   const api: GalleryApi = {
     renderer,
     get gallery() {
@@ -424,18 +449,12 @@ async function main(): Promise<void> {
     setVariant(v) {
       variant = v;
       variantSel.value = String(v);
-      // Same layout and tiles except the states section; keep the ground edits that still have their item.
-      const edits = [...gallery.edits];
-      gallery = new Gallery({ manifest, buildingTypes, goods, variant, stress, walkers });
-      for (const [id, e] of edits) if (gallery.item(id)) gallery.edits.set(id, e);
-      gallery.edit('', null);
-      selected = selected ? (gallery.item(selected.id) ?? null) : null;
-      sendWorld(false);
-      renderer.loadChunks(
-        Array.from({ length: gallery.widthChunks * gallery.heightChunks }, (_, i) => gallery.chunk(i)),
-      );
-      buildLabels();
-      highlight();
+      relayout();
+    },
+    setRotation(r) {
+      rotation = r;
+      rotationSel.value = String(r);
+      relayout();
     },
     labels(on) {
       showLabels = on;

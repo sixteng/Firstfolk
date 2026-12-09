@@ -103,6 +103,12 @@ describe('placement', () => {
     expect(placeCommand({ id: 'house' }, 3, 4)).toBe('house 3 4');
     expect(placeCommand({ id: 'headquarters' }, 3, 4)).toBe('found 3 4');
     expect(placeCommand({ id: 'trade-house' }, 3, 4)).toBe('trade-house 3 4');
+    // Turned: the rotation rides as the last word of the command and of the rules' query.
+    expect(placeCommand(sawmill, 3, 4, 2)).toBe('place sawmill 3 4 2');
+    expect(placeCommand({ id: 'headquarters' }, 3, 4, 0)).toBe('found 3 4 0');
+    expect(canBuildQuery(sawmill, 3, 4, 5)).toBe('can-place sawmill 3 4 5');
+    expect(canBuildQuery({ id: 'trade-house' }, 3, 4, 1)).toBe('can-build building 3 4 trade-house 1');
+    expect(canBuildQuery({ id: 'house' }, 3, 4, 1)).toBe('can-build house 3 4 1');
   });
 
   it('checks trade houses with the building rules and indexes them for selection', () => {

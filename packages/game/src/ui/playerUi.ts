@@ -1,7 +1,7 @@
 import type { ProspectArea } from '@game/knowledge';
 import { Status } from '@game/production';
 import type { Highlight, Renderer } from '@game/renderer';
-import type { Snapshot } from '@game/sim';
+import { ROTATIONS, type Snapshot } from '@game/sim';
 import type { TradeHouseSnapshot } from '@game/trade';
 import type { UnlocksSnapshot } from '@game/unlocks';
 import type { ErasSnapshot } from '@game/eras';
@@ -65,7 +65,9 @@ export interface PlayerUiHost {
    */
   sim(input: string): Promise<ConsoleResult>;
   /** Whether a key press is the player's key for an action (they can rebind them). */
-  isKey(action: 'build' | 'network' | 'stock' | 'minerals', e: KeyboardEvent): boolean;
+  isKey(action: 'build' | 'network' | 'stock' | 'minerals' | 'rotate', e: KeyboardEvent): boolean;
+  /** The key's short name for an action, for tips ("R"). */
+  keyName(action: 'rotate'): string;
   /** Goods, buildings and the build menu of the loaded mods. Default: the base game's. */
   catalog?: Catalog;
   /** Open the game menu (load, new game, quit), for the defeat screen. */
@@ -137,6 +139,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   let index = new MapIndex({});
   let snap: UiSnapshot = {};
   let placing: Blueprint | null = null;
+  /** The way the player turned what they place (0..5 steps of 60°); null: World picks the door. */
+  let rotation: number | null = null;
   /** Where the headquarters may go (from the world snapshot); null: anywhere. */
   let startZone: WorldSnapshot['startZone'] | null = null;
   /** A marker stake (a mineral find) the player clicked: its panel shows when nothing else is selected. */
@@ -183,6 +187,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
    */
   const verdicts = new Map<string, string | null>();
   const verdictsAsked = new Map<string, Promise<void>>();
+  /** The rotation each answer says the building would stand in (-1: no door), by the same query. */
+  const facings = new Map<string, number>();
   /** `depot-reach` answers, by query; forgotten with the verdicts. */
   const reaches = new Map<string, number[]>();
   let thingsSignature = '';
@@ -286,6 +292,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
 
   // ---- Build menu -------------------------------------------------------
   const startPlacing = (b: Blueprint) => {
+    // A new tool starts unturned: World picks the door until the player turns it.
+    if (placing?.id !== b.id) rotation = null;
     placing = b;
     selected = null;
     palette.hidden = true;
@@ -296,6 +304,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   const stopPlacing = () => {
     placing = null;
     tip.hidden = true;
+    renderer.setGhost(null);
     renderBuildBar();
     refreshHighlights();
   };
@@ -615,9 +624,17 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       }
       const check = placementAt(hover.col, hover.row);
       list.push({ ...hover, style: check.ok ? 'valid' : 'invalid' });
+      // The building itself, see-through, turned as it would stand.
+      const facing = facingAt(hover.col, hover.row);
+      renderer.setGhost(
+        facing === null
+          ? null
+          : { type: kindOf(placing.id).art, col: hover.col, row: hover.row, rotation: facing },
+      );
     } else if (hover) {
       list.push({ ...hover, style: 'hover' });
     }
+    if (!placing || !hover) renderer.setGhost(null);
     const signature = list.map((h) => `${h.col},${h.row},${h.style},${h.network ?? ''}`).join(';');
     if (signature === lastHighlights) return;
     lastHighlights = signature;
@@ -679,21 +696,37 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
 
   /** Ask the simulation's build rules about a tile once; resolves when the answer is in. */
   function askRules(blueprint: Blueprint, col: number, row: number): Promise<void> {
-    const k = canBuildQuery(blueprint, col, row);
+    const k = canBuildQuery(blueprint, col, row, rotation);
     let asked = verdictsAsked.get(k);
     if (!asked) {
-      asked = query<{ reason: string | null }>(k).then((v) => {
+      asked = query<{ reason: string | null; rotation?: number }>(k).then((v) => {
         // An answer for a map that changed meanwhile is stale: ask again next time.
         if (verdictsAsked.get(k) !== asked) return;
         verdicts.set(k, v ? v.reason : 'off-map');
-        if (placing && hover && canBuildQuery(placing, hover.col, hover.row) === k) onHover();
+        facings.set(k, v?.rotation ?? -1);
+        if (placing && hover && canBuildQuery(placing, hover.col, hover.row, rotation) === k) onHover();
       });
       verdictsAsked.set(k, asked);
     }
     return asked;
   }
+  /**
+   * The rotation a building placed here would stand in: the player's turn, or
+   * the one World picks (null while the answer is on its way or no door fits).
+   */
+  function facingAt(col: number, row: number): number | null {
+    if (rotation !== null) return rotation;
+    const f = facings.get(canBuildQuery(placing!, col, row, rotation));
+    return f === undefined || f < 0 ? null : f;
+  }
+  /** Turn what the player is placing one step: clockwise, or anticlockwise with `back`. */
+  function turn(back: boolean): void {
+    const from = rotation ?? (hover ? facingAt(hover.col, hover.row) : null) ?? 0;
+    rotation = (from + (back ? 1 : ROTATIONS - 1)) % ROTATIONS;
+    onHover();
+  }
   function placementAt(col: number, row: number) {
-    const k = canBuildQuery(placing!, col, row);
+    const k = canBuildQuery(placing!, col, row, rotation);
     if (!verdicts.has(k)) void askRules(placing!, col, row);
     return placementVerdict(verdicts.get(k));
   }
@@ -705,7 +738,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   async function placeAt(col: number, row: number, keepTool: boolean): Promise<void> {
     const blueprint = placing;
     if (!blueprint) return;
-    const k = canBuildQuery(blueprint, col, row);
+    const k = canBuildQuery(blueprint, col, row, rotation);
     // An answer can go stale on its way if the map changes; then ask again.
     for (let tries = 0; tries < 3 && !verdicts.has(k); tries++) await askRules(blueprint, col, row);
     // The player may have picked another tool meanwhile.
@@ -715,7 +748,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       say(check.reason);
       return;
     }
-    void send(placeCommand(blueprint, col, row));
+    void send(placeCommand(blueprint, col, row, rotation));
     // Shift keeps the tool for placing more; the HQ is placed once.
     if (!keepTool || kindOf(blueprint.id).once) stopPlacing();
   }
@@ -742,9 +775,12 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
               touchesPlanned(snap.logistics?.building ?? [], hover.col, hover.row, radius),
             )}`
           : '';
+      const turnKey = host.keyName('rotate');
       tip.textContent = check.ok
-        ? `${blueprintName(placing)}${note}: click to place · right-click to stop`
-        : `${blueprintName(placing)}: ${check.reason}`;
+        ? `${blueprintName(placing)}${note}: click to place · ${turnKey} to turn · right-click to stop`
+        : `${blueprintName(placing)}: ${check.reason}${
+            rotation !== null && check.reason === reasonText('no-door') ? ` · ${turnKey} to turn` : ''
+          }`;
       tip.className = `ff-tip ${check.ok ? 'ok' : 'bad'}`;
       tip.hidden = false;
       if (radius === null) {
@@ -850,6 +886,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       toggleNetwork();
     } else if (host.isKey('minerals', e) && snap.knowledge?.hiddenDeposits) {
       toggleMinerals();
+    } else if (host.isKey('rotate', e) && placing) {
+      turn(e.shiftKey);
     } else if (host.isKey('stock', e) && selected?.kind === 'depot') {
       setTab(infoTab === 'storage' ? 'general' : 'storage');
     }
@@ -1782,6 +1820,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         knowledgeVersion = version;
         verdicts.clear();
         verdictsAsked.clear();
+        facings.clear();
         reaches.clear();
       }
       const world = m['world'] as WorldSnapshot | undefined;

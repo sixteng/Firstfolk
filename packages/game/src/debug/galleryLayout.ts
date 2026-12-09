@@ -8,6 +8,7 @@ import {
   GENERATED_TERRAINS,
   hexDistance,
   levelPad,
+  doorOfRotation,
   offsetSteps,
   offsetToAxial,
   offsetToWorld,
@@ -173,6 +174,8 @@ export interface GalleryOptions {
   goods: readonly string[];
   /** Building variant to show in the states section. */
   variant: number;
+  /** Every building turned this many 60° steps (0..5), as a player may turn it. Default 0. */
+  rotation?: number;
   /**
    * A stress town after the gallery: this many working buildings (every type
    * in turn, every variant) and half as many lived-in houses, packed close,
@@ -464,13 +467,15 @@ export class Gallery {
     this.stumps[natureRow * this.cols + statesCol] = 1;
     for (let stage = 0; stage < 4; stage++)
       this.outcrops.set(natureRow * this.cols + statesCol + (stage + 1) * GAP_COL, stage);
-    // Footprints, as World would set them: door to the south-west (direction 4), walls round it.
+    // Footprints, as World would set them: the door where the rotation puts it, walls round it.
+    // The renderer turns each model by its door, as in the game.
+    const door = doorOfRotation(o.rotation ?? 0);
     for (const s of [...buildings, ...houses, ...depots]) {
       const steps = offsetSteps(s.row);
-      this.footprint[s.row * this.cols + s.col] = 5;
+      this.footprint[s.row * this.cols + s.col] = door + 1;
       steps.forEach(([dc, dr], d) => {
         const i = (s.row + dr) * this.cols + s.col + dc;
-        if (d !== 4 && this.footprint[i] === 0) this.footprint[i] = FOOTPRINT_WALL;
+        if (d !== door && this.footprint[i] === 0) this.footprint[i] = FOOTPRINT_WALL;
       });
     }
 

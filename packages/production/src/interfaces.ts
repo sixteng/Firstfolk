@@ -13,8 +13,9 @@ export interface NetworkService {
   /**
    * Register a building's doorstep. Returns a site id the network uses in every
    * other call and event. Which network the site belongs to is the network's call.
+   * `rotation` (0..5) is the way the player turned the building; left out, World picks its door.
    */
-  addSite(col: number, row: number): number;
+  addSite(col: number, row: number, rotation?: number): number;
   /** Forget a site, with its open requests and offers. */
   removeSite(site: number): void;
   /**

@@ -119,3 +119,55 @@ describe('placement rules in the simulation', () => {
     expect(canBuild(c, 'hq', home!.col + 20, home!.row)).toBeNull();
   });
 });
+
+describe('turning buildings', () => {
+  const answer = (c: SimConsole, line: string) =>
+    c.exec(line).value as { ok: boolean; reason: string | null; rotation: number };
+  const rotationAt = (c: SimConsole, col: number, row: number) =>
+    (c.exec(`tile ${col} ${row}`).value as { rotation: number | null }).rotation;
+
+  it('stands in the rotation the place command gives, with its door turned', () => {
+    const { c, depot } = start();
+    // Open ground in the HQ's area, clear of its walls.
+    const col = depot.col;
+    const row = depot.row + 4;
+    // Unturned, World picks the default door: rotation 0.
+    expect(answer(c, `can-place woodcutter ${col} ${row}`)).toMatchObject({ ok: true, rotation: 0 });
+    for (let r = 0; r < 6; r++)
+      expect(answer(c, `can-place woodcutter ${col} ${row} ${r}`)).toMatchObject({ ok: true, rotation: r });
+    expect(c.exec(`place woodcutter ${col} ${row} 6`).ok).toBe(false);
+
+    c.exec(`place woodcutter ${col} ${row} 3; step`);
+    expect(c.exec('buildings').value).toHaveLength(1);
+    expect(rotationAt(c, col, row)).toBe(3);
+  });
+
+  it('turns houses, depots and the HQ too, and refuses a door that has no room', () => {
+    const { sim } = createGameSim(5, [flat], []);
+    const c = new SimConsole(sim, { seed: 5 });
+    const { col, row } = c.exec('build-spot hq').value as { col: number; row: number };
+    c.exec(`found ${col} ${row} 2; step`);
+    expect(rotationAt(c, col, row)).toBe(2);
+    const far = col + 20;
+    c.exec(`depot ${far} ${row} 5; step`);
+    expect(rotationAt(c, far, row)).toBe(5);
+    c.exec(`house ${far} ${row + 4} 1; step`);
+    expect(rotationAt(c, far, row + 4)).toBe(1);
+
+    // Two tiles east of that house: turned to face west (5), its door would open onto the house's wall.
+    expect(answer(c, `can-build house ${far + 2} ${row + 4} 5`).reason).toBe('no-door');
+    expect(answer(c, `can-build house ${far + 2} ${row + 4} 2`)).toMatchObject({ ok: true, rotation: 2 });
+    c.exec(`house ${far + 2} ${row + 4} 5; step`);
+    expect(rotationAt(c, far + 2, row + 4)).toBeNull();
+    expect(c.exec('rejections').value).toContainEqual(expect.objectContaining({ reason: 'no-door' }));
+  });
+
+  it('replays a game with turned buildings to the same hash', () => {
+    const run = () => {
+      const { c, depot } = start();
+      c.exec(`place woodcutter ${depot.col} ${depot.row + 4} 4; step 50`);
+      return c.exec('hash').value;
+    };
+    expect(run()).toEqual(run());
+  });
+});

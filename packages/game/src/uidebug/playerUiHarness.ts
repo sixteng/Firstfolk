@@ -16,7 +16,7 @@ import type { TradeSnapshot } from '@game/trade';
 import type { UnlocksSnapshot } from '@game/unlocks';
 import type { BuildRejection } from '@game/world';
 import { fail, ok, type ConsoleResult } from '../console/format';
-import { DEFAULT_PREFS, isKey } from '../shell/prefs';
+import { DEFAULT_PREFS, isKey, keyName } from '../shell/prefs';
 import { preloadIcons } from '../ui/icons';
 import { MapIndex, type Thing } from '../ui/placement';
 import { createPlayerUi, type PlayerUi } from '../ui/playerUi';
@@ -136,6 +136,7 @@ export async function mountPlayerUi(ctx: StoryContext, options: UiOptions = {}):
     root: ctx.root,
     sim,
     isKey: (action, e) => isKey(DEFAULT_PREFS, action, e),
+    keyName: (action) => keyName(DEFAULT_PREFS.controls.keys[action]),
   });
 
   let modules = world.snapshot().modules as unknown as UiModules;

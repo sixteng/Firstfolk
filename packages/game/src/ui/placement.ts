@@ -162,13 +162,25 @@ export function buildKind(blueprint: Blueprint): BuildKind['rule'] {
   return kindOf(blueprint.id).rule;
 }
 
-/** The query that asks the simulation's build rules about a tile. */
-export function canBuildQuery(blueprint: Blueprint, col: number, row: number): string {
+/** A rotation as a place command's or query's last word: none when World picks the door. */
+const rotationWord = (rotation: number | null): string => (rotation === null ? '' : ` ${rotation}`);
+
+/**
+ * The query that asks the simulation's build rules about a tile, turned by
+ * `rotation` (0..5 steps of 60°) or, with null, with the door World picks.
+ * The answer says the rotation it would stand in.
+ */
+export function canBuildQuery(
+  blueprint: Blueprint,
+  col: number,
+  row: number,
+  rotation: number | null = null,
+): string {
   // A production building also asks its resources (a mine needs a known find).
-  if (!SPECIAL_KINDS[blueprint.id]) return `can-place ${blueprint.id} ${col} ${row}`;
+  if (!SPECIAL_KINDS[blueprint.id]) return `can-place ${blueprint.id} ${col} ${row}${rotationWord(rotation)}`;
   const kind = buildKind(blueprint);
   // Buildings name their type too, for rules about what rather than where (unlocks).
-  return `can-build ${kind} ${col} ${row}${kind === 'building' ? ` ${blueprint.id}` : ''}`;
+  return `can-build ${kind} ${col} ${row}${kind === 'building' ? ` ${blueprint.id}` : ''}${rotationWord(rotation)}`;
 }
 
 /** Words for the build rules' reason codes. A code a mod adds shows as itself. */
@@ -201,9 +213,14 @@ export function placementVerdict(reason: string | null | undefined): { ok: boole
   return reason === null ? { ok: true, reason: '' } : { ok: false, reason: reasonText(reason) };
 }
 
-/** The console line that places a blueprint: the same sim command the dev console sends. */
-export function placeCommand(blueprint: Blueprint, col: number, row: number): string {
-  return kindOf(blueprint.id).place(col, row);
+/** The console line that places a blueprint, turned or not: the same sim command the dev console sends. */
+export function placeCommand(
+  blueprint: Blueprint,
+  col: number,
+  row: number,
+  rotation: number | null = null,
+): string {
+  return kindOf(blueprint.id).place(col, row) + rotationWord(rotation);
 }
 
 /** Tiles within `radius` steps of a tile, for drawing a depot's area. */

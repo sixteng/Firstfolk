@@ -5,7 +5,16 @@ import type { NetworkService } from '@game/production';
 import type { KeepLine, KeepListService } from '@game/trade';
 // Type-only: declared by unlocks, which watches what the player holds.
 import type { StoresService } from '@game/unlocks';
-import { defineModule, intArg, isInt, maxArgs, type ModuleContext, wordArg } from '@game/sim';
+import {
+  defineModule,
+  intArg,
+  isInt,
+  maxArgs,
+  placeArgs,
+  rotationOf,
+  type ModuleContext,
+  wordArg,
+} from '@game/sim';
 import {
   CHUNK_SHIFT,
   CHUNK_SIZE,
@@ -339,8 +348,8 @@ function recomputeNetworks(s: LogisticsState, ctx: Ctx): void {
  * Every building, house and depot is a site. It stands on its tile: World
  * clears the trees around it and gives it a door, and walkers go round it.
  */
-function addSite(s: LogisticsState, ctx: Ctx, col: number, row: number): number {
-  ctx.service('world').occupy(col, row);
+function addSite(s: LogisticsState, ctx: Ctx, col: number, row: number, rotation?: number): number {
+  ctx.service('world').occupy(col, row, rotation);
   const site = s.sCol.length;
   s.sCol.push(col);
   s.sRow.push(row);
@@ -391,7 +400,15 @@ function addBuildVeto(s: LogisticsState, ctx: Ctx): void {
   });
 }
 
-function placeDepot(s: LogisticsState, ctx: Ctx, col: number, row: number, site = -1, hq = false): number {
+function placeDepot(
+  s: LogisticsState,
+  ctx: Ctx,
+  col: number,
+  row: number,
+  site = -1,
+  hq = false,
+  rotation?: number,
+): number {
   const world = ctx.service('world');
   if (!world.layers.inBounds(col, row)) return -1;
   if (site < 0 && !walkable(ctx, col, row)) return -1;
@@ -415,7 +432,7 @@ function placeDepot(s: LogisticsState, ctx: Ctx, col: number, row: number, site 
   s.dSite.push(-1);
   s.dFieldStale.push(0);
   recomputeNetworks(s, ctx);
-  s.dSite[d] = site >= 0 ? site : addSite(s, ctx, col, row);
+  s.dSite[d] = site >= 0 ? site : addSite(s, ctx, col, row, rotation);
   computeField(s, ctx, d);
   emitBunks(s, ctx, d);
   return d;
@@ -589,8 +606,8 @@ function removeSite(s: LogisticsState, ctx: Ctx, site: number): void {
  * Found the settlement: the HQ, finished at once, with the start stock. Its
  * site gets the first settlers' quarters ('settlement/founded').
  */
-function found(s: LogisticsState, ctx: Ctx, col: number, row: number): void {
-  const d = placeDepot(s, ctx, col, row, -1, true);
+function found(s: LogisticsState, ctx: Ctx, col: number, row: number, rotation?: number): void {
+  const d = placeDepot(s, ctx, col, row, -1, true, rotation);
   if (d < 0) return;
   // The start stock, as far as the HQ has room for it.
   let room = level(s, ctx, d).storage;
@@ -1435,7 +1452,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
 
   provide: (s, ctx) => ({
     network: {
-      addSite: (col, row) => addSite(s, ctx, col, row),
+      addSite: (col, row, rotation) => addSite(s, ctx, col, row, rotation),
       removeSite(site) {
         if (site >= 0 && site < s.sCol.length && !s.dSite.includes(site)) removeSite(s, ctx, site);
       },
@@ -1555,9 +1572,11 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
     'logistics/placeDepot'(s, d, ctx) {
       const o = obj(d);
       if (!o || !isInt(o['col']) || !isInt(o['row'])) return;
-      if (!ctx.service('world').permitBuild(o['col'], o['row'], 'depot')) return;
+      const rotation = rotationOf(o);
+      if (rotation === null) return;
+      if (!ctx.service('world').permitBuild(o['col'], o['row'], 'depot', undefined, rotation)) return;
       if (!ctx.config.constructDepots) {
-        placeDepot(s, ctx, o['col'], o['row']);
+        placeDepot(s, ctx, o['col'], o['row'], -1, false, rotation);
         return;
       }
       if (!walkable(ctx, o['col'], o['row'])) return;
@@ -1565,7 +1584,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       s.bSite.push(-1);
       s.bCol.push(o['col']);
       s.bRow.push(o['row']);
-      const site = addSite(s, ctx, o['col'], o['row']);
+      const site = addSite(s, ctx, o['col'], o['row'], rotation);
       s.bSite[s.bSite.length - 1] = site;
       if (s.sDepot[site]! < 0) {
         // Beyond every area: the nearest depot brings its goods.
@@ -1578,8 +1597,10 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
     'logistics/found'(s, d, ctx) {
       const o = obj(d);
       if (!o || !isInt(o['col']) || !isInt(o['row'])) return;
-      if (!ctx.service('world').permitBuild(o['col'], o['row'], 'hq')) return;
-      found(s, ctx, o['col'], o['row']);
+      const rotation = rotationOf(o);
+      if (rotation === null) return;
+      if (!ctx.service('world').permitBuild(o['col'], o['row'], 'hq', undefined, rotation)) return;
+      found(s, ctx, o['col'], o['row'], rotation);
     },
     /** { depot } — the HQ stays. */
     'logistics/removeDepot'(s, d, ctx) {
@@ -1802,15 +1823,15 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
   console: {
     depot: {
       help: 'Place a depot: a porter station and store; depots whose areas touch form a network',
-      usage: '<col> <row>',
+      usage: '<col> <row> [rotation 0..5]',
       command: 'logistics/placeDepot',
-      parse: (args) => (maxArgs(args, 2), { col: intArg(args, 0, 'col'), row: intArg(args, 1, 'row') }),
+      parse: placeArgs,
     },
     found: {
       help: 'Found the settlement: the headquarters, with the start stock and the first settlers',
-      usage: '<col> <row>',
+      usage: '<col> <row> [rotation 0..5]',
       command: 'logistics/found',
-      parse: (args) => (maxArgs(args, 2), { col: intArg(args, 0, 'col'), row: intArg(args, 1, 'row') }),
+      parse: placeArgs,
     },
     'remove-depot': {
       help: 'Remove a depot. Its stock and the goods its porters carry are lost',

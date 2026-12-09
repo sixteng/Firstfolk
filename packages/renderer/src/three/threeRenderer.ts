@@ -253,6 +253,11 @@ export async function createThreeRenderer(
     slush: pal('slush', 0x8f8577),
   });
   const objectMaterial = modelMaterial(uniforms, pal('snow', 0xeef3f7));
+  // The placement ghost: the same models, see-through.
+  const ghostMaterial = modelMaterial(uniforms, pal('snow', 0xeef3f7));
+  ghostMaterial.transparent = true;
+  ghostMaterial.opacity = 0.55;
+  ghostMaterial.depthWrite = false;
   const waterSurface = waterMaterial(uniforms, {
     shallow: pal(manifest.terrain['shallow-water'] ?? '', TERRAIN_COLORS['shallow-water']!),
     deep: pal(manifest.terrain['deep-water'] ?? '', TERRAIN_COLORS['deep-water']!),
@@ -952,6 +957,7 @@ export async function createThreeRenderer(
     options.assetUrl ?? (() => null),
     life,
     () => groundVersion,
+    ghostMaterial,
   );
   const logisticsMap = new LogisticsMap(scene);
   const highlights = createHighlights(scene, HEX_RADIUS, (x, z) => groundAt(x, z) ?? 0);
@@ -1238,6 +1244,10 @@ export async function createThreeRenderer(
       highlights.set(list);
       shownHighlights = list;
       highlightGround = groundVersion;
+    },
+
+    setGhost(ghost) {
+      entities.setGhost(ghost);
     },
 
     capture() {

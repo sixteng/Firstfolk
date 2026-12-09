@@ -6,6 +6,9 @@ import {
   isInt,
   isObj,
   maxArgs,
+  placeArgs,
+  rotationArg,
+  rotationOf,
   type ModuleContext,
   type SimModule,
   wordArg,
@@ -747,8 +750,10 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         if (!isObj(d) || typeof d['building'] !== 'string' || !isInt(d['col']) || !isInt(d['row'])) return;
         const type = s.tables.buildingIndex.get(d['building']);
         if (type === undefined) return;
+        const rotation = rotationOf(d);
+        if (rotation === null) return;
         const world = ctx.service('world');
-        if (!world.permitBuild(d['col'], d['row'], 'building', d['building'])) return;
+        if (!world.permitBuild(d['col'], d['row'], 'building', d['building'], rotation)) return;
         const def = s.tables.buildings[type]!;
         const veto = resourceVeto(def, d['col'], d['row'], ctx.service('resources'));
         if (veto !== null) {
@@ -756,7 +761,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
           return;
         }
         const b = s.type.length;
-        const site = ctx.service('network').addSite(d['col'], d['row']);
+        const site = ctx.service('network').addSite(d['col'], d['row'], rotation);
         claimResources(def, d['col'], d['row'], true, ctx.service('resources'));
         s.type.push(type);
         s.level.push(0);
@@ -934,16 +939,9 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     console: {
       place: {
         help: 'Place a building (a construction site when construction is on)',
-        usage: '<building> <col> <row>',
+        usage: '<building> <col> <row> [rotation 0..5]',
         command: 'production/place',
-        parse(args) {
-          maxArgs(args, 3);
-          return {
-            building: wordArg(args, 0, 'building'),
-            col: intArg(args, 1, 'col'),
-            row: intArg(args, 2, 'row'),
-          };
-        },
+        parse: (args) => ({ building: wordArg(args, 0, 'building'), ...placeArgs(args.slice(1)) }),
       },
       'remove-site': {
         help: 'Remove a house, depot or trade house still being built (goods delivered to it are lost)',
@@ -1019,18 +1017,28 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     queries: {
       'can-place': {
         help: 'Whether a building type can be placed on a tile: the build rules, then its resources (a mine needs a known find)',
-        usage: '<building> <col> <row>',
+        usage: '<building> <col> <row> [rotation 0..5]',
         run(s, args, ctx) {
-          maxArgs(args, 3);
+          maxArgs(args, 4);
           const id = wordArg(args, 0, 'building');
           const type = s.tables.buildingIndex.get(id);
           if (type === undefined) throw new Error(`Unknown building "${id}"`);
           const col = intArg(args, 1, 'col');
           const row = intArg(args, 2, 'row');
+          const { rotation } = rotationArg(args, 3);
+          const world = ctx.service('world');
           const reason =
-            ctx.service('world').canBuild(col, row, 'building', id) ??
+            world.canBuild(col, row, 'building', id, rotation) ??
             resourceVeto(s.tables.buildings[type]!, col, row, ctx.service('resources'));
-          return { building: id, col, row, ok: reason === null, reason };
+          // The way it would stand: the player's turn, or the one World picks.
+          return {
+            building: id,
+            col,
+            row,
+            ok: reason === null,
+            reason,
+            rotation: world.facingFor(col, row, rotation),
+          };
         },
       },
       buildings: {

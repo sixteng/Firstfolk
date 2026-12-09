@@ -35,8 +35,10 @@ export {
 } from './gen/settings';
 export {
   chunkData,
+  doorOfRotation,
   FOOTPRINT_LAYER,
   FOOTPRINT_WALL,
+  rotationOfDoor,
   TREE_WAKE,
   worldModule,
   type DepositInfo,

@@ -33,6 +33,7 @@ export const KEY_ACTIONS = [
   { id: 'network', label: 'Open or close the network panel', key: 'KeyN' },
   { id: 'stock', label: "Open or close the selected depot's stock", key: 'KeyI' },
   { id: 'minerals', label: 'Show or hide prospecting markers and the Minerals map layer', key: 'KeyM' },
+  { id: 'rotate', label: 'Turn the building you are placing (Shift: the other way)', key: 'KeyR' },
   { id: 'console', label: 'Developer console', key: 'Backquote' },
   { id: 'perf', label: 'Show or hide the performance overlay', key: 'F3' },
   { id: 'panUp', label: 'Move the view up (the arrow keys work too)', key: 'KeyW' },

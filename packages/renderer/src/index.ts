@@ -3,6 +3,7 @@ export type {
   FrameFigure,
   FrameStats,
   FrameSnapshot,
+  GhostBuilding,
   Highlight,
   HighlightStyle,
   Renderer,

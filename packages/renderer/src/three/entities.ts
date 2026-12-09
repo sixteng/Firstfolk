@@ -9,7 +9,7 @@ import {
   type ModelSpec,
   type Socket,
 } from '../assets';
-import type { FrameBuilding, FrameFigure, FrameSnapshot, ViewOverrides } from '../renderer';
+import type { FrameBuilding, FrameFigure, FrameSnapshot, GhostBuilding, ViewOverrides } from '../renderer';
 import { BUILDING_WORKING, type SharedUniforms } from './materials';
 import { footing, FOOTPRINT_SHARE } from './footing';
 import type { Model, ModelLibrary } from './models';
@@ -17,7 +17,7 @@ import type { LifeEffects } from './lifeEffects';
 import { PoolSet } from './pool';
 import { Settlers, walkPhase } from './settlers';
 import { FINISHED } from './soup';
-import { buildingSpec, lookOf, standingOf, type KindLook, type Standing } from './standing';
+import { artId, buildingSpec, lookOf, standingOf, type KindLook, type Standing } from './standing';
 import type { TilePaths } from './tilePaths';
 
 const SQRT3 = 1.7320508075688772;
@@ -242,6 +242,9 @@ export class Entities {
   /** Floor height and foundation of each building model on its tile, while the ground and models stay. */
   private readonly stands = new Map<string, { base: number; plinth: THREE.Matrix4 | null }>();
   private standGround = -1;
+  /** The placement ghost (see setGhost) and the pool it is drawn with. */
+  private ghost: GhostBuilding | null = null;
+  private readonly ghostPool: PoolSet | null;
   private standModels = -1;
   /** Milliseconds the last `draw` spent laying out buildings (0 when nothing changed) and on settlers. */
   readonly timing = { buildings: 0, effects: 0, settlers: 0 };
@@ -283,7 +286,10 @@ export class Entities {
     private readonly life: LifeEffects | null = null,
     /** Changes whenever the ground changes (chunks loaded or rebuilt). */
     private readonly groundVersion: () => number = () => 0,
+    /** See-through material for the placement ghost; none: no ghost is drawn. */
+    ghostMaterial: THREE.Material | null = null,
   ) {
+    this.ghostPool = ghostMaterial ? new PoolSet(scene, ghostMaterial) : null;
     this.models = new PoolSet(scene, material);
     this.goods = new PoolSet(scene, material, true);
     this.fixed = new PoolSet(scene, material);
@@ -556,6 +562,9 @@ export class Entities {
     const variants = this.manifest.nature?.[`field-wheat-${stage}`];
     if (!variants || variants.length === 0) return;
     const centre = offsetToWorld(farm.col, farm.row);
+    const turned = sites.get(siteKey(farm.col, farm.row))?.yaw ?? 0;
+    const cos = Math.cos(turned);
+    const sin = Math.sin(turned);
     const seen = new Set<number>([siteKey(farm.col, farm.row)]);
     let ring: [number, number][] = [[farm.col, farm.row]];
     const candidates: [number, number][] = [];
@@ -578,8 +587,10 @@ export class Entities {
     for (const [c, r] of candidates) {
       if (placed >= FIELDS_PER_FARM) break;
       const p = offsetToWorld(c, r);
-      // Keep the farm's front clear: its door and yard face the camera (south).
-      if (p.y > centre.y && Math.abs(p.x - centre.x) < 1.3) continue;
+      // Keep the farm's front clear: its door and yard, in the model's own +z (south unless turned).
+      const dx = p.x - centre.x;
+      const dz = p.y - centre.y;
+      if (dx * sin + dz * cos > 0 && Math.abs(dx * cos - dz * sin) < 1.3) continue;
       if (sites.has(siteKey(c, r)) || !this.fieldable(c, r)) continue;
       const hash = tileHash(c, r);
       const file = variants[hash % variants.length]!;
@@ -749,6 +760,7 @@ export class Entities {
       this.fixedKey = key;
       this.refill(f && !map ? f : null, season, overrides, fieldStage, rect);
     }
+    this.drawGhost(season, map);
     const t1 = performance.now();
     if (f && !map)
       for (const p of this.placed)
@@ -771,6 +783,33 @@ export class Entities {
     this.timing.buildings = t1 - t0;
     this.timing.effects = t2 - t1;
     this.timing.settlers = performance.now() - t2;
+  }
+
+  /** Show a see-through building where the player is placing one, or none. */
+  setGhost(ghost: GhostBuilding | null): void {
+    this.ghost = ghost;
+  }
+
+  /** The placement ghost: its model, turned as it would stand, on the ground under it. */
+  private drawGhost(season: string, map: boolean): void {
+    const pool = this.ghostPool;
+    if (!pool) return;
+    pool.begin();
+    const g = this.ghost;
+    if (g && !map) {
+      const art = artId(g.type, 0);
+      const spec = buildingSpec(this.manifest, art);
+      const v = this.variant(spec, g.col, g.row);
+      const model = this.modelFor(spec, season, v);
+      const yaw = g.rotation * (Math.PI / 3) + (lookOf(g.type).turned ? yawAt(g.col, g.row) : 0);
+      const { hx, hz } = this.footprintOf(model);
+      const p = offsetToWorld(g.col, g.row);
+      const { base } = footing(this.groundAt, p.x, p.y, yaw, hx, hz);
+      pool
+        .pool(`ghost:${art}:${v}`, model, false)
+        .add(this.place(g.col, g.row, 0, 0, yaw, 1, base), FINISHED);
+    }
+    pool.end();
   }
 
   /** Buildings laid out by the last refill, and walkers tracked. */
@@ -814,7 +853,9 @@ export class Entities {
         const spec = buildingSpec(this.manifest, standing.art);
         const v = this.variant(spec, standing.col, standing.row, standing.variant);
         const model = this.modelFor(spec, season, v);
-        const yaw = look.turned ? yawAt(standing.col, standing.row) : 0;
+        // The way the player turned it (its door on the map), then a little by its tile's hash.
+        const rotation = standing.rotation ?? this.paths.rotationAt(standing.col, standing.row) ?? 0;
+        const yaw = rotation * (Math.PI / 3) + (look.turned ? yawAt(standing.col, standing.row) : 0);
         const pct = overrides.construction ?? standing.construction;
         const progress =
           pct === undefined || pct === null
