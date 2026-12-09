@@ -41,12 +41,19 @@ const MODEL_URLS = import.meta.glob('../../../art/models/**/*.glb', {
   eager: true,
 }) as Record<string, string>;
 const MODEL_ROOT = '../../../art/models/';
-/** The art catalog's models (mods/base/art), and the catalog itself if the art pipeline has written it. */
-const CATALOG_URLS = import.meta.glob('../../../mods/base/art/**/*.glb', {
-  query: '?url',
-  import: 'default',
-  eager: true,
-}) as Record<string, string>;
+/** The art catalog's models and animation bakes (mods/base/art), and the catalog itself if the art pipeline has written it. */
+const CATALOG_URLS = import.meta.glob(
+  [
+    '../../../mods/base/art/**/*.glb',
+    '../../../mods/base/art/**/*.bin',
+    '../../../mods/base/art/models/**/*.json',
+  ],
+  {
+    query: '?url',
+    import: 'default',
+    eager: true,
+  },
+) as Record<string, string>;
 const CATALOG_ROOT = '../../../mods/base/art/';
 const CATALOG = Object.values(
   import.meta.glob('../../../mods/base/art/assets.json', { import: 'default', eager: true }),
@@ -88,6 +95,7 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
       row: b.row,
       level: b.level,
       working: b.status === WORKING && b.workers > 0,
+      workers: b.workers,
     })),
     houses: population?.houses.map((h) => ({
       id: h.id,

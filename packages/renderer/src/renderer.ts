@@ -22,6 +22,8 @@ export interface FrameBuilding {
   level: number;
   /** Someone works here right now. */
   working: boolean;
+  /** Workers assigned, whether or not they work right now (they still commute). */
+  workers?: number;
   /**
    * Construction progress in percent, 0 (staked out) to 100 (finished).
    * Left out for finished buildings.

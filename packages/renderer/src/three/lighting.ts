@@ -50,12 +50,16 @@ const SEASON_TINT: Record<string, [number, number]> = {
  * blue-tinted and never too dark to play; dusk and dawn turn golden.
  */
 export class Lighting {
-  readonly hemi = new THREE.HemisphereLight(0xffffff, 0x4a5a3a, 1.4);
-  readonly sun = new THREE.DirectionalLight(0xfff4e0, 2.2);
+  readonly hemi = new THREE.HemisphereLight(0xffffff, 0x4a5a3a, 1.1);
+  readonly sun = new THREE.DirectionalLight(0xfff4e0, 2.6);
   private readonly sky = new THREE.Color();
   private readonly tmp = new THREE.Color();
 
   constructor(private readonly scene: THREE.Scene) {
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.bias = -0.0008;
+    this.sun.shadow.normalBias = 0.03;
     scene.add(this.hemi, this.sun, this.sun.target);
     scene.background = this.sky;
   }
@@ -71,16 +75,16 @@ export class Lighting {
     // The sun swings east to west; at night a moon lights from high in the south-west.
     const sunDir = new THREE.Vector3(-Math.cos(angle) * 60, Math.max(0.15, elevation) * 80 + 10, 35);
     const moonDir = new THREE.Vector3(-30, 80, 45);
-    const dir = day > 0.15 ? sunDir : moonDir;
+    const dir = (day > 0.15 ? sunDir : moonDir).setLength(200);
     this.sun.position.copy(target).add(dir);
     this.sun.target.position.copy(target);
     this.sun.target.updateMatrixWorld();
 
     const sunColour = this.tmp.copy(SUN_DAY).lerp(SUN_LOW, low * day);
     this.sun.color.copy(day > 0.15 ? sunColour : MOON);
-    this.sun.intensity = day > 0.15 ? 0.6 + 1.7 * day : 0.55;
+    this.sun.intensity = day > 0.15 ? 0.7 + 2.2 * day : 0.55;
     this.hemi.color.copy(HEMI_DAY).lerp(HEMI_NIGHT, night);
-    this.hemi.intensity = 1.4 - 0.45 * night;
+    this.hemi.intensity = 1.15 - 0.3 * night;
 
     this.sky
       .copy(DAY_SKY)
@@ -117,6 +121,26 @@ export class Lighting {
     else if (sky.season === 'spring') snow = 0.45 * (1 - smooth(0, 0.2, sky.through));
     else if (sky.season === 'autumn') snow = 0.2 * smooth(0.85, 1, sky.through);
     u.snowCover.value = snow;
+  }
+
+  /**
+   * Shadows cover the view: `half` is half its width in world units. Far out
+   * they would be too coarse to help, so they switch off.
+   */
+  fitShadows(half: number, on: boolean): void {
+    this.sun.castShadow = on;
+    if (!on) return;
+    const cam = this.sun.shadow.camera;
+    const r = half * 1.25;
+    if (cam.right !== r) {
+      cam.left = -r;
+      cam.right = r;
+      cam.top = r;
+      cam.bottom = -r;
+      cam.near = 1;
+      cam.far = 600;
+      cam.updateProjectionMatrix();
+    }
   }
 
   /** Which art season (summer, autumn, winter models) fits this sky. */
