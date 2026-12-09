@@ -30,6 +30,8 @@ function data(goods: string[], recipes: Recipe[]): ProductionData {
         maxWorkers: 1,
         upgradeLevels: 0,
         workersPerLevel: 1,
+        cost: [],
+        buildTicks: 0,
         extraction: false,
         rations: false,
       },

@@ -479,6 +479,8 @@ export function settle(bot: ScenarioBot): void {
   bot.buildFor('woodcutter', 'forest', home, start, 12);
   bot.buildFor('woodcutter', 'forest', home, start, 12);
   bot.build('sawmill', start);
+  // New buildings cost planks and stone: a quarry on the start's stone keeps them coming.
+  bot.buildFor('quarry', 'stone-deposit', home, start, 16);
   bot.build('well', start);
   bot.advanceDays(2);
 
@@ -544,6 +546,8 @@ export function settle(bot: ScenarioBot): void {
       bot.act(`keep fish 16 ${home}`);
       bot.act(`keep fish 6 ${outpost} available`);
       bot.act(`keep planks 10 ${outpost}`);
+      // The outpost builds with planks it cannot make yet: home sends what it holds past 6.
+      bot.act(`keep planks 6 ${home}`);
       bot.act(`keep firewood 12 ${outpost}`);
       bot.act(`keep tools 3 ${outpost}`);
       bot.act(`keep bread 4 ${outpost}`);

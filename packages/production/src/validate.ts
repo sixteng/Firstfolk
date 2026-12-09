@@ -88,6 +88,9 @@ export function validateProduction(data: ProductionData, options: ValidateOption
       warning('building', b.id, 'extraction buildings are limited by their area and should not upgrade');
     }
     if (!recipesPerBuilding.has(b.id)) warning('building', b.id, 'no recipe uses this building');
+    if (b.buildTicks < 0) error('building', b.id, 'buildTicks cannot be negative');
+    checkAmounts('building', b.id, 'cost', b.cost);
+    for (const a of b.cost) used.add(a.good);
   }
 
   const ranks = new Set<number>();

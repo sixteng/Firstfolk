@@ -63,6 +63,7 @@ const STATUS_TEXT: Record<number, string> = {
   7: 'Waiting for inputs',
   8: 'Waiting for food',
   9: 'Doorstep full',
+  10: 'Under construction',
 };
 
 /** One row of the `trade-balance` query. */
@@ -116,7 +117,12 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   /** True once the first snapshot arrived. */
   let started = false;
   let network = 0;
-  let buildingTypes: { id: string; maxWorkers: number; upgradeLevels: number }[] = [];
+  let buildingTypes: {
+    id: string;
+    maxWorkers: number;
+    upgradeLevels: number;
+    cost?: { good: string; amount: number }[];
+  }[] = [];
   /**
    * The simulation's build rules' answers (a reason code, or null for yes), by
    * `can-build` query. Forgotten whenever something is built or removed.
@@ -235,7 +241,18 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       ...[...buildingTypes]
         .sort((a, b) => (buildingName(a.id) < buildingName(b.id) ? -1 : 1))
         .map((t) =>
-          tool(buildingName(t.id), { kind: 'building', building: t.id }, `${t.maxWorkers} workers`),
+          tool(
+            buildingName(t.id),
+            { kind: 'building', building: t.id },
+            [
+              t.cost && t.cost.length > 0
+                ? `Costs ${t.cost.map((c) => `${c.amount} ${goodName(c.good)}`).join(', ')}`
+                : '',
+              `${t.maxWorkers} workers`,
+            ]
+              .filter(Boolean)
+              .join(' · '),
+          ),
         ),
     );
   }
@@ -563,6 +580,21 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           'Status',
           el('span', { class: b.status === 0 ? 'good' : 'warn' }, STATUS_TEXT[b.status] ?? String(b.status)),
         ),
+      );
+      if (b.construction !== undefined) {
+        const goods = Object.entries(b.materials ?? {}).map(
+          ([good, m]) => `${goodName(good)} ${m.have}/${m.need}`,
+        );
+        body.push(
+          row('Building', el('progress', { max: 100, value: b.construction }), ` ${b.construction}%`),
+          row('Materials', goods.length > 0 ? goods.join(', ') : 'none needed'),
+          row(
+            'Builder',
+            b.builders ? 'at work' : el('span', { class: 'warn' }, 'waiting for a free settler or goods'),
+          ),
+        );
+      }
+      body.push(
         row(
           'Workers',
           stepper(
@@ -591,7 +623,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         );
       }
       const actions = el('div', { class: 'actions' });
-      if (!type || b.level < type.upgradeLevels)
+      if (b.construction === undefined && (!type || b.level < type.upgradeLevels))
         actions.append(button('Upgrade', `upgrade ${b.id}`, 'More workers'));
       actions.append(removeButton(`remove ${b.id}`, 'Its goods are lost'));
       body.push(actions);

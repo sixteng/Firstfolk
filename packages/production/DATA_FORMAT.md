@@ -34,15 +34,17 @@ Code that reads and writes this format lives in `src/data.ts` (`parseProduction`
 
 ### Building
 
-| Field             | Type    | Default | Meaning                                                                            |
-| ----------------- | ------- | ------- | ---------------------------------------------------------------------------------- |
-| `id`              | string  |         |                                                                                    |
-| `name`            | string  | id      |                                                                                    |
-| `maxWorkers`      | integer | 1       | Max workers at upgrade level 0                                                     |
-| `upgradeLevels`   | integer | 0       | How many times it can be upgraded                                                  |
-| `workersPerLevel` | integer | 1       | Extra max workers per upgrade level                                                |
-| `extraction`      | boolean | false   | Limited by a resource area, not by inputs. Should not have upgrades                |
-| `rations`         | boolean | false   | Workers here eat rations delivered to the building, and work faster on better food |
+| Field             | Type     | Default | Meaning                                                                                                                     |
+| ----------------- | -------- | ------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `id`              | string   |         |                                                                                                                             |
+| `name`            | string   | id      |                                                                                                                             |
+| `maxWorkers`      | integer  | 1       | Max workers at upgrade level 0                                                                                              |
+| `upgradeLevels`   | integer  | 0       | How many times it can be upgraded                                                                                           |
+| `workersPerLevel` | integer  | 1       | Extra max workers per upgrade level                                                                                         |
+| `extraction`      | boolean  | false   | Limited by a resource area, not by inputs. Should not have upgrades                                                         |
+| `rations`         | boolean  | false   | Workers here eat rations delivered to the building, and work faster on better food                                          |
+| `cost`            | Amount[] | []      | Goods porters bring to the construction site before it is finished. Count as a use of the good                              |
+| `buildTicks`      | integer  | 0       | Builder-ticks of work to put it up. 0 = the defaults in `config.production` (`defaultBuildCost`, `defaultBuildTicks`) apply |
 
 Every active worker also needs one unit of the tool good (`config.production.toolGood`). That is not a per-building field.
 

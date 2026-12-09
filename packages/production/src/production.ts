@@ -36,6 +36,16 @@ export interface ProductionConfig {
   doorstepLimit: number;
   /** How often a building re-checks workers and input requests, in ticks. */
   refreshTicks: number;
+  /**
+   * Feature switch: a placed building is a construction site until porters have
+   * brought its cost and a builder has put it up. Off: buildings appear finished.
+   */
+  construction: boolean;
+  /** Cost and builder-ticks for buildings whose data gives none (buildTicks 0). */
+  defaultBuildCost: { good: string; amount: number }[];
+  defaultBuildTicks: number;
+  /** Builders a construction site asks for. */
+  buildersPerSite: number;
 }
 
 export const PRODUCTION_DEFAULTS: ProductionConfig = {
@@ -49,6 +59,10 @@ export const PRODUCTION_DEFAULTS: ProductionConfig = {
   bufferCycles: 2,
   doorstepLimit: 6,
   refreshTicks: 10,
+  construction: false,
+  defaultBuildCost: [{ good: 'planks', amount: 2 }],
+  defaultBuildTicks: 300,
+  buildersPerSite: 1,
 };
 
 /** Why a building is or is not working. Shown as an icon in the UI. */
@@ -63,6 +77,8 @@ export const Status = {
   WaitingForInputs: 7,
   WaitingForFood: 8,
   DoorstepFull: 9,
+  /** A construction site: waiting for its goods or its builder, or being built. */
+  UnderConstruction: 10,
 } as const;
 export type Status = (typeof Status)[keyof typeof Status];
 
@@ -109,6 +125,12 @@ export interface ProductionState {
   doorstep: number[][];
   /** Per building: spoilable stock as [bufferIndex, dayArrived, count] triples, oldest first. */
   batches: number[][];
+  /** Construction work done, in builder-ticks × 100 (speed percent); -1 once finished. */
+  built: number[];
+  /** Builders on the construction site. */
+  builders: number[];
+  /** Per building, per entry of its cost: units still to arrive. Empty once finished. */
+  buildNeed: number[][];
   /** Ration cap per network and building type, as a tier index. Key: network * 1024 + type. */
   rationCaps: Map<number, number>;
   /** Blocked inputs. Key: (network * 1024 + type) * 4096 + good index. */
@@ -132,6 +154,12 @@ export interface BuildingSnapshot {
   percent: number;
   rationTier: string | null;
   doorstep: number;
+  /** Construction progress in percent, left out once the building is finished. */
+  construction?: number;
+  /** Builders at work on the construction site. */
+  builders?: number;
+  /** Construction goods: units delivered and units needed, per good. */
+  materials?: Record<string, { have: number; need: number }>;
 }
 
 export interface ProductionSnapshot {
@@ -142,6 +170,8 @@ declare module '@game/sim' {
   interface SimEvents {
     /** A building finished a cycle. */
     'production/produced': { building: number; recipe: string };
+    /** A construction site was finished: the building starts hiring. */
+    'production/built': { building: number };
   }
 }
 
@@ -349,9 +379,42 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     }
   }
 
+  /** One construction site's tick: claim a builder, build as far as the goods delivered allow. */
+  function tickSite(s: ProductionState, b: number, network: number, ctx: Ctx): void {
+    s.status[b] = Status.UnderConstruction;
+    const cost = buildCostOf(s.tables.buildings[s.type[b]!]!, ctx.config);
+    const total = cost.ticks * 100;
+    let units = 0;
+    let missing = 0;
+    cost.goods.forEach((c, i) => {
+      units += c.amount;
+      missing += s.buildNeed[b]![i]!;
+    });
+    // Work goes no further than the goods on site allow.
+    const cap = units === 0 ? total : Math.floor((total * (units - missing)) / units);
+    const workforce = ctx.service('workforce');
+    const want = s.built[b]! < cap ? ctx.config.buildersPerSite : 0;
+    if (network >= 0 && (ctx.tick + b) % ctx.config.refreshTicks === 0 && s.builders[b]! < want)
+      s.builders[b]! += workforce.claim(s.site[b]!, want - s.builders[b]!);
+    if (s.builders[b]! === 0) return;
+    const speed = workforce.efficiency(s.site[b]!, s.col[b]!, s.row[b]!);
+    s.built[b] = Math.min(cap, s.built[b]! + s.builders[b]! * speed);
+    if (s.built[b]! < total) return;
+    workforce.release(s.site[b]!, s.builders[b]!);
+    s.builders[b] = 0;
+    s.built[b] = -1;
+    s.buildNeed[b] = [];
+    s.status[b] = Status.NoWorkers;
+    ctx.emit('production/built', { building: b });
+  }
+
   function tickBuilding(s: ProductionState, b: number, ctx: Ctx): void {
     const type = s.tables.buildings[s.type[b]!]!;
     const network = ctx.service('network').networkOf(s.site[b]!);
+    if (s.built[b]! >= 0) {
+      tickSite(s, b, network, ctx);
+      return;
+    }
     const refresh = (ctx.tick + b) % ctx.config.refreshTicks === 0;
 
     if (refresh && s.workers[b]! < s.workersWanted[b]!) {
@@ -440,6 +503,9 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         rationCaps: new Map(),
         blocked: new Set(),
         bySite: new Map(),
+        built: [],
+        builders: [],
+        buildNeed: [],
       };
     },
 
@@ -450,7 +516,11 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     },
 
     commands: {
-      /** { building: type id, col, row } — a finished building appears and starts hiring. */
+      /**
+       * { building: type id, col, row } — a construction site (or, with
+       * construction off, a finished building) appears. Its goods are asked for
+       * at once; once built it starts hiring.
+       */
       'production/place'(s, d, ctx) {
         if (!isObj(d) || typeof d['building'] !== 'string' || !isInt(d['col']) || !isInt(d['row'])) return;
         const type = s.tables.buildingIndex.get(d['building']);
@@ -478,13 +548,25 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         s.doorstep.push(new Array<number>(def.doorstepGoods.length).fill(0));
         s.batches.push([]);
         s.bySite.set(site, b);
+        if (ctx.config.construction) {
+          const cost = buildCostOf(def, ctx.config);
+          s.built.push(0);
+          s.buildNeed.push(cost.goods.map((c) => c.amount));
+          s.status[b] = Status.UnderConstruction;
+          const net = ctx.service('network');
+          for (const c of cost.goods) net.request(site, c.good, c.amount);
+        } else {
+          s.built.push(-1);
+          s.buildNeed.push([]);
+        }
+        s.builders.push(0);
       },
 
       /** { id } — goods in the building are lost. */
       'production/remove'(s, d, ctx) {
         if (!isObj(d) || !alive(s, d['id'])) return;
         const b = d['id'];
-        if (s.workers[b]! > 0) ctx.service('workforce').release(s.site[b]!, s.workers[b]!);
+        ctx.service('workforce').release(s.site[b]!, s.workers[b]! + s.builders[b]!);
         ctx.service('network').removeSite(s.site[b]!);
         s.bySite.delete(s.site[b]!);
         s.type[b] = REMOVED;
@@ -494,6 +576,8 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         s.outstanding[b] = [];
         s.doorstep[b] = [];
         s.batches[b] = [];
+        s.builders[b] = 0;
+        s.buildNeed[b] = [];
       },
 
       /** { id, count } — how many workers should be active, up to the building's max. */
@@ -507,7 +591,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         if (!isObj(d) || !alive(s, d['id'])) return;
         const b = d['id'];
         const def = s.tables.buildings[s.type[b]!]!;
-        if (s.level[b]! >= def.upgradeLevels) return;
+        if (s.level[b]! >= def.upgradeLevels || s.built[b]! >= 0) return;
         const wasMax = s.workersWanted[b] === maxWorkersOf(def, s.level[b]!);
         s.level[b]! += 1;
         if (wasMax) setWorkers(s, b, maxWorkersOf(def, s.level[b]!), ctx);
@@ -549,7 +633,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
 
     console: {
       place: {
-        help: 'Place a finished building',
+        help: 'Place a building (a construction site when construction is on)',
         usage: '<building> <col> <row>',
         command: 'production/place',
         parse(args) {
@@ -624,12 +708,12 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
       buildings: {
         help: 'List buildings, optionally of one type',
         usage: '[building]',
-        run(s, args) {
+        run(s, args, ctx) {
           maxArgs(args, 1);
           const out = [];
           for (let b = 0; b < s.type.length; b++) {
             if (s.type[b] === REMOVED) continue;
-            const info = buildingInfo(s, b);
+            const info = buildingInfo(s, b, ctx.config);
             if (args[0] === undefined || info.type === args[0]) {
               out.push({ ...info, status: STATUS_NAMES[info.status] });
             }
@@ -640,12 +724,12 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
       building: {
         help: "One building's full state: buffers, doorstep, food and tools",
         usage: '<id>',
-        run(s, args) {
+        run(s, args, ctx) {
           maxArgs(args, 1);
           const b = intArg(args, 0, 'id');
           if (!alive(s, b)) throw new Error(`No building ${b}`);
           const def = s.tables.buildings[s.type[b]!]!;
-          const info = buildingInfo(s, b);
+          const info = buildingInfo(s, b, ctx.config);
           return {
             ...info,
             status: STATUS_NAMES[info.status],
@@ -655,6 +739,23 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
             fedTicks: s.fedTicks[b]!,
             rationOverride: s.rationOverride[b]! >= 0 ? s.tables.tierIds[s.rationOverride[b]!]! : null,
             toolWear: s.toolWear[b]!,
+          };
+        },
+      },
+      'build-cost': {
+        help: 'What a building type costs to put up: goods and builder-ticks',
+        usage: '<building>',
+        run(s, args, ctx) {
+          maxArgs(args, 1);
+          const type = s.tables.buildingIndex.get(wordArg(args, 0, 'building'));
+          if (type === undefined) throw new Error(`No building type "${args[0]}"`);
+          const cost = buildCostOf(s.tables.buildings[type]!, ctx.config);
+          return {
+            goods: goodsList(
+              cost.goods.map((c) => c.good),
+              cost.goods.map((c) => c.amount),
+            ),
+            ticks: cost.ticks,
           };
         },
       },
@@ -712,14 +813,19 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         },
       },
       'building-types': {
-        help: 'Building types the loaded data defines, with their recipes',
-        run: (s) =>
-          s.tables.buildings.map((b) => ({
-            id: b.id,
-            maxWorkers: b.maxWorkers,
-            upgradeLevels: b.upgradeLevels,
-            recipes: b.recipes.map((r) => r.id),
-          })),
+        help: 'Building types the loaded data defines, with their recipes and what they cost to build',
+        run: (s, _args, ctx) =>
+          s.tables.buildings.map((b) => {
+            const cost = buildCostOf(b, ctx.config);
+            return {
+              id: b.id,
+              maxWorkers: b.maxWorkers,
+              upgradeLevels: b.upgradeLevels,
+              recipes: b.recipes.map((r) => r.id),
+              cost: ctx.config.construction ? cost.goods.map((c) => ({ ...c })) : [],
+              buildTicks: ctx.config.construction ? cost.ticks : 0,
+            };
+          }),
       },
       'production-stats': {
         help: 'Building counts by status',
@@ -739,10 +845,22 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     },
 
     on: {
-      'network/delivered'(s, { site, good, amount }) {
+      'network/delivered'(s, { site, good, amount }, ctx) {
         const b = goodsAt(s, site);
         if (b === undefined) return;
         const def = s.tables.buildings[s.type[b]!]!;
+        if (s.built[b]! >= 0) {
+          // A construction site: the goods go into the building.
+          const need = s.buildNeed[b]!;
+          let left = amount;
+          buildCostOf(def, ctx.config).goods.forEach((c, i) => {
+            if (c.good !== good || left === 0) return;
+            const n = Math.min(left, need[i]!);
+            need[i]! -= n;
+            left -= n;
+          });
+          return;
+        }
         const local = def.bufferGoods.indexOf(good);
         if (local < 0) return;
         s.buffer[b]![local]! += amount;
@@ -801,6 +919,8 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         s.toolWear,
         s.status,
         s.rationOverride,
+        s.built,
+        s.builders,
       ]) {
         ints(list);
       }
@@ -809,25 +929,49 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         ints(s.outstanding[b]!);
         ints(s.doorstep[b]!);
         ints(s.batches[b]!);
+        ints(s.buildNeed[b]!);
       }
       hashSorted(h, [...s.rationCaps.keys()], (k) => h.i32(k).i32(s.rationCaps.get(k)!));
       hashSorted(h, [...s.blocked], (k) => h.i32(k));
     },
 
-    snapshot(s): ProductionSnapshot {
+    snapshot(s, ctx): ProductionSnapshot {
       const buildings: BuildingSnapshot[] = [];
-      for (let b = 0; b < s.type.length; b++) if (s.type[b] !== REMOVED) buildings.push(buildingInfo(s, b));
+      for (let b = 0; b < s.type.length; b++)
+        if (s.type[b] !== REMOVED) buildings.push(buildingInfo(s, b, ctx.config));
       return { buildings };
     },
   });
 }
 
-function buildingInfo(s: ProductionState, b: number): BuildingSnapshot {
+/** What a building type costs to put up: its data, or the config's defaults when the data gives none. */
+function buildCostOf(
+  def: CompiledBuilding,
+  config: ProductionConfig,
+): { goods: { good: string; amount: number }[]; ticks: number } {
+  if (def.buildTicks > 0) return { goods: def.cost, ticks: def.buildTicks };
+  return { goods: config.defaultBuildCost, ticks: Math.max(1, config.defaultBuildTicks) };
+}
+
+function buildingInfo(s: ProductionState, b: number, config: ProductionConfig): BuildingSnapshot {
   const def = s.tables.buildings[s.type[b]!]!;
   const recipe = s.recipe[b]! >= 0 ? def.recipes[s.recipe[b]!]! : null;
   let doorstep = 0;
   for (const n of s.doorstep[b]!) doorstep += n;
+  const site: Partial<BuildingSnapshot> = {};
+  if (s.built[b]! >= 0) {
+    const cost = buildCostOf(def, config);
+    site.construction = Math.min(99, Math.floor(s.built[b]! / cost.ticks));
+    site.builders = s.builders[b]!;
+    site.materials = {};
+    cost.goods.forEach((c, i) => {
+      const m = (site.materials![c.good] ??= { have: 0, need: 0 });
+      m.need += c.amount;
+      m.have += c.amount - s.buildNeed[b]![i]!;
+    });
+  }
   return {
+    ...site,
     id: b,
     type: def.id,
     col: s.col[b]!,

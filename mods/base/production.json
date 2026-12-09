@@ -155,158 +155,406 @@
       "id": "bakery",
       "name": "Bakery",
       "maxWorkers": 2,
-      "upgradeLevels": 2
+      "upgradeLevels": 2,
+      "cost": [
+        {
+          "good": "planks",
+          "amount": 2
+        },
+        {
+          "good": "stone",
+          "amount": 2
+        }
+      ],
+      "buildTicks": 300
     },
     {
       "id": "brewery",
       "name": "Brewery",
       "maxWorkers": 2,
-      "upgradeLevels": 2
+      "upgradeLevels": 2,
+      "cost": [
+        {
+          "good": "planks",
+          "amount": 3
+        },
+        {
+          "good": "stone",
+          "amount": 2
+        }
+      ],
+      "buildTicks": 420
     },
     {
       "id": "butcher",
       "name": "Butcher",
       "maxWorkers": 1,
-      "upgradeLevels": 2
+      "upgradeLevels": 2,
+      "cost": [
+        {
+          "good": "planks",
+          "amount": 2
+        },
+        {
+          "good": "stone",
+          "amount": 2
+        }
+      ],
+      "buildTicks": 300
     },
     {
       "id": "charcoal-burner",
       "name": "Charcoal burner",
       "maxWorkers": 1,
       "upgradeLevels": 1,
-      "rations": true
+      "rations": true,
+      "cost": [
+        {
+          "good": "planks",
+          "amount": 1
+        },
+        {
+          "good": "stone",
+          "amount": 2
+        }
+      ],
+      "buildTicks": 300
     },
     {
       "id": "clay-pit",
       "name": "Clay pit",
       "maxWorkers": 2,
       "extraction": true,
-      "rations": true
+      "rations": true,
+      "cost": [
+        {
+          "good": "planks",
+          "amount": 2
+        }
+      ],
+      "buildTicks": 240
     },
     {
       "id": "coal-mine",
       "name": "Coal mine",
       "maxWorkers": 3,
       "extraction": true,
-      "rations": true
+      "rations": true,
+      "cost": [
+        {
+          "good": "planks",
+          "amount": 3
+        },
+        {
+          "good": "stone",
+          "amount": 1
+        }
+      ],
+      "buildTicks": 360
     },
     {
       "id": "farm",
       "name": "Farm",
       "maxWorkers": 2,
-      "extraction": true
+      "extraction": true,
+      "cost": [
+        {
+          "good": "planks",
+          "amount": 3
+        },
+        {
+          "good": "stone",
+          "amount": 2
+        }
+      ],
+      "buildTicks": 420
     },
     {
       "id": "fisher",
       "name": "Fisher",
       "maxWorkers": 1,
-      "extraction": true
+      "extraction": true,
+      "cost": [
+        {
+          "good": "planks",
+          "amount": 2
+        }
+      ],
+      "buildTicks": 240
     },
     {
       "id": "iron-mine",
       "name": "Iron mine",
       "maxWorkers": 3,
       "extraction": true,
-      "rations": true
+      "rations": true,
+      "cost": [
+        {
+          "good": "planks",
+          "amount": 3
+        },
+        {
+          "good": "stone",
+          "amount": 1
+        }
+      ],
+      "buildTicks": 360
     },
     {
       "id": "kiln",
       "name": "Kiln",
       "maxWorkers": 2,
       "upgradeLevels": 2,
-      "rations": true
+      "rations": true,
+      "cost": [
+        {
+          "good": "planks",
+          "amount": 2
+        },
+        {
+          "good": "stone",
+          "amount": 3
+        }
+      ],
+      "buildTicks": 420
     },
     {
       "id": "mill",
       "name": "Mill",
       "maxWorkers": 1,
-      "upgradeLevels": 2
+      "upgradeLevels": 2,
+      "cost": [
+        {
+          "good": "planks",
+          "amount": 3
+        },
+        {
+          "good": "stone",
+          "amount": 3
+        }
+      ],
+      "buildTicks": 420
     },
     {
       "id": "pig-farm",
       "name": "Pig farm",
       "maxWorkers": 2,
-      "upgradeLevels": 1
+      "upgradeLevels": 1,
+      "cost": [
+        {
+          "good": "planks",
+          "amount": 3
+        },
+        {
+          "good": "stone",
+          "amount": 1
+        }
+      ],
+      "buildTicks": 420
     },
     {
       "id": "quarry",
       "name": "Quarry",
       "maxWorkers": 2,
       "extraction": true,
-      "rations": true
+      "rations": true,
+      "cost": [
+        {
+          "good": "planks",
+          "amount": 2
+        }
+      ],
+      "buildTicks": 240
     },
     {
       "id": "salt-works",
       "name": "Salt works",
       "maxWorkers": 2,
       "extraction": true,
-      "rations": true
+      "rations": true,
+      "cost": [
+        {
+          "good": "planks",
+          "amount": 2
+        },
+        {
+          "good": "stone",
+          "amount": 1
+        }
+      ],
+      "buildTicks": 300
     },
     {
       "id": "sawmill",
       "name": "Sawmill",
       "maxWorkers": 2,
       "upgradeLevels": 2,
-      "rations": true
+      "rations": true,
+      "cost": [
+        {
+          "good": "planks",
+          "amount": 2
+        },
+        {
+          "good": "stone",
+          "amount": 2
+        }
+      ],
+      "buildTicks": 360
     },
     {
       "id": "sheep-farm",
       "name": "Sheep farm",
       "maxWorkers": 2,
-      "extraction": true
+      "extraction": true,
+      "cost": [
+        {
+          "good": "planks",
+          "amount": 3
+        },
+        {
+          "good": "stone",
+          "amount": 1
+        }
+      ],
+      "buildTicks": 420
     },
     {
       "id": "smelter",
       "name": "Smelter",
       "maxWorkers": 2,
       "upgradeLevels": 2,
-      "rations": true
+      "rations": true,
+      "cost": [
+        {
+          "good": "planks",
+          "amount": 2
+        },
+        {
+          "good": "stone",
+          "amount": 4
+        }
+      ],
+      "buildTicks": 480
     },
     {
       "id": "smokehouse",
       "name": "Smokehouse",
       "maxWorkers": 1,
-      "upgradeLevels": 2
+      "upgradeLevels": 2,
+      "cost": [
+        {
+          "good": "planks",
+          "amount": 2
+        },
+        {
+          "good": "stone",
+          "amount": 1
+        }
+      ],
+      "buildTicks": 300
     },
     {
       "id": "tannery",
       "name": "Tannery",
       "maxWorkers": 1,
       "upgradeLevels": 2,
-      "rations": true
+      "rations": true,
+      "cost": [
+        {
+          "good": "planks",
+          "amount": 2
+        },
+        {
+          "good": "stone",
+          "amount": 2
+        }
+      ],
+      "buildTicks": 300
     },
     {
       "id": "toolsmith",
       "name": "Toolsmith",
       "maxWorkers": 1,
       "upgradeLevels": 2,
-      "rations": true
+      "rations": true,
+      "cost": [
+        {
+          "good": "planks",
+          "amount": 2
+        },
+        {
+          "good": "stone",
+          "amount": 3
+        }
+      ],
+      "buildTicks": 360
     },
     {
       "id": "weaponsmith",
       "name": "Weaponsmith",
       "maxWorkers": 1,
       "upgradeLevels": 2,
-      "rations": true
+      "rations": true,
+      "cost": [
+        {
+          "good": "planks",
+          "amount": 2
+        },
+        {
+          "good": "stone",
+          "amount": 3
+        }
+      ],
+      "buildTicks": 360
     },
     {
       "id": "weaver",
       "name": "Weaver",
       "maxWorkers": 1,
       "upgradeLevels": 2,
-      "rations": true
+      "rations": true,
+      "cost": [
+        {
+          "good": "planks",
+          "amount": 2
+        },
+        {
+          "good": "stone",
+          "amount": 2
+        }
+      ],
+      "buildTicks": 300
     },
     {
       "id": "well",
       "name": "Well",
       "maxWorkers": 1,
-      "extraction": true
+      "extraction": true,
+      "cost": [
+        {
+          "good": "planks",
+          "amount": 1
+        },
+        {
+          "good": "stone",
+          "amount": 2
+        }
+      ],
+      "buildTicks": 240
     },
     {
       "id": "woodcutter",
       "name": "Woodcutter",
       "maxWorkers": 1,
-      "extraction": true
+      "extraction": true,
+      "cost": [
+        {
+          "good": "planks",
+          "amount": 2
+        }
+      ],
+      "buildTicks": 240
     }
   ],
   "recipes": [

@@ -153,8 +153,9 @@
           "name": "field",
           "kind": "terrain",
           "reach": 3,
-          "terrains": ["grass"],
-          "minFertility": 60
+          "terrains": ["grass", "forest"],
+          "minFertility": 60,
+          "clearGround": true
         },
         {
           "name": "pasture",
@@ -201,6 +202,7 @@
           ],
           "slopeUp": 3,
           "slopeDown": 1,
+          "entryLayer": "footprint",
           "modifiers": [
             {
               "layer": "path-band",
@@ -277,7 +279,8 @@
       "mealTicks": 3000,
       "defaultRationCap": "simple",
       "bufferCycles": 2,
-      "doorstepLimit": 6
+      "doorstepLimit": 6,
+      "construction": true
     }
   }
 }

@@ -37,6 +37,10 @@ export interface Building {
   extraction: boolean;
   /** Workers here eat rations delivered to the building. */
   rations: boolean;
+  /** Goods porters bring to the construction site before it can be finished. */
+  cost: Amount[];
+  /** Builder-ticks of work to put it up. 0 = the game's default cost and time apply. */
+  buildTicks: number;
 }
 
 export interface Amount {
@@ -209,6 +213,8 @@ export function parseProduction(json: unknown): ParseResult {
       workersPerLevel: r.int(o, 'workersPerLevel', at, 1),
       extraction: r.bool(o, 'extraction', at),
       rations: r.bool(o, 'rations', at),
+      cost: r.amounts(r.list(o, 'cost', at), `${at} cost`),
+      buildTicks: r.int(o, 'buildTicks', at, 0),
     };
   });
 
@@ -264,6 +270,8 @@ export function serializeProduction(data: ProductionData): unknown {
       ...(b.upgradeLevels && b.workersPerLevel !== 1 ? { workersPerLevel: b.workersPerLevel } : {}),
       ...(b.extraction ? { extraction: true } : {}),
       ...(b.rations ? { rations: true } : {}),
+      ...(b.cost.length ? { cost: amounts(b.cost) } : {}),
+      ...(b.buildTicks ? { buildTicks: b.buildTicks } : {}),
     })),
     recipes: [...data.recipes].sort(byId).map((r) => ({
       id: r.id,

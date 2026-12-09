@@ -40,6 +40,8 @@ export function newBuilding(data: ProductionData): Building {
     upgradeLevels: 0,
     workersPerLevel: 1,
     extraction: false,
+    cost: [],
+    buildTicks: 0,
     rations: true,
   };
   data.buildings.push(building);
@@ -70,6 +72,7 @@ function eachAmount(data: ProductionData, fn: (a: Amount) => void): void {
     r.outputs.forEach(fn);
     r.byproducts.forEach(fn);
   }
+  for (const b of data.buildings) b.cost.forEach(fn);
 }
 
 export function renameGood(data: ProductionData, from: string, to: string): void {
@@ -96,6 +99,7 @@ export function deleteGood(data: ProductionData, id: string): void {
     r.outputs = r.outputs.filter((a) => a.good !== id);
     r.byproducts = r.byproducts.filter((a) => a.good !== id);
   }
+  for (const b of data.buildings) b.cost = b.cost.filter((a) => a.good !== id);
 }
 
 /** Remove a building and the recipes it runs. */

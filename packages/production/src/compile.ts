@@ -33,6 +33,9 @@ export interface CompiledBuilding {
   meals: LocalAmount[][][];
   /** Buffer index of the tool good, or -1 when tools are not used. */
   toolLocal: number;
+  /** Construction: goods to deliver and builder-ticks of work (0 = the config's defaults). */
+  cost: { good: string; amount: number }[];
+  buildTicks: number;
 }
 
 export interface CompiledData {
@@ -94,6 +97,8 @@ export function compileProduction(data: ProductionData, toolGood: string): Compi
       doorstepGoods,
       meals: b.rations ? tiers.map((t) => inLocal(t.meal)) : [],
       toolLocal: toolGood ? bufferGoods.indexOf(toolGood) : -1,
+      cost: b.cost.map((a) => ({ good: a.good, amount: a.amount })),
+      buildTicks: b.buildTicks,
     };
   });
 

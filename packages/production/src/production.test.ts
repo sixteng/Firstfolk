@@ -406,3 +406,75 @@ function firewoodInBuffer(sim: Simulation): number {
   const local = s.tables.buildings[0]!.bufferGoods.indexOf('firewood');
   return s.buffer[0]![local]!;
 }
+
+describe('construction', () => {
+  const site = () =>
+    makeSim({
+      production: {
+        construction: true,
+        defaultBuildCost: [g('planks', 2), g('logs', 1)],
+        defaultBuildTicks: 50,
+      },
+      fixedWorkforce: { pool: 5 },
+    });
+  const free = (sim: Simulation) => sim.stateOf<{ free: number }>('fixedWorkforce').free;
+
+  it('a placed building waits for its goods and a builder, then works', () => {
+    const sim = site();
+    place(sim, 'woodcutter');
+    run(sim, 100);
+    // Nothing delivered yet: no builder is sent, nothing is made.
+    expect(building(sim).status).toBe(Status.UnderConstruction);
+    expect(building(sim).construction).toBe(0);
+    expect(building(sim).materials).toEqual({ planks: { have: 0, need: 2 }, logs: { have: 0, need: 1 } });
+    expect(building(sim).builders).toBe(0);
+    expect(stock(sim, 'logs')).toBe(0);
+
+    // One plank of three units: the builder gets a third of the way, then waits.
+    command(sim, 'network/addStock', { network: 0, good: 'planks', amount: 1 });
+    run(sim, 200);
+    expect(building(sim).builders).toBe(1);
+    expect(free(sim)).toBe(4);
+    expect(building(sim).construction).toBe(33);
+    expect(building(sim).status).toBe(Status.UnderConstruction);
+
+    command(sim, 'network/addStock', { network: 0, good: 'planks', amount: 1 });
+    command(sim, 'network/addStock', { network: 0, good: 'logs', amount: 1 });
+    run(sim, 60);
+    // Built: the builder went home, workers came, and the woodcutter cuts.
+    const b = building(sim);
+    expect(b.construction).toBeUndefined();
+    expect(b.status).not.toBe(Status.UnderConstruction);
+    run(sim, 200);
+    expect(building(sim).workers).toBe(2);
+    expect(free(sim)).toBe(3);
+    expect(stock(sim, 'logs')).toBeGreaterThan(0);
+  });
+
+  it('uses the data’s own cost and time when it gives them', () => {
+    const data: ProductionData = {
+      ...DATA,
+      buildings: DATA.buildings.map((b) =>
+        b.id === 'woodcutter' ? { ...b, cost: [g('planks', 3)], buildTicks: 20 } : b,
+      ),
+    };
+    const sim = makeSim({ production: { construction: true } }, data);
+    expect(sim.query('build-cost', ['woodcutter'])).toEqual({ goods: { planks: 3 }, ticks: 20 });
+    command(sim, 'network/addStock', { network: 0, good: 'planks', amount: 3 });
+    place(sim, 'woodcutter');
+    run(sim, 40);
+    expect(building(sim).construction).toBeUndefined();
+    expect(stock(sim, 'planks')).toBe(0);
+  });
+
+  it('removing a site sends its builder home', () => {
+    const sim = site();
+    command(sim, 'network/addStock', { network: 0, good: 'planks', amount: 1 });
+    place(sim, 'woodcutter');
+    run(sim, 30);
+    expect(free(sim)).toBe(4);
+    command(sim, 'production/remove', { id: 0 });
+    sim.step();
+    expect(free(sim)).toBe(5);
+  });
+});
