@@ -320,18 +320,68 @@ describe('porters', () => {
     expect(t.pool().porters).toBe(0);
   });
 
-  it('come before workplaces: settlers empty bunks wait for are not hired out', () => {
+  it('keep their floor before workplaces hire: a new depot is never left empty', () => {
     // Regression: a new depot placed next to new workplaces got no porters,
     // because the workplaces hired everyone first. Goods relayed to it sat there.
     const t = makeSim({ population: { start: { settlers: 5, quarters: 5, clothed: true } } });
     t.run('population/found', { col: 1, row: 1 });
     const depot = t.site(2, 2);
     t.run('probe/bunks', { site: depot, bunks: 3 });
-    // Same tick as the depot, before population refreshes its porters.
-    expect(t.workforce.claim(t.site(3, 3), 10)).toBe(2);
+    // Same tick as the depot, before population refreshes its porters: two
+    // settlers (the floor per depot) stay for its bunks.
+    expect(t.workforce.claim(t.site(3, 3), 10)).toBe(3);
     t.steps(1);
     const probe = t.sim.stateOf<{ porters: Map<number, number> }>('probe');
-    expect(probe.porters.get(depot)).toBe(3);
+    expect(probe.porters.get(depot)).toBe(2);
+  });
+
+  /** Workplaces asking for hands every refresh, as production's buildings do. */
+  function staff(t: ReturnType<typeof makeSim>, wants: { site: number; count: number }[], ticks: number) {
+    const got = wants.map(() => 0);
+    for (let i = 0; i < ticks; i++) {
+      wants.forEach((w, k) => {
+        if (got[k]! < w.count) got[k]! += t.workforce.claim(w.site, w.count - got[k]!);
+      });
+      t.steps(1);
+    }
+    return got;
+  }
+
+  it('in a small network, workplaces are staffed and a couple of porters stay', () => {
+    // Regression: a second network of 6 settlers put everyone into its depot's
+    // 4 bunks, and its buildings never got a worker.
+    const t = makeSim({ population: { start: { settlers: 6, quarters: 6, clothed: true } } });
+    t.run('population/found', { col: 1, row: 1 });
+    const depot = t.site(2, 2);
+    t.run('probe/bunks', { site: depot, bunks: 4 });
+    t.steps(2);
+    expect(t.pool().porters).toBe(3); // nobody wants workers yet: idle hands carry, up to 60 %
+    const got = staff(
+      t,
+      [
+        { site: t.site(3, 3), count: 2 },
+        { site: t.site(4, 4), count: 1 },
+        { site: t.site(5, 6), count: 2 },
+      ],
+      10,
+    );
+    expect(got).toEqual([2, 1, 1]);
+    expect(t.pool().porters).toBe(2);
+    expect(t.pool().employed).toBe(4);
+  });
+
+  it('in a larger network, take 30 to 60 percent of the settlers', () => {
+    const t = makeSim({ population: { start: { settlers: 40, quarters: 40, clothed: true } } });
+    t.run('population/found', { col: 1, row: 1 });
+    for (let d = 0; d < 6; d++) t.run('probe/bunks', { site: t.site(10 + d, 2), bunks: 8 });
+    t.steps(2);
+    // No work to do: porters up to 60 %.
+    expect(t.pool().porters).toBe(24);
+    // Every workplace wants more than there are: porters step down to 30 %.
+    const sites = Array.from({ length: 10 }, (_, k) => ({ site: t.site(20 + k, 5), count: 5 }));
+    staff(t, sites, 10);
+    expect(t.pool().porters).toBe(12);
+    expect(t.pool().employed).toBe(28);
   });
 });
 

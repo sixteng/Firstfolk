@@ -67,6 +67,18 @@ export interface PopulationConfig {
   migrationTicksPerTile: number;
   /** How often requests and porters are refreshed, in ticks. */
   refreshTicks: number;
+  /**
+   * Porters a network keeps however many workplaces want hands: up to this
+   * many per depot (never more than its bunks). Without them goods stop moving.
+   */
+  portersPerDepotMin: number;
+  /**
+   * The porter share of a network's settlers. Up to `porterMinPercent` of them
+   * fill depot bunks before workplaces hire; past that, workplaces that want
+   * hands come first; settlers nobody employs fill bunks up to `porterMaxPercent`.
+   */
+  porterMinPercent: number;
+  porterMaxPercent: number;
 }
 
 export const POPULATION_DEFAULTS: PopulationConfig = {
@@ -117,6 +129,9 @@ export const POPULATION_DEFAULTS: PopulationConfig = {
   sickness: false,
   migrationTicksPerTile: 20,
   refreshTicks: 10,
+  portersPerDepotMin: 2,
+  porterMinPercent: 30,
+  porterMaxPercent: 60,
 };
 
 /** The pooled population of one depot network. Every field is game state. */
@@ -147,6 +162,8 @@ export interface NetworkPool {
 export interface SiteRecord {
   network: number;
   workers: number;
+  /** Workers the site asked for at its last claim and did not get. */
+  unmet: number;
   /** Where the workplace is, -1 until efficiency is first asked. */
   col: number;
   row: number;
@@ -332,7 +349,7 @@ function syncSite(s: PopulationState, site: number, rec: SiteRecord, net: Networ
 function siteRecord(s: PopulationState, site: number, net: NetworkService): SiteRecord {
   let rec = s.sites.get(site);
   if (!rec) {
-    rec = { network: net.networkOf(site), workers: 0, col: -1, row: -1 };
+    rec = { network: net.networkOf(site), workers: 0, unmet: 0, col: -1, row: -1 };
     s.sites.set(site, rec);
   }
   return rec;
@@ -404,6 +421,52 @@ function moveResidents(s: PopulationState, h: number, from: number, to: number):
   b.clothed += clothed;
 }
 
+/**
+ * Porters each network should have now: the floor (a couple per depot and
+ * porterMinPercent of the settlers, within the bunks) always; above it, only
+ * settlers no workplace is asking for, up to porterMaxPercent.
+ */
+function porterTargets(s: PopulationState, ctx: Ctx): Map<number, number> {
+  const cfg = ctx.config;
+  const bunks = new Map<number, number>();
+  const floor = new Map<number, number>();
+  for (const site of sortedKeys(s.depots)) {
+    const d = s.depots.get(site)!;
+    bunks.set(d.network, (bunks.get(d.network) ?? 0) + d.bunks);
+    floor.set(d.network, (floor.get(d.network) ?? 0) + Math.min(d.bunks, cfg.portersPerDepotMin));
+  }
+  const unmet = new Map<number, number>();
+  for (const site of sortedKeys(s.sites)) {
+    const r = s.sites.get(site)!;
+    if (r.unmet > 0) unmet.set(r.network, (unmet.get(r.network) ?? 0) + r.unmet);
+  }
+  const targets = new Map<number, number>();
+  for (const n of sortedKeys(bunks)) {
+    const p = pool(s, n);
+    const total = bunks.get(n)!;
+    const least = Math.min(total, Math.max(floor.get(n)!, Math.floor((p.pop * cfg.porterMinPercent) / 100)));
+    const most = Math.min(total, Math.max(least, Math.floor((p.pop * cfg.porterMaxPercent) / 100)));
+    const spare = p.pop - p.employed - (unmet.get(n) ?? 0);
+    // Never more than the settlers not at work: those already hired keep their jobs.
+    targets.set(n, Math.min(p.pop - p.employed, Math.max(least, Math.min(most, spare))));
+  }
+  return targets;
+}
+
+/** The porter floor of a network: what claims may not dig into. */
+function porterFloor(s: PopulationState, network: number, ctx: Ctx): number {
+  const cfg = ctx.config;
+  let bunks = 0;
+  let floor = 0;
+  for (const d of s.depots.values()) {
+    if (d.network !== network) continue;
+    bunks += d.bunks;
+    floor += Math.min(d.bunks, cfg.portersPerDepotMin);
+  }
+  const p = pool(s, network);
+  return Math.min(bunks, Math.max(floor, Math.floor((p.pop * cfg.porterMinPercent) / 100)));
+}
+
 /** Houses ask for firewood and clothing; depots fill their bunks. */
 function refresh(s: PopulationState, ctx: Ctx): void {
   const net = ctx.service('network');
@@ -430,12 +493,28 @@ function refresh(s: PopulationState, ctx: Ctx): void {
       pool(s, network).porters += d.porters;
       d.network = network;
     }
-    const p = pool(s, network);
-    let porters = d.porters;
-    if (porters > d.bunks) porters = d.bunks;
-    else if (network >= 0) porters += Math.min(d.bunks - porters, free(p));
+  }
+  // Each network's porters, shared out over its depots: every depot gets its
+  // floor first, then the rest fill bunks in site order.
+  const targets = porterTargets(s, ctx);
+  const plan = new Map<number, number>();
+  for (const pass of [0, 1]) {
+    for (const site of sortedKeys(s.depots)) {
+      const d = s.depots.get(site)!;
+      if (d.network < 0) continue;
+      const left = targets.get(d.network) ?? 0;
+      const have = plan.get(site) ?? 0;
+      const cap = pass === 0 ? Math.min(d.bunks, cfg.portersPerDepotMin) : d.bunks;
+      const give = Math.max(0, Math.min(cap - have, left));
+      plan.set(site, have + give);
+      targets.set(d.network, left - give);
+    }
+  }
+  for (const site of sortedKeys(s.depots)) {
+    const d = s.depots.get(site)!;
+    const porters = d.network < 0 ? Math.min(d.porters, d.bunks) : (plan.get(site) ?? 0);
     if (porters !== d.porters) {
-      p.porters += porters - d.porters;
+      pool(s, d.network).porters += porters - d.porters;
       d.porters = porters;
       ctx.emit('workforce/porters', { site, porters });
     }
@@ -688,19 +767,21 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
         syncSite(s, site, rec, net);
         if (rec.network < 0 || count <= 0) return 0;
         const p = pool(s, rec.network);
-        // Porters first: settlers that empty depot bunks are waiting for are not
-        // for hire. A depot without porters cuts its whole area off.
-        let unstaffed = 0;
-        for (const d of s.depots.values())
-          if (d.network === rec.network) unstaffed += Math.max(0, d.bunks - d.porters);
-        const given = Math.max(0, Math.min(count, free(p) - unstaffed));
+        // The porter floor first: a depot without porters cuts its whole area
+        // off. Above it, workplaces come before more porters, and porters
+        // above the floor step down for them (see refresh).
+        const reserved = Math.max(0, porterFloor(s, rec.network, ctx) - p.porters);
+        const given = Math.max(0, Math.min(count, free(p) - reserved));
         rec.workers += given;
+        rec.unmet = count - given;
         p.employed += given;
         return given;
       },
       release(site, count) {
         const rec = s.sites.get(site);
-        if (!rec || count <= 0) return;
+        if (!rec) return;
+        rec.unmet = 0;
+        if (count <= 0) return;
         const n = Math.min(count, rec.workers);
         rec.workers -= n;
         pool(s, rec.network).employed -= n;
@@ -967,7 +1048,7 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
     h.u32(sites.length);
     for (const site of sites) {
       const r = s.sites.get(site)!;
-      h.i32(site).i32(r.network).i32(r.workers).i32(r.col).i32(r.row);
+      h.i32(site).i32(r.network).i32(r.workers).i32(r.unmet).i32(r.col).i32(r.row);
     }
     const depots = sortedKeys(s.depots);
     h.u32(depots.length);
