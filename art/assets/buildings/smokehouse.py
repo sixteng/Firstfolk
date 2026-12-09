@@ -66,7 +66,7 @@ def build(a):
             p.box((.06, .3, .16), loc=(cx + sx * (w / 2 + .01), cy, z0 + hgt + pitch * .45), colour=C["window"], wobble=0)
         # gable vents smoke thinly; without vents the wisp seeps out under the front eave
         a.socket(f"smoke_{k + 1}", (cx + sx * (w / 2 + .12), cy, z0 + hgt + pitch * .5) if vents else
-                 (cx + sx * w * .3, cy - d / 2 - .12, z0 + hgt - .1))
+                 (cx + sx * w * .3, cy - d / 2 - .38, z0 + hgt - .1))   # clear of the roof overhang
     st.door(a, cx - .2, cy - d / 2, z0, w=.46, h=.82, colour=fd.SOOT if v % 3 == 0 else None)
     st.window(a, cx + w / 2, cy + .1, z0 + 1.0, "right", w=.2, h=.2)
 

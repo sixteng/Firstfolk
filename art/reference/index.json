@@ -184,7 +184,7 @@
   "image": "iron-ore.jpg"
  },
  "kiln": {
-  "meshHash": "9bbaa1a21a92156c",
+  "meshHash": "1b5cccf9e29527a6",
   "image": "kiln.jpg"
  },
  "leather": {
@@ -260,11 +260,11 @@
   "image": "sheep-farm.jpg"
  },
  "smelter": {
-  "meshHash": "fd8de6050353f282",
+  "meshHash": "0bc0c9b007e0bd06",
   "image": "smelter.jpg"
  },
  "smokehouse": {
-  "meshHash": "3b39139f925dd765",
+  "meshHash": "10e759d89512b00f",
   "image": "smokehouse.jpg"
  },
  "stone": {
