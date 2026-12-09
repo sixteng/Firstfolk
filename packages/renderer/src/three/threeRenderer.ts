@@ -256,8 +256,8 @@ export async function createThreeRenderer(
   // The placement ghost: the same models, see-through.
   const ghostMaterial = modelMaterial(uniforms, pal('snow', 0xeef3f7));
   ghostMaterial.transparent = true;
-  ghostMaterial.opacity = 0.55;
-  ghostMaterial.depthWrite = false;
+  // Depth still written, so its own back walls stay hidden and it reads as one building.
+  ghostMaterial.opacity = 0.72;
   const waterSurface = waterMaterial(uniforms, {
     shallow: pal(manifest.terrain['shallow-water'] ?? '', TERRAIN_COLORS['shallow-water']!),
     deep: pal(manifest.terrain['deep-water'] ?? '', TERRAIN_COLORS['deep-water']!),
