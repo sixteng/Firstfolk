@@ -142,6 +142,8 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
               level: 0,
               working: charter.feeding && charter.goods.some((g) => g.coming > 0),
               workers: 0,
+              // A pennant per filled tier, where the model has room for one.
+              tiers: charter.finished.length,
             },
           ]
         : []),

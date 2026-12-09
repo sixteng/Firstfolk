@@ -760,6 +760,26 @@ export class Entities {
     this.life.site(spec, variant, p.x, p.y, site.yaw, site.base, site.hx, site.hz, lit, working, home);
   }
 
+  /** One `<type>-pennant` prop per finished tier, at the model's tier_<i> sockets (see FrameBuilding.tiers). */
+  private drawTierMarks(b: FrameBuilding, site: Site): void {
+    const files = this.manifest.props?.[`${b.type}-pennant`] ?? [];
+    const model = files.length > 0 ? this.lib.plain(files[0]!, 1) : null;
+    if (!model) return;
+    for (let i = 0; i < (b.tiers ?? 0); i++) {
+      const socket = site.sockets?.[`tier_${i}`];
+      if (!socket) break;
+      const at = this.socketAt(site, `tier_${i}`, [0, 0, 0]);
+      this.q.setFromAxisAngle(this.up, at.yaw);
+      this.s.setScalar(1);
+      const m = new THREE.Matrix4().compose(
+        this.v.set(at.x, site.base + socket.pos[1], at.z),
+        this.q,
+        this.s,
+      );
+      this.fixed.pool(`${b.type}-pennant`, model).add(m, FINISHED);
+    }
+  }
+
   /** A site's socket in world space: x, z and facing. Falls back to [x, z, yaw] from the centre. */
   private socketAt(
     site: Site,
@@ -1030,6 +1050,7 @@ export class Entities {
         };
         sites.set(siteKey(standing.col, standing.row), site);
         this.placed.push({ standing, look, spec, variant: v, site, finished, lit, working });
+        if (finished && standing.building.tiers) this.drawTierMarks(standing.building, site);
         if (look.residents && finished) this.homes.push(site);
       }
       for (const p of this.placed) {

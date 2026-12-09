@@ -143,7 +143,16 @@ export function hubMotions(
     const pos: [number, number, number] = [s.pos[0] * scale, s.pos[1] * scale, s.pos[2] * scale];
     // A windward hub only faces the wind: a spin that never turns.
     if (e.motion === 'windward') {
-      out.set(Number(m[1]) + 1, { pos, motion: 'spin', yaw: s.yaw, up: false, speed: 0, amount: 0, phase: 0, windward: true });
+      out.set(Number(m[1]) + 1, {
+        pos,
+        motion: 'spin',
+        yaw: s.yaw,
+        up: false,
+        speed: 0,
+        amount: 0,
+        phase: 0,
+        windward: true,
+      });
       continue;
     }
     out.set(Number(m[1]) + 1, {

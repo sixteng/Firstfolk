@@ -42,6 +42,11 @@ export interface FrameBuilding {
   rotation?: number;
   /** Its worker works away from the building, on this tile (a prospector digging). */
   workAt?: { col: number; row: number };
+  /**
+   * Tiers finished (the Charter): one `<type>-pennant` prop planted at each of
+   * the model's sockets tier_0, tier_1, … up to this many. Nothing without the sockets.
+   */
+  tiers?: number;
 }
 
 export interface FrameHouse {
