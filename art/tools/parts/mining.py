@@ -26,8 +26,8 @@ def rock_col(seed, seam=None):
         c = mix(C["stone_dark"], C["stone"], .12 + .45 * max(0, n.z) + .25 * band + .1 * k)
         steep = smooth(.92, .45, n.z)
         if seam == "coal":
-            s = smooth(.3, .6, .5 + .5 * math.sin(co.z * 6.5 + k * 1.4 + 1.0))
-            c = mix(c, C["coal"], .9 * s * steep)
+            s = smooth(.2, .5, .5 + .5 * math.sin(co.z * 6.5 + k * 1.4 + 1.0))
+            c = mix(c, C["coal"], .97 * s * smooth(.95, .55, n.z))
         elif seam == "iron":
             s = smooth(.0, .4, noise.noise(Vector((co.x * 3.2, co.y * 3.2, co.z * .7)) + Vector((seed, 4, 0))))
             c = mix(c, mix(C["ore_rust"], C["ore"], .4 + .4 * k), .8 * s * steep)
@@ -78,14 +78,15 @@ def seam(p, x0, x1, z, face_y, kind, seed):
             col = lambda co, nn: mix(C["coal"], C["soot"], .3 + .3 * max(0, nn.z))
         else:
             col = lambda co, nn: mix(C["ore"], C["ore_rust"], .3 + .6 * max(0, nn.z))
-        nature.blob(p, (x, face_y + zz * .29 + .01, zz), r.uniform(.12, .16), col, scale=(1.5, .55, .65), ico=1,
+        nature.blob(p, (x, face_y + zz * .29 + .01, zz), r.uniform(.12, .16) * (1.3 if kind == "coal" else 1), col, scale=(1.5, .55, .65), ico=1,
                     jitter=.2, seed=r.randrange(1000), smooth_shade=False)
 
 
 # ---------------------------------------------------------------- the adit (mine entrance)
-def adit(a, x, y, ow, oh, wood, portal="timber", seam_col=None):
+def adit(a, x, y, ow, oh, wood, portal="timber", seam_col=None, glow="glow_0"):
     """Timbered adit in a rock face at y (the face), opening facing -y. ow/oh = clear opening.
-    Stage 2: posts and cap; 3: lagging, the black mouth; 5: the lantern. Returns the lintel height."""
+    Stage 2: posts and cap; 3: lagging, the black mouth; 5: the lantern (a dim live flame, _FIRE, with
+    its light pool socket `glow` on the ground below). Returns the lintel height."""
     p = a.p
     s0 = p.stage
     tw = timber(wood)
@@ -125,7 +126,8 @@ def adit(a, x, y, ow, oh, wood, portal="timber", seam_col=None):
     lx = x + ow / 2 - .08
     p.box((.03, .03, .12), loc=(lx, y - .34, top - .1), colour=C["iron"], wobble=0)
     p.box((.13, .13, .03), loc=(lx, y - .34, top - .18), colour=C["iron"], wobble=0)
-    a.wnd.box((.09, .09, .12), loc=(lx, y - .34, top - .26), colour=C["window_lit"], wobble=0)
+    a.fire(.4).box((.09, .09, .12), loc=(lx, y - .34, top - .26), colour=C["fire"], wobble=0)
+    a.socket(glow, (lx, y - .34, 0))
     p.box((.13, .13, .03), loc=(lx, y - .34, top - .34), colour=C["iron"], wobble=0)
     p.box((.06, .32, .03), loc=(lx, y - .2, top - .04), colour=C["iron"], wobble=0)       # bracket
     p.stage = s0
@@ -233,10 +235,11 @@ def shaft_collar(p, x, y, s, wood):
     p.stage = s0
 
 
-def headframe(p, x, y, h, wood, seed, drum=None):
+def headframe(p, x, y, h, wood, seed, drum=None, move=0):
     """Tall winding frame over a shaft: two A-frames, a head sheave wheel at the top (facing the
     camera) and a back-stay strut, with the rope running down into the shaft and across to a winding
-    drum at (x, y) = drum. Legs stage 2 (frame), sheave 4.5, rope 5. The silhouette that says "mine"."""
+    drum at (x, y) = drum. Legs stage 2 (frame), sheave 4.5, rope 5. The silhouette that says "mine".
+    move: _MOVE tag for the sheave wheel (turns about kit y). Returns the sheave's hub."""
     s0 = p.stage
     tw = timber(wood)
     p.stage = 2
@@ -250,6 +253,7 @@ def headframe(p, x, y, h, wood, seed, drum=None):
     p.stage = 4.5
     R = .36
     hz = h + .24
+    keep, p.move = p.move, move
     p.cyl(.07, .07, .26, loc=(x, y, hz), rot=(math.pi / 2, 0, 0), seg=8, colour=C["iron"])         # hub
     for i in range(10):    # rim segments
         a0, a1 = TAU * i / 10, TAU * (i + 1) / 10
@@ -259,16 +263,19 @@ def headframe(p, x, y, h, wood, seed, drum=None):
         a0 = TAU * i / 6 + .3
         p.limb((x - math.cos(a0) * R, y, hz - math.sin(a0) * R), (x + math.cos(a0) * R, y, hz + math.sin(a0) * R),
                .022, .022, seg=4, colour=tw)
+    p.move = keep
     p.stage = 5
     p.limb((x + R, y, hz), (x + R, y, .38), .016, .016, seg=4, colour=C["thatch_dark"])   # rope down the shaft
     p.box((.24, .24, .14), loc=(x + R, y, .32), colour=C["plank_dark"], bevel=.01)          # kibble (bucket)
     if drum:
         p.limb((x - R, y, hz), (drum[0], drum[1], .7), .016, .016, seg=4, colour=C["thatch_dark"])  # rope to the drum
     p.stage = s0
+    return (x, y, hz)
 
 
-def winding_drum(p, x, y, yaw, wood):
-    """A horizontal winding drum on two trestles with crank handles. Stage 5."""
+def winding_drum(p, x, y, yaw, wood, move=0):
+    """A horizontal winding drum on two trestles with crank handles. Stage 5. move: _MOVE tag for the
+    drum and cranks (they turn about the drum's axis, local x). Returns the hub."""
     ca, sa = math.cos(yaw), math.sin(yaw)
 
     def at(u, v, z):
@@ -277,16 +284,20 @@ def winding_drum(p, x, y, yaw, wood):
     for u in (-.4, .4):
         p.limb(at(u, -.18, 0), at(u, 0, .6), .04, .035, seg=5, colour=tw)
         p.limb(at(u, .18, 0), at(u, 0, .6), .04, .035, seg=5, colour=tw)
+    keep, p.move = p.move, move
     p.cyl(.15, .15, .7, loc=at(0, 0, .6), rot=(0, math.pi / 2, yaw), seg=10, colour=C["plank_dark"])
     p.cyl(.13, .13, .62, loc=at(0, 0, .6), rot=(0, math.pi / 2, yaw), seg=10, colour=C["thatch_dark"])  # rope turns
     for s in (-1, 1):
         p.limb(at(s * .47, 0, .6), at(s * .47, -.05, .32), .02, .02, seg=4, colour=C["iron"])
         p.limb(at(s * .47, -.05, .32), at(s * .58, -.05, .32), .02, .02, seg=4, colour=C["beam"])
+    p.move = keep
+    return at(0, 0, .6)
 
 
-def windlass(p, x, y, wood):
+def windlass(p, x, y, wood, move=0):
     """A low hand windlass straddling a shaft: two posts, a roller with a crank, rope and bucket.
-    Posts stage 2, roller and rope 5."""
+    Posts stage 2, roller and rope 5. move: _MOVE tag for the roller and crank (turn about kit x);
+    the hanging rope and bucket stay still. Returns the hub."""
     s0 = p.stage
     tw = timber(wood)
     p.stage = 2
@@ -294,38 +305,59 @@ def windlass(p, x, y, wood):
         p.box((.1, .12, .75), loc=(x + sx * .42, y, .38), colour=tw, bevel=.015)
         p.box((.12, .4, .08), loc=(x + sx * .42, y, .04), colour=tw, bevel=.015)
     p.stage = 5
+    keep, p.move = p.move, move
     p.cyl(.09, .09, .84, loc=(x, y, .7), rot=(0, math.pi / 2, 0), seg=8, colour=C["plank_dark"])
     p.cyl(.1, .1, .3, loc=(x, y, .7), rot=(0, math.pi / 2, 0), seg=8, colour=C["thatch_dark"])
     p.limb((x + .5, y, .7), (x + .5, y - .25, .55), .02, .02, seg=4, colour=C["iron"])
     p.limb((x + .5, y - .25, .55), (x + .62, y - .25, .55), .02, .02, seg=4, colour=C["beam"])
+    p.move = keep
     p.limb((x, y - .08, .65), (x, y - .08, .3), .014, .014, seg=4, colour=C["thatch_dark"])
     p.cyl(.1, .09, .16, loc=(x, y - .08, .24), seg=8, colour=C["plank_dark"])
     p.stage = s0
+    return (x, y, .7)
 
 
-def ore_stamp(p, x, y, wood):
-    """A small water- or hand-driven ore stamp: a frame with three heavy wooden stamps over a stone
-    mortar trough, a cam shaft along the top. Frame 2, the rest 5."""
+def ore_stamp(p, x, y, wood, move=0):
+    """A small hand-driven ore stamp: a frame with three heavy stamps over a stone mortar trough and a
+    cam shaft along the top. The stamp stems run up through a guide beam and stick out above the frame
+    with iron-banded tops, so from the game camera it reads as three posts that pound, not as a crate.
+    Frame 2, the rest 5. move = n: stamps get _MOVE n, n+1, n+2 (pump up), the cam shaft with its cams
+    and crank n+3 (spin about kit x). Returns the four hubs (stamps 0..2, cam shaft)."""
     s0 = p.stage
     tw = timber(wood)
     p.stage = 2
     for sx in (-1, 1):
-        p.box((.12, .12, 1.4), loc=(x + sx * .45, y, .7), colour=tw, bevel=.015)
+        p.box((.12, .12, 1.75), loc=(x + sx * .45, y, .875), colour=tw, bevel=.015)
         p.limb((x + sx * .45, y - .45, 0), (x + sx * .45, y, .9), .035, .035, seg=5, colour=tw)
-    p.box((1.04, .12, .12), loc=(x, y, 1.36), colour=tw, bevel=.015)
+    p.box((1.04, .12, .12), loc=(x, y, 1.71), colour=tw, bevel=.015)       # top guide beam
+    p.box((1.04, .1, .1), loc=(x, y - .17, 1.05), colour=tw, bevel=.015)   # lower guide, in front of the stems
     p.box((1.04, .1, .1), loc=(x, y + .12, .9), colour=tw, bevel=.015)
     p.stage = 5
     p.box((1.05, .42, .3), loc=(x, y - .05, .15), bevel=.03,
           colour=lambda co, n: mix(C["stone_dark"], C["stone"], .4 + .5 * max(0, n.z)))
     p.box((.85, .28, .04), loc=(x, y - .05, .3), colour=mix(C["ore"], C["ore_rust"], .5), wobble=0)
+    keep = p.move
+    hubs = []
     for i, sx in enumerate((-.25, 0, .25)):
-        z = .62 + .1 * ((i * 2) % 3)
-        p.box((.14, .14, .7), loc=(x + sx, y - .05, z + .02), colour=C["plank_dark"], bevel=.015)
-        p.box((.16, .16, .1), loc=(x + sx, y - .05, z - .33), colour=C["iron"], bevel=.01)
-        p.box((.05, .2, .05), loc=(x + sx, y + .06, z + .2), colour=tw, wobble=0)         # tappet
-    p.cyl(.07, .07, 1.0, loc=(x, y + .2, 1.1), rot=(0, math.pi / 2, 0), seg=8, colour=C["beam"])  # cam shaft
-    p.limb((x + .55, y + .2, 1.1), (x + .55, y - .1, .85), .022, .022, seg=4, colour=C["iron"])  # crank
+        p.move = move + i if move else 0
+        z = .42                                   # the shoe rests just above the ore in the trough
+        p.box((.13, .13, 1.65), loc=(x + sx, y - .05, z + .82), colour=C["plank_dark"], bevel=.015)   # stem
+        p.box((.17, .17, .16), loc=(x + sx, y - .05, z), colour=C["iron"], bevel=.012)                # shoe
+        p.box((.16, .16, .06), loc=(x + sx, y - .05, z + 1.58), colour=C["iron"], wobble=0)            # band at the top
+        p.box((.05, .2, .06), loc=(x + sx, y + .06, z + .78), colour=tw, wobble=0)                    # tappet
+        hubs.append((x + sx, y - .05, z + .72))
+    p.move = move + 3 if move else 0
+    p.cyl(.07, .07, 1.0, loc=(x, y + .2, 1.25), rot=(0, math.pi / 2, 0), seg=8, colour=C["beam"])  # cam shaft
+    for i, sx in enumerate((-.25, 0, .25)):   # one cam per stamp, each turned a third further round
+        a_ = i * 2.094
+        p.box((.06, .2, .07), loc=(x + sx, y + .2 + math.cos(a_) * .08, 1.25 + math.sin(a_) * .08),
+              rot=(a_ + math.pi / 2, 0, 0), colour=C["iron"], wobble=0)
+    p.limb((x + .55, y + .2, 1.25), (x + .55, y - .1, 1.0), .022, .022, seg=4, colour=C["iron"])  # crank
+    p.limb((x + .55, y - .1, 1.0), (x + .68, y - .1, 1.0), .03, .03, seg=4, colour=C["beam"])
+    hubs.append((x, y + .2, 1.25))
+    p.move = keep
     p.stage = s0
+    return hubs
 
 
 def sorting_bench(p, x, y, yaw, wood, seed):

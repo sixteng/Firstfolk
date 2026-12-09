@@ -56,9 +56,11 @@ def trough(p, x, y, L=1.1, kind="stone", yaw=0.0):
         water_surface(p, x, y, L - .12, d - .1, h * .85 + .065, yaw=yaw)
 
 
-def winch(p, x, y, span, z, crank_side=1, rope_to=.95):
+def winch(p, x, y, span, z, crank_side=1, rope_to=.95, move=0):
     """Winch drum between two posts (along x), a crank handle outside one post and the rope down
-    to a bucket hanging in the shaft."""
+    to a bucket hanging in the shaft. move: _MOVE tag for the drum and crank (they turn about x);
+    the rope and bucket stay still."""
+    keep, p.move = p.move, move
     p.cyl(.1, .1, span, loc=(x, y, z), rot=(0, math.pi / 2, 0), seg=8, colour=C["plank_dark"])
     for k in (-.2, .05, .25):  # rope wound on the drum
         p.cyl(.115, .115, .07, loc=(x + k * span * .6, y, z), rot=(0, math.pi / 2, 0), seg=8, colour=C["thatch_dark"])
@@ -66,6 +68,7 @@ def winch(p, x, y, span, z, crank_side=1, rope_to=.95):
     p.limb((ex - crank_side * .05, y, z), (ex + crank_side * .05, y, z), .025, .025, seg=4, colour=C["iron"])
     p.limb((ex + crank_side * .04, y, z), (ex + crank_side * .04, y - .05, z - .3), .022, .022, seg=4, colour=C["iron"])
     p.limb((ex + crank_side * .04, y - .05, z - .3), (ex + crank_side * .2, y - .05, z - .3), .03, .03, seg=5, colour=C["plank_dark"])
+    p.move = keep
     p.limb((x, y - .1, z - .02), (x, y - .1, rope_to + .32), .014, .014, seg=4, colour=C["thatch_dark"])
     bucket(p, x, y - .1, rope_to, s=.95)
 
