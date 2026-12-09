@@ -6,6 +6,10 @@ Shading: organic parts smooth, buildings/rocks flat with a small bevel.
 import bmesh, math, random
 from mathutils import Vector, Matrix, noise
 
+# noise_vector() is randomly seeded per process unless a seed is set: without this, every build
+# wobbles the geometry differently and no two exports are the same.
+noise.seed_set(1)
+
 # ---------------------------------------------------------------- palette
 # sRGB hex. One shared file later (palette.json); goods own their hue families,
 # player colours only on banners, roofs trims and hats.
@@ -154,9 +158,12 @@ class Piece:
         return faces
 
     def _bevel(self, verts, off):
-        edges = [e for e in {e for v in verts for e in v.link_edges}
-                 if len(e.link_faces) == 2 and e.calc_face_angle(0) > .5]
-        verts = list({x for e in edges for x in e.verts})
+        # sorted by index: set order follows memory addresses, which would make builds differ run to run
+        self.bm.verts.index_update()
+        self.bm.edges.index_update()
+        edges = sorted((e for e in {e for v in verts for e in v.link_edges}
+                        if len(e.link_faces) == 2 and e.calc_face_angle(0) > .5), key=lambda e: e.index)
+        verts = sorted({x for e in edges for x in e.verts}, key=lambda v: v.index)
         res = bmesh.ops.bevel(self.bm, geom=list(verts) + edges, offset=off, segments=1,
                               affect='EDGES', profile=0.5, clamp_overlap=True)
         self.stamp(res['verts'])

@@ -1,0 +1,14 @@
+{
+ "quarry": {
+  "meshHash": "21a31aa9ff350ffb",
+  "image": "quarry.jpg"
+ },
+ "sawmill": {
+  "meshHash": "d0586578b455e8b8",
+  "image": "sawmill.jpg"
+ },
+ "woodcutter": {
+  "meshHash": "81f6ba597221a838",
+  "image": "woodcutter.jpg"
+ }
+}

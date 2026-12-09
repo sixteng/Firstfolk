@@ -7,5 +7,5 @@ Thumbs.db
 .vite/
 .env
 .env.*
-art/tools/__pycache__/
+__pycache__/
 art/review/
