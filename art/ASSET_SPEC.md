@@ -83,6 +83,10 @@ Call `a.socket(name, (x, y, z), yaw)` in kit metres. Exported as empty nodes and
 | `entry` | where the worn path meets the building, about 1 m in front of the door **[required]** |
 | `in_<n>`, `out_<n>` | input and output goods piles **[at least one, unless `no_stock`]** |
 | `work_<n>` | where a worker stands to work outside (chopping block, saw horse) |
+| `smoke_<n>` | top of a chimney, vent or clamp: smoke rises from here while the building works (houses: while someone is home). Yaw unused. |
+| `glow_<n>` | in front of a fire (oven mouth, forge, furnace throat), on the ground: the centre of the fake light pool. |
+| `spark_<n>` | where sparks fly from (anvil, tap hole, forge). Smithies and furnaces only. |
+| `hub_<n>` | the axle of a moving part tagged `_MOVE = n+1`; the socket's facing (+Z after yaw) is the axis or the direction of travel. |
 | `carry`, `hat`, `tool` | settler: the carried good, the hat, the tool in hand (`carry` required) |
 
 ## Custom vertex attributes (written by the kit, used by the game's shader)
@@ -94,6 +98,22 @@ Call `a.socket(name, (x, y, z), yaw)` in kit metres. Exported as empty nodes and
 | `_PLAYER` | 1 = tint with the player colour |
 | `_EMIT` | 1 = glows at night (window glass; draw it through `a.wnd`) |
 | `_WEAR` | 0..1 exposure to age weathering (ground grime, roof moss) |
+| `_FIRE` | 0..1 live fire: flickers warm while the building works, brightest at night (oven mouth, forge bed, furnace throat, firebox). Draw it through `a.fire`. |
+| `_MOVE` | 0 = still; n = moves with socket `hub_<n-1>` while the building works. The asset's `effects` says how. |
+
+## Life effects (batch 4, "alive")
+
+A working building should look worked. The asset carries only markers; the renderer draws the effects cheaply for thousands of buildings (no real lights, no per-building particle systems):
+
+- **Fire** (`_FIRE` faces + a `glow_<n>` socket): the renderer flickers the faces and lays a soft additive light pool on the ground and nearby walls, stronger at night. Every visible fire has a glow socket. **[checked]**
+- **Smoke** (`smoke_<n>`): instanced low-poly puffs that rise, drift with the wind, grow and fade. Houses smoke thinly when someone is home; workshops while working.
+- **Sparks** (`spark_<n>`): tiny bright bursts, only up close.
+- **Moving parts** (`_MOVE` + `hub_<n>`): water wheels and sails turn, bellows and stamps pump.
+- Each module sets `effects` in its `META` (written to `assets.json`), e.g.
+  `{"smoke_0": {"kind": "hearth", "rate": 1.0}, "glow_0": {"radius": 1.2}, "hub_0": {"motion": "spin", "speed": 0.4}}`.
+  Smoke kinds: `hearth` (light grey, thin), `soot` (dark, thick: smelter, charcoal, kiln), `steam` (white, quick to fade: brewery, salt works, dye vats). Motions: `spin` (turns about the hub axis, speed in turns per second), `pump` (moves along the hub axis and back, `amount` in kit metres, `speed` in cycles per second).
+- Keep it subtle: one chimney smokes, not three. Effects never hide the job prop or the door.
+- Reference: build.py adds `art/reference/extra/<id>-alive.jpg`, a night render of variant 0 with fires lit and markers where smoke, sparks and hubs are.
 
 ## Reference images (required, Emuel's rule)
 
