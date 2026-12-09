@@ -1,4 +1,9 @@
-import { instantNetworkModule, type NetworkService, type WorkforceService } from '@game/production';
+import {
+  instantNetworkModule,
+  type InstantNetworkState,
+  type NetworkService,
+  type WorkforceService,
+} from '@game/production';
 import { defineModule, Simulation, type DeepPartial } from '@game/sim';
 import { timeModule } from '@game/time';
 import { worldModule } from '@game/world';
@@ -166,6 +171,40 @@ describe('population pool', () => {
     t.steps(2);
     expect(t.state().houseLevel[0]).toBe(1);
     expect(t.pool().capacity).toBe(8);
+  });
+});
+
+describe('cancelling a house upgrade', () => {
+  it('puts the goods that came out as a pile and stops asking for the rest', () => {
+    const t = makeSim({
+      population: {
+        start: { settlers: 1, quarters: 1, clothed: true },
+        levels: [
+          { capacity: 5, firewoodPerDay: 100, upgradeCost: [] },
+          { capacity: 8, firewoodPerDay: 100, upgradeCost: [{ good: 'planks', amount: 3 }] },
+        ],
+      },
+      stock: [{ good: 'planks', amount: 1 }],
+    });
+    t.run('population/placeHouse', { col: 1, row: 1 });
+    t.run('population/upgradeHouse', { id: 0 });
+    t.steps(2);
+    expect(t.state().upgradeNeed[0]).toEqual([2]);
+    t.run('population/cancelHouseUpgrade', { id: 0 });
+    expect(t.state().upgradeNeed[0]).toEqual([]);
+    expect(t.state().houseLevel[0]).toBe(0);
+    const net = t.sim.stateOf<InstantNetworkState>('instantNetwork');
+    const site = t.state().houseSite[0]!;
+    const open = net.reqSite.reduce(
+      (a, s, i) => a + (s === site && net.reqGood[i] === 'planks' ? net.reqAmount[i]! : 0),
+      0,
+    );
+    expect(open).toBe(0);
+    const piled = net.offerSite.reduce(
+      (a, s, i) => a + (s === site && net.offerGood[i] === 'planks' ? net.offerAmount[i]! : 0),
+      0,
+    );
+    expect(piled).toBe(1);
   });
 });
 

@@ -1457,6 +1457,17 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
         s.rGood.push(goodId(s, good));
         s.rOpen.push(amount);
       },
+      withdraw(site, good, amount) {
+        const g = s.goodIndex.get(good);
+        if (g === undefined || !isInt(amount)) return;
+        let left = amount;
+        for (let i = s.rSite.length - 1; i >= 0 && left > 0; i--) {
+          if (s.rSite[i] !== site || s.rGood[i] !== g) continue;
+          const n = Math.min(left, s.rOpen[i]!);
+          s.rOpen[i]! -= n;
+          left -= n;
+        }
+      },
       offer(site, good, amount) {
         if (!s.sAlive[site] || !isInt(amount) || amount <= 0) return;
         add(s.sPile, site, goodId(s, good), amount);
@@ -1877,6 +1888,10 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
   },
 
   queries: {
+    'depot-levels': {
+      help: 'Depot sizes, from level 0 up: area radius, storage, porter slots',
+      run: (_s, args, ctx) => (maxArgs(args, 0), ctx.config.depotLevels.map((l) => ({ ...l }))),
+    },
     'depot-reach': {
       help: "Tiles a new depot's area here would not serve (its porters can't walk there), as col, row pairs",
       usage: '<col> <row> [radius=new depot]',

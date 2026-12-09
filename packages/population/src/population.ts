@@ -269,6 +269,8 @@ export interface HouseSnapshot {
   firewood: number;
   cold: boolean;
   upgrading: boolean;
+  /** While upgrading: the next level's goods, delivered and needed. */
+  upgradeGoods?: Record<string, { have: number; need: number }>;
   /** The milestone the next level waits for, if it has not been reached. */
   nextNeeds?: string;
 }
@@ -908,13 +910,29 @@ function found(s: PopulationState, col: number, row: number, ctx: Ctx, site = -1
   recountCapacity(s, ctx);
 }
 
-/** True while an HQ stands. */
+/** A house upgrade's goods, delivered and needed. */
+function upgradeGoods(
+  s: PopulationState,
+  h: number,
+  ctx: Ctx,
+): Record<string, { have: number; need: number }> {
+  const out: Record<string, { have: number; need: number }> = {};
+  ctx.config.levels[s.houseLevel[h]! + 1]!.upgradeCost.forEach((c, i) => {
+    if (c.amount <= 0) return;
+    const m = (out[c.good] ??= { have: 0, need: 0 });
+    m.need += c.amount;
+    m.have += c.amount - s.upgradeNeed[h]![i]!;
+  });
+  return out;
+}
+
 /** The milestone an upgrade to `level` still waits for, or undefined. */
 function levelWaits(s: PopulationState, level: number, ctx: Ctx): string | undefined {
   const name = ctx.config.levelMilestones[level];
   return name && !s.milestones.includes(name) ? name : undefined;
 }
 
+/** True while an HQ stands. */
 const founded = (s: PopulationState): boolean =>
   s.houseQuarters.some((q, h) => q > 0 && s.houseLevel[h] !== REMOVED);
 
@@ -1122,6 +1140,27 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       for (const c of cost) net.request(s.houseSite[h]!, c.good, c.amount);
     },
 
+    /**
+     * { id } — stop a house upgrade that waits for goods. What has come goes
+     * back out as a pile for porters; what nobody is bringing yet is no longer
+     * asked for. Firewood and cloth still come, for the home.
+     */
+    'population/cancelHouseUpgrade'(s, d, ctx) {
+      if (!isObj(d) || !alive(s, d['id'])) return;
+      const h = d['id'];
+      const need = s.upgradeNeed[h]!;
+      if (need.length === 0) return;
+      const cfg = ctx.config;
+      const net = ctx.service('network');
+      const site = s.houseSite[h]!;
+      cfg.levels[s.houseLevel[h]! + 1]!.upgradeCost.forEach((c, i) => {
+        if (c.amount - need[i]! > 0) net.offer(site, c.good, c.amount - need[i]!);
+        if (c.good !== cfg.firewoodGood && c.good !== cfg.clothingGood)
+          net.withdraw?.(site, c.good, need[i]!);
+      });
+      s.upgradeNeed[h] = [];
+    },
+
     /** { id } — residents without another home leave at the next day; goods in the house are lost. The HQ's quarters stay. */
     'population/removeHouse'(s, d, ctx) {
       if (!isObj(d) || !alive(s, d['id']) || s.houseQuarters[d['id']]! > 0) return;
@@ -1171,6 +1210,12 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       command: 'population/upgradeHouse',
       parse: (args) => (maxArgs(args, 1), { id: intArg(args, 0, 'id') }),
     },
+    'cancel-upgrade-house': {
+      help: 'Stop a house upgrade that waits for goods; what has come goes back out as a pile',
+      usage: '<id>',
+      command: 'population/cancelHouseUpgrade',
+      parse: (args) => (maxArgs(args, 1), { id: intArg(args, 0, 'id') }),
+    },
     'remove-house': {
       help: 'Remove a house (residents without another home leave)',
       usage: '<id>',
@@ -1199,6 +1244,18 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
             sites.push({ site: s.bSite[b]!, col: s.bCol[b]!, row: s.bRow[b]!, built: false });
         return [...(populationModule.snapshot!(s, ctx) as PopulationSnapshot).houses, ...sites];
       },
+    },
+    'house-levels': {
+      help: 'House levels: capacity, firewood per day, what reaching each costs and the milestone it waits for',
+      run: (_s, args, ctx) => (
+        maxArgs(args, 0),
+        ctx.config.levels.map((l, i) => ({
+          capacity: l.capacity,
+          firewoodPerDay: l.firewoodPerDay,
+          upgradeCost: l.upgradeCost.filter((c) => c.amount > 0).map((c) => ({ ...c })),
+          ...(ctx.config.levelMilestones[i] ? { needs: ctx.config.levelMilestones[i] } : {}),
+        }))
+      ),
     },
     population: {
       help: 'Per network: population, capacity, free and employed settlers, porters, cold',
@@ -1260,6 +1317,9 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       } else if (good === cfg.clothingGood) {
         s.cloth[h]! += left;
         s.clothOut[h] = Math.max(0, s.clothOut[h]! - left);
+      } else {
+        // Late goods for a cancelled upgrade: back out as a pile, not lost.
+        ctx.service('network').offer(site, good, left);
       }
     },
 
@@ -1383,6 +1443,7 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
         firewood: s.firewood[h]!,
         cold: s.houseShort[h] === 1,
         upgrading: s.upgradeNeed[h]!.length > 0,
+        ...(s.upgradeNeed[h]!.length > 0 ? { upgradeGoods: upgradeGoods(s, h, ctx) } : {}),
         ...(s.houseQuarters[h] === 0 && levelWaits(s, s.houseLevel[h]! + 1, ctx)
           ? { nextNeeds: levelWaits(s, s.houseLevel[h]! + 1, ctx)! }
           : {}),

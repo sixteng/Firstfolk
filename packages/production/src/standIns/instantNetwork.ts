@@ -95,6 +95,15 @@ export const instantNetworkModule = defineModule<InstantNetworkState, InstantNet
         s.reqGood.push(good);
         s.reqAmount.push(amount);
       },
+      withdraw(site, good, amount) {
+        let left = amount;
+        for (let i = s.reqSite.length - 1; i >= 0 && left > 0; i--) {
+          if (s.reqSite[i] !== site || s.reqGood[i] !== good) continue;
+          const n = Math.min(left, s.reqAmount[i]!);
+          s.reqAmount[i]! -= n;
+          left -= n;
+        }
+      },
       offer(site, good, amount) {
         s.offerSite.push(site);
         s.offerGood.push(good);

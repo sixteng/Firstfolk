@@ -15,6 +15,8 @@ import { icon } from './icons';
 import { statsBody, STATS_CSS, type BuildingStats } from './statsView';
 import { depotName, kindOf, SPECIAL_KINDS } from './kinds';
 import { createStockWindow, STOCK_CSS } from './stockWindow';
+import { recipeRows } from './recipeView';
+import { levelRow, materialsList, upgradeSection, type UpgradeInfo } from './upgradeView';
 import {
   markerPanel,
   mineFor,
@@ -147,10 +149,20 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     id: string;
     maxWorkers: number;
     upgradeLevels: number;
+    /** Max workers each upgrade level adds. */
+    workersPerLevel?: number;
     cost?: { good: string; amount: number }[];
     /** What each upgrade costs: entry 0 reaches level 1. */
     upgradeCosts?: { good: string; amount: number }[][];
   }[] = [];
+  /** House levels (the `house-levels` query): what each holds and costs to reach. */
+  let houseLevels: {
+    capacity: number;
+    firewoodPerDay: number;
+    upgradeCost: { good: string; amount: number }[];
+  }[] = [];
+  /** Depot sizes (the `depot-levels` query), from level 0 up. */
+  let depotLevels: { radius: number; storage: number; porterSlots: number }[] = [];
   /** What houses, depots and trade houses cost, by site kind. */
   let siteCosts: { kind: string; cost: { good: string; amount: number }[] }[] = [];
   /** The build menu's open tab. */
@@ -952,6 +964,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     return b;
   };
 
+  /** A panel's upgrade rows and button, with this panel's row and button makers. */
+  const upgradeParts = (u: UpgradeInfo) => upgradeSection(u, { row, goodAmount, button });
+
   /** Progress, materials and builders of a construction site. */
   const siteRows = (
     construction: number,
@@ -959,14 +974,13 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     builders: number | undefined,
   ): Node[] => {
     const list = Object.entries(materials ?? {});
-    const goods = list.map(([good, m]) => goodAmount(good, `${m.have}/${m.need}`));
     // Builders work only as far as the goods on site allow (the share delivered).
     const need = list.reduce((a, [, m]) => a + m.need, 0);
     const have = list.reduce((a, [, m]) => a + m.have, 0);
     const stalled = need > 0 && have < need && construction >= Math.floor((100 * have) / need);
     return [
       row('Building', el('progress', { max: 100, value: construction }), ` ${construction}%`),
-      row('Materials', goods.length > 0 ? el('span', { class: 'goods' }, ...goods) : 'none needed'),
+      row('Materials', materialsList(materials, { goodAmount })),
       row(
         'Builder',
         !builders
@@ -1046,7 +1060,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         el('div', { class: 'ff-title' }, buildingName(b.type), close),
         panelTabs('general', t),
         picture(t),
-        row('Level', `${b.level + 1}${type ? ` of ${type.upgradeLevels + 1}` : ''}`),
+        levelRow(b.level, (type?.upgradeLevels ?? b.level) + 1, { row }),
         row('Status', el('span', { class: b.status === 0 ? 'good' : 'warn' }, buildingStatus(b))),
       );
       if (b.construction !== undefined) body.push(...siteRows(b.construction, b.materials, b.builders));
@@ -1054,17 +1068,6 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       if (detail?.['area']) body.push(...prospectRows(detail['area'] as ProspectArea, row));
       if (detail?.['left'] !== undefined && detail['left'] !== null)
         body.push(row('Left in reach', String(detail['left'])));
-      if (b.upgrading)
-        body.push(
-          row(
-            'Upgrading',
-            el(
-              'span',
-              { class: 'goods' },
-              ...Object.entries(b.upgrading).map(([good, m]) => goodAmount(good, `${m.have}/${m.need}`)),
-            ),
-          ),
-        );
       body.push(
         row(
           'Workers',
@@ -1081,6 +1084,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
             ? el('span', {}, b.recipe, ' ', el('progress', { max: 100, value: b.percent }))
             : el('span', { class: 'dim' }, 'nothing'),
         ),
+        ...recipeRows(catalog.recipes(b.type), b.recipe, snap.time?.ticksPerDay ?? 600, { row, goodAmount }),
         row('Fed', b.rationTier ? capital(b.rationTier) : '—'),
         row(
           'Ration cap',
@@ -1094,11 +1098,19 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         );
       }
       const actions = el('div', { class: 'actions' });
-      if (b.construction === undefined && !b.upgrading && (!type || b.level < type.upgradeLevels)) {
-        const cost = type?.upgradeCosts?.[b.level] ?? [];
-        const costs =
-          cost.length > 0 ? `. Costs ${cost.map((c) => `${c.amount} ${goodName(c.good)}`).join(', ')}` : '';
-        actions.append(button('Upgrade', `upgrade ${b.id}`, `More workers${costs}`));
+      if (b.construction === undefined && type) {
+        const per = type.workersPerLevel ?? 1;
+        const up = upgradeParts({
+          level: b.level,
+          levels: type.upgradeLevels + 1,
+          cost: type.upgradeCosts?.[b.level] ?? [],
+          gives: `Workers ${b.maxWorkers} → ${b.maxWorkers + per}, a bigger input store`,
+          ...(b.upgrading ? { progress: b.upgrading } : {}),
+          upgrade: `upgrade ${b.id}`,
+          cancel: `cancel-upgrade ${b.id}`,
+        });
+        body.push(...up.rows);
+        actions.append(...up.actions);
       }
       actions.append(removeButton(`remove ${b.id}`, 'Its goods are lost'));
       body.push(actions);
@@ -1107,7 +1119,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       body.push(
         el('div', { class: 'ff-title' }, buildingName('house'), close),
         picture(t),
-        row('Level', String(h.level + 1)),
+        ...(h.quarters ? [] : [levelRow(h.level, Math.max(houseLevels.length, h.level + 1), { row })]),
         row('Residents', `${h.residents} / ${h.capacity}`),
         row('Firewood', String(h.firewood)),
         row(
@@ -1116,12 +1128,23 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         ),
       );
       if (h.cold) body.push(el('div', { class: 'warn' }, 'Cold: short of firewood'));
-      if (h.upgrading) body.push(el('div', { class: 'dim' }, 'Upgrading: waiting for goods'));
       const waits = h.nextNeeds ? (eraName(eras, h.nextNeeds) ?? h.nextNeeds) : null;
-      if (waits && !h.upgrading)
-        body.push(el('div', { class: 'dim' }, `Level ${h.level + 2} needs the ${waits} era`));
+      const next = houseLevels[h.level + 1];
       const actions = el('div', { class: 'actions' });
-      if (!h.upgrading && !waits) actions.append(button('Upgrade', `upgrade-house ${h.id}`));
+      if (!h.quarters && houseLevels.length > 0) {
+        const up = upgradeParts({
+          level: h.level,
+          levels: houseLevels.length,
+          cost: next?.upgradeCost ?? [],
+          gives: `Room for ${h.capacity} → ${next?.capacity ?? h.capacity} settlers`,
+          ...(waits ? { waits: `Level ${h.level + 2} needs the ${waits} era` } : {}),
+          ...(h.upgrading ? { progress: h.upgradeGoods ?? {} } : {}),
+          upgrade: `upgrade-house ${h.id}`,
+          cancel: `cancel-upgrade-house ${h.id}`,
+        });
+        body.push(...up.rows);
+        actions.append(...up.actions);
+      }
       actions.append(removeButton(`remove-house ${h.id}`, 'Residents without a home leave'));
       body.push(actions);
     } else if (t.kind === 'tradeHouse') {
@@ -1167,7 +1190,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
                   ]
                 : []),
             ]
-          : [row('Level', String(d.level + 1)), row('Network', String(d.network))]),
+          : [
+              levelRow(d.level, Math.max(depotLevels.length, d.level + 1), { row }),
+              row('Network', String(d.network)),
+            ]),
         row(
           'Porters',
           stepper(
@@ -1203,8 +1229,22 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         );
       }
       const actions = el('div', { class: 'actions' });
-      if (!d.hq)
-        actions.append(button('Upgrade', `upgrade-depot ${d.id}`, 'More storage, porters and a larger area'));
+      const now = depotLevels[d.level];
+      const next = depotLevels[d.level + 1];
+      if (!d.hq && now) {
+        const up = upgradeParts({
+          level: d.level,
+          levels: depotLevels.length,
+          cost: [],
+          gives: next
+            ? `Storage ${now.storage} → ${next.storage}, porters ${now.porterSlots} → ${next.porterSlots}, area ${now.radius} → ${next.radius} tiles`
+            : '',
+          upgrade: `upgrade-depot ${d.id}`,
+          cancel: '',
+        });
+        body.push(...up.rows);
+        actions.append(...up.actions);
+      }
       const net = el('button', {}, 'Network…');
       net.onclick = () => openNetwork(d.network);
       actions.append(net);
@@ -1572,6 +1612,14 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   void query<typeof buildingTypes>('building-types').then((types) => {
     buildingTypes = types ?? [];
     renderBuildBar();
+  });
+  void query<typeof houseLevels>('house-levels').then((levels) => {
+    houseLevels = levels ?? [];
+    lastInfo = '';
+  });
+  void query<typeof depotLevels>('depot-levels').then((levels) => {
+    depotLevels = levels ?? [];
+    lastInfo = '';
   });
   void query<typeof siteCosts>('site-costs').then((costs) => {
     siteCosts = costs ?? [];

@@ -107,6 +107,15 @@ export const UI_CSS = `
 .ui-panel .warn { color: var(--ff-tile-dark); font-weight: 700; }
 .ui-panel .dim { color: var(--ff-ink-soft); }
 .ui-panel progress { width: 80px; vertical-align: middle; }
+.ui-panel .ff-good.done { color: var(--ff-grass-dark); }
+.ui-panel .recipe-row { text-align: right; }
+.ui-panel .recipe { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px 3px; }
+.ui-panel .recipe .alts { display: inline-flex; align-items: center; gap: 2px; padding: 0 3px; border: 1px dashed var(--ff-plank); border-radius: 6px; }
+.ui-panel .recipe .arrow { font-weight: 700; padding: 0 2px; }
+.ui-panel .recipe-row.current .recipe::before { content: '▸'; color: var(--ff-grass-dark); font-weight: 700; margin-right: 2px; }
+.ui-panel .recipe-note { font-size: 11px; line-height: 1.2; }
+.ui-panel .upgrade-note { font-size: 12px; line-height: 1.3; margin: 2px 0 0; }
+.ui-panel .actions button:disabled { cursor: help; }
 .ui-panel table { width: 100%; border-collapse: collapse; }
 .ui-panel th { text-align: left; color: var(--ff-ink-soft); font-weight: 600; }
 .ui-panel td { padding: 2px 4px 2px 0; white-space: nowrap; }

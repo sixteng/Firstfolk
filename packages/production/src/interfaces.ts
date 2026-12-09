@@ -31,9 +31,16 @@ export interface NetworkService {
   keep(network: number, good: string): number;
   /**
    * Ask for `amount` more units of a good to be brought to a site. Requests add up.
-   * Each unit arrives as a 'network/delivered' event; the network never cancels one.
+   * Each unit arrives as a 'network/delivered' event; the network never cancels one
+   * on its own.
    */
   request(site: number, good: string, amount: number): void;
+  /**
+   * Optional: take back up to `amount` units of a site's requests for a good
+   * that nobody is bringing yet, newest first. Units already on their way
+   * still arrive. Without it, everything asked for arrives.
+   */
+  withdraw?(site: number, good: string, amount: number): void;
   /**
    * `amount` new units are waiting on a site's doorstep. Offers add up. Each
    * unit taken away arrives as a 'network/pickedUp' event.
