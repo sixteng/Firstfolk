@@ -3,6 +3,7 @@
 // Writes art/reference/extra/settlers-ingame-<n>.png (12 jobs per sheet; columns idle, walk, walk-carry, work, work-hammer, work-prospect).
 import process from 'node:process';
 import fs from 'node:fs';
+import { Buffer } from 'node:buffer';
 let chromium;
 try { ({ chromium } = await import('playwright')); } catch { ({ chromium } = await import('/opt/node-tools/node_modules/playwright/index.mjs')); }
 const filter = process.argv[2] ?? '';
