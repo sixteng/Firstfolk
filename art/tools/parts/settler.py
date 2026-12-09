@@ -89,8 +89,22 @@ def xform(p, verts, M):
         v.co = M @ v.co
 
 
-def since(p, before):
-    return [v for v in p.bm.verts if v not in before]
+def mark(p):
+    """Snapshot point for since(). bmesh hands out new Python wrappers as the mesh grows, so a set of
+    BMVerts can't tell old from new; a generation number in an int layer can. New verts start at 0."""
+    lay = p.bm.verts.layers.int.get("tmpgen") or p.bm.verts.layers.int.new("tmpgen")
+    g = getattr(p, "_gen", 0) + 1
+    p._gen = g
+    for v in p.bm.verts:
+        if v[lay] == 0:
+            v[lay] = g
+    return g
+
+
+def since(p, g):
+    """Verts made after mark(p) returned g."""
+    lay = p.bm.verts.layers.int["tmpgen"]
+    return [v for v in p.bm.verts if v[lay] == 0 or v[lay] > g]
 
 
 # ---------------------------------------------------------------- poses
@@ -146,7 +160,7 @@ def pose_walk_carry(t):
     ps["twist"] = .04 * math.cos(ph)
     ps["head"] = .05
     bob = .008 * math.sin(2 * ph)
-    ps["hands"] = [(-.14, -.21, .24 + bob), (.14, -.21, .24 + bob)]
+    ps["hands"] = [(-.15, -.2, .31 + bob), (.15, -.2, .31 + bob)]
     ps["elbow"] = [(-1, .6, -.6), (1, .6, -.6)]
     return ps
 
@@ -177,11 +191,12 @@ def pose_chop(t, shz=.27):
     ps["root"] = (0, 0, -.03 * (1 - up))
     ps["lean"] = .3 - .38 * up
     ps["head"] = .1 - .2 * up
+    ps["twist"] = -.3 * up                     # turn the shoulders so the swing passes the right ear
     r = .3
     d = Vector((0, -math.sin(a), -math.cos(a)))
-    side = -.1 * math.sin(min(a, math.pi))     # swing up beside the head, not in front of the face
-    hr = _arc(a, r, shz, -.04 + side)
-    hl = hr + d * .11 + Vector((.08, 0, 0))
+    side = -.2 * math.sin(min(a, math.pi) / 2) ** 2   # hands go up beside the head, never across the face
+    hr = _arc(a, r, shz, -.05 + side)
+    hl = hr + d * .11 + Vector((.06, 0, 0))
     ps["hands"] = [tuple(hr), tuple(hl)]
     ps["elbow"] = [(-1, .3, -.6), (1, .3, -.6)]
     ps["tool"] = (tuple(d), (0, math.cos(a), -math.sin(a)))
@@ -302,14 +317,14 @@ def draw(p, lk, ps, extra=None):
         p.sphere(.06, loc=knee, colour=lk["trousers"], u=6, vv=4)
 
     # upper body, drawn in the rest frame around the hip, then leaned/twisted as one
-    before = set(p.bm.verts)
+    before = mark(p)
     shz = .27 * hs
     tun = lk["tunic"]
     p.cyl(.175 * ws, .125 * ws, .36 * hs, loc=hip + Vector((0, 0, .14 * hs)), seg=10, colour=tun)
     p.cyl(.18 * ws, .18 * ws, .045, loc=hip + Vector((0, 0, .03)), seg=10, colour=C["leather"])
     p.box((.05, .02, .04), loc=hip + Vector((0, -.18 * ws, .03)), colour=C["iron"], wobble=NO_WOB)   # buckle
     neck = hip + Vector((0, 0, shz + .02))
-    hb = set(p.bm.verts)
+    hb = mark(p)
     hc = hip + Vector((0, 0, shz + .19))
     _head(p, lk, hc)
     head_verts = since(p, hb)
@@ -331,7 +346,7 @@ def draw(p, lk, ps, extra=None):
             socks["tool"] = (h.copy(), frame(td, -Vector(wd)))
     hands = [Vector(x) for x in ps["hands"]]
     mid = hip + (hands[0] + hands[1]) / 2
-    socks["carry"] = (mid + Vector((0, -.07, -.1)), Matrix.Identity(3))
+    socks["carry"] = (mid + Vector((0, -.03, -.05)), Matrix.Identity(3))
     socks["hat"] = (Hm @ (hc + Vector((0, 0, HAT_Z))), Hm.to_3x3())
     if extra:
         extra(p, socks)
@@ -344,7 +359,7 @@ def draw(p, lk, ps, extra=None):
 
 def at(p, draw_fn, pos, rot):
     """Draw props with draw_fn(p) in their own frame, then move them to (pos, rot)."""
-    b = set(p.bm.verts)
+    b = mark(p)
     draw_fn(p)
     xform(p, since(p, b), Matrix.Translation(pos) @ rot.to_4x4())
 
@@ -355,8 +370,16 @@ def yaw_of(rot):
     return math.atan2(-f.x, -f.y) if abs(f.x) + abs(f.y) > 1e-6 else 0.0
 
 
+def clean(p):
+    """Drop the scratch layer mark() adds; call at the end of build()."""
+    t = p.bm.verts.layers.int.get("tmpgen")
+    if t:
+        p.bm.verts.layers.int.remove(t)
+
+
 def mark_vids(p):
     """Store each vertex's draw-order index as _VID so the VAT bake can map glTF verts back."""
+    clean(p)
     lay = p.bm.verts.layers.float.get("_VID") or p.bm.verts.layers.float.new("_VID")
     for i, v in enumerate(p.bm.verts):
         v[lay] = float(i)

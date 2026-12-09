@@ -144,11 +144,11 @@
   "image": "sawmill.jpg"
  },
  "settler": {
-  "meshHash": "15a0dbd45836330b",
+  "meshHash": "964ed4a4809ccc71",
   "image": "settler.jpg"
  },
  "settler-pose": {
-  "meshHash": "fb9028533e104616",
+  "meshHash": "8a28f4e69fded75c",
   "image": "settler-pose.jpg"
  },
  "stone": {
@@ -172,7 +172,7 @@
   "image": "tool-saw.jpg"
  },
  "tool-scythe": {
-  "meshHash": "119fcf1288daae54",
+  "meshHash": "cedcfff1166f0324",
   "image": "tool-scythe.jpg"
  },
  "tools": {
