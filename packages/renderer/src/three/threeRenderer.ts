@@ -485,7 +485,7 @@ export async function createThreeRenderer(
     for (const rule of manifest.decor ?? []) check(manifest.nature?.[rule.model]);
     for (const id of GAME_NATURE) check(manifest.nature?.[id]);
     for (const id of Object.keys(manifest.nature ?? {}).sort())
-      if (/^(stake-|hint-|searched-dot)/.test(id)) check(manifest.nature?.[id]);
+      if (/^(stake-|hint-|searched-dot|find-dot-)/.test(id)) check(manifest.nature?.[id]);
     return n;
   };
 
@@ -626,9 +626,11 @@ export async function createThreeRenderer(
       const hash = tileHash(col + 11, row + 5);
       const found = natureModel(item.id, hash >>> 12);
       const model = found?.model ?? mineralStandIns.get(item.standIn);
-      // Off-centre, so a stake doesn't stand inside an outcrop on the same tile.
-      const jx = item.standIn === 'dot' ? 0 : 0.35 + ((hash & 63) / 63) * 0.2;
-      const jz = item.standIn === 'dot' ? 0 : 0.2 - (((hash >> 6) & 63) / 63) * 0.4;
+      // A little off-centre, so a stake doesn't stand inside an outcrop on the same tile,
+      // but well inside its hex, so a click on it picks its tile.
+      const flat = item.standIn === 'dot' || item.standIn.startsWith('fdot');
+      const jx = flat ? 0 : 0.2 + ((hash & 63) / 63) * 0.1;
+      const jz = flat ? 0 : 0.1 - (((hash >> 6) & 63) / 63) * 0.2;
       add(`m:${found?.path ?? item.standIn}`, model, p.x + jx, p.y + jz, ((hash >> 4) & 255) / 40, 1);
     }
     for (const [key, g] of groups) {

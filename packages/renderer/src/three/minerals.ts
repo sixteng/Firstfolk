@@ -1,5 +1,5 @@
 import { decodeFind, EMPTY, KNOWLEDGE_LAYER } from '@game/knowledge';
-import { CHUNK_SHIFT, CHUNK_SIZE, type WorldChunkData } from '@game/world';
+import { CHUNK_SHIFT, CHUNK_SIZE, hexDistance, offsetToAxial, type WorldChunkData } from '@game/world';
 import * as THREE from 'three/webgpu';
 import { colourOf, type AssetManifest } from '../assets';
 import type { Model } from './models';
@@ -11,7 +11,14 @@ import { NEVER } from './soup';
  * searched empty tiles, and surface hints over a share of hidden deposits.
  * Catalog models by nature id when the art exists (stake-<kind>-<notches>,
  * searched-dot, hint-<kind>); simple stand-ins until then.
+ *
+ * A big deposit would be a field of stakes, so a stake stands on one find in
+ * every STAKE_SPACING tiles of a kind (scanning the chunk row by row); the
+ * other finds get a small coloured dot (find-dot-<kind>).
  */
+
+/** Tiles between two stakes of the same kind within a chunk. */
+export const STAKE_SPACING = 3;
 
 /** Mineral colours by deposit kind, for stand-in stakes, hints and the logistics map's Minerals layer. */
 const MINERAL_COLOURS: Record<string, number> = {
@@ -45,7 +52,7 @@ export interface MineralView {
 export interface MineralItem {
   id: string;
   local: number;
-  /** Stand-in key: `stake:<kind>:<band>`, `dot`, or `hint:<kind>`. */
+  /** Stand-in key: `stake:<kind>:<band>`, `dot`, `fdot:<kind>`, or `hint:<kind>`. */
   standIn: string;
 }
 
@@ -55,6 +62,7 @@ export function mineralItems(chunk: WorldChunkData, view: MineralView): MineralI
   const kindName = (k: number) => view.kinds[k] ?? String(k);
   const known = chunk.layers?.[KNOWLEDGE_LAYER];
   const staked = new Set<number>();
+  const stakes: { kind: number; at: ReturnType<typeof offsetToAxial> }[] = [];
   if (known) {
     for (let i = 0; i < known.length; i++) {
       const v = known[i]!;
@@ -67,6 +75,12 @@ export function mineralItems(chunk: WorldChunkData, view: MineralView): MineralI
       if (!find) continue;
       const kind = kindName(find.kind);
       staked.add(i);
+      const at = offsetToAxial(i & (CHUNK_SIZE - 1), i >> CHUNK_SHIFT);
+      if (stakes.some((s) => s.kind === find.kind && hexDistance(s.at, at) < STAKE_SPACING)) {
+        out.push({ id: `find-dot-${kind}`, local: i, standIn: `fdot:${kind}` });
+        continue;
+      }
+      stakes.push({ kind: find.kind, at });
       out.push({ id: `stake-${kind}-${find.band + 1}`, local: i, standIn: `stake:${kind}:${find.band}` });
     }
   }
@@ -160,6 +174,13 @@ export class MineralStandIns {
       ]);
     }
     const colour = mineralColour(this.manifest, kind);
+    if (what === 'fdot') {
+      // A find without its own stake: a small coloured chip with a pale rim.
+      return model([
+        { g: new THREE.CylinderGeometry(0.2, 0.2, 0.03, 8).translate(0, 0.02, 0), colour: NOTCH },
+        { g: new THREE.CylinderGeometry(0.15, 0.15, 0.05, 8).translate(0, 0.04, 0), colour },
+      ]);
+    }
     if (what === 'hint') {
       // Three small stained stones.
       return model(

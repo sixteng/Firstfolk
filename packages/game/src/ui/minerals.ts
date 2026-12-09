@@ -154,7 +154,7 @@ export function markerPanel(at: FindAt, a: MarkerActions): Node[] {
   const kind = at.kind ?? '?';
   const body: Node[] = [el('div', { class: 'ff-title' }, `${mineralName(kind)} find`, a.close)];
   body.push(row('Tile', `${at.col}, ${at.row}`));
-  body.push(row('Deposit', `${at.band ?? 'small'} (rough size)`));
+  if (!at.surveyed) body.push(row('Deposit', `${at.band ?? 'small'} (rough size)`));
   if (at.surveyed) {
     body.push(row('Left here', String(at.amount ?? 0)));
     if (at.survey) {

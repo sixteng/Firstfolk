@@ -431,6 +431,14 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       }
     }
     if (selected) list.push({ col: selected.col, row: selected.row, style: 'selected' });
+    // A selected building that works the map (prospector, woodcutter, mine): its reach.
+    if (selected?.kind === 'building' && !placing) {
+      const work = workOf(selected.info.type, catalog, resourceInfo, snap.knowledge);
+      if (work && work.reach > 0) {
+        for (const t of tilesAround(selected.col, selected.row, work.reach))
+          list.push({ ...t, style: 'ghost' });
+      }
+    }
     if (marker && !selected && !placing) {
       list.push({ col: marker.col, row: marker.row, style: 'selected' });
       const best = marker.survey?.best;
@@ -483,7 +491,17 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
 
   /** Open the panel of the marker stake on a tile, if the player knows a find there. */
   async function openMarker(col: number, row: number): Promise<void> {
-    const at = await query<FindAt>(`find-at ${col} ${row}`);
+    // A stake stands up from its tile, so a click on its top lands on the tile
+    // behind it: try the clicked tile, then the tiles in front (towards the camera), then the rest.
+    const tiles = [{ col, row }, ...tilesAround(col, row, 1).filter((t) => t.col !== col || t.row !== row)];
+    tiles.sort((a, b) =>
+      a.col === col && a.row === row ? -1 : b.col === col && b.row === row ? 1 : b.row - a.row,
+    );
+    let at: FindAt | null = null;
+    for (const t of tiles) {
+      at = await query<FindAt>(`find-at ${t.col} ${t.row}`);
+      if (at?.state === 'find') break;
+    }
     if (selected || placing) return;
     marker = at && at.state === 'find' ? at : null;
     lastInfo = '';
