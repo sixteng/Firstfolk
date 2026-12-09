@@ -49,6 +49,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![fisher](fisher.jpg)
 
+### Forester's hut (`forester`)
+
+![forester](forester.jpg)
+
 ### House (level 0) (`house-0`)
 
 ![house-0](house-0.jpg)
@@ -132,6 +136,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 ### Woodcutter's hut (`woodcutter`)
 
 ![woodcutter](woodcutter.jpg)
+
+### Woodworker's workshop (`woodworker`)
+
+![woodworker](woodworker.jpg)
 
 ## good
 
@@ -238,6 +246,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 ### Wheat (`wheat`)
 
 ![wheat](wheat.jpg)
+
+### Wooden tools (`wooden-tools`)
+
+![wooden-tools](wooden-tools.jpg)
 
 ### Wool (`wool`)
 

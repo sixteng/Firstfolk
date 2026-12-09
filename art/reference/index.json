@@ -115,6 +115,10 @@
   "meshHash": "49159559d8e97157",
   "image": "flowers.jpg"
  },
+ "forester": {
+  "meshHash": "1ebd4f41ba15b91f",
+  "image": "forester.jpg"
+ },
  "grass-tuft": {
   "meshHash": "786bea5ab59c439b",
   "image": "grass-tuft.jpg"
@@ -398,6 +402,14 @@
  "woodcutter": {
   "meshHash": "81f6ba597221a838",
   "image": "woodcutter.jpg"
+ },
+ "wooden-tools": {
+  "meshHash": "a6475b6b82d77b22",
+  "image": "wooden-tools.jpg"
+ },
+ "woodworker": {
+  "meshHash": "e39bb234aa322ea3",
+  "image": "woodworker.jpg"
  },
  "wool": {
   "meshHash": "18f14a59f25aa308",
