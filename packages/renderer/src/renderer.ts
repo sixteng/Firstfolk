@@ -86,7 +86,7 @@ export interface FrameFigure {
 
 /** How a highlighted tile is drawn. */
 export type HighlightStyle =
-  'hover' | 'valid' | 'invalid' | 'selected' | 'area' | 'planned' | 'ghost' | 'site';
+  'hover' | 'valid' | 'invalid' | 'selected' | 'area' | 'planned' | 'ghost' | 'site' | 'find';
 
 /**
  * A tile the UI wants marked, for hover, placement previews and selection.

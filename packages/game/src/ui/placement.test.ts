@@ -84,7 +84,7 @@ describe('placement', () => {
   });
 
   it("asks the simulation's build rules and puts their answer into words", () => {
-    expect(canBuildQuery(sawmill, 3, 4)).toBe('can-build building 3 4');
+    expect(canBuildQuery(sawmill, 3, 4)).toBe('can-place sawmill 3 4');
     expect(canBuildQuery({ id: 'headquarters' }, 3, 4)).toBe('can-build hq 3 4');
     expect(placementVerdict(null)).toEqual({ ok: true, reason: '' });
     expect(placementVerdict(undefined)).toMatchObject({ ok: false, reason: /Checking/ });

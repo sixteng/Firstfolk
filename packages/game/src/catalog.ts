@@ -22,6 +22,8 @@ export interface CatalogBuilding {
   name: string;
   /** Goods its recipes make, in recipe order. */
   makes: string[];
+  /** Map resources its recipes work (the resources module's source names), in recipe order. */
+  resources: string[];
   maxWorkers: number;
   upgradeLevels: number;
 }
@@ -50,11 +52,20 @@ export function catalogOf(data: ProductionData, uis: readonly ModUi[] = [baseUi]
   const goods = data.goods.map((g) => ({ id: g.id, name: g.name, group: g.group || 'other' }));
   const buildings = data.buildings.map((b) => {
     const makes: string[] = [];
+    const resources: string[] = [];
     for (const r of data.recipes) {
       if (r.building !== b.id) continue;
       for (const o of r.outputs) if (!makes.includes(o.good)) makes.push(o.good);
+      if (r.resource && !resources.includes(r.resource)) resources.push(r.resource);
     }
-    return { id: b.id, name: b.name, makes, maxWorkers: b.maxWorkers, upgradeLevels: b.upgradeLevels };
+    return {
+      id: b.id,
+      name: b.name,
+      makes,
+      resources,
+      maxWorkers: b.maxWorkers,
+      upgradeLevels: b.upgradeLevels,
+    };
   });
   const menu = new Map<string, MenuCategory>();
   for (const ui of uis) for (const c of ui.buildMenu ?? []) menu.set(c.id, c);

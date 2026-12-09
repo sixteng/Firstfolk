@@ -993,7 +993,9 @@ export class Entities {
     if (!staffed) return;
     const job = this.job(b.type);
     const look = tileHash(b.col + 7, b.row + 3) >>> 4;
-    const work = b.workAt ? this.awayAt(b.workAt, site) : this.socketAt(site, 'work_0', [0.75, 0.85, 0.6 + (look & 7) * 0.1]);
+    const work = b.workAt
+      ? this.awayAt(b.workAt, site)
+      : this.socketAt(site, 'work_0', [0.75, 0.85, 0.6 + (look & 7) * 0.1]);
     const atWork = () => {
       if (!b.working) return;
       const clip = job.work ?? 'work';

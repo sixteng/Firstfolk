@@ -1,3 +1,4 @@
+import type { KnowledgeSnapshot } from '@game/knowledge';
 import type { DepotSnapshot, LogisticsSnapshot } from '@game/logistics';
 import type { HouseSnapshot, PopulationSnapshot } from '@game/population';
 import type { BuildingSnapshot, ProductionSnapshot, SiteSnapshot } from '@game/production';
@@ -42,6 +43,7 @@ export interface UiSnapshot {
   population?: PopulationSnapshot;
   logistics?: LogisticsSnapshot;
   trade?: TradeSnapshot;
+  knowledge?: KnowledgeSnapshot;
 }
 
 /** The modules' snapshots the UI reads, typed. */
@@ -53,6 +55,7 @@ export function uiSnapshot(snapshot: Snapshot): UiSnapshot {
     population: m['population'] as PopulationSnapshot | undefined,
     logistics: m['logistics'] as LogisticsSnapshot | undefined,
     trade: m['trade'] as TradeSnapshot | undefined,
+    knowledge: m['knowledge'] as KnowledgeSnapshot | undefined,
   };
 }
 
@@ -150,6 +153,8 @@ export function buildKind(blueprint: Blueprint): BuildKind['rule'] {
 
 /** The query that asks the simulation's build rules about a tile. */
 export function canBuildQuery(blueprint: Blueprint, col: number, row: number): string {
+  // A production building also asks its resources (a mine needs a known find).
+  if (!SPECIAL_KINDS[blueprint.id]) return `can-place ${blueprint.id} ${col} ${row}`;
   return `can-build ${buildKind(blueprint)} ${col} ${row}`;
 }
 
@@ -166,6 +171,7 @@ const REASONS: Record<string, string> = {
   doorway: "Would block another building's door",
   'no-door': 'No room for a door here',
   'seals-in': 'Would wall a building in',
+  'no-find': "No known find of this mineral in reach: a prospector's hut must find it first",
 };
 export const reasonText = (code: string): string => REASONS[code] ?? code;
 

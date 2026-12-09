@@ -25,7 +25,11 @@ const OTHER_MINERAL = 0xd6c13b;
 
 /** A deposit kind's colour: the palette's `mineral-<kind>` if the art sets one. */
 export function mineralColour(manifest: AssetManifest, kind: string): number {
-  return colourOf(manifest, manifest.palette[`mineral-${kind}`] ? `mineral-${kind}` : undefined, MINERAL_COLOURS[kind] ?? OTHER_MINERAL);
+  return colourOf(
+    manifest,
+    manifest.palette[`mineral-${kind}`] ? `mineral-${kind}` : undefined,
+    MINERAL_COLOURS[kind] ?? OTHER_MINERAL,
+  );
 }
 
 /** How prospecting knowledge is shown: what the game says about hidden deposits. */
@@ -85,7 +89,11 @@ export function mineralItems(chunk: WorldChunkData, view: MineralView): MineralI
 }
 
 /** Tile of a chunk-local index. */
-export function localTile(chunk: WorldChunkData, widthChunks: number, local: number): { col: number; row: number } {
+export function localTile(
+  chunk: WorldChunkData,
+  widthChunks: number,
+  local: number,
+): { col: number; row: number } {
   return {
     col: (chunk.index % widthChunks) * CHUNK_SIZE + (local & (CHUNK_SIZE - 1)),
     row: Math.floor(chunk.index / widthChunks) * CHUNK_SIZE + (local >> CHUNK_SHIFT),
@@ -147,7 +155,9 @@ export class MineralStandIns {
   private make(key: string): Model {
     const [what, kind = '', bandText = '0'] = key.split(':');
     if (what === 'dot') {
-      return model([{ g: new THREE.CylinderGeometry(0.16, 0.16, 0.03, 8).translate(0, 0.02, 0), colour: 0x8d8a84 }]);
+      return model([
+        { g: new THREE.CylinderGeometry(0.16, 0.16, 0.03, 8).translate(0, 0.02, 0), colour: 0x8d8a84 },
+      ]);
     }
     const colour = mineralColour(this.manifest, kind);
     if (what === 'hint') {
@@ -157,7 +167,10 @@ export class MineralStandIns {
           [0.0, 0.0, 0.22],
           [0.32, 0.12, 0.16],
           [-0.24, 0.26, 0.14],
-        ].map(([x, z, r]) => ({ g: new THREE.DodecahedronGeometry(r!, 0).scale(1, 0.55, 1).translate(x!, r! * 0.4, z!), colour })),
+        ].map(([x, z, r]) => ({
+          g: new THREE.DodecahedronGeometry(r!, 0).scale(1, 0.55, 1).translate(x!, r! * 0.4, z!),
+          colour,
+        })),
       );
     }
     // A stake: wooden post, a coloured cap, 1 to 3 pale notches.
@@ -167,7 +180,10 @@ export class MineralStandIns {
       { g: new THREE.BoxGeometry(0.2, 0.18, 0.2).translate(0, 0.86, 0), colour },
     ];
     for (let n = 0; n <= band; n++) {
-      parts.push({ g: new THREE.BoxGeometry(0.13, 0.04, 0.13).translate(0, 0.62 - n * 0.11, 0), colour: NOTCH });
+      parts.push({
+        g: new THREE.BoxGeometry(0.13, 0.04, 0.13).translate(0, 0.62 - n * 0.11, 0),
+        colour: NOTCH,
+      });
     }
     return model(parts);
   }

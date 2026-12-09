@@ -505,6 +505,7 @@ export const resourcesModule = defineModule<ResourcesState, ResourcesConfig>({
             kind: src.kind,
             reach: src.reach,
             perCycle: src.kind === 'deposit' && !ctx.config.depositsRunOut ? 0 : src.perCycle,
+            ...(src.kind === 'deposit' ? { deposits: [...(c.deposits ?? [])] } : {}),
             ...(src.kind === 'fish'
               ? { freezeSeasons: src.freezeSeasons, freezeBelow: src.freezeBelow }
               : {}),

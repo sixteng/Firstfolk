@@ -267,7 +267,10 @@ export async function createThreeRenderer(
       const view = chunks.get(index)!;
       for (const item of mineralItems(view.data, mineralView)) {
         if (!item.standIn.startsWith('stake:')) continue;
-        out.push({ ...localTile(view.data, widthChunks, item.local), colour: mineralColour(manifest, item.standIn.split(':')[1]!) });
+        out.push({
+          ...localTile(view.data, widthChunks, item.local),
+          colour: mineralColour(manifest, item.standIn.split(':')[1]!),
+        });
       }
     }
     return (mineralCache = out);

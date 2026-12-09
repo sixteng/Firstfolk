@@ -266,7 +266,16 @@ export class LogisticsMap {
   }
 
   private all(): THREE.InstancedMesh[] {
-    return [this.areas, this.rings, this.links, this.trails, this.minerals, this.icons, this.depots, this.dots];
+    return [
+      this.areas,
+      this.rings,
+      this.links,
+      this.trails,
+      this.minerals,
+      this.icons,
+      this.depots,
+      this.dots,
+    ];
   }
 
   dispose(): void {

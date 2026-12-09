@@ -11,6 +11,8 @@ const STYLES: Record<HighlightStyle, { color: number; opacity: number; lift: num
   planned: { color: 0xf4ead2, opacity: 0.12, lift: 0.035, rim: 0.4 },
   ghost: { color: 0xfff6dc, opacity: 0.32, lift: 0.04, rim: 1 },
   site: { color: 0x7a4a22, opacity: 0.85, lift: 0.05 },
+  /** A known mineral find, while placing a mine. */
+  find: { color: 0xffb02e, opacity: 0.55, lift: 0.06 },
   hover: { color: 0xffffff, opacity: 0.35, lift: 0.07 },
   valid: { color: 0x48d266, opacity: 0.6, lift: 0.07 },
   invalid: { color: 0xe0443a, opacity: 0.6, lift: 0.07 },

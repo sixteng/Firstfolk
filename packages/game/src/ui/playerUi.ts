@@ -1,6 +1,7 @@
+import type { KnowledgeSnapshot, ProspectArea } from '@game/knowledge';
 import type { LogisticsSnapshot } from '@game/logistics';
 import type { PopulationSnapshot } from '@game/population';
-import type { ProductionSnapshot } from '@game/production';
+import { Status, type ProductionSnapshot } from '@game/production';
 import type { Highlight, Renderer } from '@game/renderer';
 import type { Snapshot } from '@game/sim';
 import type { TimeSnapshot } from '@game/time';
@@ -13,6 +14,16 @@ import { icon } from './icons';
 import { statsBody, STATS_CSS, type BuildingStats } from './statsView';
 import { depotName, kindOf, SPECIAL_KINDS } from './kinds';
 import { createStockWindow, STOCK_CSS } from './stockWindow';
+import {
+  markerPanel,
+  mineFor,
+  prospectRows,
+  resourceOfType,
+  workOf,
+  type FindAt,
+  type FindTile,
+  type ResourceInfo,
+} from './minerals';
 import type { BuildRejection, WorldSnapshot } from '@game/world';
 import {
   blueprintRadius,
@@ -108,8 +119,17 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     population?: PopulationSnapshot;
     logistics?: LogisticsSnapshot;
     trade?: TradeSnapshot;
+    knowledge?: KnowledgeSnapshot;
   } = {};
   let placing: Blueprint | null = null;
+  /** A marker stake (a mineral find) the player clicked: its panel shows when nothing else is selected. */
+  let marker: FindAt | null = null;
+  /** The map resources buildings work (the `resources` query), for work areas and mine rules. */
+  let resourceInfo: ResourceInfo[] = [];
+  /** Known finds of the kinds a mine being placed needs, by kinds and knowledge version. */
+  let finds: { key: string; tiles: FindTile[] } = { key: '', tiles: [] };
+  let findsAsked = '';
+  let knowledgeVersion = -1;
   let selected: Thing | null = null;
   let hover: { col: number; row: number } | null = null;
   /** A trade house waiting for the player to click the house to link it with. */
@@ -411,6 +431,11 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       }
     }
     if (selected) list.push({ col: selected.col, row: selected.row, style: 'selected' });
+    if (marker && !selected && !placing) {
+      list.push({ col: marker.col, row: marker.row, style: 'selected' });
+      const best = marker.survey?.best;
+      if (best) list.push({ ...best, style: 'valid' });
+    }
     if (placing && hover) {
       // Every depot's area in its network's colour, depots being built, and a new depot's own area.
       const radius = blueprintRadius(placing);
@@ -421,6 +446,16 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           radius === null ? null : { ...hover, radius },
         ),
       );
+      // A building that works the map: its reach; a mine: the known finds it may go near.
+      const work = SPECIAL_KINDS[placing.id]
+        ? null
+        : workOf(placing.id, catalog, resourceInfo, snap.knowledge);
+      if (work && work.reach > 0 && radius === null) {
+        for (const t of tilesAround(hover.col, hover.row, work.reach)) list.push({ ...t, style: 'ghost' });
+      }
+      if (work && work.gated.length > 0) {
+        for (const f of findsOf(work.gated)) list.push({ col: f.col, row: f.row, style: 'find' });
+      }
       const check = placementAt(hover.col, hover.row);
       list.push({ ...hover, style: check.ok ? 'valid' : 'invalid' });
     } else if (hover) {
@@ -430,6 +465,30 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     if (signature === lastHighlights) return;
     lastHighlights = signature;
     renderer.setHighlights(list);
+  }
+
+  /** Known finds of some deposit kinds, asked for once per knowledge version (empty until the answer is in). */
+  function findsOf(kinds: readonly string[]): FindTile[] {
+    const key = `${snap.knowledge?.version ?? 0}:${kinds.join(',')}`;
+    if (finds.key !== key && findsAsked !== key) {
+      findsAsked = key;
+      void query<FindTile[]>('finds').then((all) => {
+        if (findsAsked !== key) return;
+        finds = { key, tiles: (all ?? []).filter((f) => kinds.includes(f.kind)) };
+        refreshHighlights();
+      });
+    }
+    return finds.key === key ? finds.tiles : [];
+  }
+
+  /** Open the panel of the marker stake on a tile, if the player knows a find there. */
+  async function openMarker(col: number, row: number): Promise<void> {
+    const at = await query<FindAt>(`find-at ${col} ${row}`);
+    if (selected || placing) return;
+    marker = at && at.state === 'find' ? at : null;
+    lastInfo = '';
+    renderInfo();
+    refreshHighlights();
   }
 
   /** Ask the simulation's build rules about a tile once; resolves when the answer is in. */
@@ -587,7 +646,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       void placeAt(tile.col, tile.row, e.shiftKey);
       return;
     }
-    select(index.at(tile.col, tile.row) ?? null);
+    const thing = index.at(tile.col, tile.row) ?? null;
+    select(thing);
+    // Nothing built there: maybe a marker stake.
+    if (!thing) void openMarker(tile.col, tile.row);
   });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
@@ -622,6 +684,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   function select(thing: Thing | null): void {
     const selected0 = selected;
     selected = thing;
+    marker = null;
     if (thing?.kind !== selected0?.kind || !tabsOf(thing).includes(infoTab)) infoTab = 'general';
     detail = null;
     confirmRemove = false;
@@ -646,18 +709,41 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       }
       return;
     }
+    if (!selected && marker) return refreshMarker();
     if (selected?.kind !== 'building') return;
     const id = selected.id;
-    const [value, stats] = await Promise.all([
+    const { col, row: r, type } = selected.info;
+    const res = resourceOfType(type, catalog, resourceInfo);
+    const [value, stats, area, survey] = await Promise.all([
       query<Record<string, unknown>>(`building ${id}`),
       infoTab === 'stats' ? query<BuildingStats>(`building-stats ${id}`) : null,
+      res?.kind === 'prospect' ? query<ProspectArea>(`prospect-area ${col} ${r} ${res.reach}`) : null,
+      res?.kind === 'deposit' ? query<{ left: number }>(`resource ${res.name} ${col} ${r}`) : null,
     ]);
     if (selected?.kind === 'building' && selected.id === id) {
+      const extra = { ...(area ? { area } : {}), ...(survey ? { left: survey.left } : {}) };
       // On the Statistics tab, `stats: null` means the query answered nothing (not "still loading").
-      detail = value && infoTab === 'stats' ? { ...value, stats } : value;
+      detail = value && infoTab === 'stats' ? { ...value, ...extra, stats } : value && { ...value, ...extra };
       renderInfo();
     }
   }
+
+  /** Ask again what the open marker shows (its survey moves on). */
+  async function refreshMarker(): Promise<void> {
+    const at = marker;
+    if (!at) return;
+    const now = await query<FindAt>(`find-at ${at.col} ${at.row}`);
+    if (marker !== at) return;
+    marker = now && now.state === 'find' ? now : null;
+    renderInfo();
+    refreshHighlights();
+  }
+
+  /** A building's status in words: a prospector's hut with nothing left to search says so. */
+  const buildingStatus = (b: { type: string; status: number }) =>
+    b.status === Status.NoResource && resourceOfType(b.type, catalog, resourceInfo)?.kind === 'prospect'
+      ? 'Area searched'
+      : statusText(b.status);
 
   /** The selected thing's picture under the panel's title. */
   const picture = (t: Thing | string) => {
@@ -733,6 +819,33 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   window.addEventListener('pointerup', () => (pressingInfo = false));
 
   function renderInfo(): void {
+    if (!selected && marker) {
+      const signature = JSON.stringify(['marker', marker]);
+      if (signature === lastInfo || pressingInfo) return;
+      lastInfo = signature;
+      info.hidden = false;
+      info.classList.remove('wide');
+      const close = el('button', { class: 'close', title: 'Close (Esc)' }, '✕');
+      close.onclick = () => {
+        marker = null;
+        renderInfo();
+        refreshHighlights();
+      };
+      const mine = mineFor(marker.kind ?? '', catalog, resourceInfo);
+      info.replaceChildren(
+        ...markerPanel(marker, {
+          row,
+          close,
+          mine: mine ? { id: mine, name: buildingName(mine) } : null,
+          send: (line) => void send(line).then(() => refreshMarker()),
+          place: (type) => {
+            marker = null;
+            startPlacing({ id: type });
+          },
+        }),
+      );
+      return;
+    }
     if (!selected) {
       info.hidden = true;
       return;
@@ -768,9 +881,13 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         panelTabs('general', t),
         picture(t),
         row('Level', `${b.level + 1}${type ? ` of ${type.upgradeLevels + 1}` : ''}`),
-        row('Status', el('span', { class: b.status === 0 ? 'good' : 'warn' }, statusText(b.status))),
+        row('Status', el('span', { class: b.status === 0 ? 'good' : 'warn' }, buildingStatus(b))),
       );
       if (b.construction !== undefined) body.push(...siteRows(b.construction, b.materials, b.builders));
+      // Prospector's hut: its area; a mine or quarry: what is left in its reach.
+      if (detail?.['area']) body.push(...prospectRows(detail['area'] as ProspectArea, row));
+      if (detail?.['left'] !== undefined && detail['left'] !== null)
+        body.push(row('Left in reach', String(detail['left'])));
       body.push(
         row(
           'Workers',
@@ -1266,6 +1383,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     siteCosts = costs ?? [];
     renderBuildBar();
   });
+  void query<ResourceInfo[]>('resources').then((list) => {
+    resourceInfo = list ?? [];
+    refreshHighlights();
+  });
 
   /** Say why a place command did nothing, once per rejection. */
   function tellRejections(rejections: readonly BuildRejection[]): void {
@@ -1298,8 +1419,12 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         .map((t) => `${t.kind}:${t.id}:${t.col},${t.row}`)
         .sort()
         .join(';');
-      if (signature !== thingsSignature) {
+      // New finds change where mines may go, too.
+      const version = snap.knowledge?.version ?? 0;
+      if (signature !== thingsSignature || version !== knowledgeVersion) {
+        if (version !== knowledgeVersion && marker) void refreshMarker();
         thingsSignature = signature;
+        knowledgeVersion = version;
         verdicts.clear();
         verdictsAsked.clear();
       }
@@ -1320,7 +1445,11 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       else if (!palette.hidden) togglePalette();
       else if (infoTab !== 'general' && selected) setTab('general');
       else if (selected) select(null);
-      else if (networkOpen) toggleNetwork();
+      else if (marker) {
+        marker = null;
+        renderInfo();
+        refreshHighlights();
+      } else if (networkOpen) toggleNetwork();
       else return false;
       return true;
     },

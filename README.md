@@ -34,7 +34,7 @@ What draws each thing is data: `mods/base/assets.json` maps building types, good
 
 ## Headless runs
 
-`npm run headless -- --seed 3 --script game.txt --ticks 6000` plays a console script without a browser and prints the tick, state hash, tick timing and module stats. `npm run headless -- --help` lists the options.
+`npm run headless -- --seed 3 --script game.txt --ticks 6000` plays a console script without a browser and prints the tick, state hash, tick timing and module stats. `npm run headless -- --help` lists the options. `--reveal` turns hidden deposits off (coal, iron ore and salt known from the start, mines placeable anywhere on a deposit) and `--no-hints` turns the surface hints off; the New Game screen has the same two rules, and saves keep them.
 
 Headless runs start a game exactly as the browser does (`startGame` in `src/sim/saveGame.ts`): `--seed 3` means seed 3 with normal map settings, the same world as `?seed=3` or typing 3 on the New Game screen, and `--code <seed code>` the same world as `?code=`. The report and replay scripts carry the seed code, so a run replays in the browser.
 
@@ -78,6 +78,8 @@ packages/
   production/ Production module: data-driven goods, buildings and recipes, plus
              stand-ins (instant network, fixed worker pool) for testing it on
              its own. Data format: DATA_FORMAT.md.
+  knowledge/ Knowledge module: what each player has found by prospecting (searched
+             tiles, mineral finds with a rough size, deep surveys). Gates the mines.
   resources/ Resources module: gives production the map's resources (deposits that
              run dry, trees to fell, fish stocks per water body, winter ice).
   renderer/  Renderer interface and the three.js implementation: terrain with
