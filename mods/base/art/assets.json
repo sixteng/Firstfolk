@@ -721,7 +721,7 @@
    "name": "Bush",
    "source": "art/assets/nature/bush.py",
    "reference": "art/reference/bush.jpg",
-   "meshHash": "a753cf1b04d89dd8"
+   "meshHash": "5bcf7d8d444f86ab"
   },
   "charcoal": {
    "id": "charcoal",
@@ -5885,10 +5885,10 @@
     {
      "file": "models/tree-leafy-0/v0_winter.glb",
      "season": "winter",
-     "tris": 48,
+     "tris": 152,
      "bounds": {
       "min": [-0.0233, -0.0216, -0.025],
-      "max": [0.0457, 0.341, 0.0713]
+      "max": [0.0587, 0.2797, 0.0722]
      },
      "sockets": {}
     },
@@ -5915,10 +5915,10 @@
     {
      "file": "models/tree-leafy-0/v1_winter.glb",
      "season": "winter",
-     "tris": 48,
+     "tris": 132,
      "bounds": {
-      "min": [-0.0284, -0.021, -0.0683],
-      "max": [0.0247, 0.3626, 0.0223]
+      "min": [-0.0545, -0.021, -0.0828],
+      "max": [0.0247, 0.3278, 0.0223]
      },
      "sockets": {}
     },
@@ -5945,10 +5945,10 @@
     {
      "file": "models/tree-leafy-0/v2_winter.glb",
      "season": "winter",
-     "tris": 48,
+     "tris": 132,
      "bounds": {
-      "min": [-0.0885, -0.021, -0.0229],
-      "max": [0.0249, 0.3196, 0.025]
+      "min": [-0.0924, -0.021, -0.0229],
+      "max": [0.0249, 0.2662, 0.0417]
      },
      "sockets": {}
     },
@@ -5975,10 +5975,10 @@
     {
      "file": "models/tree-leafy-0/v3_winter.glb",
      "season": "winter",
-     "tris": 48,
+     "tris": 152,
      "bounds": {
-      "min": [-0.0696, -0.0203, -0.0319],
-      "max": [0.0213, 0.3487, 0.0243]
+      "min": [-0.0787, -0.0203, -0.0502],
+      "max": [0.0213, 0.2913, 0.0243]
      },
      "sockets": {}
     },
@@ -6005,10 +6005,10 @@
     {
      "file": "models/tree-leafy-0/v4_winter.glb",
      "season": "winter",
-     "tris": 48,
+     "tris": 132,
      "bounds": {
-      "min": [-0.0203, -0.021, -0.0237],
-      "max": [0.1033, 0.3391, 0.0238]
+      "min": [-0.0203, -0.021, -0.0327],
+      "max": [0.1018, 0.2813, 0.0238]
      },
      "sockets": {}
     },
@@ -6035,10 +6035,10 @@
     {
      "file": "models/tree-leafy-0/v5_winter.glb",
      "season": "winter",
-     "tris": 48,
+     "tris": 132,
      "bounds": {
-      "min": [-0.0326, -0.0217, -0.0248],
-      "max": [0.023, 0.329, 0.031]
+      "min": [-0.0544, -0.0217, -0.0285],
+      "max": [0.023, 0.3057, 0.0345]
      },
      "sockets": {}
     }
@@ -6050,7 +6050,7 @@
    "felled": "stump",
    "source": "art/assets/nature/tree-leafy-0.py",
    "reference": "art/reference/tree-leafy-0.jpg",
-   "meshHash": "175b621099712384"
+   "meshHash": "846d2ac106a64db6"
   },
   "tree-leafy-1": {
    "id": "tree-leafy-1",
@@ -6079,10 +6079,10 @@
     {
      "file": "models/tree-leafy-1/v0_winter.glb",
      "season": "winter",
-     "tris": 160,
+     "tris": 456,
      "bounds": {
-      "min": [-0.0723, -0.0236, -0.1055],
-      "max": [0.1585, 0.5946, 0.1608]
+      "min": [-0.0536, -0.0236, -0.1917],
+      "max": [0.1462, 0.5268, 0.1749]
      },
      "sockets": {}
     },
@@ -6109,10 +6109,10 @@
     {
      "file": "models/tree-leafy-1/v1_winter.glb",
      "season": "winter",
-     "tris": 200,
+     "tris": 628,
      "bounds": {
-      "min": [-0.1024, -0.0223, -0.1359],
-      "max": [0.0823, 0.7528, 0.0984]
+      "min": [-0.1612, -0.0223, -0.2611],
+      "max": [0.1222, 0.7924, 0.1814]
      },
      "sockets": {}
     },
@@ -6139,10 +6139,10 @@
     {
      "file": "models/tree-leafy-1/v2_winter.glb",
      "season": "winter",
-     "tris": 200,
+     "tris": 508,
      "bounds": {
-      "min": [-0.1706, -0.0223, -0.1408],
-      "max": [0.1073, 0.563, 0.1593]
+      "min": [-0.2079, -0.0223, -0.153],
+      "max": [0.1635, 0.5111, 0.2065]
      },
      "sockets": {}
     },
@@ -6169,10 +6169,10 @@
     {
      "file": "models/tree-leafy-1/v3_winter.glb",
      "season": "winter",
-     "tris": 160,
+     "tris": 416,
      "bounds": {
-      "min": [-0.1451, -0.0206, -0.1034],
-      "max": [0.1578, 0.6085, 0.1411]
+      "min": [-0.1615, -0.0206, -0.1302],
+      "max": [0.2103, 0.508, 0.1265]
      },
      "sockets": {}
     },
@@ -6199,10 +6199,10 @@
     {
      "file": "models/tree-leafy-1/v4_winter.glb",
      "season": "winter",
-     "tris": 200,
+     "tris": 508,
      "bounds": {
-      "min": [-0.1308, -0.0225, -0.1867],
-      "max": [0.1878, 0.6132, 0.1312]
+      "min": [-0.1577, -0.0225, -0.2701],
+      "max": [0.2615, 0.5475, 0.1771]
      },
      "sockets": {}
     },
@@ -6229,10 +6229,10 @@
     {
      "file": "models/tree-leafy-1/v5_winter.glb",
      "season": "winter",
-     "tris": 200,
+     "tris": 628,
      "bounds": {
-      "min": [-0.106, -0.0236, -0.0845],
-      "max": [0.1199, 0.683, 0.1264]
+      "min": [-0.1082, -0.0236, -0.162],
+      "max": [0.1918, 0.6792, 0.1418]
      },
      "sockets": {}
     }
@@ -6244,7 +6244,7 @@
    "felled": "stump",
    "source": "art/assets/nature/tree-leafy-1.py",
    "reference": "art/reference/tree-leafy-1.jpg",
-   "meshHash": "82f58fc699bfe049"
+   "meshHash": "25938e764338034f"
   },
   "tree-leafy-2": {
    "id": "tree-leafy-2",
@@ -6273,10 +6273,10 @@
     {
      "file": "models/tree-leafy-2/v0_winter.glb",
      "season": "winter",
-     "tris": 200,
+     "tris": 620,
      "bounds": {
-      "min": [-0.1549, -0.0254, -0.1703],
-      "max": [0.2216, 0.8665, 0.2305]
+      "min": [-0.2082, -0.0254, -0.1934],
+      "max": [0.259, 0.7696, 0.2544]
      },
      "sockets": {}
     },
@@ -6303,10 +6303,10 @@
     {
      "file": "models/tree-leafy-2/v1_winter.glb",
      "season": "winter",
-     "tris": 240,
+     "tris": 840,
      "bounds": {
-      "min": [-0.1659, -0.0234, -0.1986],
-      "max": [0.1636, 1.0887, 0.129]
+      "min": [-0.2536, -0.0234, -0.3651],
+      "max": [0.349, 1.13, 0.2299]
      },
      "sockets": {}
     },
@@ -6333,10 +6333,10 @@
     {
      "file": "models/tree-leafy-2/v2_winter.glb",
      "season": "winter",
-     "tris": 240,
+     "tris": 680,
      "bounds": {
-      "min": [-0.2431, -0.0234, -0.2102],
-      "max": [0.2106, 0.8183, 0.236]
+      "min": [-0.3024, -0.0234, -0.287],
+      "max": [0.3021, 0.7436, 0.3309]
      },
      "sockets": {}
     },
@@ -6363,10 +6363,10 @@
     {
      "file": "models/tree-leafy-2/v3_winter.glb",
      "season": "winter",
-     "tris": 200,
+     "tris": 600,
      "bounds": {
-      "min": [-0.2283, -0.0209, -0.1892],
-      "max": [0.2054, 0.8843, 0.2084]
+      "min": [-0.2349, -0.0209, -0.1894],
+      "max": [0.2958, 0.739, 0.3392]
      },
      "sockets": {}
     },
@@ -6393,10 +6393,10 @@
     {
      "file": "models/tree-leafy-2/v4_winter.glb",
      "season": "winter",
-     "tris": 240,
+     "tris": 660,
      "bounds": {
-      "min": [-0.2229, -0.0238, -0.2772],
-      "max": [0.2705, 0.8998, 0.2571]
+      "min": [-0.3366, -0.0238, -0.38],
+      "max": [0.3803, 0.8404, 0.3962]
      },
      "sockets": {}
     },
@@ -6423,10 +6423,10 @@
     {
      "file": "models/tree-leafy-2/v5_winter.glb",
      "season": "winter",
-     "tris": 240,
+     "tris": 820,
      "bounds": {
-      "min": [-0.1503, -0.0253, -0.1596],
-      "max": [0.1982, 0.9668, 0.1905]
+      "min": [-0.1299, -0.0253, -0.2157],
+      "max": [0.255, 1.0202, 0.3363]
      },
      "sockets": {}
     }
@@ -6438,7 +6438,7 @@
    "felled": "stump",
    "source": "art/assets/nature/tree-leafy-2.py",
    "reference": "art/reference/tree-leafy-2.jpg",
-   "meshHash": "bc740bbba8f1ad78"
+   "meshHash": "b027d26bc19420b9"
   },
   "tree-leafy-3": {
    "id": "tree-leafy-3",
@@ -6467,10 +6467,10 @@
     {
      "file": "models/tree-leafy-3/v0_winter.glb",
      "season": "winter",
-     "tris": 240,
+     "tris": 880,
      "bounds": {
-      "min": [-0.1936, -0.0285, -0.1927],
-      "max": [0.2586, 1.0857, 0.2625]
+      "min": [-0.267, -0.0285, -0.3266],
+      "max": [0.4132, 0.9643, 0.3182]
      },
      "sockets": {}
     },
@@ -6497,10 +6497,10 @@
     {
      "file": "models/tree-leafy-3/v1_winter.glb",
      "season": "winter",
-     "tris": 280,
+     "tris": 1144,
      "bounds": {
-      "min": [-0.216, -0.0254, -0.2599],
-      "max": [0.2208, 1.3696, 0.202]
+      "min": [-0.3791, -0.0254, -0.4579],
+      "max": [0.4286, 1.4358, 0.2739]
      },
      "sockets": {}
     },
@@ -6527,10 +6527,10 @@
     {
      "file": "models/tree-leafy-3/v2_winter.glb",
      "season": "winter",
-     "tris": 280,
+     "tris": 964,
      "bounds": {
-      "min": [-0.3042, -0.0253, -0.2812],
-      "max": [0.2941, 1.0049, 0.2942]
+      "min": [-0.3789, -0.0253, -0.387],
+      "max": [0.3315, 0.9965, 0.4141]
      },
      "sockets": {}
     },
@@ -6557,10 +6557,10 @@
     {
      "file": "models/tree-leafy-3/v3_winter.glb",
      "season": "winter",
-     "tris": 240,
+     "tris": 880,
      "bounds": {
-      "min": [-0.2773, -0.0214, -0.2521],
-      "max": [0.2566, 1.1267, 0.2984]
+      "min": [-0.2955, -0.0214, -0.2371],
+      "max": [0.2727, 0.924, 0.3951]
      },
      "sockets": {}
     },
@@ -6587,10 +6587,10 @@
     {
      "file": "models/tree-leafy-3/v4_winter.glb",
      "season": "winter",
-     "tris": 280,
+     "tris": 944,
      "bounds": {
-      "min": [-0.3059, -0.0259, -0.3399],
-      "max": [0.3511, 1.1155, 0.3236]
+      "min": [-0.3818, -0.0259, -0.4263],
+      "max": [0.4763, 1.0493, 0.469]
      },
      "sockets": {}
     },
@@ -6617,10 +6617,10 @@
     {
      "file": "models/tree-leafy-3/v5_winter.glb",
      "season": "winter",
-     "tris": 280,
+     "tris": 1144,
      "bounds": {
-      "min": [-0.2238, -0.0283, -0.1744],
-      "max": [0.2399, 1.1994, 0.2803]
+      "min": [-0.2215, -0.0283, -0.2647],
+      "max": [0.4024, 1.2214, 0.3952]
      },
      "sockets": {}
     }
@@ -6632,7 +6632,7 @@
    "felled": "stump",
    "source": "art/assets/nature/tree-leafy-3.py",
    "reference": "art/reference/tree-leafy-3.jpg",
-   "meshHash": "21179b8de8f951a3"
+   "meshHash": "1f5bcd1144cc40b7"
   },
   "tree-pine-0": {
    "id": "tree-pine-0",
@@ -6826,7 +6826,7 @@
    "felled": "stump",
    "source": "art/assets/nature/tree-pine-0.py",
    "reference": "art/reference/tree-pine-0.jpg",
-   "meshHash": "60a0e2e088e97bc0"
+   "meshHash": "86703d5b9dd0132c"
   },
   "tree-pine-1": {
    "id": "tree-pine-1",
@@ -7020,7 +7020,7 @@
    "felled": "stump",
    "source": "art/assets/nature/tree-pine-1.py",
    "reference": "art/reference/tree-pine-1.jpg",
-   "meshHash": "b53731ae404a196f"
+   "meshHash": "53d99549fe2bea04"
   },
   "tree-pine-2": {
    "id": "tree-pine-2",
@@ -7214,7 +7214,7 @@
    "felled": "stump",
    "source": "art/assets/nature/tree-pine-2.py",
    "reference": "art/reference/tree-pine-2.jpg",
-   "meshHash": "e1a7dea90cf66ffe"
+   "meshHash": "c76bff6a3a98d52d"
   },
   "tree-pine-3": {
    "id": "tree-pine-3",
@@ -7408,7 +7408,7 @@
    "felled": "stump",
    "source": "art/assets/nature/tree-pine-3.py",
    "reference": "art/reference/tree-pine-3.jpg",
-   "meshHash": "036d66d8adab8c22"
+   "meshHash": "fa5f5bf0b90e448d"
   },
   "tree-spruce-0": {
    "id": "tree-spruce-0",
@@ -7602,7 +7602,7 @@
    "felled": "stump",
    "source": "art/assets/nature/tree-spruce-0.py",
    "reference": "art/reference/tree-spruce-0.jpg",
-   "meshHash": "e4b75e15f8a7c068"
+   "meshHash": "6a45fb2003ddf2d5"
   },
   "tree-spruce-1": {
    "id": "tree-spruce-1",
@@ -7796,7 +7796,7 @@
    "felled": "stump",
    "source": "art/assets/nature/tree-spruce-1.py",
    "reference": "art/reference/tree-spruce-1.jpg",
-   "meshHash": "592328ced8f1af0a"
+   "meshHash": "1e6aab6055cbb5dc"
   },
   "tree-spruce-2": {
    "id": "tree-spruce-2",
@@ -7990,7 +7990,7 @@
    "felled": "stump",
    "source": "art/assets/nature/tree-spruce-2.py",
    "reference": "art/reference/tree-spruce-2.jpg",
-   "meshHash": "de20ae5455474c68"
+   "meshHash": "3f501417b75d1126"
   },
   "tree-spruce-3": {
    "id": "tree-spruce-3",
@@ -8184,7 +8184,7 @@
    "felled": "stump",
    "source": "art/assets/nature/tree-spruce-3.py",
    "reference": "art/reference/tree-spruce-3.jpg",
-   "meshHash": "f47da3e27726816a"
+   "meshHash": "ba05888bac394d1e"
   },
   "water": {
    "id": "water",
