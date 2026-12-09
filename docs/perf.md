@@ -79,3 +79,34 @@ What changed (renderer commit 46b7426):
 - **Buildings off screen are skipped.** The view is padded by a margin of 8 tiles.
 
 Most of what remains is `submit`, the time WebGPU takes to accept the frame: about 5–6 ms in Firefox, for about 290 draw calls. The frame-time rows differ because of the GPU and whether the window was in front. With the window in front, the frame runs at the display's 60 Hz.
+
+## Forest views: shadows and nature draw calls (claude/render-shadows)
+
+Measured in game with the F3 overlay. The scene is seed 3 with the camera over the forest north-east of the start. Firefox, WebGPU, 1280×843, window in front.
+
+| Forest view, zoom 0.72 (shadows on) | before | after |
+| ----------------------------------- | -----: | ----: |
+| FPS                                 |     34 |    60 |
+| frame (ms)                          |   29.0 |  16.7 |
+| draw calls                          |   1134 |   181 |
+| triangles                           | 22.4 M | 5.7 M |
+| panning, median frame (ms)          |   32.0 |  17.0 |
+| panning, 90th percentile frame (ms) |   35.0 |  19.0 |
+
+At the start view the numbers move the same way:
+
+| Start view | draw calls | triangles       | FPS        |
+| ---------- | ---------- | --------------- | ---------- |
+| Zoom 1.0   | 548 → 164  | 10.5 M → 2.75 M | 52–58 → 60 |
+| Zoom 1.8   | 512 → 152  | 8.7 M → 1.5 M   | 48 → 59    |
+
+What changed:
+
+1. **Nature is drawn from one pool per model, filled with what is in and round the view.**
+   - Before, each chunk had its own instanced mesh per model variant. That made hundreds of draw calls per pass.
+   - Each mesh was culled only by a bounding sphere the size of its whole chunk. So the shadow pass, with its own larger box, drew nearly every loaded tree a second time.
+   - Now each chunk keeps its instances as matrices. The shared pools are refilled only when the view moves by 6 world units or the chunks change, and they keep only the instances within 14 units of the view.
+2. **The shadow map fits the view as the sun sees it.** It used to be a square 1.25 times the view's width. The sun shadow map is now sharper too.
+3. **Low nature casts no shadow:** grass, flowers, small bushes, stones and stumps (under 0.3 world units). Shadow-casting is decided from each model's height, so new art follows the same rule.
+
+The step 3 idea, simpler trees far away, isn't needed. The camera is orthographic, so no part of the view is "far", and the view now holds 60 fps at every zoom that has shadows.

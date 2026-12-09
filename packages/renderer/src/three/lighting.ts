@@ -48,6 +48,12 @@ const SEASON_TINT: Record<string, [number, number]> = {
   winter: [0x8f9a7a, 0.45],
 };
 
+const UP = new THREE.Vector3(0, 1, 0);
+/** Height range round the view's centre that the shadow map covers (hills and trees). */
+const SHADOW_RELIEF = 4;
+/** Extra shadow map round the view, in world units, so nothing pops at the edge. */
+const SHADOW_MARGIN = 1;
+
 /**
  * Sun, moon and sky for the hour, and the season uniforms. Night is
  * blue-tinted and never too dark to play; dusk and dawn turn golden.
@@ -68,6 +74,10 @@ export class Lighting {
   }
 
   private readonly sunDir = new THREE.Vector3();
+  private readonly forward = new THREE.Vector3();
+  private readonly right = new THREE.Vector3();
+  private readonly up = new THREE.Vector3();
+  private readonly corner = new THREE.Vector3();
   private readonly moonDir = new THREE.Vector3(-30, 80, 45).normalize();
 
   apply(sky: Sky, u: SharedUniforms, target: THREE.Vector3): void {
@@ -135,23 +145,43 @@ export class Lighting {
   }
 
   /**
-   * Shadows cover the view: `half` is half its width in world units. Far out
-   * they would be too coarse to help, so they switch off.
+   * Shadows cover the ground in view and no more: `halfW` and `halfD` are half
+   * its width and depth in world units, round the sun's target. The shadow map
+   * is fitted to that rectangle as the sun sees it (a point and anything that
+   * shades it share the same spot there, so casters outside the view are kept).
+   * `relief` covers hills above and below the target. Far out shadows would be
+   * too coarse to help, so they switch off.
    */
-  fitShadows(half: number, on: boolean): void {
+  fitShadows(halfW: number, halfD: number, on: boolean): void {
     this.sun.castShadow = on;
     if (!on) return;
+    const t = this.sun.target.position;
+    const f = this.forward.copy(t).sub(this.sun.position).normalize();
+    const right = this.right.crossVectors(f, UP).normalize();
+    const up = this.up.crossVectors(right, f);
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    let y0 = Infinity;
+    let y1 = -Infinity;
+    for (const dx of [-halfW, halfW])
+      for (const dz of [-halfD, halfD])
+        for (const dy of [-SHADOW_RELIEF, SHADOW_RELIEF]) {
+          const p = this.corner.set(dx, dy, dz);
+          const x = p.dot(right);
+          const y = p.dot(up);
+          x0 = Math.min(x0, x);
+          x1 = Math.max(x1, x);
+          y0 = Math.min(y0, y);
+          y1 = Math.max(y1, y);
+        }
     const cam = this.sun.shadow.camera;
-    const r = half * 1.25;
-    if (cam.right !== r) {
-      cam.left = -r;
-      cam.right = r;
-      cam.top = r;
-      cam.bottom = -r;
-      cam.near = 1;
-      cam.far = 600;
-      cam.updateProjectionMatrix();
-    }
+    cam.left = x0 - SHADOW_MARGIN;
+    cam.right = x1 + SHADOW_MARGIN;
+    cam.bottom = y0 - SHADOW_MARGIN;
+    cam.top = y1 + SHADOW_MARGIN;
+    cam.near = 1;
+    cam.far = 600;
+    cam.updateProjectionMatrix();
   }
 
   /** Which art season (summer, autumn, winter models) fits this sky. */
