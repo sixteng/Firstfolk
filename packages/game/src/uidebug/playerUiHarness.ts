@@ -17,6 +17,7 @@ import type { UnlocksSnapshot } from '@game/unlocks';
 import type { BuildRejection } from '@game/world';
 import { fail, ok, type ConsoleResult } from '../console/format';
 import { DEFAULT_PREFS, isKey } from '../shell/prefs';
+import { preloadIcons } from '../ui/icons';
 import { MapIndex, type Thing } from '../ui/placement';
 import { createPlayerUi, type PlayerUi } from '../ui/playerUi';
 import type { KnowledgeSnapshot } from '@game/knowledge';
@@ -127,6 +128,8 @@ export async function mountPlayerUi(ctx: StoryContext, options: UiOptions = {}):
     return ok(`${name} (not sent: gallery)`);
   };
 
+  // As the game does at page load: cards show their pictures from the first frame.
+  await preloadIcons();
   const ui = createPlayerUi({
     renderer: stubRenderer(pointer),
     canvas,

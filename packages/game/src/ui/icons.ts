@@ -15,9 +15,50 @@ const BY_ID = new Map(
   Object.entries(URLS).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -'.png'.length), url]),
 );
 
+/** Icons already fetched and decoded: id -> in-memory (blob:) url. */
+const READY = new Map<string, string>();
+/**
+ * The decoded pictures, kept alive so the browser keeps them decoded: a new
+ * <img> for the same url then paints in the same frame instead of fetching
+ * (the dev server asks for a revalidation every time) and decoding again.
+ */
+const KEEP: HTMLImageElement[] = [];
+let preloading: Promise<void> | null = null;
+
+/**
+ * Fetch and decode every icon once, in the background. Call it at page load,
+ * long before the build menu opens. Safe to call again; never rejects.
+ */
+export function preloadIcons(): Promise<void> {
+  if (preloading) return preloading;
+  if (
+    typeof Image === 'undefined' ||
+    typeof fetch === 'undefined' ||
+    typeof URL.createObjectURL !== 'function'
+  )
+    return (preloading = Promise.resolve());
+  preloading = Promise.all(
+    [...BY_ID].map(async ([id, url]) => {
+      try {
+        const response = await fetch(url);
+        if (!response.ok) return;
+        const local = URL.createObjectURL(await response.blob());
+        const img = new Image();
+        img.src = local;
+        await img.decode();
+        KEEP.push(img);
+        READY.set(id, local);
+      } catch {
+        // Leave this one to load the normal way.
+      }
+    }),
+  ).then(() => undefined);
+  return preloading;
+}
+
 /** The picture of a building or good, if there is one. */
 export function iconUrl(id: string): string | undefined {
-  return BY_ID.get(id);
+  return READY.get(id) ?? BY_ID.get(id);
 }
 
 /**
@@ -26,6 +67,7 @@ export function iconUrl(id: string): string | undefined {
  */
 export function icon(id: string, title: string, cls = 'ff-icon'): HTMLElement {
   const url = iconUrl(id);
-  if (url) return el('img', { class: cls, src: url, alt: title, title, draggable: 'false' });
+  if (url)
+    return el('img', { class: cls, src: url, alt: title, title, draggable: 'false', decoding: 'sync' });
   return el('i', { class: `${cls} missing`, title });
 }
