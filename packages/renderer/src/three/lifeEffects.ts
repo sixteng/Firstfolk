@@ -174,9 +174,12 @@ export class LifeEffects {
       const c = new THREE.Color().setHex(colourOf(manifest, name, fallback));
       return vec3(c.r, c.g, c.b) as Node<'vec3'>;
     };
+    // Twenty faces with round normals: soft puffs, not stones.
+    const puff = new THREE.IcosahedronGeometry(1, 0);
+    puff.setAttribute('normal', puff.getAttribute('position').clone());
     this.smoke = new Batch(
       scene,
-      new THREE.IcosahedronGeometry(1, 0),
+      puff,
       this.smokeMaterial(u, [col('smoke', 0xb9b4aa), col('smoke_soot', 0x5e5650), col('steam', 0xeef1f2)]),
       MAX_PUFFS,
       ['puff', 'puffB'],
@@ -196,7 +199,7 @@ export class LifeEffects {
 
   /** Puffs rise, drift with the wind, grow, then shrink to nothing: no transparency to sort. */
   private smokeMaterial(u: SharedUniforms, colours: Node<'vec3'>[]): THREE.Material {
-    const m = new THREE.MeshStandardNodeMaterial({ roughness: 1, metalness: 0, flatShading: true });
+    const m = new THREE.MeshStandardNodeMaterial({ roughness: 1, metalness: 0 });
     const a = attribute('puff', 'vec4'); // x, y, z, seed
     const b = attribute('puffB', 'vec4'); // kind, rate, slot (i / puffs), strength
     const kind = b.x;
@@ -239,7 +242,7 @@ export class LifeEffects {
     const tone = mix(colour, vec3(0.9, 0.9, 0.9), phase.mul(0.25));
     m.colorNode = vec4(tone, 1);
     // A little light of its own, so at night puffs read as smoke and not as floating stones.
-    m.emissiveNode = tone.mul(float(0.06).add(u.night.mul(0.12)));
+    m.emissiveNode = tone.mul(float(0.14).add(u.night.mul(0.08)));
     return m;
   }
 
