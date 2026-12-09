@@ -231,6 +231,32 @@ describe('resources', () => {
     expect(resources.canWork('no-such-resource', at.col, at.row)).toBe(false);
   });
 
+  it('farms cleared forest with clearGround, but never under a tree or a building', () => {
+    const { sim, state, world, resources } = makeSim('flat', {
+      resources: {
+        sources: [
+          ...SOURCES,
+          { name: 'plot', kind: 'terrain', reach: 0, terrains: ['grass', 'forest'], clearGround: true },
+        ],
+      },
+    });
+    const forest = world.terrainId('forest');
+    const at = find(state, (c, r) => state.terrain.get(c, r) === forest && state.trees.get(c, r) > 0);
+    expect(resources.canWork('plot', at.col, at.row)).toBe(false);
+    // Felled and rotted away, or cleared: the forest floor takes a field.
+    world.clearTree(at.col, at.row);
+    expect(resources.canWork('plot', at.col, at.row)).toBe(true);
+    sim.step();
+    expect(world.plantTree(at.col, at.row)).toBe(true);
+    expect(resources.canWork('plot', at.col, at.row)).toBe(false);
+    // A building stands on grass: no field under it.
+    const grass = world.terrainId('grass');
+    const meadow = find(state, (c, r) => state.terrain.get(c, r) === grass && state.trees.get(c, r) === 0);
+    expect(resources.canWork('plot', meadow.col, meadow.row)).toBe(true);
+    world.occupy(meadow.col, meadow.row);
+    expect(resources.canWork('plot', meadow.col, meadow.row)).toBe(false);
+  });
+
   it('rejects sources that name unknown deposits', () => {
     expect(() =>
       makeSim('flat', {

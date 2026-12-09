@@ -1,7 +1,7 @@
 import type { ResourceService } from '@game/production';
 import { defineModule, intArg, maxArgs, wordArg } from '@game/sim';
 import type { TimeService } from '@game/time';
-import { hexDistance, offsetToAxial, type WorldService } from '@game/world';
+import { FOOTPRINT_LAYER, hexDistance, offsetToAxial, type WorldService } from '@game/world';
 
 /**
  * How a resource named by the recipe data maps onto the World:
@@ -33,6 +33,11 @@ export interface ResourceSourceConfig {
   terrains?: string[];
   /** terrain: lowest fertility (0..255) that counts. Default 0. */
   minFertility?: number;
+  /**
+   * terrain: only tiles with no tree or stump count, so a field can go on
+   * cleared forest but not under the trees. Default false.
+   */
+  clearGround?: boolean;
   /** fish: season names in which cold water freezes. */
   freezeSeasons?: string[];
   /** fish: water colder than this (World climate, 0 arctic .. 255 hot) freezes. Default 0 = never. */
@@ -58,6 +63,7 @@ interface Source {
   /** By terrain id. */
   terrains: boolean[];
   minFertility: number;
+  clearGround: boolean;
   freezeSeasons: string[];
   freezeBelow: number;
 }
@@ -100,6 +106,7 @@ function compile(config: ResourcesConfig, world: WorldService): Map<string, Sour
       perCycle,
       terrains,
       minFertility,
+      clearGround: c.clearGround === true,
       freezeSeasons: [...(c.freezeSeasons ?? [])],
       freezeBelow,
     });
@@ -115,6 +122,8 @@ function makeFinder(world: WorldService, time: TimeService) {
   const terrain = layers.denseLayer('terrain');
   const fertility = layers.denseLayer('fertility');
   const waterBody = layers.denseLayer('water-body');
+  const stumps = layers.denseLayer('stumps');
+  const footprint = layers.denseLayer(FOOTPRINT_LAYER);
 
   function frozen(source: Source, col: number, row: number, season: string): boolean {
     return source.freezeSeasons.includes(season) && world.climate(col, row).temperature < source.freezeBelow;
@@ -134,8 +143,12 @@ function makeFinder(world: WorldService, time: TimeService) {
         return body > 0 && world.fishStock(body) > 0 && !frozen(source, col, row, season);
       }
       case 'terrain':
+        // Never under a building; with clearGround never under a tree or stump either.
         return (
-          source.terrains[terrain.get(col, row)] === true && fertility.get(col, row) >= source.minFertility
+          source.terrains[terrain.get(col, row)] === true &&
+          fertility.get(col, row) >= source.minFertility &&
+          footprint.get(col, row) === 0 &&
+          !(source.clearGround && (trees.get(col, row) !== 0 || stumps.get(col, row) !== 0))
         );
     }
   }
