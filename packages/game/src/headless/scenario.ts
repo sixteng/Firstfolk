@@ -676,30 +676,38 @@ export function summarizeDays(samples: readonly DaySample[], every = 4): string[
 }
 
 /**
- * A large, busy settlement for timing: a 7×7 grid of depots around the start,
- * each area with homes, wood, water, food and a sawmill, and a season of play.
+ * A busy town for timing: a grid of (2·radius+1)² depots around the start, each
+ * area with homes, wood, water, food and a sawmill, and tools in the HQ.
+ */
+export function buildStressTown(bot: ScenarioBot, radius = 3): void {
+  const start = (bot.q('map') as { starts: Tile[] }).starts[0]!;
+  bot.act(`found ${start.col} ${start.row}`);
+  const home = bot.nearestDepot(0, start)!.network;
+  for (let gy = -radius; gy <= radius; gy++) {
+    for (let gx = -radius; gx <= radius; gx++) {
+      const aim = { col: start.col + gx * 10, row: start.row + gy * 10 };
+      if (gx !== 0 || gy !== 0) {
+        const at = bot.spot('depot', aim, 3);
+        if (!at || !bot.act(`depot ${at.col} ${at.row}`)) continue;
+      }
+      bot.house(aim);
+      bot.house(aim);
+      for (const type of ['woodcutter', 'sawmill', 'well', 'farm', 'mill', 'bakery']) bot.build(type, aim, 5);
+    }
+  }
+  bot.act(`add-stock tools 200 ${home}`);
+}
+
+/**
+ * A large, busy settlement for timing: a 7×7 grid of depots around the start
+ * (see `buildStressTown`) and a season of play.
  * Play it with a mod that starts with many settlers to see the cost at scale.
  */
 export function runStressScenario(options: ScenarioOptions): ScenarioReport {
   const bot = new ScenarioBot(options);
   bot.stopDay = options.days ?? bot.daysPerSeason * 2;
   try {
-    const start = (bot.q('map') as { starts: Tile[] }).starts[0]!;
-    const home = bot.nearestDepot(0, start)!.network;
-    for (let gy = -3; gy <= 3; gy++) {
-      for (let gx = -3; gx <= 3; gx++) {
-        const aim = { col: start.col + gx * 10, row: start.row + gy * 10 };
-        if (gx !== 0 || gy !== 0) {
-          const at = bot.spot('depot', aim, 3);
-          if (!at || !bot.act(`depot ${at.col} ${at.row}`)) continue;
-        }
-        bot.house(aim);
-        bot.house(aim);
-        for (const type of ['woodcutter', 'sawmill', 'well', 'farm', 'mill', 'bakery'])
-          bot.build(type, aim, 5);
-      }
-    }
-    bot.act(`add-stock tools 200 ${home}`);
+    buildStressTown(bot);
     for (;;) bot.advanceDays(1);
   } catch (error) {
     if (!(error instanceof StopScenario)) throw error;
