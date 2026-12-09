@@ -25,6 +25,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![clay-pit](clay-pit.jpg)
 
+### Coal mine (`coal-mine`)
+
+![coal-mine](coal-mine.jpg)
+
 ### Depot (level 0) (`depot-0`)
 
 ![depot-0](depot-0.jpg)
@@ -57,6 +61,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![house-2](house-2.jpg)
 
+### Iron mine (`iron-mine`)
+
+![iron-mine](iron-mine.jpg)
+
 ### Kiln (`kiln`)
 
 ![kiln](kiln.jpg)
@@ -85,6 +93,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![sheep-farm](sheep-farm.jpg)
 
+### Smelter (`smelter`)
+
+![smelter](smelter.jpg)
+
 ### Smokehouse (`smokehouse`)
 
 ![smokehouse](smokehouse.jpg)
@@ -92,6 +104,18 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 ### Tannery (`tannery`)
 
 ![tannery](tannery.jpg)
+
+### Toolsmith (`toolsmith`)
+
+![toolsmith](toolsmith.jpg)
+
+### Trade house (`trade-house`)
+
+![trade-house](trade-house.jpg)
+
+### Weaponsmith (`weaponsmith`)
+
+![weaponsmith](weaponsmith.jpg)
 
 ### Weaver (`weaver`)
 
@@ -326,6 +350,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 ![tree-spruce-3](tree-spruce-3.jpg)
 
 ## prop
+
+### Caravan (pack donkey) (`caravan`)
+
+![caravan](caravan.jpg)
 
 ### Hat (baker) (`hat-baker`)
 

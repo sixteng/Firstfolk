@@ -27,6 +27,10 @@
   "meshHash": "07280a5edad0bca2",
   "image": "butcher.jpg"
  },
+ "caravan": {
+  "meshHash": "369b1f908173847b",
+  "image": "caravan.jpg"
+ },
  "charcoal": {
   "meshHash": "8ba16005a9545c78",
   "image": "charcoal.jpg"
@@ -50,6 +54,10 @@
  "coal": {
   "meshHash": "a301299b8759d5cc",
   "image": "coal.jpg"
+ },
+ "coal-mine": {
+  "meshHash": "018abea48aff00b3",
+  "image": "coal-mine.jpg"
  },
  "depot-0": {
   "meshHash": "f25f4eed5e9b798c",
@@ -159,6 +167,10 @@
   "meshHash": "99f038ad953415f1",
   "image": "iron.jpg"
  },
+ "iron-mine": {
+  "meshHash": "8c69e37a09b0d45d",
+  "image": "iron-mine.jpg"
+ },
  "iron-ore": {
   "meshHash": "11768c256a8489d0",
   "image": "iron-ore.jpg"
@@ -239,6 +251,10 @@
   "meshHash": "c6f45f7f6c934b17",
   "image": "sheep-farm.jpg"
  },
+ "smelter": {
+  "meshHash": "d477d965ac44df76",
+  "image": "smelter.jpg"
+ },
  "smokehouse": {
   "meshHash": "99f178cbadc9b894",
   "image": "smokehouse.jpg"
@@ -295,6 +311,14 @@
   "meshHash": "d0b1fac1963874d5",
   "image": "tools.jpg"
  },
+ "toolsmith": {
+  "meshHash": "c659d68dc220bcd3",
+  "image": "toolsmith.jpg"
+ },
+ "trade-house": {
+  "meshHash": "2f9f6b42051be739",
+  "image": "trade-house.jpg"
+ },
  "tree-leafy-0": {
   "meshHash": "846d2ac106a64db6",
   "image": "tree-leafy-0.jpg"
@@ -350,6 +374,10 @@
  "weapons": {
   "meshHash": "4d03e8173ec3fb80",
   "image": "weapons.jpg"
+ },
+ "weaponsmith": {
+  "meshHash": "0e32c21db7ded906",
+  "image": "weaponsmith.jpg"
  },
  "weaver": {
   "meshHash": "fd6b2467eecda937",
