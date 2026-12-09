@@ -1,6 +1,246 @@
 {
  "version": 1,
  "assets": {
+  "bakery": {
+   "id": "bakery",
+   "kind": "building",
+   "size": "small",
+   "variants": [
+    {
+     "file": "models/bakery/v0.glb",
+     "tris": 6356,
+     "bounds": {
+      "min": [-1.2962, -0.051, -0.6999],
+      "max": [1.3711, 1.2686, 1.0254]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.5268, 0.0, 0.5807],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.5268, 0.0, 1.0307],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-1.0889, 0.0, -0.225],
+       "yaw": 1.5708
+      },
+      "socket_in_1": {
+       "pos": [-1.0639, 0.0, 0.7057],
+       "yaw": 0
+      },
+      "socket_in_2": {
+       "pos": [0.6764, 0.0, -0.7174],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [-0.0518, 0.0, 0.7307],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.6764, 0.0, 0.5959],
+       "yaw": 3.1416
+      }
+     }
+    },
+    {
+     "file": "models/bakery/v1.glb",
+     "tris": 6820,
+     "bounds": {
+      "min": [-1.3992, -0.0545, -0.9243],
+      "max": [1.3244, 1.3143, 1.0244]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.5122, 0.0, 0.5825],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.5122, 0.0, 1.0325],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [1.1154, 0.0, -0.225],
+       "yaw": -1.5708
+      },
+      "socket_in_1": {
+       "pos": [1.0904, 0.0, 0.7075],
+       "yaw": 0
+      },
+      "socket_in_2": {
+       "pos": [-0.7072, 0.0, -0.7251],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [0.0372, 0.0, 0.7325],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.7072, 0.0, 0.5964],
+       "yaw": -3.1416
+      }
+     }
+    },
+    {
+     "file": "models/bakery/v2.glb",
+     "tris": 7336,
+     "bounds": {
+      "min": [-1.3019, -0.0576, -0.73],
+      "max": [1.3886, 1.2799, 1.0553]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.5017, 0.0, 0.6099],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.5017, 0.0, 1.0599],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-1.0985, 0.0, -0.225],
+       "yaw": 1.5708
+      },
+      "socket_in_1": {
+       "pos": [-1.0735, 0.0, 0.7349],
+       "yaw": 0
+      },
+      "socket_in_2": {
+       "pos": [0.6941, 0.0, -0.7025],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [-0.0267, 0.0, 0.7599],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.6941, 0.0, 0.6263],
+       "yaw": 3.1416
+      }
+     }
+    },
+    {
+     "file": "models/bakery/v3.glb",
+     "tris": 6448,
+     "bounds": {
+      "min": [-1.3495, -0.0479, -0.6896],
+      "max": [1.2782, 1.3025, 1.0298]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.5213, 0.0, 0.5884],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.5213, 0.0, 1.0384],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [1.0745, 0.0, -0.225],
+       "yaw": -1.5708
+      },
+      "socket_in_1": {
+       "pos": [1.0495, 0.0, 0.7134],
+       "yaw": 0
+      },
+      "socket_in_2": {
+       "pos": [-0.6583, 0.0, -0.7415],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [0.0463, 0.0, 0.7384],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.6583, 0.0, 0.5646],
+       "yaw": -3.1416
+      }
+     }
+    },
+    {
+     "file": "models/bakery/v4.glb",
+     "tris": 6432,
+     "bounds": {
+      "min": [-1.3136, -0.0481, -0.9384],
+      "max": [1.375, 1.2565, 1.021]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.4856, 0.0, 0.5781],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.4856, 0.0, 1.0281],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-1.1053, 0.0, -0.225],
+       "yaw": 1.5708
+      },
+      "socket_in_1": {
+       "pos": [-1.0803, 0.0, 0.7031],
+       "yaw": 0
+      },
+      "socket_in_2": {
+       "pos": [0.6894, 0.0, -0.7422],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [-0.0106, 0.0, 0.7281],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.6894, 0.0, 0.5643],
+       "yaw": 3.1416
+      }
+     }
+    },
+    {
+     "file": "models/bakery/v5.glb",
+     "tris": 6532,
+     "bounds": {
+      "min": [-1.3696, -0.0537, -0.693],
+      "max": [1.2986, 1.2583, 1.0196]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.4839, 0.0, 0.577],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.4839, 0.0, 1.027],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [1.088, 0.0, -0.225],
+       "yaw": -1.5708
+      },
+      "socket_in_1": {
+       "pos": [1.063, 0.0, 0.702],
+       "yaw": 0
+      },
+      "socket_in_2": {
+       "pos": [-0.6788, 0.0, -0.7426],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [0.0089, 0.0, 0.727],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.6788, 0.0, 0.577],
+       "yaw": -3.1416
+      }
+     }
+    }
+   ],
+   "name": "Bakery",
+   "source": "art/assets/buildings/bakery.py",
+   "reference": "art/reference/bakery.jpg",
+   "meshHash": "d9cb0948f01e9f21",
+   "maxStage": 5
+  },
   "beer": {
    "id": "beer",
    "kind": "good",
@@ -51,6 +291,222 @@
      "sockets": {}
     }
    ]
+  },
+  "brewery": {
+   "id": "brewery",
+   "kind": "building",
+   "size": "medium",
+   "variants": [
+    {
+     "file": "models/brewery/v0.glb",
+     "tris": 7948,
+     "bounds": {
+      "min": [-1.3614, -0.0088, -1.008],
+      "max": [1.2345, 1.9972, 0.9988]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.1783, 0.0, 0.6549],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.1967, 0.0, 1.0549],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [0.9215, 0.03, -0.175],
+       "yaw": 1.5708
+      },
+      "socket_in_1": {
+       "pos": [-1.1715, 0.0, 0.7799],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [0.5092, 0.0, 0.8299],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.5033, 0.0, 0.6549],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/brewery/v1.glb",
+     "tris": 7940,
+     "bounds": {
+      "min": [-1.2191, -0.0084, -0.9934],
+      "max": [1.3456, 2.0069, 0.9859]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.1126, 0.0, 0.6407],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.2624, 0.0, 1.0407],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.912, 0.03, -0.175],
+       "yaw": -1.5708
+      },
+      "socket_in_1": {
+       "pos": [1.162, 0.0, 0.7657],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [-0.5749, 0.0, 0.8157],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.4376, 0.0, 0.6407],
+       "yaw": -1.5708
+      }
+     }
+    },
+    {
+     "file": "models/brewery/v2.glb",
+     "tris": 9000,
+     "bounds": {
+      "min": [-1.3462, -0.008, -0.9936],
+      "max": [1.0708, 2.0192, 0.9833]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.152, 0.0, 0.6392],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.223, 0.0, 1.0392],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [0.9348, 0.0, -0.325],
+       "yaw": 1.5708
+      },
+      "socket_in_1": {
+       "pos": [-1.1598, 0.0, 0.7642],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [0.5355, 0.0, 0.8142],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.477, 0.0, 0.6392],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/brewery/v3.glb",
+     "tris": 7716,
+     "bounds": {
+      "min": [-1.2005, -0.0101, -0.9872],
+      "max": [1.3188, 2.0712, 0.9833]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.232, 0.0, 0.6357],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.143, 0.0, 1.0357],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.8893, 0.03, -0.175],
+       "yaw": -1.5708
+      },
+      "socket_in_1": {
+       "pos": [1.1393, 0.0, 0.7607],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [-0.4555, 0.0, 0.8107],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.557, 0.0, 0.6357],
+       "yaw": -1.5708
+      }
+     }
+    },
+    {
+     "file": "models/brewery/v4.glb",
+     "tris": 8316,
+     "bounds": {
+      "min": [-1.3473, -0.0087, -1.0109],
+      "max": [1.2288, 2.0344, 1.0048]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.1528, 0.0, 0.6622],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.2222, 0.0, 1.0622],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [0.9222, 0.03, -0.175],
+       "yaw": 1.5708
+      },
+      "socket_in_1": {
+       "pos": [-1.1722, 0.0, 0.7872],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [0.5347, 0.0, 0.8372],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.4778, 0.0, 0.6622],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/brewery/v5.glb",
+     "tris": 8900,
+     "bounds": {
+      "min": [-1.0478, -0.0068, -1.0037],
+      "max": [1.3176, 2.0074, 0.9975]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.2239, 0.0, 0.6525],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.1511, 0.0, 1.0525],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.9137, 0.0, -0.325],
+       "yaw": -1.5708
+      },
+      "socket_in_1": {
+       "pos": [1.1387, 0.0, 0.7775],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [-0.4636, 0.0, 0.8275],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.5489, 0.0, 0.6525],
+       "yaw": -1.5708
+      }
+     }
+    }
+   ],
+   "name": "Brewery",
+   "source": "art/assets/buildings/brewery.py",
+   "reference": "art/reference/brewery.jpg",
+   "meshHash": "ae66653fd9d9fc74",
+   "maxStage": 5
   },
   "bricks": {
    "id": "bricks",
@@ -2704,6 +3160,198 @@
     }
    ]
   },
+  "mill": {
+   "id": "mill",
+   "kind": "building",
+   "size": "medium",
+   "variants": [
+    {
+     "file": "models/mill/v0.glb",
+     "tris": 4392,
+     "bounds": {
+      "min": [-1.3172, -0.0079, -1.1198],
+      "max": [1.3172, 3.7238, 1.2222]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.0, 0.0, 0.807],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.0, 0.0, 1.282],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.925, 0.0, 0.275],
+       "yaw": 1.5708
+      },
+      "socket_out_0": {
+       "pos": [1.0, 0.03, -0.125],
+       "yaw": 1.5708
+      },
+      "socket_sail_hub": {
+       "pos": [0.0, 2.4066, 0.7139],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/mill/v1.glb",
+     "tris": 7712,
+     "bounds": {
+      "min": [-1.4039, -0.0113, -1.2691],
+      "max": [1.4039, 3.1264, 1.2202]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-1.05, 0.0, 0.225],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-1.05, 0.0, 0.7],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [0.925, 0.0, 0.275],
+       "yaw": -1.5708
+      },
+      "socket_out_0": {
+       "pos": [-1.0, 0.03, -0.425],
+       "yaw": -1.5708
+      },
+      "socket_sail_hub": {
+       "pos": [-0.0, 1.7226, 0.7989],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/mill/v2.glb",
+     "tris": 4500,
+     "bounds": {
+      "min": [-1.4269, -0.0074, -1.1198],
+      "max": [1.4269, 3.8428, 1.2227]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.0, 0.0, 0.8165],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.0, 0.0, 1.2915],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.925, 0.0, 0.275],
+       "yaw": 1.5708
+      },
+      "socket_out_0": {
+       "pos": [1.0, 0.03, -0.125],
+       "yaw": 1.5708
+      },
+      "socket_sail_hub": {
+       "pos": [0.0, 2.4159, 0.7042],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/mill/v3.glb",
+     "tris": 4100,
+     "bounds": {
+      "min": [-1.3187, -0.0069, -1.0496],
+      "max": [1.3187, 3.7143, 1.2194]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.0, 0.0, 0.8032],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.0, 0.0, 1.2782],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [0.925, 0.0, 0.275],
+       "yaw": -1.5708
+      },
+      "socket_out_0": {
+       "pos": [-1.0, 0.03, -0.125],
+       "yaw": -1.5708
+      },
+      "socket_sail_hub": {
+       "pos": [-0.0, 2.3956, 0.7014],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/mill/v4.glb",
+     "tris": 7228,
+     "bounds": {
+      "min": [-1.2581, -0.0079, -1.2615],
+      "max": [1.3058, 3.0065, 1.2226]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [1.05, 0.0, 0.225],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [1.05, 0.0, 0.7],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.925, 0.0, 0.275],
+       "yaw": 1.5708
+      },
+      "socket_out_0": {
+       "pos": [1.0, 0.03, -0.425],
+       "yaw": 1.5708
+      },
+      "socket_sail_hub": {
+       "pos": [0.0, 1.7484, 0.7913],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/mill/v5.glb",
+     "tris": 4156,
+     "bounds": {
+      "min": [-1.4056, -0.007, -1.0382],
+      "max": [1.4056, 3.8418, 1.2187]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.0, 0.0, 0.8105],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.0, 0.0, 1.2855],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [0.925, 0.0, 0.275],
+       "yaw": -1.5708
+      },
+      "socket_out_0": {
+       "pos": [-1.0, 0.03, -0.125],
+       "yaw": -1.5708
+      },
+      "socket_sail_hub": {
+       "pos": [-0.0, 2.4362, 0.6898],
+       "yaw": -0.0
+      }
+     }
+    }
+   ],
+   "name": "Mill",
+   "source": "art/assets/buildings/mill.py",
+   "reference": "art/reference/mill.jpg",
+   "meshHash": "1539d41bbaf99a23",
+   "maxStage": 5
+  },
   "offcuts": {
    "id": "offcuts",
    "kind": "good",
@@ -3191,6 +3839,175 @@
      "sockets": {}
     }
    ]
+  },
+  "salt-works": {
+   "id": "salt-works",
+   "kind": "building",
+   "size": "small",
+   "variants": [
+    {
+     "file": "models/salt-works/v0.glb",
+     "tris": 6172,
+     "bounds": {
+      "min": [-1.1156, -0.0451, -0.7913],
+      "max": [1.0053, 1.3967, 0.9282]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.1, 0.0, 0.4612],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.1, 0.0, 0.9112],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.86, 0.0, 0.6112],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.05, 0.05, 0.2612],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/salt-works/v1.glb",
+     "tris": 6112,
+     "bounds": {
+      "min": [-1.0129, -0.0403, -0.7673],
+      "max": [1.1311, 1.3942, 0.9099]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.1, 0.0, 0.4383],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.1, 0.0, 0.8883],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [0.8735, 0.0, 0.5883],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.05, 0.05, 0.2383],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/salt-works/v2.glb",
+     "tris": 5968,
+     "bounds": {
+      "min": [-1.1099, -0.0415, -0.7575],
+      "max": [0.9943, 1.4171, 0.9021]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.1, 0.0, 0.4297],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.1, 0.0, 0.8797],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.8539, 0.0, 0.5797],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.05, 0.05, 0.2297],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/salt-works/v3.glb",
+     "tris": 6436,
+     "bounds": {
+      "min": [-0.9965, -0.0416, -0.7755],
+      "max": [1.1084, 1.4213, 0.9202]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.1, 0.0, 0.4482],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.1, 0.0, 0.8982],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [0.8552, 0.0, 0.5982],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.05, 0.05, 0.2482],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/salt-works/v4.glb",
+     "tris": 5816,
+     "bounds": {
+      "min": [-1.0872, -0.0401, -0.7664],
+      "max": [0.9639, 1.4335, 0.9075]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.1, 0.0, 0.4384],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.1, 0.0, 0.8884],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.8288, 0.0, 0.5884],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.05, 0.05, 0.2384],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/salt-works/v5.glb",
+     "tris": 6308,
+     "bounds": {
+      "min": [-0.9841, -0.0429, -0.7888],
+      "max": [1.0955, 1.4664, 0.9315]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.1, 0.0, 0.4608],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.1, 0.0, 0.9108],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [0.8464, 0.0, 0.6108],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.05, 0.05, 0.2608],
+       "yaw": 0
+      }
+     }
+    }
+   ],
+   "name": "Salt works",
+   "no_windows": true,
+   "source": "art/assets/buildings/salt-works.py",
+   "reference": "art/reference/salt-works.jpg",
+   "meshHash": "70b9b1f7e7d29875",
+   "maxStage": 5
   },
   "sawmill": {
    "id": "sawmill",
@@ -3830,6 +4647,198 @@
    "source": "art/assets/settlers/settler-pose.py",
    "reference": "art/reference/settler-pose.jpg",
    "meshHash": "8a28f4e69fded75c"
+  },
+  "smokehouse": {
+   "id": "smokehouse",
+   "kind": "building",
+   "size": "small",
+   "variants": [
+    {
+     "file": "models/smokehouse/v0.glb",
+     "tris": 7240,
+     "bounds": {
+      "min": [-0.9913, -0.0112, -0.7461],
+      "max": [0.7295, 1.9647, 0.7872]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.2, 0.0, 0.3409],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.2, 0.0, 0.7909],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [0.5777, 0.0, -0.1],
+       "yaw": 1.5708
+      },
+      "socket_in_1": {
+       "pos": [-0.7777, 0.03, -0.15],
+       "yaw": 1.5708
+      },
+      "socket_out_0": {
+       "pos": [0.15, 0.0, 0.6909],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/smokehouse/v1.glb",
+     "tris": 7836,
+     "bounds": {
+      "min": [-0.7164, -0.0076, -0.7692],
+      "max": [0.9636, 1.934, 0.8136]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.2, 0.0, 0.3674],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.2, 0.0, 0.8174],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.5577, 0.0, -0.1],
+       "yaw": -1.5708
+      },
+      "socket_in_1": {
+       "pos": [0.7577, 0.03, -0.15],
+       "yaw": -1.5708
+      },
+      "socket_out_0": {
+       "pos": [-0.15, 0.0, 0.7174],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/smokehouse/v2.glb",
+     "tris": 7720,
+     "bounds": {
+      "min": [-0.9714, -0.0078, -0.758],
+      "max": [0.7185, 1.9577, 0.7964]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.2, 0.0, 0.3524],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.2, 0.0, 0.8024],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [0.5601, 0.0, -0.1],
+       "yaw": 1.5708
+      },
+      "socket_in_1": {
+       "pos": [-0.7601, 0.03, -0.15],
+       "yaw": 1.5708
+      },
+      "socket_out_0": {
+       "pos": [0.15, 0.0, 0.7024],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/smokehouse/v3.glb",
+     "tris": 6360,
+     "bounds": {
+      "min": [-0.7207, -0.0099, -0.7485],
+      "max": [0.9755, 1.9078, 0.7895]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.2, 0.0, 0.3458],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.2, 0.0, 0.7958],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.5648, 0.0, -0.1],
+       "yaw": -1.5708
+      },
+      "socket_in_1": {
+       "pos": [0.7648, 0.03, -0.15],
+       "yaw": -1.5708
+      },
+      "socket_out_0": {
+       "pos": [-0.15, 0.0, 0.6958],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/smokehouse/v4.glb",
+     "tris": 7436,
+     "bounds": {
+      "min": [-0.9879, -0.0078, -0.7527],
+      "max": [0.736, 1.9185, 0.7935]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.2, 0.0, 0.3511],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.2, 0.0, 0.8011],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [0.5799, 0.0, -0.1],
+       "yaw": 1.5708
+      },
+      "socket_in_1": {
+       "pos": [-0.7799, 0.03, -0.15],
+       "yaw": 1.5708
+      },
+      "socket_out_0": {
+       "pos": [0.15, 0.0, 0.7011],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/smokehouse/v5.glb",
+     "tris": 7636,
+     "bounds": {
+      "min": [-0.7427, -0.006, -0.7596],
+      "max": [0.9981, 1.9962, 0.8008]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.2, 0.0, 0.3579],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.2, 0.0, 0.8079],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.5873, 0.0, -0.1],
+       "yaw": -1.5708
+      },
+      "socket_in_1": {
+       "pos": [0.7873, 0.03, -0.15],
+       "yaw": -1.5708
+      },
+      "socket_out_0": {
+       "pos": [-0.15, 0.0, 0.7079],
+       "yaw": 0
+      }
+     }
+    }
+   ],
+   "name": "Smokehouse",
+   "source": "art/assets/buildings/smokehouse.py",
+   "reference": "art/reference/smokehouse.jpg",
+   "meshHash": "58ab0d9ec67451ab",
+   "maxStage": 5
   },
   "stone": {
    "id": "stone",
