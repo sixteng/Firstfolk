@@ -35,6 +35,8 @@ ICONS = {
     "headquarters": (B, [("depot-2", 0, 0, 0, 1)]),
     "house": (B, [("house-0", 0, 0, 0, 1)]),
     "depot": (B, [("depot-0", 0, 0, 0, 1)]),
+    # the shack with an iron claim stake in front, so it reads as "finds" and not as a hut
+    "prospector": (B, [("prospector", 0, 0, 0, 1), ("stake-iron-ore-3", 1, 0.05, -0.95, 2.0)]),
     # PLACEHOLDER: the woodcutter's hut with young trees, until a forester model exists.
     "forester": (B, [("woodcutter", 1, 0, 0, 1), ("tree-pine-1", 0, 1.05, -0.15, 0.9),
                      ("tree-leafy-0", 1, -1.0, -0.35, 0.9)]),

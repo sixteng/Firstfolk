@@ -17,6 +17,7 @@ POSES = [  # (label, look variant, pose, hat, tool)
     ("saw sawyer",            1, S.pose_saw,                    "builder",     "saw"),
     ("hold stonecutter",      2, S.pose_hold,                   "stonecutter", "pick"),
     ("idle baker",            3, lambda: S.pose_idle(.3),       "baker",       None),
+    ("prospect prospector",   4, lambda: S.pose_prospect(.3),   "miner",       "pick"),
 ]
 
 META = {

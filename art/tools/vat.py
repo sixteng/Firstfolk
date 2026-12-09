@@ -33,6 +33,7 @@ CLIPS = [  # name, pose fn of t in [0,1), frames, fps, loop, world units travell
     ("walk-carry",  S.pose_walk_carry, 16, 16, True, 4 * .11 * build.SCALE),
     ("work",        S.pose_chop,       20, 16, True, 0.0),
     ("work-hammer", S.pose_hammer,     14, 16, True, 0.0),
+    ("work-prospect", S.pose_prospect, 16, 12, True, 0.0),
 ]
 P = Matrix(((1, 0, 0), (0, 0, 1), (0, -1, 0)))   # Blender (z up) -> glTF (y up)
 

@@ -350,6 +350,11 @@
     "sawmill": {
       "tool": "tool-saw"
     },
+    "prospector": {
+      "hat": "hat-miner",
+      "tool": "tool-pick",
+      "work": "work-prospect"
+    },
     "quarry": {
       "hat": "hat-stonecutter",
       "tool": "tool-pick",

@@ -179,6 +179,11 @@
   "hash": "1624a564042b247e",
   "placeholder": false
  },
+ "prospector": {
+  "kind": "building",
+  "hash": "9a1b7a205679cc9e",
+  "placeholder": false
+ },
  "quarry": {
   "kind": "building",
   "hash": "d033d705c558ee2c",
