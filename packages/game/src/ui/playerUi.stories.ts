@@ -477,6 +477,49 @@ const housePanel = stories(
   ],
 );
 
+// ------------------------------------------------------ House/depot/trade-house sites
+
+/** Stake out a house, depot or trade-house site on a free tile near the HQ, then open it. */
+const siteStory = (kind: string, name: string, built: number, materials: Record<string, [number, number]>) =>
+  ui(name, async (d) => {
+    const h = hq(d);
+    const at = must(
+      d.world.q<{ col: number; row: number } | null>(`build-spot building ${h.col} ${h.row} 10`),
+      'free tile',
+    );
+    d.push((m) =>
+      m.production.sites.push({
+        site: 9000,
+        kind,
+        col: at.col,
+        row: at.row,
+        construction: built,
+        builders: built > 0 ? 1 : 0,
+        materials: Object.fromEntries(
+          Object.entries(materials).map(([g, [have, need]]) => [g, { have, need }]),
+        ),
+      }),
+    );
+    await d.settle();
+    await open(
+      d,
+      must(
+        d.things('site').find((t) => t.id === 9000),
+        'site',
+      ),
+    );
+  });
+
+const sitePanel = stories(
+  'Construction site',
+  [PLAYER_UI, 'ui/placement.ts'],
+  [
+    siteStory('depot', 'Depot, just staked out', 0, { planks: [0, 3], stone: [0, 2] }),
+    siteStory('house', 'House, half built', 50, { planks: [2, 2] }),
+    siteStory('trade-house', 'Trade house, waiting for stone', 20, { planks: [3, 3], stone: [1, 2] }),
+  ],
+);
+
 // ---------------------------------------------------------------- Trade house
 
 const tradePanel = stories(
@@ -563,5 +606,6 @@ export default [
   depotPanel,
   housePanel,
   tradePanel,
+  sitePanel,
   networkPanel,
 ];

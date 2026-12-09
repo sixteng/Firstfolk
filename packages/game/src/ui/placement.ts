@@ -1,6 +1,6 @@
 import { LOGISTICS_DEFAULTS, type DepotSnapshot, type LogisticsSnapshot } from '@game/logistics';
 import type { HouseSnapshot, PopulationSnapshot } from '@game/population';
-import type { BuildingSnapshot, ProductionSnapshot } from '@game/production';
+import type { BuildingSnapshot, ProductionSnapshot, SiteSnapshot } from '@game/production';
 import type { Highlight } from '@game/renderer';
 import type { TradeHouseSnapshot, TradeSnapshot } from '@game/trade';
 import { hexDistance, offsetToAxial } from '@game/world';
@@ -18,7 +18,9 @@ export type Thing =
       /** The HQ's quarters, on the same tile. */
       quarters?: HouseSnapshot;
     }
-  | { kind: 'tradeHouse'; id: number; col: number; row: number; info: TradeHouseSnapshot };
+  | { kind: 'tradeHouse'; id: number; col: number; row: number; info: TradeHouseSnapshot }
+  /** A house, depot or trade house still being built (production buildings are sites of their own). */
+  | { kind: 'site'; id: number; col: number; row: number; info: SiteSnapshot };
 
 /** What the build menu can place. `building` is a production building type id. */
 export type Blueprint =
@@ -79,15 +81,24 @@ export class MapIndex {
     for (const h of snapshot.trade?.houses ?? []) {
       this.things.set(key(h.col, h.row), { kind: 'tradeHouse', id: h.id, col: h.col, row: h.row, info: h });
     }
+    // Sites of houses, depots and trade houses: clickable like a production building's site.
+    for (const c of snapshot.production?.sites ?? []) {
+      if (this.things.has(key(c.col, c.row))) continue;
+      this.things.set(key(c.col, c.row), { kind: 'site', id: c.site, col: c.col, row: c.row, info: c });
+    }
   }
 
   at(col: number, row: number): Thing | undefined {
     return this.things.get(key(col, row));
   }
 
-  /** Find a selected thing again in a newer index. */
+  /** Find a selected thing again in a newer index: a finished site is the building now standing there. */
   same(thing: Thing): Thing | undefined {
     for (const t of this.things.values()) if (t.kind === thing.kind && t.id === thing.id) return t;
+    if (thing.kind === 'site') {
+      const now = this.at(thing.col, thing.row);
+      if (now && now.kind !== 'site') return now;
+    }
     return undefined;
   }
 }

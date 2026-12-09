@@ -136,3 +136,28 @@ describe('depot areas while placing', () => {
     expect(blueprintRadius({ kind: 'house' })).toBeNull();
   });
 });
+
+describe('construction sites in the map index', () => {
+  const site = {
+    site: 7,
+    kind: 'depot',
+    col: 5,
+    row: 6,
+    construction: 10,
+    builders: 0,
+    materials: { planks: { have: 1, need: 3 } },
+  };
+
+  it('makes a house, depot or trade-house site clickable', () => {
+    const t = new MapIndex({ production: { buildings: [], sites: [site] } }).at(5, 6);
+    expect(t).toMatchObject({ kind: 'site', id: 7, info: { kind: 'depot' } });
+  });
+
+  it('finds the finished building where a selected site stood', () => {
+    const before = new MapIndex({ production: { buildings: [], sites: [site] } }).at(5, 6)!;
+    const after = new MapIndex({
+      logistics: { depots: [depot(5, 6)], porters: new Int32Array(), goods: [], piles: new Int32Array() },
+    });
+    expect(after.same(before)).toMatchObject({ kind: 'depot', col: 5, row: 6 });
+  });
+});

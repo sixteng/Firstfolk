@@ -20,6 +20,7 @@ export {
   PRODUCTION_DEFAULTS,
   Status,
   type BuildingSnapshot,
+  type SiteSnapshot,
   type ProductionConfig,
   type ProductionSnapshot,
   type ProductionState,

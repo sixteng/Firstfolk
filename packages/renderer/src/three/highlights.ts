@@ -7,9 +7,9 @@ const SQRT3 = 1.7320508075688772;
 
 /** Colour and opacity per highlight style. */
 const STYLES: Record<HighlightStyle, { color: number; opacity: number; lift: number; rim?: number }> = {
-  area: { color: 0x7fc4ff, opacity: 0.2, lift: 0.03, rim: 0.85 },
+  area: { color: 0x7fc4ff, opacity: 0.3, lift: 0.03, rim: 1 },
   planned: { color: 0xf4ead2, opacity: 0.12, lift: 0.035, rim: 0.4 },
-  ghost: { color: 0xfff6dc, opacity: 0.3, lift: 0.04, rim: 0.95 },
+  ghost: { color: 0xfff6dc, opacity: 0.32, lift: 0.04, rim: 1 },
   site: { color: 0x7a4a22, opacity: 0.85, lift: 0.05 },
   hover: { color: 0xffffff, opacity: 0.35, lift: 0.07 },
   valid: { color: 0x48d266, opacity: 0.6, lift: 0.07 },
@@ -123,7 +123,7 @@ export function createHighlights(
   const meshes = new Map<string, THREE.Mesh>();
   const inset = 0.92;
 
-  const meshFor = (key: string, color: number, opacity: number, order: number) => {
+  const meshFor = (key: string, color: number, opacity: number, order: number, overAll = false) => {
     let mesh = meshes.get(key);
     if (!mesh) {
       const material = new THREE.MeshBasicNodeMaterial({
@@ -137,6 +137,8 @@ export function createHighlights(
         polygonOffsetFactor: -2,
         polygonOffsetUnits: -2,
       });
+      // Rims show through trees and buildings, so an area's edge reads even in a forest.
+      if (overAll) material.depthTest = false;
       mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
       mesh.frustumCulled = false;
       mesh.renderOrder = order;
@@ -182,7 +184,7 @@ export function createHighlights(
     const edges = areaEdges(tiles);
     const PIECES = 3;
     const outer = 0.99;
-    const inner = 0.8;
+    const inner = 0.76;
     const pos = new Float32Array(edges.length * (PIECES + 1) * 2 * 3);
     const index = new Uint32Array(edges.length * PIECES * 6);
     edges.forEach((e, n) => {
@@ -230,7 +232,7 @@ export function createHighlights(
         used.add(`fill:${k}`);
         // Area styles get a rim around each area their tiles make up.
         if (s.rim !== undefined) {
-          outline(meshFor(`rim:${k}`, color, s.rim, order + 1), tiles, s.lift + 0.005);
+          outline(meshFor(`rim:${k}`, color, s.rim, 900 + order, true), tiles, s.lift + 0.005);
           used.add(`rim:${k}`);
         }
       }

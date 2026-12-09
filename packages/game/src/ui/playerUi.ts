@@ -72,6 +72,12 @@ const SPECIAL_HINTS: Record<string, string> = {
   depot: 'Porters and storage. Depots whose areas touch form a network',
   'trade-house': "Caravans bring what this network's Keep list lacks from other networks",
 };
+/** What a finished site does, for its panel while it is being built. */
+const SITE_NOTES: Record<string, string> = {
+  house: 'Settlers move in once it is built.',
+  depot: 'Its area, porters and storage start once it is built. Until then it is no part of a network.',
+  'trade-house': 'Caravans start once it is built.',
+};
 const buildingName = (id: string) => SPECIAL_NAMES[id] ?? BUILDING_NAMES.get(id) ?? id;
 const goodName = (id: string) => GOOD_NAMES.get(id) ?? id;
 /** What each building type makes, from the base mod's recipes. */
@@ -545,9 +551,11 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         ? `${blueprintName(placing)}${note}: click to place · right-click to stop`
         : `${blueprintName(placing)}: ${check.reason}`;
       tip.className = `ff-tip ${check.ok ? 'ok' : 'bad'}`;
-      tip.style.left = `${Math.min(pointer.x + 16, window.innerWidth - 300)}px`;
-      tip.style.top = `${pointer.y + 18}px`;
       tip.hidden = false;
+      if (radius === null) {
+        tip.style.left = `${Math.min(pointer.x + 16, window.innerWidth - 300)}px`;
+        tip.style.top = `${pointer.y + 18}px`;
+      } else placeTipOutside(hover, radius, rect);
     } else if (linking !== null && hover) {
       const t = index.at(hover.col, hover.row);
       const ok = t?.kind === 'tradeHouse' && t.id !== linking;
@@ -562,6 +570,24 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       tip.hidden = true;
     }
     refreshHighlights();
+  }
+
+  /**
+   * Put the tip next to the area under the pointer instead of on it: below the
+   * area if it fits above the build bar, else above it, else by the pointer.
+   */
+  function placeTipOutside(at: { col: number; row: number }, radius: number, rect: DOMRect): void {
+    const w = tip.offsetWidth;
+    const h = tip.offsetHeight;
+    const below = renderer.tileToScreen(at.col, at.row + radius + 1);
+    const above = renderer.tileToScreen(at.col, at.row - radius - 1);
+    const bottomLimit = window.innerHeight - 90;
+    let y = pointer.y + 18;
+    if (below && rect.top + below.y + h < bottomLimit) y = rect.top + below.y;
+    else if (above && rect.top + above.y - h > 60) y = rect.top + above.y - h;
+    const x = Math.max(8, Math.min(pointer.x - w / 2, window.innerWidth - w - 8));
+    tip.style.left = `${x}px`;
+    tip.style.top = `${y}px`;
   }
 
   const queueHover = () => {
@@ -721,6 +747,23 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     return b;
   };
 
+  /** Progress, materials and builders of a construction site. */
+  const siteRows = (
+    construction: number,
+    materials: Record<string, { have: number; need: number }> | undefined,
+    builders: number | undefined,
+  ): Node[] => {
+    const goods = Object.entries(materials ?? {}).map(([good, m]) => goodAmount(good, `${m.have}/${m.need}`));
+    return [
+      row('Building', el('progress', { max: 100, value: construction }), ` ${construction}%`),
+      row('Materials', goods.length > 0 ? el('span', { class: 'goods' }, ...goods) : 'none needed'),
+      row(
+        'Builder',
+        builders ? 'at work' : el('span', { class: 'warn' }, 'waiting for a free settler or goods'),
+      ),
+    ];
+  };
+
   let lastInfo = '';
   /** Don't rebuild the panel under a pressed mouse button, or the click is lost. */
   let pressingInfo = false;
@@ -767,19 +810,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           el('span', { class: b.status === 0 ? 'good' : 'warn' }, STATUS_TEXT[b.status] ?? String(b.status)),
         ),
       );
-      if (b.construction !== undefined) {
-        const goods = Object.entries(b.materials ?? {}).map(([good, m]) =>
-          goodAmount(good, `${m.have}/${m.need}`),
-        );
-        body.push(
-          row('Building', el('progress', { max: 100, value: b.construction }), ` ${b.construction}%`),
-          row('Materials', goods.length > 0 ? el('span', { class: 'goods' }, ...goods) : 'none needed'),
-          row(
-            'Builder',
-            b.builders ? 'at work' : el('span', { class: 'warn' }, 'waiting for a free settler or goods'),
-          ),
-        );
-      }
+      if (b.construction !== undefined) body.push(...siteRows(b.construction, b.materials, b.builders));
       body.push(
         row(
           'Workers',
@@ -834,6 +865,15 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       body.push(actions);
     } else if (t.kind === 'tradeHouse') {
       body.push(...tradeHouseInfo(t.info, close));
+    } else if (t.kind === 'site') {
+      const c = t.info;
+      body.push(
+        el('div', { class: 'ff-title' }, buildingName(c.kind), close),
+        picture(c.kind),
+        row('Status', el('span', { class: 'warn' }, 'Under construction')),
+        ...siteRows(c.construction, c.materials, c.builders),
+        el('div', { class: 'dim' }, SITE_NOTES[c.kind] ?? 'It starts working once it is built.'),
+      );
     } else {
       const d = t.info;
       const q = t.quarters;
