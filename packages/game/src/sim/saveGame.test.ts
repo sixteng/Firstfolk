@@ -76,6 +76,9 @@ describe('save and load', () => {
     expect(restored.warnings).toEqual([]);
     expect(restored.hash).toBe(save.hash);
     expect(reported).toBe(save.tick);
+    // The renderer needs the terrain names again in the loaded game's first snapshot.
+    const first = restored.game.sim.snapshot().modules['world'] as WorldSnapshot;
+    expect(first.terrains?.length).toBeGreaterThan(0);
     // A new command after loading, in both games.
     for (const c of [console, restored.console]) {
       c.send('network/setKeep', { good: 'stone', amount: 30, network: 0 }, 3);
