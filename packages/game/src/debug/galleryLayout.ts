@@ -637,6 +637,7 @@ export class Gallery {
       trees: pick(this.trees, new Uint8Array(CHUNK_TILES)),
       deposits: new Int32Array(0),
       outcrops: Int32Array.from(outcrops),
+      hints: new Int32Array(0),
       layers: {
         stumps: pick(this.stumps, new Uint8Array(CHUNK_TILES)),
         footprint: pick(this.footprint, new Uint8Array(CHUNK_TILES)),

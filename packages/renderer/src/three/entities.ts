@@ -974,13 +974,26 @@ export class Entities {
     return c;
   }
 
+  /** Where a worker stands working on another tile: beside its centre, facing it. */
+  private awayAt(tile: { col: number; row: number }, site: Site): { x: number; z: number; yaw: number } {
+    const p = offsetToWorld(tile.col, tile.row);
+    const home = offsetToWorld(site.col, site.row);
+    // Stand on the side towards the building, so the worker faces the rock it works.
+    const dx = home.x - p.x;
+    const dz = home.y - p.y;
+    const len = Math.hypot(dx, dz) || 1;
+    const x = p.x + (dx / len) * 0.45;
+    const z = p.y + (dz / len) * 0.45;
+    return { x, z, yaw: Math.atan2(-dx, -dz) };
+  }
+
   /** The worker of a building: at work by day, walking from or to home at the day's ends. */
   private drawWorker(b: FrameBuilding, site: Site, now: number, clock: ViewClock | null): void {
     const staffed = (b.workers ?? (b.working ? 1 : 0)) > 0;
     if (!staffed) return;
     const job = this.job(b.type);
     const look = tileHash(b.col + 7, b.row + 3) >>> 4;
-    const work = this.socketAt(site, 'work_0', [0.75, 0.85, 0.6 + (look & 7) * 0.1]);
+    const work = b.workAt ? this.awayAt(b.workAt, site) : this.socketAt(site, 'work_0', [0.75, 0.85, 0.6 + (look & 7) * 0.1]);
     const atWork = () => {
       if (!b.working) return;
       const clip = job.work ?? 'work';

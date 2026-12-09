@@ -57,6 +57,11 @@ export interface ResourceService {
   canWork(resource: string, col: number, row: number): boolean;
   /** Take one unit of work from the resource. Finite deposits shrink; renewable ones may recover. */
   take(resource: string, col: number, row: number): void;
+  /**
+   * Why a building that works this resource may not be placed at (col, row), as
+   * a reason code, or null if it may: a mine needs a known find in its reach.
+   */
+  placeCheck(resource: string, col: number, row: number): string | null;
 }
 
 export interface SiteGoods {

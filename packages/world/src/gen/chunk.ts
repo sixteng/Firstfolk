@@ -380,7 +380,10 @@ function stampPatch(
         out.trees[i] = 0;
         if (stone >= 0) {
           const d = input.deposits[stone]!;
-          const amount = Math.max(1, Math.floor((d.maxAmount * (patch.radius + 1 - dist)) / (patch.radius + 1)));
+          const amount = Math.max(
+            1,
+            Math.floor((d.maxAmount * (patch.radius + 1 - dist)) / (patch.radius + 1)),
+          );
           added.push([i, (stone << 16) | Math.min(0xffff, amount)]);
         }
       } else if (patch.kind === 'grove') {

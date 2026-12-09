@@ -1,3 +1,4 @@
+import type { KnowledgeService } from '@game/knowledge';
 import type { ResourceService } from '@game/production';
 import { defineModule, intArg, maxArgs, wordArg } from '@game/sim';
 import type { TimeService } from '@game/time';
@@ -20,8 +21,14 @@ import { FOOTPRINT_LAYER, hexDistance, offsetToAxial, type WorldService } from '
  *   rules for a depot say yes), its terrain is listed,
  *   its path wear band is at most `maxPathBand`, and no source named in
  *   `avoid` (fields, pasture) would work it.
+ * - `prospect`: rock to search for hidden deposits (a prospector's hut). Each
+ *   cycle searches tiles in reach, or works on a survey order there, through
+ *   the Knowledge module; it runs out when the area is searched.
+ *
+ * Deposits of hidden kinds (World's `deposits[].hidden`) are gated: a building
+ * that works them may only be placed with a known find of the kind in its reach.
  */
-export const SOURCE_KINDS = ['deposit', 'trees', 'fish', 'terrain', 'plant'] as const;
+export const SOURCE_KINDS = ['deposit', 'trees', 'fish', 'terrain', 'plant', 'prospect'] as const;
 export type SourceKind = (typeof SOURCE_KINDS)[number];
 
 export interface ResourceSourceConfig {
@@ -208,6 +215,9 @@ function makeFinder(world: WorldService, time: TimeService) {
         );
       case 'plant':
         return plantable(source, col, row);
+      case 'prospect':
+        // Not tile by tile: the Knowledge module picks the tiles.
+        return false;
     }
   }
 
@@ -277,8 +287,28 @@ export interface ResourceSurvey {
   bodies?: { body: number; stock: number; frozen: boolean }[];
 }
 
-function survey(s: ResourcesState, source: Source, col: number, row: number, season: string): ResourceSurvey {
+function survey(
+  s: ResourcesState,
+  source: Source,
+  col: number,
+  row: number,
+  season: string,
+  knowledge: KnowledgeService,
+): ResourceSurvey {
   const f = s.finder;
+  if (source.kind === 'prospect') {
+    const canWork = knowledge.canProspect(0, col, row, source.reach);
+    return {
+      resource: source.name,
+      kind: source.kind,
+      reach: source.reach,
+      canWork,
+      reason: canWork ? null : 'area searched',
+      next: null,
+      workableTiles: 0,
+      left: 0,
+    };
+  }
   const { world } = f;
   let workableTiles = 0;
   let left = 0;
@@ -355,7 +385,7 @@ const tileArgs = (args: readonly string[]) => (
  */
 export const resourcesModule = defineModule<ResourcesState, ResourcesConfig>({
   id: 'resources',
-  needs: ['world', 'time'],
+  needs: ['world', 'time', 'knowledge'],
   provides: ['resources'],
   defaults: { depositsRunOut: true, sources: [] },
 
@@ -367,14 +397,22 @@ export const resourcesModule = defineModule<ResourcesState, ResourcesConfig>({
   provide: (s, ctx) => {
     const f = s.finder;
     const { world } = f;
+    const knowledge = ctx.service('knowledge');
+    // Buildings have no owner yet: everything is player 0's.
+    const PLAYER = 0;
     const resources: ResourceService = {
       canWork(resource, col, row) {
         const source = s.sources.get(resource);
+        if (source?.kind === 'prospect') return knowledge.canProspect(PLAYER, col, row, source.reach);
         return source !== undefined && f.nearest(source, col, row) >= 0;
       },
       take(resource, col, row) {
         const source = s.sources.get(resource);
         if (!source || source.kind === 'terrain') return;
+        if (source.kind === 'prospect') {
+          knowledge.prospect(PLAYER, col, row, source.reach);
+          return;
+        }
         const tile = f.nearest(source, col, row);
         if (tile < 0) return;
         const { col: x, row: y } = f.tileOf(tile);
@@ -387,6 +425,11 @@ export const resourcesModule = defineModule<ResourcesState, ResourcesConfig>({
         } else if (source.perCycle > 0) {
           world.takeFish(f.waterBody.get(x, y), source.perCycle);
         }
+      },
+      placeCheck(resource, col, row) {
+        const source = s.sources.get(resource);
+        if (source?.kind !== 'deposit') return null;
+        return knowledge.knowsFind(PLAYER, source.depositKinds, col, row, source.reach) ? null : 'no-find';
       },
     };
     return { resources };
@@ -478,7 +521,7 @@ export const resourcesModule = defineModule<ResourcesState, ResourcesConfig>({
         const col = intArg(args, 1, 'col');
         const row = intArg(args, 2, 'row');
         if (!s.finder.world.layers.inBounds(col, row)) throw new Error(`Tile ${col},${row} is off the map`);
-        return survey(s, source, col, row, ctx.service('time').date().seasonName);
+        return survey(s, source, col, row, ctx.service('time').date().seasonName, ctx.service('knowledge'));
       },
     },
     'find-resource': {

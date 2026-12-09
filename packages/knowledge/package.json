@@ -1,0 +1,14 @@
+{
+  "name": "@game/knowledge",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Knowledge module: what each player knows of the map. Prospected tiles and mineral finds, deeper surveys, and the 'is there a known find here' rule mines are placed by.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@game/sim": "*",
+    "@game/world": "*"
+  }
+}

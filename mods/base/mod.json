@@ -40,6 +40,7 @@
         },
         {
           "name": "coal",
+          "hidden": true,
           "terrains": ["mountain"],
           "weight": 25,
           "northBias": 60,
@@ -51,6 +52,7 @@
         },
         {
           "name": "iron-ore",
+          "hidden": true,
           "terrains": ["mountain"],
           "weight": 20,
           "northBias": 100,
@@ -62,6 +64,7 @@
         },
         {
           "name": "salt",
+          "hidden": true,
           "terrains": ["mountain"],
           "weight": 8,
           "northBias": -40,
@@ -96,7 +99,15 @@
       "build": {
         "unbuildableTerrains": ["deep-water", "shallow-water"],
         "maxSlope": 3
-      }
+      },
+      "surfaceHintPercent": 33
+    },
+    "knowledge": {
+      "hiddenDeposits": true,
+      "terrains": ["mountain"],
+      "bands": [1500, 4000],
+      "surveyDigs": 4,
+      "mineReach": 2
     },
     "resources": {
       "depositsRunOut": true,
@@ -135,6 +146,11 @@
           "reach": 3,
           "deposits": ["clay"],
           "perCycle": 1
+        },
+        {
+          "name": "prospecting",
+          "kind": "prospect",
+          "reach": 6
         },
         {
           "name": "forest",

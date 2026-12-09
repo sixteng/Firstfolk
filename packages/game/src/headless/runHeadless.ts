@@ -1,7 +1,7 @@
 import { hashHex } from '../console/simConsole';
 import { parseStatements } from '../console/words';
 import type { GameMod } from '../sim/createGameSim';
-import { encodeMapCode, NORMAL_MAP, parseMapCode } from '../sim/mapSettings';
+import { encodeMapCode, NORMAL_MAP, parseMapCode, type GameRules } from '../sim/mapSettings';
 import { startGame, type GameSetup } from '../sim/saveGame';
 
 export interface HeadlessOptions {
@@ -13,6 +13,8 @@ export interface HeadlessOptions {
   script: string;
   /** Mods besides the base game. */
   mods?: readonly GameMod[];
+  /** Game rules, e.g. `{ hiddenDeposits: false }` for the reveal mode. Default: the normal rules. */
+  rules?: Partial<GameRules>;
   /** Ticks to run after the script. */
   ticks?: number;
   /** Wall clock in ms, for timing. */
@@ -47,6 +49,7 @@ export function runHeadless(options: HeadlessOptions): HeadlessReport {
     if (!parsed) throw new Error(`Not a seed code: ${options.code}`);
     setup = parsed;
   }
+  if (options.rules) setup = { ...setup, rules: { ...options.rules } };
   // The same start as a new game in the browser, so a run replays there too.
   const { game, console: sim } = startGame(
     setup,

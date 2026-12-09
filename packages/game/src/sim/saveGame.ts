@@ -2,12 +2,22 @@ import { CostField } from '@game/pathfinding';
 import type { EncodedState, SnapshotClasses } from '@game/sim';
 import { hashHex, SimConsole, type SimConsoleOptions } from '../console/simConsole';
 import { createGameSim, type GameMod, type GameSim } from './createGameSim';
-import { encodeMapCode, isMapSettings, mapConfig, type MapSettings } from './mapSettings';
+import {
+  encodeMapCode,
+  isMapSettings,
+  mapConfig,
+  rulesConfig,
+  rulesOf,
+  type GameRules,
+  type MapSettings,
+} from './mapSettings';
 
-/** What a new game is made from: a seed and map settings. Same setup, same world. */
+/** What a new game is made from: a seed and map settings, and its rules. Same setup, same world. */
 export interface GameSetup {
   seed: number;
   map: MapSettings;
+  /** On/off rules such as hidden deposits. Missing ones are the normal rules (older saves have none). */
+  rules?: Partial<GameRules>;
 }
 
 /** One command from the command stream, at the tick it runs. */
@@ -68,7 +78,7 @@ export function startGame(
   options: Omit<SimConsoleOptions, 'seed' | 'code'> = {},
   mods: readonly GameMod[] = [],
 ): { game: GameSim; console: SimConsole } {
-  const game = createGameSim(setup.seed, mods, [mapConfig(setup.map)]);
+  const game = createGameSim(setup.seed, mods, [mapConfig(setup.map), rulesConfig(setup.rules)]);
   const code = encodeMapCode(setup.seed, setup.map);
   return { game, console: new SimConsole(game.sim, { ...options, seed: setup.seed, code }) };
 }
@@ -80,6 +90,7 @@ export function saveGame(setup: GameSetup, game: GameSim, console: SimConsole): 
     version: SAVE_VERSION,
     seed: setup.seed,
     map: { ...setup.map },
+    rules: rulesOf(setup.rules),
     mods: game.mods.map((m) => ({ id: m.id, version: m.version })),
     modHash: hashHex(game.modHash),
     tick: game.sim.tick,

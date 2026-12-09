@@ -214,6 +214,11 @@
         "sign": "stone_block"
       }
     },
+    "prospector": {
+      "hat": "hat-miner",
+      "tool": "tool-pick",
+      "work": "work-hammer"
+    },
     "salt-works": {
       "placeholder": {
         "shape": "house",

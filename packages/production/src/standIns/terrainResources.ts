@@ -42,6 +42,7 @@ export const terrainResourcesModule = defineModule<null, TerrainResourcesConfig>
         return false;
       },
       take() {},
+      placeCheck: () => null,
     } satisfies ResourceService,
   }),
 

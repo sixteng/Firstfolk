@@ -132,6 +132,56 @@ export function mapConfig(settings: MapSettings): ConfigLayer {
   };
 }
 
+// ---- Game rules ------------------------------------------------------------
+//
+// On/off rules for a new game that are not part of the map, so the seed code
+// leaves them out. A save keeps them with the seed and map settings.
+
+export interface GameRules {
+  /** Coal, iron ore and salt must be prospected before a mine can go on them. Off: all known (sandbox). */
+  hiddenDeposits: boolean;
+  /** About a third of hidden deposits show a sign on the surface. */
+  surfaceHints: boolean;
+}
+
+export const NORMAL_RULES: GameRules = { hiddenDeposits: true, surfaceHints: true };
+
+export interface RuleOption {
+  key: keyof GameRules;
+  label: string;
+  help: string;
+}
+
+/** The rules, in the order the New Game screen shows them. */
+export const RULE_OPTIONS: readonly RuleOption[] = [
+  {
+    key: 'hiddenDeposits',
+    label: 'Hidden deposits',
+    help: "Coal, iron ore and salt lie hidden until a prospector's hut finds them; mines go only on known finds. Off: every deposit is known.",
+  },
+  {
+    key: 'surfaceHints',
+    label: 'Surface hints',
+    help: 'About a third of hidden deposits show rusty, dark or white stones above ground.',
+  },
+];
+
+/** Rules with anything missing filled in from the normal ones (older saves have none). */
+export function rulesOf(rules: Partial<GameRules> | undefined): GameRules {
+  const out = { ...NORMAL_RULES };
+  for (const o of RULE_OPTIONS) if (typeof rules?.[o.key] === 'boolean') out[o.key] = rules[o.key]!;
+  return out;
+}
+
+/** The config layer the rules put over the mods: only what differs from the mods' own setting. */
+export function rulesConfig(rules: Partial<GameRules> | undefined): ConfigLayer {
+  const r = rulesOf(rules);
+  const layer: Record<string, Record<string, unknown>> = {};
+  if (!r.hiddenDeposits) layer['knowledge'] = { hiddenDeposits: false };
+  if (!r.surfaceHints) layer['world'] = { surfaceHintPercent: 0 };
+  return layer as ConfigLayer;
+}
+
 // ---- Seed codes -------------------------------------------------------------
 //
 // A seed code is 10 characters of Crockford base32 ("K7Q2M-9XFA3"): 50 bits

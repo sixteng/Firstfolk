@@ -39,6 +39,11 @@ export interface DepositConfig {
   maxRadius: number;
   /** Shows above ground (stone outcrops), so the renderer may draw it. Ores stay hidden. */
   visible?: boolean;
+  /**
+   * Lies underground: players learn of it only by prospecting (coal, iron ore,
+   * salt). Whether that is so in a game is the Knowledge module's setting.
+   */
+  hidden?: boolean;
 }
 
 export interface TreeConfig {

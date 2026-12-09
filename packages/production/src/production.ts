@@ -13,7 +13,7 @@ import {
 import type {} from '@game/time';
 import { compileProduction, type CompiledBuilding, type CompiledData, type LocalAmount } from './compile';
 import { serializeProduction, type ProductionData } from './data';
-import type { NetworkService } from './interfaces';
+import type { NetworkService, ResourceService } from './interfaces';
 import { validateProduction } from './validate';
 
 /** Tuning numbers. Layered like every module config: defaults, base game, mods, settings. */
@@ -242,6 +242,24 @@ declare module '@game/sim' {
 }
 
 type Ctx = ModuleContext<ProductionConfig>;
+
+/**
+ * Why the map's resources refuse a building type on a tile (a mine with no
+ * known find in reach), or null. The first recipe's resource that refuses wins.
+ */
+function resourceVeto(
+  def: CompiledBuilding,
+  col: number,
+  row: number,
+  resources: ResourceService,
+): string | null {
+  for (const r of def.recipes) {
+    if (!r.resource) continue;
+    const veto = resources.placeCheck(r.resource, col, row);
+    if (veto !== null) return veto;
+  }
+  return null;
+}
 
 function maxWorkersOf(b: CompiledBuilding, level: number): number {
   return b.maxWorkers + level * b.workersPerLevel;
@@ -658,8 +676,14 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         if (!isObj(d) || typeof d['building'] !== 'string' || !isInt(d['col']) || !isInt(d['row'])) return;
         const type = s.tables.buildingIndex.get(d['building']);
         if (type === undefined) return;
-        if (!ctx.service('world').permitBuild(d['col'], d['row'], 'building')) return;
+        const world = ctx.service('world');
+        if (!world.permitBuild(d['col'], d['row'], 'building')) return;
         const def = s.tables.buildings[type]!;
+        const veto = resourceVeto(def, d['col'], d['row'], ctx.service('resources'));
+        if (veto !== null) {
+          world.rejectBuild(d['col'], d['row'], 'building', veto);
+          return;
+        }
         const b = s.type.length;
         const site = ctx.service('network').addSite(d['col'], d['row']);
         s.type.push(type);
@@ -862,6 +886,22 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     },
 
     queries: {
+      'can-place': {
+        help: 'Whether a building type can be placed on a tile: the build rules, then its resources (a mine needs a known find)',
+        usage: '<building> <col> <row>',
+        run(s, args, ctx) {
+          maxArgs(args, 3);
+          const id = wordArg(args, 0, 'building');
+          const type = s.tables.buildingIndex.get(id);
+          if (type === undefined) throw new Error(`Unknown building "${id}"`);
+          const col = intArg(args, 1, 'col');
+          const row = intArg(args, 2, 'row');
+          const reason =
+            ctx.service('world').canBuild(col, row, 'building') ??
+            resourceVeto(s.tables.buildings[type]!, col, row, ctx.service('resources'));
+          return { building: id, col, row, ok: reason === null, reason };
+        },
+      },
       buildings: {
         help: 'List buildings, optionally of one type',
         usage: '[building]',

@@ -8,6 +8,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@game/knowledge": "*",
     "@game/production": "*",
     "@game/sim": "*",
     "@game/time": "*",

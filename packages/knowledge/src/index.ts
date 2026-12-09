@@ -1,0 +1,16 @@
+export {
+  bandName,
+  decodeFind,
+  EMPTY,
+  KNOWLEDGE_LAYER,
+  knowledgeLayerId,
+  knowledgeModule,
+  SIZE_BANDS,
+  type DepositSurvey,
+  type FindInfo,
+  type KnowledgeConfig,
+  type KnowledgeService,
+  type KnowledgeSnapshot,
+  type KnowledgeState,
+  type ProspectArea,
+} from './knowledge';

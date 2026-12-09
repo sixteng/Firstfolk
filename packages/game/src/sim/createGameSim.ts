@@ -1,3 +1,4 @@
+import { knowledgeModule } from '@game/knowledge';
 import { logisticsModule } from '@game/logistics';
 import { pathfindingModule } from '@game/pathfinding';
 import { populationModule } from '@game/population';
@@ -13,14 +14,15 @@ export { baseGameMods, type GameMod } from './gameMods';
 
 /**
  * The game's modules in tick order. The order is part of the rules, so it is
- * fixed here and never depends on load order: Time, World, Resources,
+ * fixed here and never depends on load order: Time, World, Knowledge, Resources,
  * Pathfinding, Logistics, Population, Production, Trade, then mod event handlers. A
  * module can only use services from modules before it: Logistics walks porters
  * with Pathfinding and provides Network; Population needs Network (which
  * network a house is in, firewood deliveries); Production needs both. Logistics
  * gets its porters from Population through events, so it needs nothing from it.
  * Map resources come from World's deposits, trees and water bodies through the
- * Resources module. Trade comes last: it moves goods between networks with
+ * Resources module, which asks Knowledge what the player has prospected (a
+ * prospector's hut searches through it; mines need a known find). Trade comes last: it moves goods between networks with
  * Network, the Keep lists logistics provides, and drivers from Workforce.
  */
 export function gameModules(mods: readonly GameMod[]): AnyModule[] {
@@ -34,6 +36,7 @@ export function gameModules(mods: readonly GameMod[]): AnyModule[] {
   return [
     timeModule,
     worldModule,
+    knowledgeModule,
     resourcesModule,
     pathfindingModule,
     logisticsModule,

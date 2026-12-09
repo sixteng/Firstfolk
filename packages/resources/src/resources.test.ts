@@ -7,6 +7,7 @@ import {
   type ResourceService,
 } from '@game/production';
 import { defineModule, Simulation, type ConfigLayer } from '@game/sim';
+import { knowledgeModule } from '@game/knowledge';
 import { timeModule } from '@game/time';
 import {
   hexDistance,
@@ -50,7 +51,7 @@ const SOURCES: ResourceSourceConfig[] = [
 function makeSim(generator: 'flat' | 'continents', config: ConfigLayer = {}) {
   const sim = new Simulation({
     seed: 7,
-    modules: [timeModule, worldModule, resourcesModule, probe],
+    modules: [timeModule, worldModule, knowledgeModule, resourcesModule, probe],
     config: [
       {
         time: { ticksPerDay: TICKS_PER_DAY, daysPerSeason: DAYS_PER_SEASON },
@@ -285,6 +286,7 @@ describe('resources', () => {
       modules: [
         timeModule,
         worldModule,
+        knowledgeModule,
         resourcesModule,
         fixedWorkforceModule,
         instantNetworkModule,
@@ -347,7 +349,7 @@ describe('planting (forester)', () => {
   function makePlanter(planting: Partial<ResourceSourceConfig> = {}) {
     const sim = new Simulation({
       seed: 5,
-      modules: [timeModule, worldModule, blocker, resourcesModule, probe],
+      modules: [timeModule, worldModule, knowledgeModule, blocker, resourcesModule, probe],
       config: [
         {
           time: { ticksPerDay: TICKS_PER_DAY, daysPerSeason: DAYS_PER_SEASON },
@@ -480,6 +482,7 @@ describe('planting (forester)', () => {
       modules: [
         timeModule,
         worldModule,
+        knowledgeModule,
         resourcesModule,
         fixedWorkforceModule,
         instantNetworkModule,

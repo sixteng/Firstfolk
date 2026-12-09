@@ -46,6 +46,8 @@ export class LogisticsMap {
   private readonly icons: THREE.InstancedMesh;
   private readonly dots: THREE.InstancedMesh;
   private readonly trails: THREE.InstancedMesh;
+  /** The Minerals layer: a mark per known find, in its mineral's colour. */
+  private readonly minerals: THREE.InstancedMesh;
   private readonly history = new Map<number, { x: number[]; z: number[]; seen: number }>();
   private serial = 0;
   private readonly m = new THREE.Matrix4();
@@ -64,7 +66,17 @@ export class LogisticsMap {
     this.icons = marks(flat(new THREE.CircleGeometry(1, 4).rotateZ(Math.PI / 4)), 1024, 0.95, 4);
     this.depots = marks(flat(new THREE.CircleGeometry(1, 6).rotateZ(Math.PI / 6)), 256, 1, 5);
     this.dots = marks(flat(new THREE.CircleGeometry(1, 12)), 4096, 1, 6);
-    this.group.add(this.areas, this.rings, this.links, this.trails, this.icons, this.depots, this.dots);
+    this.minerals = marks(flat(new THREE.CircleGeometry(1, 6).rotateZ(Math.PI / 6)), 8192, 0.9, 3.5);
+    this.group.add(
+      this.areas,
+      this.rings,
+      this.links,
+      this.trails,
+      this.minerals,
+      this.icons,
+      this.depots,
+      this.dots,
+    );
     scene.add(this.group);
   }
 
@@ -140,9 +152,10 @@ export class LogisticsMap {
     pixel: number,
     tileTop: (col: number, row: number) => number,
     goodColour: (good: number) => THREE.Color,
+    /** Known finds for the Minerals layer, or null when the layer is off. */
+    minerals: readonly { col: number; row: number; colour: number }[] | null = null,
   ): void {
-    for (const mesh of [this.areas, this.rings, this.links, this.trails, this.icons, this.depots, this.dots])
-      mesh.count = 0;
+    for (const mesh of this.all()) mesh.count = 0;
     const depots = frame?.depots ?? [];
     const y = (col: number, row: number) => tileTop(col, row) + 0.3;
     if (full || areas) {
@@ -201,6 +214,13 @@ export class LogisticsMap {
           );
         }
       }
+      // Minerals: every find as a small hex in its mineral's colour, under the buildings.
+      for (const m of minerals ?? []) {
+        if (this.minerals.count >= this.minerals.instanceMatrix.count) break;
+        const p = offsetToWorld(m.col, m.row);
+        const r = Math.max(pixel * 3, SQRT3 * 0.5);
+        this.add(this.minerals, p.x, y(m.col, m.row), p.y, r, r, 0, m.colour);
+      }
       for (const d of depots) {
         const p = offsetToWorld(d.col, d.row);
         this.add(this.depots, p.x, y(d.col, d.row), p.y, pixel * 11, pixel * 11, 0, networkColour(d.network));
@@ -238,31 +258,19 @@ export class LogisticsMap {
         this.add(this.dots, w.x, w.y + 0.35, w.z, pixel * 3.5, pixel * 3.5, 0, colour);
       }
     }
-    for (const mesh of [
-      this.areas,
-      this.rings,
-      this.links,
-      this.trails,
-      this.icons,
-      this.depots,
-      this.dots,
-    ]) {
+    for (const mesh of this.all()) {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mesh.visible = mesh.count > 0;
     }
   }
 
+  private all(): THREE.InstancedMesh[] {
+    return [this.areas, this.rings, this.links, this.trails, this.minerals, this.icons, this.depots, this.dots];
+  }
+
   dispose(): void {
-    for (const mesh of [
-      this.areas,
-      this.rings,
-      this.links,
-      this.trails,
-      this.icons,
-      this.depots,
-      this.dots,
-    ]) {
+    for (const mesh of this.all()) {
       mesh.geometry.dispose();
       (mesh.material as THREE.Material).dispose();
       mesh.dispose();

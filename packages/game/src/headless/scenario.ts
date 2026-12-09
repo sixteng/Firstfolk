@@ -1,7 +1,7 @@
 import { hexDistance, offsetToAxial } from '@game/world';
 import { hashHex, SimConsole } from '../console/simConsole';
 import type { GameMod } from '../sim/createGameSim';
-import { encodeMapCode, NORMAL_MAP, type MapSettings } from '../sim/mapSettings';
+import { encodeMapCode, NORMAL_MAP, type GameRules, type MapSettings } from '../sim/mapSettings';
 import { startGame } from '../sim/saveGame';
 
 /**
@@ -31,6 +31,12 @@ export interface ScenarioOptions {
   /** Console lines to run at the end, their output logged. */
   inspect?: readonly string[];
   mods?: readonly GameMod[];
+  /**
+   * Game rules. With `{ hiddenDeposits: false }` (the runner's --reveal) every
+   * deposit is known and mines go straight in; otherwise the bot builds a
+   * prospector's hut and waits for a find first.
+   */
+  rules?: Partial<GameRules>;
   /** Wall clock in ms, for tick timing. */
   clock?: () => number;
   /** What the bot does, as it does it. */
@@ -130,7 +136,11 @@ export class ScenarioBot {
   constructor(readonly options: ScenarioOptions) {
     this.clock = options.clock;
     this.con = startGame(
-      { seed: options.seed, map: { ...(options.map ?? NORMAL_MAP) } },
+      {
+        seed: options.seed,
+        map: { ...(options.map ?? NORMAL_MAP) },
+        ...(options.rules ? { rules: { ...options.rules } } : {}),
+      },
       options.clock ? { clock: options.clock } : {},
       options.mods ?? [],
     ).console;
@@ -261,6 +271,22 @@ export class ScenarioBot {
     return this.act(`place ${type} ${at.col} ${at.row}`) ? at : null;
   }
 
+  /** Whether this game hides deposits until they are prospected. */
+  hiddenDeposits(): boolean {
+    return (this.q('knowledge') as { hiddenDeposits: boolean }).hiddenDeposits;
+  }
+
+  /**
+   * Prospect a hidden deposit: reach it with depots and put a prospector's hut
+   * beside it. Its finds then let a mine go in (see `buildFor`).
+   */
+  prospect(network: number, deposit: Tile, relayPorters = 2): Tile | null {
+    if (!this.reach(network, deposit, 10, relayPorters)) return null;
+    const at = this.build('prospector', deposit, 4);
+    if (at) this.log(`prospector's hut at ${at.col},${at.row}`);
+    return at;
+  }
+
   house(near: Tile): void {
     const at = this.spot('house', near, 8);
     if (at) this.act(`house ${at.col} ${at.row}`);
@@ -288,7 +314,8 @@ export class ScenarioBot {
       for (let dc = -5; dc <= 5; dc++) tiles.push({ col: res.col + dc, row: res.row + dr });
     tiles.sort((a, b) => dist(a, res) - dist(b, res) || a.row - b.row || a.col - b.col);
     for (const t of tiles) {
-      if (!(this.q(`can-build building ${t.col} ${t.row}`) as { ok: boolean }).ok) continue;
+      // can-place: the build rules, and for a mine a known find in its reach.
+      if (!(this.q(`can-place ${type} ${t.col} ${t.row}`) as { ok: boolean }).ok) continue;
       if (!(this.q(`resource ${resource} ${t.col} ${t.row}`) as { canWork: boolean }).canWork) continue;
       return this.act(`place ${type} ${t.col} ${t.row}`) ? t : null;
     }
@@ -596,22 +623,47 @@ export function settle(bot: ScenarioBot): void {
   if (third) bot.build('forester', third, 4);
 
   let lastDay = bot.day();
-  let iron = false;
+  /** Iron: not yet, prospecting (since that day), done. */
+  let iron: 'no' | 'prospecting' | 'done' = 'no';
+  let prospectSince = 0;
+  let ore: Tile | null = null;
+  const buildIron = () => {
+    const mine = ore && bot.buildFor('iron-mine', 'ore-seam', home, ore, 6, 1);
+    if (!mine) return false;
+    bot.log(`iron mine ${dist(mine, start)} tiles from the start`);
+    bot.house(mine);
+    bot.build('smelter', start, 10);
+    bot.build('toolsmith', start, 10);
+    return true;
+  };
   for (;;) {
     bot.advanceDays(1);
     // Tools wear out: once there are people to spare, reach the nearest iron
     // with a chain of one-porter depots, smelt with firewood, make tools at home.
+    // With hidden deposits a prospector's hut finds the ore first.
     const now = bot.samples[bot.samples.length - 1]!.pop.find((x) => x.network === home);
-    if (!iron && now && now.pop >= 45) {
-      iron = true;
-      const ore = bot.findDeposit('iron-ore', 'ore-seam', start);
-      const mine = ore && bot.buildFor('iron-mine', 'ore-seam', home, ore, 6, 1);
-      if (mine) {
-        bot.log(`iron mine ${dist(mine, start)} tiles from the start`);
-        bot.house(mine);
-        bot.build('smelter', start, 10);
-        bot.build('toolsmith', start, 10);
-      } else if (!ore) bot.finding('build', 'no iron ore within 128 tiles of the start');
+    if (iron === 'no' && now && now.pop >= 45) {
+      ore = bot.findDeposit('iron-ore', 'ore-seam', start);
+      if (!ore) {
+        bot.finding('build', 'no iron ore within 128 tiles of the start');
+        iron = 'done';
+      } else if (!bot.hiddenDeposits()) {
+        buildIron();
+        iron = 'done';
+      } else {
+        iron = bot.prospect(home, ore, 1) ? 'prospecting' : 'done';
+        prospectSince = bot.day();
+      }
+    } else if (iron === 'prospecting') {
+      // Try for the mine each day once the hut has had time to dig; give up after a season and a half.
+      const found = ore && bot.q(`mine-spot iron-ore ${ore.col} ${ore.row} 8`);
+      if (found && buildIron()) {
+        bot.log(`iron found by prospecting after ${bot.day() - prospectSince} days`);
+        iron = 'done';
+      } else if (bot.day() - prospectSince > 12) {
+        bot.finding('build', `prospecting found no iron near ${ore!.col},${ore!.row} in 12 days`);
+        iron = 'done';
+      }
     }
     if (bot.day() % 8 === 0) bot.checkTrade();
     // A woodcutter that has felled everything in reach moves to standing

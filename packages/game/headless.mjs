@@ -21,6 +21,9 @@ const USAGE = `Usage: npm run headless -- [options]
   --years <n>       Years the scenario plays (default 2)
   --days <n>        Days the scenario plays instead; --exec lines then run at the end
   --replay <file>   Write the scenario's replay script (same hash with --script)
+  --reveal          Every deposit is known (rule "hidden deposits" off): no prospecting needed.
+                    Without it, scenarios build a prospector's hut before a mine
+  --no-hints        Rule "surface hints" off
 Prints a JSON report (tick, state hash, timing, module stats) to stdout. Exits 1 if a command fails.`;
 
 function parseArgs(argv) {
@@ -35,6 +38,7 @@ function parseArgs(argv) {
     scenario: null,
     years: 2,
     replay: null,
+    rules: undefined,
   };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i];
@@ -82,6 +86,12 @@ function parseArgs(argv) {
         break;
       case '--replay':
         opts.replay = value();
+        break;
+      case '--reveal':
+        opts.rules = { ...opts.rules, hiddenDeposits: false };
+        break;
+      case '--no-hints':
+        opts.rules = { ...opts.rules, surfaceHints: false };
         break;
       case '--quiet':
         opts.quiet = true;
@@ -148,6 +158,7 @@ if (opts.scenario !== null) {
     ...(opts.days === undefined ? {} : { days: opts.days }),
     inspect: opts.scripts,
     mods: opts.mods,
+    ...(opts.rules ? { rules: opts.rules } : {}),
     clock: () => performance.now(),
     log: opts.quiet ? undefined : (line) => console.error(line),
   });
@@ -170,6 +181,7 @@ try {
     ...(opts.code ? { code: opts.code } : {}),
     script: opts.scripts.join('\n'),
     mods: opts.mods,
+    ...(opts.rules ? { rules: opts.rules } : {}),
     ticks: opts.ticks,
     clock: () => performance.now(),
     log: opts.quiet ? undefined : (line) => console.error(line),

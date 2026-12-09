@@ -1,3 +1,4 @@
+import type { KnowledgeSnapshot } from '@game/knowledge';
 import type { LogisticsSnapshot } from '@game/logistics';
 import type { PopulationSnapshot } from '@game/population';
 import { Status, type ProductionSnapshot } from '@game/production';
@@ -69,6 +70,9 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
   const population = m['population'] as PopulationSnapshot | undefined;
   const production = m['production'] as ProductionSnapshot | undefined;
   const trade = m['trade'] as TradeSnapshot | undefined;
+  const knowledge = m['knowledge'] as KnowledgeSnapshot | undefined;
+  // Where prospectors dig, by their hut's tile.
+  const digs = new Map((knowledge?.digs ?? []).map((d) => [`${d.col},${d.row}`, d.at]));
   return {
     tick: snapshot.tick,
     world: m['world'] as WorldSnapshot | undefined,
@@ -90,6 +94,9 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
         workers: b.workers,
         ...(b.construction !== undefined ? { construction: b.construction, builders: b.builders ?? 0 } : {}),
         ...(b.status === Status.NoResource ? { noResource: true } : {}),
+        ...(digs.has(`${b.col},${b.row}`) && b.status === Status.Working
+          ? { workAt: digs.get(`${b.col},${b.row}`)! }
+          : {}),
       })) ?? []),
       // Houses, depots and trade houses under construction draw as sites.
       ...(production?.sites.map((c) => ({
@@ -137,6 +144,7 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
     caravans: caravansOf(logistics, trade),
     piles: logistics?.piles,
     tradeLinks: tradeLinksOf(trade),
+    minerals: knowledge && { hidden: knowledge.hidden, revealAll: !knowledge.hiddenDeposits },
   };
 }
 

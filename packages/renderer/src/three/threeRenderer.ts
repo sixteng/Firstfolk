@@ -33,6 +33,7 @@ import {
   terrainMaterial,
   waterMaterial,
 } from './materials';
+import { localTile, mineralColour, MineralStandIns, mineralItems, type MineralView } from './minerals';
 import { ModelLibrary, type Model } from './models';
 import { InstancePool, PoolSet, releaseGeometry } from './pool';
 import { FINISHED, NEVER } from './soup';
@@ -256,6 +257,23 @@ export async function createThreeRenderer(
   const depositGeometry = new THREE.OctahedronGeometry(0.45);
   const depositMaterial = new THREE.MeshStandardNodeMaterial({ roughness: 0.5 });
   const fallbackTree = fallbackTreeModel();
+  const mineralStandIns = new MineralStandIns(manifest);
+  /** Finds in the loaded chunks, for the Minerals layer; rebuilt when a chunk arrives. */
+  let mineralCache: { col: number; row: number; colour: number }[] | null = null;
+  const mineralMarks = () => {
+    if (mineralCache) return mineralCache;
+    const out: { col: number; row: number; colour: number }[] = [];
+    for (const index of [...chunks.keys()].sort((a, b) => a - b)) {
+      const view = chunks.get(index)!;
+      for (const item of mineralItems(view.data, mineralView)) {
+        if (!item.standIn.startsWith('stake:')) continue;
+        out.push({ ...localTile(view.data, widthChunks, item.local), colour: mineralColour(manifest, item.standIn.split(':')[1]!) });
+      }
+    }
+    return (mineralCache = out);
+  };
+  /** Prospecting as the game shows it: deposit kinds, which are hidden, and the reveal-all setting. */
+  let mineralView: MineralView = { kinds: [], hidden: [], revealAll: false };
 
   const chunks = new Map<number, ChunkView>();
   const overlays: Record<string, boolean> = {
@@ -266,6 +284,8 @@ export async function createThreeRenderer(
     life: true,
     /** Lanterns settlers carry at night (with life effects on). Off for comparisons. */
     lanterns: true,
+    /** The logistics map's Minerals layer: known finds in their mineral's colour. */
+    minerals: true,
   };
   const overrides: ViewOverrides = { construction: null, hour: null, season: null };
   const matrix = new THREE.Matrix4();
@@ -449,6 +469,7 @@ export async function createThreeRenderer(
     disposeTrees(view);
     if (view.deposits) disposeMesh(view.deposits);
     chunks.delete(index);
+    mineralCache = null;
   };
 
   /** Catalog model files still loading: trees and decor are rebuilt once they arrive. */
@@ -460,16 +481,19 @@ export async function createThreeRenderer(
     for (const stages of Object.values(manifest.trees.models ?? {})) for (const v of stages) check(v);
     for (const rule of manifest.decor ?? []) check(manifest.nature?.[rule.model]);
     for (const id of GAME_NATURE) check(manifest.nature?.[id]);
+    for (const id of Object.keys(manifest.nature ?? {}).sort())
+      if (/^(stake-|hint-|searched-dot)/.test(id)) check(manifest.nature?.[id]);
     return n;
   };
 
   /** What decides the trees and decor of a chunk: the season and which models have loaded. */
   const natureKey = (): string => {
-    if (manifest.trees.models) return `${artSeason}:${pendingNature()}`;
+    const minerals = mineralView.revealAll ? ':all' : '';
+    if (manifest.trees.models) return `${artSeason}:${pendingNature()}${minerals}`;
     const s = manifest.scale * (manifest.trees.scale ?? 1);
     const leafy = library.plain(modelPath(manifest, manifest.trees.leafy, artSeason), s);
     const pine = library.plain(modelPath(manifest, manifest.trees.pine, artSeason), s);
-    return `${artSeason}:${leafy !== null}:${pine !== null}`;
+    return `${artSeason}:${leafy !== null}:${pine !== null}${minerals}`;
   };
 
   /** Which tree species grows on a tile: by terrain, with a sprinkling of a second species. */
@@ -591,6 +615,18 @@ export async function createThreeRenderer(
           );
         break;
       }
+    }
+    // Prospecting: marker stakes on finds, grey dots on searched rock, surface hints.
+    for (const item of mineralItems(chunk, mineralView)) {
+      const { col, row } = localTile(chunk, widthChunks, item.local);
+      const p = offsetToWorld(col, row, HEX_RADIUS);
+      const hash = tileHash(col + 11, row + 5);
+      const found = natureModel(item.id, hash >>> 12);
+      const model = found?.model ?? mineralStandIns.get(item.standIn);
+      // Off-centre, so a stake doesn't stand inside an outcrop on the same tile.
+      const jx = item.standIn === 'dot' ? 0 : 0.35 + ((hash & 63) / 63) * 0.2;
+      const jz = item.standIn === 'dot' ? 0 : 0.2 - (((hash >> 6) & 63) / 63) * 0.4;
+      add(`m:${found?.path ?? item.standIn}`, model, p.x + jx, p.y + jz, ((hash >> 4) & 255) / 40, 1);
     }
     for (const [key, g] of groups) {
       const count = g.items.length / 4;
@@ -728,6 +764,7 @@ export async function createThreeRenderer(
       deposits,
     };
     chunks.set(chunk.index, view);
+    mineralCache = null;
     buildTrees(view);
     // Neighbours that drew this chunk's edge from borrowed heights can now join up.
     const cx = chunk.index % widthChunks;
@@ -923,6 +960,17 @@ export async function createThreeRenderer(
         );
       }
       if (world.matureTreeStage) matureStage = world.matureTreeStage;
+      if (world.depositKinds) {
+        mineralView = { ...mineralView, kinds: world.depositKinds };
+        mineralCache = null;
+      }
+      if (snapshot.minerals) {
+        const m = snapshot.minerals;
+        if (m.revealAll !== mineralView.revealAll || m.hidden.join() !== mineralView.hidden.join()) {
+          mineralView = { ...mineralView, hidden: [...m.hidden], revealAll: m.revealAll };
+          mineralCache = null;
+        }
+      }
       if (world.overview && !overview) buildOverview(world.overview);
       // Changes the game made. Chunks we don't hold are fetched fresh when the camera gets there.
       for (const chunk of world.chunks) if (chunks.has(chunk.index)) applyChunk(chunk);
@@ -1042,6 +1090,7 @@ export async function createThreeRenderer(
         pixel,
         tileTop,
         (good) => entities.goodColour(goods[good]),
+        map && overlays['minerals'] ? mineralMarks() : null,
       );
       const tOverlays = performance.now();
       renderer.render(scene, camera);
@@ -1164,6 +1213,7 @@ export async function createThreeRenderer(
       waterSurface.dispose();
       objectMaterial.dispose();
       fallbackTree.geometry.dispose();
+      mineralStandIns.dispose();
       depositGeometry.dispose();
       depositMaterial.dispose();
       renderer.dispose();

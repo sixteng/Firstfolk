@@ -106,7 +106,11 @@ describe('construction of houses, depots and trade houses', () => {
     expect(c.exec(`trade-house ${trade.col} ${trade.row}; step`).ok).toBe(true);
     const far = { col: depot.col + depot.radius + 10, row: depot.row };
     expect(c.exec(`depot ${far.col} ${far.row}; step 200`).ok).toBe(true);
-    expect(sites(c).map((x) => x.kind).sort()).toEqual(['depot', 'house', 'trade-house']);
+    expect(
+      sites(c)
+        .map((x) => x.kind)
+        .sort(),
+    ).toEqual(['depot', 'house', 'trade-house']);
     const houses = (c.exec('houses').value as unknown[]).length;
 
     for (const site of sites(c)) expect(c.exec(`remove-site ${site.site}; step`).ok).toBe(true);

@@ -8,6 +8,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@game/knowledge": "*",
     "@game/world": "*",
     "three": "^0.187.0"
   },

@@ -44,6 +44,11 @@ export interface WorldConfig {
   fish: FishConfig;
   /** World's own placement rules: ground and slope. */
   build: BuildConfig;
+  /**
+   * Surface hints: in percent, how many deposits of `hidden` kinds show a sign
+   * above ground at their richest tile (rusty rocks over iron). 0 = none.
+   */
+  surfaceHintPercent: number;
 }
 
 /** A deposit as World knows it: the true amount. Players only learn rough sizes. */
@@ -64,6 +69,8 @@ export interface WorldService {
   climate(col: number, row: number): { temperature: number; moisture: number };
   /** Deposit kind names, by kind index. */
   readonly depositKinds: readonly string[];
+  /** Per deposit kind: lies underground, so players only learn of it by prospecting. */
+  readonly hiddenDeposits: readonly boolean[];
   /** The hidden deposit at a tile, or null. */
   deposit(col: number, row: number): DepositInfo | null;
   /** Take up to `amount` from the deposit at a tile. Returns how much was taken. */
@@ -96,6 +103,11 @@ export interface WorldService {
    * the snapshot so the player's HUD can say why the command did nothing.
    */
   permitBuild(col: number, row: number, kind: BuildKind): boolean;
+  /**
+   * A place command another module's own rule turned down (a mine with no
+   * known find): kept with the build rules' rejections for the player's HUD.
+   */
+  rejectBuild(col: number, row: number, kind: BuildKind, reason: string): void;
   /**
    * A building (house, depot, workplace) now stands on a tile. World picks its
    * door, a free neighbour settlers go in and out by, clears the trees from the
@@ -162,6 +174,11 @@ export interface WorldState {
   /** Per deposit kind: shown above ground, and its smallest starting amount (for depletion looks). */
   visibleDeposits: boolean[];
   depositMin: number[];
+  /** Per deposit kind: lies underground (see DepositConfig.hidden). */
+  hiddenDeposits: boolean[];
+  /** Surface hints: percent of hidden deposits that show one, and the salt that picks them. */
+  hintPercent: number;
+  hintSalt: number;
   /** Null for the flat test map. */
   plan: Plan | null;
   starts: Offset[];
@@ -187,6 +204,12 @@ export interface WorldChunkData {
    * kind's smallest starting amount, then 1..3 as it runs out.
    */
   outcrops: Int32Array;
+  /**
+   * Surface hints over hidden deposits, seen by every player: pairs of (local
+   * tile index, deposit kind). A deposit shows one at its richest tile, if the
+   * map's hint roll picks it. Looks only: a hint moves if that tile is mined down.
+   */
+  hints: Int32Array;
   /** Other modules' layers marked `shown`, by layer id, where the chunk holds data. */
   layers: Record<string, LayerArray>;
 }
@@ -240,7 +263,8 @@ function checkConfig(config: WorldConfig): void {
   const posInt = (v: number) => Number.isInteger(v) && v >= 1;
   const pct = (v: number) => Number.isInteger(v) && v >= 0 && v <= 100;
   if (!posInt(widthChunks) || !posInt(heightChunks)) throw new Error('World must be at least one chunk');
-  if (!pct(g.waterPercent) || !pct(g.mountainPercent)) throw new Error('Percentages must be 0..100');
+  if (!pct(g.waterPercent) || !pct(g.mountainPercent) || !pct(config.surfaceHintPercent))
+    throw new Error('Percentages must be 0..100');
   if (!(g.riverThreshold > 0) || !posInt(g.lakeMinDepth) || !posInt(g.mineralScarcity)) {
     throw new Error('riverThreshold, lakeMinDepth and mineralScarcity must be positive');
   }
@@ -315,6 +339,30 @@ function fillChunk(state: WorldState, input: ChunkGenInput, index: number): void
   }
 }
 
+/**
+ * Whether a hidden deposit tile shows a surface hint: it is its deposit's
+ * richest tile (no neighbour of the same kind in its chunk holds more; ties go
+ * to the lower tile) and the map's roll for it falls under the percentage.
+ * Deposits never cross a chunk edge, so only tiles of the chunk are compared.
+ */
+function hintAt(state: WorldState, col: number, row: number, value: number): boolean {
+  if (hash2(state.hintSalt, col, row) % 100 >= state.hintPercent) return false;
+  const kind = value >>> 16;
+  const amount = value & 0xffff;
+  const steps = offsetSteps(row);
+  for (let d = 0; d < 6; d++) {
+    const nc = col + steps[d]![0];
+    const nr = row + steps[d]![1];
+    if (nc >> CHUNK_SHIFT !== col >> CHUNK_SHIFT || nr >> CHUNK_SHIFT !== row >> CHUNK_SHIFT) continue;
+    if (!state.layers.inBounds(nc, nr)) continue;
+    const other = state.deposits.get(nc, nr);
+    if (other === undefined || other >>> 16 !== kind) continue;
+    const more = other & 0xffff;
+    if (more > amount || (more === amount && (nr < row || (nr === row && nc < col)))) return false;
+  }
+  return true;
+}
+
 /** One chunk for the renderer. Generates it if needed, which never changes the state hash. */
 /**
  * The worlds whose overview went out in a snapshot already. View only, so it is kept
@@ -331,6 +379,7 @@ export function chunkData(state: WorldState, index: number): WorldChunkData {
   const tiles = state.deposits.tilesInChunk(index);
   const deposits = new Int32Array(tiles.length * 2);
   const outcrops: number[] = [];
+  const hints: number[] = [];
   tiles.forEach((t, k) => {
     const col = t % width;
     const row = (t - col) / width;
@@ -341,6 +390,8 @@ export function chunkData(state: WorldState, index: number): WorldChunkData {
     const kind = value >>> 16;
     if (state.visibleDeposits[kind])
       outcrops.push(local, kind, depletionStage(value & 0xffff, state.depositMin[kind]!));
+    if (state.hiddenDeposits[kind] && state.hintPercent > 0 && hintAt(state, col, row, value))
+      hints.push(local, kind);
   });
   const layers: Record<string, LayerArray> = {};
   for (const layer of state.layers.shownLayers()) {
@@ -354,6 +405,7 @@ export function chunkData(state: WorldState, index: number): WorldChunkData {
     trees: state.trees.chunk(index)?.slice() ?? null,
     deposits,
     outcrops: Int32Array.from(outcrops),
+    hints: Int32Array.from(hints),
     layers,
   };
 }
@@ -516,7 +568,13 @@ const OPEN_REACH = 40;
  * rule alone keeps a door from opening onto a wall, but a ring of walls a step
  * further out can still close a few tiles in.
  */
-function sealsPocket(state: WorldState, water: ReadonlySet<number>, col: number, row: number, door: number): boolean {
+function sealsPocket(
+  state: WorldState,
+  water: ReadonlySet<number>,
+  col: number,
+  row: number,
+  door: number,
+): boolean {
   const { layers } = state;
   const w = layers.widthTiles;
   const steps = offsetSteps(row);
@@ -629,6 +687,7 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
     trees: { stages: 4, ticksPerStage: 3000, reseedPercent: 30 },
     fish: { stockPerTile: 2, maxStockPerBody: 20000, recoverPercentPerDay: 5 },
     build: { unbuildableTerrains: ['deep-water', 'shallow-water'], maxSlope: 3 },
+    surfaceHintPercent: 0,
   },
 
   init(ctx) {
@@ -649,6 +708,9 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
       stumps: layers.registerDense({ id: 'stumps', type: 'u8', owner: 'world', shown: true }),
       visibleDeposits: config.deposits.map((d) => d.visible === true),
       depositMin: config.deposits.map((d) => d.minAmount),
+      hiddenDeposits: config.deposits.map((d) => d.hidden === true),
+      hintPercent: config.surfaceHintPercent,
+      hintSalt: 0,
       plan: null,
       starts: [],
       fish: new Uint32Array(1),
@@ -679,6 +741,7 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
     const plan = fixedState(buildPlan(seed, layers.widthTiles, layers.heightTiles, config.generation));
     state.plan = plan;
     state.starts = plan.starts;
+    state.hintSalt = plan.digest;
 
     // Fish: every body starts full, capped by its size.
     state.fish = new Uint32Array(plan.bodyCount);
@@ -742,6 +805,7 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
         starts: state.starts,
         climate: (col, row) => climateAt(state, col, row),
         depositKinds: config.deposits.map((d) => d.name),
+        hiddenDeposits: [...state.hiddenDeposits],
         deposit(col, row) {
           if (!layers.inBounds(col, row)) return null;
           const v = state.deposits.get(col, row);
@@ -857,6 +921,7 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
           if (reason !== null) state.build.reject(ctx.tick, kind, col, row, reason);
           return reason === null;
         },
+        rejectBuild: (col, row, kind, reason) => state.build.reject(ctx.tick, kind, col, row, reason),
       },
     };
   },

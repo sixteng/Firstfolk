@@ -35,6 +35,8 @@ export interface FrameBuilding {
   noResource?: boolean;
   /** Model variant to draw; left out, the tile's hash picks one (debug views set it). */
   variant?: number;
+  /** Its worker works away from the building, on this tile (a prospector digging). */
+  workAt?: { col: number; row: number };
 }
 
 export interface FrameHouse {
@@ -123,6 +125,14 @@ export interface FrameSnapshot {
   tradeLinks?: Int32Array;
   /** Settlers placed by hand, for debug views. The game never sends these. */
   figures?: FrameFigure[];
+  /**
+   * Prospecting: which deposit kinds are hidden (by World's kind index), and
+   * whether the game shows them all (hidden deposits off). Finds come with the
+   * world chunks, in the knowledge layer.
+   */
+  minerals?: { hidden: boolean[]; revealAll: boolean };
+  /** Finds for the logistics map's Minerals layer: col, row, deposit kind index, per find. */
+  mineralFinds?: Int32Array;
 }
 
 /** View settings that override what the snapshot says. For playtests and art review; never game state. */

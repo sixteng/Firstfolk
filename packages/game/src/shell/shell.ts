@@ -2,7 +2,16 @@
 /// settings. It never touches the simulation: it hands the host a game to start
 /// and asks the host to save.
 import { el } from '../ui/dom';
-import { encodeMapCode, MAP_OPTIONS, NORMAL_MAP, parseMapCode, type MapSettings } from '../sim/mapSettings';
+import {
+  encodeMapCode,
+  MAP_OPTIONS,
+  NORMAL_MAP,
+  NORMAL_RULES,
+  parseMapCode,
+  RULE_OPTIONS,
+  type GameRules,
+  type MapSettings,
+} from '../sim/mapSettings';
 import type { GameSetup } from '../sim/saveGame';
 import {
   DEFAULT_PREFS,
@@ -240,11 +249,22 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
       selects.set(option.key, select);
       grid.append(el('label', { title: option.help }, option.label), select);
     }
+    // Game rules: not part of the map, so not in the seed code.
+    let rules: GameRules = { ...NORMAL_RULES };
+    const ruleBoxes = new Map<keyof GameRules, HTMLInputElement>();
+    const ruleGrid = el('div', { class: 'shell-form' });
+    for (const option of RULE_OPTIONS) {
+      const box = el('input', { type: 'checkbox', title: option.help });
+      box.checked = rules[option.key];
+      box.onchange = () => (rules = { ...rules, [option.key]: box.checked });
+      ruleBoxes.set(option.key, box);
+      ruleGrid.append(el('label', { title: option.help }, option.label), box);
+    }
     const start = button(
       'Start',
       () => {
         if (code.classList.contains('bad')) return notify('Fix the seed code first', true);
-        host.launch({ kind: 'new', setup: { seed, map } });
+        host.launch({ kind: 'new', setup: { seed, map, rules: { ...rules } } });
       },
       { class: 'primary' },
     );
@@ -255,6 +275,8 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
       codeNote,
       el('h3', {}, 'Map'),
       grid,
+      el('h3', {}, 'Rules'),
+      ruleGrid,
       el(
         'div',
         { class: 'shell-actions' },
@@ -262,6 +284,8 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
           'Normal settings',
           () => {
             map = { ...NORMAL_MAP };
+            rules = { ...NORMAL_RULES };
+            for (const [key, box] of ruleBoxes) box.checked = rules[key];
             sync();
           },
           { class: 'quiet' },

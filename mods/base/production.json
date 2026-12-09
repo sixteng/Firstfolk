@@ -372,6 +372,24 @@
       "buildTicks": 420
     },
     {
+      "id": "prospector",
+      "name": "Prospector's hut",
+      "maxWorkers": 1,
+      "extraction": true,
+      "rations": true,
+      "cost": [
+        {
+          "good": "planks",
+          "amount": 2
+        },
+        {
+          "good": "stone",
+          "amount": 1
+        }
+      ],
+      "buildTicks": 240
+    },
+    {
       "id": "quarry",
       "name": "Quarry",
       "maxWorkers": 2,
@@ -997,6 +1015,13 @@
           "amount": 2
         }
       ]
+    },
+    {
+      "id": "prospect",
+      "building": "prospector",
+      "workTicks": 150,
+      "outputs": [],
+      "resource": "prospecting"
     },
     {
       "id": "salt",
