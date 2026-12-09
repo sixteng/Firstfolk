@@ -5,6 +5,14 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ## building
 
+### Bakery (`bakery`)
+
+![bakery](bakery.jpg)
+
+### Brewery (`brewery`)
+
+![brewery](brewery.jpg)
+
 ### Depot (level 0) (`depot-0`)
 
 ![depot-0](depot-0.jpg)
@@ -29,13 +37,25 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![house-2](house-2.jpg)
 
+### Mill (`mill`)
+
+![mill](mill.jpg)
+
 ### Quarry (`quarry`)
 
 ![quarry](quarry.jpg)
 
+### Salt works (`salt-works`)
+
+![salt-works](salt-works.jpg)
+
 ### Sawmill (`sawmill`)
 
 ![sawmill](sawmill.jpg)
+
+### Smokehouse (`smokehouse`)
+
+![smokehouse](smokehouse.jpg)
 
 ### Woodcutter's hut (`woodcutter`)
 

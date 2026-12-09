@@ -1,4 +1,8 @@
 {
+ "bakery": {
+  "meshHash": "d9cb0948f01e9f21",
+  "image": "bakery.jpg"
+ },
  "beer": {
   "meshHash": "e91238f5f3356dc7",
   "image": "beer.jpg"
@@ -6,6 +10,10 @@
  "bread": {
   "meshHash": "37c5d45cba6867ca",
   "image": "bread.jpg"
+ },
+ "brewery": {
+  "meshHash": "ae66653fd9d9fc74",
+  "image": "brewery.jpg"
  },
  "bricks": {
   "meshHash": "0ad323220d1e9576",
@@ -127,6 +135,10 @@
   "meshHash": "e5623ed0aa9bddf9",
   "image": "meat.jpg"
  },
+ "mill": {
+  "meshHash": "1539d41bbaf99a23",
+  "image": "mill.jpg"
+ },
  "offcuts": {
   "meshHash": "86c075c78e6f7d19",
   "image": "offcuts.jpg"
@@ -159,6 +171,10 @@
   "meshHash": "edcaed317b070c34",
   "image": "salt.jpg"
  },
+ "salt-works": {
+  "meshHash": "70b9b1f7e7d29875",
+  "image": "salt-works.jpg"
+ },
  "sawmill": {
   "meshHash": "d0586578b455e8b8",
   "image": "sawmill.jpg"
@@ -170,6 +186,10 @@
  "settler-pose": {
   "meshHash": "8a28f4e69fded75c",
   "image": "settler-pose.jpg"
+ },
+ "smokehouse": {
+  "meshHash": "58ab0d9ec67451ab",
+  "image": "smokehouse.jpg"
  },
  "stone": {
   "meshHash": "fa12a587d8eafed1",
