@@ -16,3 +16,63 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 ### Woodcutter's hut (`woodcutter`)
 
 ![woodcutter](woodcutter.jpg)
+
+## prop
+
+### Hat (baker) (`hat-baker`)
+
+![hat-baker](hat-baker.jpg)
+
+### Hat (builder) (`hat-builder`)
+
+![hat-builder](hat-builder.jpg)
+
+### Hat (carrier) (`hat-carrier`)
+
+![hat-carrier](hat-carrier.jpg)
+
+### Hat (farmer) (`hat-farmer`)
+
+![hat-farmer](hat-farmer.jpg)
+
+### Hat (miner) (`hat-miner`)
+
+![hat-miner](hat-miner.jpg)
+
+### Hat (stonecutter) (`hat-stonecutter`)
+
+![hat-stonecutter](hat-stonecutter.jpg)
+
+### Hat (woodcutter) (`hat-woodcutter`)
+
+![hat-woodcutter](hat-woodcutter.jpg)
+
+### Tool (axe) (`tool-axe`)
+
+![tool-axe](tool-axe.jpg)
+
+### Tool (hammer) (`tool-hammer`)
+
+![tool-hammer](tool-hammer.jpg)
+
+### Tool (pick) (`tool-pick`)
+
+![tool-pick](tool-pick.jpg)
+
+### Tool (saw) (`tool-saw`)
+
+![tool-saw](tool-saw.jpg)
+
+### Tool (scythe) (`tool-scythe`)
+
+![tool-scythe](tool-scythe.jpg)
+
+## settler
+
+### Settler (`settler`)
+
+![settler](settler.jpg)
+
+### Settler poses (review only) (`settler-pose`)
+
+![settler-pose](settler-pose.jpg)

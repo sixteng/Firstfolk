@@ -1,7 +1,7 @@
 """Bake vertex animation textures (VAT) for the settler.
 
 usage:
-  python art/tools/vat.py [--out DIR] [--sheet DIR]
+  python art/tools/vat.py [--out DIR] [--sheet DIR | --no-sheet]
 
 Run build.py for `settler` first: the bake reads each exported variant (models/settler/v<k>.glb), maps
 its vertices back to the procedural body through the `_VID` attribute, then redraws the body once per
@@ -14,7 +14,8 @@ frame (parts/settler.py: same parts, same order, so the same topology) and write
                                     as [px, py, pz, qx, qy, qz, qw] in glTF axes and world units
 
 Vertex i of the texture is vertex i of the glTF POSITION accessor. --sheet renders a strip of frames
-per clip (from the baked data, so it also checks the bake) into DIR/settler-vat.jpg.
+per clip (from the baked data, so it also checks the bake) into DIR/settler-vat.jpg
+(default art/reference/extra/, also copied to /mnt/project-files/art/review/).
 """
 import sys, os, json, struct, math
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -163,6 +164,10 @@ def sheet(meta, out, sheet_dir):
         os.remove(f)
     os.rmdir(tmp)
     print("   sheet:", out_img.filepath_raw)
+    shared = "/mnt/project-files/art/review"
+    if os.path.isdir(shared):
+        import shutil
+        shutil.copy(out_img.filepath_raw, os.path.join(shared, "settler-vat.jpg"))
 
 
 def _st(b):
@@ -189,8 +194,9 @@ def main(argv):
         print(f"== settler v{v}: {var['vertexCount']} verts x {var['rows']} rows")
     with open(os.path.join(out, "models", "settler", "vat.json"), "w") as f:
         json.dump(js, f, separators=(",", ":"))
-    if "--sheet" in argv:
-        sheet(meta, out, os.path.join(build.ROOT, argv[argv.index("--sheet") + 1]))
+    if "--no-sheet" not in argv:
+        sheet(meta, out, os.path.join(build.ROOT, argv[argv.index("--sheet") + 1] if "--sheet" in argv
+                                      else os.path.join("art", "reference", "extra")))
     return 0
 
 

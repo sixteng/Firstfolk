@@ -1,4 +1,32 @@
 {
+ "hat-baker": {
+  "meshHash": "05633f90e5f6bf81",
+  "image": "hat-baker.jpg"
+ },
+ "hat-builder": {
+  "meshHash": "26e2db158c877270",
+  "image": "hat-builder.jpg"
+ },
+ "hat-carrier": {
+  "meshHash": "4b3d623e7d92dc54",
+  "image": "hat-carrier.jpg"
+ },
+ "hat-farmer": {
+  "meshHash": "dd507eb7d67b59a7",
+  "image": "hat-farmer.jpg"
+ },
+ "hat-miner": {
+  "meshHash": "32fd56a6cf914dfe",
+  "image": "hat-miner.jpg"
+ },
+ "hat-stonecutter": {
+  "meshHash": "640b8c83414c030c",
+  "image": "hat-stonecutter.jpg"
+ },
+ "hat-woodcutter": {
+  "meshHash": "cc99900957e9cffc",
+  "image": "hat-woodcutter.jpg"
+ },
  "quarry": {
   "meshHash": "21a31aa9ff350ffb",
   "image": "quarry.jpg"
@@ -6,6 +34,34 @@
  "sawmill": {
   "meshHash": "d0586578b455e8b8",
   "image": "sawmill.jpg"
+ },
+ "settler": {
+  "meshHash": "15a0dbd45836330b",
+  "image": "settler.jpg"
+ },
+ "settler-pose": {
+  "meshHash": "fb9028533e104616",
+  "image": "settler-pose.jpg"
+ },
+ "tool-axe": {
+  "meshHash": "cb5cd4e87ad276d5",
+  "image": "tool-axe.jpg"
+ },
+ "tool-hammer": {
+  "meshHash": "0df8e9fb5fc8052e",
+  "image": "tool-hammer.jpg"
+ },
+ "tool-pick": {
+  "meshHash": "09b55008da4c2a85",
+  "image": "tool-pick.jpg"
+ },
+ "tool-saw": {
+  "meshHash": "3ef5e10d9f4fc065",
+  "image": "tool-saw.jpg"
+ },
+ "tool-scythe": {
+  "meshHash": "119fcf1288daae54",
+  "image": "tool-scythe.jpg"
  },
  "woodcutter": {
   "meshHash": "81f6ba597221a838",
