@@ -1,0 +1,75 @@
+import type { Hasher } from '@game/sim';
+
+/** What a place command puts down. Vetoes may treat them differently (a house needs a depot area). */
+export const BUILD_KINDS = ['hq', 'house', 'depot', 'building'] as const;
+export type BuildKind = (typeof BUILD_KINDS)[number];
+
+/**
+ * One rule of "can I build here?". Any veto can say no. Vetoes run by
+ * priority, then id, never in registration order, so every machine gets the
+ * same first reason. The reason is a short code such as "occupied"; the UI
+ * turns it into words.
+ */
+export interface BuildVeto {
+  id: string;
+  /** Lower runs first. World's ground rules are 0. */
+  priority: number;
+  check(col: number, row: number, kind: BuildKind): string | null;
+}
+
+export interface BuildConfig {
+  /** Terrain names nothing can be built on. */
+  unbuildableTerrains: string[];
+  /** Steepest height step to any neighbour that still takes a building. */
+  maxSlope: number;
+}
+
+/** A place command the rules turned down, for the player's HUD. */
+export interface BuildRejection {
+  /** Counts up from 1 over the game, so the UI can tell new rejections from old. */
+  seq: number;
+  tick: number;
+  kind: BuildKind;
+  col: number;
+  row: number;
+  reason: string;
+}
+
+/** How many recent rejections the snapshot carries. */
+const KEEP_REJECTIONS = 8;
+
+export class BuildRules {
+  private readonly vetoes: BuildVeto[] = [];
+  readonly rejections: BuildRejection[] = [];
+  private seq = 0;
+
+  add(veto: BuildVeto): void {
+    if (this.vetoes.some((v) => v.id === veto.id)) throw new Error(`Build veto "${veto.id}" added twice`);
+    if (!Number.isInteger(veto.priority))
+      throw new Error(`Build veto "${veto.id}": priority must be an integer`);
+    this.vetoes.push(veto);
+    this.vetoes.sort((a, b) => a.priority - b.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  }
+
+  /** The first veto's reason, or null if the tile takes it. */
+  check(col: number, row: number, kind: BuildKind): string | null {
+    for (const veto of this.vetoes) {
+      const reason = veto.check(col, row, kind);
+      if (reason !== null) return reason;
+    }
+    return null;
+  }
+
+  reject(tick: number, kind: BuildKind, col: number, row: number, reason: string): void {
+    this.rejections.push({ seq: ++this.seq, tick, kind, col, row, reason });
+    if (this.rejections.length > KEEP_REJECTIONS) this.rejections.shift();
+  }
+
+  hash(h: Hasher): void {
+    h.u32(this.seq).u32(this.rejections.length);
+    for (const r of this.rejections) h.u32(r.tick).string(r.kind).i32(r.col).i32(r.row).string(r.reason);
+  }
+}
+
+export const isBuildKind = (v: unknown): v is BuildKind =>
+  typeof v === 'string' && (BUILD_KINDS as readonly string[]).includes(v);

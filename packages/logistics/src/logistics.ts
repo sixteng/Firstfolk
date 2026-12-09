@@ -287,19 +287,49 @@ function emitBunks(s: LogisticsState, ctx: Ctx, d: number): void {
   ctx.emit('workforce/depotBunks', { site: s.dSite[d]!, bunks: s.dLevel[d]! >= 0 ? s.dWanted[d]! : 0 });
 }
 
-function placeDepot(s: LogisticsState, ctx: Ctx, col: number, row: number): number {
-  const world = ctx.service('world');
-  if (!world.layers.inBounds(col, row)) return -1;
-  // The depot must stand on ground porters can walk.
+/** Whether porters can walk onto a tile: a depot must stand on such ground. */
+function walkable(ctx: Ctx, col: number, row: number): boolean {
   const p = profileOf(ctx);
-  let passable = false;
   for (const [nc, nr] of [
     [col + 1, row],
     [col - 1, row],
   ] as const) {
-    if (pf(ctx).stepCost(p, nc, nr, col, row) > 0) passable = true;
+    if (pf(ctx).stepCost(p, nc, nr, col, row) > 0) return true;
   }
-  if (!passable) return -1;
+  return false;
+}
+
+/** The live site standing on a tile, or -1. Depots, houses and buildings all have one. */
+function siteAt(s: LogisticsState, col: number, row: number): number {
+  for (let site = 0; site < s.sCol.length; site++) {
+    if (s.sAlive[site] && s.sCol[site] === col && s.sRow[site] === row) return site;
+  }
+  return -1;
+}
+
+/**
+ * Logistics' build rules: one thing per tile; houses and buildings inside a
+ * depot area; depots on walkable ground. The HQ may go anywhere: its settlers
+ * join a network once a depot reaches it.
+ */
+function addBuildVeto(s: LogisticsState, ctx: Ctx): void {
+  ctx.service('world').addBuildVeto({
+    id: 'logistics/sites',
+    priority: 100,
+    check(col, row, kind) {
+      if (siteAt(s, col, row) >= 0) return 'occupied';
+      if (kind === 'depot') return walkable(ctx, col, row) ? null : 'not-walkable';
+      if (kind === 'house' || kind === 'building')
+        return coverDepot(s, ctx, col, row) >= 0 ? null : 'no-depot';
+      return null;
+    },
+  });
+}
+
+function placeDepot(s: LogisticsState, ctx: Ctx, col: number, row: number): number {
+  const world = ctx.service('world');
+  if (!world.layers.inBounds(col, row)) return -1;
+  if (!walkable(ctx, col, row)) return -1;
   for (const d of liveDepots(s)) if (s.dCol[d] === col && s.dRow[d] === row) return -1;
 
   const d = s.dLevel.length;
@@ -992,6 +1022,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       band: world.layers.registerDense({ id: 'path-band', owner: 'logistics', type: 'u8', shown: true }),
     };
     profileOf(ctx); // fail early on an unknown profile
+    addBuildVeto(s, ctx);
     if (ctx.config.startDepot && world.starts.length > 0) {
       const { col, row } = world.starts[0]!;
       const d = placeDepot(s, ctx, col, row);
@@ -1091,7 +1122,9 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
     /** { col, row } */
     'logistics/placeDepot'(s, d, ctx) {
       const o = obj(d);
-      if (o && isInt(o['col']) && isInt(o['row'])) placeDepot(s, ctx, o['col'], o['row']);
+      if (!o || !isInt(o['col']) || !isInt(o['row'])) return;
+      if (ctx.service('world').permitBuild(o['col'], o['row'], 'depot'))
+        placeDepot(s, ctx, o['col'], o['row']);
     },
     /** { depot } */
     'logistics/removeDepot'(s, d, ctx) {

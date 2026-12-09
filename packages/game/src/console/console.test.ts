@@ -4,6 +4,12 @@ import { createGameSim } from '../sim/createGameSim';
 import { SimConsole } from './simConsole';
 import { parseStatements } from './words';
 
+/** A tile near the start the build rules allow, as "col row". */
+const spot = (c: SimConsole, kind = 'building') => {
+  const t = c.exec(`build-spot ${kind}`).value as { col: number; row: number };
+  return `${t.col} ${t.row}`;
+};
+
 describe('console parsing', () => {
   it('splits statements on lines and ;, keeps quotes, drops comments', () => {
     const st = parseStatements(
@@ -27,11 +33,12 @@ describe('sim console', () => {
 
   it('sends module commands through the command stream', () => {
     const c = start();
-    expect(c.exec('add-stock tools 5; place woodcutter 10 12').ok).toBe(true);
+    const at = spot(c);
+    expect(c.exec(`add-stock tools 5; place woodcutter ${at}`).ok).toBe(true);
     expect(c.exec('buildings').value).toEqual([]);
     c.exec('step');
     const [b] = c.exec('buildings').value as { type: string; col: number }[];
-    expect(b).toMatchObject({ type: 'woodcutter', col: 10 });
+    expect(b).toMatchObject({ type: 'woodcutter', col: Number(at.split(' ')[0]) });
     // Base game: the start depot holds 16 tools; every good has a Keep target of 20
     // until a Keep line says otherwise.
     expect(c.exec('stock').value).toContainEqual({ good: 'tools', stock: 21, keep: 20 });
@@ -51,7 +58,9 @@ describe('sim console', () => {
 
   it('replays its history headlessly to the same state hash', () => {
     const c = start(11);
-    c.exec('add-stock tools 5; place woodcutter 7 7; keep logs 10; step 40; place well 9 9; step 300');
+    c.exec(`add-stock tools 5; place woodcutter ${spot(c)}; keep logs 10; step 40`);
+    c.exec(`place well ${spot(c)}; step 300`);
+    expect((c.exec('buildings').value as unknown[]).length).toBe(2);
     // A UI command, scheduled ahead like the worker does.
     c.send('production/setWorkers', { id: 0, count: 0 }, 2);
     c.exec('step 100');
@@ -205,7 +214,7 @@ describe('production console', () => {
 
   it("overrides one building's ration cap and hands it back to the network", () => {
     const c = start();
-    c.exec('place smelter 5 5; step; building-ration 0 good; step');
+    c.exec(`place smelter ${spot(c)}; step; building-ration 0 good; step`);
     expect(c.exec('building 0').value).toMatchObject({ type: 'smelter', rationOverride: 'good' });
     c.exec('building-ration 0 network; step');
     expect(c.exec('building 0').value).toMatchObject({ rationOverride: null });
@@ -231,7 +240,9 @@ describe('production console', () => {
 
 describe('headless runner', () => {
   it('runs a script and reports stats', () => {
-    const report = runHeadless({ seed: 3, script: 'add-stock tools 2\nplace quarry 4 4', ticks: 50 });
+    const at = createGameSim(3).sim.query('build-spot', ['building']) as { col: number; row: number };
+    const script = `add-stock tools 2\nplace quarry ${at.col} ${at.row}`;
+    const report = runHeadless({ seed: 3, script, ticks: 50 });
     expect(report).toMatchObject({ ok: true, seed: 3, mods: [{ id: 'base' }] });
     expect(report.stats).toMatchObject({ tick: 50, 'production-stats': { buildings: 1 } });
   });
