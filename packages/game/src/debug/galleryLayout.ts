@@ -178,6 +178,11 @@ export interface GalleryOptions {
    * for measuring frame time. 0 or absent: none.
    */
   stress?: number;
+  /**
+   * Porters walking back and forth in the stress town (needs `stress`), the
+   * way the game moves them, for measuring settlers and their lanterns. 0 or absent: none.
+   */
+  walkers?: number;
 }
 
 /** Stress town spacing: columns and rows between buildings, and buildings per row. */
@@ -429,6 +434,21 @@ export class Gallery {
             residents: 3,
             variant: k,
           });
+      }
+      // Porters on the rows between the buildings, four tiles each way, half of them laden.
+      const lines = Math.ceil((stress + homes) / STRESS_PER_ROW) * 2;
+      const span = (STRESS_PER_ROW - 1) * STRESS_GAP_COL - 4;
+      for (let k = 0; k < (o.walkers ?? 0); k++) {
+        const line = k % lines;
+        const r = row + Math.floor(line / 2) * STRESS_GAP_ROW + 1 + (line % 2);
+        const c = statesCol + ((Math.floor(k / lines) * 7 + line * 3) % span);
+        this.walkers.push({
+          id: 10_000 + k,
+          a: [c, r],
+          b: [c + 4, r],
+          good: k % 2 === 0 ? k % o.goods.length : -1,
+          caravan: false,
+        });
       }
       row += Math.ceil((stress + homes) / STRESS_PER_ROW) * STRESS_GAP_ROW + 4;
     }

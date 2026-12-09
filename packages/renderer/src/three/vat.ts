@@ -167,15 +167,14 @@ export class VatSettler {
   }
 
   /** The rows to show for a clip, `phase` loops in (any real; the fraction is what counts). */
-  frame(clipName: string, phase: number): VatFrame {
+  frame(clipName: string, phase: number, out: VatFrame = { row0: 0, row1: 0, frac: 0 }): VatFrame {
     const clip = this.clips.get(clipName) ?? this.clips.get('idle') ?? [...this.clips.values()][0]!;
     const f = (phase - Math.floor(phase)) * clip.frames;
     const i = Math.floor(f);
-    return {
-      row0: clip.firstRow + i,
-      row1: clip.firstRow + ((i + 1) % clip.frames),
-      frac: f - i,
-    };
+    out.row0 = clip.firstRow + i;
+    out.row1 = clip.firstRow + ((i + 1) % clip.frames);
+    out.frac = f - i;
+    return out;
   }
 
   /**
@@ -194,6 +193,24 @@ export class VatSettler {
     const q = (k: number) => a[k]! + (b[k]! * sign - a[k]!) * t;
     quat.set(q(3), q(4), q(5), q(6)).normalize();
     out.compose(vec.set(lerp(0), lerp(1), lerp(2)), quat, one);
+    return true;
+  }
+
+  /** Just where a socket is (no turn), in the settler's own space: cheaper, for lanterns. */
+  socketPoint(
+    variant: number,
+    name: string,
+    frame: VatFrame,
+    out: { x: number; y: number; z: number },
+  ): boolean {
+    const rows = this.variants[variant % this.variants.length]!.sockets[name];
+    const a = rows?.[frame.row0];
+    const b = rows?.[frame.row1];
+    if (!a || !b) return false;
+    const t = frame.frac;
+    out.x = a[0]! + (b[0]! - a[0]!) * t;
+    out.y = a[1]! + (b[1]! - a[1]!) * t;
+    out.z = a[2]! + (b[2]! - a[2]!) * t;
     return true;
   }
 

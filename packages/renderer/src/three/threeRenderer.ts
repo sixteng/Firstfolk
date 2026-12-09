@@ -221,6 +221,8 @@ export async function createThreeRenderer(
     grid: false,
     /** Life effects: fire flicker, moving parts, smoke, light pools, sparks. Off for comparisons. */
     life: true,
+    /** Lanterns settlers carry at night (with life effects on). Off for comparisons. */
+    lanterns: true,
   };
   const overrides: ViewOverrides = { construction: null, hour: null, season: null };
   const matrix = new THREE.Matrix4();
@@ -936,6 +938,7 @@ export async function createThreeRenderer(
           zoom: camera.zoom,
         },
         overlays['life']! && !map,
+        overlays['lanterns']!,
       );
       entities.draw(now, artSeason, overrides, map, clock);
       life.end();

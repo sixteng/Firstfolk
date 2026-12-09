@@ -49,8 +49,9 @@ interface GalleryApi {
    * Frame cost with life effects on and off, here and now: mean frame interval and
    * CPU time of render() over `frames` frames, and the time per synchronous capture
    * (draw plus a GPU readback, so GPU work is counted too) over `captures`.
+   * `overlay` picks what is switched: 'life' (default) or 'lanterns' alone.
    */
-  bench(frames?: number, captures?: number): Promise<Record<'on' | 'off', BenchResult>>;
+  bench(frames?: number, captures?: number, overlay?: string): Promise<Record<'on' | 'off', BenchResult>>;
 }
 
 interface BenchResult {
@@ -96,9 +97,11 @@ async function main(): Promise<void> {
   };
 
   // ?stress=500 adds a town of that many working buildings for measuring frame time;
+  // &walkers=5000 adds that many porters walking among them (lanterns at night);
   // &standin=1 gives buildings whose art has no life markers yet stand-in smoke, pools and sparks.
   const params = new URLSearchParams(location.search);
   const stress = Number(params.get('stress') ?? 0) || 0;
+  const walkers = Number(params.get('walkers') ?? 0) || 0;
   const manifest = params.get('standin') === '1' ? withStandInLife(MANIFEST) : MANIFEST;
   const renderer = await createThreeRenderer(canvas, {
     assets: manifest,
@@ -112,7 +115,7 @@ async function main(): Promise<void> {
   const buildingTypes = baseProduction.buildings.map((b) => b.id);
   const goods = baseProduction.goods.map((g) => g.id);
   let variant = 0;
-  let gallery = new Gallery({ manifest, buildingTypes, goods, variant, stress });
+  let gallery = new Gallery({ manifest, buildingTypes, goods, variant, stress, walkers });
   let selected: GalleryItem | null = null;
   let showLabels = true;
 
@@ -421,7 +424,7 @@ async function main(): Promise<void> {
       variantSel.value = String(v);
       // Same layout and tiles except the states section; keep the ground edits that still have their item.
       const edits = [...gallery.edits];
-      gallery = new Gallery({ manifest, buildingTypes, goods, variant, stress });
+      gallery = new Gallery({ manifest, buildingTypes, goods, variant, stress, walkers });
       for (const [id, e] of edits) if (gallery.item(id)) gallery.edits.set(id, e);
       gallery.edit('', null);
       selected = selected ? (gallery.item(selected.id) ?? null) : null;
@@ -440,7 +443,7 @@ async function main(): Promise<void> {
       renderer.setOverlay('life', on);
       lifeBox.checked = on;
     },
-    async bench(frames = 120, captures = 20) {
+    async bench(frames = 120, captures = 20, overlay = 'life') {
       const waitFrames = (n: number) =>
         new Promise<void>((resolve) => {
           const until = frameCount + n;
@@ -459,12 +462,13 @@ async function main(): Promise<void> {
         const captureMs = (performance.now() - t0) / captures;
         return { frameMs: mean(0), renderCpuMs: mean(1), captureMs };
       };
-      const was = renderer.overlays()['life'] ?? true;
-      api.life(true);
+      const set = (on: boolean) => (overlay === 'life' ? api.life(on) : renderer.setOverlay(overlay, on));
+      const was = renderer.overlays()[overlay] ?? true;
+      set(true);
       const on = await run();
-      api.life(false);
+      set(false);
       const off = await run();
-      api.life(was);
+      set(was);
       const round = (r: BenchResult) =>
         Object.fromEntries(
           Object.entries(r).map(([k, v]) => [k, Math.round(v * 100) / 100]),

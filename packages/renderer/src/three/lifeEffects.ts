@@ -28,6 +28,7 @@ import {
   SPARKS_PER_EMITTER,
   type Emitter,
 } from './life';
+import { Lanterns } from './lanternEffects';
 import { flicker, hash11, type SharedUniforms } from './materials';
 
 /** Most smoke puffs drawn at once; the emitters nearest the view centre get theirs first. */
@@ -83,7 +84,7 @@ class Candidates {
 }
 
 /** One instanced batch whose instances are placed by their own attributes, not matrices. */
-class Batch {
+export class Batch {
   readonly mesh: THREE.InstancedMesh;
   private readonly attrs: THREE.InstancedBufferAttribute[];
   private dirty = false;
@@ -121,11 +122,28 @@ class Batch {
     }
   }
 
+  /** Write instance i's attribute k, no questions asked: for instances that move every frame. */
+  put(k: number, i: number, x: number, y: number, z: number, w: number): void {
+    const arr = this.attrs[k]!.array as Float32Array;
+    const o = i * 4;
+    arr[o] = x;
+    arr[o + 1] = y;
+    arr[o + 2] = z;
+    arr[o + 3] = w;
+    this.dirty = true;
+  }
+
   finish(count: number, visible: boolean): void {
     if (count !== this.mesh.count) this.dirty = true;
     this.mesh.count = count;
     this.mesh.visible = visible && count > 0;
-    if (this.dirty) for (const a of this.attrs) a.needsUpdate = true;
+    // Upload only the instances drawn, not the whole capacity.
+    if (this.dirty && count > 0)
+      for (const a of this.attrs) {
+        a.clearUpdateRanges();
+        a.addUpdateRange(0, count * 4);
+        a.needsUpdate = true;
+      }
     this.dirty = false;
   }
 
@@ -164,12 +182,15 @@ export class LifeEffects {
   private lastKey: number[] | null = null;
   /** Puffs, pools and spark emitters drawn last frame, for the debug views. */
   readonly stats = { smoke: 0, puffs: 0, pools: 0, sparks: 0 };
+  /** Lanterns settlers carry at night; the settlers hand theirs in while they are drawn. */
+  readonly lanterns: Lanterns;
 
   constructor(
     private readonly scene: THREE.Scene,
     u: SharedUniforms,
     manifest: AssetManifest,
   ) {
+    this.lanterns = new Lanterns(scene, u, manifest.settlerScale ?? 1);
     const col = (name: string, fallback: number) => {
       const c = new THREE.Color().setHex(colourOf(manifest, name, fallback));
       return vec3(c.r, c.g, c.b) as Node<'vec3'>;
@@ -301,8 +322,9 @@ export class LifeEffects {
     return m;
   }
 
-  /** Start listing emitters for a frame seen from `view`. `on` false hides everything. */
-  begin(view: LifeView, on: boolean): void {
+  /** Start listing emitters for a frame seen from `view`. `on` false hides everything; `lanterns` false just the lanterns. */
+  begin(view: LifeView, on: boolean, lanterns = on): void {
+    this.lanterns.begin(view, on && lanterns);
     this.view = view;
     this.on = on;
     this.lod = lifeLod(view.zoom);
@@ -361,6 +383,7 @@ export class LifeEffects {
    * are as last frame, nothing is redone: the shaders animate on their own.
    */
   end(): void {
+    this.lanterns.end();
     const v = this.view;
     const key = [
       this.smokeC.count,
@@ -426,6 +449,7 @@ export class LifeEffects {
   }
 
   dispose(): void {
+    this.lanterns.dispose();
     this.smoke.dispose(this.scene);
     this.pools.dispose(this.scene);
     this.sparks.dispose(this.scene);

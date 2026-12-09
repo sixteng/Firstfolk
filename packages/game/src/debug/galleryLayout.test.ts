@@ -95,6 +95,29 @@ describe('graphics gallery layout', () => {
     for (const b of g.frame.buildings!) expect(b.row).toBeLessThan(g.heightChunks * 64);
   });
 
+  it('adds porters walking between the stress town buildings', () => {
+    const plain = make();
+    const g = new Gallery({
+      manifest: MANIFEST,
+      buildingTypes: baseProduction.buildings.map((b) => b.id),
+      goods: baseProduction.goods.map((g) => g.id),
+      variant: 0,
+      stress: 100,
+      walkers: 500,
+    });
+    const frame = g.stepWalkers();
+    expect((frame.porters!.length - plain.stepWalkers().porters!.length) / 4).toBe(500);
+    const footprint = new Set(
+      g.frame
+        .buildings!.map((b) => `${b.col},${b.row}`)
+        .concat(g.frame.houses!.map((h) => `${h.col},${h.row}`)),
+    );
+    for (let i = 0; i + 3 < frame.porters!.length; i += 4) {
+      expect(footprint.has(`${frame.porters![i]},${frame.porters![i + 1]}`)).toBe(false);
+      expect(frame.porters![i + 1]).toBeLessThan(g.heightChunks * 64);
+    }
+  });
+
   it('gives stand-in life effects only to buildings whose art has none', () => {
     const m = withStandInLife(MANIFEST);
     for (const [id, spec] of Object.entries(m.buildings)) {

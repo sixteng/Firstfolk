@@ -213,8 +213,15 @@ export class Entities {
   ) {
     this.models = new PoolSet(scene, material);
     this.goods = new PoolSet(scene, material, true);
-    this.settlers = new Settlers(scene, lib, manifest, uniforms, url, this.models, (m, good) =>
-      this.drawGood(m, good),
+    this.settlers = new Settlers(
+      scene,
+      lib,
+      manifest,
+      uniforms,
+      url,
+      this.models,
+      (m, good) => this.drawGood(m, good),
+      life?.lanterns ?? null,
     );
   }
 
