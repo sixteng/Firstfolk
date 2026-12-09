@@ -506,6 +506,7 @@ function startGame(launch: Launch, shell: Shell, prefs: Prefs, params: URLSearch
       root: document.body,
       sim: exec,
       isKey: (action, e) => isKey(prefs, action, e),
+      openMenu: () => shell.openMenu(),
     });
     window.playerUi = ui;
     const playerUi = ui;

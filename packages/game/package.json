@@ -13,6 +13,7 @@
     "@game/knowledge": "*",
     "@game/logistics": "*",
     "@game/mod-base": "*",
+    "@game/outcome": "*",
     "@game/pathfinding": "*",
     "@game/population": "*",
     "@game/production": "*",

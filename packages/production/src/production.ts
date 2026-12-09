@@ -256,6 +256,13 @@ declare module '@game/sim' {
     'production/produced': { building: number; recipe: string };
     /** A construction site was finished: the building starts hiring. */
     'production/built': { building: number };
+    /** A workplace's workers ran out of food (`hungry`), or ate again, or the workplace went. */
+    'production/hungry': { site: number; hungry: boolean };
+    /**
+     * Population: `count` workers at `site` left (moved away or left the
+     * settlement). They are already gone from the pool: the workplace hires again.
+     */
+    'workforce/leave': { site: number; count: number };
   }
 }
 
@@ -686,7 +693,10 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     tick(s, ctx) {
       for (let b = 0; b < s.type.length; b++) {
         if (s.type[b] === REMOVED) continue;
+        const wasHungry = s.status[b] === Status.WaitingForFood;
         tickBuilding(s, b, ctx);
+        const hungry = s.status[b] === Status.WaitingForFood;
+        if (hungry !== wasHungry) ctx.emit('production/hungry', { site: s.site[b]!, hungry });
         const def = s.tables.buildings[s.type[b]!]!;
         record(s, b, def.doorstepGoods.length + def.bufferGoods.length + s.status[b]!, 1);
       }
@@ -773,6 +783,8 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
       'production/remove'(s, d, ctx) {
         if (!isObj(d) || !alive(s, d['id'])) return;
         const b = d['id'];
+        if (s.status[b] === Status.WaitingForFood)
+          ctx.emit('production/hungry', { site: s.site[b]!, hungry: false });
         const network = ctx.service('network');
         ctx.service('workforce').release(s.site[b]!, s.workers[b]! + s.builders[b]!);
         if (network.abandon) {
@@ -1157,6 +1169,21 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     },
 
     on: {
+      'workforce/leave'(s, { site, count }) {
+        const c = s.bySiteC.get(site);
+        if (c !== undefined) {
+          s.cBuilders[c] = Math.max(0, s.cBuilders[c]! - count);
+          return;
+        }
+        const b = goodsAt(s, site);
+        if (b === undefined) return;
+        let left = count;
+        const w = Math.min(left, s.workers[b]!);
+        s.workers[b]! -= w;
+        left -= w;
+        s.builders[b] = Math.max(0, s.builders[b]! - left);
+      },
+
       'construction/start'(s, { site, kind, col, row }, ctx) {
         if (!isInt(site) || typeof kind !== 'string' || !isInt(col) || !isInt(row)) return;
         if (!ctx.config.construction) {

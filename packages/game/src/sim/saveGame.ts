@@ -2,6 +2,7 @@ import { CostField } from '@game/pathfinding';
 import type { EncodedState, SnapshotClasses } from '@game/sim';
 import { hashHex, SimConsole, type SimConsoleOptions } from '../console/simConsole';
 import { createGameSim, type GameMod, type GameSim } from './createGameSim';
+import { difficultyConfig, isDifficulty, type Difficulty } from './difficulty';
 import {
   encodeMapCode,
   isMapSettings,
@@ -18,6 +19,8 @@ export interface GameSetup {
   map: MapSettings;
   /** On/off rules such as hidden deposits. Missing ones are the normal rules (older saves have none). */
   rules?: Partial<GameRules>;
+  /** Normal when left out (saves from before difficulty). */
+  difficulty?: Difficulty;
 }
 
 /** One command from the command stream, at the tick it runs. */
@@ -78,7 +81,11 @@ export function startGame(
   options: Omit<SimConsoleOptions, 'seed' | 'code'> = {},
   mods: readonly GameMod[] = [],
 ): { game: GameSim; console: SimConsole } {
-  const game = createGameSim(setup.seed, mods, [mapConfig(setup.map), rulesConfig(setup.rules)]);
+  const game = createGameSim(setup.seed, mods, [
+    mapConfig(setup.map),
+    rulesConfig(setup.rules),
+    difficultyConfig(setup.difficulty),
+  ]);
   const code = encodeMapCode(setup.seed, setup.map);
   return { game, console: new SimConsole(game.sim, { ...options, seed: setup.seed, code }) };
 }
@@ -91,6 +98,7 @@ export function saveGame(setup: GameSetup, game: GameSim, console: SimConsole): 
     seed: setup.seed,
     map: { ...setup.map },
     rules: rulesOf(setup.rules),
+    ...(setup.difficulty && setup.difficulty !== 'normal' ? { difficulty: setup.difficulty } : {}),
     mods: game.mods.map((m) => ({ id: m.id, version: m.version })),
     modHash: hashHex(game.modHash),
     tick: game.sim.tick,
@@ -195,6 +203,8 @@ export function checkSave(value: unknown): { save: SaveGame | null; problem: str
   const int = (x: unknown) => typeof x === 'number' && Number.isInteger(x) && x >= 0;
   if (!int(v['seed']) || (v['seed'] as number) > 0xffffffff) return bad('The save has no valid seed.');
   if (!isMapSettings(v['map'])) return bad('The save has invalid map settings.');
+  if (v['difficulty'] !== undefined && !isDifficulty(v['difficulty']))
+    return bad('The save has an unknown difficulty.');
   if (!int(v['tick'])) return bad('The save has no valid tick.');
   if (typeof v['hash'] !== 'string' || typeof v['modHash'] !== 'string')
     return bad('The save has no state hash.');

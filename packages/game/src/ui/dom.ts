@@ -64,6 +64,17 @@ export const UI_CSS = `
 #ui-palette .ff-card .cost { display: flex; gap: 6px; justify-content: center; font-size: 12px; color: var(--ff-ink-soft); }
 #ui-palette .ff-card .free { font-style: italic; }
 /* locked: greyed, with what it still needs instead of what it makes */
+/* warnings in the top bar */
+#ui-top .ff-chip.alert { background: rgb(122 38 24 / 0.9); border-color: var(--ff-tile); cursor: help; }
+/* the defeat screen: a board over a dimmed world */
+#ui-defeat { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgb(20 12 6 / 0.55); z-index: 40; pointer-events: auto; }
+#ui-defeat[hidden] { display: none; }
+#ui-defeat .card { width: min(440px, 92vw); padding: 18px 22px; }
+#ui-defeat h2 { margin: 0 0 8px; }
+#ui-defeat h3 { margin: 12px 0 4px; font-size: 14px; }
+#ui-defeat ul { margin: 0; padding-left: 20px; }
+#ui-defeat .left, #ui-defeat .none { color: var(--ff-ink-soft); }
+#ui-defeat .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
 #ui-palette button.ff-card.locked { border-style: dashed; background: linear-gradient(#efe7d4, #d9ccae); cursor: help; }
 #ui-palette button.ff-card.locked .ff-card-pic { filter: grayscale(1) opacity(0.45); }
 #ui-palette button.ff-card.locked .name { color: var(--ff-ink-soft); }

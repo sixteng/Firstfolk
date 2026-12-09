@@ -1,4 +1,5 @@
 import { defineModule, intArg, isInt, isObj, maxArgs, type ModuleContext } from '@game/sim';
+import type { PeopleService } from '@game/outcome';
 import type { NetworkService, WorkforceService } from '@game/production';
 import type {} from '@game/time';
 import { hexDistance, offsetToAxial } from '@game/world';
@@ -30,9 +31,24 @@ export interface PopulationConfig {
   start: { settlers: number; quarters: number; clothed: boolean };
   /** New arrivals bring basic clothes. */
   arrivalsClothed: boolean;
-  /** Growth per network per day, in thousandths of a settler: a flat part plus a part per settler. */
+  /**
+   * Growth per player per day, in thousandths of a settler: a flat part plus a
+   * part per settler the player has. Newcomers go to the network with the most
+   * free homes and no shortage (no cold home, no hungry workplace); with none,
+   * nobody comes. They arrive at the HQ and walk on from there.
+   */
   growthFlatPermille: number;
   growthPerSettlerPermille: number;
+  /**
+   * Settlers leave over cold homes in winter and workplaces without food.
+   * After `leaveGraceDays` shortage days in a row, `leavePercent` of those
+   * affected leave each day (at least `leaveMinPerDay`). They move to another
+   * of the player's networks with room and no shortage first; porters go last.
+   */
+  leaving: boolean;
+  leaveGraceDays: number;
+  leavePercent: number;
+  leaveMinPerDay: number;
   /** Commutes up to this many tiles cost nothing. */
   commuteFreeTiles: number;
   /** Efficiency lost per tile beyond that, in percent. */
@@ -110,6 +126,10 @@ export const POPULATION_DEFAULTS: PopulationConfig = {
   arrivalsClothed: false,
   growthFlatPermille: 500,
   growthPerSettlerPermille: 10,
+  leaving: true,
+  leaveGraceDays: 3,
+  leavePercent: 5,
+  leaveMinPerDay: 1,
   commuteFreeTiles: 6,
   commuteLossPerTile: 3,
   commuteMaxLoss: 30,
@@ -151,8 +171,6 @@ export interface NetworkPool {
   porters: number;
   /** Migrants on their way here. They have a home reserved. */
   incoming: number;
-  /** Thousandths of a settler towards the next arrival. */
-  growthAcc: number;
   /** Clothed-settler-days towards the next set of worn-out clothes. */
   wearAcc: number;
   /** Winter days in a row with a cold home. */
@@ -216,6 +234,13 @@ export interface PopulationState {
   migrantCount: number[];
   migrantClothed: number[];
   migrantArrive: number[];
+  /** Thousandths of a settler towards the player's next arrival. */
+  growthAcc: number;
+  /** Workplaces whose workers have no food: site → whole days hungry so far. */
+  hungry: Map<number, number>;
+  /** Settlers who left the settlement for good, and who arrived, since the start. */
+  leftTotal: number;
+  arrivedTotal: number;
   /** site → house id. Derived, not hashed. */
   bySite: Map<number, number>;
   /** site → commute efficiency in percent. Derived from houses, cleared when they change. Not hashed. */
@@ -279,6 +304,8 @@ declare module '@game/sim' {
     'workforce/depotBunks': { site: number; bunks: number };
     /** The network founded the HQ: a finished depot at `site`. Its quarters and the first settlers move in. */
     'settlement/founded': { site: number; col: number; row: number };
+    /** Population: newcomers came to the player's settlement, bound for `network`. */
+    'population/arrived': { network: number; count: number };
     /** Population: how many porters now live at a depot. Sent whenever the number changes. */
     'workforce/porters': { site: number; porters: number };
     /**
@@ -300,7 +327,6 @@ function newPool(): NetworkPool {
     employed: 0,
     porters: 0,
     incoming: 0,
-    growthAcc: 0,
     wearAcc: 0,
     coldDays: 0,
     capacity: 0,
@@ -661,19 +687,11 @@ function newDay(s: PopulationState, ctx: Ctx): void {
       p.pop -= leave;
       p.clothed = Math.min(p.clothed, p.pop);
     }
-
-    // Growth: only with free homes and no cold home.
-    const room = p.capacity - p.pop - p.incoming;
-    if (n >= 0 && room > 0 && p.shortHouses === 0) {
-      p.growthAcc += cfg.growthFlatPermille + p.pop * cfg.growthPerSettlerPermille;
-      const arrivals = Math.min(room, Math.floor(p.growthAcc / 1000));
-      p.growthAcc -= Math.floor(p.growthAcc / 1000) * 1000;
-      p.pop += arrivals;
-      if (cfg.arrivalsClothed) p.clothed += arrivals;
-    } else {
-      p.growthAcc = 0;
-    }
   }
+
+  for (const site of sortedKeys(s.hungry)) s.hungry.set(site, s.hungry.get(site)! + 1);
+  if (cfg.leaving) leave(s, ctx);
+  grow(s, ctx);
 
   // Commutes as a daily flow from the nearest home, for worn paths.
   for (const site of sortedKeys(s.sites)) {
@@ -687,6 +705,173 @@ function newDay(s: PopulationState, ctx: Ctx): void {
       toCol: rec.col,
       toRow: rec.row,
       amount: rec.workers,
+    });
+  }
+}
+
+/** Settlers in a network short of something: a cold home, or a workplace with hungry workers. */
+function shortOf(s: PopulationState, network: number): boolean {
+  if (pool(s, network).shortHouses > 0) return true;
+  for (const site of s.hungry.keys()) if (s.sites.get(site)?.network === network) return true;
+  return false;
+}
+
+/**
+ * The player's network with the most free homes and no shortage, or -1. Ties
+ * go to the lower network id. `except`: a network to leave out.
+ */
+function roomiest(s: PopulationState, except = -1): number {
+  let best = -1;
+  let bestRoom = 0;
+  for (const n of sortedKeys(s.nets)) {
+    if (n < 0 || n === except || firstHouse(s, n) < 0) continue;
+    const p = s.nets.get(n)!;
+    const room = p.capacity - p.pop - p.incoming;
+    if (room > bestRoom && !shortOf(s, n)) {
+      best = n;
+      bestRoom = room;
+    }
+  }
+  return best;
+}
+
+const roomIn = (p: NetworkPool) => Math.max(0, p.capacity - p.pop - p.incoming);
+
+/** The HQ's quarters, or -1. */
+function hqHouse(s: PopulationState): number {
+  for (let h = 0; h < s.houseLevel.length; h++)
+    if (s.houseQuarters[h]! > 0 && s.houseLevel[h] !== REMOVED) return h;
+  return -1;
+}
+
+/**
+ * `count` settlers (`clothed` of them clothed) set off from house `from` to
+ * network `to`, where a home is kept for them. They are no longer counted
+ * where they came from: the caller has taken them out.
+ */
+function walk(s: PopulationState, from: number, to: number, count: number, clothed: number, ctx: Ctx): void {
+  const b = firstHouse(s, to);
+  pool(s, to).incoming += count;
+  const tiles = distance(s.houseCol[from]!, s.houseRow[from]!, s.houseCol[b]!, s.houseRow[b]!);
+  s.migrantTo.push(to);
+  s.migrantCount.push(count);
+  s.migrantClothed.push(clothed);
+  s.migrantArrive.push(ctx.tick + Math.max(1, tiles * ctx.config.migrationTicksPerTile));
+  ctx.emit('population/traffic', {
+    fromCol: s.houseCol[from]!,
+    fromRow: s.houseRow[from]!,
+    toCol: s.houseCol[b]!,
+    toRow: s.houseRow[b]!,
+    amount: count,
+  });
+}
+
+/**
+ * Growth, per player: the flat part plus a part per settler, into the network
+ * with the most free homes and no shortage. Nobody comes while no network
+ * qualifies. Newcomers arrive at the HQ and walk on.
+ */
+function grow(s: PopulationState, ctx: Ctx): void {
+  const cfg = ctx.config;
+  const to = roomiest(s);
+  if (to < 0) {
+    s.growthAcc = 0;
+    return;
+  }
+  let total = 0;
+  for (const n of sortedKeys(s.nets)) if (n >= 0) total += s.nets.get(n)!.pop + s.nets.get(n)!.incoming;
+  s.growthAcc += cfg.growthFlatPermille + total * cfg.growthPerSettlerPermille;
+  const whole = Math.floor(s.growthAcc / 1000);
+  s.growthAcc -= whole * 1000;
+  const p = pool(s, to);
+  const arrivals = Math.min(roomIn(p), whole);
+  if (arrivals <= 0) return;
+  s.arrivedTotal += arrivals;
+  const clothed = cfg.arrivalsClothed ? arrivals : 0;
+  const hq = hqHouse(s);
+  if (hq < 0 || s.houseNetwork[hq] === to) {
+    p.pop += arrivals;
+    p.clothed += clothed;
+  } else {
+    walk(s, hq, to, arrivals, clothed, ctx);
+  }
+  ctx.emit('population/arrived', { network: to, count: arrivals });
+}
+
+/**
+ * Settlers leave over shortages. Per network, those affected are the
+ * residents of cold homes once the network has been cold for the grace days,
+ * and the workers of workplaces hungry that long. A share of them goes each
+ * day: hungry workers first, then free settlers, then other workers; porters
+ * last. They move to another network with room and no shortage if there is
+ * one; the rest leave the settlement.
+ */
+function leave(s: PopulationState, ctx: Ctx): void {
+  const cfg = ctx.config;
+  const grace = cfg.leaveGraceDays;
+  for (const n of sortedKeys(s.nets)) {
+    if (n < 0) continue;
+    const p = s.nets.get(n)!;
+    let cold = 0;
+    if (p.coldDays >= grace) {
+      for (let h = 0; h < s.houseLevel.length; h++)
+        if (s.houseLevel[h] !== REMOVED && s.houseNetwork[h] === n && s.houseShort[h] === 1)
+          cold += s.houseResidents[h]!;
+    }
+    const hungrySites: number[] = [];
+    let hungry = 0;
+    for (const site of sortedKeys(s.hungry)) {
+      const rec = s.sites.get(site);
+      if (!rec || rec.network !== n || rec.workers === 0 || s.hungry.get(site)! < grace) continue;
+      hungrySites.push(site);
+      hungry += rec.workers;
+    }
+    const affected = Math.min(p.pop, cold + hungry);
+    if (affected === 0) continue;
+    const idle = free(p);
+    let count = Math.min(
+      affected,
+      Math.max(cfg.leaveMinPerDay, Math.floor((affected * cfg.leavePercent) / 100)),
+    );
+    const total = count;
+
+    // Who goes: workers of hungry workplaces, free settlers, other workers, porters.
+    const fromSite = (site: number, want: number) => {
+      const rec = s.sites.get(site)!;
+      const k = Math.min(want, rec.workers);
+      if (k <= 0) return 0;
+      rec.workers -= k;
+      p.employed -= k;
+      ctx.emit('workforce/leave', { site, count: k });
+      return k;
+    };
+    for (const site of hungrySites) if (count > 0) count -= fromSite(site, count);
+    count -= Math.min(count, idle);
+    for (const site of sortedKeys(s.sites).reverse()) {
+      if (count === 0) break;
+      if (s.sites.get(site)!.network === n) count -= fromSite(site, count);
+    }
+    // Whoever is still to go is a porter: refresh sends them out of the depots.
+    const clothed = Math.floor((total * p.clothed) / Math.max(1, p.pop));
+    p.pop -= total;
+    p.clothed = Math.max(0, Math.min(p.pop, p.clothed - clothed));
+
+    let moved = 0;
+    const home = firstHouse(s, n);
+    while (moved < total && home >= 0) {
+      const to = roomiest(s, n);
+      if (to < 0) break;
+      const k = Math.min(total - moved, roomIn(pool(s, to)));
+      walk(s, home, to, k, Math.floor((k * clothed) / total), ctx);
+      moved += k;
+    }
+    s.leftTotal += total - moved;
+    ctx.emit('population/left', {
+      network: n,
+      count: total - moved,
+      moved,
+      cold: Math.min(cold, total),
+      hungry: Math.min(hungry, total),
     });
   }
 }
@@ -718,7 +903,7 @@ const founded = (s: PopulationState): boolean =>
 export const populationModule = defineModule<PopulationState, PopulationConfig>({
   id: 'population',
   needs: ['time', 'world', 'network'],
-  provides: ['workforce'],
+  provides: ['workforce', 'people'],
   defaults: POPULATION_DEFAULTS,
 
   init(ctx) {
@@ -759,6 +944,10 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       migrantCount: [],
       migrantClothed: [],
       migrantArrive: [],
+      growthAcc: 0,
+      hungry: new Map(),
+      leftTotal: 0,
+      arrivedTotal: 0,
       bySite: new Map(),
       commute: new Map(),
     };
@@ -815,6 +1004,32 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
         return Math.floor(((100 - penalty) * commute) / 100);
       },
     } satisfies WorkforceService,
+    people: {
+      total() {
+        let total = 0;
+        for (const p of s.nets.values()) total += p.pop;
+        for (const c of s.migrantCount) total += c;
+        return total;
+      },
+      networks: () => sortedKeys(s.nets).filter((n) => n >= 0 && firstHouse(s, n) >= 0),
+      hqPeople() {
+        const hq = hqHouse(s);
+        return hq < 0 ? -1 : (s.nets.get(s.houseNetwork[hq]!)?.pop ?? 0);
+      },
+      firewoodPerWinterDay() {
+        let burn = 0;
+        for (let h = 0; h < s.houseLevel.length; h++) {
+          if (s.houseLevel[h] === REMOVED || s.houseResidents[h] === 0) continue;
+          burn += burnPerDay(s, h, s.nets.get(s.houseNetwork[h]!) ?? newPool(), ctx);
+        }
+        return ctx.config.winterNeeds ? Math.ceil(burn / 100) : 0;
+      },
+      firewoodInHomes() {
+        let have = 0;
+        for (let h = 0; h < s.houseLevel.length; h++) if (s.houseLevel[h] !== REMOVED) have += s.firewood[h]!;
+        return have;
+      },
+    } satisfies PeopleService,
   }),
 
   tick(s, ctx) {
@@ -902,24 +1117,12 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       const a = firstHouse(s, d['from']);
       const b = firstHouse(s, d['to']);
       if (a < 0 || b < 0) return;
-      const count = Math.min(d['count'], free(from), to.capacity - to.pop - to.incoming);
+      const count = Math.min(d['count'], free(from), roomIn(to));
       if (count <= 0) return;
       const clothed = Math.floor((count * from.clothed) / from.pop);
       from.pop -= count;
       from.clothed -= clothed;
-      to.incoming += count;
-      const tiles = distance(s.houseCol[a]!, s.houseRow[a]!, s.houseCol[b]!, s.houseRow[b]!);
-      s.migrantTo.push(d['to']);
-      s.migrantCount.push(count);
-      s.migrantClothed.push(clothed);
-      s.migrantArrive.push(ctx.tick + Math.max(1, tiles * ctx.config.migrationTicksPerTile));
-      ctx.emit('population/traffic', {
-        fromCol: s.houseCol[a]!,
-        fromRow: s.houseRow[a]!,
-        toCol: s.houseCol[b]!,
-        toRow: s.houseRow[b]!,
-        amount: count,
-      });
+      walk(s, a, d['to'], count, clothed, ctx);
     },
   },
 
@@ -1037,6 +1240,11 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       if (d.bunks === 0) s.depots.delete(site);
     },
 
+    'production/hungry'(s, { site, hungry }) {
+      if (!hungry) s.hungry.delete(site);
+      else if (!s.hungry.has(site)) s.hungry.set(site, 0);
+    },
+
     'time/dayStarted'(s, _day, ctx) {
       newDay(s, ctx);
     },
@@ -1079,7 +1287,6 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
         .i32(p.employed)
         .i32(p.porters)
         .i32(p.incoming)
-        .i32(p.growthAcc)
         .i32(p.wearAcc)
         .i32(p.coldDays)
         .i32(p.capacity)
@@ -1099,6 +1306,10 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       const r = s.depots.get(site)!;
       h.i32(site).i32(r.network).i32(r.bunks).i32(r.porters);
     }
+    h.i32(s.growthAcc).i32(s.leftTotal).i32(s.arrivedTotal);
+    const hungry = sortedKeys(s.hungry);
+    h.u32(hungry.length);
+    for (const site of hungry) h.i32(site).i32(s.hungry.get(site)!);
     h.u32(s.migrantTo.length);
     for (let i = 0; i < s.migrantTo.length; i++) {
       h.i32(s.migrantTo[i]!).i32(s.migrantCount[i]!).i32(s.migrantClothed[i]!).i32(s.migrantArrive[i]!);

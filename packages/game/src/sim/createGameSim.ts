@@ -1,5 +1,6 @@
 import { knowledgeModule } from '@game/knowledge';
 import { logisticsModule } from '@game/logistics';
+import { outcomeModule } from '@game/outcome';
 import { pathfindingModule } from '@game/pathfinding';
 import { populationModule } from '@game/population';
 import { createProductionModule, mergeProduction, parseProduction } from '@game/production';
@@ -28,6 +29,8 @@ export { baseGameMods, type GameMod } from './gameMods';
  * Network, the Keep lists logistics provides, and drivers from Workforce.
  * Unlocks last: it watches what the player's depots hold (Stores, from
  * logistics) and turns down place commands for buildings not open yet.
+ * Outcome after that: it reads the day's stock and settlers (People, from
+ * population) for days-left warnings and defeat.
  */
 export function gameModules(mods: readonly GameMod[]): AnyModule[] {
   const parsed = [];
@@ -49,6 +52,7 @@ export function gameModules(mods: readonly GameMod[]): AnyModule[] {
     createProductionModule(production),
     tradeModule,
     createUnlocksModule(unlockRules(production)),
+    outcomeModule,
   ];
 }
 

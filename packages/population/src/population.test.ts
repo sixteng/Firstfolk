@@ -7,7 +7,12 @@ import { populationModule, type PopulationConfig, type PopulationState } from '.
 
 /** Stands in for production and logistics: reaches Workforce and sends depot events, like they would. */
 const probe = defineModule<
-  { workforce: WorkforceService; network: NetworkService; porters: Map<number, number> },
+  {
+    workforce: WorkforceService;
+    network: NetworkService;
+    porters: Map<number, number>;
+    left: { site: number; count: number }[];
+  },
   object
 >({
   id: 'probe',
@@ -17,16 +22,24 @@ const probe = defineModule<
     workforce: ctx.service('workforce'),
     network: ctx.service('network'),
     porters: new Map(),
+    left: [],
   }),
   commands: {
     'probe/bunks'(_s, d, ctx) {
       const { site, bunks } = d as { site: number; bunks: number };
       ctx.emit('workforce/depotBunks', { site, bunks });
     },
+    'probe/hungry'(_s, d, ctx) {
+      const { site, hungry } = d as { site: number; hungry: boolean };
+      ctx.emit('production/hungry', { site, hungry });
+    },
   },
   on: {
     'workforce/porters'(s, { site, porters }) {
       s.porters.set(site, porters);
+    },
+    'workforce/leave'(s, d) {
+      s.left.push(d);
     },
   },
   hash: () => {},
@@ -72,14 +85,16 @@ function makeSim({ population = {}, stock = [], networkWidth = 0 }: Setup = {}) 
   };
   const state = () => sim.stateOf<PopulationState>('population');
   const pool = (n = 0) => state().nets.get(n)!;
-  const { workforce, network } = sim.stateOf<{ workforce: WorkforceService; network: NetworkService }>(
-    'probe',
-  );
+  const { workforce, network, left } = sim.stateOf<{
+    workforce: WorkforceService;
+    network: NetworkService;
+    left: { site: number; count: number }[];
+  }>('probe');
   /** A workplace's site, registered with the network like production does. */
   const site = (col: number, row: number) => network.addSite(col, row);
   /** A workplace on the HQ's tile in the winter tests. */
   const home = site(5, 5);
-  return { sim, run, steps, until, state, pool, workforce, site, home };
+  return { sim, run, steps, until, state, pool, workforce, site, home, left };
 }
 
 describe('population pool', () => {
@@ -315,6 +330,148 @@ describe('migration', () => {
     t.run('population/found', { col: 50, row: 0 });
     t.run('population/migrate', { from: 0, to: 1, count: 5 });
     expect(t.pool(0).pop).toBe(10);
+  });
+});
+
+describe('growth per player', () => {
+  it('is one rate for the whole player, not one per network', () => {
+    const t = makeSim({
+      networkWidth: 30,
+      population: {
+        start: { settlers: 10, quarters: 20, clothed: true },
+        growthFlatPermille: 500,
+        winterNeeds: false,
+      },
+    });
+    t.run('population/found', { col: 10, row: 0 });
+    t.run('population/placeHouse', { col: 50, row: 0 });
+    t.steps(TICKS_PER_DAY);
+    const before = t.pool(0).pop + t.pool(1).pop + t.pool(1).incoming;
+    t.steps(4 * TICKS_PER_DAY);
+    expect(t.pool(0).pop + t.pool(1).pop + t.pool(1).incoming - before).toBe(2);
+    expect(t.state().arrivedTotal).toBeGreaterThanOrEqual(2);
+  });
+
+  it('sends newcomers to the network with the most free homes; they walk from the HQ', () => {
+    const t = makeSim({
+      networkWidth: 30,
+      population: {
+        start: { settlers: 10, quarters: 10, clothed: true },
+        growthFlatPermille: 1000,
+        winterNeeds: false,
+        migrationTicksPerTile: 1,
+      },
+    });
+    t.run('population/found', { col: 10, row: 0 });
+    t.run('population/placeHouse', { col: 50, row: 0 });
+    t.steps(TICKS_PER_DAY + 1);
+    expect(t.pool(0).pop).toBe(10);
+    expect(t.pool(1).incoming + t.pool(1).pop).toBe(1);
+    t.steps(8 * TICKS_PER_DAY);
+    expect(t.pool(1).pop).toBeGreaterThanOrEqual(3);
+  });
+
+  it('brings nobody while the only network with room has a hungry workplace', () => {
+    const t = makeSim({
+      population: {
+        start: { settlers: 4, quarters: 10, clothed: true },
+        growthFlatPermille: 1000,
+        winterNeeds: false,
+        leaving: false,
+      },
+    });
+    t.run('population/found', { col: 5, row: 5 });
+    const work = t.site(6, 6);
+    expect(t.workforce.claim(work, 2)).toBe(2);
+    t.run('probe/hungry', { site: work, hungry: true });
+    t.steps(3 * TICKS_PER_DAY);
+    expect(t.pool().pop).toBe(4);
+    t.run('probe/hungry', { site: work, hungry: false });
+    t.steps(2 * TICKS_PER_DAY);
+    expect(t.pool().pop).toBeGreaterThan(4);
+  });
+});
+
+describe('leaving', () => {
+  it('workers of a hungry workplace leave after the grace days, a share a day', () => {
+    const t = makeSim({
+      population: {
+        start: { settlers: 10, quarters: 10, clothed: true },
+        winterNeeds: false,
+        leaveGraceDays: 3,
+        leavePercent: 50,
+      },
+    });
+    t.run('population/found', { col: 5, row: 5 });
+    const work = t.site(6, 6);
+    expect(t.workforce.claim(work, 8)).toBe(8);
+    t.run('probe/hungry', { site: work, hungry: true });
+    t.until(3 * TICKS_PER_DAY - 1);
+    expect(t.pool().pop).toBe(10);
+    t.until(3 * TICKS_PER_DAY + 1);
+    // Half of the 8 hungry workers go, taken from that workplace.
+    expect(t.pool().pop).toBe(6);
+    expect(t.pool().employed).toBe(4);
+    expect(t.state().leftTotal).toBe(4);
+    expect(t.left).toEqual([{ site: work, count: 4 }]);
+  });
+
+  it('move to another network with room and no shortage before leaving the settlement', () => {
+    const t = makeSim({
+      networkWidth: 30,
+      population: {
+        start: { settlers: 10, quarters: 10, clothed: true },
+        winterNeeds: false,
+        leaveGraceDays: 1,
+        leavePercent: 100,
+        migrationTicksPerTile: 1,
+      },
+    });
+    t.run('population/found', { col: 10, row: 0 });
+    t.run('population/placeHouse', { col: 50, row: 0 });
+    const work = t.site(11, 0);
+    expect(t.workforce.claim(work, 8)).toBe(8);
+    t.run('probe/hungry', { site: work, hungry: true });
+    t.until(TICKS_PER_DAY + 1);
+    // 8 affected; the other network has 6 free homes: 6 move, 2 leave.
+    expect(t.pool(1).incoming).toBe(6);
+    expect(t.state().leftTotal).toBe(2);
+    expect(t.pool(0).pop).toBe(2);
+  });
+
+  it('cold homes in winter drive residents away, at least one a day', () => {
+    const t = makeSim({
+      population: {
+        start: { settlers: 10, quarters: 10, clothed: true },
+        firewoodBuffer: 0,
+        clothingFirewoodSaving: 0,
+        leaveGraceDays: 1,
+        leavePercent: 5,
+        leaveMinPerDay: 1,
+      },
+    });
+    t.run('population/found', { col: 5, row: 5 });
+    t.until(WINTER_START + 1);
+    expect(t.pool().shortHouses).toBe(1);
+    expect(t.pool().pop).toBe(9);
+    t.until(WINTER_START + TICKS_PER_DAY + 1);
+    expect(t.pool().pop).toBe(8);
+    expect(t.state().leftTotal).toBe(2);
+  });
+
+  it('can be switched off', () => {
+    const t = makeSim({
+      population: {
+        start: { settlers: 10, quarters: 10, clothed: true },
+        firewoodBuffer: 0,
+        clothingFirewoodSaving: 0,
+        leaveGraceDays: 1,
+        leaving: false,
+      },
+    });
+    t.run('population/found', { col: 5, row: 5 });
+    t.until(WINTER_START + TICKS_PER_DAY + 1);
+    expect(t.pool().pop).toBe(10);
   });
 });
 
