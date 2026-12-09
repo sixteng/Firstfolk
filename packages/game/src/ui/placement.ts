@@ -161,7 +161,9 @@ export function buildKind(blueprint: Blueprint): BuildKind['rule'] {
 export function canBuildQuery(blueprint: Blueprint, col: number, row: number): string {
   // A production building also asks its resources (a mine needs a known find).
   if (!SPECIAL_KINDS[blueprint.id]) return `can-place ${blueprint.id} ${col} ${row}`;
-  return `can-build ${buildKind(blueprint)} ${col} ${row}`;
+  const kind = buildKind(blueprint);
+  // Buildings name their type too, for rules about what rather than where (unlocks).
+  return `can-build ${kind} ${col} ${row}${kind === 'building' ? ` ${blueprint.id}` : ''}`;
 }
 
 /** Words for the build rules' reason codes. A code a mod adds shows as itself. */
