@@ -1,8 +1,8 @@
 import { Rng } from '@game/sim';
-import { hexDistance, offsetToAxial } from '../hex';
+import { AXIAL_DIRECTIONS, axialToOffset, hexDistance, offsetToAxial } from '../hex';
 import { CHUNK_SHIFT, CHUNK_SIZE, CHUNK_TILES } from '../layers';
 import { clamp, fbm, hash2, NOISE_MAX, ridged, subSeed, valueNoise } from './noise';
-import { CELL_LAKE, CELL_OCEAN, MOUNTAIN_LEVEL, OCEAN_BODY, type Plan } from './plan';
+import { CELL_LAKE, CELL_LAND, CELL_OCEAN, MOUNTAIN_LEVEL, OCEAN_BODY, type Plan } from './plan';
 import type { DepositConfig, GeneratedTerrain, TreeConfig } from './settings';
 
 /** Everything the chunk generator needs besides the plan. */
@@ -50,6 +50,7 @@ const SALT = {
   jitter: 16,
   deposits: 17,
   grove: 18,
+  startKit: 19,
 } as const;
 
 /** Bilinear interpolation of a plan field between cell centres, ×16 for precision. */
@@ -286,7 +287,114 @@ export function generateChunk(input: ChunkGenInput, index: number): ChunkArrays 
   }
 
   placeDeposits(input, index, baseRow, out);
+  placeStartKit(input, baseCol, baseRow, out);
   return out;
+}
+
+/** One patch of the start kit: what it holds, how far from the start and how big. */
+interface KitPatch {
+  kind: 'stone' | 'grove' | 'field';
+  distance: number;
+  radius: number;
+}
+
+/**
+ * A fair start: every start position gets, a short walk from the HQ, a stone
+ * outcrop with a quarry's worth of stone, a stand of mature trees and a patch
+ * of fertile grass, whatever the land around it is like. Each patch sits in
+ * its own direction, turned per start by the seed, on dry land of the plan.
+ * Only the plan decides where, so every chunk stamps its share of a patch
+ * without looking at its neighbours, and the map stays the same chunk by chunk.
+ */
+const START_KIT: readonly KitPatch[] = [
+  { kind: 'stone', distance: 9, radius: 2 },
+  { kind: 'grove', distance: 9, radius: 3 },
+  { kind: 'field', distance: 9, radius: 3 },
+];
+/** Fertility a start field has at least (of 255). */
+const KIT_FERTILITY = 200;
+
+function placeStartKit(input: ChunkGenInput, baseCol: number, baseRow: number, out: ChunkArrays): void {
+  const { plan, terrain: T } = input;
+  const stone = input.deposits.findIndex((d) => d.name === 'stone');
+  const kitSeed = subSeed(input.seed, SALT.startKit);
+  plan.starts.forEach((start, n) => {
+    const origin = offsetToAxial(start.col, start.row);
+    // Quick reject: nothing of this start's kit can reach this chunk.
+    const reach = Math.max(...START_KIT.map((k) => k.distance + k.radius)) + 1;
+    if (
+      start.col + reach < baseCol ||
+      start.col - reach >= baseCol + CHUNK_SIZE ||
+      start.row + reach < baseRow ||
+      start.row - reach >= baseRow + CHUNK_SIZE
+    ) {
+      return;
+    }
+    const used = new Set<number>();
+    let dir = hash2(kitSeed, n, 0) % 6;
+    for (const patch of START_KIT) {
+      // The first free direction, from this start's turn, whose patch centre is on dry land.
+      let centre: { col: number; row: number } | null = null;
+      for (let k = 0; k < 6 && !centre; k++) {
+        const d = (dir + k * 2 + (k >= 3 ? 1 : 0)) % 6;
+        if (used.has(d)) continue;
+        const a = AXIAL_DIRECTIONS[d]!;
+        const at = axialToOffset(origin.q + a.q * patch.distance, origin.r + a.r * patch.distance);
+        const cx = clamp(at.col >> plan.cellShift, 0, plan.w - 1);
+        const cy = clamp(at.row >> plan.cellShift, 0, plan.h - 1);
+        if (plan.kind[cy * plan.w + cx] !== CELL_LAND) continue;
+        used.add(d);
+        centre = at;
+      }
+      dir = (dir + 2) % 6;
+      if (!centre) continue;
+      stampPatch(input, patch, centre, stone, baseCol, baseRow, out, T);
+    }
+  });
+}
+
+function stampPatch(
+  input: ChunkGenInput,
+  patch: KitPatch,
+  centre: { col: number; row: number },
+  stone: number,
+  baseCol: number,
+  baseRow: number,
+  out: ChunkArrays,
+  T: Readonly<Record<GeneratedTerrain, number>>,
+): void {
+  const c = offsetToAxial(centre.col, centre.row);
+  const added: [number, number][] = [];
+  for (let row = centre.row - patch.radius; row <= centre.row + patch.radius; row++) {
+    if (row < baseRow || row >= baseRow + CHUNK_SIZE) continue;
+    for (let col = centre.col - patch.radius - 1; col <= centre.col + patch.radius + 1; col++) {
+      if (col < baseCol || col >= baseCol + CHUNK_SIZE) continue;
+      const dist = hexDistance(c, offsetToAxial(col, row));
+      if (dist > patch.radius) continue;
+      const i = ((row - baseRow) << CHUNK_SHIFT) | (col - baseCol);
+      if (out.body[i]) continue; // rivers and lakes stay
+      if (patch.kind === 'stone') {
+        out.terrain[i] = T.mountain;
+        out.fertility[i] = 0;
+        out.trees[i] = 0;
+        if (stone >= 0) {
+          const d = input.deposits[stone]!;
+          const amount = Math.max(1, Math.floor((d.maxAmount * (patch.radius + 1 - dist)) / (patch.radius + 1)));
+          added.push([i, (stone << 16) | Math.min(0xffff, amount)]);
+        }
+      } else if (patch.kind === 'grove') {
+        out.terrain[i] = T.forest;
+        out.trees[i] = input.trees.stages;
+      } else {
+        out.terrain[i] = T.grass;
+        out.fertility[i] = Math.max(out.fertility[i]!, KIT_FERTILITY);
+        out.trees[i] = 0;
+      }
+    }
+  }
+  if (added.length === 0) return;
+  const replaced = new Set(added.map(([t]) => t));
+  out.deposits = [...out.deposits.filter(([t]) => !replaced.has(t)), ...added].sort((a, b) => a[0] - b[0]);
 }
 
 /** Fertility multiplier per terrain, percent. */
