@@ -11,6 +11,7 @@ from kit import C, mix, smooth
 from parts import food as fd
 from parts import settlement as st
 from parts import producers as pr
+from parts import backs as B
 
 META = {
     "id": "bakery",
@@ -82,13 +83,21 @@ def build(a):
     r.shuffle(extras)
     for e in extras[:r.randint(1, 2)]:
         if e == "barrel":
-            st.barrel(p, cx + .2, d / 2 + .35)
+            st.barrel(p, cx + .55, d / 2 + .75)
         elif e == "trough":   # kneading trough on trestles by the back wall
-            p.box((.8, .35, .2), loc=(cx - .3, d / 2 + .35, .45), colour=C["plank"], bevel=.015)
+            p.box((.8, .35, .2), loc=(cx - .45, d / 2 + .85, .45), colour=C["plank"], bevel=.015)
             for k in (-1, 1):
-                p.box((.06, .3, .36), loc=(cx - .3 + k * .3, d / 2 + .35, .18), colour=C["plank_dark"], wobble=0)
+                p.box((.06, .3, .36), loc=(cx - .45 + k * .3, d / 2 + .85, .18), colour=C["plank_dark"], wobble=0)
         else:
             kit.stump(p, ox + .75, my - .3, s=.8)
+
+    # batch 6, the back: the baker's firewood stacked against the back wall under a little roof, a back
+    # window and a ridge pennant (the oven flue already shows over the roof)
+    p.stage = 3
+    B.back_window(a, cx + .45, d / 2, z0 + .68, shutter=False)
+    p.stage = 5
+    B.firewood_stack(p, cx - .35, d / 2 + .3, L=1.1, h=.6, dep=.34)
+    B.ridge_pennant(p, cx - w / 2 + .2, 0, z0 + hgt + pitch + .08)
 
     a.socket("door", (door_x, -d / 2 - .3, 0))
     a.socket("entry", (door_x, -d / 2 - 1.2, 0))

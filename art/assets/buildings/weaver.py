@@ -9,6 +9,7 @@ import math
 import kit
 from kit import C, mix
 from parts import settlement as st, farmyard as fy
+from parts import backs as B
 
 META = {
     "id": "weaver",
@@ -46,7 +47,7 @@ def build(a):
     p.stage = 3
     for i in range(3):   # boarded back wall, half height
         p.box((lw - .1, .05, .2), loc=(lx, cy + ld / 2 - .05, .2 + i * .21), rot=(.05, 0, 0),
-              colour=mix(C["plank_dark"], C["plank"], .3 + .2 * (i % 2)), bevel=.008)
+              colour=mix(C["plank_dark"], C["plank"], .3 + .2 * (i % 2)), wobble=.005)   # no bevel: tri budget (batch 6)
 
     p.stage = 5
     a.socket("hub_0", fy.loom(p, lx, cy + .1, yaw=0, w=lw - .35, move=1), yaw=0.0)   # swings along kit y
@@ -72,6 +73,21 @@ def build(a):
             p.cyl(.2, .16, .18, loc=(lx - .45, cy - .55, .17), seg=10, colour=C["thatch_dark"])
             for k in range(3):
                 p.sphere(.07, loc=(lx - .5 + k * .06, cy - .55 + (k % 2) * .05, .28), u=6, vv=4, colour=C["wool"])
+
+    # batch 6, the back: dye vats and a line of freshly dyed skeins behind the cottage, a back window,
+    # and a ridge pennant
+    p.stage = 3
+    B.back_window(a, cx - .3, cy + d / 2, z0 + hgt * .62, shutter=False, bar=False)
+    p.stage = 5
+    by = cy + d / 2 + .5
+    B.dye_vat(p, cx - .55, by, r=.28, liquid=C["cloth"])
+    B.dye_vat(p, cx + .1, by + .1, r=.25, liquid=C["au"])
+    if v % 3 != 1:   # (the other variants are at the tri budget: vats only)
+        B.washing_line(p, cx + .45, by - .15, cx + 1.45, by - .05, h=1.05,
+                       items=[(.25, .16, .5, C["cloth"]), (.55, .16, .45, C["au_light"]), (.8, .16, .5, C["cloth_dark"])],
+                       seed=v)
+
+    B.ridge_pennant(p, cx - w / 2 + .2, cy, z0 + hgt + pitch + .08)
 
     a.socket("door", (door_x, cy - d / 2 - .3, 0))
     a.socket("entry", (door_x, cy - d / 2 - 1.25, 0))

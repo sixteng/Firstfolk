@@ -17,6 +17,7 @@ import kit
 from kit import C, mix, smooth
 from parts import settlement as S
 from parts import life
+from parts import backs as B
 
 CX = .3   # the core sits right of centre; the wing grows on the left
 
@@ -159,16 +160,47 @@ def build(a, level):
             S.bench(p, x_door + .95, front - .38, L=.7)
         elif e == "barrel":
             S.barrel(p, CX + w / 2 - .05, front - .35, s=.85)
-        elif e == "garden":  # a few vegetable rows behind a low fence, at the back
-            gy = d / 2 + .55
-            for i in range(2):
-                for k in range(4):
-                    p.sphere(.11, loc=(CX - .6 + k * .32, gy + i * .32, .06), scale=(1, 1, .6), u=5, vv=3,
-                             colour=(C["leaf"], C["leaf_dark"], C["leaf_light"])[(i + k) % 3])
+        elif e == "garden":  # batch 6: the back yard below has a kitchen garden on every third variant
+            pass
         elif e == "stump":
             kit.stump(p, x_door - .75, front - .7, s=r.uniform(.7, .9))
+
+    back_yard(a, level, v, w, d, z0, hgt, jet, up, roof, x_door, wcx, ww, wd)
 
     a.socket("door", (x_door, front - .3, 0))
     a.socket("entry", (x_door, front - 1.3, 0))
     S.site(p, w, d + 2 * jet, z0, top + rise - z0, cx=CX,
            planks_at=(CX - .35, d / 2 + 1.0), stones_at=(CX + .1, front - 1.05))
+
+
+def back_yard(a, level, v, w, d, z0, hgt, jet, up, roof, x_door, wcx, ww, wd):
+    """Batch 6: the back is a second front. A back window (two on level 2) and, by variant index,
+    a kitchen garden (v % 3 == 0), a washing line (1) or a lean-to woodshed (2)."""
+    p = a.p
+    back = d / 2
+    wz = z0 + .72 + .05 * level
+    p.stage = 3
+    B.back_window(a, CX + .35, back, wz, shutter=False if level == 1 else C["p_blue"] if v % 3 == 0 else None)
+    if level:
+        B.back_window(a, wcx, wd - d / 2, z0 + .7, shutter=False, w=.22, h=.22, bar=False)
+    if up:
+        zw = z0 + hgt + .11 + up * .55
+        for x in (CX - w / 4, CX + w / 4):
+            B.back_window(a, x, back + jet, zw, shutter=None)
+    p.stage = 5
+    kind = v % 3
+    if kind == 0:     # kitchen garden behind a low wattle fence
+        B.veg_patch(p, CX + .1, back + .75, w=1.2, d=.75, rows=2, seed=v)
+    elif kind == 1:   # washing line across the back yard
+        wash = [(.15, .32, .45, C["shirt"]), (.38, .3, .55, C["plaster"]), (.6, .26, .4, C["trousers"]),
+                (.82, .28, .36, C["sack"])]
+        y = back + .7
+        B.washing_line(p, CX - w / 2 + .1, y, CX + w / 2 - .1, y + .1, h=1.15, items=wash[:3 + (level == 2)], seed=v)
+        if level != 1:   # (level 1 is tight on its tri budget)
+            B.water_butt(p, CX - w / 2 + .3, back + .3, s=.85)
+    else:             # a lean-to woodshed against the back wall with split wood stacked under it
+        lx = CX + w / 2 - .75
+        B.back_lean_to(p, lx, back, 1.25, .7, z0 + hgt - .1, .95, kind="plank" if roof == "thatch" else "tile")
+        p.stage = 5
+        B.firewood_stack(p, lx, back + .32, L=1.0, h=.42, dep=.4, roof=False, r=.12, posts=False)
+        B.split_block(p, lx - 1.05, back + .55, axe=True, billets=0 if level == 1 else 2, seed=v)

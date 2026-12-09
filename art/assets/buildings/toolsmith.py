@@ -14,6 +14,7 @@ from parts import settlement as st
 from parts import producers as pr
 from parts import smithy as sm
 from parts import farmyard as fy
+from parts import backs as B
 
 META = {
     "id": "toolsmith",
@@ -113,13 +114,21 @@ def build(a):
     extras = ["barrel", "bench", "scrap"]
     r.shuffle(extras)
     for e in extras[:r.randint(1, 2)]:
-        if e == "barrel":
-            st.barrel(p, xl + .35, d / 2 + .35)
+        if e == "barrel":   # (batch 6: the quench barrel at the back stands in for it)
+            pass
         elif e == "bench":
             st.bench(p, door_x + .6, -d / 2 - .6)
-        else:   # a little heap of scrap iron and coal behind the forge
-            p.sphere(.22, loc=(bx + .4, d / 2 + .35, 0), scale=(1, .8, .45), ico=1, jitter=.2, seed=v,
-                     colour=lambda co, n: mix(C["coal"], C["iron"], .4 + .4 * kit.noise.noise(co * 8)))
+        else:   # (batch 6: the scrap heap behind the forge is drawn on every variant below)
+            pass
+
+    # batch 6, the back: a quench barrel and a scrap pile behind the forge wing, a few tools on its back
+    # wall, a back window in the cottage and a ridge pennant
+    p.stage = 3
+    B.back_window(a, rx + .35, d / 2, z0 + .68, shutter=False)
+    p.stage = 5
+    B.water_butt(p, bx - .35, d / 2 + .4, s=.95)
+    B.scrap_pile(p, bx + .3, d / 2 + .5, r=.26, seed=v)
+    B.ridge_pennant(p, xl + .2, 0, z0 + hgt + pitch + .08)
 
     a.socket("door", (door_x, -d / 2 - .3, 0))
     a.socket("entry", (door_x, -d / 2 - 1.2, 0))

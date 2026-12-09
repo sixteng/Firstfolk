@@ -10,6 +10,7 @@ import math
 import kit
 from kit import C, mix, mul
 from parts import settlement as st, farmyard as fy
+from parts import backs as B
 
 META = {
     "id": "tannery",
@@ -87,6 +88,15 @@ def build(a):
         elif e == "scraper":  # fleshing beam: a sloping log on two legs
             p.limb((2.1, -.95, .15), (2.0, -.2, .7), .09, .08, seg=6, colour=C["bark"])
             p.limb((2.0, -.35, 0), (2.0, -.32, .62), .03, .03, seg=4, colour=C["beam"])
+
+    # batch 6, the back: hides laced in stretching frames leaning on the back wall, a back window, and a
+    # ridge pennant beside the louvre
+    p.stage = 3
+    B.back_window(a, cx + .55, cy + d / 2, z0 + hgt * .62, shutter=False)
+    p.stage = 5
+    for k, (hx, hw) in enumerate(((cx - .55, .85), (cx + .45, .75))[:1 + v % 2 + (v % 3 == 0)]):
+        fy.hide_frame(p, hx, cy + d / 2 + .55, yaw=math.pi + .08 * (k - .5), w=hw, h=1.0, tilt=.22, seed=v + 5 * k)
+    B.ridge_pennant(p, cx - w / 2 + .2, cy, z0 + hgt + pitch + .08)
 
     a.socket("door", (door_x, cy - d / 2 - .3, 0))
     a.socket("entry", (door_x, cy - d / 2 - 1.25, 0))

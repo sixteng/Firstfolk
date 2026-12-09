@@ -13,6 +13,7 @@ from mathutils import noise, Vector
 from parts import settlement as st
 from parts import producers as pr
 from parts import goods as gd
+from parts import backs as B
 
 META = {
     "id": "forester",
@@ -129,6 +130,13 @@ def build(a):
             bx = cx + w / 2 + .1
             p.limb((bx, -.2 + k * .07, .02), (bx + .15, -.2 + k * .07 + .03, .75 + .05 * k), .015, .008, seg=4,
                    colour=C["bark"])
+
+    # batch 6, the back: a second seed bed of seedlings behind the hut, a back window, a ridge pennant
+    p.stage = 3
+    B.back_window(a, cx + .2, d / 2, z0 + .64, shutter=False)
+    p.stage = 5
+    B.seed_bed(p, cx - .1, d / 2 + .6, w=1.35, d=.55, n=8, seed=v)
+    B.ridge_pennant(p, cx + w / 2 - .2, 0, z0 + hgt + pitch + .08)
 
     a.socket("work_0", (bcx - .2, by0 - .25, 0), yaw=0)       # tending the bed from the front
     a.socket("door", (door_x, -d / 2 - .28, 0))

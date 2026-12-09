@@ -9,6 +9,7 @@ import math
 import kit
 from kit import C, mix
 from parts import settlement as st, farmyard as fy
+from parts import backs as B
 
 META = {
     "id": "butcher",
@@ -51,7 +52,7 @@ def build(a):
     px0, px1 = cx - w / 2 - 1.05, cx - w / 2 - .12
     py0, py1 = cy - .55, cy + d / 2 + .05
     fy.mud(p, (px0 + px1) / 2, (py0 + py1) / 2, .42, .55, seed=v + 2, puddles=1)
-    fy.wattle_fence(p, [(px1, py0), (px0, py0), (px0, py1), (px1, py1)], h=.45)
+    fy.wattle_fence(p, [(px1, py0), (px0, py0), (px0, py1), (px1, py1)], h=.45, bevel=0)   # batch 6: tri budget
     a.socket("in_0", ((px0 + px1) / 2, (py0 + py1) / 2, 0), yaw=0)
     # meat out on the counter side, hides out behind the right gable
     a.socket("out_0", (shop_x + .05, -1.55, 0), yaw=0)
@@ -67,6 +68,14 @@ def build(a):
             fy.bucket(p, bx - .45, by + .15)
         elif e == "stump":
             kit.stump(p, cx - w / 2 - .55, -.75, s=.85)
+
+    # batch 6, the back: a back door to the yard, a roofed rack of hams and sausages curing in the air,
+    # and a ridge pennant
+    p.stage = 3
+    B.back_door(a, cx + .35, cy + d / 2, z0)
+    p.stage = 5
+    B.smoke_rack(p, cx - .55, cy + d / 2 + .5, L=1.1, h=1.3, hams=2 + v % 2)
+    B.ridge_pennant(p, cx + w / 2 - .2, cy, z0 + hgt + pitch + .08)
 
     a.socket("door", (door_x, cy - d / 2 - .3, 0))
     a.socket("entry", (door_x, cy - d / 2 - 1.25, 0))

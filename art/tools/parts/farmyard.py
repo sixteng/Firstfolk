@@ -83,7 +83,7 @@ def rail_fence(p, pts, post_every=.75, h=.6, rails=2, gate_gap=None):
                       colour=mix(C["plank_dark"], C["plank"], .2 + .3 * ((j + k) % 2)), bevel=.008, wobble=0)
 
 
-def wattle_fence(p, pts, h=.55):
+def wattle_fence(p, pts, h=.55, bevel=.01):
     """Woven hurdle fence (stakes with horizontal withies), a lower and denser look than rails."""
     for k in range(len(pts) - 1):
         (x0, y0), (x1, y1) = pts[k], pts[k + 1]
@@ -97,7 +97,7 @@ def wattle_fence(p, pts, h=.55):
         mx, my = (x0 + x1) / 2, (y0 + y1) / 2
         for j in range(4):
             p.box((L, .05, h / 4 * .95), loc=(mx, my, h / 8 + j * h / 4), rot=(0, 0, yaw),
-                  colour=mix(C["bark"], C["thatch_dark"], .25 + .3 * (j % 2)), bevel=.01, wobble=.01)
+                  colour=mix(C["bark"], C["thatch_dark"], .25 + .3 * (j % 2)), bevel=bevel, wobble=.01)
 
 
 def stone_wall(p, pts, h=.5, seed=0):

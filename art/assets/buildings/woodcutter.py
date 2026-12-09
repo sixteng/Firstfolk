@@ -13,6 +13,7 @@ import math
 import random
 import kit
 from kit import C, mix, smooth
+from parts import backs as B
 
 META = {
     "id": "woodcutter",          # = building id in mods/base/production.json
@@ -100,6 +101,15 @@ def build(a):
                 p.limb((.9 + sx * .25, -1.6 - .15, 0), (.9 + sx * .25, -1.6 + .15, .45), .03, .03, seg=5, colour=C["plank_dark"])
                 p.limb((.9 + sx * .25, -1.6 + .15, 0), (.9 + sx * .25, -1.6 - .15, .45), .03, .03, seg=5, colour=C["plank_dark"])
             kit.log_x(p, (.9, -1.6, .47), length=.8, r=.07)
+
+    # batch 6, the back: a back window, a stacked log pile and the splitting block with split billets,
+    # and a ridge pennant so the player colour shows from every turn
+    p.stage = 3
+    B.back_window(a, r.uniform(.2, .5), d / 2, z0 + .7)
+    p.stage = 5
+    kit.log_pile(p, -.45, d / 2 + .6, yaw=0.0, rows=(4, 3, 2) if v % 3 == 0 else (3, 2, 1))
+    B.split_block(p, .75, d / 2 + .7, axe=v % 3 != 1, billets=3, seed=v)
+    B.ridge_pennant(p, -w / 2 + .25, 0, z0 + hgt + pitch + .08)
 
     a.socket("door", (door_x, -d / 2 - .3, 0))
     a.socket("entry", (door_x, -d / 2 - 1.25, 0))   # where the worn path meets the hut

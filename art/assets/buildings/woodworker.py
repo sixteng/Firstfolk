@@ -12,6 +12,7 @@ import kit
 from kit import C, mix, mul, smooth
 from parts import settlement as st
 from parts import producers as pr
+from parts import backs as B
 
 META = {
     "id": "woodworker",
@@ -166,6 +167,15 @@ def build(a):
     kit.banner(p, sx1 + .15, sy0 - .05, 0, C["p_blue"], h=r.uniform(1.25, 1.45))
     if r.random() < .5:
         st.barrel(p, cx - w / 2 - .25, d / 2 - .15)
+
+    # batch 6, the back: boards seasoning on a rack against the workshop's back wall, a sawhorse,
+    # a back window in the cottage and a ridge pennant
+    p.stage = 3
+    B.back_window(a, cx + .15, d / 2, z0 + .64, shutter=False)
+    p.stage = 5
+    B.plank_rack(p, shx + .05, sy1 + .2, L=1.2, yaw=math.pi, planks=4, seed=v)
+    B.sawhorse(p, sx1 - .45, sy1 + .8, yaw=.3 + .2 * (v % 3))
+    B.ridge_pennant(p, cx - w / 2 + .2, 0, z0 + hgt + pitch + .08)
 
     a.socket("in_0", (cx - w / 2 - .45, -.15, 0), yaw=math.pi / 2)       # planks along the left wall
     a.socket("in_1", (cx, d / 2 + .5, 0), yaw=0)                         # logs behind the cottage
