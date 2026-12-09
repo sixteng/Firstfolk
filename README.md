@@ -1,6 +1,6 @@
-# Untitled settlement game
+# Firstfolk
 
-A settlement-building game inspired by the Settlers series, with its own mechanics: depot logistics, emergent worn paths, supply-driven warfare. The name is still being chosen, so packages use the placeholder scope `@game/*`.
+A settlement-building game inspired by the Settlers series, with its own mechanics: depot logistics, emergent worn paths, supply-driven warfare. Packages keep the internal scope `@game/*`.
 
 ## Running it
 
