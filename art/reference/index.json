@@ -1,6 +1,6 @@
 {
  "bakery": {
-  "meshHash": "5193c62ea865deb0",
+  "meshHash": "d9cb0948f01e9f21",
   "image": "bakery.jpg"
  },
  "beer": {
@@ -12,7 +12,7 @@
   "image": "bread.jpg"
  },
  "brewery": {
-  "meshHash": "ebb58d3a6483ac70",
+  "meshHash": "ae66653fd9d9fc74",
   "image": "brewery.jpg"
  },
  "bricks": {
@@ -20,8 +20,12 @@
   "image": "bricks.jpg"
  },
  "bush": {
-  "meshHash": "5bcf7d8d444f86ab",
+  "meshHash": "a753cf1b04d89dd8",
   "image": "bush.jpg"
+ },
+ "butcher": {
+  "meshHash": "07280a5edad0bca2",
+  "image": "butcher.jpg"
  },
  "charcoal": {
   "meshHash": "8ba16005a9545c78",
@@ -171,6 +175,10 @@
   "meshHash": "86c075c78e6f7d19",
   "image": "offcuts.jpg"
  },
+ "pig-farm": {
+  "meshHash": "68ec84f28eb494ab",
+  "image": "pig-farm.jpg"
+ },
  "pigs": {
   "meshHash": "9551f7766248a034",
   "image": "pigs.jpg"
@@ -200,7 +208,7 @@
   "image": "salt.jpg"
  },
  "salt-works": {
-  "meshHash": "8a43da7322affcbc",
+  "meshHash": "70b9b1f7e7d29875",
   "image": "salt-works.jpg"
  },
  "sawmill": {
@@ -215,8 +223,12 @@
   "meshHash": "8a28f4e69fded75c",
   "image": "settler-pose.jpg"
  },
+ "sheep-farm": {
+  "meshHash": "c6f45f7f6c934b17",
+  "image": "sheep-farm.jpg"
+ },
  "smokehouse": {
-  "meshHash": "ac38dd9c228cc36a",
+  "meshHash": "58ab0d9ec67451ab",
   "image": "smokehouse.jpg"
  },
  "stone": {
@@ -243,6 +255,10 @@
   "meshHash": "1774240f7afbb486",
   "image": "stump.jpg"
  },
+ "tannery": {
+  "meshHash": "5efd63fe37b6a83b",
+  "image": "tannery.jpg"
+ },
  "tool-axe": {
   "meshHash": "cb5cd4e87ad276d5",
   "image": "tool-axe.jpg"
@@ -268,51 +284,51 @@
   "image": "tools.jpg"
  },
  "tree-leafy-0": {
-  "meshHash": "846d2ac106a64db6",
+  "meshHash": "175b621099712384",
   "image": "tree-leafy-0.jpg"
  },
  "tree-leafy-1": {
-  "meshHash": "25938e764338034f",
+  "meshHash": "82f58fc699bfe049",
   "image": "tree-leafy-1.jpg"
  },
  "tree-leafy-2": {
-  "meshHash": "b027d26bc19420b9",
+  "meshHash": "bc740bbba8f1ad78",
   "image": "tree-leafy-2.jpg"
  },
  "tree-leafy-3": {
-  "meshHash": "1f5bcd1144cc40b7",
+  "meshHash": "21179b8de8f951a3",
   "image": "tree-leafy-3.jpg"
  },
  "tree-pine-0": {
-  "meshHash": "86703d5b9dd0132c",
+  "meshHash": "60a0e2e088e97bc0",
   "image": "tree-pine-0.jpg"
  },
  "tree-pine-1": {
-  "meshHash": "53d99549fe2bea04",
+  "meshHash": "b53731ae404a196f",
   "image": "tree-pine-1.jpg"
  },
  "tree-pine-2": {
-  "meshHash": "c76bff6a3a98d52d",
+  "meshHash": "e1a7dea90cf66ffe",
   "image": "tree-pine-2.jpg"
  },
  "tree-pine-3": {
-  "meshHash": "fa5f5bf0b90e448d",
+  "meshHash": "036d66d8adab8c22",
   "image": "tree-pine-3.jpg"
  },
  "tree-spruce-0": {
-  "meshHash": "6a45fb2003ddf2d5",
+  "meshHash": "e4b75e15f8a7c068",
   "image": "tree-spruce-0.jpg"
  },
  "tree-spruce-1": {
-  "meshHash": "1e6aab6055cbb5dc",
+  "meshHash": "592328ced8f1af0a",
   "image": "tree-spruce-1.jpg"
  },
  "tree-spruce-2": {
-  "meshHash": "3f501417b75d1126",
+  "meshHash": "de20ae5455474c68",
   "image": "tree-spruce-2.jpg"
  },
  "tree-spruce-3": {
-  "meshHash": "ba05888bac394d1e",
+  "meshHash": "f47da3e27726816a",
   "image": "tree-spruce-3.jpg"
  },
  "water": {
@@ -322,6 +338,10 @@
  "weapons": {
   "meshHash": "4d03e8173ec3fb80",
   "image": "weapons.jpg"
+ },
+ "weaver": {
+  "meshHash": "fd6b2467eecda937",
+  "image": "weaver.jpg"
  },
  "well": {
   "meshHash": "b784711177d3f8c8",
