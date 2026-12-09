@@ -68,3 +68,17 @@ Status codes are written out four times (`main.ts`, `playerUi.ts`, `statsView.ts
 | B10 | **Three index spaces for goods** (logistics and trade intern by first use, production by data order).                                                                                                                                                                                                                                        | One order from the data.                                                                               | Hash change.                                                                                   |
 | B11 | **Simulation hot spots that change order or state**: logistics `assignJobs` sorts and scans; forester planting calls every build veto per tile; wear decay rescans whole chunks.                                                                                                                                                             | Faster equivalents; some keep the hash, some change tie-breaking.                                      | Each checked against the determinism test; any that changes the hash is listed before landing. |
 | B12 | **Buildings on stone outcrops** (known-issues 1): `can-build` accepts a grass tile with a stone deposit, and the boulders hide the site.                                                                                                                                                                                                     | Veto deposit tiles for everything but quarries, or clear the rocks off a site.                         | Hash change: a new veto.                                                                       |
+
+### Part B status (Emuel chose: B1–B6, B8, B9 now; B7 and B10 later)
+
+- **B1** fixed (8cc2d42): add-stock fills depots up to their room.
+- **B2** fixed (d4a751c): a fetch counts as incoming when it is sent; turned-back carriers and the start stock respect room. Relays still don't check the middle depot's room (units only pass through).
+- **B3** fixed (dc1a822): a full depot sends doorstep goods to a neighbour with room.
+- **B4** fixed (343a306): `construction/remove` (console `remove-site`, Remove on the site panel).
+- **B5** fixed (334d02a): builders go back to work while a site waits for goods.
+- **B6** not reproduced. A site finishes only when every unit it asked for has arrived, so no request is left open. Instrumenting a two-year settlement game and the whole test suite found no late deliveries. No change made.
+- **B8** already covered: the footprint veto's `no-door` check uses the same door rule as `occupy`, and every caller runs `permitBuild` first. A test now packs a generated map with buildings and checks that each gets a door ("only permit tiles where a door fits" in world build.test.ts).
+- **B9** fixed (ca77710): population drops site records nobody works at, and recounts homes when a house is removed.
+- **B7, B10**: follow-up.
+- **B11**: the hash-safe part is done (relay path cache, see docs/perf.md).
+- **B12**: open.
