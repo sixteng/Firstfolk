@@ -28,6 +28,7 @@
       "deposits": [
         {
           "name": "stone",
+          "visible": true,
           "terrains": ["mountain"],
           "weight": 40,
           "northBias": 0,

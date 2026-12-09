@@ -3,6 +3,7 @@ import {
   attribute,
   clamp,
   cos,
+  cross,
   Discard,
   dot,
   float,
@@ -27,6 +28,7 @@ import {
   vec4,
 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
+import { SPIN_FLAG } from './soup';
 
 /** Uniforms every material reads: light, season and view mode. Set once per frame. */
 export function sharedUniforms() {
@@ -42,6 +44,8 @@ export function sharedUniforms() {
     mapDepth: uniform(1),
     /** 0 normal view, 1 logistics map: the land fades back so flows stand out. */
     mapMode: uniform(0),
+    /** Where the light comes from, flat on the ground (unit length): terrain relief shading leans on it. */
+    lightXZ: uniform(new THREE.Vector2(-0.7, 0.7)),
     /** 0..1: how strongly hex tile outlines are drawn on the terrain. */
     grid: uniform(0),
   };
@@ -51,9 +55,13 @@ export type SharedUniforms = ReturnType<typeof sharedUniforms>;
 /**
  * Per-instance data for models, in a `vec4` instanced attribute named `inst`:
  * x construction progress in stages (6 = finished), y windows lit (0..1),
- * z animation phase, w walking (0..1).
+ * z animation phase (buildings: BUILDING_WORKING + yaw while working, turns sails), w walking (0..1).
  */
 export const INST_ITEM_SIZE = 4;
+/** How fast a working mill's sails turn. */
+const SAIL_TURNS_PER_SECOND = 0.16;
+/** A working building's `inst.z`: this plus the building's yaw. 0 when idle. */
+export const BUILDING_WORKING = 10;
 
 /** Snow cover at a fragment: 1 north of the snow line, fading over a short band. */
 const snowAt = (u: SharedUniforms, noise: ReturnType<typeof mx_noise_float>) => {
@@ -85,7 +93,34 @@ export function modelMaterial(u: SharedUniforms, snowColour: THREE.Color): THREE
   const bob = abs(sin(time.mul(11).add(inst.z)))
     .mul(0.05)
     .mul(inst.w);
-  m.positionNode = select(shown, positionLocal.add(vec3(0, bob, 0)), vec3(0, -1000, 0));
+  // Turning parts (mill sails) turn about their hub while the building works. A working
+  // building's inst.z is BUILDING_WORKING plus its yaw. The turn is worked out in the
+  // model's own space and added, turned by the yaw, to the placed position.
+  const spin = attribute('spin', 'vec4');
+  const hub = spin.xyz;
+  const facing = spin.w.sub(SPIN_FLAG);
+  const axis = vec3(sin(facing), 0, cos(facing));
+  const working = inst.z.greaterThan(BUILDING_WORKING / 2);
+  const angle = select(working, time.mul(SAIL_TURNS_PER_SECOND * Math.PI * 2), float(0));
+  const c = cos(angle);
+  const s = sin(angle);
+  const arm = positionGeometry.sub(hub);
+  const turned = arm
+    .mul(c)
+    .add(cross(axis, arm).mul(s))
+    .add(axis.mul(dot(axis, arm).mul(float(1).sub(c))));
+  const delta = turned.sub(arm);
+  const yaw = inst.z.sub(BUILDING_WORKING);
+  const cy = cos(yaw);
+  const sy = sin(yaw);
+  const placedDelta = vec3(
+    delta.x.mul(cy).add(delta.z.mul(sy)),
+    delta.y,
+    delta.z.mul(cy).sub(delta.x.mul(sy)),
+  );
+  const sail = spin.w.greaterThan(SPIN_FLAG / 2).and(working);
+  const placed = positionLocal.add(select(sail, placedDelta, vec3(0, 0, 0)));
+  m.positionNode = select(shown, placed.add(vec3(0, bob, 0)), vec3(0, -1000, 0));
 
   m.colorNode = Fn(() => {
     // The stage being built rises from the ground: parts above the progress line are not there yet.
@@ -249,13 +284,24 @@ export function terrainMaterial(u: SharedUniforms, paths: PathColours): THREE.Me
       mx_noise_float(positionWorld.xz.mul(0.7)).mul(0.8),
     );
     colour.mulAssign(float(1).add(clump.mul(0.11).mul(vegetated)));
-    colour.assign(mix(colour, colour.mul(vec3(0.8, 0.88, 0.7)), vegetated));
+    colour.assign(mix(colour, colour.mul(vec3(0.86, 0.8, 0.58)), vegetated));
+    // A touch less saturated: a meadow in sunlight, not a lawn.
+    const luma = dot(colour, vec3(0.3, 0.55, 0.15));
+    colour.assign(mix(colour, vec3(luma).mul(0.95), vegetated.mul(0.12)));
     // Clover and wild flower specks in the grass.
     const speck = smoothstep(0.62, 0.7, mx_noise_float(positionWorld.xz.mul(9.0))).mul(vegetated);
     colour.assign(mix(colour, colour.mul(vec3(1.25, 1.22, 0.95)), speck.mul(0.45)));
     // Steep slopes show bare earth and rock.
     const steep = smoothstep(0.2, 0.45, float(1).sub(normalWorld.y)).mul(land);
     colour.assign(mix(colour, rockCol.mul(float(0.9).add(fine.mul(0.2))), steep.mul(0.8)));
+
+    // Relief: slopes turned to the light brighten, slopes turned away fall into shade,
+    // stronger than the sun alone gives, so hills and valleys read from above.
+    const relief = clamp(dot(normalWorld.xz, u.lightXZ).mul(1.3), -0.3, 0.3).mul(land);
+    colour.mulAssign(float(1).add(relief));
+    // Higher ground is a little lighter and drier, hollows a little deeper in colour.
+    const rise = smoothstep(-0.5, 14, positionWorld.y).mul(land);
+    colour.mulAssign(float(0.92).add(rise.mul(0.16)));
 
     // Worn paths.
     const worn = level.add(broad.mul(0.28)).add(fine.mul(0.12));

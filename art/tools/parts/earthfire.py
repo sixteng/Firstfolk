@@ -55,11 +55,11 @@ def brick_col(co, n, soot_lo=99.0, soot_hi=100.0):
     return mix(c, SOOT, .85 * smooth(soot_lo, soot_hi, co.z))
 
 
-def dome(p, r, loc, scale, colour, u=14, vv=8, z_floor=0.0):
+def dome(p, r, loc, scale, colour, u=14, vv=8, z_floor=0.0, rot=(0, 0, 0)):
     """The upper half of a (squashed) uv sphere: everything below z_floor is cut away, so mounds and
     domes sit on the ground without reaching under it. vv even keeps an equator ring at the cut."""
     p.mark()
-    p.sphere(r, loc=loc, scale=scale, u=u, vv=vv, colour=colour, smooth_shade=True)
+    p.sphere(r, loc=loc, scale=scale, rot=rot, u=u, vv=vv, colour=colour, smooth_shade=True)
     import bmesh
     low = [x for x in p.since() if x.co.z < z_floor - .005]
     if low:
@@ -143,6 +143,45 @@ def clay_slab_rack(p, x, y, w=1.0, shelves=2, seed=0):
             p.box((.15, .28, .09), loc=(x - w / 2 + (i + .5) * w / n, y, z + .065), rot=(0, 0, .06 * ((i + k) % 3 - 1)),
                   colour=mix(C["clay_wet"], mix(C["clay"], C["plaster"], .35), .25 + .6 * dry), bevel=.012, wobble=0)
     p.box((w + .35, .7, .05), loc=(x, y - .02, 1.1), rot=(-.18, 0, 0), colour=C["plank"], bevel=.01)
+
+
+def lump(p, r, loc, scale, colour, seed=0, rough=.18, u=10, vv=8, yaw=0.0):
+    """A rounded, irregular mound of earth sitting on the ground: a dome() with its surface pushed in and
+    out by noise (the ground ring stays put)."""
+    p.mark()
+    dome(p, r, loc, scale, colour, u=u, vv=vv, rot=(0, 0, yaw))
+    c = Vector(loc)
+    for x in p.since():
+        if x.co.z > .01:
+            d = x.co - c
+            k = 1 + rough * noise.noise(x.co * 2.6 + Vector((seed * 3.7, seed * 1.9, 0)))
+            x.co = c + Vector((d.x * k, d.y * k, d.z * (1 + .6 * (k - 1))))
+    for f in {f for x in p.since() for f in x.link_faces}:
+        f.normal_update()
+
+
+def dug_bank(p, path, width, top, colour, seed=0, spacing=.42):
+    """A U-shaped terrace of overlapping earth lumps along `path` (list of (x, y)), `width` across and
+    `top` high. Rounded and irregular, so it reads as dug earth rather than stacked boards."""
+    pts = []
+    for (x0, y0), (x1, y1) in zip(path, path[1:]):
+        L = math.hypot(x1 - x0, y1 - y0)
+        n = max(1, int(L / spacing))
+        for k in range(n):
+            t = k / n
+            pts.append((x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, math.atan2(y1 - y0, x1 - x0)))
+    pts.append((*path[-1], pts[-1][2]))
+    for k, (x, y, yaw) in enumerate(pts):
+        # long lumps lying along the bank, overlapping into one rounded, uneven ridge
+        j = noise.noise(Vector((k * .71, seed * 1.3, .5)))
+        rr = width * (.6 + .1 * j)
+        lump(p, rr, (x, y, 0), (1.7 * spacing / rr / 1.1, 1, top * (1 + .12 * j) / rr), colour, seed=seed * 17 + k,
+             rough=.12, u=10, vv=6, yaw=yaw + .25 * j)
+
+
+def spade_cut(p, x, y, z, yaw, colour):
+    """A fresh spade cut: a small flat, paler facet of clay sliced into a bank."""
+    p.box((.2, .035, .14), loc=(x, y, z), rot=(.55, 0, yaw), colour=colour, wobble=0)
 
 
 # ---------------------------------------------------------------- kiln
@@ -280,9 +319,10 @@ def clamp(a, x, y, R=1.0, H=.75, seed=0, vents=6):
         a.wnd.sphere(.07, loc=(x + math.cos(th) * (R - .03), y + math.sin(th) * (R - .03), .05), scale=(1.6, 1.0, .45),
                      u=6, vv=3, colour=mix(C["au_light"], C["window_lit"], .5 * (i % 2)))
     # a thin wisp of smoke from the crown, drifting off with the wind
-    for k, (dx, dz, rs) in enumerate(((0, .12, .09), (.12, .3, .11), (.3, .46, .1), (.5, .58, .08))):
-        p.sphere(rs, loc=(x + dx, y + dx * .3, H + dz), scale=(1.5, 1.0, .75), u=7, vv=4, smooth_shade=True,
-                 colour=mix(C["stone"], C["plaster_shade"], .35 + .2 * k))
+    # three small soot-grey puffs, rising and drifting off to one side, paler as they thin out
+    for k, (dx, dz, rs) in enumerate(((.02, .12, .08), (.16, .3, .07), (.34, .45, .055))):
+        p.sphere(rs, loc=(x + dx, y + dx * .25, H + dz), scale=(1.4, 1.0, .8), u=6, vv=4, smooth_shade=True,
+                 colour=mix(SOOT, C["stone_dark"], .45 + .2 * k))
     p.stage = s0
 
 

@@ -15,7 +15,7 @@
     "forest": "grass_dark",
     "swamp": "moss",
     "tundra": "#a7a98a",
-    "mountain": "stone"
+    "mountain": "#958b7d"
   },
   "vegetated": ["grass", "forest", "swamp"],
   "paths": {
@@ -339,6 +339,16 @@
     },
     "bakery": {
       "hat": "hat-baker"
+    },
+    "brewery": {
+      "hat": "hat-baker"
+    },
+    "smokehouse": {
+      "hat": "hat-baker"
+    },
+    "salt-works": {
+      "hat": "hat-builder",
+      "tool": "tool-pick"
     },
     "coal-mine": {
       "hat": "hat-miner",

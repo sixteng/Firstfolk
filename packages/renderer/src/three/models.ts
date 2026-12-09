@@ -26,6 +26,8 @@ function toGeometry(soup: Soup): THREE.BufferGeometry {
   g.setAttribute('color', new THREE.BufferAttribute(soup.colours, 3));
   g.setAttribute('stage', new THREE.BufferAttribute(soup.stage, 3));
   g.setAttribute('glow', new THREE.BufferAttribute(soup.glow, 1));
+  const vertices = soup.positions.length / 3;
+  g.setAttribute('spin', new THREE.BufferAttribute(soup.spin ?? new Float32Array(vertices * 4), 4));
   g.computeBoundingSphere();
   return g;
 }
@@ -323,10 +325,17 @@ export class ModelLibrary {
     const m = this.manifest;
     const scale = (spec.hexUnits ? 1 : m.scale) * (spec.scale ?? 1);
     if (spec.variants && spec.variants.length > 0) {
-      const path = modelPath(m, spec.variants[hash % spec.variants.length]!, season);
+      const variant = hash % spec.variants.length;
+      const path = modelPath(m, spec.variants[variant]!, season);
       const file = this.file(path);
       if (file) {
-        const model = this.cached(`model:${path}:${scale}`, () => soupFromGlb(file, scale), true);
+        // A mill's sails turn about the hub the catalog names for this variant.
+        const hub = spec.sockets?.[variant]?.['sail_hub'];
+        const model = this.cached(
+          `model:${path}:${scale}${hub ? ':spin' : ''}`,
+          () => soupFromGlb(file, scale, hub),
+          true,
+        );
         if (model) return model;
       }
     } else if (spec.stages) {

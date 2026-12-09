@@ -49,6 +49,7 @@ const SALT = {
   trees: 15,
   jitter: 16,
   deposits: 17,
+  grove: 18,
 } as const;
 
 /** Bilinear interpolation of a plan field between cell centres, ×16 for precision. */
@@ -191,6 +192,7 @@ export function generateChunk(input: ChunkGenInput, index: number): ChunkArrays 
   const forestSeed = subSeed(seed, SALT.forest);
   const swampSeed = subSeed(seed, SALT.swamp);
   const treeSeed = subSeed(seed, SALT.trees);
+  const groveSeed = subSeed(seed, SALT.grove);
 
   for (let ly = 0; ly < CHUNK_SIZE; ly++) {
     const row = baseRow + ly;
@@ -255,7 +257,7 @@ export function generateChunk(input: ChunkGenInput, index: number): ChunkArrays 
         else if (temp > 215 && moist < 60) t = 'sand';
         else if (moist >= 170 && h <= 5 && temp >= 90 && valueNoise(swampSeed, col, row, 4) > 38000)
           t = 'swamp';
-        else if (forest > 36000) t = 'forest';
+        else if (forest > FOREST_LEVEL) t = 'forest';
         else if (temp < 55) t = 'tundra';
         else t = 'grass';
         out.height[i] = h;
@@ -272,7 +274,7 @@ export function generateChunk(input: ChunkGenInput, index: number): ChunkArrays 
         const mf = Math.min(255, moist + (e <= 8 ? 60 : 0));
         fertility = Math.floor((((tf * mf) >> 8) * TERRAIN_FERTILITY[t]) / 100);
 
-        const odds = t === 'mountain' && h > 30 ? 0 : TREE_ODDS[t];
+        const odds = t === 'mountain' && h > 30 ? 0 : treeOdds(t, forest, fbm(groveSeed, col, row, 4, 3));
         if ((roll & 0xffff) < odds) {
           const stages = input.trees.stages;
           tree = ((roll >>> 16) & 7) === 0 ? 1 + ((roll >>> 19) % stages) : stages;
@@ -299,12 +301,48 @@ const TERRAIN_FERTILITY: Record<GeneratedTerrain, number> = {
   mountain: 0,
 };
 
-/** Odds of a tree at generation, out of 65536. */
+/**
+ * Odds of a tree at generation, out of 65536. Trees grow in groves, not as an
+ * even carpet: the forest is densest deep inside and thins at its edge, the
+ * grove noise opens clearings in it, and out in the open the same noise
+ * bunches the scattered trees into copses, with the forest edge fraying out
+ * into the meadow.
+ */
+function treeOdds(t: GeneratedTerrain, forest: number, grove: number): number {
+  let odds = TREE_ODDS[t];
+  if (t === 'forest') {
+    // 0 at the forest edge, 1024 well inside it.
+    const inner = Math.min(1024, (forest - FOREST_LEVEL) >> 3);
+    odds = FOREST_EDGE_ODDS + (((FOREST_ODDS - FOREST_EDGE_ODDS) * inner) >> 10);
+    if (grove < CLEARING_EDGE)
+      odds = Math.floor((odds * Math.max(0, grove - CLEARING_CORE)) / (CLEARING_EDGE - CLEARING_CORE));
+    return odds;
+  }
+  if (odds === 0) return 0;
+  if (grove > COPSE_LEVEL) odds += (grove - COPSE_LEVEL) * 3;
+  if (forest > FOREST_FRINGE && t !== 'sand' && t !== 'mountain') odds += (forest - FOREST_FRINGE) * 5;
+  return Math.min(odds, FOREST_ODDS);
+}
+
+/** Forest terrain above this forest-noise value. */
+const FOREST_LEVEL = 36000;
+/** Out in the open, the forest frays out from this forest-noise value up to FOREST_LEVEL. */
+const FOREST_FRINGE = 32000;
+/** Tree odds at a forest's edge and deep inside it. */
+const FOREST_EDGE_ODDS = 38000;
+const FOREST_ODDS = 53000;
+/** Grove noise below CLEARING_EDGE thins a forest, down to bare ground at CLEARING_CORE. */
+const CLEARING_EDGE = 26500;
+const CLEARING_CORE = 21000;
+/** Grove noise above this bunches open-country trees into copses. */
+const COPSE_LEVEL = 44000;
+
+/** Base odds of a tree per terrain, out of 65536 (forest: see treeOdds). */
 const TREE_ODDS: Record<GeneratedTerrain, number> = {
   'deep-water': 0,
   'shallow-water': 0,
   sand: 600,
-  grass: 2500,
+  grass: 1200,
   forest: 46000,
   swamp: 15000,
   tundra: 6000,
