@@ -58,6 +58,19 @@ export function givesText(t: ExtensionTypeInfo): string {
   return parts.join(', ') || 'nothing';
 }
 
+/**
+ * "Needs the Hamlet era", "Needs the Town charter filled": what a milestone
+ * means to the player. `era`: the era's own name, when the game knows it.
+ */
+export function milestoneText(era: string | undefined, milestone: string): string {
+  const word = (id: string) => capitalFirst(id.replace(/-/g, ' '));
+  if (milestone.startsWith('rank-')) return `Needs the ${era ?? word(milestone.slice(5))} era`;
+  if (milestone.startsWith('charter-')) return `Needs the ${word(milestone.slice(8))} charter filled`;
+  return `Needs ${milestone}`;
+}
+
+const capitalFirst = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
 /** The rows of the Extensions section. Empty when the building takes none. */
 export function extensionSection(x: ExtensionsInfo, h: UpgradeHelpers): Node[] {
   if (x.slots <= 0 || x.offered.length === 0) return [];
@@ -78,13 +91,8 @@ export function extensionSection(x: ExtensionsInfo, h: UpgradeHelpers): Node[] {
     const remove = h.button('Remove', `remove-extension ${x.id} ${id}`, 'Tear it down: nothing comes back');
     remove.classList.add('small');
     rows.push(
-      el(
-        'div',
-        { class: 'ext-row built' },
-        el('span', { class: 'ext-name' }, '✓ ', nameOf(id)),
-        el('span', { class: 'dim ext-gives' }, t ? givesText(t) : ''),
-        remove,
-      ),
+      el('div', { class: 'ext-row built' }, el('span', { class: 'ext-name' }, '✓ ', nameOf(id)), remove),
+      el('div', { class: 'dim ext-gives' }, t ? capitalFirst(givesText(t)) : ''),
     );
   }
 
@@ -106,16 +114,16 @@ export function extensionSection(x: ExtensionsInfo, h: UpgradeHelpers): Node[] {
         'div',
         { class: 'ext-row building' },
         el('span', { class: 'ext-name' }, nameOf(e.extension)),
-        el(
-          'span',
-          { class: 'dim ext-gives' },
-          delivered < 100
-            ? 'porters bring the goods'
-            : e.builders > 0
-              ? 'being built'
-              : 'waiting for a builder',
-        ),
         cancel,
+      ),
+      el(
+        'div',
+        { class: 'dim ext-gives' },
+        delivered < 100
+          ? 'Porters bring the goods, then a builder puts it up.'
+          : e.builders > 0
+            ? 'A builder is putting it up.'
+            : 'Waiting for a builder (a free settler).',
       ),
       h.row(
         'Building',
@@ -141,7 +149,7 @@ export function extensionSection(x: ExtensionsInfo, h: UpgradeHelpers): Node[] {
     const short = shortGoods(want, x.stock);
     const cost = el(
       'span',
-      { class: 'goods' },
+      { class: 'goods ext-cost' },
       ...Object.entries(want).map(([good, n]) => {
         const item = h.goodAmount(good, n);
         if (short.includes(good)) item.classList.add('short');
@@ -167,15 +175,11 @@ export function extensionSection(x: ExtensionsInfo, h: UpgradeHelpers): Node[] {
         'div',
         { class: `ext-row ${why ? 'locked' : 'offer'}` },
         el('span', { class: 'ext-name' }, o.name),
-        el('span', { class: 'dim ext-gives' }, givesText(t)),
+        cost,
         build,
       ),
-      el(
-        'div',
-        { class: 'ext-cost' },
-        cost,
-        ...(why && !x.open.includes(o.id) ? [el('span', { class: 'warn' }, ` ${why}`)] : []),
-      ),
+      el('div', { class: 'dim ext-gives' }, capitalFirst(givesText(t))),
+      ...(why && !x.open.includes(o.id) ? [el('div', { class: 'warn ext-why' }, why)] : []),
     );
   }
   return rows;
@@ -184,13 +188,12 @@ export function extensionSection(x: ExtensionsInfo, h: UpgradeHelpers): Node[] {
 export const EXTENSION_CSS = `
 .ui-panel .ext-head { margin-top: 10px; padding-top: 6px; border-top: 1px solid var(--ff-parchment-shade); display: flex; align-items: baseline; gap: 4px; }
 .ui-panel .ext-head .ext-title { font-weight: 700; }
-.ui-panel .ext-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px; margin-top: 5px; }
+.ui-panel .ext-row { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 6px; margin-top: 7px; }
 .ui-panel .ext-row .ext-name { font-weight: 600; }
-.ui-panel .ext-row .ext-gives { font-size: 12px; line-height: 1.2; }
+.ui-panel .ext-row .goods.ext-cost { padding-right: 0; flex-wrap: nowrap; gap: 4px; }
 .ui-panel .ext-row.built .ext-name { color: var(--ff-grass-dark); }
 .ui-panel .ext-row.locked .ext-name { color: var(--ff-ink-soft); }
-.ui-panel .ext-cost { display: flex; justify-content: flex-end; align-items: center; gap: 6px; font-size: 12px; }
-.ui-panel .ext-cost .goods { padding-right: 0; }
+.ui-panel .ext-gives, .ui-panel .ext-why { font-size: 12px; line-height: 1.25; }
 .ui-panel .ext-row button.small { padding: 2px 8px 3px; font-size: 12px; }
 .ui-panel .ext-row button:disabled { cursor: help; opacity: 0.55; }
 `;

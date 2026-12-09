@@ -20,7 +20,7 @@ import { createStockWindow, STOCK_CSS } from './stockWindow';
 import { recipeRows } from './recipeView';
 import { hexDistance, offsetToAxial } from '@game/world';
 import { levelRow, materialsList, upgradeSection, type UpgradeInfo } from './upgradeView';
-import { EXTENSION_CSS, extensionSection, type ExtensionTypeInfo } from './extensionView';
+import { EXTENSION_CSS, extensionSection, milestoneText, type ExtensionTypeInfo } from './extensionView';
 import {
   markerPanel,
   mineFor,
@@ -1295,10 +1295,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
               open: snap.production?.extensionsOpen ?? [],
               ...(b.extending ? { extending: b.extending } : {}),
               ...withStock(networkStock(networkAt(b.col, b.row))),
-              waitText: (m) => {
-                const era = eraName(eras, m);
-                return era ? `Needs the ${era} era` : `Needs the milestone "${m}"`;
-              },
+              waitText: (m) => milestoneText(eraName(eras, m), m),
             },
             { row, goodAmount, goodNamed, goodName, button },
           ),

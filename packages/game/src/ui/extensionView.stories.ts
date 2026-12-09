@@ -5,7 +5,6 @@
  */
 import { mountPlayerUi, type UiDriver, type UiOptions } from '../uidebug/playerUiHarness';
 import { stories, type Story } from '../uidebug/stories';
-import type { ExtensionTypeInfo } from './extensionView';
 import type { Thing } from './placement';
 
 type BuildingThing = Extract<Thing, { kind: 'building' }>;
@@ -34,39 +33,21 @@ const find = (d: UiDriver, type: string): BuildingThing => {
 };
 
 /** Patch one building's snapshot, then open its panel. */
+const ALL = ['storage-shed', 'porter-station', 'extra-workplace', 'better-gear'];
+
 const openPatched =
-  (type: string, change: (b: BuildingThing['info']) => void = () => undefined) =>
+  (type: string, change: (b: BuildingThing['info']) => void = () => undefined, locked = false) =>
   async (d: UiDriver) => {
     const id = find(d, type).id;
     d.push((m) => {
+      // Every type open, as later in a game: the eras gate them (see 'Locked by an era').
+      if (!locked) m.production.extensionsOpen = ALL;
       const b = m.production.buildings.find((x) => x.id === id);
       if (b) change(b);
     });
     d.select(find(d, type));
     await d.settle();
   };
-
-/** The base game's types, with the eras mod's milestones: for the locked states. */
-const ERA_TYPES: ExtensionTypeInfo[] = [
-  ['storage-shed', 'Storage shed', 'rank-hamlet', { doorstepBonus: 6, bufferBonus: 2 }],
-  ['porter-station', 'Porter station', 'rank-hamlet', { porters: 1 }],
-  ['extra-workplace', 'Extra workplace', 'rank-village', { workers: 1 }],
-  ['better-gear', 'Better gear', 'rank-town', { inputSavePercent: 20 }],
-].map(([id, name, milestone, gives]) => ({
-  id: id as string,
-  name: name as string,
-  milestone: milestone as string,
-  cost: [
-    { good: 'planks', amount: 2 },
-    { good: 'bricks', amount: 2 },
-  ],
-  workers: 0,
-  porters: 0,
-  inputSavePercent: 0,
-  doorstepBonus: 0,
-  bufferBonus: 0,
-  ...(gives as object),
-}));
 
 const FILES = ['ui/extensionView.ts', 'ui/playerUi.ts'];
 
@@ -160,12 +141,18 @@ export default stories('Building panel · Extensions', FILES, [
   ),
   ui(
     'Locked by an era',
-    openPatched('mill', () => undefined),
+    openPatched('mill', () => undefined, true),
     {
-      patch: (m) => (m.production.extensionsOpen = ['storage-shed', 'porter-station']),
-      answers: { 'extension-types': ERA_TYPES },
       notes:
-        'With the eras mod: Extra workplace and Better gear wait for a later era. The reason shows in red under the cost and the button is greyed.',
+        'Early in a game: Storage shed and Porter station wait for the Hamlet era, Extra workplace for the Village, Better gear for the Town charter. The reason shows in red and Build is greyed.',
     },
+  ),
+  ui(
+    'Hamlet reached',
+    async (d) => {
+      d.push((m) => (m.production.extensionsOpen = ['storage-shed', 'porter-station']));
+      await openPatched('mill', () => undefined, true)(d);
+    },
+    { notes: 'The first two open; the rest still wait.' },
   ),
 ]);
