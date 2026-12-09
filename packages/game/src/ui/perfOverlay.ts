@@ -33,7 +33,7 @@ const CPU_PARTS = ['terrain', 'buildings', 'settlers', 'effects', 'overlays', 's
 
 export const PERF_CSS = `
 #ui-perf {
-  position: fixed; top: 56px; right: 8px; z-index: 30; pointer-events: none;
+  position: fixed; top: 108px; left: 8px; z-index: 30; pointer-events: none;
   font: 11px/1.35 ui-monospace, Consolas, monospace; color: #f3ead2;
   background: rgba(24, 19, 14, 0.82); border: 1px solid rgba(255, 230, 180, 0.25);
   border-radius: 6px; padding: 6px 9px; min-width: 230px; white-space: pre;
