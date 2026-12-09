@@ -28,6 +28,11 @@ export interface NetworkService {
   networkOf(site: number): number;
   /** Units of a good in a network, including goods in transit. */
   stock(network: number, good: string): number;
+  /**
+   * Optional: units of a good that sites in a network asked for and nobody is
+   * bringing yet. Lets a low-priority taker (the Charter) wait its turn.
+   */
+  open?(network: number, good: string): number;
   /** The network's Max for a good: production works until the stock reaches it. */
   target(network: number, good: string): number;
   /**

@@ -81,6 +81,12 @@ export interface ProductionConfig {
    * working while it waits.
    */
   upgradeCosts: { good: string; amount: number }[][];
+  /**
+   * Per upgrade level (index = level reached, entry 0 unused): a milestone
+   * ('unlocks/milestone', e.g. "charter-market") the upgrade waits for. Empty
+   * or "": no wait.
+   */
+  upgradeMilestones: string[];
 }
 
 export interface SiteCost {
@@ -115,6 +121,7 @@ export const PRODUCTION_DEFAULTS: ProductionConfig = {
   refundPercent: 50,
   siteCosts: [],
   upgradeCosts: [],
+  upgradeMilestones: [],
 };
 
 /** Why a building is or is not working. Shown as an icon in the UI. */
@@ -220,6 +227,8 @@ export interface ProductionState {
    * hashed. Saves from before statistics lack it.
    */
   history?: (number[] | undefined)[];
+  /** Milestones some upgrade level waits for that were reached, sorted. Older saves lack it. */
+  milestones?: string[];
   /** site id → building id. Derived from `site`, not hashed. */
   bySite: Map<number, number>;
   /** site id → index in the c* arrays, for sites still being built. Derived, not hashed. */
@@ -266,6 +275,8 @@ export interface ProductionSnapshot {
   buildings: BuildingSnapshot[];
   /** Houses, depots and trade houses under construction. */
   sites: SiteSnapshot[];
+  /** Per upgrade level (index = level reached): the milestone it still waits for, or "". */
+  upgradeNeeds?: string[];
 }
 
 declare module '@game/sim' {
@@ -920,6 +931,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         const b = d['id'];
         const def = s.tables.buildings[s.type[b]!]!;
         if (s.level[b]! >= def.upgradeLevels || s.built[b]! >= 0 || s.upNeed[b]!.length > 0) return;
+        if (upgradeWaitsFor(s, s.level[b]! + 1, ctx.config)) return;
         const cost = upgradeCostOf(s.level[b]! + 1, ctx.config);
         if (cost.length === 0) {
           levelUp(s, b, ctx);
@@ -1295,6 +1307,16 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     },
 
     on: {
+      'unlocks/milestone'(s, { name }, ctx) {
+        // Only milestones an upgrade level waits for: without any, nothing is kept or hashed.
+        if (!ctx.config.upgradeMilestones.includes(name)) return;
+        const list = (s.milestones ??= []);
+        if (!list.includes(name)) {
+          list.push(name);
+          list.sort();
+        }
+      },
+
       'workforce/leave'(s, { site, count }) {
         const c = s.bySiteC.get(site);
         if (c !== undefined) {
@@ -1448,6 +1470,11 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
       }
       hashSorted(h, [...s.rationCaps.keys()], (k) => h.i32(k).i32(s.rationCaps.get(k)!));
       hashSorted(h, [...s.blocked], (k) => h.i32(k));
+      // Only games with upgrade milestones have any: others hash as before.
+      if (s.milestones && s.milestones.length > 0) {
+        h.u32(s.milestones.length);
+        for (const m of s.milestones) h.string(m);
+      }
       for (const list of [s.cSite, s.cCol, s.cRow, s.cBuilt, s.cBuilders]) ints(list);
       for (let c = 0; c < s.cSite.length; c++) {
         h.u32(hashString(s.cKind[c]!));
@@ -1461,9 +1488,16 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         if (s.type[b] !== REMOVED) buildings.push(buildingInfo(s, b, ctx.config));
       const sites: SiteSnapshot[] = [];
       for (let c = 0; c < s.cSite.length; c++) if (s.cSite[c]! >= 0) sites.push(siteInfo(s, c, ctx.config));
-      return { buildings, sites };
+      const upgradeNeeds = ctx.config.upgradeMilestones.map((_, level) => upgradeWaitsFor(s, level, ctx.config) ?? '');
+      return { buildings, sites, upgradeNeeds };
     },
   });
+}
+
+/** The milestone an upgrade to `level` still waits for, or undefined. */
+function upgradeWaitsFor(s: ProductionState, level: number, config: ProductionConfig): string | undefined {
+  const name = config.upgradeMilestones[level];
+  return name && !(s.milestones ?? []).includes(name) ? name : undefined;
 }
 
 type Cost = { goods: { good: string; amount: number }[]; ticks: number };

@@ -188,7 +188,7 @@ function takePendingLaunch(): PendingLaunch | null {
 
 /**
  * `?seed=123` or `?code=1K2M4-9XFA3` starts that world straight away, skipping
- * the start screen. `&mods=eras` ticks optional mods (comma-separated ids).
+ * the start screen. `&mods=<id>,<id>` ticks optional mods.
  */
 function launchFromUrl(params: URLSearchParams): Launch | null {
   const known = optionalGameMods().map((m) => m.id);

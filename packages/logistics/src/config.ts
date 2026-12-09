@@ -105,6 +105,12 @@ export interface LogisticsConfig {
   dropIn: { radius: number; types: string[] };
   wear: WearConfig;
   mud: MudConfig;
+  /**
+   * Per depot level (index = level reached, entry 0 unused): a milestone
+   * ('unlocks/milestone', e.g. "charter-founding") the upgrade waits for.
+   * Empty or "": no wait. Applies to every depot type.
+   */
+  upgradeMilestones: string[];
 }
 
 export const LOGISTICS_DEFAULTS: LogisticsConfig = {
@@ -137,6 +143,7 @@ export const LOGISTICS_DEFAULTS: LogisticsConfig = {
     batchTicks: 20,
   },
   mud: { seasons: [], fromBand: 2 },
+  upgradeMilestones: [],
 };
 
 export function checkConfig(c: LogisticsConfig): void {

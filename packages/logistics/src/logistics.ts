@@ -183,6 +183,9 @@ export interface LogisticsState {
   muddy: boolean;
   fieldCursor: number;
 
+  /** Milestones some depot level waits for that were reached, sorted. Older saves lack it. */
+  milestones?: string[];
+
   // Derived from the state above (or from the map at deterministic ticks); not hashed.
   goodIndex: Map<string, number>;
   fields: (CostField | null)[];
@@ -1830,6 +1833,14 @@ export interface LogisticsSnapshot {
   goods: string[];
   /** Doorstep piles: col, row, good index, amount. */
   piles: Int32Array;
+  /** Per depot level (index = level reached): the milestone it still waits for, or "". */
+  upgradeNeeds?: string[];
+}
+
+/** The milestone an upgrade to `level` still waits for, or undefined. */
+function levelWaitsFor(s: LogisticsState, ctx: Ctx, level: number): string | undefined {
+  const name = ctx.config.upgradeMilestones[level];
+  return name && !(s.milestones ?? []).includes(name) ? name : undefined;
 }
 
 function depotSnapshots(s: LogisticsState, ctx: Ctx): DepotSnapshot[] {
@@ -1998,6 +2009,10 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
         for (const d of s.netDepots.get(network) ?? []) n += val(s.dStock, d, g) + val(s.dIncoming, d, g);
         return n;
       },
+      open(network, good) {
+        const g = s.goodIndex.get(good);
+        return g === undefined ? 0 : (s.openByNet.get(network * 4096 + g) ?? 0);
+      },
       target(network, good) {
         const g = s.goodIndex.get(good);
         return g === undefined ? defaultLineOf(ctx, good).max : maxOf(s, ctx, network, g);
@@ -2052,6 +2067,10 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
         return held.sort();
       },
       networkCount: () => s.netDepots.size,
+      networkAt(col, row) {
+        const d = coverDepot(s, ctx, col, row);
+        return d < 0 ? -1 : s.dNetwork[d]!;
+      },
       areas: () =>
         liveAreas(s, ctx).map((d) => ({ col: s.dCol[d]!, row: s.dRow[d]!, radius: level(s, ctx, d).radius })),
     } satisfies StoresService,
@@ -2169,6 +2188,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
     'logistics/upgradeDepot'(s, d, ctx) {
       const id = depotArg(s, d);
       if (id < 0 || id === s.hq || s.dLevel[id]! + 1 >= levelsOf(ctx, typeOf(s, id)).length) return;
+      if (levelWaitsFor(s, ctx, s.dLevel[id]! + 1)) return;
       const before = level(s, ctx, id).porterSlots;
       s.dLevel[id]!++;
       if (s.dWanted[id] === before) s.dWanted[id] = level(s, ctx, id).porterSlots;
@@ -2271,6 +2291,15 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
   },
 
   on: {
+    'unlocks/milestone'(s, { name }, ctx) {
+      // Only milestones a depot level waits for: without any, nothing is kept or hashed.
+      if (!ctx.config.upgradeMilestones.includes(name)) return;
+      const list = (s.milestones ??= []);
+      if (!list.includes(name)) {
+        list.push(name);
+        list.sort();
+      }
+    },
     'construction/cancel'(s, { site }, ctx) {
       constructing(s, ctx, site, false);
       const b = s.bSite.indexOf(site);
@@ -2313,6 +2342,11 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
   },
 
   hash(s, h) {
+    // Only games with depot level milestones have any: others hash as before.
+    if (s.milestones && s.milestones.length > 0) {
+      h.u32(s.milestones.length);
+      for (const m of s.milestones) h.string(m);
+    }
     const ints = (list: readonly number[]) => {
       h.u32(list.length);
       for (const v of list) h.i32(v);
@@ -2804,6 +2838,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       porters: Int32Array.from(walking),
       goods: [...s.goods],
       piles: Int32Array.from(piles),
+      upgradeNeeds: ctx.config.upgradeMilestones.map((_, level) => levelWaitsFor(s, ctx, level) ?? ''),
     };
   },
 });

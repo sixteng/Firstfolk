@@ -304,7 +304,8 @@
       "mud": {
         "seasons": ["spring"],
         "fromBand": 2
-      }
+      },
+      "upgradeMilestones": ["", "charter-founding", "charter-market"]
     },
     "population": {
       "levels": [
@@ -330,7 +331,8 @@
         }
       ],
       "start": { "settlers": 20, "quarters": 20, "clothed": true },
-      "constructHouses": true
+      "constructHouses": true,
+      "levelMilestones": ["", "rank-hamlet", "rank-village"]
     },
     "trade": {
       "caravan": { "profile": "porter", "speed": 10, "capacity": 6, "wearSteps": 3 },
@@ -398,8 +400,17 @@
             { "good": "bricks", "amount": 2 }
           ],
           "ticks": 420
+        },
+        {
+          "kind": "charter",
+          "cost": [
+            { "good": "planks", "amount": 6 },
+            { "good": "stone", "amount": 6 }
+          ],
+          "ticks": 600
         }
       ],
+      "upgradeMilestones": ["", "charter-market", "charter-town"],
       "upgradeCosts": [
         [
           { "good": "planks", "amount": 2 },
@@ -413,7 +424,116 @@
       ]
     },
     "unlocks": {
-      "rules": [{ "building": "trade-house", "event": "second-network" }]
+      "rules": [{ "building": "trade-house", "event": ["second-network", "rank-hamlet"] }]
+    },
+    "charter": {
+      "tiers": [
+        {
+          "id": "founding",
+          "name": "Founding charter",
+          "goods": [
+            { "good": "planks", "amount": 40 },
+            { "good": "stone", "amount": 30 },
+            { "good": "firewood", "amount": 30 },
+            { "good": "bread", "amount": 15 }
+          ],
+          "rewards": ["Depots can grow to level 2 (a bigger area)"]
+        },
+        {
+          "id": "market",
+          "name": "Market charter",
+          "goods": [
+            { "good": "planks", "amount": 120 },
+            { "good": "stone", "amount": 90 },
+            { "good": "bread", "amount": 50 },
+            { "good": "fish", "amount": 40 },
+            { "good": "cloth", "amount": 20 },
+            { "good": "tools", "amount": 10 }
+          ],
+          "rewards": ["Workshops can upgrade to level 1", "Depots can grow to level 3"]
+        },
+        {
+          "id": "town",
+          "name": "Town charter",
+          "goods": [
+            { "good": "planks", "amount": 250 },
+            { "good": "stone", "amount": 200 },
+            { "good": "bread", "amount": 120 },
+            { "good": "bricks", "amount": 80 },
+            { "good": "beer", "amount": 40 },
+            { "good": "leather", "amount": 30 },
+            { "good": "iron", "amount": 30 }
+          ],
+          "rewards": ["Workshops can upgrade to level 2"]
+        }
+      ],
+      "planEvery": 50,
+      "batch": 4,
+      "priority": "low",
+      "release": true,
+      "hqNetworkOnly": true,
+      "construct": true,
+      "raiseMaxBy": 40
+    },
+    "eras": {
+      "eras": [
+        {
+          "id": "camp",
+          "name": "Camp",
+          "milestones": [
+            { "id": "camp-people", "name": "40 settlers", "kind": "people", "min": 40 },
+            { "id": "camp-winter", "name": "Live through a winter", "kind": "winters", "min": 1 },
+            {
+              "id": "camp-bread",
+              "name": "Bake the first bread",
+              "kind": "made",
+              "recipe": "bread",
+              "min": 1
+            },
+            { "id": "camp-charter", "name": "Fill the Founding charter", "kind": "charter", "min": 1 }
+          ]
+        },
+        {
+          "id": "hamlet",
+          "name": "Hamlet",
+          "milestones": [
+            { "id": "hamlet-iron", "name": "Find an iron seam", "kind": "found", "deposit": "iron-ore" },
+            { "id": "hamlet-network", "name": "Found a second depot network", "kind": "networks", "min": 2 },
+            {
+              "id": "hamlet-tools",
+              "name": "Bring iron tools home to the HQ's network",
+              "kind": "stock",
+              "goods": ["tools"],
+              "where": "hq",
+              "min": 1
+            },
+            { "id": "hamlet-charter", "name": "Fill the Market charter", "kind": "charter", "min": 2 }
+          ]
+        },
+        {
+          "id": "village",
+          "name": "Village",
+          "milestones": [
+            {
+              "id": "village-homes",
+              "name": "Half the homes at level 2",
+              "kind": "homes",
+              "level": 1,
+              "percent": 50
+            },
+            {
+              "id": "village-food",
+              "name": "Good food at every workplace of one network (3 or more)",
+              "kind": "meals",
+              "tier": "good",
+              "min": 3
+            },
+            { "id": "village-charter", "name": "Fill the Town charter", "kind": "charter", "min": 3 }
+          ]
+        }
+      ],
+      "checkTicks": 50,
+      "winterSeason": "winter"
     }
   }
 }

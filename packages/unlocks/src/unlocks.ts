@@ -57,6 +57,8 @@ export interface StoresService {
   networkCount(): number;
   /** Every standing depot's area (the HQ's too), in depot order. */
   areas(): StoreArea[];
+  /** The network whose depot area takes a building on this tile, -1 if none. */
+  networkAt(col: number, row: number): number;
 }
 
 /** What a locked building still lacks, for the build menu's "Needs …" line. */
