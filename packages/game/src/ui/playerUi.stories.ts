@@ -446,20 +446,6 @@ const buildingPanel = stories(
       await open(d, site(d));
     }),
     ui(
-      'Upgrading: waiting for goods',
-      async (d) => {
-        patchBuilding(
-          (x) => producer(x).id,
-          (b) => (b.upgrading = { planks: { have: 2, need: 2 }, bricks: { have: 1, need: 3 } }),
-        )(d);
-        await open(d, producer(d));
-      },
-      {
-        notes:
-          'Porters bring the upgrade goods: a bar for the share that came, have/need per good (done ones green), and Cancel upgrade in place of Upgrade.',
-      },
-    ),
-    ui(
       'Workers at most',
       async (d) => {
         patchBuilding(
@@ -703,63 +689,6 @@ const housePanel = stories(
 const UPGRADE_FILES = [PLAYER_UI, 'ui/upgradeView.ts'];
 
 const upgrades = stories('Upgrades', UPGRADE_FILES, [
-  ui('Workshop: can upgrade', (d) => open(d, producer(d)), {
-    notes: 'Above the buttons: what level 2 gives (one more worker) and its cost as goods icons.',
-  }),
-  ui(
-    'Workshop: goods not in stock',
-    async (d) => {
-      d.push((m) => {
-        for (const x of m.logistics.depots) {
-          delete x.stock['bricks'];
-          delete x.incoming['bricks'];
-        }
-      });
-      await open(d, producer(d));
-    },
-    {
-      notes: 'No bricks in the network: bricks show in red and a note says the upgrade would wait for them.',
-    },
-  ),
-  ui(
-    'Workshop: upgrading, goods missing',
-    async (d) => {
-      d.push((m) => {
-        for (const x of m.logistics.depots) {
-          delete x.stock['bricks'];
-          delete x.incoming['bricks'];
-        }
-      });
-      patchBuilding(
-        (x) => producer(x).id,
-        (b) => (b.upgrading = { planks: { have: 2, need: 2 }, bricks: { have: 0, need: 3 } }),
-      )(d);
-      await open(d, producer(d));
-    },
-    { notes: 'Bricks still to come and none in stock: red, with a note.' },
-  ),
-  ui(
-    'Workshop: highest level',
-    async (d) => {
-      patchBuilding(
-        (x) => producer(x).id,
-        (b) => (b.level = 2),
-      )(d);
-      await open(d, producer(d));
-    },
-    { notes: 'Level 3 of 3 (highest): no Upgrade button, no cost rows.' },
-  ),
-  ui(
-    'Workshop: upgrading, cancel',
-    async (d) => {
-      patchBuilding(
-        (x) => producer(x).id,
-        (b) => (b.upgrading = { planks: { have: 2, need: 2 }, bricks: { have: 0, need: 3 } }),
-      )(d);
-      await open(d, producer(d));
-    },
-    { notes: 'Cancel upgrade sends cancel-upgrade: the 2 planks that came go back out as a pile.' },
-  ),
   ui(
     'House: can upgrade',
     patchHouse(() => undefined),

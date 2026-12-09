@@ -1,4 +1,4 @@
-import { defineModule, Simulation, type ConfigLayer } from '@game/sim';
+import { defineModule, Simulation, type ConfigLayer, type SimModule } from '@game/sim';
 import { timeModule } from '@game/time';
 import { worldModule } from '@game/world';
 import { describe, expect, it } from 'vitest';
@@ -10,11 +10,32 @@ import {
   instantNetworkModule,
   Status,
   terrainResourcesModule,
+  type ExtensionType,
   type ProductionSnapshot,
   type ProductionState,
 } from './index';
 
 const g = (good: string, amount = 1) => ({ good, amount });
+
+/** Extension types for the tests: cheap and quick to build. */
+const ext = (id: string, more: Partial<ExtensionType>): ExtensionType => ({
+  id,
+  name: id,
+  cost: [g('planks', 2)],
+  ticks: 10,
+  workers: 0,
+  porters: 0,
+  inputSavePercent: 0,
+  doorstepBonus: 0,
+  bufferBonus: 0,
+  ...more,
+});
+const PLANKS = { defaultMax: 1000, startStock: [g('tools', 20), g('planks', 20)] };
+const EXTENSIONS: ExtensionType[] = [
+  ext('gear', { inputSavePercent: 20 }),
+  ext('shed', { doorstepBonus: 6, bufferBonus: 2 }),
+  ext('workplace', { workers: 1 }),
+];
 
 /** A small world: woodcutter → sawmill (planks + offcuts), a bakery with swappable fuel, a mine that eats. */
 const DATA: ProductionData = parseProduction({
@@ -33,7 +54,7 @@ const DATA: ProductionData = parseProduction({
     { id: 'tools', name: 'Tools', group: 'metal', endUse: true },
   ],
   buildings: [
-    { id: 'bakery', name: 'Bakery', maxWorkers: 2, upgradeLevels: 1, workersPerLevel: 2 },
+    { id: 'bakery', name: 'Bakery', maxWorkers: 2 },
     { id: 'mine', name: 'Mine', maxWorkers: 1, extraction: true, rations: true },
     { id: 'sawmill', name: 'Sawmill', maxWorkers: 1 },
     { id: 'woodcutter', name: 'Woodcutter', maxWorkers: 2, extraction: true },
@@ -80,7 +101,26 @@ const DATA: ProductionData = parseProduction({
 
 const TICKS_PER_DAY = 100;
 
-function makeSim(config: ConfigLayer = {}, data = DATA, seed = 1): Simulation {
+/** Reaches milestones on command, as the eras or the Charter would. */
+const milestones = defineModule<object, object>({
+  id: 'testMilestones',
+  defaults: {},
+  init: () => ({}),
+  tick() {},
+  commands: {
+    'test/milestone'(_s, d, ctx) {
+      ctx.emit('unlocks/milestone', { name: (d as { name: string }).name });
+    },
+  },
+  hash() {},
+});
+
+function makeSim(
+  config: ConfigLayer = {},
+  data = DATA,
+  seed = 1,
+  extra: SimModule<object, object>[] = [],
+): Simulation {
   return new Simulation({
     seed,
     modules: [
@@ -90,6 +130,7 @@ function makeSim(config: ConfigLayer = {}, data = DATA, seed = 1): Simulation {
       fixedWorkforceModule,
       instantNetworkModule,
       createProductionModule(data),
+      ...extra,
     ],
     config: [
       {
@@ -621,18 +662,27 @@ describe('production', () => {
     expect(stock(sim, 'logs', 1)).toBe(3);
   });
 
-  it('raises max workers on upgrade, and returns workers on removal', () => {
-    const sim = makeSim({ fixedWorkforce: { pool: 10 } });
+  it('raises max workers with an extra workplace, and returns everyone on removal', () => {
+    const sim = makeSim({
+      fixedWorkforce: { pool: 10 },
+      production: { extensions: EXTENSIONS },
+      instantNetwork: PLANKS,
+    });
     place(sim, 'bakery');
     run(sim, 20);
     expect(building(sim).workers).toBe(2);
-    command(sim, 'production/upgrade', { id: 0 });
-    run(sim, 20);
-    expect(building(sim).maxWorkers).toBe(4);
-    expect(building(sim).workers).toBe(4);
-    command(sim, 'production/upgrade', { id: 0 });
-    sim.step();
-    expect(building(sim).level).toBe(1);
+    command(sim, 'production/extend', { id: 0, extension: 'workplace' });
+    run(sim, 3);
+    expect(building(sim).extending).toMatchObject({
+      extension: 'workplace',
+      materials: { planks: { have: 2, need: 2 } },
+    });
+    expect(building(sim).freeSlots).toBe(1);
+    run(sim, 40);
+    expect(building(sim).extending).toBeUndefined();
+    expect(building(sim).extensions).toEqual(['workplace']);
+    expect(building(sim).maxWorkers).toBe(3);
+    expect(building(sim).workers).toBe(3);
 
     command(sim, 'production/remove', { id: 0 });
     sim.step();
@@ -640,33 +690,135 @@ describe('production', () => {
     expect(sim.stateOf<{ free: number }>('fixedWorkforce').free).toBe(10);
   });
 
-  it('cancels an upgrade waiting for goods: what came goes back, the rest is no longer asked for', () => {
+  it('allows each type once, no more than the slots, and replacing frees a slot at full price', () => {
     const sim = makeSim({
       fixedWorkforce: { pool: 10 },
-      production: { upgradeCosts: [[g('planks', 3)]] },
+      production: { extensions: EXTENSIONS },
+      instantNetwork: PLANKS,
+    });
+    place(sim, 'woodcutter');
+    const build = (extension: string, replace?: string) => {
+      command(sim, 'production/extend', { id: 0, extension, ...(replace ? { replace } : {}) });
+      run(sim, 50);
+    };
+    build('shed');
+    build('shed');
+    build('workplace');
+    // An extraction building has one slot.
+    expect(building(sim).extensions).toEqual(['shed']);
+    expect(building(sim).maxWorkers).toBe(2);
+    const planks = stock(sim, 'planks');
+    build('workplace', 'shed');
+    expect(building(sim).extensions).toEqual(['workplace']);
+    expect(building(sim).maxWorkers).toBe(3);
+    expect(stock(sim, 'planks')).toBe(planks - 2);
+    // Gear needs inputs: a woodcutter has none.
+    command(sim, 'production/removeExtension', { id: 0, extension: 'workplace' });
+    run(sim, 2);
+    expect(building(sim).maxWorkers).toBe(2);
+    build('gear');
+    expect(building(sim).extensions).toEqual([]);
+  });
+
+  it("waits for an extension's milestone", () => {
+    const sim = makeSim(
+      {
+        production: {
+          extensions: EXTENSIONS,
+          extensionUnlocks: [{ extension: 'shed', milestone: 'rank-hamlet' }],
+        },
+        instantNetwork: PLANKS,
+      },
+      DATA,
+      1,
+      [milestones],
+    );
+    place(sim, 'sawmill');
+    const open = () => (sim.snapshot().modules['production'] as ProductionSnapshot).extensionsOpen;
+    expect(open()).not.toContain('shed');
+    command(sim, 'production/extend', { id: 0, extension: 'shed' });
+    run(sim, 2);
+    expect(building(sim).extending).toBeUndefined();
+    command(sim, 'test/milestone', { name: 'rank-hamlet' });
+    run(sim, 2);
+    expect(open()).toContain('shed');
+    command(sim, 'production/extend', { id: 0, extension: 'shed' });
+    run(sim, 2);
+    expect(building(sim).extending?.extension).toBe('shed');
+  });
+
+  it('uses a fifth fewer inputs with better gear, exactly over many cycles', () => {
+    const used = (gear: boolean) => {
+      const sim = makeSim({
+        production: { extensions: EXTENSIONS },
+        instantNetwork: { defaultMax: 1000, startStock: [g('tools', 20), g('logs', 1000), g('planks', 10)] },
+      });
+      place(sim, 'sawmill');
+      if (gear) {
+        command(sim, 'production/extend', { id: 0, extension: 'gear' });
+        run(sim, 50);
+        expect(building(sim).extensions).toEqual(['gear']);
+      }
+      const before = stock(sim, 'logs') + (prod(sim).buffer[0]![0] ?? 0);
+      const made = () => stock(sim, 'offcuts');
+      const start = made();
+      run(sim, 1000);
+      const cycles = made() - start;
+      const after = stock(sim, 'logs') + (prod(sim).buffer[0]![0] ?? 0);
+      return { cycles, logs: before - after };
+    };
+    const plain = used(false);
+    expect(Math.abs(plain.logs - plain.cycles)).toBeLessThanOrEqual(1);
+    const geared = used(true);
+    expect(Math.abs(geared.cycles - plain.cycles)).toBeLessThanOrEqual(1);
+    // 4 logs every 5 cycles; the part below a unit is carried, never lost.
+    expect(Math.abs(geared.logs - Math.floor((geared.cycles * 4) / 5))).toBeLessThanOrEqual(1);
+  });
+
+  it('lets more wait on the doorstep with a storage shed', () => {
+    const waiting = (shed: boolean) => {
+      const sim = makeSim({
+        production: { extensions: EXTENSIONS },
+        instantNetwork: { defaultMax: 1000, startStock: [g('tools', 20), g('logs', 1000), g('planks', 10)] },
+      });
+      // Nobody wants offcuts: they stay on the doorstep until it is full.
+      command(sim, 'network/setLine', { network: 0, good: 'offcuts', min: 0, max: 0 });
+      place(sim, 'sawmill');
+      if (shed) command(sim, 'production/extend', { id: 0, extension: 'shed' });
+      run(sim, 600);
+      expect(building(sim).status).toBe(Status.DoorstepFull);
+      return building(sim).doorstep;
+    };
+    expect(waiting(false)).toBe(6);
+    expect(waiting(true)).toBe(12);
+  });
+
+  it('cancels an extension waiting for goods: what came goes back, the rest is no longer asked for', () => {
+    const sim = makeSim({
+      fixedWorkforce: { pool: 10 },
+      production: { extensions: [{ ...EXTENSIONS[2]!, cost: [g('planks', 3)] }] },
       instantNetwork: { defaultMax: 1000, startStock: [g('tools', 20), g('planks', 1)] },
     });
     place(sim, 'bakery');
-    command(sim, 'production/upgrade', { id: 0 });
+    command(sim, 'production/extend', { id: 0, extension: 'workplace' });
     run(sim, 3);
-    expect(building(sim).upgrading).toEqual({ planks: { have: 1, need: 3 } });
+    expect(building(sim).extending?.materials).toEqual({ planks: { have: 1, need: 3 } });
     expect(stock(sim, 'planks')).toBe(0);
 
-    command(sim, 'production/cancelUpgrade', { id: 0 });
+    command(sim, 'production/cancelExtension', { id: 0 });
     run(sim, 3);
-    expect(building(sim).upgrading).toBeUndefined();
-    expect(building(sim).level).toBe(0);
+    expect(building(sim).extending).toBeUndefined();
+    expect(building(sim).extensions).toEqual([]);
     // The plank that came is back in the network, and new planks stay there.
     expect(stock(sim, 'planks')).toBe(1);
     command(sim, 'network/addStock', { network: 0, good: 'planks', amount: 5 });
     run(sim, 5);
     expect(stock(sim, 'planks')).toBe(6);
-    expect(building(sim).level).toBe(0);
 
-    // It can start again, and finishes once the goods come.
-    command(sim, 'production/upgrade', { id: 0 });
-    run(sim, 3);
-    expect(building(sim).level).toBe(1);
+    // It can start again, and finishes once the goods come and the builder is done.
+    command(sim, 'production/extend', { id: 0, extension: 'workplace' });
+    run(sim, 50);
+    expect(building(sim).extensions).toEqual(['workplace']);
     expect(stock(sim, 'planks')).toBe(3);
   });
 

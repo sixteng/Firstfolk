@@ -329,16 +329,6 @@ export class Inspector {
         int('building.maxWorkers', b.maxWorkers, (v) => edit((x) => (x.maxWorkers = v)), 1),
       ),
       row(
-        'Upgrade levels',
-        int('building.upgradeLevels', b.upgradeLevels, (v) => edit((x) => (x.upgradeLevels = v))),
-      ),
-      b.upgradeLevels > 0
-        ? row(
-            'Workers per level',
-            int('building.workersPerLevel', b.workersPerLevel, (v) => edit((x) => (x.workersPerLevel = v))),
-          )
-        : null,
-      row(
         'Extraction',
         check('building.extraction', b.extraction, (v) => edit((x) => (x.extraction = v))),
         'Limited by a resource area',

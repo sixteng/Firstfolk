@@ -1051,6 +1051,7 @@ export class Entities {
         sites.set(siteKey(standing.col, standing.row), site);
         this.placed.push({ standing, look, spec, variant: v, site, finished, lit, working });
         if (finished && standing.building.tiers) this.drawTierMarks(standing.building, site);
+        if (finished) this.drawExtensions(standing, site, season);
         if (look.residents && finished) this.homes.push(site);
       }
       for (const p of this.placed) {
@@ -1259,6 +1260,45 @@ export class Entities {
     });
   }
 
+  /**
+   * A building's extensions, beside it: at its `ext_<k>` sockets, else left
+   * and right of the building, a little back. The model is the manifest's
+   * `<type>.<extension>`, then `ext.<extension>`, else a small placeholder shed
+   * whose roof colour tells the kinds apart until they have art.
+   */
+  private drawExtensions(standing: Standing, site: Site, season: string): void {
+    const list = standing.building.extensions;
+    if (!list || list.length === 0) return;
+    const at = offsetToWorld(standing.col, standing.row);
+    list.forEach((id, k) => {
+      const side = k % 2 === 0 ? 1 : -1;
+      const out = this.socketAt(site, `ext_${k}`, [
+        side * (site.hx + 0.55),
+        0,
+        -site.hz * 0.35 - Math.floor(k / 2) * 0.9,
+      ]);
+      const spec: ModelSpec = this.manifest.buildings[`${standing.type}.${id}`] ??
+        this.manifest.buildings[`ext.${id}`] ?? {
+          placeholder: { shape: 'house', size: [0.75, 0.55, 0.65], walls: 'plank', roof: extRoof(id) },
+        };
+      const model = this.modelFor(spec, season, 0);
+      this.fixed
+        .pool(`ext:${standing.type}.${id}`, model)
+        .add(
+          this.place(
+            standing.col,
+            standing.row,
+            out.x - at.x,
+            out.z - at.y,
+            out.yaw,
+            1,
+            this.groundAt(out.x, out.z),
+          ),
+          FINISHED,
+        );
+    });
+  }
+
   /** A doorstep pile: stacked catalog goods, a pile model, or stacked shapes. */
   private drawPile(site: Site, slot: number, gid: string | undefined, amount: number, season: string): void {
     const mf = this.manifest;
@@ -1340,3 +1380,11 @@ export class Entities {
 }
 
 export { SQRT3 };
+
+/** Placeholder roof colours (palette names) for extensions without art, so the kinds can be told apart. */
+function extRoof(id: string): string {
+  if (id.includes('porter')) return 'thatch';
+  if (id.includes('workplace')) return 'roof_tile';
+  if (id.includes('gear')) return 'stone_dark';
+  return 'plank_dark';
+}

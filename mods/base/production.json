@@ -161,7 +161,6 @@
       "id": "bakery",
       "name": "Bakery",
       "maxWorkers": 2,
-      "upgradeLevels": 2,
       "cost": [
         {
           "good": "planks",
@@ -178,7 +177,6 @@
       "id": "brewery",
       "name": "Brewery",
       "maxWorkers": 2,
-      "upgradeLevels": 2,
       "cost": [
         {
           "good": "planks",
@@ -199,7 +197,6 @@
       "id": "butcher",
       "name": "Butcher",
       "maxWorkers": 1,
-      "upgradeLevels": 2,
       "cost": [
         {
           "good": "planks",
@@ -216,7 +213,6 @@
       "id": "charcoal-burner",
       "name": "Charcoal burner",
       "maxWorkers": 1,
-      "upgradeLevels": 1,
       "rations": true,
       "cost": [
         {
@@ -336,7 +332,6 @@
       "id": "kiln",
       "name": "Kiln",
       "maxWorkers": 2,
-      "upgradeLevels": 2,
       "rations": true,
       "cost": [
         {
@@ -354,7 +349,6 @@
       "id": "mill",
       "name": "Mill",
       "maxWorkers": 1,
-      "upgradeLevels": 2,
       "cost": [
         {
           "good": "planks",
@@ -371,7 +365,6 @@
       "id": "pig-farm",
       "name": "Pig farm",
       "maxWorkers": 2,
-      "upgradeLevels": 1,
       "cost": [
         {
           "good": "planks",
@@ -441,7 +434,6 @@
       "id": "sawmill",
       "name": "Sawmill",
       "maxWorkers": 2,
-      "upgradeLevels": 2,
       "rations": true,
       "cost": [
         {
@@ -476,7 +468,6 @@
       "id": "smelter",
       "name": "Smelter",
       "maxWorkers": 2,
-      "upgradeLevels": 2,
       "rations": true,
       "cost": [
         {
@@ -494,7 +485,6 @@
       "id": "smokehouse",
       "name": "Smokehouse",
       "maxWorkers": 1,
-      "upgradeLevels": 2,
       "cost": [
         {
           "good": "planks",
@@ -511,7 +501,6 @@
       "id": "tannery",
       "name": "Tannery",
       "maxWorkers": 1,
-      "upgradeLevels": 2,
       "rations": true,
       "cost": [
         {
@@ -529,7 +518,6 @@
       "id": "toolsmith",
       "name": "Toolsmith",
       "maxWorkers": 1,
-      "upgradeLevels": 2,
       "rations": true,
       "cost": [
         {
@@ -547,7 +535,6 @@
       "id": "weaponsmith",
       "name": "Weaponsmith",
       "maxWorkers": 1,
-      "upgradeLevels": 2,
       "rations": true,
       "cost": [
         {
@@ -568,7 +555,6 @@
       "id": "weaver",
       "name": "Weaver",
       "maxWorkers": 1,
-      "upgradeLevels": 2,
       "rations": true,
       "cost": [
         {

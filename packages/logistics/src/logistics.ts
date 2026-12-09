@@ -154,6 +154,14 @@ export interface LogisticsState {
   pSource: number[];
   /** For a relay: the depot the unit is finally for, -1 = none. */
   pFinal: number[];
+  /**
+   * The one site a porter works for (a building's porter station), -1 = any.
+   * Such porters live at the site's depot but don't count as its staff.
+   * Absent until a porter station is first staffed.
+   */
+  pOnly?: number[];
+  /** Porters each site wants for itself alone (porter stations). Absent until then. */
+  sStation?: number[];
 
   /**
    * Stock lines: network → good → Max. (Named after the single Keep amount
@@ -808,7 +816,7 @@ function leaveDepot(s: LogisticsState, p: number): void {
   occ(s, s.pTile[p]!, 1);
 }
 
-function hire(s: LogisticsState, d: number): void {
+function hire(s: LogisticsState, d: number, only = -1): void {
   let p = s.pState.indexOf(Porter.Gone);
   if (p < 0) {
     p = s.pState.length;
@@ -835,7 +843,79 @@ function hire(s: LogisticsState, d: number): void {
   s.pDest[p] = -1;
   s.pSource[p] = -1;
   s.pFinal[p] = -1;
-  s.dStaff[d]!++;
+  if (s.pOnly) {
+    while (s.pOnly.length < s.pState.length) s.pOnly.push(-1);
+    s.pOnly[p] = only;
+  }
+  if (only < 0) s.dStaff[d]!++;
+}
+
+const onlyOf = (s: LogisticsState, p: number): number => s.pOnly?.[p] ?? -1;
+
+/**
+ * Porter stations: each site's own porters follow what it wants. They live at
+ * the depot whose area the site is in; idle ones over the count, or whose site
+ * moved to another depot or went, leave (and are hired again where it is now).
+ */
+function staffStations(s: LogisticsState): void {
+  if (!s.sStation || !s.pOnly) return;
+  const have = new Map<number, number>();
+  for (let p = 0; p < s.pState.length; p++) {
+    const site = onlyOf(s, p);
+    if (site < 0 || s.pState[p] === Porter.Gone) continue;
+    const keep =
+      s.sAlive[site] === 1 &&
+      s.sDepot[site] === s.pDepot[p] &&
+      (have.get(site) ?? 0) < (s.sStation[site] ?? 0);
+    if (!keep && s.pState[p] === Porter.Idle) {
+      s.pState[p] = Porter.Gone;
+      s.pOnly[p] = -1;
+      continue;
+    }
+    have.set(site, (have.get(site) ?? 0) + 1);
+  }
+  for (let site = 0; site < s.sStation.length; site++) {
+    const want = s.sStation[site]!;
+    const d = s.sDepot[site]!;
+    if (want <= 0 || s.sAlive[site] !== 1 || d < 0 || !s.fields[d]) continue;
+    for (let n = have.get(site) ?? 0; n < want; n++) hire(s, d, site);
+  }
+}
+
+/**
+ * A station porter's next job, for its own site only: bring what the site
+ * asks for from the depot's stock, else carry its doorstep pile to the depot.
+ */
+function stationJob(s: LogisticsState, ctx: Ctx, p: number): void {
+  const site = onlyOf(s, p);
+  const d = s.pDepot[p]!;
+  const field = s.fields[d];
+  if (!field || s.sAlive[site] !== 1 || field.costAt(s.sCol[site]!, s.sRow[site]!) < 0) return;
+  for (let i = 0; i < s.rSite.length; i++) {
+    if (s.rSite[i] !== site || s.rOpen[i] === 0) continue;
+    const g = s.rGood[i]!;
+    if (val(s.dStock, d, g) <= 0) continue;
+    const way = pathToSite(s, ctx, d, site);
+    if (!way) return;
+    leaveDepot(s, p);
+    add(s.dStock, d, g, -1);
+    s.pState[p] = Porter.Carry;
+    s.pGood[p] = g;
+    s.pDestKind[p] = DEST_SITE;
+    s.pDest[p] = site;
+    setPath(s, p, way.slice());
+    s.rOpen[i]!--;
+    return;
+  }
+  const pile = s.sPile[site]!;
+  for (let g = 0; g < pile.length; g++) {
+    if (pile[g]! - val(s.sTaken, site, g) <= 0 || !wanted(s, ctx, s.dNetwork[d]!, g)) continue;
+    const to = ruleOf(s, d, g) === Rule.Allow && hasRoom(s, ctx, d) ? d : storeElsewhere(s, ctx, d, g);
+    if (to < 0) continue;
+    leaveDepot(s, p);
+    startFetch(s, p, site, g, DEST_DEPOT, to, field.pathFromOrigin(s.sCol[site]!, s.sRow[site]!)!);
+    return;
+  }
 }
 
 /** Undo what a porter had reserved or carried. Goods it carried are lost and re-requested. */
@@ -1315,7 +1395,12 @@ function dispatch(
 function assignJobs(s: LogisticsState, ctx: Ctx): void {
   // Idle porters by home: a depot or a porter lodge.
   const idle: number[][] = s.dLevel.map(() => []);
-  for (let p = s.pState.length - 1; p >= 0; p--) if (s.pState[p] === Porter.Idle) idle[s.pDepot[p]!]!.push(p);
+  for (let p = s.pState.length - 1; p >= 0; p--)
+    if (s.pState[p] === Porter.Idle && onlyOf(s, p) < 0) idle[s.pDepot[p]!]!.push(p);
+  // 0. Porter stations: a building's own porters serve it first.
+  if (s.pOnly)
+    for (let p = 0; p < s.pState.length; p++)
+      if (s.pState[p] === Porter.Idle && onlyOf(s, p) >= 0) stationJob(s, ctx, p);
   /** Does area depot d's pool (its own porters and its lodges') have anyone in? */
   const hasIdle = (d: number): boolean => groupOf(s, d).some((h) => idle[h]!.length > 0);
   /**
@@ -1522,7 +1607,9 @@ function backhaul(s: LogisticsState, ctx: Ctx, p: number): boolean {
   let bestGood = -1;
   let bestStore = -1;
   let best = Infinity;
+  const only = onlyOf(s, p);
   for (const site of s.depotSites[area]!) {
+    if (only >= 0 && site !== only) continue;
     const k = dist(col, row, s.sCol[site]!, s.sRow[site]!);
     if (k > ctx.config.backhaulRadius || k >= best) continue;
     const pile = s.sPile[site]!;
@@ -2041,6 +2128,13 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       constructing: (site, on) => constructing(s, ctx, site, on),
       dropIn: (site, good) =>
         isInt(site) && site >= 0 && site < s.sCol.length ? dropIn(s, ctx, site, good) : 0,
+      stationPorters(site, count) {
+        if (!isInt(site) || site < 0 || site >= s.sCol.length || !isInt(count)) return;
+        s.pOnly ??= s.pState.map(() => -1);
+        s.sStation ??= [];
+        while (s.sStation.length <= site) s.sStation.push(0);
+        s.sStation[site] = Math.max(0, count);
+      },
     } satisfies NetworkService,
     stockLines: {
       lines(network) {
@@ -2083,7 +2177,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
     for (const d of liveDepots(s)) {
       while (s.dStaff[d]! < s.dGranted[d]!) hire(s, d);
       for (let p = 0; p < s.pState.length && s.dStaff[d]! > s.dGranted[d]!; p++) {
-        if (s.pDepot[p] !== d || s.pState[p] !== Porter.Idle) continue;
+        if (s.pDepot[p] !== d || s.pState[p] !== Porter.Idle || onlyOf(s, p) >= 0) continue;
         s.pState[p] = Porter.Gone;
         s.dStaff[d]!--;
       }
@@ -2091,6 +2185,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
     const emptied = areas.some((d, i) => had[i] !== staffOf(s, d) > 0);
     // A depot got its first porter or lost its last: sites go to depots that can serve them.
     if (emptied) reassignSites(s, ctx);
+    staffStations(s);
 
     // Rolling recomputation of the depot cost fields whose paths changed.
     const stale = liveDepots(s).filter((d) => s.dFieldStale[d] === 1);
@@ -2393,6 +2488,8 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       for (const row of nested) ints(row);
     }
     for (const path of s.pPath) h.bytes(path);
+    if (s.pOnly) ints(s.pOnly);
+    if (s.sStation) ints(s.sStation);
     const networks = [...s.keep.keys()].sort((a, b) => a - b);
     h.u32(networks.length);
     for (const n of networks) {

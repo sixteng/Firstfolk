@@ -28,8 +28,6 @@ function data(goods: string[], recipes: Recipe[]): ProductionData {
         id: 'b',
         name: 'B',
         maxWorkers: 1,
-        upgradeLevels: 0,
-        workersPerLevel: 1,
         cost: [],
         buildTicks: 0,
         extraction: false,
@@ -111,7 +109,7 @@ describe('ratios', () => {
       target: 'b',
       perMinute: 3,
       speedBonus: 0,
-      upgradeLevel: 0,
+      extraWorkers: 0,
       recipeFor: {},
       alternative: {},
     });
@@ -121,14 +119,14 @@ describe('ratios', () => {
     ]);
   });
 
-  it('applies ration speed only to buildings that eat rations, and upgrade workers', () => {
+  it('applies ration speed only to buildings that eat rations, and extra workers', () => {
     const d = data(['a'], [recipe('ra', [], ['a'])]);
-    d.buildings[0] = { ...d.buildings[0]!, rations: true, upgradeLevels: 1, workersPerLevel: 1 };
+    d.buildings[0] = { ...d.buildings[0]!, rations: true };
     const result = calculateRatios(d, {
       target: 'a',
       perMinute: 5,
       speedBonus: 25,
-      upgradeLevel: 1,
+      extraWorkers: 1,
       recipeFor: {},
       alternative: {},
     });
@@ -141,7 +139,7 @@ describe('ratios', () => {
       target: 'x',
       perMinute: 1,
       speedBonus: 0,
-      upgradeLevel: 0,
+      extraWorkers: 0,
       recipeFor: {},
       alternative: {},
     });

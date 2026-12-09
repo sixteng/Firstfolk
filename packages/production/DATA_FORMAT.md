@@ -34,19 +34,17 @@ Code that reads and writes this format lives in `src/data.ts` (`parseProduction`
 
 ### Building
 
-| Field             | Type      | Default    | Meaning                                                                                                                     |
-| ----------------- | --------- | ---------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `id`              | string    |            |                                                                                                                             |
-| `name`            | string    | id         |                                                                                                                             |
-| `maxWorkers`      | integer   | 1          | Max workers at upgrade level 0                                                                                              |
-| `upgradeLevels`   | integer   | 0          | How many times it can be upgraded                                                                                           |
-| `workersPerLevel` | integer   | 1          | Extra max workers per upgrade level                                                                                         |
-| `extraction`      | boolean   | false      | Limited by a resource area, not by inputs. Should not have upgrades                                                         |
-| `rations`         | boolean   | false      | Workers here eat rations delivered to the building, and work faster on better food                                          |
-| `cost`            | Amount[]  | []         | Goods porters bring to the construction site before it is finished. Count as a use of the good                              |
-| `buildTicks`      | integer   | 0          | Builder-ticks of work to put it up. 0 = the defaults in `config.production` (`defaultBuildCost`, `defaultBuildTicks`) apply |
-| `noTools`         | boolean   | false      | Workers here need no tools (the woodworker), so tools can always be made again                                              |
-| `unlock`          | see below | `"inputs"` | When a player may first build it                                                                                            |
+| Field        | Type      | Default    | Meaning                                                                                                                     |
+| ------------ | --------- | ---------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `id`         | string    |            |                                                                                                                             |
+| `name`       | string    | id         |                                                                                                                             |
+| `maxWorkers` | integer   | 1          | Max workers, before an extra-workplace extension adds more                                                                  |
+| `extraction` | boolean   | false      | Limited by a resource area, not by inputs. Gets fewer extension slots                                                       |
+| `rations`    | boolean   | false      | Workers here eat rations delivered to the building, and work faster on better food                                          |
+| `cost`       | Amount[]  | []         | Goods porters bring to the construction site before it is finished. Count as a use of the good                              |
+| `buildTicks` | integer   | 0          | Builder-ticks of work to put it up. 0 = the defaults in `config.production` (`defaultBuildCost`, `defaultBuildTicks`) apply |
+| `noTools`    | boolean   | false      | Workers here need no tools (the woodworker), so tools can always be made again                                              |
+| `unlock`     | see below | `"inputs"` | When a player may first build it                                                                                            |
 
 **Unlocks.** `unlock` is one of:
 
@@ -107,6 +105,6 @@ A building with `rations` eats the best tier it holds food for, up to its cap, f
 
 Errors (the game refuses to start): unknown goods or buildings, duplicate ids or ranks, amounts below 1, `workTicks` or `maxWorkers` below 1, negative numbers, recipes without outputs or a resource, empty slots or meals, and goods that need a longer chain than `maxChainSteps` (4 by default; 0 = no limit).
 
-Warnings (for the design tool): goods nothing produces, goods nothing uses (unless `endUse`), buildings without recipes, extraction buildings with upgrades, and goods only made in a loop with no way in.
+Warnings (for the design tool): goods nothing produces, goods nothing uses (unless `endUse`), buildings without recipes, and goods only made in a loop with no way in.
 
 **Chain steps** count buildings in a row: a recipe with no inputs is 1 step, and any other is 1 more than its slowest slot, where each slot takes its quickest alternative. Iron ore is 1, iron 2, tools 3.

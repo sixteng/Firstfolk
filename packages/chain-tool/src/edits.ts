@@ -37,8 +37,6 @@ export function newBuilding(data: ProductionData): Building {
     ),
     name: 'New building',
     maxWorkers: 1,
-    upgradeLevels: 0,
-    workersPerLevel: 1,
     extraction: false,
     cost: [],
     buildTicks: 0,

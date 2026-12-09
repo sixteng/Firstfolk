@@ -80,7 +80,7 @@ export class RatiosPanel {
       target: 'tools',
       perMinute: 1,
       speedBonus: 0,
-      upgradeLevel: 0,
+      extraWorkers: 0,
       recipeFor: {},
       alternative: {},
     };
@@ -151,17 +151,17 @@ export class RatiosPanel {
       h(
         'label',
         { class: 'row' },
-        h('span', { class: 'label' }, 'Upgrades'),
+        h('span', { class: 'label' }, 'Extensions'),
         h(
           'select',
           {
-            onchange: (e: Event) => this.set({ upgradeLevel: Number((e.target as HTMLSelectElement).value) }),
+            onchange: (e: Event) => this.set({ extraWorkers: Number((e.target as HTMLSelectElement).value) }),
           },
           ...[0, 1, 2].map((l) =>
             h(
               'option',
-              { value: l, selected: l === o.upgradeLevel },
-              l === 0 ? 'None' : `Level ${l} where possible`,
+              { value: l, selected: l === o.extraWorkers },
+              l === 0 ? 'None' : `+${l} worker${l > 1 ? 's' : ''} (extra workplace)`,
             ),
           ),
         ),
@@ -218,7 +218,7 @@ export class RatiosPanel {
           ? h(
               'span',
               { class: 'hint' },
-              ` ${fmt(node.buildings)} × ${b?.name ?? recipe.building} (${fmt(node.perBuilding)}/min each, ${workersFor(b, o.upgradeLevel)} workers)`,
+              ` ${fmt(node.buildings)} × ${b?.name ?? recipe.building} (${fmt(node.perBuilding)}/min each, ${workersFor(b, o.extraWorkers)} workers)`,
             )
           : null,
         producers.length > 1
