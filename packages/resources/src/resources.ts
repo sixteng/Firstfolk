@@ -14,8 +14,14 @@ import { hexDistance, offsetToAxial, type WorldService } from '@game/world';
  *   where the climate is colder than `freezeBelowTemperature`.
  * - `terrain`: land of the listed terrains, at least `minFertility` fertile
  *   (fields, pasture). Never used up.
+ * - `plant`: free land to plant trees on (a forester). Each cycle plants a
+ *   sapling on the nearest free tile, which World then grows into a tree. A
+ *   tile is free when it has no tree, nothing stands on it (World's build
+ *   rules for a depot say yes), its terrain is listed,
+ *   its path wear band is at most `maxPathBand`, and no source named in
+ *   `avoid` (fields, pasture) would work it.
  */
-export const SOURCE_KINDS = ['deposit', 'trees', 'fish', 'terrain'] as const;
+export const SOURCE_KINDS = ['deposit', 'trees', 'fish', 'terrain', 'plant'] as const;
 export type SourceKind = (typeof SOURCE_KINDS)[number];
 
 export interface ResourceSourceConfig {
@@ -29,8 +35,16 @@ export interface ResourceSourceConfig {
   deposits?: string[];
   /** deposit, fish: units taken per work cycle. Default 1. 0 means it never runs out. */
   perCycle?: number;
-  /** terrain: terrain names that count. */
+  /** terrain: terrain names that count. plant: terrains it plants on (land only: World never takes a tree on water or mountain). */
   terrains?: string[];
+  /** plant: names of `terrain` sources whose tiles are left free, e.g. ["field"]. */
+  avoid?: string[];
+  /**
+   * plant: highest value of logistics' "path-band" layer a tile may have
+   * (0 = untrodden). Muddy paths have values above the bands, so they never
+   * qualify. Default 0.
+   */
+  maxPathBand?: number;
   /** terrain: lowest fertility (0..255) that counts. Default 0. */
   minFertility?: number;
   /** fish: season names in which cold water freezes. */
@@ -60,6 +74,9 @@ interface Source {
   minFertility: number;
   freezeSeasons: string[];
   freezeBelow: number;
+  /** plant: `terrain` sources whose tiles are left free. */
+  avoid: Source[];
+  maxPathBand: number;
 }
 
 function compile(config: ResourcesConfig, world: WorldService): Map<string, Source> {
@@ -86,7 +103,11 @@ function compile(config: ResourcesConfig, world: WorldService): Map<string, Sour
     if (kind === 'deposit' && !depositKinds.includes(true)) throw new Error(`${at}: list its deposits`);
     const terrains: boolean[] = [];
     for (const name of c.terrains ?? []) terrains[world.terrainId(name)] = true;
-    if (kind === 'terrain' && !terrains.includes(true)) throw new Error(`${at}: list its terrains`);
+    if ((kind === 'terrain' || kind === 'plant') && !terrains.includes(true))
+      throw new Error(`${at}: list its terrains`);
+    const maxPathBand = c.maxPathBand ?? 0;
+    if (!Number.isInteger(maxPathBand) || maxPathBand < 0)
+      throw new Error(`${at}: maxPathBand must be 0 or more`);
     const minFertility = c.minFertility ?? 0;
     const freezeBelow = c.freezeBelowTemperature ?? 0;
     if (!Number.isInteger(minFertility) || !Number.isInteger(freezeBelow)) {
@@ -102,7 +123,19 @@ function compile(config: ResourcesConfig, world: WorldService): Map<string, Sour
       minFertility,
       freezeSeasons: [...(c.freezeSeasons ?? [])],
       freezeBelow,
+      avoid: [],
+      maxPathBand,
     });
+  }
+  // Sources to avoid are looked up once all are known, so the list order doesn't matter.
+  for (const c of config.sources) {
+    for (const name of c.avoid ?? []) {
+      const other = sources.get(name);
+      if (!other || other.kind !== 'terrain') {
+        throw new Error(`Resource source "${c.name}": avoid names "${name}", which is not a terrain source`);
+      }
+      sources.get(c.name)!.avoid.push(other);
+    }
   }
   return sources;
 }
@@ -115,6 +148,29 @@ function makeFinder(world: WorldService, time: TimeService) {
   const terrain = layers.denseLayer('terrain');
   const fertility = layers.denseLayer('fertility');
   const waterBody = layers.denseLayer('water-body');
+  const treeGrowth = layers.sparseLayer('tree-growth');
+  // Path wear belongs to logistics, which may not be loaded (tests). Looked up
+  // on first use, when every module has registered its layers.
+  let pathBand: { get(col: number, row: number): number } | null | undefined;
+  const pathBandAt = (col: number, row: number) => {
+    if (pathBand === undefined) {
+      try {
+        pathBand = layers.denseLayer('path-band');
+      } catch {
+        pathBand = null;
+      }
+    }
+    return pathBand ? pathBand.get(col, row) : 0;
+  };
+
+  /** Whether a forester could plant a sapling on a tile. */
+  function plantable(source: Source, col: number, row: number): boolean {
+    if (trees.get(col, row) !== 0 || treeGrowth.get(col, row) !== undefined) return false;
+    if (source.terrains[terrain.get(col, row)] !== true) return false;
+    if (pathBandAt(col, row) > source.maxPathBand) return false;
+    for (const other of source.avoid) if (workable(other, col, row, '')) return false;
+    return world.canBuild(col, row, 'depot') === null;
+  }
 
   function frozen(source: Source, col: number, row: number, season: string): boolean {
     return source.freezeSeasons.includes(season) && world.climate(col, row).temperature < source.freezeBelow;
@@ -137,6 +193,8 @@ function makeFinder(world: WorldService, time: TimeService) {
         return (
           source.terrains[terrain.get(col, row)] === true && fertility.get(col, row) >= source.minFertility
         );
+      case 'plant':
+        return plantable(source, col, row);
     }
   }
 
@@ -198,9 +256,9 @@ export interface ResourceSurvey {
   next: { col: number; row: number } | null;
   /** Workable tiles in reach. */
   workableTiles: number;
-  /** deposit: units left in reach; trees: mature trees; fish: fish in the bodies in reach. */
+  /** deposit: units left in reach; trees: mature trees; fish: fish in the bodies in reach; plant: free tiles. */
   left: number;
-  /** trees: young trees still growing in reach. */
+  /** trees, plant: young trees still growing in reach. */
   growing?: number;
   /** fish: water bodies in reach. */
   bodies?: { body: number; stock: number; frozen: boolean }[];
@@ -219,8 +277,12 @@ function survey(s: ResourcesState, source: Source, col: number, row: number, sea
     if (source.kind === 'deposit') {
       const d = world.deposit(x, y);
       if (d && source.depositKinds[d.kind]) left += d.amount;
-    } else if (source.kind === 'trees') {
+    } else if (source.kind === 'trees' || source.kind === 'plant') {
       const t = f.trees.get(x, y);
+      if (source.kind === 'plant') {
+        if (t > 0 && t < world.matureTreeStage) growing++;
+        return;
+      }
       if (t === world.matureTreeStage) left++;
       else if (t > 0) growing++;
     } else if (source.kind === 'fish') {
@@ -243,7 +305,8 @@ function survey(s: ResourcesState, source: Source, col: number, row: number, sea
     workableTiles,
     left,
   };
-  if (source.kind === 'trees') result.growing = growing;
+  if (source.kind === 'trees' || source.kind === 'plant') result.growing = growing;
+  if (source.kind === 'plant') result.left = workableTiles;
   if (source.kind === 'fish') {
     result.bodies = [...bodies.keys()]
       .sort((a, b) => a - b)
@@ -306,6 +369,8 @@ export const resourcesModule = defineModule<ResourcesState, ResourcesConfig>({
           if (ctx.config.depositsRunOut && source.perCycle > 0) world.mine(x, y, source.perCycle);
         } else if (source.kind === 'trees') {
           world.takeTree(x, y);
+        } else if (source.kind === 'plant') {
+          world.plantTree(x, y);
         } else if (source.perCycle > 0) {
           world.takeFish(f.waterBody.get(x, y), source.perCycle);
         }

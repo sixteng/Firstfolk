@@ -24,6 +24,12 @@ export interface ProductionConfig {
   toolWear: boolean;
   /** Worker-ticks one tool lasts. */
   toolLifeTicks: number;
+  /**
+   * Makeshift tools, best first, for workers the network has no `toolGood`
+   * for. A building asks for one only while the better tools are out of
+   * stock, and its workers use the best tools they hold.
+   */
+  fallbackTools: FallbackTool[];
   /** Feature switch: goods with spoilDays rot in building buffers. */
   spoilage: boolean;
   /** Worker-ticks one meal lasts. */
@@ -38,11 +44,18 @@ export interface ProductionConfig {
   refreshTicks: number;
 }
 
+export interface FallbackTool {
+  good: string;
+  /** Worker-ticks one of these lasts. */
+  lifeTicks: number;
+}
+
 export const PRODUCTION_DEFAULTS: ProductionConfig = {
   maxChainSteps: 4,
   toolGood: 'tools',
   toolWear: true,
   toolLifeTicks: 12_000,
+  fallbackTools: [],
   spoilage: true,
   mealTicks: 3_000,
   defaultRationCap: 'simple',
@@ -97,7 +110,8 @@ export interface ProductionState {
   fedTicks: number[];
   /** Ration tier of the last meal, -1 if none. */
   fedTier: number[];
-  toolWear: number[];
+  /** Per building, per tool good (best first): worker-ticks of wear on the tool in use. */
+  toolWear: number[][];
   status: number[];
   /** Ration cap for this building only, as a tier index; -1 = the network's setting. */
   rationOverride: number[];
@@ -149,6 +163,23 @@ type Ctx = ModuleContext<ProductionConfig>;
 
 function maxWorkersOf(b: CompiledBuilding, level: number): number {
   return b.maxWorkers + level * b.workersPerLevel;
+}
+
+/** The goods workers can work with, best first. Empty when no tools are needed. */
+function toolGoodsOf(config: ProductionConfig): string[] {
+  return config.toolGood ? [config.toolGood, ...config.fallbackTools.map((t) => t.good)] : [];
+}
+
+/** Worker-ticks a tool lasts, by its place in toolGoodsOf. */
+function toolLife(config: ProductionConfig, k: number): number {
+  return k === 0 ? config.toolLifeTicks : config.fallbackTools[k - 1]!.lifeTicks;
+}
+
+/** Tools of every kind a building holds. */
+function toolsHeld(buffer: readonly number[], b: CompiledBuilding): number {
+  let n = 0;
+  for (const local of b.toolLocals) n += buffer[local]!;
+  return n;
 }
 
 const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
@@ -252,7 +283,8 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
       const recipe = type.recipes[r]!;
       let why: Status | null = null;
       if (recipe.season && recipe.season !== season) why = Status.OutOfSeason;
-      else if (keepMet(s, b, net, network, recipe.outputs[0]!)) why = Status.KeepMet;
+      else if (recipe.outputs.length > 0 && keepMet(s, b, net, network, recipe.outputs[0]!))
+        why = Status.KeepMet;
       else if (recipe.resource && !ctx.service('resources').canWork(recipe.resource, s.col[b]!, s.row[b]!))
         why = Status.NoResource;
       if (why !== null) {
@@ -274,6 +306,30 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     return reason;
   }
 
+  /** Wear the tools in use: the best ones held go to the workers first. */
+  function wearTools(
+    s: ProductionState,
+    b: number,
+    type: CompiledBuilding,
+    effective: number,
+    ctx: Ctx,
+  ): void {
+    let users = effective;
+    const wear = s.toolWear[b]!;
+    for (let k = 0; k < type.toolLocals.length && users > 0; k++) {
+      const local = type.toolLocals[k]!;
+      const n = Math.min(users, s.buffer[b]![local]!);
+      if (n === 0) continue;
+      users -= n;
+      const life = toolLife(ctx.config, k);
+      wear[k]! += n;
+      while (wear[k]! >= life && s.buffer[b]![local]! > 0) {
+        wear[k]! -= life;
+        consume(s, b, local, 1);
+      }
+    }
+  }
+
   /** Advance the current cycle. Returns the status to show. */
   function work(s: ProductionState, b: number, network: number, effective: number, ctx: Ctx): Status {
     const type = s.tables.buildings[s.type[b]!]!;
@@ -282,13 +338,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     const speed = ctx.service('workforce').efficiency(s.site[b]!, s.col[b]!, s.row[b]!);
     s.progress[b]! += Math.floor((effective * (100 + bonus) * speed) / 100);
     if (type.rations) s.fedTicks[b]! -= effective;
-    if (type.toolLocal >= 0 && ctx.config.toolWear) {
-      s.toolWear[b]! += effective;
-      while (s.toolWear[b]! >= ctx.config.toolLifeTicks && s.buffer[b]![type.toolLocal]! > 0) {
-        s.toolWear[b]! -= ctx.config.toolLifeTicks;
-        consume(s, b, type.toolLocal, 1);
-      }
-    }
+    if (ctx.config.toolWear) wearTools(s, b, type, effective, ctx);
 
     const recipe = type.recipes[s.recipe[b]!]!;
     if (s.progress[b]! >= recipe.workTicks * 100) {
@@ -331,14 +381,24 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
 
     for (const recipe of type.recipes) {
       if (recipe.season && recipe.season !== season) continue;
-      if (keepMet(s, b, net, network, recipe.outputs[0]!)) continue;
+      if (recipe.outputs.length > 0 && keepMet(s, b, net, network, recipe.outputs[0]!)) continue;
       for (const slot of recipe.slots) want(slot, ctx.config.bufferCycles * workers);
     }
     if (type.rations && type.meals.length > 0) {
       const cap = Math.min(capOf(s, b, network, ctx), type.meals.length - 1);
       if (cap >= 0) for (const slot of type.meals[cap]!) want(slot, workers);
     }
-    if (type.toolLocal >= 0) target[type.toolLocal] = workers;
+    // One tool per worker, the best the network has: a fallback is asked for
+    // only for workers that no better tool in the building or network covers.
+    let short = workers;
+    for (let k = 0; k < type.toolLocals.length && short > 0; k++) {
+      const local = type.toolLocals[k]!;
+      const good = type.bufferGoods[local]!;
+      if (k > 0 && s.blocked.has(blockKey(network, s.type[b]!, good))) continue;
+      target[local] = short;
+      const have = s.buffer[b]![local]!;
+      short -= Math.min(short, have + Math.max(0, net.stock(network, good)));
+    }
 
     for (let local = 0; local < target.length; local++) {
       const ask = target[local]! - s.buffer[b]![local]! - s.outstanding[b]![local]!;
@@ -364,7 +424,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     if (refresh) refreshRequests(s, b, network, ctx);
 
     let effective = s.workers[b]!;
-    if (type.toolLocal >= 0) effective = Math.min(effective, s.buffer[b]![type.toolLocal]!);
+    if (type.toolLocals.length > 0) effective = Math.min(effective, toolsHeld(s.buffer[b]!, type));
     if (s.workers[b] === 0) {
       s.status[b] = Status.NoWorkers;
       return;
@@ -410,11 +470,19 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
       }
       const { toolGood, defaultRationCap } = ctx.config;
       if (toolGood && !goodIndex.has(toolGood)) throw new Error(`toolGood "${toolGood}" is not a good`);
+      const toolGoods = toolGoodsOf(ctx.config);
+      for (const t of ctx.config.fallbackTools) {
+        if (!goodIndex.has(t.good)) throw new Error(`fallbackTools: "${t.good}" is not a good`);
+        if (!isInt(t.lifeTicks) || t.lifeTicks < 1)
+          throw new Error(`fallbackTools: "${t.good}" needs lifeTicks of 1 or more`);
+      }
+      if (new Set(toolGoods).size !== toolGoods.length)
+        throw new Error('fallbackTools: each tool good once, not the toolGood');
       if (data.rationTiers.length > 0 && !data.rationTiers.some((t) => t.id === defaultRationCap)) {
         throw new Error(`defaultRationCap "${defaultRationCap}" is not a ration tier`);
       }
       if (ctx.config.refreshTicks < 1) throw new Error('refreshTicks must be at least 1');
-      const tables = compileProduction(data, toolGood);
+      const tables = compileProduction(data, toolGoods);
       return {
         dataHash,
         tables,
@@ -470,7 +538,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         s.progress.push(0);
         s.fedTicks.push(0);
         s.fedTier.push(-1);
-        s.toolWear.push(0);
+        s.toolWear.push(new Array<number>(def.toolLocals.length).fill(0));
         s.status.push(Status.NoWorkers);
         s.rationOverride.push(-1);
         s.buffer.push(new Array<number>(def.bufferGoods.length).fill(0));
@@ -654,7 +722,10 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
             doorstep: goodsList(def.doorstepGoods, s.doorstep[b]!),
             fedTicks: s.fedTicks[b]!,
             rationOverride: s.rationOverride[b]! >= 0 ? s.tables.tierIds[s.rationOverride[b]!]! : null,
-            toolWear: s.toolWear[b]!,
+            toolWear: goodsList(
+              def.toolLocals.map((local) => def.bufferGoods[local]!),
+              s.toolWear[b]!,
+            ),
           };
         },
       },
@@ -798,7 +869,6 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         s.progress,
         s.fedTicks,
         s.fedTier,
-        s.toolWear,
         s.status,
         s.rationOverride,
       ]) {
@@ -809,6 +879,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         ints(s.outstanding[b]!);
         ints(s.doorstep[b]!);
         ints(s.batches[b]!);
+        ints(s.toolWear[b]!);
       }
       hashSorted(h, [...s.rationCaps.keys()], (k) => h.i32(k).i32(s.rationCaps.get(k)!));
       hashSorted(h, [...s.blocked], (k) => h.i32(k));

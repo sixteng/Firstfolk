@@ -37,6 +37,8 @@ export interface Building {
   extraction: boolean;
   /** Workers here eat rations delivered to the building. */
   rations: boolean;
+  /** Workers here need no tools: the woodworker carves its own, so tools can always be made. */
+  noTools: boolean;
 }
 
 export interface Amount {
@@ -209,6 +211,7 @@ export function parseProduction(json: unknown): ParseResult {
       workersPerLevel: r.int(o, 'workersPerLevel', at, 1),
       extraction: r.bool(o, 'extraction', at),
       rations: r.bool(o, 'rations', at),
+      noTools: r.bool(o, 'noTools', at),
     };
   });
 
@@ -264,6 +267,7 @@ export function serializeProduction(data: ProductionData): unknown {
       ...(b.upgradeLevels && b.workersPerLevel !== 1 ? { workersPerLevel: b.workersPerLevel } : {}),
       ...(b.extraction ? { extraction: true } : {}),
       ...(b.rations ? { rations: true } : {}),
+      ...(b.noTools ? { noTools: true } : {}),
     })),
     recipes: [...data.recipes].sort(byId).map((r) => ({
       id: r.id,

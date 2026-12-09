@@ -255,6 +255,119 @@ describe('production', () => {
     expect(building(sim).status).toBe(Status.Working);
   });
 
+  describe('fallback tools', () => {
+    const data = structuredClone(DATA);
+    data.goods.push({ id: 'wooden', name: 'Wooden tools', group: 'metal', endUse: true, spoilDays: 0 });
+    const withWood = (startStock: { good: string; amount: number }[], production: object = {}) =>
+      makeSim(
+        {
+          instantNetwork: { startStock },
+          production: {
+            toolLifeTicks: 100,
+            fallbackTools: [{ good: 'wooden', lifeTicks: 25 }],
+            ...production,
+          },
+        },
+        data,
+      );
+    const held = (sim: Simulation, good: string) => {
+      const s = prod(sim);
+      return s.buffer[0]![s.tables.buildings[s.type[0]!]!.bufferGoods.indexOf(good)]!;
+    };
+
+    it('asks for the fallback only while the network has none of the tool good', () => {
+      // Tools that last, so nothing wears out while the test looks.
+      const lasting = { toolLifeTicks: 10_000, fallbackTools: [{ good: 'wooden', lifeTicks: 10_000 }] };
+      const iron = withWood([g('tools', 2), g('wooden', 5)], lasting);
+      place(iron, 'woodcutter');
+      run(iron, 40);
+      expect(building(iron).status).toBe(Status.Working);
+      expect(held(iron, 'tools')).toBe(2);
+      expect(held(iron, 'wooden')).toBe(0);
+      expect(stock(iron, 'wooden')).toBe(5);
+
+      const wood = withWood([g('wooden', 5)], lasting);
+      place(wood, 'woodcutter');
+      run(wood, 20);
+      expect(building(wood).status).toBe(Status.Working);
+      expect(held(wood, 'wooden')).toBe(2);
+      expect(stock(wood, 'wooden')).toBe(3);
+
+      // Iron tools come back: workers take them, and the wooden ones stop wearing.
+      command(wood, 'network/addStock', { network: 0, good: 'tools', amount: 5 });
+      run(wood, 20);
+      expect(held(wood, 'tools')).toBe(2);
+      const woodWear = prod(wood).toolWear[0]![1];
+      const woodLeft = held(wood, 'wooden');
+      run(wood, 40);
+      expect(prod(wood).toolWear[0]![1]).toBe(woodWear);
+      expect(held(wood, 'wooden')).toBe(woodLeft);
+    });
+
+    it('wears the fallback out faster', () => {
+      const used = (good: string) => {
+        const sim = withWood([g(good, 40)]);
+        place(sim, 'woodcutter');
+        run(sim, 201);
+        return 40 - stock(sim, good) - held(sim, good);
+      };
+      const iron = used('tools');
+      const wood = used('wooden');
+      expect(iron).toBeGreaterThanOrEqual(3);
+      expect(wood).toBeGreaterThanOrEqual(3 * iron);
+    });
+
+    it('lets one worker use iron and the other wood when iron is short', () => {
+      const sim = withWood([g('tools', 1), g('wooden', 5)], {
+        toolLifeTicks: 10_000,
+        fallbackTools: [{ good: 'wooden', lifeTicks: 10_000 }],
+      });
+      place(sim, 'woodcutter');
+      run(sim, 30);
+      expect(held(sim, 'tools')).toBe(1);
+      expect(held(sim, 'wooden')).toBe(1);
+      expect(building(sim).status).toBe(Status.Working);
+    });
+
+    it('rejects fallbacks that are not goods, or are the tool good', () => {
+      expect(() => withWood([], { fallbackTools: [{ good: 'sticks', lifeTicks: 5 }] })).toThrow(/sticks/);
+      expect(() => withWood([], { fallbackTools: [{ good: 'tools', lifeTicks: 5 }] })).toThrow(/once/);
+      expect(() => withWood([], { fallbackTools: [{ good: 'wooden', lifeTicks: 0 }] })).toThrow(/lifeTicks/);
+    });
+  });
+
+  it('runs noTools buildings without tools', () => {
+    const data = structuredClone(DATA);
+    data.buildings.find((b) => b.id === 'woodshed')!.noTools = true;
+    const sim = makeSim({ instantNetwork: { startStock: [g('logs', 10)] } }, data);
+    place(sim, 'woodshed');
+    run(sim, 40);
+    expect(stock(sim, 'firewood')).toBeGreaterThan(0);
+  });
+
+  it('runs a recipe without outputs whenever its resource can be worked, and only with one', () => {
+    const data = structuredClone(DATA);
+    data.recipes.push({
+      id: 'plant',
+      building: 'woodshed',
+      workTicks: 10,
+      inputs: [],
+      outputs: [],
+      byproducts: [],
+      resource: 'anywhere',
+      season: '',
+    });
+    data.recipes.sort((a, b) => (a.id < b.id ? -1 : 1));
+    const sim = makeSim({}, data);
+    place(sim, 'woodshed');
+    run(sim, 30);
+    expect(building(sim).status).toBe(Status.Working);
+    expect(building(sim).recipe).toBe('plant');
+
+    data.recipes.find((r) => r.id === 'plant')!.resource = '';
+    expect(() => makeSim({}, data)).toThrow(/makes nothing/);
+  });
+
   describe('rations', () => {
     const allFood = [g('tools', 5), g('bread', 100), g('meat', 100), g('beer', 100)];
 

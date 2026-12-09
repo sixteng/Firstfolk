@@ -32,6 +32,7 @@ function data(goods: string[], recipes: Recipe[]): ProductionData {
         workersPerLevel: 1,
         extraction: false,
         rations: false,
+        noTools: false,
       },
     ],
     recipes,

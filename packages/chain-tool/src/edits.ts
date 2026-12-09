@@ -41,6 +41,7 @@ export function newBuilding(data: ProductionData): Building {
     workersPerLevel: 1,
     extraction: false,
     rations: true,
+    noTools: false,
   };
   data.buildings.push(building);
   return building;
