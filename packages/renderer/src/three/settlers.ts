@@ -60,7 +60,8 @@ export class Settlers {
   private readonly socket = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
   private readonly v = new THREE.Vector3();
-  private readonly one = new THREE.Vector3(1, 1, 1);
+  /** Settlers are drawn larger than life, so they read among the buildings. */
+  private readonly size: THREE.Vector3;
   private readonly up = new THREE.Vector3(0, 1, 0);
 
   constructor(
@@ -74,10 +75,11 @@ export class Settlers {
     /** Draw a carried good with its bottom centre at this matrix. */
     private readonly drawGood: (matrix: THREE.Matrix4, good: string) => void,
   ) {
+    this.size = new THREE.Vector3().setScalar(manifest.settlerScale ?? 1);
     const vat = manifest.settler?.vat;
     if (vat) {
       lib.loading++;
-      VatSettler.load(vat, url, uniforms)
+      VatSettler.load(vat, url, uniforms, manifest.settlerScale ?? 1)
         .then((s) => {
           this.vat = s;
           // Each variant draws with its own textures.
@@ -121,7 +123,7 @@ export class Settlers {
 
   add(p: SettlerPose): void {
     this.q.setFromAxisAngle(this.up, p.yaw);
-    this.m.compose(this.v.set(p.x, p.y, p.z), this.q, this.one);
+    this.m.compose(this.v.set(p.x, p.y, p.z), this.q, this.size);
     if (this.vat) this.addAnimated(p);
     else this.addPlaceholder(p);
   }

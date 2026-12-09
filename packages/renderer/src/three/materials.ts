@@ -249,7 +249,7 @@ export function terrainMaterial(u: SharedUniforms, paths: PathColours): THREE.Me
       mx_noise_float(positionWorld.xz.mul(0.7)).mul(0.8),
     );
     colour.mulAssign(float(1).add(clump.mul(0.11).mul(vegetated)));
-    colour.assign(mix(colour, colour.mul(vec3(0.84, 0.9, 0.76)), vegetated.mul(0.85)));
+    colour.assign(mix(colour, colour.mul(vec3(0.8, 0.88, 0.7)), vegetated));
     // Clover and wild flower specks in the grass.
     const speck = smoothstep(0.62, 0.7, mx_noise_float(positionWorld.xz.mul(9.0))).mul(vegetated);
     colour.assign(mix(colour, colour.mul(vec3(1.25, 1.22, 0.95)), speck.mul(0.45)));

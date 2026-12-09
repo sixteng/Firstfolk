@@ -71,6 +71,8 @@ export function vatMaterial(
   u: SharedUniforms,
   pos: THREE.DataTexture,
   nrm: THREE.DataTexture,
+  /** The scale the instances are drawn at, so the animated offsets grow with them. */
+  scale: number,
 ): THREE.MeshStandardNodeMaterial {
   const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.85, metalness: 0 });
   const inst = attribute('inst', 'vec4');
@@ -82,7 +84,7 @@ export function vatMaterial(
   const at = (tex: THREE.DataTexture) =>
     mix(textureLoad(tex, ivec2(vid, int(inst.x))).xyz, textureLoad(tex, ivec2(vid, int(inst.y))).xyz, inst.z);
   // The instance matrix has already placed the rest pose: move each vertex by its animated offset.
-  m.positionNode = positionLocal.add(turn(at(pos).sub(rest)));
+  m.positionNode = positionLocal.add(turn(at(pos).sub(rest)).mul(scale));
   m.normalNode = varying(transformNormalToView(turn(at(nrm))));
   const colour = attribute('color', 'vec3');
   m.colorNode = Fn(() => {
@@ -128,6 +130,7 @@ export class VatSettler {
     path: string,
     url: (file: string) => string | null,
     uniforms: SharedUniforms,
+    scale: number,
   ): Promise<VatSettler> {
     const json = JSON.parse(new TextDecoder().decode(await fetchBuffer(url(path), path))) as VatJson;
     const dir = path.replace(/[^/]*$/, '');
@@ -157,7 +160,7 @@ export class VatSettler {
         const posTex = halfTexture(pos, v.vertexCount, v.rows);
         const nrmTex = halfTexture(nrm, v.vertexCount, v.rows);
         textures.push(posTex, nrmTex);
-        return { geometry: g, material: vatMaterial(uniforms, posTex, nrmTex), sockets: v.sockets };
+        return { geometry: g, material: vatMaterial(uniforms, posTex, nrmTex, scale), sockets: v.sockets };
       }),
     );
     return new VatSettler(new Map(json.clips.map((c) => [c.name, c])), variants, textures);

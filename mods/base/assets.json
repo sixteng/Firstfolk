@@ -298,6 +298,7 @@
       "body": "shirt"
     }
   },
+  "settlerScale": 1.4,
   "jobs": {
     "*": {},
     "porter": {

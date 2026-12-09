@@ -36,6 +36,8 @@ export interface AssetManifest {
   worker: ModelSpec;
   /** The animated settler (vertex animation textures) from the art catalog. Without it, placeholders. */
   settler?: { vat: string };
+  /** Extra scale for settlers (and what they carry), so they read among buildings and trees. */
+  settlerScale?: number;
   /** Things settlers wear or hold, by id (hat-*, tool-*): variant files. */
   props?: Record<string, string[]>;
   /** What settlers of a job wear, hold and do: by building type, `porter` for porters, `*` otherwise. */
