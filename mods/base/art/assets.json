@@ -2176,37 +2176,37 @@
    "variants": [
     {
      "file": "models/field-wheat-2/v0.glb",
-     "tris": 1076,
+     "tris": 1364,
      "bounds": {
       "min": [-0.853, -0.015, -0.985],
-      "max": [0.853, 0.2791, 0.985]
+      "max": [0.853, 0.2951, 0.985]
      },
      "sockets": {}
     },
     {
      "file": "models/field-wheat-2/v1.glb",
-     "tris": 1076,
+     "tris": 1300,
      "bounds": {
       "min": [-0.853, -0.015, -0.985],
-      "max": [0.853, 0.2868, 0.985]
+      "max": [0.853, 0.3189, 0.985]
      },
      "sockets": {}
     },
     {
      "file": "models/field-wheat-2/v2.glb",
-     "tris": 1076,
+     "tris": 1316,
      "bounds": {
       "min": [-0.853, -0.015, -0.985],
-      "max": [0.853, 0.2776, 0.985]
+      "max": [0.853, 0.3013, 0.985]
      },
      "sockets": {}
     },
     {
      "file": "models/field-wheat-2/v3.glb",
-     "tris": 1076,
+     "tris": 1364,
      "bounds": {
       "min": [-0.853, -0.015, -0.985],
-      "max": [0.853, 0.2987, 0.985]
+      "max": [0.853, 0.3055, 0.985]
      },
      "sockets": {}
     }
@@ -2216,7 +2216,7 @@
    "growthStage": 2,
    "source": "art/assets/nature/field-wheat-2.py",
    "reference": "art/reference/field-wheat-2.jpg",
-   "meshHash": "08ee76e36c7f5354"
+   "meshHash": "00120e7fb438e150"
   },
   "field-wheat-3": {
    "id": "field-wheat-3",
@@ -2224,37 +2224,37 @@
    "variants": [
     {
      "file": "models/field-wheat-3/v0.glb",
-     "tris": 1076,
+     "tris": 1364,
      "bounds": {
       "min": [-0.853, -0.015, -0.985],
-      "max": [0.853, 0.437, 0.985]
+      "max": [0.853, 0.4496, 0.985]
      },
      "sockets": {}
     },
     {
      "file": "models/field-wheat-3/v1.glb",
-     "tris": 1076,
+     "tris": 1332,
      "bounds": {
       "min": [-0.853, -0.015, -0.985],
-      "max": [0.853, 0.4341, 0.985]
+      "max": [0.853, 0.477, 0.985]
      },
      "sockets": {}
     },
     {
      "file": "models/field-wheat-3/v2.glb",
-     "tris": 1076,
+     "tris": 1364,
      "bounds": {
       "min": [-0.853, -0.015, -0.985],
-      "max": [0.853, 0.3974, 0.985]
+      "max": [0.853, 0.4312, 0.985]
      },
      "sockets": {}
     },
     {
      "file": "models/field-wheat-3/v3.glb",
-     "tris": 1076,
+     "tris": 1316,
      "bounds": {
       "min": [-0.853, -0.015, -0.985],
-      "max": [0.853, 0.3924, 0.985]
+      "max": [0.853, 0.4106, 0.985]
      },
      "sockets": {}
     }
@@ -2264,7 +2264,7 @@
    "growthStage": 3,
    "source": "art/assets/nature/field-wheat-3.py",
    "reference": "art/reference/field-wheat-3.jpg",
-   "meshHash": "6999bfffe4d234ac"
+   "meshHash": "9548ca95aebc46ef"
   },
   "field-wheat-stubble": {
    "id": "field-wheat-stubble",
