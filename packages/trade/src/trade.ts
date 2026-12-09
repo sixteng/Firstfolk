@@ -422,6 +422,24 @@ function move(s: TradeState, ctx: Ctx): void {
   }
 }
 
+/** A building went up on a tile: caravans whose way led across it find a new one. */
+function footprintChanged(s: TradeState, ctx: Ctx, tile: number): void {
+  for (let c = 0; c < s.cState.length; c++) {
+    const st = s.cState[c]!;
+    if (st !== Caravan.Out && st !== Caravan.Back) continue;
+    const path = s.cPath[c]!;
+    const end = path.length - 1;
+    let crosses = s.cTile[c] === tile;
+    for (let k = s.cStep[c]!; k < end && !crosses; k++) crosses = path[k] === tile;
+    if (!crosses || end < 0) continue;
+    const way = route(s, ctx, s.cTile[c]!, path[end]!);
+    if (way) {
+      s.cPath[c] = way;
+      s.cStep[c] = 0;
+    }
+  }
+}
+
 // --- Houses ------------------------------------------------------------------------
 
 function placeHouse(s: TradeState, ctx: Ctx, col: number, row: number): number {
@@ -628,6 +646,9 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
   },
 
   on: {
+    'world/footprint'(s, { col, row, occupied }, ctx) {
+      if (occupied) footprintChanged(s, ctx, row * s.width + col);
+    },
     /** Goods for an order reached the supplier's doorstep. */
     'network/delivered'(s, { site, good, amount }, ctx) {
       const h = s.hSite.indexOf(site);

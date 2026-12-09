@@ -33,6 +33,7 @@ export {
 } from './gen/settings';
 export {
   chunkData,
+  FOOTPRINT_LAYER,
   TREE_WAKE,
   worldModule,
   type DepositInfo,

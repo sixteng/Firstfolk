@@ -2,6 +2,7 @@ import { defineModule, Simulation } from '@game/sim';
 import { timeModule } from '@game/time';
 import { describe, expect, it } from 'vitest';
 import type { BuildKind } from './build';
+import { offsetSteps } from './hex';
 import { worldModule, type WorldService } from './world';
 
 /** A module that adds vetoes in init and places things with a command, like real modules do. */
@@ -121,5 +122,51 @@ describe('build rules', () => {
     const spot = sim.query('build-spot', ['house', '32', '32']) as { col: number; row: number };
     expect(spot.col).not.toBe(32);
     expect(Math.abs(spot.row - 32) + Math.abs(spot.col - 32)).toBeLessThanOrEqual(2);
+  });
+});
+
+describe('building footprints', () => {
+  it('give a building a door, clear its yard of trees and keep them clear', () => {
+    const { sim, world } = makeSim([], { trees: { stages: 2, ticksPerStage: 5, reseedPercent: 100 } });
+    const trees = world.layers.denseLayer('trees');
+    const steps = offsetSteps(10);
+    // Plant a young tree on every tile of the yard first.
+    const yard = [[10, 10], ...steps.map(([dc, dr]) => [10 + dc, 10 + dr])] as [number, number][];
+    for (const [c, r] of yard) {
+      world.clearTree(c, r);
+      sim.step();
+      expect(world.plantTree(c, r)).toBe(true);
+    }
+    const door = world.occupy(10, 10);
+    expect(door).toBe(4); // south-west, facing the camera
+    expect(world.doorOf(10, 10)).toEqual({ col: 9, row: 11 });
+    for (const [c, r] of yard) expect(trees.get(c, r)).toBe(0);
+    // Nothing grows back, and nobody can plant there.
+    for (let i = 0; i < 40; i++) sim.step();
+    for (const [c, r] of yard) {
+      expect(trees.get(c, r)).toBe(0);
+      expect(world.plantTree(c, r)).toBe(false);
+    }
+    // Two tiles out is no yard.
+    expect(world.plantTree(12, 10)).toBe(true);
+    world.vacate(10, 10);
+    expect(world.doorOf(10, 10)).toBeNull();
+    expect(world.plantTree(10, 10)).toBe(true);
+  });
+
+  it('never block a door or wall a building in', () => {
+    const { world } = makeSim();
+    world.occupy(10, 10);
+    const door = world.doorOf(10, 10)!;
+    expect(world.canBuild(10, 10, 'house')).toBe('occupied');
+    expect(world.canBuild(door.col, door.row, 'building')).toBe('doorway');
+    // The other neighbours may take buildings; each gets a door of its own.
+    expect(world.canBuild(11, 10, 'building')).toBeNull();
+    world.occupy(11, 10);
+    expect(world.doorOf(11, 10)).not.toEqual(door);
+    // A tile whose every neighbour is a building has nowhere for a door.
+    const ring = offsetSteps(20).map(([dc, dr]) => [20 + dc, 20 + dr] as const);
+    for (const [c, r] of ring) world.occupy(c, r);
+    expect(world.canBuild(20, 20, 'building')).not.toBeNull();
   });
 });

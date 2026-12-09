@@ -269,9 +269,12 @@ function recomputeNetworks(s: LogisticsState, ctx: Ctx): void {
   }
 }
 
-/** Every building, house and depot is a site: building one clears the tile's tree. */
+/**
+ * Every building, house and depot is a site. It stands on its tile: World
+ * clears the trees around it and gives it a door, and walkers go round it.
+ */
 function addSite(s: LogisticsState, ctx: Ctx, col: number, row: number): number {
-  ctx.service('world').clearTree(col, row);
+  ctx.service('world').occupy(col, row);
   const site = s.sCol.length;
   s.sCol.push(col);
   s.sRow.push(row);
@@ -462,6 +465,7 @@ function dropJob(s: LogisticsState, p: number): void {
 function removeSite(s: LogisticsState, ctx: Ctx, site: number): void {
   if (!s.sAlive[site]) return;
   s.sAlive[site] = 0;
+  ctx.service('world').vacate(s.sCol[site]!, s.sRow[site]!);
   for (let i = 0; i < s.rSite.length; i++) if (s.rSite[i] === site) s.rOpen[i] = 0;
   s.sPile[site] = [];
   s.sTaken[site] = [];
@@ -865,6 +869,39 @@ function move(s: LogisticsState, ctx: Ctx): void {
   }
 }
 
+/**
+ * A building went up or came down on a tile. Cost fields around it are
+ * computed again now, and walkers whose way led across it find a new one (one
+ * standing on it walks out by the door).
+ */
+function footprintChanged(s: LogisticsState, ctx: Ctx, col: number, row: number, occupied: boolean): void {
+  for (const d of liveDepots(s)) {
+    const r = fieldRadius(s, ctx, d);
+    if (Math.abs(s.dCol[d]! - col) > r || Math.abs(s.dRow[d]! - row) > r) continue;
+    computeField(s, ctx, d);
+  }
+  if (!occupied) return;
+  const tile = row * s.width + col;
+  for (let p = 0; p < s.pState.length; p++) {
+    const st = s.pState[p]!;
+    if (st === Porter.Gone || st === Porter.Idle) continue;
+    const path = s.pPath[p]!;
+    const end = path.length - 1;
+    let crosses = s.pTile[p] === tile;
+    for (let k = s.pStep[p]!; k < end && !crosses; k++) crosses = path[k] === tile;
+    if (!crosses || end < 0) continue;
+    const goal = path[end]!;
+    const way = pf(ctx).route(
+      profileOf(ctx),
+      tileCol(s, s.pTile[p]!),
+      tileRow(s, s.pTile[p]!),
+      tileCol(s, goal),
+      tileRow(s, goal),
+    );
+    if (way) setPath(s, p, way);
+  }
+}
+
 // --- Path wear --------------------------------------------------------------
 
 function addWear(s: LogisticsState, ctx: Ctx, tile: number, steps = 1): void {
@@ -1235,6 +1272,9 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
   },
 
   on: {
+    'world/footprint'(s, { col, row, occupied }, ctx) {
+      footprintChanged(s, ctx, col, row, occupied);
+    },
     'workforce/porters'(s, { site, porters }) {
       const d = s.dSite.indexOf(site);
       if (d >= 0 && s.dLevel[d]! >= 0 && isInt(porters)) s.dGranted[d] = Math.max(0, porters);

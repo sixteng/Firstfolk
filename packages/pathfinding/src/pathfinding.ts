@@ -29,6 +29,13 @@ export interface TravelProfileConfig {
    * the list leave the cost as it is. A layer nobody registered is ignored.
    */
   modifiers: { layer: string; percent: number[] }[];
+  /**
+   * Layer of buildings: a tile whose value is 1..6 can only be entered from, and
+   * left towards, its neighbour in direction value - 1 (the building's door).
+   * So routes go round buildings and in at the door. Optional; a layer nobody
+   * registered is ignored.
+   */
+  entryLayer?: string;
 }
 
 export interface PathfindingConfig {
@@ -132,6 +139,7 @@ interface Profile {
   modifiers: { layer: string; percent: number[] }[];
   /** Lowest possible cost of a step: keeps the route heuristic admissible. */
   minStep: number;
+  entryLayer: string | null;
 }
 
 /**
@@ -166,6 +174,7 @@ function compileProfile(p: TravelProfileConfig, world: WorldService, terrainCoun
     slopeDown: p.slopeDown,
     modifiers: p.modifiers.map((m) => ({ layer: m.layer, percent: [...m.percent] })),
     minStep: min === Infinity ? 1 : Math.max(1, Math.floor((min * minPercent) / 100)),
+    entryLayer: p.entryLayer ?? null,
   };
 }
 
@@ -225,13 +234,36 @@ export const pathfindingModule = defineModule<PathfindingState, PathfindingConfi
       return table[((row & (CHUNK_SIZE - 1)) << CHUNK_SHIFT) | (col & (CHUNK_SIZE - 1))]!;
     }
 
+    const entryLayers = new Map<string, DenseLayerReader | null>();
+    /** True if a step from (fc, fr) to (tc, tr) goes through a wall rather than a door. */
+    function walled(layerId: string, fc: number, fr: number, tc: number, tr: number): boolean {
+      let layer = entryLayers.get(layerId);
+      if (layer === undefined) {
+        layer = layerOrNull(layerId);
+        entryLayers.set(layerId, layer);
+      }
+      if (!layer) return false;
+      const from = layer.get(fc, fr);
+      if (from > 0) {
+        const [dc, dr] = offsetSteps(fr)[from - 1]!;
+        if (fc + dc !== tc || fr + dr !== tr) return true;
+      }
+      const to = layer.get(tc, tr);
+      if (to > 0) {
+        const [dc, dr] = offsetSteps(tr)[to - 1]!;
+        if (tc + dc !== fc || tr + dr !== fr) return true;
+      }
+      return false;
+    }
+
     function stepCost(p: number, fc: number, fr: number, tc: number, tr: number): number {
       if (!layers.inBounds(tc, tr)) return 0;
       const entry = tileCost(p, tc, tr);
       if (entry === 0) return 0;
+      const profile = profiles[p]!;
+      if (profile.entryLayer !== null && walled(profile.entryLayer, fc, fr, tc, tr)) return 0;
       height ??= layers.denseLayer('height');
       const dh = height.get(tc, tr) - height.get(fc, fr);
-      const profile = profiles[p]!;
       return entry + (dh > 0 ? dh * profile.slopeUp : -dh * profile.slopeDown);
     }
 

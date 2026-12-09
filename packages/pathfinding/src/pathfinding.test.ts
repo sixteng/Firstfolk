@@ -1,6 +1,6 @@
 import { defineModule, Simulation } from '@game/sim';
 import { timeModule } from '@game/time';
-import { hexDistance, offsetToAxial, type DenseLayerWriter } from '@game/world';
+import { hexDistance, offsetToAxial, type DenseLayerWriter, type WorldService } from '@game/world';
 import { worldModule } from '@game/world';
 import { describe, expect, it } from 'vitest';
 import { pathfindingModule, type PathfindingService } from './index';
@@ -131,5 +131,75 @@ describe('pathfinding', () => {
     const route = pf.route(0, 5, 20, 60, 20)!;
     const onLine = [...route].filter((t) => at(t).row === 21).length;
     expect(onLine).toBeGreaterThan(40);
+  });
+});
+
+describe('buildings (entryLayer)', () => {
+  function withBuildings() {
+    const holder = defineModule<{ pf: PathfindingService; world: WorldService }, object>({
+      id: 'holder',
+      needs: ['world', 'pathfinding'],
+      defaults: {},
+      init: (ctx) => ({ pf: ctx.service('pathfinding'), world: ctx.service('world') }),
+      hash: () => {},
+    });
+    const sim = new Simulation({
+      seed: 3,
+      modules: [timeModule, worldModule, pathfindingModule, holder],
+      config: [
+        {
+          world: { widthChunks: 2, heightChunks: 2, generator: 'flat' },
+          pathfinding: {
+            profiles: [
+              {
+                name: 'porter',
+                terrain: [
+                  { terrain: 'grass', cost: 60 },
+                  { terrain: 'forest', cost: 60 },
+                ],
+                slopeUp: 0,
+                slopeDown: 0,
+                modifiers: [],
+                entryLayer: 'footprint',
+              },
+            ],
+          },
+        },
+      ],
+    });
+    return sim.stateOf<{ pf: PathfindingService; world: WorldService }>('holder');
+  }
+
+  it('go round a building and enter it only by its door', () => {
+    const { pf, world } = withBuildings();
+    const straight = pf.route(0, 20, 20, 30, 20)!;
+    expect(straight.length).toBe(10);
+    // A building in the middle of the straight line.
+    expect(world.occupy(25, 20)).toBeGreaterThanOrEqual(0);
+    const door = world.doorOf(25, 20)!;
+    const round = pf.route(0, 20, 20, 30, 20)!;
+    expect([...round]).not.toContain(20 * W + 25);
+    expect(round.length).toBeGreaterThan(10);
+    // Into the building: the last step comes from the door.
+    const into = pf.route(0, 20, 20, 25, 20)!;
+    expect(at(into[into.length - 2]!)).toEqual(door);
+    // Out of it: the first step is the door.
+    const out = pf.route(0, 25, 20, 30, 20)!;
+    expect(at(out[0]!)).toEqual(door);
+    // Walls are walls: from a side neighbour straight in costs nothing, i.e. is no step.
+    expect(pf.stepCost(0, 26, 20, 25, 20)).toBe(0);
+    expect(pf.stepCost(0, door.col, door.row, 25, 20)).toBeGreaterThan(0);
+    // Gone again: the straight line is back.
+    world.vacate(25, 20);
+    expect(pf.route(0, 20, 20, 30, 20)!.length).toBe(10);
+  });
+
+  it('cost fields reach a building through its door', () => {
+    const { pf, world } = withBuildings();
+    world.occupy(25, 20);
+    const door = world.doorOf(25, 20)!;
+    const field = pf.field(0, 20, 20, 10);
+    const path = field.pathFromOrigin(25, 20)!;
+    expect(at(path[path.length - 2]!)).toEqual(door);
   });
 });

@@ -19,7 +19,7 @@ import {
   type GenerationSettings,
   type TreeConfig,
 } from './gen/settings';
-import { hexDistance, neighbor, offsetToAxial, type Offset } from './hex';
+import { hexDistance, neighbor, offsetSteps, offsetToAxial, type Offset } from './hex';
 import {
   CHUNK_SHIFT,
   CHUNK_SIZE,
@@ -95,13 +95,40 @@ export interface WorldService {
    * the snapshot so the player's HUD can say why the command did nothing.
    */
   permitBuild(col: number, row: number, kind: BuildKind): boolean;
+  /**
+   * A building (house, depot, workplace) now stands on a tile. World picks its
+   * door, a free neighbour settlers go in and out by, clears the trees from the
+   * tile and its yard (the six neighbours) and keeps them from growing back.
+   * Travel profiles with an `entryLayer` then enter and leave the tile only
+   * through the door. Returns the door's direction (0..5, as in
+   * AXIAL_DIRECTIONS), or -1 if no neighbour can be a door: the tile then stays
+   * open to walk through.
+   */
+  occupy(col: number, row: number): number;
+  /** The building on a tile is gone: the tile is open again. */
+  vacate(col: number, row: number): void;
+  /** The door tile of the building on a tile, or null if none stands there. */
+  doorOf(col: number, row: number): Offset | null;
 }
 
 declare module '@game/sim' {
   interface Services {
     world: WorldService;
   }
+  interface SimEvents {
+    /** A building went up on, or came down from, a tile: paths through it may have changed. */
+    'world/footprint': { col: number; row: number; occupied: boolean };
+  }
 }
+
+/**
+ * Layer of building footprints: 0 = open ground, 1..6 = a building stands
+ * here and its door is the neighbour in direction value - 1.
+ */
+export const FOOTPRINT_LAYER = 'footprint';
+
+/** Door directions to try, best first: the front faces south (the camera), then the sides, then the back. */
+const DOOR_ORDER = [4, 5, 3, 0, 2, 1] as const;
 
 export interface WorldState {
   layers: LayerRegistry;
@@ -131,6 +158,8 @@ export interface WorldState {
   fishCap: Uint32Array;
   /** Placement vetoes and recent rejections. */
   build: BuildRules;
+  /** See FOOTPRINT_LAYER. */
+  footprint: DenseLayerWriter;
 }
 
 /** One chunk as the renderer gets it. */
@@ -400,6 +429,60 @@ function groundVeto(state: WorldState, config: WorldConfig): BuildVeto {
   };
 }
 
+/** The building standing on a neighbour of this tile whose door this tile is, as true/false. */
+function isDoor(state: WorldState, col: number, row: number): boolean {
+  const steps = offsetSteps(row);
+  for (let d = 0; d < 6; d++) {
+    const nc = col + steps[d]![0];
+    const nr = row + steps[d]![1];
+    if (!state.layers.inBounds(nc, nr)) continue;
+    const v = state.footprint.get(nc, nr);
+    if (v === 0) continue;
+    const back = offsetSteps(nr)[v - 1]!;
+    if (nc + back[0] === col && nr + back[1] === row) return true;
+  }
+  return false;
+}
+
+/** Where a building on this tile would have its door: a direction from DOOR_ORDER, or -1. */
+function doorFor(state: WorldState, water: ReadonlySet<number>, col: number, row: number): number {
+  const steps = offsetSteps(row);
+  for (const d of DOOR_ORDER) {
+    const nc = col + steps[d]![0];
+    const nr = row + steps[d]![1];
+    if (!state.layers.inBounds(nc, nr)) continue;
+    if (state.footprint.get(nc, nr) !== 0 || water.has(state.terrain.get(nc, nr))) continue;
+    return d;
+  }
+  return -1;
+}
+
+/** In a building's yard: on a footprint or next to one. Trees don't grow there. */
+function inYard(state: WorldState, col: number, row: number): boolean {
+  if (state.footprint.get(col, row) !== 0) return true;
+  const steps = offsetSteps(row);
+  for (let d = 0; d < 6; d++) {
+    const nc = col + steps[d]![0];
+    const nr = row + steps[d]![1];
+    if (state.layers.inBounds(nc, nr) && state.footprint.get(nc, nr) !== 0) return true;
+  }
+  return false;
+}
+
+/** World's footprint rule: settlers must still get in and out of every building. */
+function footprintVeto(state: WorldState, water: ReadonlySet<number>): BuildVeto {
+  return {
+    id: 'world/footprint',
+    priority: 10,
+    check(col, row) {
+      if (state.footprint.get(col, row) !== 0) return 'occupied';
+      if (isDoor(state, col, row)) return 'doorway';
+      if (doorFor(state, water, col, row) < 0) return 'no-door';
+      return null;
+    },
+  };
+}
+
 /** Console: a radius word, with a default and a cap so a query can't scan half the map. */
 function radiusArg(args: readonly string[], index: number, fallback: number, max: number): number {
   const r = intArg(args, index, 'radius', fallback);
@@ -461,8 +544,15 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
       fish: new Uint32Array(1),
       fishCap: new Uint32Array(1),
       build: new BuildRules(),
+      footprint: layers.registerDense({ id: FOOTPRINT_LAYER, type: 'u8', owner: 'world', shown: true }),
     };
     state.build.add(groundVeto(state, config));
+    state.build.add(
+      footprintVeto(
+        state,
+        new Set(['deep-water', 'shallow-water'].map((t) => config.terrains.indexOf(t)).filter((t) => t >= 0)),
+      ),
+    );
     // The map seed comes from the module's own generator, which is seeded from the game seed.
     const seed = ctx.rng.nextU32();
 
@@ -524,6 +614,16 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
     };
     const water = new Set([config.terrains.indexOf('deep-water'), config.terrains.indexOf('shallow-water')]);
     const mountain = config.terrains.indexOf('mountain');
+    /** Remove a tile's tree and stump, and stop it growing back. */
+    const clear = (col: number, row: number): boolean => {
+      if (!layers.inBounds(col, row)) return false;
+      const had = state.trees.get(col, row) !== 0;
+      if (had) state.trees.set(col, row, 0);
+      if (state.stumps.get(col, row) !== 0) state.stumps.set(col, row, 0);
+      // The booked wake-up still comes; it finds the cleared mark and stops.
+      if (state.treeGrowth.get(col, row) === 1) state.treeGrowth.set(col, row, 0);
+      return had;
+    };
     return {
       world: {
         size: layers.size,
@@ -558,20 +658,14 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
             state.stumps.set(col, row, 1);
             time.wakeAt(time.now() + stumpTicks, STUMP_WAKE, row * layers.widthTiles + col);
           }
-          if (ctx.rng.chance(config.trees.reseedPercent, 100)) bookGrowth(col, row);
+          if (ctx.rng.chance(config.trees.reseedPercent, 100) && !inYard(state, col, row))
+            bookGrowth(col, row);
           return true;
         },
-        clearTree(col, row) {
-          if (!layers.inBounds(col, row)) return false;
-          const had = state.trees.get(col, row) !== 0;
-          if (had) state.trees.set(col, row, 0);
-          if (state.stumps.get(col, row) !== 0) state.stumps.set(col, row, 0);
-          // The booked wake-up still comes; it finds the cleared mark and stops.
-          if (state.treeGrowth.get(col, row) === 1) state.treeGrowth.set(col, row, 0);
-          return had;
-        },
+        clearTree: clear,
         plantTree(col, row) {
           if (!layers.inBounds(col, row) || state.trees.get(col, row) !== 0) return false;
+          if (inYard(state, col, row)) return false;
           if (state.treeGrowth.get(col, row) !== undefined) return false;
           const t = state.terrain.get(col, row);
           if (water.has(t) || t === mountain) return false;
@@ -588,6 +682,29 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
           return taken;
         },
         addBuildVeto: (veto) => state.build.add(veto),
+        occupy(col, row) {
+          if (!layers.inBounds(col, row) || state.footprint.get(col, row) !== 0) return -1;
+          const steps = offsetSteps(row);
+          clear(col, row);
+          for (let d = 0; d < 6; d++) clear(col + steps[d]![0], row + steps[d]![1]);
+          const door = doorFor(state, water, col, row);
+          if (door < 0) return -1;
+          state.footprint.set(col, row, door + 1);
+          ctx.emit('world/footprint', { col, row, occupied: true });
+          return door;
+        },
+        vacate(col, row) {
+          if (!layers.inBounds(col, row) || state.footprint.get(col, row) === 0) return;
+          state.footprint.set(col, row, 0);
+          ctx.emit('world/footprint', { col, row, occupied: false });
+        },
+        doorOf(col, row) {
+          if (!layers.inBounds(col, row)) return null;
+          const v = state.footprint.get(col, row);
+          if (v === 0) return null;
+          const [dc, dr] = offsetSteps(row)[v - 1]!;
+          return { col: col + dc, row: row + dr };
+        },
         canBuild: (col, row, kind) => state.build.check(col, row, kind),
         permitBuild(col, row, kind) {
           const reason = state.build.check(col, row, kind);
@@ -608,7 +725,7 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
         if (state.stumps.get(col, row) !== 0) state.stumps.set(col, row, 0);
         return;
       }
-      if (state.treeGrowth.get(col, row) !== 1) {
+      if (state.treeGrowth.get(col, row) !== 1 || inYard(state, col, row)) {
         state.treeGrowth.delete(col, row);
         return;
       }
