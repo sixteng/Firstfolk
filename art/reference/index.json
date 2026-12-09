@@ -43,6 +43,22 @@
   "meshHash": "7ae65e5e76a695ef",
   "image": "clay.jpg"
  },
+ "clay-outcrop-0": {
+  "meshHash": "1baa246bd94dd8a6",
+  "image": "clay-outcrop-0.jpg"
+ },
+ "clay-outcrop-1": {
+  "meshHash": "508cc630677ba9c1",
+  "image": "clay-outcrop-1.jpg"
+ },
+ "clay-outcrop-2": {
+  "meshHash": "bf8e7a0b409e1225",
+  "image": "clay-outcrop-2.jpg"
+ },
+ "clay-outcrop-3": {
+  "meshHash": "82a7ef066171a030",
+  "image": "clay-outcrop-3.jpg"
+ },
  "clay-pit": {
   "meshHash": "5f355909302fd44f",
   "image": "clay-pit.jpg"
@@ -94,6 +110,18 @@
  "field-wheat-stubble": {
   "meshHash": "8577cdc40b09291c",
   "image": "field-wheat-stubble.jpg"
+ },
+ "find-dot-coal": {
+  "meshHash": "a84dd346db7f42df",
+  "image": "find-dot-coal.jpg"
+ },
+ "find-dot-iron-ore": {
+  "meshHash": "1f439852789d489c",
+  "image": "find-dot-iron-ore.jpg"
+ },
+ "find-dot-salt": {
+  "meshHash": "440ab48cad8cc3a7",
+  "image": "find-dot-salt.jpg"
  },
  "firewood": {
   "meshHash": "19c9a29a85317901",
@@ -155,6 +183,18 @@
   "meshHash": "cf2fada1594b8490",
   "image": "hides.jpg"
  },
+ "hint-coal": {
+  "meshHash": "7cdfbacad3687fe9",
+  "image": "hint-coal.jpg"
+ },
+ "hint-iron-ore": {
+  "meshHash": "6f9bd2dfeb7b837c",
+  "image": "hint-iron-ore.jpg"
+ },
+ "hint-salt": {
+  "meshHash": "55e9a65f00d52f82",
+  "image": "hint-salt.jpg"
+ },
  "house-0": {
   "meshHash": "e01f23e8b3b84edd",
   "image": "house-0.jpg"
@@ -186,6 +226,10 @@
  "kiln": {
   "meshHash": "1b5cccf9e29527a6",
   "image": "kiln.jpg"
+ },
+ "lantern": {
+  "meshHash": "1094d656b5a48a34",
+  "image": "lantern.jpg"
  },
  "leather": {
   "meshHash": "b6a4abe02de54b3c",
@@ -223,6 +267,10 @@
   "meshHash": "4cbad488f66c6952",
   "image": "preserved-food.jpg"
  },
+ "prospector": {
+  "meshHash": "cb0ede12519b3371",
+  "image": "prospector.jpg"
+ },
  "quarry": {
   "meshHash": "21a31aa9ff350ffb",
   "image": "quarry.jpg"
@@ -247,12 +295,16 @@
   "meshHash": "e0c6104f837e8abd",
   "image": "sawmill.jpg"
  },
+ "searched-dot": {
+  "meshHash": "b9b93e8610bbab37",
+  "image": "searched-dot.jpg"
+ },
  "settler": {
   "meshHash": "964ed4a4809ccc71",
   "image": "settler.jpg"
  },
  "settler-pose": {
-  "meshHash": "8a28f4e69fded75c",
+  "meshHash": "834d4a8fe4fe5c6f",
   "image": "settler-pose.jpg"
  },
  "sheep-farm": {
@@ -266,6 +318,42 @@
  "smokehouse": {
   "meshHash": "10e759d89512b00f",
   "image": "smokehouse.jpg"
+ },
+ "stake-coal-1": {
+  "meshHash": "8e8930212212efee",
+  "image": "stake-coal-1.jpg"
+ },
+ "stake-coal-2": {
+  "meshHash": "fb360bff89f4c22e",
+  "image": "stake-coal-2.jpg"
+ },
+ "stake-coal-3": {
+  "meshHash": "c847da8cb67f028c",
+  "image": "stake-coal-3.jpg"
+ },
+ "stake-iron-ore-1": {
+  "meshHash": "9b41d59720735564",
+  "image": "stake-iron-ore-1.jpg"
+ },
+ "stake-iron-ore-2": {
+  "meshHash": "39d2cb5f1b98579c",
+  "image": "stake-iron-ore-2.jpg"
+ },
+ "stake-iron-ore-3": {
+  "meshHash": "33e211055d39518f",
+  "image": "stake-iron-ore-3.jpg"
+ },
+ "stake-salt-1": {
+  "meshHash": "96d5d4af84944359",
+  "image": "stake-salt-1.jpg"
+ },
+ "stake-salt-2": {
+  "meshHash": "9877f8dc1df96f9b",
+  "image": "stake-salt-2.jpg"
+ },
+ "stake-salt-3": {
+  "meshHash": "33a52f49f5d02fd1",
+  "image": "stake-salt-3.jpg"
  },
  "stone": {
   "meshHash": "fa12a587d8eafed1",

@@ -85,6 +85,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![pig-farm](pig-farm.jpg)
 
+### Prospector's shack (`prospector`)
+
+![prospector](prospector.jpg)
+
 ### Quarry (`quarry`)
 
 ![quarry](quarry.jpg)
@@ -261,6 +265,22 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![bush](bush.jpg)
 
+### Clay bank (`clay-outcrop-0`)
+
+![clay-outcrop-0](clay-outcrop-0.jpg)
+
+### Clay bank (worked) (`clay-outcrop-1`)
+
+![clay-outcrop-1](clay-outcrop-1.jpg)
+
+### Clay bank (half gone) (`clay-outcrop-2`)
+
+![clay-outcrop-2](clay-outcrop-2.jpg)
+
+### Clay bank (nearly gone) (`clay-outcrop-3`)
+
+![clay-outcrop-3](clay-outcrop-3.jpg)
+
 ### Wheat field (ploughed) (`field-wheat-0`)
 
 ![field-wheat-0](field-wheat-0.jpg)
@@ -281,6 +301,18 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![field-wheat-stubble](field-wheat-stubble.jpg)
 
+### Find (coal) (`find-dot-coal`)
+
+![find-dot-coal](find-dot-coal.jpg)
+
+### Find (iron ore) (`find-dot-iron-ore`)
+
+![find-dot-iron-ore](find-dot-iron-ore.jpg)
+
+### Find (salt) (`find-dot-salt`)
+
+![find-dot-salt](find-dot-salt.jpg)
+
 ### Wild flowers (`flowers`)
 
 ![flowers](flowers.jpg)
@@ -289,6 +321,18 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![grass-tuft](grass-tuft.jpg)
 
+### Hint of coal (`hint-coal`)
+
+![hint-coal](hint-coal.jpg)
+
+### Hint of iron ore (`hint-iron-ore`)
+
+![hint-iron-ore](hint-iron-ore.jpg)
+
+### Hint of salt (`hint-salt`)
+
+![hint-salt](hint-salt.jpg)
+
 ### Reeds (`reeds`)
 
 ![reeds](reeds.jpg)
@@ -296,6 +340,46 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 ### Rock (`rock`)
 
 ![rock](rock.jpg)
+
+### Searched (nothing found) (`searched-dot`)
+
+![searched-dot](searched-dot.jpg)
+
+### Claim stake (coal, small) (`stake-coal-1`)
+
+![stake-coal-1](stake-coal-1.jpg)
+
+### Claim stake (coal, medium) (`stake-coal-2`)
+
+![stake-coal-2](stake-coal-2.jpg)
+
+### Claim stake (coal, large) (`stake-coal-3`)
+
+![stake-coal-3](stake-coal-3.jpg)
+
+### Claim stake (iron ore, small) (`stake-iron-ore-1`)
+
+![stake-iron-ore-1](stake-iron-ore-1.jpg)
+
+### Claim stake (iron ore, medium) (`stake-iron-ore-2`)
+
+![stake-iron-ore-2](stake-iron-ore-2.jpg)
+
+### Claim stake (iron ore, large) (`stake-iron-ore-3`)
+
+![stake-iron-ore-3](stake-iron-ore-3.jpg)
+
+### Claim stake (salt, small) (`stake-salt-1`)
+
+![stake-salt-1](stake-salt-1.jpg)
+
+### Claim stake (salt, medium) (`stake-salt-2`)
+
+![stake-salt-2](stake-salt-2.jpg)
+
+### Claim stake (salt, large) (`stake-salt-3`)
+
+![stake-salt-3](stake-salt-3.jpg)
 
 ### Stone outcrop (full) (`stone-outcrop-0`)
 
@@ -398,6 +482,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 ### Hat (woodcutter) (`hat-woodcutter`)
 
 ![hat-woodcutter](hat-woodcutter.jpg)
+
+### Hand lantern (`lantern`)
+
+![lantern](lantern.jpg)
 
 ### Tool (axe) (`tool-axe`)
 

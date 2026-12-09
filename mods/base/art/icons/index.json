@@ -181,8 +181,8 @@
  },
  "prospector": {
   "kind": "building",
-  "hash": "standin",
-  "placeholder": true
+  "hash": "9a1b7a205679cc9e",
+  "placeholder": false
  },
  "quarry": {
   "kind": "building",

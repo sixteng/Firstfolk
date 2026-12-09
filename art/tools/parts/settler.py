@@ -226,6 +226,32 @@ def pose_hammer(t, shz=.27):
     return ps
 
 
+def pose_prospect(t, shz=.27):
+    """Crouched low over a rock, tapping it with a pick in short one-handed strokes (prospector).
+    Two taps per loop; the free hand rests on the knee."""
+    lo, hi = .55, 1.25
+    k = (t * 2) % 1.0
+    if k < .6:
+        a = lo + (hi - lo) * _ease(k / .6)
+    elif k < .75:
+        q = (k - .6) / .15
+        a = hi - (hi - lo) * q * q
+    else:
+        a = lo
+    ps = pose_rest()
+    ps["feet"] = [(-.13, .1, 0, 0), (.12, -.12, 0, 0)]
+    ps["root"] = (0, 0, -.2)
+    ps["lean"] = .62
+    ps["head"] = .3
+    ps["twist"] = -.12
+    d = Vector((0, -math.sin(a), -math.cos(a)))
+    hr = _arc(a, .26, shz - .04, -.15)
+    ps["hands"] = [tuple(hr), (.14, -.2, -.1)]
+    ps["elbow"] = [(-1, .5, -.3), (1, .3, -.8)]
+    ps["tool"] = (tuple(d), (0, math.cos(a), -math.sin(a)))
+    return ps
+
+
 def pose_scythe():
     ps = pose_rest()
     ps["feet"] = [(-.12, .05, 0, 0), (.1, -.1, 0, 0)]
@@ -259,7 +285,7 @@ def pose_hold():
 
 
 POSES = {"rest": lambda t: pose_rest(), "idle": pose_idle, "walk": pose_walk, "walk-carry": pose_walk_carry,
-         "work": pose_chop, "work-hammer": pose_hammer}
+         "work": pose_chop, "work-hammer": pose_hammer, "work-prospect": pose_prospect}
 
 
 # ---------------------------------------------------------------- body
