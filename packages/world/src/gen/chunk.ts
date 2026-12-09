@@ -374,7 +374,8 @@ function stampPatch(
       const i = ((row - baseRow) << CHUNK_SHIFT) | (col - baseCol);
       if (out.body[i]) continue; // rivers and lakes stay
       if (patch.kind === 'stone') {
-        out.terrain[i] = T.mountain;
+        // The ground keeps its terrain: a lone patch of mountain tiles drew as a
+        // raised, hard-edged grey hexagon under the outcrop. The outcrop shows the stone.
         out.fertility[i] = 0;
         out.trees[i] = 0;
         if (stone >= 0) {
