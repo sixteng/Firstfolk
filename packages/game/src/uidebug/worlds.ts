@@ -8,6 +8,7 @@ import type { Snapshot } from '@game/sim';
 import { SimConsole } from '../console/simConsole';
 import { ScenarioBot, settle, StopScenario } from '../headless/scenario';
 import type { ConsoleResult } from '../console/format';
+import { NORMAL_MAP } from '../sim/mapSettings';
 
 /**
  * - `new`: a fresh map, nothing founded: the headquarters tool is in hand.
@@ -17,8 +18,9 @@ import type { ConsoleResult } from '../console/format';
  */
 export type WorldName = 'new' | 'settled';
 
-/** Seed 5 grows a second network by day 20; seed 1 doesn't. */
+/** Seed 5 on a huge map grows a second network by day 20; seed 1 doesn't. */
 export const WORLD_SEED = 5;
+const WORLD_MAP = { ...NORMAL_MAP, size: 3 };
 const SETTLED_DAYS = 20;
 
 export interface World {
@@ -67,7 +69,7 @@ function wrap(name: WorldName, con: SimConsole): World {
 
 /** Play a world to its moment. Takes a second or two for `settled`. */
 export function buildWorld(name: WorldName): World {
-  const bot = new ScenarioBot({ seed: WORLD_SEED });
+  const bot = new ScenarioBot({ seed: WORLD_SEED, map: WORLD_MAP });
   if (name === 'settled') {
     bot.stopDay = SETTLED_DAYS;
     try {

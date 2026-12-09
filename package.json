@@ -12,6 +12,7 @@
     "dev": "npm run dev -w @game/game",
     "tool": "npm run dev -w @game/chain-tool",
     "headless": "node packages/game/headless.mjs",
+    "determinism": "node packages/game/determinism.mjs",
     "build": "npm run build -w @game/game",
     "preview": "npm run preview -w @game/game",
     "typecheck": "tsc -p tsconfig.json",

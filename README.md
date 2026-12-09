@@ -36,6 +36,8 @@ What draws each thing is data: `mods/base/assets.json` maps building types, good
 
 `npm run headless -- --seed 3 --script game.txt --ticks 6000` plays a console script without a browser and prints the tick, state hash, tick timing and module stats. `npm run headless -- --help` lists the options.
 
+Headless runs start a game exactly as the browser does (`startGame` in `src/sim/saveGame.ts`): `--seed 3` means seed 3 with normal map settings, the same world as `?seed=3` or typing 3 on the New Game screen, and `--code <seed code>` the same world as `?code=`. The report and replay scripts carry the seed code, so a run replays in the browser.
+
 Scripted playtests (`packages/game/src/headless/scenario.ts`) play the game with a bot that reads the map through console queries, so they work on any seed:
 
 ```sh
@@ -45,7 +47,13 @@ npm run headless -- --scenario settlement --seed 3 --days 20 --exec requests   #
 npm run headless -- --scenario stress --mod <dir>               # 7×7 busy depot areas, for timing
 ```
 
-A watcher samples every game day and reports findings: buildings stuck in a bad status (stall), requests the network could serve from stock that stay open for days (deadlock), a network losing a quarter of its people (population), the same good on the road both ways (trade) and slow ticks. `--replay <file>` writes the run as a console script that reaches the same state hash with `--script`: that is the determinism check. `--out <file>` writes every daily sample as JSON.
+A watcher samples every game day and reports findings: buildings stuck in a bad status (stall), requests the network could serve from stock that stay open for days (deadlock), a network losing a quarter of its people (population), the same good on the road both ways (trade) and slow ticks. `--replay <file>` writes the run as a console script that reaches the same state hash with `--script`: that is the determinism check. `--out <file>` writes every daily sample as JSON. Scenarios also take `--code` for other map settings.
+
+## Determinism check
+
+`npm run determinism` checks that the same setup gives the same world and play in every JavaScript engine. It computes world fingerprints for a few fixed seeds and map settings in Node (the start: plan and start positions; the 5×5 chunks around the start, generated in full; the state hash after some played ticks), then opens `/determinism.html` on a temporary dev server in each headless browser it finds (Firefox, Chrome, Edge, Chromium; `--browser <path>` picks one), on the main thread and in a worker, and compares. It stops its dev server and browsers when done. Opening http://localhost:5173/determinism.html under `npm run dev` shows the same table in any browser.
+
+The maps are pinned in `packages/game/src/sim/worldFingerprints.json`, and a test fails if they change: every seed code would then give a different world, and old saves would not load. After a deliberate world generation change, run `npm run determinism -- --pin` and commit the file.
 
 ## Layout
 
