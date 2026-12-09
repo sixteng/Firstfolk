@@ -238,11 +238,13 @@ export class LifeEffects {
       colours[0]!,
       select(kind.lessThan(1.5), colours[1]!, colours[2]!),
     );
-    // Lighter as it thins out.
-    const tone = mix(colour, vec3(0.9, 0.9, 0.9), phase.mul(0.25));
+    // Lighter as it thins out (soot hardly), and dimmer at night: the night sky light
+    // would otherwise turn every puff's round top pale, soot included.
+    const thin = select(kind.lessThan(0.5).or(kind.greaterThan(1.5)), float(0.25), float(0.08));
+    const tone = mix(colour, vec3(0.9, 0.9, 0.9), phase.mul(thin)).mul(float(1).sub(u.night.mul(0.4)));
     m.colorNode = vec4(tone, 1);
-    // A little light of its own, so at night puffs read as smoke and not as floating stones.
-    m.emissiveNode = tone.mul(float(0.14).add(u.night.mul(0.08)));
+    // A little light of its own, so puffs read soft rather than as stones.
+    m.emissiveNode = tone.mul(0.14);
     return m;
   }
 
