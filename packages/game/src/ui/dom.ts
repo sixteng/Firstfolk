@@ -49,7 +49,7 @@ export const UI_CSS = `
   font: 13px/1.5 system-ui, sans-serif;
 }
 #ui-info { right: 10px; top: 50px; }
-#ui-network { left: 10px; top: 100px; width: 320px; }
+#ui-network { left: 10px; top: 100px; width: 370px; }
 .ui-panel h3 { display: flex; justify-content: space-between; align-items: center; margin: 0 0 8px; font-size: 15px; }
 .ui-panel h4 { margin: 10px 0 4px; font-size: 13px; color: #b8c2cc; }
 .ui-panel button.close { padding: 0 8px; font-size: 16px; }
@@ -64,8 +64,13 @@ export const UI_CSS = `
 .ui-panel progress { width: 70px; vertical-align: middle; }
 .ui-panel table { width: 100%; border-collapse: collapse; }
 .ui-panel th { text-align: left; color: #9aa6b2; font-weight: normal; }
-.ui-panel td { padding: 2px 4px 2px 0; }
+.ui-panel td { padding: 2px 4px 2px 0; white-space: nowrap; }
 .ui-panel input[type=number] { width: 56px; }
+.ui-panel .ff-chip.flag { padding: 0 6px; border-radius: 9px; background: #3a4652; }
+.ui-panel .ff-chip.flag.available { background: #36583a; }
+.ui-panel .links > div { display: flex; align-items: center; gap: 4px; margin: 2px 0; }
+.ui-panel .links button { padding: 0 6px; }
+.ui-panel select.flag { max-width: 88px; }
 .ui-panel input, .ui-panel select { background: #2a333c; color: #e6e9ec; border: 1px solid #56636f; border-radius: 4px; }
 #ui-tip {
   max-width: 280px;

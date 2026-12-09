@@ -5,6 +5,7 @@ import type { ProductionSnapshot } from '@game/production';
 import type { Highlight, Renderer } from '@game/renderer';
 import type { Snapshot } from '@game/sim';
 import type { TimeSnapshot } from '@game/time';
+import type { TradeHouseSnapshot, TradeSnapshot } from '@game/trade';
 import type { ConsoleResult } from '../console/format';
 import { el, UI_CSS } from './dom';
 import { checkPlacement, MapIndex, placeCommand, tilesAround, type Blueprint, type Thing } from './placement';
@@ -47,6 +48,15 @@ const STATUS_TEXT: Record<number, string> = {
   9: 'Doorstep full',
 };
 
+/** One row of the `trade-balance` query. */
+interface TradeLine {
+  good: string;
+  keep: number;
+  flag: string;
+  stock: number;
+  inbound: number;
+}
+
 /** A click that moved less than this many pixels is a click, not a pan. */
 const CLICK_SLOP = 5;
 /** How often open panels ask the simulation for details. */
@@ -59,7 +69,9 @@ const blueprintName = (b: Blueprint) =>
       ? 'House'
       : b.kind === 'depot'
         ? 'Depot'
-        : buildingName(b.building);
+        : b.kind === 'tradeHouse'
+          ? 'Trade house'
+          : buildingName(b.building);
 
 /**
  * The player's mouse-driven UI: HUD, build menu, selection panels and the
@@ -72,10 +84,17 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
 
   // ---- State ------------------------------------------------------------
   let index = new MapIndex({});
-  let snap: { time?: TimeSnapshot; population?: PopulationSnapshot; logistics?: LogisticsSnapshot } = {};
+  let snap: {
+    time?: TimeSnapshot;
+    population?: PopulationSnapshot;
+    logistics?: LogisticsSnapshot;
+    trade?: TradeSnapshot;
+  } = {};
   let placing: Blueprint | null = null;
   let selected: Thing | null = null;
   let hover: { col: number; row: number } | null = null;
+  /** A trade house waiting for the player to click the house to link it with. */
+  let linking: number | null = null;
   let networkOpen = false;
   /** True once the first snapshot arrived. */
   let started = false;
@@ -159,6 +178,11 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           ]),
       tool('Depot', { kind: 'depot' }, 'Porters and storage. Depots whose areas touch form a network'),
       tool('House', { kind: 'house' }, 'Homes for settlers'),
+      tool(
+        'Trade house',
+        { kind: 'tradeHouse' },
+        "Caravans bring what this network's Keep list lacks from other networks",
+      ),
       (() => {
         const b = el(
           'button',
@@ -222,6 +246,12 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     if (selected?.kind === 'depot') {
       for (const tile of tilesAround(selected.col, selected.row, selected.info.radius))
         list.push({ ...tile, style: 'area' });
+    }
+    if (selected?.kind === 'tradeHouse') {
+      for (const id of selected.info.links) {
+        const other = snap.trade?.houses.find((h) => h.id === id);
+        if (other) list.push({ col: other.col, row: other.row, style: 'valid' });
+      }
     }
     if (selected) list.push({ col: selected.col, row: selected.row, style: 'selected' });
     if (placing && hover) {
@@ -299,6 +329,16 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       tip.style.left = `${Math.min(pointer.x + 16, window.innerWidth - 300)}px`;
       tip.style.top = `${pointer.y + 18}px`;
       tip.hidden = false;
+    } else if (linking !== null && hover) {
+      const t = index.at(hover.col, hover.row);
+      const ok = t?.kind === 'tradeHouse' && t.id !== linking;
+      tip.textContent = ok
+        ? 'Click to link these trade houses'
+        : 'Click another trade house to link it · Esc to stop';
+      tip.className = ok ? 'ok' : 'bad';
+      tip.style.left = `${Math.min(pointer.x + 16, window.innerWidth - 300)}px`;
+      tip.style.top = `${pointer.y + 18}px`;
+      tip.hidden = false;
     } else {
       tip.hidden = true;
     }
@@ -334,11 +374,20 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     const rect = canvas.getBoundingClientRect();
     const tile = renderer.pickTile(e.clientX - rect.left, e.clientY - rect.top);
     if (start.button === 2) {
-      if (placing) stopPlacing();
+      if (linking !== null) stopLinking();
+      else if (placing) stopPlacing();
       else select(null);
       return;
     }
     if (start.button !== 0 || !tile) return;
+    if (linking !== null) {
+      const from = linking;
+      const t = index.at(tile.col, tile.row);
+      stopLinking();
+      if (t?.kind === 'tradeHouse' && t.id !== from) void send(`trade-link ${from} ${t.id}`);
+      else say('Not linked: click another trade house');
+      return;
+    }
     if (placing) {
       void placeAt(tile.col, tile.row, e.shiftKey);
       return;
@@ -350,7 +399,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   window.addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
     if (e.key === 'Escape') {
-      if (placing) stopPlacing();
+      if (linking !== null) stopLinking();
+      else if (placing) stopPlacing();
       else if (!palette.hidden) {
         palette.hidden = true;
         renderBuildBar();
@@ -367,6 +417,16 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   let detail: Record<string, unknown> | null = null;
   let confirmRemove = false;
 
+  function startLinking(house: number): void {
+    linking = house;
+    stopPlacing();
+    say('Click the trade house to link with');
+  }
+  function stopLinking(): void {
+    linking = null;
+    tip.hidden = true;
+  }
+
   function select(thing: Thing | null): void {
     selected = thing;
     detail = null;
@@ -378,6 +438,19 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   }
 
   async function pollDetail(): Promise<void> {
+    if (selected?.kind === 'tradeHouse') {
+      const id = selected.id;
+      const n = selected.info.network;
+      const [houses, balance] = await Promise.all([
+        query<{ id: number; doorstep: Record<string, number> }[]>('trade-houses'),
+        query<TradeLine[]>(`trade-balance ${n}`),
+      ]);
+      if (selected?.kind === 'tradeHouse' && selected.id === id) {
+        detail = { doorstep: houses?.find((h) => h.id === id)?.doorstep ?? {}, balance: balance ?? [] };
+        renderInfo();
+      }
+      return;
+    }
     if (selected?.kind !== 'building') return;
     const id = selected.id;
     const value = await query<Record<string, unknown>>(`building ${id}`);
@@ -500,6 +573,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       if (!h.quarters && !h.upgrading) actions.append(button('Upgrade', `upgrade-house ${h.id}`));
       actions.append(removeButton(`remove-house ${h.id}`, 'Residents without a home leave'));
       body.push(actions);
+    } else if (t.kind === 'tradeHouse') {
+      body.push(...tradeHouseInfo(t.info, close));
     } else {
       const d = t.info;
       body.push(
@@ -540,6 +615,100 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     info.replaceChildren(...body);
   }
 
+  /** Opens the network panel on a network. */
+  function openNetwork(n: number): void {
+    network = n;
+    if (!networkOpen) toggleNetwork();
+    else void pollNetwork();
+  }
+
+  function tradeHouseInfo(h: TradeHouseSnapshot, close: HTMLElement): Node[] {
+    const houses = snap.trade?.houses ?? [];
+    const links = el('div', { class: 'links' });
+    for (const id of h.links) {
+      const other = houses.find((x) => x.id === id);
+      const unlink = el('button', { class: 'small quiet', title: 'Remove this link' }, '×');
+      unlink.onclick = () => void send(`trade-unlink ${h.id} ${id}`);
+      links.append(
+        el(
+          'div',
+          {},
+          `Trade house ${id}`,
+          el('span', { class: 'dim' }, ` network ${other?.network ?? '?'} `),
+          unlink,
+        ),
+      );
+    }
+    if (h.links.length === 0)
+      links.append(el('span', { class: 'dim' }, 'none: trades with any unlinked house'));
+    const balance = (detail?.['balance'] as TradeLine[] | undefined) ?? [];
+    const lines = el(
+      'table',
+      {},
+      el('tr', {}, el('th', {}, 'Keep'), el('th', {}, 'Stock'), el('th', {}, 'Coming')),
+    );
+    for (const l of balance) {
+      lines.append(
+        el(
+          'tr',
+          {},
+          el('td', {}, flagChip(l.good, l.flag), ` ${l.keep}`),
+          el('td', {}, String(l.stock)),
+          el('td', {}, l.inbound > 0 ? `+${l.inbound}` : '—'),
+        ),
+      );
+    }
+    const actions = el('div', { class: 'actions' });
+    const link = el('button', { title: 'Then click another trade house' }, 'Link…');
+    link.onclick = () => startLinking(h.id);
+    const keep = el('button', { title: "This network's Keep list" }, 'Keep list…');
+    keep.onclick = () => openNetwork(h.network);
+    actions.append(
+      link,
+      keep,
+      removeButton(`remove-trade-house ${h.id}`, 'Its caravans and their loads are lost'),
+    );
+    return [
+      el('h3', {}, 'Trade house', close),
+      row('Network', h.network >= 0 ? String(h.network) : el('span', { class: 'warn' }, 'none')),
+      row(
+        'Caravans',
+        stepper(
+          `${h.caravans} / ${h.wanted}`,
+          h.wanted > 0 ? `caravans ${h.id} ${h.wanted - 1}` : null,
+          `caravans ${h.id} ${h.wanted + 1}`,
+        ),
+      ),
+      row(
+        'Priority',
+        stepper(
+          String(h.priority),
+          h.priority > -9 ? `trade-priority ${h.id} ${h.priority - 1}` : null,
+          h.priority < 9 ? `trade-priority ${h.id} ${h.priority + 1}` : null,
+        ),
+      ),
+      row('Doorstep', goodsList(detail?.['doorstep'] as Record<string, number> | undefined)),
+      el('h4', {}, 'Links'),
+      links,
+      el('h4', { title: 'This network imports up to these targets' }, 'Keep lines'),
+      balance.length > 0
+        ? lines
+        : el('div', { class: 'dim' }, 'No Keep lines yet: set some in the Keep list to import'),
+      actions,
+    ];
+  }
+
+  /** A good with its Keep flag: reserved stays here, available may be taken by other networks. */
+  const flagChip = (good: string, flag: string) =>
+    el(
+      'span',
+      {
+        class: `ff-chip flag ${flag}`,
+        title: flag === 'available' ? 'Others may take it' : 'For this network only',
+      },
+      goodName(good),
+    );
+
   function rationSelect(id: number, override: string | null): HTMLSelectElement {
     const select = el(
       'select',
@@ -556,6 +725,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   let netData: {
     stock: { good: string; stock: number; keep: number }[];
     settings: { rationCaps: Record<string, string> } | null;
+    /** The network's own Keep lines (the rest use the default) and which are available. */
+    lines: { keep: Record<string, number>; available: string[] } | null;
+    /** Goods coming in by caravan, per good. */
+    coming: Record<string, number>;
   } | null = null;
 
   function toggleNetwork(): void {
@@ -568,12 +741,16 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   async function pollNetwork(): Promise<void> {
     if (!networkOpen) return;
     const n = network;
-    const [stock, settings] = await Promise.all([
+    const [stock, settings, networks, balance] = await Promise.all([
       query<{ good: string; stock: number; keep: number }[]>(`stock ${n}`),
       query<{ rationCaps: Record<string, string> }>(`production-settings ${n}`),
+      query<{ network: number; keep: Record<string, number>; available: string[] }[]>('networks'),
+      query<TradeLine[]>(`trade-balance ${n}`),
     ]);
     if (n !== network) return;
-    netData = { stock: stock ?? [], settings };
+    const coming: Record<string, number> = {};
+    for (const l of balance ?? []) if (l.inbound > 0) coming[l.good] = l.inbound;
+    netData = { stock: stock ?? [], settings, lines: networks?.find((x) => x.network === n) ?? null, coming };
     renderNetwork();
   }
 
@@ -586,7 +763,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     if (!networkOpen) return;
     const networks = [...new Set((snap.logistics?.depots ?? []).map((d) => d.network))].sort((a, b) => a - b);
     const pop = snap.population?.networks.find((p) => p.network === network);
-    const signature = JSON.stringify([netData, networks, pop, network]);
+    const houses = (snap.trade?.houses ?? []).filter((h) => h.network === network).length;
+    const signature = JSON.stringify([netData, networks, pop, network, houses]);
     if (signature === lastNet || editingNet) return;
     lastNet = signature;
 
@@ -612,28 +790,68 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
 
     // Stock and Keep targets: Keep is how much the network holds back before
     // producers stop and consumers may draw it down.
+    // A trade house imports up to the network's own Keep lines; a line's flag
+    // says whether other networks' trade houses may take its stock.
+    const trading = (snap.trade?.houses ?? []).some((h) => h.network === network);
+    const own = netData?.lines?.keep ?? {};
+    const available = new Set(netData?.lines?.available ?? []);
     const table = el(
       'table',
       {},
-      el('tr', {}, el('th', {}, 'Good'), el('th', {}, 'Stock'), el('th', {}, 'Keep')),
+      el(
+        'tr',
+        {},
+        el('th', {}, 'Good'),
+        el('th', {}, 'Stock'),
+        el('th', {}, 'Keep'),
+        el('th', { title: 'Reserved: for this network. Available: other networks may take it' }, 'Trade'),
+      ),
     );
-    for (const line of netData?.stock ?? []) {
+    const flagSelect = (good: string, amount: () => number, value: string) => {
+      const select = el(
+        'select',
+        { class: 'flag', title: 'Reserved: for this network only. Available: other networks may take it' },
+        el('option', { value: 'reserved' }, 'Reserved'),
+        el('option', { value: 'available' }, 'Available'),
+      );
+      select.value = value;
+      select.onchange = () =>
+        void send(`keep ${good} ${amount()} ${network} ${select.value}`).then(pollNetwork);
+      return select;
+    };
+    const shown = new Set((netData?.stock ?? []).map((l) => l.good));
+    const rows = [...(netData?.stock ?? [])];
+    // Lines set for goods the network doesn't hold yet.
+    for (const good of Object.keys(own)) {
+      if (!shown.has(good)) rows.push({ good, stock: 0, keep: own[good]! });
+    }
+    for (const line of rows) {
       const input = el('input', { type: 'number', min: 0, value: line.keep });
-      input.onchange = () =>
-        void send(`keep ${line.good} ${Math.max(0, Math.floor(Number(input.value)))} ${network}`).then(
-          pollNetwork,
-        );
+      const amount = () => Math.max(0, Math.floor(Number(input.value)));
+      input.onchange = () => void send(`keep ${line.good} ${amount()} ${network}`).then(pollNetwork);
+      const coming = netData?.coming[line.good] ?? 0;
       table.append(
         el(
           'tr',
           {},
           el('td', {}, goodName(line.good)),
-          el('td', {}, String(line.stock)),
+          el('td', {}, String(line.stock), coming > 0 ? el('span', { class: 'good' }, ` +${coming}`) : ''),
           el('td', {}, input),
+          el(
+            'td',
+            {},
+            line.good in own
+              ? flagSelect(line.good, amount, available.has(line.good) ? 'available' : 'reserved')
+              : el(
+                  'span',
+                  { class: 'dim', title: 'Default Keep: not imported, surplus above it exported' },
+                  '—',
+                ),
+          ),
         ),
       );
+      shown.add(line.good);
     }
-    const shown = new Set((netData?.stock ?? []).map((l) => l.good));
     const goods = (snap.logistics?.goods ?? []).filter((g) => !shown.has(g));
     if (goods.length > 0) {
       const add = el(
@@ -643,16 +861,32 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         ...goods.map((g) => el('option', { value: g }, goodName(g))),
       );
       const amount = el('input', { type: 'number', min: 0, value: 10 });
+      const flag = el(
+        'select',
+        { class: 'flag' },
+        el('option', { value: 'reserved' }, 'Reserved'),
+        el('option', { value: 'available' }, 'Available'),
+      );
       const ok = el('button', {}, 'Set');
       ok.onclick = () => {
         if (!add.value) return;
-        void send(`keep ${add.value} ${Math.max(0, Math.floor(Number(amount.value)))} ${network}`).then(
-          pollNetwork,
-        );
+        const n = Math.max(0, Math.floor(Number(amount.value)));
+        void send(`keep ${add.value} ${n} ${network} ${flag.value}`).then(pollNetwork);
       };
-      table.append(el('tr', {}, el('td', {}, add), el('td', {}), el('td', {}, amount, ok)));
+      table.append(
+        el('tr', {}, el('td', {}, add), el('td', {}), el('td', {}, amount), el('td', {}, flag, ok)),
+      );
     }
     body.push(el('h4', {}, 'Stock and Keep'), table);
+    if (trading) {
+      body.push(
+        el(
+          'div',
+          { class: 'dim' },
+          'Trade houses import up to the Keep lines set here. Reserved stock stays; available stock may go to other networks.',
+        ),
+      );
+    }
 
     // Ration caps: the best meal each building type may eat in this network.
     const caps = netData?.settings?.rationCaps ?? {};
@@ -688,6 +922,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         time: m['time'] as TimeSnapshot | undefined,
         population: m['population'] as PopulationSnapshot | undefined,
         logistics: m['logistics'] as LogisticsSnapshot | undefined,
+        trade: m['trade'] as TradeSnapshot | undefined,
       };
       const wasFounded = started ? index.founded : null;
       started = true;
@@ -695,6 +930,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         production: m['production'] as ProductionSnapshot | undefined,
         population: snap.population,
         logistics: snap.logistics,
+        trade: snap.trade,
       });
       if (wasFounded !== index.founded) renderBuildBar();
       if (selected) {
