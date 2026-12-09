@@ -1,9 +1,12 @@
 import { hashHex, SimConsole } from '../console/simConsole';
 import { parseStatements } from '../console/words';
 import { createGameSim, type GameMod } from '../sim/createGameSim';
+import { mapConfig, parseMapCode } from '../sim/mapSettings';
 
 export interface HeadlessOptions {
   seed: number;
+  /** A seed code (seed plus map settings), as the New Game screen shows. Wins over `seed`. */
+  code?: string;
   /** Console script: the same commands the in-game console takes. */
   script: string;
   /** Mods besides the base game. */
@@ -21,6 +24,8 @@ export interface HeadlessReport {
   /** The failing statement and its message, if one failed. The run stops there. */
   error?: string;
   seed: number;
+  /** The seed code, if the run was given one. */
+  code?: string;
   mods: { id: string; version: string }[];
   modHash: string;
   /** Tick, state hash, timing and every module stat. */
@@ -34,15 +39,25 @@ export interface HeadlessReport {
  */
 export function runHeadless(options: HeadlessOptions): HeadlessReport {
   const log = options.log ?? (() => {});
-  const game = createGameSim(options.seed, options.mods ?? []);
+  let seed = options.seed;
+  const settings = [];
+  if (options.code !== undefined) {
+    const parsed = parseMapCode(options.code);
+    if (!parsed) throw new Error(`Not a seed code: ${options.code}`);
+    seed = parsed.seed;
+    settings.push(mapConfig(parsed.map));
+  }
+  const game = createGameSim(seed, options.mods ?? [], settings);
   const sim = new SimConsole(game.sim, {
-    seed: options.seed,
+    seed,
+    ...(options.code !== undefined ? { code: options.code.trim().toUpperCase() } : {}),
     ...(options.clock ? { clock: options.clock } : {}),
   });
   const report = (ok: boolean, error?: string): HeadlessReport => ({
     ok,
     ...(error === undefined ? {} : { error }),
-    seed: options.seed,
+    seed,
+    ...(options.code !== undefined ? { code: options.code.trim().toUpperCase() } : {}),
     mods: game.mods.map((m) => ({ id: m.id, version: m.version })),
     modHash: hashHex(game.modHash),
     stats: sim.stats(),

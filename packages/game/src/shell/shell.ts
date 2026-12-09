@@ -414,7 +414,7 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
   }
 
   // ---- Settings -------------------------------------------------------------
-  function renderSettings(tab: 'graphics' | 'audio' | 'controls'): void {
+  function renderSettings(tab: 'graphics' | 'audio' | 'controls' | 'game'): void {
     const changed = () => {
       savePrefs(prefs);
       host.prefsChanged(prefs);
@@ -422,7 +422,7 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
     const tabs = el(
       'div',
       { class: 'ff-tabs', role: 'tablist' },
-      ...(['graphics', 'audio', 'controls'] as const).map((t) =>
+      ...(['graphics', 'audio', 'controls', 'game'] as const).map((t) =>
         button(t[0]!.toUpperCase() + t.slice(1), () => renderSettings(t), {
           role: 'tab',
           'aria-selected': t === tab ? 'true' : 'false',
@@ -494,6 +494,20 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
       );
       body.push(
         el('div', { class: 'note' }, 'Resolution and smooth edges apply the next time a game starts.'),
+      );
+    } else if (tab === 'game') {
+      check(
+        'Check saves on load',
+        () => prefs.game.verifyLoads,
+        (v) => (prefs.game.verifyLoads = v),
+        'Replay every command from the start and compare the state hash',
+      );
+      body.push(
+        el(
+          'div',
+          { class: 'note' },
+          'Saves load straight from their stored state. With this on, a load instead replays the whole game from the seed and checks it ends the same: slower on long games, for testing.',
+        ),
       );
     } else if (tab === 'audio') {
       slider(

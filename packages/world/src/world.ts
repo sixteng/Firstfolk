@@ -1,4 +1,4 @@
-import { defineModule, hashString, intArg, maxArgs, wordArg } from '@game/sim';
+import { defineModule, fixedState, hashString, intArg, maxArgs, wordArg } from '@game/sim';
 import {
   BuildRules,
   BUILD_KINDS,
@@ -438,7 +438,8 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
 
     const terrain = {} as Record<GeneratedTerrain, number>;
     for (const name of GENERATED_TERRAINS) terrain[name] = terrainId(config, name);
-    const plan = buildPlan(seed, layers.widthTiles, layers.heightTiles, config.generation);
+    // Made from the seed and settings, read-only afterwards: saves leave it out.
+    const plan = fixedState(buildPlan(seed, layers.widthTiles, layers.heightTiles, config.generation));
     state.plan = plan;
     state.starts = plan.starts;
 

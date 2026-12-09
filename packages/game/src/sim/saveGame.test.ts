@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { WorldSnapshot } from '@game/world';
 import { hashHex } from '../console/simConsole';
+import { runHeadless } from '../headless/runHeadless';
 import { encodeMapCode, MAP_OPTIONS, NORMAL_MAP, parseMapCode, type MapSettings } from './mapSettings';
-import { checkSave, restoreGame, saveGame, startGame, type GameSetup } from './saveGame';
+import { checkSave, restoreGame, saveGame, startGame, type GameSetup, type SaveGame } from './saveGame';
 
 const SMALL: MapSettings = { ...NORMAL_MAP, size: 0 };
 
@@ -14,6 +15,8 @@ function playSome(setup: GameSetup, ticks: number) {
     `depot ${start.col + 6} ${start.row}`,
     `house ${start.col + 2} ${start.row + 3}`,
     `place woodcutter ${start.col - 3} ${start.row + 2}`,
+    `place sawmill ${start.col + 3} ${start.row - 2}`,
+    `trade-house ${start.col + 4} ${start.row + 3}`,
     'keep planks 20',
   ];
   console.step(40);
@@ -54,11 +57,81 @@ describe('save and load', () => {
     );
   });
 
+  it('loads from the saved state, with the same future as the game it came from', () => {
+    const setup = { seed: 31337, map: SMALL };
+    const { game, console } = playSome(setup, 2500);
+    // Look at some chunks far away, as the camera would: they must not end up in the save.
+    const world = game.sim.stateOf<{ layers: { ensureChunk(c: number): void } }>('world');
+    for (let c = 0; c < 40; c++) world.layers.ensureChunk(c);
+    const text = JSON.stringify(saveGame(setup, game, console));
+    // Porters' cost fields are class instances made during play.
+    expect(text).toContain('"$c":"CostField"');
+    expect(text.length).toBeLessThan(2_000_000);
+    const save = JSON.parse(text) as SaveGame;
+    expect(save.state).toBeDefined();
+
+    let reported = 0;
+    const restored = restoreGame(save, (done) => (reported = done));
+    expect(restored.mode).toBe('state');
+    expect(restored.warnings).toEqual([]);
+    expect(restored.hash).toBe(save.hash);
+    expect(reported).toBe(save.tick);
+    // A new command after loading, in both games.
+    for (const c of [console, restored.console]) {
+      c.send('network/setKeep', { good: 'stone', amount: 30, network: 0 }, 3);
+    }
+    for (let i = 0; i < 6; i++) {
+      console.step(1000);
+      restored.console.step(1000);
+      expect(hashHex(restored.game.sim.hash())).toBe(hashHex(game.sim.hash()));
+    }
+    // Saving the loaded game again gives the same state as saving the original.
+    expect(JSON.stringify(saveGame(setup, restored.game, restored.console))).toBe(
+      JSON.stringify(saveGame(setup, game, console)),
+    );
+  });
+
+  it('keeps only changed map chunks in the save', () => {
+    const setup = { seed: 5, map: SMALL };
+    const { game, console } = playSome(setup, 10);
+    const layers = game.sim.stateOf<{ layers: { ensureChunk(c: number): void } }>('world').layers;
+    const before = JSON.stringify(saveGame(setup, game, console).state).length;
+    for (let c = 0; c < 200; c++) layers.ensureChunk(c);
+    const after = JSON.stringify(saveGame(setup, game, console).state).length;
+    expect(after).toBe(before);
+  });
+
+  it('verify mode replays from the start to the same game', () => {
+    const setup = { seed: 77, map: SMALL };
+    const { game, console } = playSome(setup, 600);
+    const save = saveGame(setup, game, console);
+    const replayed = restoreGame(save, undefined, {}, 'replay');
+    expect(replayed.mode).toBe('replay');
+    expect(replayed.hash).toBe(save.hash);
+  });
+
+  it('falls back to replaying when the saved state is broken, and loads version 1 saves', () => {
+    const setup = { seed: 78, map: SMALL };
+    const { game, console } = playSome(setup, 300);
+    const save = saveGame(setup, game, console);
+    const broken = restoreGame({ ...save, state: { $i: 0, $o: {} } });
+    expect(broken.mode).toBe('replay');
+    expect(broken.hash).toBe(save.hash);
+    expect(broken.warnings.join(' ')).toContain('did not load');
+    const { state: _state, ...v1 } = { ...save, version: 1 as const };
+    expect(checkSave(v1).problem).toBeNull();
+    const old = restoreGame(v1);
+    expect(old.mode).toBe('replay');
+    expect(old.hash).toBe(save.hash);
+  });
+
   it('warns when the replay does not reach the saved state', () => {
     const setup = { seed: 9, map: SMALL };
     const { game, console } = playSome(setup, 10);
     const save = { ...saveGame(setup, game, console), hash: '00000000' };
-    expect(restoreGame(save).warnings.join(' ')).toContain('differs from the saved one');
+    const warnings = restoreGame(save).warnings.join(' ');
+    expect(warnings).toContain('did not load');
+    expect(warnings).toContain('differs from the saved one');
   });
 
   it('rejects things that are not saves', () => {
@@ -70,6 +143,21 @@ describe('save and load', () => {
     expect(checkSave(save).problem).toBeNull();
     expect(checkSave({ ...save, map: { ...SMALL, size: 9 } }).problem).toContain('map settings');
     expect(checkSave({ ...save, commands: [{ type: 'x' }] }).problem).toContain('broken command');
+  });
+});
+
+describe('headless runs from a seed code', () => {
+  it('replay a game with map settings to the same hash', () => {
+    const setup = { seed: 2024, map: { ...SMALL, water: 2, climate: 3 } };
+    const { game, console } = playSome(setup, 200);
+    const script = console.replayScript();
+    const code = encodeMapCode(setup.seed, setup.map);
+    expect(script).toContain(`--code ${code}`);
+    const report = runHeadless({ seed: 0, code: code.toLowerCase(), script });
+    expect(report.ok).toBe(true);
+    expect(report.code).toBe(code);
+    expect(report.stats['hash']).toBe(hashHex(game.sim.hash()));
+    expect(() => runHeadless({ seed: 0, code: 'nope', script: '' })).toThrow('Not a seed code');
   });
 });
 

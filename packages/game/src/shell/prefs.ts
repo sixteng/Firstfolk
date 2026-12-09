@@ -11,6 +11,10 @@ export interface Prefs {
   };
   /** Placeholders: the game has no sound yet. 0..100. */
   audio: { master: number; music: number; effects: number };
+  game: {
+    /** Load saves by replaying every command from the start, checking the result (slow on long games). */
+    verifyLoads: boolean;
+  };
   controls: {
     /** 25..200: how far one wheel notch zooms, in percent of normal. */
     zoomSpeed: number;
@@ -21,6 +25,7 @@ export interface Prefs {
 export const DEFAULT_PREFS: Prefs = {
   graphics: { renderScale: 0, antialias: true, showDebugInfo: true },
   audio: { master: 80, music: 70, effects: 80 },
+  game: { verifyLoads: false },
   controls: { zoomSpeed: 100, invertZoom: false },
 };
 

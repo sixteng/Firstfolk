@@ -388,8 +388,10 @@ function startGame(launch: Launch, shell: Shell, prefs: Prefs, params: URLSearch
           return;
         case 'loading':
           shell.showLoading(
-            `Replaying the game… tick ${message.done} of ${message.total}`,
-            message.done / message.total,
+            message.done < message.total
+              ? `Replaying the game… tick ${message.done} of ${message.total}`
+              : 'Loading the save…',
+            message.total > 0 ? message.done / message.total : 1,
           );
           return;
         case 'ready':
@@ -445,6 +447,7 @@ function startGame(launch: Launch, shell: Shell, prefs: Prefs, params: URLSearch
       setup,
       ...(save ? { save } : {}),
       paused: params.get('paused') === '1',
+      verify: prefs.game.verifyLoads || params.get('verify') === '1',
     } satisfies ToWorker);
     simExec = exec;
 
