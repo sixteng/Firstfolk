@@ -1,4 +1,4 @@
-import { axialToOffset } from '@game/world';
+import { axialToOffset, offsetToWorld } from '@game/world';
 import * as THREE from 'three/webgpu';
 import type { Highlight, HighlightStyle } from '../renderer';
 
@@ -37,9 +37,9 @@ export interface PickOptions {
   camera: THREE.Camera;
   canvas: HTMLCanvasElement;
   radius: number;
-  /** Top of a tile's column in world units, or null if the tile is off the map. */
-  tileTop(col: number, row: number): number | null;
-  /** Highest and lowest tile tops anywhere, to bound the ray walk. */
+  /** Height of the ground at a world point, or null off the map. */
+  groundAt(x: number, z: number): number | null;
+  /** Highest and lowest the ground can be anywhere, to bound the ray walk. */
   maxTop: number;
   minTop: number;
 }
@@ -50,7 +50,7 @@ const direction = new THREE.Vector3();
 
 /**
  * The tile under a canvas pixel: walks the view ray down from above the
- * highest possible tile and stops at the first hex column it enters.
+ * highest possible ground and stops where it first goes below the ground.
  */
 export function pickTile(x: number, y: number, o: PickOptions): { col: number; row: number } | null {
   const w = Math.max(1, o.canvas.clientWidth);
@@ -69,45 +69,53 @@ export function pickTile(x: number, y: number, o: PickOptions): { col: number; r
     const px = origin.x + direction.x * t;
     const py = origin.y + direction.y * t;
     const pz = origin.z + direction.z * t;
-    const tile = worldToOffset(px, pz, o.radius);
-    const top = o.tileTop(tile.col, tile.row);
-    if (top !== null && py <= top) return tile;
+    const ground = o.groundAt(px, pz);
+    if (ground !== null && py <= ground) return worldToOffset(px, pz, o.radius);
   }
   return null;
 }
 
-/** Flat translucent hexes drawn on top of tiles, one instanced mesh per style. */
+/** Corners of a hex of radius 1, and the edge midpoints between them, around the rim. */
+const RIM: [number, number][] = [];
+for (let k = 0; k < 12; k++) {
+  const angle = (Math.PI / 6) * k;
+  // Corners (odd k) at the full radius, edge midpoints (even k) at the inner radius.
+  const r = k & 1 ? 1 : SQRT3 / 2;
+  RIM.push([Math.cos(angle) * r, Math.sin(angle) * r]);
+}
+
+/**
+ * Translucent hexes laid over the ground, one mesh per style. Each hex follows
+ * the terrain surface (sampled at its centre and around its rim), so it lies
+ * on slopes instead of cutting into them.
+ */
 export function createHighlights(
   scene: THREE.Scene,
   radius: number,
-  centre: (col: number, row: number) => { x: number; y: number; z: number },
+  groundAt: (x: number, z: number) => number,
 ) {
-  const geometry = new THREE.CylinderGeometry(radius * 0.92, radius * 0.92, 0.04, 6);
-  const meshes = new Map<HighlightStyle, { mesh: THREE.InstancedMesh; material: THREE.Material }>();
-  const matrix = new THREE.Matrix4();
+  const meshes = new Map<HighlightStyle, THREE.Mesh>();
+  const inset = 0.92;
 
-  const meshFor = (style: HighlightStyle, count: number) => {
-    const existing = meshes.get(style);
-    if (existing && existing.mesh.instanceMatrix.count >= count) return existing.mesh;
-    let material = existing?.material;
-    if (existing) {
-      scene.remove(existing.mesh);
-      existing.mesh.dispose();
-    }
-    if (!material) {
+  const meshFor = (style: HighlightStyle) => {
+    let mesh = meshes.get(style);
+    if (!mesh) {
       const s = STYLES[style];
-      material = new THREE.MeshBasicNodeMaterial({
+      const material = new THREE.MeshBasicNodeMaterial({
         color: s.color,
         transparent: true,
         opacity: s.opacity,
         depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
       });
+      mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
+      mesh.frustumCulled = false;
+      mesh.renderOrder = 10 + STYLE_ORDER.indexOf(style);
+      scene.add(mesh);
+      meshes.set(style, mesh);
     }
-    const mesh = new THREE.InstancedMesh(geometry, material, Math.max(16, count * 2));
-    mesh.frustumCulled = false;
-    mesh.renderOrder = 10 + STYLE_ORDER.indexOf(style);
-    scene.add(mesh);
-    meshes.set(style, { mesh, material });
     return mesh;
   };
 
@@ -115,23 +123,39 @@ export function createHighlights(
     set(list: readonly Highlight[]) {
       for (const style of STYLE_ORDER) {
         const tiles = list.filter((h) => h.style === style);
-        const mesh = meshFor(style, tiles.length);
-        tiles.forEach((tile, i) => {
-          const p = centre(tile.col, tile.row);
-          matrix.makeTranslation(p.x, p.y + STYLES[style].lift, p.z);
-          mesh.setMatrixAt(i, matrix);
+        const mesh = meshFor(style);
+        const lift = STYLES[style].lift;
+        const pos = new Float32Array(tiles.length * 13 * 3);
+        const index = new Uint32Array(tiles.length * 12 * 3);
+        tiles.forEach((tile, n) => {
+          const c = offsetToWorld(tile.col, tile.row, radius);
+          const v0 = n * 13;
+          pos.set([c.x, groundAt(c.x, c.y) + lift, c.y], v0 * 3);
+          RIM.forEach(([dx, dz], k) => {
+            const x = c.x + dx * radius * inset;
+            const z = c.y + dz * radius * inset;
+            pos.set([x, groundAt(x, z) + lift, z], (v0 + 1 + k) * 3);
+            const t = (n * 12 + k) * 3;
+            // Rim angles grow towards +z, so (centre, next, this) faces up.
+            index[t] = v0;
+            index[t + 1] = v0 + 1 + ((k + 1) % 12);
+            index[t + 2] = v0 + 1 + k;
+          });
         });
-        mesh.count = tiles.length;
-        mesh.instanceMatrix.needsUpdate = true;
+        mesh.geometry.dispose();
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        g.setIndex(new THREE.BufferAttribute(index, 1));
+        mesh.geometry = g;
+        mesh.visible = tiles.length > 0;
       }
     },
     dispose() {
-      for (const { mesh, material } of meshes.values()) {
+      for (const mesh of meshes.values()) {
         scene.remove(mesh);
-        mesh.dispose();
-        material.dispose();
+        mesh.geometry.dispose();
+        (mesh.material as THREE.Material).dispose();
       }
-      geometry.dispose();
     },
   };
 }

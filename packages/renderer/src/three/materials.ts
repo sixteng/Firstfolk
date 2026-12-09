@@ -2,12 +2,14 @@ import {
   abs,
   attribute,
   clamp,
+  cos,
   Discard,
   dot,
   float,
   floor,
   Fn,
   If,
+  max,
   mix,
   mod,
   mx_noise_float,
@@ -40,6 +42,8 @@ export function sharedUniforms() {
     mapDepth: uniform(1),
     /** 0 normal view, 1 logistics map: the land fades back so flows stand out. */
     mapMode: uniform(0),
+    /** 0..1: how strongly hex tile outlines are drawn on the terrain. */
+    grid: uniform(0),
   };
 }
 export type SharedUniforms = ReturnType<typeof sharedUniforms>;
@@ -101,6 +105,60 @@ export function modelMaterial(u: SharedUniforms, snowColour: THREE.Color): THREE
   return m;
 }
 
+/** Animation of a placeholder settler, in `inst.x`. */
+export const POSE_STAND = 0;
+export const POSE_WALK = 1;
+export const POSE_WORK = 2;
+
+/**
+ * Material for placeholder settlers (until the animated settler loads): the
+ * model material's colours, moved by hand. Per instance in `inst`: x pose
+ * (stand, walk, work), y loop phase 0..1, z the settler's turn about y.
+ * Walking bobs; working bends the upper body forward and back.
+ */
+export function placeholderSettlerMaterial(): THREE.MeshStandardNodeMaterial {
+  const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.88, metalness: 0 });
+  const inst = attribute('inst', 'vec4');
+  const rest = attribute('position', 'vec3');
+  const angle = inst.y.mul(Math.PI * 2);
+  const walk = select(inst.x.equal(POSE_WALK), float(1), float(0));
+  const work = select(inst.x.equal(POSE_WORK), float(1), float(0));
+  // Bend about a hip line at about 40% of the figure's height.
+  const hip = float(0.2);
+  const bend = float(0.35)
+    .add(sin(angle).mul(0.3))
+    .mul(work)
+    .mul(smoothstep(0.16, 0.26, rest.y));
+  const above = rest.y.sub(hip);
+  const bent = vec3(
+    0,
+    above
+      .mul(cos(bend))
+      .sub(rest.z.mul(sin(bend)))
+      .add(hip)
+      .sub(rest.y),
+    above
+      .mul(sin(bend))
+      .add(rest.z.mul(cos(bend)))
+      .sub(rest.z),
+  );
+  const bob = vec3(
+    0,
+    abs(sin(angle.mul(2)))
+      .mul(0.03)
+      .mul(walk),
+    0,
+  );
+  const offset = bent.add(bob);
+  const c = cos(inst.z);
+  const s = sin(inst.z);
+  m.positionNode = positionLocal.add(
+    vec3(offset.x.mul(c).add(offset.z.mul(s)), offset.y, offset.z.mul(c).sub(offset.x.mul(s))),
+  );
+  m.colorNode = Fn(() => vec4(attribute('color', 'vec3').mul(grain(28, 0.07)), 1))();
+  return m;
+}
+
 /** Unit directions from a hex centre to its six neighbours, matching the world's direction order. */
 const NEIGHBOUR_DIRS: readonly [number, number][] = [
   [1, 0],
@@ -127,7 +185,8 @@ export interface PathColours {
 }
 
 /**
- * Material for the hex terrain columns. Per instance: `tint` (terrain colour)
+ * Material for the smooth hex terrain (see terrain.ts). Per vertex: `tint`
+ * (terrain colour, blended at corners), `local` (offset from the tile centre)
  * and `ground`, packing the tile's path band, its six neighbours' bands, and
  * land/vegetation flags. The top face blends the bands smoothly across tile
  * edges with noise, so worn paths read as paths and not as coloured hexes:
@@ -136,14 +195,16 @@ export interface PathColours {
  * fades it all back.
  */
 export function terrainMaterial(u: SharedUniforms, paths: PathColours): THREE.MeshStandardNodeMaterial {
-  const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.95, metalness: 0, flatShading: true });
+  const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.95, metalness: 0 });
   const tint = attribute('tint', 'vec3');
+  const local = attribute('local', 'vec2');
   const ground = attribute('ground', 'float');
   const mudFrom = float(paths.mudFrom);
   const bandCol = paths.bands.map((c) => vec3(c.r, c.g, c.b));
   const mudCol = vec3(paths.mud.r, paths.mud.g, paths.mud.b);
   const snowCol = vec3(paths.snow.r, paths.snow.g, paths.snow.b);
   const slushCol = vec3(paths.slush.r, paths.slush.g, paths.slush.b);
+  const rockCol = vec3(0.47, 0.42, 0.36);
 
   m.colorNode = Fn(() => {
     const digit = (k: number) => mod(floor(ground.div(GROUND_BASE ** k)), GROUND_BASE);
@@ -154,7 +215,6 @@ export function terrainMaterial(u: SharedUniforms, paths: PathColours): THREE.Me
     const vegetated = mod(floor(flags.div(2)), 2);
 
     // Blend bands across edges: weight 1 for this tile, up to 1 for each neighbour at the shared edge.
-    const local = positionGeometry.xz;
     const own = digit(0);
     const level = levelOf(own).toVar();
     const mud = mudOf(own).toVar();
@@ -172,11 +232,30 @@ export function terrainMaterial(u: SharedUniforms, paths: PathColours): THREE.Me
 
     const broad = mx_noise_float(positionWorld.xz.mul(1.1));
     const fine = mx_noise_float(positionWorld.xz.mul(5.3));
-    const top = smoothstep(-0.03, -0.005, positionGeometry.y);
 
     // Season tint on grass and forest floor.
     const colour = mix(tint, u.seasonColour, u.seasonMix.mul(vegetated)).toVar();
     colour.mulAssign(float(1).add(broad.mul(0.06).mul(land)));
+
+    // Meadows vary: sunny dry patches and lush hollows, at a few hundred metres' scale.
+    const macro = mx_noise_float(positionWorld.xz.mul(0.045));
+    const macro2 = mx_noise_float(positionWorld.xz.mul(0.12).add(vec2(17.3, -4.1)));
+    const dry = smoothstep(0.05, 0.55, macro).mul(vegetated);
+    colour.assign(mix(colour, colour.mul(vec3(1.2, 1.1, 0.68)), dry.mul(0.6)));
+    const lush = smoothstep(0.15, 0.6, macro2.negate()).mul(vegetated);
+    colour.assign(mix(colour, colour.mul(vec3(0.82, 1.04, 0.78)), lush.mul(0.55)));
+    // Clumps: lighter and darker tufts at about a metre's scale, so grass has texture.
+    const clump = mx_noise_float(positionWorld.xz.mul(2.6)).add(
+      mx_noise_float(positionWorld.xz.mul(0.7)).mul(0.8),
+    );
+    colour.mulAssign(float(1).add(clump.mul(0.11).mul(vegetated)));
+    colour.assign(mix(colour, colour.mul(vec3(0.8, 0.88, 0.7)), vegetated));
+    // Clover and wild flower specks in the grass.
+    const speck = smoothstep(0.62, 0.7, mx_noise_float(positionWorld.xz.mul(9.0))).mul(vegetated);
+    colour.assign(mix(colour, colour.mul(vec3(1.25, 1.22, 0.95)), speck.mul(0.45)));
+    // Steep slopes show bare earth and rock.
+    const steep = smoothstep(0.2, 0.45, float(1).sub(normalWorld.y)).mul(land);
+    colour.assign(mix(colour, rockCol.mul(float(0.9).add(fine.mul(0.2))), steep.mul(0.8)));
 
     // Worn paths.
     const worn = level.add(broad.mul(0.28)).add(fine.mul(0.12));
@@ -185,20 +264,66 @@ export function terrainMaterial(u: SharedUniforms, paths: PathColours): THREE.Me
       bandCol[2]!,
       clamp(worn.sub(2.3), 0, 1),
     );
-    const cover = smoothstep(0.45, 0.95, worn).mul(land).mul(top);
+    const cover = smoothstep(0.45, 0.95, worn).mul(land);
     colour.assign(mix(colour, pathCol, cover));
     const muddy = smoothstep(0.35, 0.7, mud.add(fine.mul(0.15))).mul(cover);
     colour.assign(mix(colour, mudCol, muddy));
 
     // Snow from the north (row 0 is north); worn paths stay as slush.
-    const snow = snowAt(u, broad).mul(land).mul(top);
+    const snow = snowAt(u, broad).mul(land);
     const snowy = mix(snowCol, slushCol, cover.mul(0.3));
     colour.assign(mix(colour, snowy, snow));
+
+    // Hex outlines, for placing buildings: darken towards each tile's edge.
+    const edge = float(0).toVar();
+    NEIGHBOUR_DIRS.forEach(([dx, dz]) => {
+      edge.assign(max(edge, dot(local, vec2(dx, dz)).div(0.8660254)));
+    });
+    colour.mulAssign(float(1).sub(smoothstep(0.9, 0.985, edge).mul(u.grid).mul(0.35)));
 
     // Logistics map: fade towards a pale grey so depots and flows stand out.
     const grey = dot(colour, vec3(0.3, 0.55, 0.15));
     colour.assign(mix(colour, vec3(grey.mul(0.55).add(0.35)), u.mapMode.mul(0.75)));
     return vec4(colour.mul(float(1).add(fine.mul(0.04))), 1);
   })();
+  return m;
+}
+
+/**
+ * Material for the water surface (see buildWater): shallow water is clear and
+ * light, deep water dark and blue; foam runs along the shore and drifts; a slow
+ * shimmer moves over it all. Night and the logistics map dim it like the land.
+ */
+export function waterMaterial(
+  u: SharedUniforms,
+  colours: { shallow: THREE.Color; deep: THREE.Color; foam: THREE.Color },
+): THREE.MeshStandardNodeMaterial {
+  const m = new THREE.MeshStandardNodeMaterial({
+    roughness: 0.25,
+    metalness: 0,
+    transparent: true,
+  });
+  const floor = attribute('floor', 'float');
+  const shallowCol = vec3(colours.shallow.r, colours.shallow.g, colours.shallow.b);
+  const deepCol = vec3(colours.deep.r, colours.deep.g, colours.deep.b);
+  const foamCol = vec3(colours.foam.r, colours.foam.g, colours.foam.b);
+  const xz = positionWorld.xz;
+  const drift = vec2(time.mul(0.07), time.mul(0.05));
+  const ripple = mx_noise_float(xz.mul(0.9).add(drift)).add(mx_noise_float(xz.mul(2.3).sub(drift)).mul(0.5));
+  // How deep the water is here: its surface above the ground below.
+  const below = positionWorld.y.sub(floor);
+  // Foam: a thin line where the ground comes up to the surface, breathing in and out.
+  const swell = sin(time.mul(1.1).add(xz.x.mul(0.6)).add(xz.y.mul(0.4))).mul(0.04);
+  const foam = float(1).sub(smoothstep(0.02, 0.16, below.add(ripple.mul(0.05)).add(swell)));
+  m.colorNode = Fn(() => {
+    const colour = mix(shallowCol, deepCol, smoothstep(0.1, 1.2, below)).toVar();
+    colour.mulAssign(float(1).add(ripple.mul(0.06)));
+    colour.assign(mix(colour, foamCol, foam.mul(0.8)));
+    const grey = dot(colour, vec3(0.3, 0.55, 0.15));
+    colour.assign(mix(colour, vec3(grey.mul(0.55).add(0.35)), u.mapMode.mul(0.75)));
+    return vec4(colour, 1);
+  })();
+  // Clear in the shallows, so the shore shows through; opaque out deep.
+  m.opacityNode = max(mix(float(0.35), float(0.92), smoothstep(0.05, 1.0, below)), foam.mul(0.85));
   return m;
 }

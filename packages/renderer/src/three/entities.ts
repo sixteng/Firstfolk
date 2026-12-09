@@ -1,14 +1,28 @@
 import { offsetToWorld } from '@game/world';
 import * as THREE from 'three/webgpu';
-import { colourOf, modelPath, type AssetManifest, type GoodSpec, type ModelSpec } from '../assets';
-import type { FrameSnapshot, ViewOverrides } from '../renderer';
+import {
+  colourOf,
+  modelPath,
+  type AssetManifest,
+  type GoodSpec,
+  type JobSpec,
+  type ModelSpec,
+  type Socket,
+} from '../assets';
+import type { FrameBuilding, FrameSnapshot, ViewOverrides } from '../renderer';
+import type { SharedUniforms } from './materials';
 import type { ModelLibrary } from './models';
 import { PoolSet } from './pool';
+import { Settlers } from './settlers';
 import { FINISHED } from './soup';
 
 const SQRT3 = 1.7320508075688772;
 /** A porter's first step, before we have seen how fast they walk. */
 const FIRST_STEP_MS = 700;
+/** How fast commuters walk, in world units per game tick: about a porter's pace. */
+const COMMUTE_UNITS_PER_TICK = 0.17;
+/** Commutes longer than this part of a day aren't walked: those workers are simply at work. */
+const LONGEST_COMMUTE = 0.18;
 
 /** Small stable number per tile, for variety that never changes between frames or machines. */
 export function tileHash(col: number, row: number): number {
@@ -26,6 +40,12 @@ export interface Walking {
   id: number;
 }
 
+/** The game clock for the view: tick within the day (with the fraction since the last snapshot). */
+export interface ViewClock {
+  tickOfDay: number;
+  ticksPerDay: number;
+}
+
 interface Walker {
   fromX: number;
   fromZ: number;
@@ -39,16 +59,31 @@ interface Walker {
   good: number;
   yaw: number;
   seen: number;
+  /** World units walked so far, for the walk cycle. */
+  travelled: number;
+  lastX: number;
+  lastZ: number;
+}
+
+/** A building, house or depot as placed this frame: where it stands and its model's sockets. */
+interface Site {
+  col: number;
+  row: number;
+  yaw: number;
+  sockets: Record<string, Socket> | undefined;
 }
 
 /**
- * Buildings, houses, depots, workers, porters with what they carry, and
- * doorstep piles. Refilled from each snapshot; porters move smoothly between
- * the tiles the simulation reports.
+ * Buildings, houses, depots, settlers (porters, workers, commuters) with what
+ * they carry, and doorstep piles. Refilled from each snapshot; porters move
+ * smoothly between the tiles the simulation reports. Commuters are looks only:
+ * the simulation counts commutes as a daily flow, and here a worker walks from
+ * the nearest house in the morning and back in the evening.
  */
 export class Entities {
   private readonly models: PoolSet;
   private readonly goods: PoolSet;
+  private readonly settlers: Settlers;
   private readonly walkers = new Map<number, Walker>();
   private frame: FrameSnapshot | null = null;
   private serial = 0;
@@ -57,20 +92,30 @@ export class Entities {
   private readonly q = new THREE.Quaternion();
   private readonly v = new THREE.Vector3();
   private readonly s = new THREE.Vector3(1, 1, 1);
-  private readonly c = new THREE.Color();
   private readonly up = new THREE.Vector3(0, 1, 0);
   private goodColours = new Map<string, THREE.Color>();
+  /** Commute pairs (building:house) whose straight walk crosses water. */
+  private readonly wet = new Map<string, boolean>();
 
   constructor(
     scene: THREE.Scene,
     material: THREE.Material,
     private readonly lib: ModelLibrary,
     private readonly manifest: AssetManifest,
-    /** Height of a tile's top in world units, 0 if not loaded. */
+    /** Height of a tile's centre in world units, 0 if not loaded. */
     private readonly tileTop: (col: number, row: number) => number,
+    /** Height of the ground at a world point (smooth between tiles). */
+    private readonly groundAt: (x: number, z: number) => number,
+    /** Can a settler walk here (land)? */
+    private readonly walkable: (x: number, z: number) => boolean,
+    uniforms: SharedUniforms,
+    url: (file: string) => string | null,
   ) {
     this.models = new PoolSet(scene, material);
     this.goods = new PoolSet(scene, material, true);
+    this.settlers = new Settlers(scene, lib, manifest, uniforms, url, this.models, (m, good) =>
+      this.drawGood(m, good),
+    );
   }
 
   goodSpec(id: string | undefined): GoodSpec {
@@ -88,6 +133,18 @@ export class Entities {
       this.goodColours.set(key, c);
     }
     return c;
+  }
+
+  /** One unit of a good with its bottom centre at `m`: the catalog model, or the shape in the good's colour. */
+  private drawGood(m: THREE.Matrix4, good: string, variant = 0): void {
+    const spec = this.goodSpec(good);
+    const file = spec.models?.[variant % spec.models.length];
+    const model = file ? this.lib.plain(file, 1) : null;
+    if (model) this.models.pool(`gm:${file}`, model).add(m, FINISHED);
+    else
+      this.goods
+        .pool(`g:${spec.shape}`, this.lib.good(spec.shape))
+        .add(m, FINISHED, 0, 0, 0, this.goodColour(good));
   }
 
   /** New snapshot: remember it and move porters towards their new tiles. */
@@ -117,6 +174,9 @@ export class Entities {
           good,
           yaw: 0,
           seen: this.serial,
+          travelled: 0,
+          lastX: p.x,
+          lastZ: p.y,
         };
         this.walkers.set(id, w);
       } else if (w.col !== col || w.row !== row) {
@@ -145,6 +205,20 @@ export class Entities {
     return this.m.compose(this.v.set(p.x + dx, this.tileTop(col, row), p.y + dz), this.q, this.s);
   }
 
+  /** A site's socket in world space: x, z and facing. Falls back to [x, z, yaw] from the centre. */
+  private socketAt(
+    site: Site,
+    name: string,
+    fallback: [number, number, number],
+  ): { x: number; z: number; yaw: number } {
+    const s = site.sockets?.[name];
+    const [lx, lz, lyaw] = s ? [s.pos[0], s.pos[2], s.yaw] : fallback;
+    const c = Math.cos(site.yaw);
+    const sn = Math.sin(site.yaw);
+    const p = offsetToWorld(site.col, site.row);
+    return { x: p.x + lx * c + lz * sn, z: p.y + lz * c - lx * sn, yaw: site.yaw + lyaw };
+  }
+
   private modelFor(spec: ModelSpec, season: string, hash = 0) {
     return this.lib.spec(spec, season, hash);
   }
@@ -155,15 +229,34 @@ export class Entities {
     return n > 1 ? tileHash(col, row) % n : 0;
   }
 
+  private job(type: string): JobSpec {
+    return this.manifest.jobs?.[type] ?? this.manifest.jobs?.['*'] ?? {};
+  }
+
+  /** Is the straight walk between two points dry the whole way? Cached per pair. */
+  private dry(key: string, ax: number, az: number, bx: number, bz: number): boolean {
+    let wet = this.wet.get(key);
+    if (wet === undefined) {
+      const d = Math.hypot(bx - ax, bz - az);
+      const steps = Math.max(1, Math.ceil(d / 0.8));
+      wet = false;
+      for (let k = 0; k <= steps && !wet; k++)
+        wet = !this.walkable(ax + ((bx - ax) * k) / steps, az + ((bz - az) * k) / steps);
+      this.wet.set(key, wet);
+    }
+    return !wet;
+  }
+
   /**
    * Refill every instance for this frame.
    * `map`: in the logistics map, models give way to marks (drawn elsewhere).
    */
-  draw(now: number, season: string, overrides: ViewOverrides, map: boolean): void {
+  draw(now: number, season: string, overrides: ViewOverrides, map: boolean, clock: ViewClock | null): void {
     const f = this.frame;
     const mf = this.manifest;
     this.models.begin();
     this.goods.begin();
+    this.settlers.begin();
     if (f && !map) {
       const progressOf = (construction: number | undefined) => {
         const pct = overrides.construction ?? construction;
@@ -171,39 +264,21 @@ export class Entities {
           ? FINISHED
           : 0.02 + (Math.min(100, Math.max(0, pct)) / 100) * 5.98;
       };
+      const sites = new Map<number, Site>();
+      const siteKey = (col: number, row: number) => row * 65536 + col;
+      const yawAt = (col: number, row: number) => ((tileHash(col, row) & 255) / 255 - 0.5) * 0.16;
 
-      for (const b of f.buildings ?? []) {
-        const spec = mf.buildings[b.type] ??
-          mf.buildings['*'] ?? { placeholder: { shape: 'house' as const } };
-        const v = this.variant(spec, b.col, b.row);
-        const model = this.modelFor(spec, season, v);
-        const yaw = ((tileHash(b.col, b.row) & 255) / 255 - 0.5) * 0.16;
-        const progress = progressOf(b.construction);
-        this.models
-          .pool(`b:${b.type}:${v}`, model)
-          .add(this.place(b.col, b.row, 0, 0, yaw), progress, b.working ? 1 : 0);
-        if (b.working && progress >= FINISHED) {
-          // A worker by the door, busy.
-          const worker = this.modelFor(mf.worker, season);
-          const h = tileHash(b.col, b.row);
-          this.models
-            .pool('worker', worker)
-            .add(
-              this.place(b.col, b.row, 0.75, 0.85, 0.6 + (h & 7) * 0.1),
-              FINISHED,
-              0,
-              (h & 1023) * 0.01,
-              0.35,
-            );
-        }
-      }
+      const houses: Site[] = [];
       for (const h of f.houses ?? []) {
         const spec = h.quarters ? mf.quarters : (mf.buildings[`house-${h.level}`] ?? mf.house);
         const v = this.variant(spec, h.col, h.row);
-        const yaw = ((tileHash(h.col, h.row) & 255) / 255 - 0.5) * 0.16;
+        const yaw = yawAt(h.col, h.row);
         this.models
           .pool(h.quarters ? 'quarters' : `house-${h.level}:${v}`, this.modelFor(spec, season, v))
           .add(this.place(h.col, h.row, 0, 0, yaw), progressOf(undefined), h.residents > 0 ? 1 : 0);
+        const site = { col: h.col, row: h.row, yaw, sockets: spec.sockets?.[v] };
+        sites.set(siteKey(h.col, h.row), site);
+        houses.push(site);
       }
       for (const d of f.depots ?? []) {
         const spec = mf.buildings[`depot-${d.level}`] ?? mf.depot;
@@ -211,12 +286,26 @@ export class Entities {
         this.models
           .pool(`depot-${d.level}:${v}`, this.modelFor(spec, season, v))
           .add(this.place(d.col, d.row), progressOf(undefined), 1);
+        sites.set(siteKey(d.col, d.row), { col: d.col, row: d.row, yaw: 0, sockets: spec.sockets?.[v] });
+      }
+      for (const b of f.buildings ?? []) {
+        const spec = mf.buildings[b.type] ??
+          mf.buildings['*'] ?? { placeholder: { shape: 'house' as const } };
+        const v = this.variant(spec, b.col, b.row);
+        const model = this.modelFor(spec, season, v);
+        const yaw = yawAt(b.col, b.row);
+        const progress = progressOf(b.construction);
+        this.models
+          .pool(`b:${b.type}:${v}`, model)
+          .add(this.place(b.col, b.row, 0, 0, yaw), progress, b.working ? 1 : 0);
+        const site = { col: b.col, row: b.row, yaw, sockets: spec.sockets?.[v] };
+        sites.set(siteKey(b.col, b.row), site);
+        if (progress >= FINISHED) this.drawWorker(b, site, houses, now, clock);
       }
 
-      // Porters, smoothly between tiles, each carrying their good in front.
+      // Porters, smoothly between tiles, on the ground, carrying their good.
       const goods = f.goods ?? [];
-      const porter = this.modelFor(mf.porter, season);
-      const pool = this.models.pool('porter', porter);
+      const porterJob = this.job('porter');
       for (const [id, w] of this.walkers) {
         const t = Math.min(1, (now - w.start) / w.duration);
         const x = w.fromX + (w.toX - w.fromX) * t;
@@ -230,25 +319,29 @@ export class Entities {
           while (d < -Math.PI) d += Math.PI * 2;
           w.yaw += d * 0.25;
         }
-        // Ground height: blend the two tiles' tops.
-        const y0 = this.tileTop(w.col, w.row);
-        const walking = now - w.lastChange < w.duration * 1.6 ? 1 : 0;
-        this.q.setFromAxisAngle(this.up, w.yaw);
-        this.s.setScalar(1);
-        this.m.compose(this.v.set(x, y0, z), this.q, this.s);
-        pool.add(this.m, FINISHED, 0, (id % 97) * 0.37, walking);
-        if (w.good >= 0) {
-          const gid = goods[w.good];
-          const spec = this.goodSpec(gid);
-          const gm = this.lib.good(spec.shape);
-          this.m2.makeTranslation(0, mf.scale * 0.62, mf.scale * 0.3).premultiply(this.m);
-          this.goods
-            .pool(`g:${spec.shape}`, gm)
-            .add(this.m2, FINISHED, 0, (id % 97) * 0.37, walking, this.goodColour(gid));
-        }
+        w.travelled += Math.hypot(x - w.lastX, z - w.lastZ);
+        w.lastX = x;
+        w.lastZ = z;
+        const walking = t < 1 || now - w.lastChange < w.duration * 1.2;
+        const good = w.good >= 0 ? goods[w.good] : undefined;
+        const clip = walking ? (good !== undefined ? 'walk-carry' : 'walk') : 'idle';
+        const loop = this.settlers.loop(clip);
+        this.settlers.add({
+          x,
+          y: this.groundAt(x, z),
+          z,
+          yaw: w.yaw,
+          clip,
+          phase: loop.units > 0 ? w.travelled / loop.units : now / 1000 / loop.seconds + (id % 97) * 0.37,
+          look: Math.imul(id + 1, 2654435761) >>> 8,
+          role: 'porter',
+          good,
+          hat: porterJob.hat,
+          tool: porterJob.tool,
+        });
       }
 
-      // Doorstep piles: stacked goods, so a growing pile reads at a glance.
+      // Doorstep piles: real goods stacked by the art's rules at the site's out sockets.
       const piles = f.piles;
       if (piles) {
         const slots = new Map<number, number>();
@@ -257,37 +350,153 @@ export class Entities {
           const row = piles[i + 1]!;
           const gid = goods[piles[i + 2]!];
           const amount = piles[i + 3]!;
-          const key = row * 65536 + col;
+          const key = siteKey(col, row);
           const slot = slots.get(key) ?? 0;
           slots.set(key, slot + 1);
-          const spec = this.goodSpec(gid);
-          const baseX = -0.95 + slot * 0.55;
-          const baseZ = 0.95;
-          const pileModel = spec.pile ? this.lib.plain(modelPath(mf, spec.pile, season), mf.scale) : null;
-          if (pileModel) {
-            const scale = 0.55 + Math.min(1, amount / 8) * 0.6;
-            this.models
-              .pool(`pile:${spec.pile}`, pileModel)
-              .add(this.place(col, row, baseX, baseZ, 0.3, scale));
-            continue;
-          }
-          const gm = this.lib.good(spec.shape);
-          const gp = this.goods.pool(`g:${spec.shape}`, gm);
-          const n = Math.min(amount, 12);
-          for (let k = 0; k < n; k++) {
-            const layer = Math.floor(k / 4);
-            const cell = k % 4;
-            const ox = baseX + ((cell & 1) - 0.5) * 0.3 * mf.scale * 1.6;
-            const oz = baseZ + ((cell >> 1) - 0.5) * 0.22 * mf.scale * 1.6;
-            this.place(col, row, ox, oz, (cell & 1) * 0.15);
-            this.m.multiply(this.m2.makeTranslation(0, layer * 0.13 * mf.scale * 1.6, 0));
-            gp.add(this.m, FINISHED, 0, 0, 0, this.goodColour(gid));
-          }
+          this.drawPile(
+            sites.get(key) ?? { col, row, yaw: 0, sockets: undefined },
+            slot,
+            gid,
+            amount,
+            season,
+          );
         }
       }
     }
     this.models.end();
     this.goods.end();
+    this.settlers.end();
+  }
+
+  /** The worker of a building: at work by day, walking from or to home at the day's ends. */
+  private drawWorker(
+    b: FrameBuilding,
+    site: Site,
+    houses: Site[],
+    now: number,
+    clock: ViewClock | null,
+  ): void {
+    const staffed = (b.workers ?? (b.working ? 1 : 0)) > 0;
+    if (!staffed) return;
+    const job = this.job(b.type);
+    const look = tileHash(b.col + 7, b.row + 3) >>> 4;
+    const work = this.socketAt(site, 'work_0', [0.75, 0.85, 0.6 + (look & 7) * 0.1]);
+    const atWork = () => {
+      if (!b.working) return;
+      const clip = job.work ?? 'work';
+      this.settlers.add({
+        x: work.x,
+        y: this.groundAt(work.x, work.z),
+        z: work.z,
+        yaw: work.yaw,
+        clip,
+        phase: now / 1000 / this.settlers.loop(clip).seconds + (look & 1023) * 0.01,
+        look,
+        role: 'worker',
+        hat: job.hat,
+        tool: job.tool,
+      });
+    };
+    if (!clock || houses.length === 0) return atWork();
+
+    // Home: the nearest house.
+    const door = this.socketAt(site, 'entry', [0, 0.95, 0]);
+    let home = houses[0]!;
+    let best = Infinity;
+    for (const h of houses) {
+      const p = offsetToWorld(h.col, h.row);
+      const d = (p.x - door.x) ** 2 + (p.y - door.z) ** 2;
+      if (d < best) {
+        best = d;
+        home = h;
+      }
+    }
+    const from = this.socketAt(home, 'entry', [0, 0.95, 0]);
+    const dist = Math.hypot(door.x - from.x, door.z - from.z);
+    const tpd = clock.ticksPerDay;
+    const walk = Math.max(1, dist / COMMUTE_UNITS_PER_TICK);
+    const key = `${b.col},${b.row}:${home.col},${home.row}`;
+    if (walk > tpd * LONGEST_COMMUTE || !this.dry(key, from.x, from.z, door.x, door.z)) return atWork();
+
+    // The game day starts at dawn (see lighting): out early in the morning, home at dusk.
+    const t = clock.tickOfDay;
+    const leave = tpd * (0.02 + ((look & 255) / 255) * 0.05);
+    const back = tpd * (0.5 + (((look >> 8) & 255) / 255) * 0.05);
+    let along: number;
+    let ax = from.x;
+    let az = from.z;
+    let bx = door.x;
+    let bz = door.z;
+    if (t >= leave && t < leave + walk) along = (t - leave) / walk;
+    else if (t >= back && t < back + walk) {
+      along = (t - back) / walk;
+      [ax, az, bx, bz] = [door.x, door.z, from.x, from.z];
+    } else if (t >= leave + walk && t < back) return atWork();
+    else return; // at home
+    const x = ax + (bx - ax) * along;
+    const z = az + (bz - az) * along;
+    const loop = this.settlers.loop('walk');
+    this.settlers.add({
+      x,
+      y: this.groundAt(x, z),
+      z,
+      yaw: Math.atan2(bx - ax, bz - az),
+      clip: 'walk',
+      phase: (along * dist) / Math.max(0.01, loop.units),
+      look,
+      role: 'worker',
+      hat: job.hat,
+      tool: job.tool,
+    });
+  }
+
+  /** A doorstep pile: stacked catalog goods, a pile model, or stacked shapes. */
+  private drawPile(site: Site, slot: number, gid: string | undefined, amount: number, season: string): void {
+    const mf = this.manifest;
+    const spec = this.goodSpec(gid);
+    const socket = site.sockets?.[`out_${slot}`];
+    const out = this.socketAt(site, `out_${slot}`, [-0.95 + slot * 0.55, 0.95, 0.3]);
+    const y = this.tileTop(site.col, site.row) + (socket?.pos[1] ?? 0);
+    this.q.setFromAxisAngle(this.up, out.yaw);
+    const base = new THREE.Matrix4().compose(this.v.set(out.x, y, out.z), this.q, this.s.setScalar(1));
+
+    const stack = spec.stack;
+    if (spec.models && stack && gid !== undefined) {
+      const n = Math.min(amount, stack.max);
+      let k = 0;
+      for (let layer = 0; k < n; layer++) {
+        const rows = stack.taper ? Math.max(1, stack.rows - layer) : stack.rows;
+        const cols = stack.cols;
+        for (let r = 0; r < rows && k < n; r++) {
+          for (let c = 0; c < cols && k < n; c++, k++) {
+            const lx = (c - (cols - 1) / 2) * stack.step[0];
+            const lz = (r - (rows - 1) / 2) * stack.step[2];
+            const ly = stack.spread ? 0 : layer * stack.step[1];
+            this.m2.makeTranslation(lx, ly, lz).premultiply(base);
+            this.drawGood(this.m2, gid, k);
+          }
+        }
+        // Spread goods (animals) never stack: one layer only.
+        if (stack.spread) break;
+      }
+      return;
+    }
+    const pileModel = spec.pile ? this.lib.plain(modelPath(mf, spec.pile, season), mf.scale) : null;
+    if (pileModel) {
+      const scale = 0.55 + Math.min(1, amount / 8) * 0.6;
+      this.models.pool(`pile:${spec.pile}`, pileModel).add(base.scale(this.s.setScalar(scale)));
+      return;
+    }
+    const gp = this.goods.pool(`g:${spec.shape}`, this.lib.good(spec.shape));
+    const n = Math.min(amount, 12);
+    for (let k = 0; k < n; k++) {
+      const layer = Math.floor(k / 4);
+      const cell = k % 4;
+      const ox = ((cell & 1) - 0.5) * 0.3 * mf.scale * 1.6;
+      const oz = ((cell >> 1) - 0.5) * 0.22 * mf.scale * 1.6;
+      this.m2.makeTranslation(ox, layer * 0.13 * mf.scale * 1.6, oz).premultiply(base);
+      gp.add(this.m2, FINISHED, 0, 0, 0, this.goodColour(gid));
+    }
   }
 
   /** Porter positions right now, for the logistics map: x, z, good index. */
@@ -313,6 +522,7 @@ export class Entities {
   dispose(): void {
     this.models.dispose();
     this.goods.dispose();
+    this.settlers.dispose();
   }
 }
 
