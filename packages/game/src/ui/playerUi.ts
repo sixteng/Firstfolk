@@ -770,7 +770,11 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         picture(d.hq ? 'headquarters' : 'depot'),
         ...(d.hq
           ? [
-              el('div', { class: 'dim' }, 'Your first settlers live here. It holds the settlement’s first stores.'),
+              el(
+                'div',
+                { class: 'dim' },
+                'Your first settlers live here. It holds the settlement’s first stores.',
+              ),
               ...(q
                 ? [
                     // Settlers in the quarters and porters in their bunks: everyone who lives here.
@@ -1162,6 +1166,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         renderBuildBar();
         // A new game: the HQ tool is in hand from the start.
         if (wasFounded === null && !index.founded) startPlacing({ kind: 'found' });
+        // Founded some other way (the console, a save): put the HQ tool down.
+        if (index.founded && placing?.kind === 'found') stopPlacing();
       }
       // Something was built or removed: the rules may answer differently now.
       const signature = [...index.things.keys()].sort().join(';');

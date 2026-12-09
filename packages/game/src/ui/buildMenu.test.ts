@@ -37,12 +37,18 @@ describe('build menu', () => {
   });
 
   it('maps menu ids to blueprints and back', () => {
-    for (const tab of [...buildMenu(baseUi.buildMenu, types, false), ...buildMenu(baseUi.buildMenu, types, true)])
+    for (const tab of [
+      ...buildMenu(baseUi.buildMenu, types, false),
+      ...buildMenu(baseUi.buildMenu, types, true),
+    ])
       for (const item of tab.items) expect(blueprintId(item.blueprint)).toBe(item.id);
   });
 
   it('has a picture for everything in the menu and every good', () => {
-    for (const tab of [...buildMenu(baseUi.buildMenu, types, false), ...buildMenu(baseUi.buildMenu, types, true)])
+    for (const tab of [
+      ...buildMenu(baseUi.buildMenu, types, false),
+      ...buildMenu(baseUi.buildMenu, types, true),
+    ])
       for (const item of tab.items) expect(iconUrl(item.id), item.id).toBeTruthy();
     for (const g of baseProduction.goods) expect(iconUrl(g.id), g.id).toBeTruthy();
   });
