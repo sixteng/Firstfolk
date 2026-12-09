@@ -416,7 +416,7 @@ const buildingPanel = stories(
     recipeStory(
       'sawmill',
       'Recipes: two, alternatives, by-products',
-      'Logs → planks and offcuts; the batch it works on now is marked.',
+      'Logs → planks and offcuts; a green edge marks the one it works on now.',
     ),
     recipeStory('bakery', 'Recipe: alternative inputs', 'Inputs it can swap are boxed with "or".'),
     recipeStory('woodcutter', 'Recipe: from the map', 'No inputs: it works the forest.'),
@@ -625,6 +625,38 @@ const upgrades = stories('Upgrades', UPGRADE_FILES, [
   ui('Workshop: can upgrade', (d) => open(d, producer(d)), {
     notes: 'Above the buttons: what level 2 gives (one more worker) and its cost as goods icons.',
   }),
+  ui(
+    'Workshop: goods not in stock',
+    async (d) => {
+      d.push((m) => {
+        for (const x of m.logistics.depots) {
+          delete x.stock['bricks'];
+          delete x.incoming['bricks'];
+        }
+      });
+      await open(d, producer(d));
+    },
+    {
+      notes: 'No bricks in the network: bricks show in red and a note says the upgrade would wait for them.',
+    },
+  ),
+  ui(
+    'Workshop: upgrading, goods missing',
+    async (d) => {
+      d.push((m) => {
+        for (const x of m.logistics.depots) {
+          delete x.stock['bricks'];
+          delete x.incoming['bricks'];
+        }
+      });
+      patchBuilding(
+        (x) => producer(x).id,
+        (b) => (b.upgrading = { planks: { have: 2, need: 2 }, bricks: { have: 0, need: 3 } }),
+      )(d);
+      await open(d, producer(d));
+    },
+    { notes: 'Bricks still to come and none in stock: red, with a note.' },
+  ),
   ui(
     'Workshop: highest level',
     async (d) => {
