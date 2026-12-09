@@ -96,6 +96,13 @@ export interface LogisticsConfig {
   backhaulRadius: number;
   /** Depot cost fields recomputed per tick, round robin, as wear changes the paths. */
   fieldsPerTick: number;
+  /**
+   * Drop-in: a building whose doorstep is full may have its own worker carry a
+   * unit into a store this many tiles away or nearer, of one of these depot
+   * types (the warehouse), in its own network, that takes the good and has
+   * room. No types: never.
+   */
+  dropIn: { radius: number; types: string[] };
   wear: WearConfig;
   mud: MudConfig;
 }
@@ -119,6 +126,7 @@ export const LOGISTICS_DEFAULTS: LogisticsConfig = {
   crowdPercent: 25,
   backhaulRadius: 4,
   fieldsPerTick: 1,
+  dropIn: { radius: 3, types: [] },
   wear: {
     perStep: 4,
     cap: 1000,
@@ -174,6 +182,8 @@ export function checkConfig(c: LogisticsConfig): void {
       throw new Error('logistics: wear.bands must be rising positive integers');
     }
   }
+  if (!natural(c.dropIn.radius) || !c.dropIn.types.every((t) => typeof t === 'string'))
+    throw new Error('logistics: dropIn needs a non-negative radius and a list of depot types');
   if (!natural(c.mud.fromBand)) throw new Error('logistics: mud.fromBand must be a non-negative integer');
   const line = (min: number, max: number) => natural(min) && natural(max) && min <= max;
   if (!line(c.defaultMin, c.defaultMax))

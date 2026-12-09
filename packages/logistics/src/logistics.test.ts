@@ -860,6 +860,31 @@ describe('logistics', () => {
       expect(s.dStock[0]![g]).toBe(3);
     });
 
+    it("takes a unit from a full doorstep into a warehouse nearby, carried by the building's worker", () => {
+      const sim = makeSim({ logistics: { ...ADDONS, dropIn: { radius: 3, types: ['warehouse'] } } });
+      command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+      command(sim, 'logistics/placeDepot', { col: 34, row: 30, type: 'warehouse' });
+      run(sim, 2);
+      const { net } = p(sim);
+      const near = net.addSite(35, 32);
+      const far = net.addSite(26, 30);
+      net.offer(near, 'bricks', 3);
+      net.offer(far, 'bricks', 3);
+      const ticks = net.dropIn!(near, 'bricks');
+      expect(ticks).toBeGreaterThan(0);
+      expect(log(sim).sPile[near]![log(sim).goodIndex.get('bricks')!]).toBe(2);
+      // Too far from any warehouse, or a good nobody has: nothing.
+      expect(net.dropIn!(far, 'bricks')).toBe(0);
+      expect(net.dropIn!(near, 'gold')).toBe(0);
+      const s = log(sim);
+      const g = s.goodIndex.get('bricks')!;
+      expect(s.dIncoming[1]![g]).toBe(1);
+      expect(net.stock(0, 'bricks')).toBe(1);
+      run(sim, ticks);
+      expect(s.dStock[1]![g]).toBe(1);
+      expect(s.dIncoming[1]![g]).toBe(0);
+    });
+
     it('turns down an add-on with an area in the config', () => {
       expect(() =>
         makeSim({

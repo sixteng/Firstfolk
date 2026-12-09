@@ -53,6 +53,14 @@ export interface NetworkService {
    * differently, e.g. from another network while its own can't.
    */
   constructing?(site: number, on: boolean): void;
+  /**
+   * Optional: a site's doorstep is full and its own worker offers to carry one
+   * unit of a good into a store nearby (a warehouse a few tiles off). If the
+   * network has one that takes it, the unit leaves the pile at once (a
+   * 'network/pickedUp' event) and the answer is the ticks the worker needs
+   * there and back; 0 = nowhere to take it.
+   */
+  dropIn?(site: number, good: string): number;
 }
 
 /** Provided by housing and population. */

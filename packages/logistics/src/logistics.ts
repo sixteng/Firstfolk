@@ -171,6 +171,11 @@ export interface LogisticsState {
    * Absent in older saves.
    */
   min?: Map<number, Map<number, number>>;
+  /**
+   * Units a building's own worker is carrying into a store (drop-in), as
+   * [tick it arrives, store, good] triples. Absent in games that never had one.
+   */
+  drops?: number[];
   /** Raw path wear per chunk, only where traffic has been. */
   wear: Map<number, Uint16Array>;
   /** Tiles whose wear band may have changed since the last batch. */
@@ -345,6 +350,64 @@ function coverDepot(s: LogisticsState, ctx: Ctx, col: number, row: number, anyDi
     }
   }
   return best;
+}
+
+/**
+ * Drop-in: a site's own worker carries one unit of a good into the nearest
+ * store of a drop-in type (the warehouse) within reach, in its network, that
+ * takes it and has room (ties: lowest id). The unit leaves the pile now and is
+ * in the store's incoming until the worker gets there. Returns the ticks
+ * there and back, or 0 if there is no such store or no unit nobody is fetching.
+ */
+function dropIn(s: LogisticsState, ctx: Ctx, site: number, good: string): number {
+  const g = s.goodIndex.get(good);
+  const { radius, types } = ctx.config.dropIn;
+  if (g === undefined || types.length === 0 || s.sAlive[site] !== 1) return 0;
+  if (val(s.sPile, site, g) - val(s.sTaken, site, g) <= 0) return 0;
+  const area = s.sDepot[site]!;
+  if (area < 0) return 0;
+  const network = s.dNetwork[area]!;
+  const col = s.sCol[site]!;
+  const row = s.sRow[site]!;
+  let best = -1;
+  let bestDist = Infinity;
+  let cost = 0;
+  for (const e of s.netDepots.get(network) ?? []) {
+    if (!types.includes(typeName(ctx, typeOf(s, e)))) continue;
+    if (ruleOf(s, e, g) !== Rule.Allow || !hasRoom(s, ctx, e)) continue;
+    const k = dist(col, row, s.dCol[e]!, s.dRow[e]!);
+    if (k > radius || k >= bestDist) continue;
+    const c = s.fields[e]?.costAt(col, row) ?? -1;
+    if (c < 0) continue;
+    best = e;
+    bestDist = k;
+    cost = c;
+  }
+  if (best < 0) return 0;
+  const there = Math.max(1, Math.ceil(cost / ctx.config.porterSpeed));
+  add(s.sPile, site, g, -1);
+  ctx.emit('network/pickedUp', { site, good, amount: 1 });
+  add(s.dIncoming, best, g, 1);
+  (s.drops ??= []).push(ctx.tick + there, best, g);
+  return 2 * there;
+}
+
+/** Drop-in units whose carrier reached the store: into its stock (lost if the store is gone). */
+function landDrops(s: LogisticsState, ctx: Ctx): void {
+  const drops = s.drops;
+  if (!drops || drops.length === 0) return;
+  const left: number[] = [];
+  for (let i = 0; i + 2 < drops.length; i += 3) {
+    const [due, store, g] = [drops[i]!, drops[i + 1]!, drops[i + 2]!];
+    if (due > ctx.tick) {
+      left.push(due, store, g);
+      continue;
+    }
+    if (s.dLevel[store]! < 0) continue;
+    add(s.dIncoming, store, g, -1);
+    add(s.dStock, store, g, 1);
+  }
+  s.drops = left;
 }
 
 /** Is this site a depot being built? */
@@ -1961,6 +2024,8 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
         add(s.sPile, site, goodId(s, good), amount);
       },
       constructing: (site, on) => constructing(s, ctx, site, on),
+      dropIn: (site, good) =>
+        isInt(site) && site >= 0 && site < s.sCol.length ? dropIn(s, ctx, site, good) : 0,
     } satisfies NetworkService,
     stockLines: {
       lines(network) {
@@ -2019,6 +2084,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       s.fieldCursor = d + 1;
     }
 
+    landDrops(s, ctx);
     assignJobs(s, ctx);
     move(s, ctx);
 
@@ -2340,6 +2406,10 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
     if (mins.length > 0) {
       h.string('min');
       ints(mins);
+    }
+    if (s.drops && s.drops.length > 0) {
+      h.string('drops');
+      ints(s.drops);
     }
     // Depot types only in games that have a typed depot, so the rest keep their hashes.
     if (s.dType || s.bType) {

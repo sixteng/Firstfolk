@@ -275,6 +275,7 @@
       ],
       "hq": { "radius": 6, "storage": 400, "porterSlots": 8 },
       "constructDepots": true,
+      "dropIn": { "radius": 3, "types": ["warehouse"] },
       "startStock": [
         { "good": "tools", "amount": 16 },
         { "good": "planks", "amount": 32 },
@@ -351,6 +352,7 @@
       "defaultRationCap": "simple",
       "bufferCycles": 2,
       "doorstepLimit": 6,
+      "dropIn": true,
       "construction": true,
       "siteCosts": [
         {

@@ -198,6 +198,59 @@ describe('production', () => {
     expect(stock(sim, 'planks')).toBe(2 * (stock(sim, 'offcuts') + building(sim, 1).doorstep / 3));
   });
 
+  it('has a worker carry a unit into a store nearby when the doorstep is full, then work on', () => {
+    // Stands in for a network with a warehouse 3 ticks' walk away: takes a unit off the pile.
+    const calls: string[] = [];
+    const carrier = defineModule<object, object>({
+      id: 'carrier',
+      needs: ['network'],
+      defaults: {},
+      init(ctx) {
+        ctx.service('network').dropIn = (site, good) => {
+          calls.push(good);
+          ctx.emit('network/pickedUp', { site, good, amount: 1 });
+          return 6;
+        };
+        return {};
+      },
+      hash: () => {},
+    });
+    const sim = new Simulation({
+      seed: 1,
+      modules: [
+        timeModule,
+        worldModule,
+        terrainResourcesModule,
+        fixedWorkforceModule,
+        instantNetworkModule,
+        carrier,
+        createProductionModule(DATA),
+      ],
+      config: [
+        {
+          time: { ticksPerDay: TICKS_PER_DAY, daysPerSeason: 10 },
+          world: { widthChunks: 1, heightChunks: 1, generator: 'flat' },
+          terrainResources: { everywhere: ['anywhere'] },
+          instantNetwork: { defaultMax: 1000, startStock: [g('tools', 20)] },
+          production: { toolLifeTicks: 100_000, mealTicks: 1000, dropIn: true },
+        },
+      ],
+    });
+    command(sim, 'network/setLine', { network: 0, good: 'offcuts', min: 0, max: 0 });
+    command(sim, 'network/addStock', { network: 0, good: 'logs', amount: 100 });
+    place(sim, 'sawmill');
+    let carrying = 0;
+    for (let i = 0; i < 400; i++) {
+      run(sim, 1);
+      if (building(sim).status === Status.CarryingOut) carrying++;
+    }
+    // Offcuts pile up (nothing pulls them), so the worker keeps carrying them out instead of stopping.
+    expect(calls.length).toBeGreaterThan(3);
+    expect(calls.every((x) => x === 'offcuts')).toBe(true);
+    expect(carrying).toBeGreaterThanOrEqual(calls.length * 5);
+    expect(building(sim).status).not.toBe(Status.DoorstepFull);
+  });
+
   it('piles an unused byproduct on the doorstep until the building stops', () => {
     const sim = makeSim();
     command(sim, 'network/setLine', { network: 0, good: 'offcuts', min: 0, max: 0 });

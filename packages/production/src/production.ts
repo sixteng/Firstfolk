@@ -45,6 +45,12 @@ export interface ProductionConfig {
   bufferCycles: number;
   /** A building stops when this many units wait on its doorstep. */
   doorstepLimit: number;
+  /**
+   * Feature switch: when its doorstep is full, a building's own worker carries
+   * a unit into a store nearby, if the network offers one (`network.dropIn`,
+   * e.g. a warehouse a few tiles away). Work waits while the worker is out.
+   */
+  dropIn: boolean;
   /** How often a building re-checks workers and input requests, in ticks. */
   refreshTicks: number;
   /**
@@ -100,6 +106,7 @@ export const PRODUCTION_DEFAULTS: ProductionConfig = {
   defaultRationCap: 'simple',
   bufferCycles: 2,
   doorstepLimit: 6,
+  dropIn: false,
   refreshTicks: 10,
   construction: false,
   defaultBuildCost: [{ good: 'planks', amount: 2 }],
@@ -125,6 +132,8 @@ export const Status = {
   DoorstepFull: 9,
   /** A construction site: waiting for its goods or its builder, or being built. */
   UnderConstruction: 10,
+  /** Its doorstep was full: a worker is carrying goods into a store nearby. */
+  CarryingOut: 11,
 } as const;
 export type Status = (typeof Status)[keyof typeof Status];
 
@@ -174,6 +183,11 @@ export interface ProductionState {
   outstanding: number[][];
   /** Per building, per doorstep good: units waiting to be picked up. */
   doorstep: number[][];
+  /**
+   * Per building: ticks until its worker is back from carrying a unit into a
+   * store (see the dropIn switch). Absent in older saves and games that never did.
+   */
+  away?: number[];
   /** Per building: spoilable stock as [bufferIndex, dayArrived, count] triples, oldest first. */
   batches: number[][];
   /** Construction work done, in builder-ticks × 100 (speed percent); -1 once finished. */
@@ -417,6 +431,30 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     return net.stock(network, good.good) + waiting >= net.target(network, good.good);
   }
 
+  /**
+   * The doorstep is full: a worker carries a unit of the good piled highest
+   * (ties: the first) into a store nearby, if the network offers one. True if
+   * someone went; work waits until they are back.
+   */
+  function carryOut(s: ProductionState, b: number, ctx: Ctx): boolean {
+    const net = ctx.service('network');
+    if (!ctx.config.dropIn || !net.dropIn) return false;
+    const goods = s.tables.buildings[s.type[b]!]!.doorstepGoods;
+    const order = goods
+      .map((good, local) => ({ good, n: s.doorstep[b]![local]! }))
+      .filter((x) => x.n > 0)
+      .sort((x, y) => y.n - x.n);
+    for (const { good } of order) {
+      const ticks = net.dropIn(s.site[b]!, good);
+      if (ticks <= 0) continue;
+      const away = (s.away ??= []);
+      while (away.length < s.type.length) away.push(0);
+      away[b] = ticks;
+      return true;
+    }
+    return false;
+  }
+
   /** Try to start a cycle. Returns the status to show. */
   function tryStart(s: ProductionState, b: number, network: number, ctx: Ctx): Status {
     const type = s.tables.buildings[s.type[b]!]!;
@@ -424,7 +462,8 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     const season = ctx.service('time').date().seasonName;
     let total = 0;
     for (const n of s.doorstep[b]!) total += n;
-    if (total >= ctx.config.doorstepLimit) return Status.DoorstepFull;
+    if (total >= ctx.config.doorstepLimit)
+      return carryOut(s, b, ctx) ? Status.CarryingOut : Status.DoorstepFull;
 
     let reason: Status = Status.AtMax;
     for (let r = 0; r < type.recipes.length; r++) {
@@ -607,6 +646,12 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     }
     if (effective === 0) {
       s.status[b] = Status.NoTools;
+      return;
+    }
+    // A worker is out carrying goods into a store: the rest wait for them.
+    if ((s.away?.[b] ?? 0) > 0) {
+      s.away![b]!--;
+      s.status[b] = Status.CarryingOut;
       return;
     }
     if (s.recipe[b]! < 0) {
@@ -1395,6 +1440,11 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         ints(s.toolWear[b]!);
         ints(s.buildNeed[b]!);
         ints(s.upNeed[b]!);
+      }
+      // Only games where a worker ever carried goods out, so the rest keep their hashes.
+      if (s.away?.some((n) => n > 0)) {
+        h.string('away');
+        ints(s.away);
       }
       hashSorted(h, [...s.rationCaps.keys()], (k) => h.i32(k).i32(s.rationCaps.get(k)!));
       hashSorted(h, [...s.blocked], (k) => h.i32(k));
