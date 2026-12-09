@@ -671,6 +671,10 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
   },
 
   on: {
+    'construction/cancel'(s, { site }) {
+      const b = s.bSite.indexOf(site);
+      if (b >= 0) s.bSite[b] = -1;
+    },
     'construction/finished'(s, { site }, ctx) {
       const b = s.bSite.indexOf(site);
       if (b < 0) return;

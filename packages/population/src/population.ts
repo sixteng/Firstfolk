@@ -981,6 +981,10 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
     'settlement/founded'(s, { site, col, row }, ctx) {
       if (!founded(s)) found(s, col, row, ctx, site);
     },
+    'construction/cancel'(s, { site }) {
+      const b = s.bSite.indexOf(site);
+      if (b >= 0) s.bSite[b] = -1;
+    },
     'construction/finished'(s, { site }, ctx) {
       const b = s.bSite.indexOf(site);
       if (b < 0) return;

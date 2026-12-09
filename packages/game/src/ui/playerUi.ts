@@ -833,6 +833,11 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         row('Status', el('span', { class: 'warn' }, 'Under construction')),
         ...siteRows(c.construction, c.materials, c.builders),
         el('div', { class: 'dim' }, kindOf(c.kind).siteNote),
+        el(
+          'div',
+          { class: 'actions' },
+          removeButton(`remove-site ${c.site}`, 'Goods delivered to it are lost'),
+        ),
       );
     } else {
       const d = t.info;
