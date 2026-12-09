@@ -268,9 +268,12 @@ export class LifeEffects {
   private sparkMaterial(u: SharedUniforms): THREE.Material {
     const m = new THREE.MeshBasicNodeMaterial();
     const a = attribute('spark', 'vec4'); // x, y, z, seed
-    const b = attribute('sparkB', 'vec4'); // index in the burst
+    const b = attribute('sparkB', 'vec4'); // index in the burst, rate
     const seed = a.w;
-    const period = float(1).add(hash11(seed.mul(17.1)).mul(2));
+    // One to three seconds between bursts at rate 1; a higher rate bursts more often.
+    const period = float(1)
+      .add(hash11(seed.mul(17.1)).mul(2))
+      .div(b.y);
     const tt = u.seconds.div(period).add(seed.mul(7));
     const burst = floor(tt);
     const local = fract(tt).mul(period);
@@ -343,7 +346,7 @@ export class LifeEffects {
           this.smokeC.push(wx, wy, wz, SMOKE_KIND_INDEX[e.kind], home ? HOME_SMOKE : 1, e.rate);
       } else if (e.type === 'glow') {
         if (this.lod.pools > 0 && lit) this.poolC.push(wx, wy + POOL_LIFT, wz, e.radius, seedAt(wx, wz));
-      } else if (this.lod.sparks > 0 && working) this.sparkC.push(wx, wy, wz, seedAt(wx, wz), 0);
+      } else if (this.lod.sparks > 0 && working) this.sparkC.push(wx, wy, wz, seedAt(wx, wz), e.rate);
     }
   }
 
@@ -409,7 +412,7 @@ export class LifeEffects {
     for (const i of sparks) {
       for (let k = 0; k < SPARKS_PER_EMITTER; k++) {
         this.sparks.set(0, m, kc.xs[i]!, kc.ys[i]!, kc.zs[i]!, kc.a[i]!);
-        this.sparks.set(1, m, k, 0, 0, 0);
+        this.sparks.set(1, m, k, kc.b[i]!, 0, 0);
         m++;
       }
     }
