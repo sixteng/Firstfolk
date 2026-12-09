@@ -11,6 +11,7 @@ import type { ConsoleResult } from '../console/format';
 import { blueprintId, buildMenu, type MenuItem } from './buildMenu';
 import { el, UI_CSS } from './dom';
 import { icon } from './icons';
+import { statsBody, STATS_CSS, type BuildingStats } from './statsView';
 import { createStockWindow, STOCK_CSS } from './stockWindow';
 import type { BuildRejection, WorldSnapshot } from '@game/world';
 import {
@@ -99,6 +100,13 @@ interface TradeLine {
   inbound: number;
 }
 
+type PanelTab = 'general' | 'storage' | 'stats';
+const TAB_LABELS: Record<PanelTab, { label: string; title: string }> = {
+  general: { label: 'General', title: 'Workers, status, settings' },
+  storage: { label: 'Storage', title: 'Stock and store rules (S)' },
+  stats: { label: 'Statistics', title: 'What it made and how its time was spent, day by day' },
+};
+
 /** A click that moved less than this many pixels is a click, not a pan. */
 const CLICK_SLOP = 5;
 /** How often open panels ask the simulation for details. */
@@ -120,7 +128,7 @@ const goodLabel = (good: string) =>
  */
 export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   const { renderer, canvas, root } = host;
-  document.head.append(el('style', {}, UI_CSS + STOCK_CSS));
+  document.head.append(el('style', {}, UI_CSS + STOCK_CSS + STATS_CSS));
 
   // ---- State ------------------------------------------------------------
   let index = new MapIndex({});
@@ -169,8 +177,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   const netPanel = el('div', { id: 'ui-network', class: 'ui-panel ff-panel', hidden: true });
   const tip = el('div', { id: 'ui-tip', class: 'ff-tip', hidden: true });
   const toast = el('div', { id: 'ui-toast', class: 'ff-toast bad', hidden: true });
-  /** Whether the depot panel shows its Storage tab (else General). */
-  let stockOpen = false;
+  /** The building panel's tab: Storage for depots, Statistics for producers. */
+  let infoTab: PanelTab = 'general';
   const stock = createStockWindow(
     {
       send: (line) => send(line),
@@ -180,7 +188,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         if (thing) select(thing);
       },
       close: () => select(null),
-      tabs: () => panelTabs('storage'),
+      tabs: () => panelTabs('storage', selected),
     },
     () => snap.logistics?.goods ?? [],
   );
@@ -592,7 +600,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     } else if (host.isKey('network', e)) {
       toggleNetwork();
     } else if (host.isKey('stock', e) && selected?.kind === 'depot') {
-      toggleStock();
+      setTab(infoTab === 'storage' ? 'general' : 'storage');
     }
   });
 
@@ -611,8 +619,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   }
 
   function select(thing: Thing | null): void {
+    const selected0 = selected;
     selected = thing;
-    if (thing?.kind !== 'depot') stockOpen = false;
+    if (thing?.kind !== selected0?.kind || !tabsOf(thing).includes(infoTab)) infoTab = 'general';
     detail = null;
     confirmRemove = false;
     lastInfo = '';
@@ -638,9 +647,12 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     }
     if (selected?.kind !== 'building') return;
     const id = selected.id;
-    const value = await query<Record<string, unknown>>(`building ${id}`);
+    const [value, stats] = await Promise.all([
+      query<Record<string, unknown>>(`building ${id}`),
+      infoTab === 'stats' ? query<BuildingStats>(`building-stats ${id}`) : null,
+    ]);
     if (selected?.kind === 'building' && selected.id === id) {
-      detail = value;
+      detail = value && stats ? { ...value, stats } : value;
       renderInfo();
     }
   }
@@ -695,21 +707,29 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       return;
     }
     const t0 = selected;
-    const signature = JSON.stringify([selected, detail, confirmRemove, network, stockOpen]);
+    const signature = JSON.stringify([selected, detail, confirmRemove, network, infoTab]);
     if (signature === lastInfo || pressingInfo) return;
     lastInfo = signature;
     // The Storage tab takes the panel's place.
-    info.hidden = stockOpen && t0.kind === 'depot';
+    info.hidden = infoTab === 'storage' && t0.kind === 'depot';
     if (info.hidden) return;
+    info.classList.toggle('wide', infoTab === 'stats');
     const close = el('button', { class: 'close', title: 'Close (Esc)' }, '✕');
     close.onclick = () => select(null);
     const body: Node[] = [];
     const t = selected;
-    if (t.kind === 'building') {
+    if (t.kind === 'building' && infoTab === 'stats') {
+      body.push(
+        el('div', { class: 'ff-title' }, buildingName(t.info.type), close),
+        panelTabs('stats', t),
+        ...statsBody((detail?.['stats'] as BuildingStats | undefined) ?? null),
+      );
+    } else if (t.kind === 'building') {
       const b = t.info;
       const type = buildingTypes.find((x) => x.id === b.type);
       body.push(
         el('div', { class: 'ff-title' }, buildingName(b.type), close),
+        panelTabs('general', t),
         picture(b.type),
         row('Level', `${b.level + 1}${type ? ` of ${type.upgradeLevels + 1}` : ''}`),
         row(
@@ -788,7 +808,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       const d = t.info;
       body.push(
         el('div', { class: 'ff-title' }, `Depot ${d.id}`, close),
-        panelTabs('general'),
+        panelTabs('general', t),
         picture('depot'),
         row('Level', String(d.level + 1)),
         row('Network', String(d.network)),
@@ -839,38 +859,49 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     info.replaceChildren(...body);
   }
 
-  /**
-   * The building panel's tabs: General for everything, Storage for depots.
-   * Only drawn when a building has more than one.
-   */
-  function panelTabs(active: 'general' | 'storage'): HTMLElement {
-    const tab = (id: 'general' | 'storage', label: string, title: string) => {
-      const b = el(
-        'button',
-        { role: 'tab', 'aria-selected': id === active ? 'true' : 'false', title, 'data-tab': id },
-        label,
-      );
-      b.onclick = () => toggleStock(id === 'storage');
-      return b;
-    };
+  /** The building panel's tabs a thing has: Storage for depots, Statistics for finished producers. */
+  function tabsOf(t: Thing | null): PanelTab[] {
+    if (t?.kind === 'depot') return ['general', 'storage'];
+    if (
+      t?.kind === 'building' &&
+      t.info.construction === undefined &&
+      (MAKES.get(t.info.type)?.length ?? 0) > 0
+    )
+      return ['general', 'stats'];
+    return ['general'];
+  }
+
+  /** The building panel's tab strip; nothing when a thing has only General. */
+  function panelTabs(active: PanelTab, t: Thing | null): Node {
+    const tabs = tabsOf(t);
+    if (tabs.length < 2) return document.createTextNode('');
     return el(
       'div',
       { class: 'ff-tabs panel-tabs', role: 'tablist' },
-      tab('general', 'General', 'Porters, priority, area'),
-      tab('storage', 'Storage', 'Stock and store rules (S)'),
+      ...tabs.map((id) => {
+        const { label, title } = TAB_LABELS[id];
+        const b = el(
+          'button',
+          { role: 'tab', 'aria-selected': id === active ? 'true' : 'false', title, 'data-tab': id },
+          label,
+        );
+        b.onclick = () => setTab(id);
+        return b;
+      }),
     );
   }
 
-  /** Show the selected depot's Storage tab, or its General tab. */
-  function toggleStock(open = !stockOpen): void {
-    stockOpen = open;
+  /** Show a tab of the selected thing's panel. */
+  function setTab(tab: PanelTab): void {
+    infoTab = tabsOf(selected).includes(tab) ? tab : 'general';
     lastInfo = '';
     renderInfo();
     renderStock();
+    void pollDetail();
   }
 
   function renderStock(): void {
-    const depot = stockOpen && selected?.kind === 'depot' ? selected.info : null;
+    const depot = infoTab === 'storage' && selected?.kind === 'depot' ? selected.info : null;
     stock.render(depot, snap.logistics?.depots ?? []);
   }
 
@@ -1167,7 +1198,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   window.setInterval(() => {
     void pollDetail();
     void pollNetwork();
-    if (stockOpen) void stock.poll();
+    if (infoTab === 'storage') void stock.poll();
   }, POLL_MS);
 
   // Last, once every helper above is defined.
@@ -1233,7 +1264,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       if (linking !== null) stopLinking();
       else if (placing) stopPlacing();
       else if (!palette.hidden) togglePalette();
-      else if (stockOpen && selected) toggleStock(false);
+      else if (infoTab !== 'general' && selected) setTab('general');
       else if (selected) select(null);
       else if (networkOpen) toggleNetwork();
       else return false;
