@@ -58,6 +58,19 @@ describe('placement', () => {
     expect(placeCommand({ kind: 'depot' }, 3, 4)).toBe('depot 3 4');
     expect(placeCommand({ kind: 'house' }, 3, 4)).toBe('house 3 4');
     expect(placeCommand({ kind: 'found' }, 3, 4)).toBe('found 3 4');
+    expect(placeCommand({ kind: 'tradeHouse' }, 3, 4)).toBe('trade-house 3 4');
+  });
+
+  it('checks trade houses with the building rules and indexes them for selection', () => {
+    expect(canBuildQuery({ kind: 'tradeHouse' }, 3, 4)).toBe('can-build building 3 4');
+    const withTrade = new MapIndex({
+      trade: {
+        houses: [{ id: 3, col: 9, row: 12, network: 0, priority: 0, caravans: 2, wanted: 2, links: [] }],
+        goods: [],
+        caravans: new Int32Array(),
+      },
+    });
+    expect(withTrade.at(9, 12)).toMatchObject({ kind: 'tradeHouse', id: 3 });
   });
 
   it('counts a hex area of radius r as 3r(r+1)+1 tiles', () => {

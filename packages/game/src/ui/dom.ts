@@ -39,7 +39,7 @@ export const UI_CSS = `
 #ui-palette[hidden], .ui-panel[hidden], #ui-tip[hidden], #ui-toast[hidden] { display: none; }
 .ui-panel { position: fixed; width: 290px; max-height: calc(100% - 150px); overflow: auto; box-sizing: border-box; }
 #ui-info { right: 10px; top: 60px; }
-#ui-network { left: 10px; top: 110px; width: 340px; }
+#ui-network { left: 10px; top: 110px; width: 370px; }
 .ui-panel .ff-title select { padding: 4px 28px 4px 8px; font-size: 14px; }
 .ui-panel .row { margin: 0; }
 .ui-panel .actions { display: flex; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
@@ -52,8 +52,13 @@ export const UI_CSS = `
 .ui-panel progress { width: 80px; vertical-align: middle; }
 .ui-panel table { width: 100%; border-collapse: collapse; }
 .ui-panel th { text-align: left; color: var(--ff-ink-soft); font-weight: 600; }
-.ui-panel td { padding: 2px 4px 2px 0; }
+.ui-panel td { padding: 2px 4px 2px 0; white-space: nowrap; }
 .ui-panel input[type=number] { width: 60px; padding: 3px 6px; }
+.ui-panel .ff-chip.flag { padding: 1px 7px; font-size: 12px; }
+.ui-panel .ff-chip.flag.available { background: var(--ff-grass-dark); }
+.ui-panel .links > div { display: flex; align-items: center; gap: 4px; margin: 2px 0; }
+.ui-panel .links button { padding: 2px 7px 3px; }
+.ui-panel select.flag { max-width: 96px; padding: 3px 24px 3px 6px; }
 #ui-tip { position: fixed; pointer-events: none; z-index: 4; }
 #ui-toast { position: fixed; bottom: 76px; left: 50%; transform: translateX(-50%); pointer-events: none; }
 `;
