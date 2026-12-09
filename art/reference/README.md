@@ -81,6 +81,14 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![mill](mill.jpg)
 
+### Mountain depot (level 0) (`mountain-depot-0`)
+
+![mountain-depot-0](mountain-depot-0.jpg)
+
+### Mountain depot (level 1) (`mountain-depot-1`)
+
+![mountain-depot-1](mountain-depot-1.jpg)
+
 ### Pig farm (`pig-farm`)
 
 ![pig-farm](pig-farm.jpg)

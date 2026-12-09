@@ -303,6 +303,20 @@ export class Gallery {
       add('homes', `d:${level}`, `depot-${level}`, col, row);
       col += GAP_COL;
     }
+    for (let level = 0; level < 2; level++) {
+      depots.push({
+        id: nextId++,
+        col,
+        row,
+        level,
+        radius: 5,
+        network: 0,
+        variant: o.variant,
+        type: 'mountain-depot',
+      });
+      add('homes', `md:${level}`, `mountain-depot-${level}`, col, row);
+      col += GAP_COL;
+    }
     row += GAP_ROW;
 
     // Settlers: every job in every clip.
