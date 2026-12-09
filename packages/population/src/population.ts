@@ -797,10 +797,12 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
         const rec = s.sites.get(site);
         if (!rec) return;
         rec.unmet = 0;
-        if (count <= 0) return;
-        const n = Math.min(count, rec.workers);
+        const n = Math.max(0, Math.min(count, rec.workers));
         rec.workers -= n;
         pool(s, rec.network).employed -= n;
+        // Nobody works there any more: forget the site (a removed one would stay forever).
+        // A later claim or efficiency call makes a fresh record.
+        if (rec.workers === 0) s.sites.delete(site);
       },
       efficiency(site, col, row) {
         const rec = siteRecord(s, site, ctx.service('network'));
@@ -893,6 +895,7 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       s.burnAcc[h] = 0;
       s.upgradeNeed[h] = [];
       s.commute.clear();
+      recountCapacity(s, ctx);
     },
 
     /** { from, to, count } — free settlers walk to another network that has free homes. */
