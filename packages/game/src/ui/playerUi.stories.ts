@@ -1,0 +1,523 @@
+/**
+ * The player UI's states for the UI gallery (ui-debug.html). Every story runs
+ * the real UI on a played world (see uidebug/worlds.ts) and gets to its state
+ * the way a player would; patches make the rarer states.
+ */
+import baseUi from '@game/mod-base/ui.json';
+import { mountPlayerUi, type UiDriver, type UiOptions } from '../uidebug/playerUiHarness';
+import { stories, type Story, type StoryContext } from '../uidebug/stories';
+import type { Thing } from './placement';
+
+const PLAYER_UI = 'ui/playerUi.ts';
+
+/** A story that mounts the player UI, then does `then` to it. */
+function ui(
+  name: string,
+  then: (d: UiDriver, ctx: StoryContext) => void | Promise<void>,
+  options: UiOptions & { notes?: string; width?: number; height?: number } = {},
+): Story {
+  const { notes, width, height, ...ui } = options;
+  return {
+    name,
+    ...(notes ? { notes } : {}),
+    ...(width ? { width } : {}),
+    ...(height ? { height } : {}),
+    async render(ctx) {
+      const d = await mountPlayerUi(ctx, ui);
+      await then(d, ctx);
+      await d.settle();
+    },
+  };
+}
+
+const must = <T>(value: T | undefined | null, what: string): T => {
+  if (value === undefined || value === null) throw new Error(`The world has no ${what}`);
+  return value;
+};
+const hq = (d: UiDriver) =>
+  must(
+    d.things('depot').find((t) => t.info.hq),
+    'headquarters',
+  );
+/** A depot that isn't the HQ, in the home network (it has store rules). */
+const depot = (d: UiDriver) =>
+  must(
+    d.things('depot').find((t) => !t.info.hq && t.info.network === 0),
+    'depot',
+  );
+const building = (d: UiDriver, pick: (t: Extract<Thing, { kind: 'building' }>) => boolean, what: string) =>
+  must(d.things('building').find(pick), what);
+const house = (d: UiDriver) =>
+  must(
+    d.things('house').find((t) => !t.info.quarters),
+    'house',
+  );
+const tradeHouse = (d: UiDriver) => must(d.things('tradeHouse')[0], 'trade house');
+
+/** Open a thing's panel, then a tab of it. */
+async function open(d: UiDriver, thing: Thing, tab?: 'storage' | 'stats'): Promise<void> {
+  d.select(thing);
+  await d.settle();
+  if (tab) {
+    d.click(`[data-tab="${tab}"]`);
+    await d.settle();
+  }
+}
+
+/** Change one thing's snapshot in place, by kind and id. */
+const patchBuilding =
+  (id: (d: UiDriver) => number, change: (b: Extract<Thing, { kind: 'building' }>['info']) => void) =>
+  (d: UiDriver) =>
+    d.push((m) => {
+      const b = m.production.buildings.find((x) => x.id === id(d));
+      if (b) change(b);
+    });
+
+// ------------------------------------------------------------------------ HUD
+
+const hud = stories(
+  'HUD',
+  [PLAYER_UI],
+  [
+    ui('Settled', () => undefined, {
+      notes: 'Date, settlers, idle, porters. The build bar sits at the bottom.',
+    }),
+    ui('Cold homes', () => undefined, {
+      patch: (m) => {
+        for (const n of m.population.networks) n.coldHouses = 3;
+      },
+      notes: 'An extra chip appears when homes are short of firewood.',
+    }),
+    ui('Before founding', () => undefined, {
+      world: 'new',
+      notes: 'A new game: no settlers yet, the HQ tool is in hand and the Found settlement button shows.',
+    }),
+    ui('Narrow screen', () => undefined, {
+      width: 600,
+      notes: 'The chips wrap; nothing may cover the build bar.',
+    }),
+  ],
+);
+
+// ----------------------------------------------------------------- Build menu
+
+const openTab = (name: string) => async (d: UiDriver) => {
+  d.key('KeyB');
+  await d.settle();
+  d.click(`[role="tab"][title^="${name} ("]`);
+};
+
+const buildMenu = stories(
+  'Build menu',
+  [PLAYER_UI, 'ui/buildMenu.ts', 'ui/icons.ts'],
+  [
+    // A story per tab of the base mod's menu, so a new tab shows up here by itself.
+    ...baseUi.buildMenu.map((tab) => ui(`${tab.name} tab`, openTab(tab.name))),
+    ui(
+      'Before founding',
+      async (d) => {
+        d.key('KeyB');
+        await d.settle();
+      },
+      {
+        world: 'new',
+        notes: 'Opens on the Housing tab with the headquarters; other buildings wait for founding.',
+      },
+    ),
+    ui(
+      'Placing a building',
+      async (d) => {
+        await openTab('Gathering')(d);
+        await d.settle();
+        d.click('[data-id="woodcutter"]');
+      },
+      { notes: 'The chosen card is marked and the Build button names the tool.' },
+    ),
+    ui('Narrow screen', openTab('Production'), { width: 800 }),
+    ui('Phone-sized', openTab('Production'), { width: 600, height: 700 }),
+  ],
+);
+
+// ------------------------------------------------------------------ Placement
+
+/** Pick a tool from the build menu and point at a tile. */
+const placeAt =
+  (tool: string, tile: (d: UiDriver) => { col: number; row: number }) => async (d: UiDriver) => {
+    d.key('KeyB');
+    await d.settle();
+    const tab = baseUi.buildMenu.find((t) => t.items.includes(tool));
+    if (tab) d.click(`[role="tab"][title^="${tab.name} ("]`);
+    await d.settle();
+    d.click(`[data-id="${tool}"]`);
+    const at = tile(d);
+    d.hover(at.col, at.row, 420, 300);
+    await d.settle();
+    d.hover(at.col, at.row, 420, 300);
+  };
+
+const placement = stories(
+  'Placement',
+  [PLAYER_UI, 'ui/placement.ts'],
+  [
+    ui(
+      'Allowed tile',
+      placeAt('woodcutter', (d) =>
+        must(
+          d.world.q<{ col: number; row: number } | null>(`build-spot building ${hq(d).col} ${hq(d).row} 8`),
+          'free tile',
+        ),
+      ),
+      { notes: 'The tip follows the pointer: green when the build rules say yes.' },
+    ),
+    ui(
+      'Refused tile',
+      placeAt('woodcutter', (d) => hq(d)),
+      {
+        notes: 'Red, with the rules’ reason, over a tile that is taken.',
+      },
+    ),
+    ui(
+      'Headquarters tool',
+      async (d) => {
+        const start = d.world.q<{ starts: { col: number; row: number }[] }>('map').starts[0]!;
+        d.hover(start.col, start.row, 420, 300);
+        await d.settle();
+        d.hover(start.col, start.row, 420, 300);
+      },
+      { world: 'new', notes: 'A new game starts with the HQ tool in hand.' },
+    ),
+    ui(
+      'Not built (toast)',
+      (d) =>
+        d.push((m) => {
+          const t = hq(d);
+          const seq = (m.world.rejections.at(-1)?.seq ?? 0) + 1;
+          m.world.rejections = [
+            ...m.world.rejections,
+            {
+              seq,
+              tick: 0,
+              kind: 'building',
+              col: t.col,
+              row: t.row,
+              reason: 'occupied',
+            } as (typeof m.world.rejections)[number],
+          ];
+        }),
+      { notes: 'When the simulation refuses a place command, the player hears why.' },
+    ),
+    ui(
+      'Linking trade houses',
+      async (d) => {
+        await open(d, tradeHouse(d));
+        d.click('Link…');
+        const t = hq(d);
+        d.hover(t.col, t.row, 420, 300);
+      },
+      { notes: 'After Link…, the tip asks for another trade house.' },
+    ),
+  ],
+);
+
+// ------------------------------------------------------------- Building panel
+
+const STATUS = {
+  working: 0,
+  noWorkers: 1,
+  noTools: 2,
+  unreached: 3,
+  outOfSeason: 5,
+  noResource: 6,
+  inputs: 7,
+  food: 8,
+  doorstep: 9,
+};
+const producer = (d: UiDriver) => building(d, (b) => b.info.type === 'mill', 'mill');
+const farm = (d: UiDriver) => building(d, (b) => b.info.type === 'farm', 'farm');
+const site = (d: UiDriver) =>
+  building(d, (b) => b.info.construction !== undefined, 'building under construction');
+
+const statusStory = (
+  name: string,
+  status: number,
+  extra?: (b: Extract<Thing, { kind: 'building' }>['info']) => void,
+) =>
+  ui(name, async (d) => {
+    patchBuilding(
+      (x) => producer(x).id,
+      (b) => {
+        b.status = status as typeof b.status;
+        extra?.(b);
+      },
+    )(d);
+    await open(d, producer(d));
+  });
+
+const buildingPanel = stories(
+  'Building panel',
+  [PLAYER_UI, 'ui/statsView.ts'],
+  [
+    ui('Working', (d) => open(d, producer(d)), {
+      notes: 'General tab: level, status, workers, recipe progress, inputs, doorstep.',
+    }),
+    statusStory('No workers', STATUS.noWorkers, (b) => (b.workers = 0)),
+    statusStory('No tools', STATUS.noTools),
+    statusStory('No depot reaches it', STATUS.unreached),
+    statusStory('Out of season', STATUS.outOfSeason),
+    statusStory('No resource nearby', STATUS.noResource),
+    statusStory('Waiting for inputs', STATUS.inputs),
+    statusStory('Waiting for food', STATUS.food),
+    statusStory('Doorstep full', STATUS.doorstep),
+    ui('Under construction', (d) => open(d, site(d)), {
+      notes: 'Progress, materials have/need, builder. No Statistics tab yet.',
+    }),
+    ui('Under construction, all materials', async (d) => {
+      patchBuilding(
+        (x) => site(x).id,
+        (b) => {
+          b.construction = 80;
+          b.builders = 1;
+          for (const m of Object.values(b.materials ?? {})) m.have = m.need;
+        },
+      )(d);
+      await open(d, site(d));
+    }),
+    ui(
+      'Workers at most',
+      async (d) => {
+        patchBuilding(
+          (x) => producer(x).id,
+          (b) => (b.workersWanted = b.maxWorkers),
+        )(d);
+        await open(d, producer(d));
+      },
+      { notes: 'The + of the workers stepper is off at the maximum.' },
+    ),
+    ui(
+      'Remove: confirm',
+      async (d) => {
+        await open(d, producer(d));
+        d.click('Remove');
+      },
+      { notes: 'The first click asks again; the second sends remove.' },
+    ),
+    ui('Statistics tab', (d) => open(d, farm(d), 'stats'), {
+      notes: '12 days of goods made and time spent, from the building-stats query.',
+    }),
+    ui('Statistics: no history yet', (d) => open(d, producer(d), 'stats'), {
+      answers: { 'building-stats': null },
+    }),
+    ui('Statistics: narrow screen', (d) => open(d, farm(d), 'stats'), { width: 600 }),
+  ],
+);
+
+// ------------------------------------------------------- Headquarters, depots
+
+const hqPanel = stories(
+  'Headquarters',
+  [PLAYER_UI, 'ui/stockWindow.ts'],
+  [
+    ui('General', (d) => open(d, hq(d)), {
+      notes: 'Residents are settlers in the quarters plus porters. No Upgrade or Remove.',
+    }),
+    ui('Storage tab', (d) => open(d, hq(d), 'storage')),
+    ui('Cold', async (d) => {
+      d.push((m) => {
+        const q = m.population.houses.find((h) => h.quarters);
+        if (q) {
+          q.cold = true;
+          q.firewood = 0;
+        }
+      });
+      await open(d, hq(d));
+    }),
+  ],
+);
+
+const depotPanel = stories(
+  'Depot',
+  [PLAYER_UI, 'ui/stockWindow.ts'],
+  [
+    ui('General', (d) => open(d, depot(d)), {
+      notes: 'This depot denies stone and clears out logs: the Rules row counts them.',
+    }),
+    ui('Storage tab', (d) => open(d, depot(d), 'storage'), {
+      notes: 'Ledger on the left, inspector for one good on the right.',
+    }),
+    ui('Storage tab: empty', async (d) => {
+      d.push((m) => {
+        const x = m.logistics.depots.find((y) => y.id === depot(d).id);
+        if (x) {
+          x.stock = {};
+          x.incoming = {};
+          x.rules = {};
+        }
+      });
+      await open(d, depot(d), 'storage');
+    }),
+    ui(
+      'Storage tab: full',
+      async (d) => {
+        d.push((m) => {
+          const x = m.logistics.depots.find((y) => y.id === depot(d).id);
+          if (!x) return;
+          const goods = m.logistics.goods;
+          const each = Math.floor(x.storage / goods.length);
+          x.stock = Object.fromEntries(
+            goods.map((g, i) => [g, each + (i < x.storage - each * goods.length ? 1 : 0)]),
+          );
+        });
+        await open(d, depot(d), 'storage');
+      },
+      { notes: 'Every good at once, storage at its limit: the long-list layout.' },
+    ),
+    ui('Storage tab: laptop', (d) => open(d, depot(d), 'storage'), { width: 1024 }),
+    ui('Storage tab: narrow', (d) => open(d, depot(d), 'storage'), { width: 800 }),
+    ui('Storage tab: phone-sized', (d) => open(d, depot(d), 'storage'), { width: 600, height: 700 }),
+    ui(
+      'Far depot, no porters',
+      (d) =>
+        open(
+          d,
+          must(
+            d.things('depot').find((t) => t.info.network !== 0),
+            'far depot',
+          ),
+        ),
+      { notes: 'Its own network, nobody living there yet.' },
+    ),
+    ui('Remove: confirm', async (d) => {
+      await open(d, depot(d));
+      d.click('Remove');
+    }),
+  ],
+);
+
+// ---------------------------------------------------------------------- House
+
+const patchHouse =
+  (change: (h: Extract<Thing, { kind: 'house' }>['info']) => void) => async (d: UiDriver) => {
+    const id = house(d).id;
+    d.push((m) => {
+      const h = m.population.houses.find((x) => x.id === id);
+      if (h) change(h);
+    });
+    await open(d, house(d));
+  };
+
+const housePanel = stories(
+  'House',
+  [PLAYER_UI],
+  [
+    ui(
+      'Lived in',
+      patchHouse((h) => (h.residents = Math.max(h.residents, 3))),
+    ),
+    ui(
+      'Empty',
+      patchHouse((h) => (h.residents = 0)),
+    ),
+    ui(
+      'Cold',
+      patchHouse((h) => ((h.cold = true), (h.firewood = 0))),
+    ),
+    ui(
+      'No depot reaches it',
+      patchHouse((h) => (h.network = -1)),
+    ),
+    ui(
+      'Upgrading',
+      patchHouse((h) => (h.upgrading = true)),
+      { notes: 'Upgrade hides while it waits for goods.' },
+    ),
+  ],
+);
+
+// ---------------------------------------------------------------- Trade house
+
+const tradePanel = stories(
+  'Trade house',
+  [PLAYER_UI],
+  [
+    ui('Unlinked', (d) => open(d, tradeHouse(d)), {
+      notes: 'Trades with any unlinked house; Keep lines from the network.',
+    }),
+    ui(
+      'Linked',
+      async (d) => {
+        const far = must(
+          d.things('depot').find((t) => t.info.network !== 0),
+          'far depot',
+        );
+        d.push((m) => {
+          const home = m.trade.houses[0]!;
+          home.links = [7];
+          m.trade.houses = [
+            ...m.trade.houses,
+            { ...home, id: 7, col: far.col + 2, row: far.row, network: far.info.network, links: [home.id] },
+          ];
+        });
+        await open(d, tradeHouse(d));
+      },
+      { notes: 'A made-up partner house in the far network.' },
+    ),
+    ui('No Keep lines', (d) => open(d, tradeHouse(d)), { answers: { 'trade-balance': [] } }),
+    ui('No network', async (d) => {
+      d.push((m) => (m.trade.houses[0]!.network = -1));
+      await open(d, tradeHouse(d));
+    }),
+  ],
+);
+
+// -------------------------------------------------------------- Network panel
+
+const openNetwork = (n?: number) => async (d: UiDriver) => {
+  d.key('KeyN');
+  await d.settle();
+  if (n !== undefined) {
+    const pick = document.querySelector<HTMLSelectElement>('#ui-network select');
+    if (pick) {
+      pick.value = String(n);
+      pick.dispatchEvent(new Event('change'));
+    }
+  }
+};
+
+const networkPanel = stories(
+  'Network panel',
+  [PLAYER_UI],
+  [
+    ui('Home network', openNetwork(), {
+      notes: 'Settlers, firewood, Stock and Keep with trade flags, ration caps.',
+    }),
+    ui(
+      'Far network',
+      (d) => openNetwork(d.things('depot').find((t) => t.info.network !== 0)?.info.network)(d),
+      {
+        notes: 'A network with no settlers and no stock yet.',
+      },
+    ),
+    ui('No depots yet', openNetwork(), { world: 'new' }),
+    ui('Narrow screen', openNetwork(), { width: 800 }),
+    ui(
+      'With a panel open',
+      async (d) => {
+        await open(d, producer(d));
+        await openNetwork()(d);
+      },
+      { notes: 'Building panel and network panel together.' },
+    ),
+  ],
+);
+
+export default [
+  hud,
+  buildMenu,
+  placement,
+  buildingPanel,
+  hqPanel,
+  depotPanel,
+  housePanel,
+  tradePanel,
+  networkPanel,
+];

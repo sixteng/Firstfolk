@@ -478,7 +478,8 @@ export function runSettlementScenario(options: ScenarioOptions): ScenarioReport 
   return bot.report();
 }
 
-class StopScenario extends Error {}
+/** Thrown when a scenario reaches its `stopDay`. */
+export class StopScenario extends Error {}
 
 export function settle(bot: ScenarioBot): void {
   const start = (bot.q('map') as { starts: Tile[] }).starts[0]!;
