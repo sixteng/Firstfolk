@@ -236,7 +236,7 @@ def check(meta, results):
         tag = f"v{v}" + (f"/{season}" if season else "")
         if budget and s["tris"] > budget:
             E.append(f"{tag}: {s['tris']} tris over the {size or kind} budget of {budget}")
-        if s["lo"].z < -0.06:
+        if s["lo"].z < -0.06 and not meta.get("attach"):   # attached props hang from their grip origin
             E.append(f"{tag}: geometry {s['lo'].z:.2f} below the ground (origin must sit on the ground)")
         if s["never"]:
             E.append(f"{tag}: {s['never']} verts are never visible (_UNTIL <= _STAGE)")
@@ -539,7 +539,8 @@ def main(argv):
                 custom(meta, results, ref_img)
             else:
                 render_sheet(meta, results, REF_DIR)
-            if has_life(meta, results):   # ASSET_SPEC "Life effects": night picture with the markers
+            if has_life(meta, results) and not custom:   # ASSET_SPEC "Life effects": night picture with the markers
+                                                         # (a custom reference hook renders its own)
                 alive = render_alive(meta, results, os.path.join(REF_DIR, "extra", f"{aid}-alive.jpg"))
                 if os.path.isdir(SHARED_REVIEW):
                     import shutil
@@ -552,8 +553,12 @@ def main(argv):
         elif stale and not E:
             E.append("reference image is out of date: build again without --no-render")
         if "--force-render" in argv and not stale and not E and render_refs:
-            render_sheet(meta, results, REF_DIR)
-            if has_life(meta, results):
+            hook = getattr(meta["_mod"], "reference", None)
+            if hook:
+                hook(meta, results, ref_img)
+            else:
+                render_sheet(meta, results, REF_DIR)
+            if has_life(meta, results) and not getattr(meta["_mod"], "reference", None):
                 render_alive(meta, results, os.path.join(REF_DIR, "extra", f"{aid}-alive.jpg"))
         tris = [r[4]["tris"] for r in results]
         print(f"== {aid}: {len(results)} meshes, tris {min(tris)}..{max(tris)}")

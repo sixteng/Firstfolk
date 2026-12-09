@@ -399,6 +399,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![hat-woodcutter](hat-woodcutter.jpg)
 
+### Hand lantern (`lantern`)
+
+![lantern](lantern.jpg)
+
 ### Tool (axe) (`tool-axe`)
 
 ![tool-axe](tool-axe.jpg)

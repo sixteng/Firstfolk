@@ -187,6 +187,10 @@
   "meshHash": "1b5cccf9e29527a6",
   "image": "kiln.jpg"
  },
+ "lantern": {
+  "meshHash": "1094d656b5a48a34",
+  "image": "lantern.jpg"
+ },
  "leather": {
   "meshHash": "b6a4abe02de54b3c",
   "image": "leather.jpg"
