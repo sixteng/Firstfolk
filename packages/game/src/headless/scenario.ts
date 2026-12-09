@@ -630,6 +630,8 @@ export function settle(bot: ScenarioBot): void {
     const homeHouse = bot.spot('building', start, 8);
     const outHouse = bot.spot('building', bot.nearestDepot(outpost, start)!, 8);
     if (homeHouse && outHouse) {
+      // Trade houses wait for the Hamlet era; the bot tests trade before it, as with the military.
+      bot.act('milestone rank-hamlet');
       bot.act(`trade-house ${homeHouse.col} ${homeHouse.row}`);
       bot.act(`trade-house ${outHouse.col} ${outHouse.row}`);
       bot.act('trade-link 0 1');
@@ -646,6 +648,10 @@ export function settle(bot: ScenarioBot): void {
       bot.act(`line wooden-tools 0 4 ${home} to-max`);
     }
   }
+
+  // The Charter, next to the HQ: it only takes stock above Min, at low priority.
+  const charterAt = bot.spot('building', start, 8);
+  if (charterAt) bot.act(`place-charter ${charterAt.col} ${charterAt.row}`);
 
   // Bricks, for trade houses and upgrades: clay shows on the surface, so
   // reaching it with a depot is enough to open the clay pit; clay opens the kiln.
