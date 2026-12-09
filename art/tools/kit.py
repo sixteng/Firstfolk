@@ -41,6 +41,7 @@ PAL = {
     "cloth": "#5e9a94", "cloth_dark": "#457a75", "hide": "#9b6b45", "meat": "#c0504a", "fat": "#efd9c4",
     "pig": "#e8a8a0", "salt": "#e6eef2", "crock": "#9a7f5c", "beer": "#d39a2c", "firewood": "#b98a5c",
     "copper": "#c0703a", "copper_dark": "#8a4a2a", "soot": "#3a3330",
+    "fire": "#ff9a3c", "ember": "#d9532a",   # live fire faces (_FIRE): flame core and glowing coals
     # people (skin and hair ranges for settler variants)
     "skin_light": "#f2c9a5", "skin_mid": "#c98d62", "skin_dark": "#8d5a3b",
     "hair_blond": "#d6b36a", "hair_red": "#a4522c", "hair_dark": "#3a2a20", "hair_grey": "#a8a29a",
@@ -73,7 +74,7 @@ PLAYER_COLOURS = {C[k] for k in ("p_blue", "p_red", "p_yellow", "p_purple")}
 NOISE_OFS = Vector((0.0, 0.0, 0.0))
 
 # Custom per-vertex attributes exported to glTF (see art/ASSET_SPEC.md).
-ATTRS = ("_STAGE", "_UNTIL", "_PLAYER", "_EMIT", "_WEAR")
+ATTRS = ("_STAGE", "_UNTIL", "_PLAYER", "_EMIT", "_WEAR", "_FIRE", "_MOVE")
 
 def grime(c, co, n, kind="default"):
     a = WEATHER["amount"]
@@ -123,6 +124,8 @@ class Piece:
         self.max_stage = 99.0   # build only what is visible at this progress; 99 = everything (export)
         self.player = False     # parts added now are tinted with the player colour
         self.emit = False       # parts added now glow at night (window glass)
+        self.fire = 0.0         # parts added now are live fire (0..1): flicker while working, see ASSET_SPEC
+        self.move = 0           # parts added now move with socket hub_<move-1> while working; 0 = still
         self.site = False       # include construction-site parts even when max_stage is 99 (export)
         self._last_player = 0.0
         self.lay = {k: self.bm.verts.layers.float.new(k) for k in ATTRS}
@@ -150,6 +153,7 @@ class Piece:
         for v in {v for f in faces for v in f.verts}:
             v[L["_STAGE"]], v[L["_UNTIL"]] = self.stage, self.until
             v[L["_PLAYER"]], v[L["_EMIT"]] = player, 1.0 if self.emit else 0.0
+            v[L["_FIRE"]], v[L["_MOVE"]] = float(self.fire), float(self.move)
             v[L["_WEAR"]] = 0.0
         if zmin is None:
             zs = [v.co.z for v in verts]
@@ -186,6 +190,7 @@ class Piece:
         for v in verts:
             v[L["_STAGE"]], v[L["_UNTIL"]] = self.stage, self.until
             v[L["_EMIT"]] = 1.0 if self.emit else 0.0
+            v[L["_FIRE"]], v[L["_MOVE"]] = float(self.fire), float(self.move)
             v[L["_PLAYER"]] = self._last_player
             v[L["_WEAR"]] = smooth(.5, 0.0, v.co.z)
 

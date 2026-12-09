@@ -82,7 +82,7 @@ def bread_oven(a, x, y, r=.62, mouth_yaw=0.0):
     my = y - r * .92
     p.box((.46, .2, .4), loc=(x, my, zb + .2), colour=dome, bevel=.04)
     p.box((.38, .06, .08), loc=(x, my - .1, zb + .43), colour=SOOT)
-    a.wnd.box((.26, .05, .22), loc=(x, my - .09, zb + .18), colour=C["window_lit"])
+    a.fire.box((.26, .05, .22), loc=(x, my - .09, zb + .18), colour=C["fire"])   # live fire (_FIRE)
     p.box((.5, .3, .06), loc=(x, my - .2, zb + .02), colour=C["stone"], bevel=.015)    # landing slab
     p.stage = max(s0, 4.5)
     p.cyl(.11, .1, .6, loc=(x + r * .2, y + r * .4, zb + r * .82 + .05), seg=8, colour=sooty(C["clay_wet"], 1.1, 1.8, .7))
