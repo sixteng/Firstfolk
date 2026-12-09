@@ -57,6 +57,20 @@ const run = (sim: Simulation, ticks: number) => {
 const command = (sim: Simulation, type: string, data: unknown) =>
   sim.enqueue({ tick: sim.tick, player: 0, type, data });
 const log = (sim: Simulation) => sim.stateOf<LogisticsState>('logistics');
+/** Put units straight into a depot's stock (a test shortcut). */
+const add = (a: number[][], d: number, g: number, n: number) => {
+  while (a[d]!.length <= g) a[d]!.push(0);
+  a[d]![g]! += n;
+};
+/** A good's index in the logistics state, adding it if new. */
+const goodId = (sim: Simulation, good: string) => {
+  const s = log(sim);
+  if (!s.goodIndex.has(good)) {
+    s.goodIndex.set(good, s.goods.length);
+    s.goods.push(good);
+  }
+  return s.goodIndex.get(good)!;
+};
 const p = (sim: Simulation) => sim.stateOf<Probe>('probe');
 const units = (events: SiteGoods[], site: number, good: string) =>
   events.filter((e) => e.site === site && e.good === good).reduce((n, e) => n + e.amount, 0);
@@ -412,6 +426,72 @@ describe('logistics', () => {
     // Finished: it belongs to its own network again.
     net.constructing!(site, false);
     expect(net.networkOf(site)).toBe(1);
+  });
+
+  it('supplies a site from afar by a depot with porters of its own, not an empty one nearer by', () => {
+    const sim = makeSim({ logistics: { startStock: [] } });
+    command(sim, 'logistics/placeDepot', { col: 20, row: 30 });
+    command(sim, 'logistics/placeDepot', { col: 33, row: 30 });
+    command(sim, 'logistics/placeDepot', { col: 60, row: 30 });
+    run(sim, 1);
+    // The home network's outer depot (1) and the outpost (2) have nobody.
+    command(sim, 'logistics/setPorters', { depot: 1, count: 0 });
+    command(sim, 'logistics/setPorters', { depot: 2, count: 0 });
+    command(sim, 'network/addStock', { network: 0, good: 'stone', amount: 4 });
+    run(sim, 2);
+    const s = log(sim);
+    expect(s.dNetwork).toEqual([0, 0, 2]);
+    expect(s.dStock[0]![s.goods.indexOf('stone')]).toBe(4);
+    const { net } = p(sim);
+    const site = net.addSite(56, 30);
+    expect(net.networkOf(site)).toBe(2);
+    net.constructing!(site, true);
+    net.request(site, 'stone', 3);
+    run(sim, 3000);
+    expect(units(p(sim).delivered, site, 'stone')).toBe(3);
+  });
+
+  it('serves a site from a staffed depot whose area reaches it before a nearer empty one', () => {
+    const sim = makeSim({ logistics: { startStock: [] } });
+    command(sim, 'logistics/placeDepot', { col: 20, row: 30 });
+    command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+    run(sim, 1);
+    command(sim, 'logistics/setPorters', { depot: 1, count: 0 });
+    command(sim, 'network/addStock', { network: 0, good: 'fish', amount: 4 });
+    run(sim, 2);
+    const s = log(sim);
+    const { net } = p(sim);
+    const site = net.addSite(26, 30);
+    net.request(site, 'fish', 2);
+    run(sim, 600);
+    expect(s.sDepot[site]).toBe(0);
+    expect(units(p(sim).delivered, site, 'fish')).toBe(2);
+    // Once porters move in, the nearer depot takes the site back.
+    command(sim, 'logistics/setPorters', { depot: 1, count: 2 });
+    run(sim, 2);
+    expect(s.sDepot[site]).toBe(1);
+  });
+
+  it('relays from the nearest stock whose depot has porters, past a depot with nobody in it', () => {
+    const sim = makeSim({ logistics: { startStock: [] } });
+    command(sim, 'logistics/placeDepot', { col: 20, row: 30 });
+    command(sim, 'logistics/placeDepot', { col: 33, row: 30 });
+    command(sim, 'logistics/placeDepot', { col: 46, row: 30 });
+    run(sim, 1);
+    command(sim, 'logistics/setPorters', { depot: 1, count: 0 });
+    run(sim, 2);
+    const s = log(sim);
+    expect(s.dNetwork).toEqual([0, 0, 0]);
+    const g = goodId(sim, 'stone');
+    add(s.dStock, 0, g, 4);
+    add(s.dStock, 1, g, 4);
+    const { net } = p(sim);
+    const site = net.addSite(49, 30);
+    net.request(site, 'stone', 3);
+    run(sim, 3000);
+    expect(units(p(sim).delivered, site, 'stone')).toBe(3);
+    // The empty depot's stock waits for porters of its own.
+    expect(s.dStock[1]![g]).toBe(4);
   });
 
   it('lets the player switch a construction site between its own area and afar', () => {

@@ -291,15 +291,22 @@ function serves(s: LogisticsState, ctx: Ctx, d: number, col: number, row: number
   return !field || field.costAt(col, row) >= 0;
 }
 
-/** The depot whose area serves a tile: the nearest, ties to the lowest id. */
+/**
+ * The depot whose area serves a tile: the nearest with porters, else the
+ * nearest; ties to the lowest id. Areas that both serve a tile touch, so the
+ * choice never changes the tile's network: a new depot nobody has moved into
+ * yet doesn't take sites from a staffed neighbour.
+ */
 function coverDepot(s: LogisticsState, ctx: Ctx, col: number, row: number, anyDistance = false): number {
   let best = -1;
-  let bestDist = Infinity;
+  let bestKey = Infinity;
   for (const d of liveDepots(s)) {
-    const k = dist(col, row, s.dCol[d]!, s.dRow[d]!);
-    if ((anyDistance || serves(s, ctx, d, col, row)) && k < bestDist) {
+    if (!anyDistance && !serves(s, ctx, d, col, row)) continue;
+    // Staffed depots first: an empty one counts as farther than any area reaches.
+    const key = dist(col, row, s.dCol[d]!, s.dRow[d]!) + (s.dStaff[d]! > 0 ? 0 : 1 << 20);
+    if (key < bestKey) {
       best = d;
-      bestDist = k;
+      bestKey = key;
     }
   }
   return best;
@@ -328,13 +335,15 @@ function staffed(s: LogisticsState, network: number): boolean {
 
 /**
  * For a site supplied from afar: the nearest depot, however far, of a network
- * other than `own` that has porters (ties to the lowest id). -1 = none.
+ * other than `own` with porters of its own (ties to the lowest id): its
+ * porters carry everything there. A nearer depot with nobody in it (a new
+ * outpost) would leave the site waiting. -1 = none.
  */
 function afarDepot(s: LogisticsState, col: number, row: number, own: number): number {
   let best = -1;
   let bestDist = Infinity;
   for (const d of liveDepots(s)) {
-    if (s.dNetwork[d] === own || !staffed(s, s.dNetwork[d]!)) continue;
+    if (s.dNetwork[d] === own || s.dStaff[d]! <= 0) continue;
     const k = dist(col, row, s.dCol[d]!, s.dRow[d]!);
     if (k < bestDist) {
       best = d;
@@ -358,6 +367,18 @@ function serveDepot(s: LogisticsState, ctx: Ctx, site: number): number {
   }
   if (d >= 0 || !buildingDepot(s, site)) return d;
   return coverDepot(s, ctx, s.sCol[site]!, s.sRow[site]!, true);
+}
+
+/**
+ * The way from depot `from` to depot `to`: its cost field reaches every
+ * neighbour; a hop past an empty depot may lie beyond it, then a route.
+ */
+function depotPath(s: LogisticsState, ctx: Ctx, from: number, to: number): Int32Array | null {
+  const field = s.fields[from];
+  const col = s.dCol[to]!;
+  const row = s.dRow[to]!;
+  if (field && field.costAt(col, row) >= 0) return field.pathFromOrigin(col, row);
+  return pf(ctx).route(profileOf(ctx), s.dCol[from]!, s.dRow[from]!, col, row);
 }
 
 /** The way from depot d to a site: its cost field, or a route when the site lies beyond it. */
@@ -432,6 +453,11 @@ function recomputeNetworks(s: LogisticsState, ctx: Ctx): void {
   s.available = available;
   s.min = min;
 
+  reassignSites(s, ctx);
+}
+
+/** Every site to the depot that should serve it now. */
+function reassignSites(s: LogisticsState, ctx: Ctx): void {
   s.depotSites = s.dLevel.map(() => []);
   for (let site = 0; site < s.sCol.length; site++) {
     s.sDepot[site] = s.sAlive[site] ? serveDepot(s, ctx, site) : -1;
@@ -910,19 +936,22 @@ interface Towards {
 interface TowardsCache {
   /** Link costs between a network's members, by its member list. */
   graphs: Map<number[], Int32Array>;
-  paths: Map<number, Towards>;
+  /** Paths per target, with the members' staffed flags they were made for. */
+  paths: Map<number, { towards: Towards; staffed: string }>;
 }
 const towardsCaches = new WeakMap<LogisticsState, TowardsCache>();
 
 function towardsCached(s: LogisticsState, ctx: Ctx, members: number[], target: number): Towards {
   let cache = towardsCaches.get(s);
   if (!cache) towardsCaches.set(s, (cache = { graphs: new Map(), paths: new Map() }));
-  let paths = cache.paths.get(target);
-  if (!paths) {
-    let graph = cache.graphs.get(members);
-    if (!graph) cache.graphs.set(members, (graph = linkGraph(s, ctx, members)));
-    cache.paths.set(target, (paths = towards(members, graph, target)));
-  }
+  // Only depots with porters pass units on, so paths change when one fills or empties.
+  const staffed = members.map((d) => (s.dStaff[d]! > 0 ? '1' : '0')).join('');
+  const have = cache.paths.get(target);
+  if (have && have.staffed === staffed) return have.towards;
+  let graph = cache.graphs.get(members);
+  if (!graph) cache.graphs.set(members, (graph = linkGraph(s, ctx, members)));
+  const paths = towards(members, graph, target, (i) => staffed[i] === '1');
+  cache.paths.set(target, { towards: paths, staffed });
   return paths;
 }
 
@@ -971,8 +1000,18 @@ function linksChanged(s: LogisticsState, ctx: Ctx, d: number): void {
   if (changed) cache.paths.clear();
 }
 
-/** Dijkstra over the members' graph toward `target`. Ties go to the earlier member. */
-function towards(members: number[], graph: Int32Array, target: number): Towards {
+/**
+ * Dijkstra over the members' graph toward `target`. Ties go to the earlier
+ * member. A unit's next hop is the next member on the way that `forwards`
+ * (by member index), or the target: a depot with nobody in it can't carry
+ * units on, so the porter walks on through its area to the one after.
+ */
+function towards(
+  members: number[],
+  graph: Int32Array,
+  target: number,
+  forwards: (i: number) => boolean = () => true,
+): Towards {
   const n = members.length;
   const cost = new Map<number, number>([[target, 0]]);
   const next = new Map<number, number>();
@@ -1007,7 +1046,9 @@ function towards(members: number[], graph: Int32Array, target: number): Towards 
   for (let i = 0; i < n; i++) {
     if (i === t || !reached[i]) continue;
     cost.set(members[i]!, c[i]!);
-    next.set(members[i]!, members[via[i]!]!);
+    let hop = via[i]!;
+    while (hop !== t && !forwards(hop)) hop = via[hop]!;
+    next.set(members[i]!, members[hop]!);
   }
   return { cost, next };
 }
@@ -1120,6 +1161,8 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
           for (const e of members) {
             if (e === x || !paths.next.has(e)) continue;
             if (val(s.dStock, e, g) - val(openAt, e, g) <= 0) continue;
+            // A depot with nobody in it can't send anything: its stock waits for porters.
+            if (s.dStaff[e]! <= 0) continue;
             if (src < 0 || paths.cost.get(e)! < paths.cost.get(src)!) src = e;
           }
           // Only ever from the nearest stock. If its porters are busy, wait for
@@ -1129,6 +1172,8 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
           // Relays don't check the hop's room: the unit only passes through, and
           // waiting on a full depot in the middle would stall the whole chain.
           const hop = paths.next.get(src)!;
+          const way = depotPath(s, ctx, src, hop);
+          if (!way) break;
           const p = take(src);
           add(s.dStock, src, g, -1);
           add(s.dIncoming, hop, g, 1);
@@ -1138,7 +1183,7 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
           s.pDestKind[p] = DEST_DEPOT;
           s.pDest[p] = hop;
           s.pFinal[p] = x;
-          setPath(s, p, s.fields[src]!.pathFromOrigin(s.dCol[hop]!, s.dRow[hop]!)!);
+          setPath(s, p, way);
           deficit--;
         }
       }
@@ -1704,14 +1749,19 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
 
   tick(s, ctx) {
     // Staff follows what population grants; extra porters leave once they are idle at home.
+    let emptied = false;
     for (const d of liveDepots(s)) {
+      const had = s.dStaff[d]! > 0;
       while (s.dStaff[d]! < s.dGranted[d]!) hire(s, d);
       for (let p = 0; p < s.pState.length && s.dStaff[d]! > s.dGranted[d]!; p++) {
         if (s.pDepot[p] !== d || s.pState[p] !== Porter.Idle) continue;
         s.pState[p] = Porter.Gone;
         s.dStaff[d]!--;
       }
+      if (had !== s.dStaff[d]! > 0) emptied = true;
     }
+    // A depot got its first porter or lost its last: sites go to depots that can serve them.
+    if (emptied) reassignSites(s, ctx);
 
     // Rolling recomputation of the depot cost fields whose paths changed.
     const stale = liveDepots(s).filter((d) => s.dFieldStale[d] === 1);
