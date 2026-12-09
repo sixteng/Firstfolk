@@ -5,8 +5,8 @@ import { createGameSim, type GameMod, type GameSim } from './createGameSim';
 import { difficultyConfig, isDifficulty, type Difficulty } from './difficulty';
 import {
   encodeMapCode,
-  isMapSettings,
   mapConfig,
+  readMapSettings,
   rulesConfig,
   rulesOf,
   type GameRules,
@@ -202,7 +202,10 @@ export function checkSave(value: unknown): { save: SaveGame | null; problem: str
     return bad('The save has a broken state.');
   const int = (x: unknown) => typeof x === 'number' && Number.isInteger(x) && x >= 0;
   if (!int(v['seed']) || (v['seed'] as number) > 0xffffffff) return bad('The save has no valid seed.');
-  if (!isMapSettings(v['map'])) return bad('The save has invalid map settings.');
+  // Saves from before a map setting existed read it as normal.
+  const map = readMapSettings(v['map']);
+  if (!map) return bad('The save has invalid map settings.');
+  v['map'] = map;
   if (v['difficulty'] !== undefined && !isDifficulty(v['difficulty']))
     return bad('The save has an unknown difficulty.');
   if (!int(v['tick'])) return bad('The save has no valid tick.');

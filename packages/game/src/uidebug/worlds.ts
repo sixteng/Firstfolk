@@ -93,7 +93,7 @@ export function buildWorld(name: WorldName): World {
     const home = depots.find((d) => d.hq)!;
     const at = bot.spot('building', home, 8);
     if (at) {
-      bot.q(`add-stock planks 6 ${home.network}`);
+      bot.q(`add-stock planks 12 ${home.network}`);
       bot.q(`add-stock stone 4 ${home.network}`);
       bot.q(`add-stock bricks 2 ${home.network}`);
       bot.act(`trade-house ${at.col} ${at.row}`);
@@ -106,6 +106,11 @@ export function buildWorld(name: WorldName): World {
       bot.act(`store ${depot.id} logs clear`);
     }
     bot.advanceDays(3);
+    // A building site to show, if the town has finished them all by now.
+    const sites = bot.q('sites') as { kind: string }[];
+    if (!sites.some((x) => x.kind !== 'trade-house')) {
+      for (const d of depots) if (bot.build('well', d, 8)) break;
+    }
   }
   return wrap(name, bot.con);
 }

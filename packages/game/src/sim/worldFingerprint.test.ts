@@ -31,7 +31,14 @@ describe('headless runner and browser start the same world', () => {
   });
 
   it('for a seed code', () => {
-    const code = encodeMapCode(99, { size: 0, water: 3, mountains: 2, minerals: 1, climate: 0 });
+    const code = encodeMapCode(99, {
+      size: 0,
+      water: 3,
+      mountains: 2,
+      minerals: 1,
+      climate: 0,
+      ruggedness: 2,
+    });
     const run = runHeadless({ seed: 1, code, script: '' });
     expect(run.seed).toBe(99);
     expect(run.stats['hash']).toBe(browserStart(code));

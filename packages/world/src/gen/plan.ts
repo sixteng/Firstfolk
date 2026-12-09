@@ -53,8 +53,27 @@ export interface Plan {
   bodyCount: number;
   /** Cells covered per body: lakes and the ocean count area, rivers count length. */
   bodyCells: Uint32Array;
+  /**
+   * Massif cores: mountain strength from which a range is impassable peak
+   * (terraced into cliffs), and 1 for each plan cell at or above it.
+   */
+  coreLevel: number;
+  core: Uint8Array;
+  /**
+   * Passes through the massifs, as tile coordinates: from (col, row) to
+   * (col, row), four numbers per pass. A pass is a walkable saddle from the
+   * flank on one side to the flank on the other.
+   */
+  passes: Int32Array;
   /** Start positions as tiles. */
   starts: Offset[];
+  /**
+   * Each start's own mineral sites, as tiles: the centre of its iron site and of
+   * its salt site (col, row, col, row), four numbers per start. Both lie on a
+   * mountain flank a walk away, so iron and salt are within reach of every
+   * start, about as far as for the others. (The deposits themselves stay hidden.)
+   */
+  minerals: Int32Array;
   /** Hash of everything above, so the state hash covers the plan without rehashing it. */
   digest: number;
 }
@@ -147,7 +166,20 @@ const SALT = {
   moisture: 5,
   roughness: 6,
   drainage: 7,
+  passes: 8,
 } as const;
+
+/** Cells a pass reaches past the core on each side, so it ends on the open flank. */
+const PASS_EXTEND = 1;
+/** A massif core of at least this many cells gets a pass; this many and more get two. */
+const PASS_MIN_CELLS = 3;
+const TWO_PASS_CELLS = 12;
+
+/**
+ * Tells whether a start position works out on the ground: enough open land
+ * its people can walk to. World generates the tiles around it to answer.
+ */
+export type StartCheck = (plan: Plan, start: Offset) => boolean;
 
 /** Build the coarse plan for a map of the given size in tiles. */
 export function buildPlan(
@@ -155,6 +187,7 @@ export function buildPlan(
   widthTiles: number,
   heightTiles: number,
   settings: GenerationSettings,
+  checkStart?: StartCheck,
 ): Plan {
   const cellTiles = settings.planCellTiles;
   const cellShift = log2Floor(cellTiles);
@@ -456,67 +489,304 @@ export function buildPlan(
     body,
     bodyCount: nextBody,
     bodyCells,
+    coreLevel: coreLevelFor(settings.ruggedness),
+    core: new Uint8Array(n),
+    passes: new Int32Array(0),
     starts: [],
+    minerals: new Int32Array(0),
     digest: 0,
   };
-  plan.starts = placeStarts(plan, settings.starts);
+  placePasses(plan, subSeed(seed, SALT.passes), settings.ruggedness);
+  plan.starts = placeStarts(plan, settings.starts, checkStart);
+  plan.minerals = placeMinerals(plan);
   const hasher = new Hasher();
   for (const a of [elev, filled, mount, temp, moist, seaDist, kind, receiver, flow, river, body, bodyCells]) {
     hasher.bytes(a);
   }
+  hasher.u32(plan.coreLevel).bytes(plan.core).bytes(plan.passes);
   for (const s of plan.starts) hasher.u32(s.col).u32(s.row);
+  hasher.bytes(plan.minerals);
   plan.digest = hasher.digest();
   return plan;
 }
 
+/** Mountain strength from which a range is impassable peak: lower when rugged. */
+export function coreLevelFor(ruggedness: number): number {
+  return clamp(255 - Math.floor((ruggedness * 2) / 5), 170, 250);
+}
+
+/**
+ * Massifs and their passes. Every connected group of core cells is one
+ * massif; a big enough one gets one or two passes, each a straight cut
+ * across it at right angles to its long side, from open flank to open flank.
+ */
+function placePasses(plan: Plan, seed: number, ruggedness: number): void {
+  const { w, h, mount, kind, core, coreLevel, cellTiles } = plan;
+  const n = w * h;
+  for (let c = 0; c < n; c++) if (kind[c] === CELL_LAND && mount[c]! >= coreLevel) core[c] = 1;
+  /** A straight cut across the massif through a cell: its two ends on open land as tiles, or null. */
+  const cut = (at: number, alongX: boolean): number[] | null => {
+    const ends: number[] = [];
+    for (const dir of [-1, 1]) {
+      let x = at % w;
+      let y = (at - x) / w;
+      let past = 0;
+      for (;;) {
+        if (alongX) y += dir;
+        else x += dir;
+        if (x < 0 || y < 0 || x >= w || y >= h) return null;
+        const c = y * w + x;
+        if (kind[c] !== CELL_LAND) return null;
+        if (core[c]) {
+          if (past > 0) return null; // out and back into the core: not a clean cut
+          continue;
+        }
+        if (++past > PASS_EXTEND) break;
+      }
+      ends.push(x * cellTiles + (cellTiles >> 1), y * cellTiles + (cellTiles >> 1));
+    }
+    return ends;
+  };
+  const seen = new Uint8Array(n);
+  const passes: number[] = [];
+  const queue = new Int32Array(n);
+  for (let start = 0; start < n; start++) {
+    if (!core[start] || seen[start]) continue;
+    // One massif: its cells, in the order found (row-major start, breadth first).
+    let head = 0;
+    let tail = 0;
+    queue[tail++] = start;
+    seen[start] = 1;
+    let minX = w;
+    let maxX = 0;
+    let minY = h;
+    let maxY = 0;
+    while (head < tail) {
+      const c = queue[head++]!;
+      const x = c % w;
+      const y = (c - x) / w;
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y);
+      maxY = Math.max(maxY, y);
+      for (const [dx, dy] of offsetSteps(y)) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        const nc = ny * w + nx;
+        if (!core[nc] || seen[nc]) continue;
+        seen[nc] = 1;
+        queue[tail++] = nc;
+      }
+    }
+    const size = tail;
+    if (size < PASS_MIN_CELLS) continue;
+    const cells = Array.from(queue.subarray(0, size));
+    const count = size >= TWO_PASS_CELLS || ruggedness < 80 ? 2 : 1;
+    // Long side first: passes cross it at right angles. If no cut that way
+    // reaches open land on both sides (a lake, the sea), try the other way.
+    const longX = maxX - minX >= maxY - minY;
+    let made = 0;
+    const madeAt: number[] = [];
+    for (const alongX of [longX, !longX]) {
+      const main = (c: number) => (alongX ? c % w : Math.floor(c / w));
+      cells.sort((a, b) => main(a) - main(b) || a - b);
+      // Spread along the massif first (thirds for two), then anywhere else, nudged by the seed.
+      const tries: number[] = [];
+      for (let k = 0; k < count; k++) tries.push(Math.floor(((k + 1) * size) / (count + 1)));
+      for (let j = 0; j < 12; j++) tries.push(Math.floor(((((j * 5) % 12) + 0.5) * size) / 12));
+      for (const t of tries) {
+        if (made >= count) break;
+        const nudge = (hash2(seed, start, t) % 5) - 2;
+        const at = cells[clamp(t + nudge, 0, size - 1)]!;
+        // Not right beside another pass of this massif.
+        if (madeAt.some((o) => Math.abs(main(o) - main(at)) < 3)) continue;
+        const ends = cut(at, alongX);
+        if (!ends) continue;
+        passes.push(...ends);
+        madeAt.push(at);
+        made++;
+      }
+    }
+  }
+  plan.passes = Int32Array.from(passes);
+}
+
+/** River width (sixteenths of a tile) from which a river has a deep channel nobody fords. */
+const DEEP_RIVER = 32;
+
+/** Breadth-first steps over the cells `open` allows, from every source; UNREACHED where none leads. */
+const UNREACHED = 0xffff;
+function walkDistance(plan: Plan, open: Uint8Array, sources: number[]): Uint16Array {
+  const { w, h } = plan;
+  const dist = new Uint16Array(w * h).fill(UNREACHED);
+  const queue = new Int32Array(w * h);
+  let head = 0;
+  let tail = 0;
+  for (const c of sources) {
+    if (!open[c] || dist[c] === 0) continue;
+    dist[c] = 0;
+    queue[tail++] = c;
+  }
+  while (head < tail) {
+    const c = queue[head++]!;
+    const d = dist[c]!;
+    const x = c % w;
+    const y = (c - x) / w;
+    for (const [dx, dy] of offsetSteps(y)) {
+      const nx = x + dx;
+      const ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+      const nc = ny * w + nx;
+      if (!open[nc] || dist[nc]! <= d + 1) continue;
+      dist[nc] = d + 1;
+      queue[tail++] = nc;
+    }
+  }
+  return dist;
+}
+
+/** Coarse walkable land: no sea or lake, no massif core, no deep river. */
+function openCells(plan: Plan): Uint8Array {
+  const { kind, core, river } = plan;
+  const open = new Uint8Array(kind.length);
+  for (let c = 0; c < open.length; c++) {
+    open[c] = kind[c] === CELL_LAND && !core[c] && river[c]! < DEEP_RIVER ? 1 : 0;
+  }
+  return open;
+}
+
+/** Plan cells a start's mines may be from it at most, walking: 8 cells, 128 tiles. */
+const MINERAL_WALK = 8;
+
+/**
+ * Every start's iron and salt site: the nearest mountain flank cell by walk,
+ * and the next nearest for salt (the same one if it is the only flank). Cell
+ * centres, so the chunks stamp the deposits from the plan alone.
+ */
+function placeMinerals(plan: Plan): Int32Array {
+  const { w, mount, cellTiles } = plan;
+  const open = openCells(plan);
+  const out: number[] = [];
+  for (const start of plan.starts) {
+    const from =
+      clamp(start.row >> plan.cellShift, 0, plan.h - 1) * w + clamp(start.col >> plan.cellShift, 0, w - 1);
+    const dist = walkDistance(plan, open, [from]);
+    let first = -1;
+    let second = -1;
+    for (let c = 0; c < dist.length; c++) {
+      if (dist[c] === UNREACHED || dist[c] === 0 || mount[c]! < MOUNTAIN_LEVEL) continue;
+      if (first < 0 || dist[c]! < dist[first]!) {
+        second = first;
+        first = c;
+      } else if (second < 0 || dist[c]! < dist[second]!) second = c;
+    }
+    if (first < 0) {
+      out.push(-1, -1, -1, -1);
+      continue;
+    }
+    if (second < 0) second = first;
+    for (const c of [first, second]) {
+      const x = c % w;
+      out.push(x * cellTiles + (cellTiles >> 1), ((c - x) / w) * cellTiles + (cellTiles >> 1));
+    }
+  }
+  return Int32Array.from(out);
+}
+
 /**
  * Start positions: dry, temperate land near both mountains and water, spread
- * as far apart as the map allows.
+ * as far apart as the map allows, and fair to each other. Every start is
+ * joined to the others over land (around massifs, not across deep rivers),
+ * has a pass and minerals about as far away as the first start has, and
+ * passes `checkStart` (enough open land on the ground). A start that fails
+ * moves to the next best spot; the rules relax only if no spot fits.
  */
-function placeStarts(plan: Plan, count: number): Offset[] {
-  const { w, h, kind, mount, temp, moist, river, seaDist, cellTiles } = plan;
+function placeStarts(plan: Plan, count: number, checkStart?: StartCheck): Offset[] {
+  const { w, h, kind, mount, temp, moist, river, seaDist, cellTiles, passes } = plan;
   if (count <= 0) return [];
   const n = w * h;
-  const mountainDist = distanceField(w, h, (c) => mount[c]! >= MOUNTAIN_LEVEL);
   const waterDist = distanceField(w, h, (c) => kind[c] !== CELL_LAND || river[c]! > 0);
+  const open = openCells(plan);
+  // Minerals: the walk to the nearest mountain flank, where mines can go.
+  const flanks: number[] = [];
+  for (let c = 0; c < n; c++) if (open[c] && mount[c]! >= MOUNTAIN_LEVEL) flanks.push(c);
+  const mountainDist = walkDistance(plan, open, flanks);
+  const cellOf = (col: number, row: number) =>
+    clamp(row >> plan.cellShift, 0, h - 1) * w + clamp(col >> plan.cellShift, 0, w - 1);
+  const passEnds: number[] = [];
+  for (let p = 0; p < passes.length; p += 2) passEnds.push(cellOf(passes[p]!, passes[p + 1]!));
+  const passDist = walkDistance(plan, open, passEnds);
 
   const candidates: number[] = [];
   const scores = new Float64Array(n);
   for (let c = 0; c < n; c++) {
-    if (kind[c] !== CELL_LAND || mount[c]! >= MOUNTAIN_LEVEL / 2 || seaDist[c]! < 2) continue;
+    if (!open[c] || mount[c]! >= MOUNTAIN_LEVEL / 2 || seaDist[c]! < 2) continue;
     const t = temp[c]!;
     let s = moist[c]! - Math.abs(t - 150);
-    if (mountainDist[c]! <= 6) s += 120;
+    if (mountainDist[c]! <= MINERAL_WALK) s += 120;
     if (waterDist[c]! <= 3) s += 120;
+    if (passDist[c]! <= 12) s += 60;
     if (river[c]) s -= 60; // next to a river, not in it
     scores[c] = s;
     candidates.push(c);
   }
   candidates.sort((a, b) => scores[b]! - scores[a]! || a - b);
 
+  const tileOf = (c: number): Offset => {
+    const x = c % w;
+    return { col: x * cellTiles + (cellTiles >> 1), row: ((c - x) / w) * cellTiles + (cellTiles >> 1) };
+  };
+  // Ground checks are slow (they generate chunks): each cell at most once, and a budget.
+  const checked = new Map<number, boolean>();
+  let budget = 40 * count;
+  const groundOk = (c: number): boolean => {
+    if (!checkStart) return true;
+    let ok = checked.get(c);
+    if (ok === undefined) {
+      if (budget <= 0) return false;
+      budget--;
+      ok = checkStart(plan, tileOf(c));
+      checked.set(c, ok);
+    }
+    return ok;
+  };
+
   const starts: Offset[] = [];
   const chosen: number[] = [];
+  let reach: Uint16Array | null = null; // walk distance from the first start: the land it joins
   let minDist = Math.floor(Math.min(w, h) / (1 + Math.sqrt(count)));
+  let tolerance = 4;
+  let ground = true;
   while (starts.length < count && candidates.length > 0) {
     let picked = -1;
     for (const c of candidates) {
       const a = offsetToAxial(c % w, Math.floor(c / w));
-      if (chosen.every((o) => hexDistance(a, offsetToAxial(o % w, Math.floor(o / w))) >= minDist)) {
-        picked = c;
-        break;
+      if (!chosen.every((o) => hexDistance(a, offsetToAxial(o % w, Math.floor(o / w))) >= minDist)) continue;
+      if (chosen.includes(c)) continue;
+      const first = chosen[0];
+      if (first !== undefined) {
+        if (reach![c] === UNREACHED) continue;
+        if (Math.abs(passDist[c]! - passDist[first]!) > tolerance) continue;
+        if (Math.abs(mountainDist[c]! - mountainDist[first]!) > tolerance) continue;
       }
+      if (mountainDist[c]! > MINERAL_WALK + tolerance) continue;
+      if (ground && !groundOk(c)) continue;
+      picked = c;
+      break;
     }
     if (picked < 0) {
-      if (minDist === 0) break;
-      minDist = Math.floor(minDist / 2);
+      // Relax: closer together first, then less alike, then without the ground check.
+      if (minDist > 2) minDist = Math.floor(minDist / 2);
+      else if (tolerance < 64) tolerance *= 2;
+      else if (ground && checkStart) ground = false;
+      else if (minDist > 0) minDist = 0;
+      else break;
       continue;
     }
+    if (chosen.length === 0) reach = walkDistance(plan, open, [picked]);
     chosen.push(picked);
-    const x = picked % w;
-    starts.push({
-      col: x * cellTiles + (cellTiles >> 1),
-      row: ((picked - x) / w) * cellTiles + (cellTiles >> 1),
-    });
+    starts.push(tileOf(picked));
   }
   return starts;
 }

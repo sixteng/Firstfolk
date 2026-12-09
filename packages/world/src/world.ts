@@ -9,9 +9,17 @@ import {
   type BuildRejection,
   type BuildVeto,
 } from './build';
-import { generateChunk, type ChunkGenInput } from './gen/chunk';
+import { generateChunk, startHasRoom, type ChunkGenInput } from './gen/chunk';
 import { hash2 } from './gen/noise';
-import { buildPlan, CELL_LAKE, CELL_LAND, CELL_OCEAN, MOUNTAIN_LEVEL, type Plan } from './gen/plan';
+import {
+  buildPlan,
+  CELL_LAKE,
+  CELL_LAND,
+  CELL_OCEAN,
+  MOUNTAIN_LEVEL,
+  type Plan,
+  type StartCheck,
+} from './gen/plan';
 import {
   GENERATED_TERRAINS,
   type DepositConfig,
@@ -280,6 +288,9 @@ function checkConfig(config: WorldConfig): void {
   if (!posInt(widthChunks) || !posInt(heightChunks)) throw new Error('World must be at least one chunk');
   if (!pct(g.waterPercent) || !pct(g.mountainPercent) || !pct(config.surfaceHintPercent))
     throw new Error('Percentages must be 0..100');
+  if (!Number.isInteger(g.ruggedness) || g.ruggedness < 0 || g.ruggedness > 200) {
+    throw new Error('ruggedness must be 0..200');
+  }
   if (!(g.riverThreshold > 0) || !posInt(g.lakeMinDepth) || !posInt(g.mineralScarcity)) {
     throw new Error('riverThreshold, lakeMinDepth and mineralScarcity must be positive');
   }
@@ -732,6 +743,7 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
       lakeMinDepth: 3,
       mineralScarcity: 100,
       starts: 1,
+      ruggedness: 100,
     },
     deposits: [],
     trees: { stages: 4, ticksPerStage: 3000, reseedPercent: 30 },
@@ -792,8 +804,26 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
 
     const terrain = {} as Record<GeneratedTerrain, number>;
     for (const name of GENERATED_TERRAINS) terrain[name] = terrainId(config, name);
+    const inputFor = (plan: Plan): ChunkGenInput => ({
+      seed,
+      plan,
+      widthChunks,
+      heightTiles: layers.heightTiles,
+      terrain,
+      deposits: config.deposits,
+      depositTerrains: config.deposits.map((d) => d.terrains.map((t) => terrainId(config, t))),
+      mineralScarcity: config.generation.mineralScarcity,
+      trees: config.trees,
+      cliffStep: config.cliffStep,
+      ruggedness: config.generation.ruggedness,
+    });
+    // A start must have room to grow on the ground, not just in the plan.
+    const checkStart: StartCheck = (draft, start) =>
+      startHasRoom(inputFor({ ...draft, starts: [start] }), start, config.build.maxSlope);
     // Made from the seed and settings, read-only afterwards: saves leave it out.
-    const plan = fixedState(buildPlan(seed, layers.widthTiles, layers.heightTiles, config.generation));
+    const plan = fixedState(
+      buildPlan(seed, layers.widthTiles, layers.heightTiles, config.generation, checkStart),
+    );
     state.plan = plan;
     state.starts = plan.starts;
     state.hintSalt = plan.digest;
@@ -816,18 +846,7 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
       state.fish[b] = state.fishCap[b]!;
     }
 
-    const input: ChunkGenInput = {
-      seed,
-      plan,
-      widthChunks,
-      heightTiles: layers.heightTiles,
-      terrain,
-      deposits: config.deposits,
-      depositTerrains: config.deposits.map((d) => d.terrains.map((t) => terrainId(config, t))),
-      mineralScarcity: config.generation.mineralScarcity,
-      trees: config.trees,
-      cliffStep: config.cliffStep,
-    };
+    const input = inputFor(plan);
     layers.setGenerator((index) => fillChunk(state, input, index));
     return state;
   },

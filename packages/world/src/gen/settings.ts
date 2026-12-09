@@ -18,6 +18,13 @@ export interface GenerationSettings {
   mineralScarcity: number;
   /** Start positions to place. */
   starts: number;
+  /**
+   * How much the land limits building, in percent (100 = normal; the New Game
+   * screen offers 50 gentle, 100 normal, 160 rugged): how much of the land
+   * stands on plateaus behind cliffs, how few ramps lead up, how much of each
+   * mountain range is impassable peak, and how often rivers run in gorges.
+   */
+  ruggedness: number;
 }
 
 /** One kind of hidden mineral deposit. */

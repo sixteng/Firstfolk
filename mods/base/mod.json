@@ -23,7 +23,8 @@
         "riverThreshold": 120,
         "lakeMinDepth": 3,
         "mineralScarcity": 100,
-        "starts": 1
+        "starts": 1,
+        "ruggedness": 100
       },
       "deposits": [
         {

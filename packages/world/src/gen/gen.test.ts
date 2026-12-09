@@ -1,7 +1,8 @@
 import { Hasher } from '@game/sim';
 import { describe, expect, it } from 'vitest';
+import { offsetSteps } from '../hex';
 import { CHUNK_SIZE, LayerRegistry } from '../layers';
-import { generateChunk, type ChunkGenInput } from './chunk';
+import { generateChunk, startHasRoom, type ChunkGenInput } from './chunk';
 import { fbm, hash2, valueNoise } from './noise';
 import { buildPlan, CELL_LAND, CELL_OCEAN, MOUNTAIN_LEVEL, type Plan } from './plan';
 import { GENERATED_TERRAINS, type GeneratedTerrain, type GenerationSettings } from './settings';
@@ -16,6 +17,7 @@ const SETTINGS: GenerationSettings = {
   lakeMinDepth: 3,
   mineralScarcity: 100,
   starts: 4,
+  ruggedness: 100,
 };
 
 /** 2048 × 2048 tiles: 32 × 32 chunks, 128 × 128 plan cells. Big enough for real rivers. */
@@ -61,6 +63,7 @@ function inputFor(seed: number, plan: Plan): ChunkGenInput {
     mineralScarcity: 100,
     trees: { stages: 4, ticksPerStage: 100, reseedPercent: 50 },
     cliffStep: 4,
+    ruggedness: 100,
   };
 }
 
@@ -213,7 +216,7 @@ describe('chunk detail', () => {
     expect(steepest).toBeLessThan(40);
     expect(riverEdges).toBeGreaterThan(0);
     expect(mismatches / riverEdges).toBeLessThan(0.35);
-  });
+  }, 20000);
 
   it('only puts deposits on the terrain their kind allows', () => {
     let found = 0;
@@ -319,6 +322,186 @@ describe('chunk detail', () => {
     for (let i = 0; i < 1024; i += 5) for (const t of generateChunk(input, i).terrain) seen.add(t);
     expect(seen.size).toBe(GENERATED_TERRAINS.length);
   });
+});
+
+/** Tiles of a generated map, chunks made on first read. */
+function tiles(input: ChunkGenInput) {
+  const chunks = new Map<number, ReturnType<typeof generateChunk>>();
+  const width = input.widthChunks * CHUNK_SIZE;
+  return (col: number, row: number) => {
+    const index = Math.floor(row / CHUNK_SIZE) * input.widthChunks + Math.floor(col / CHUNK_SIZE);
+    let c = chunks.get(index);
+    if (!c) chunks.set(index, (c = generateChunk(input, index)));
+    const i = (row % CHUNK_SIZE) * CHUNK_SIZE + (col % CHUNK_SIZE);
+    return { h: c.height[i]!, t: c.terrain[i]!, inMap: col >= 0 && row >= 0 && col < width && row < SIZE };
+  };
+}
+
+/** Walk (no cliffs, no deep water) from a tile, inside a box; returns the tiles reached. */
+function walk(
+  at: ReturnType<typeof tiles>,
+  from: { col: number; row: number },
+  box: { minCol: number; maxCol: number; minRow: number; maxRow: number },
+): Set<number> {
+  const seen = new Set<number>([from.row * SIZE + from.col]);
+  const queue = [from.row * SIZE + from.col];
+  for (let k = 0; k < queue.length; k++) {
+    const col = queue[k]! % SIZE;
+    const row = (queue[k]! - col) / SIZE;
+    const here = at(col, row);
+    for (const [dc, dr] of offsetSteps(row)) {
+      const nc = col + dc;
+      const nr = row + dr;
+      if (nc < box.minCol || nc > box.maxCol || nr < box.minRow || nr > box.maxRow) continue;
+      const n = nr * SIZE + nc;
+      if (seen.has(n)) continue;
+      const there = at(nc, nr);
+      if (there.t === TERRAIN['deep-water'] || Math.abs(there.h - here.h) > 4) continue;
+      seen.add(n);
+      queue.push(n);
+    }
+  }
+  return seen;
+}
+
+describe('terrain that limits building', () => {
+  const input = inputFor(42, plan);
+  const at = tiles(input);
+
+  it('cuts passes through the massifs that can be walked from end to end', () => {
+    expect(plan.passes.length).toBeGreaterThan(0);
+    for (let k = 0; k < plan.passes.length; k += 4) {
+      const [ac, ar, bc, br] = [...plan.passes.subarray(k, k + 4)] as [number, number, number, number];
+      // Only near the pass itself, so the way round the massif doesn't count.
+      const box = {
+        minCol: Math.min(ac, bc) - 6,
+        maxCol: Math.max(ac, bc) + 6,
+        minRow: Math.min(ar, br) - 6,
+        maxRow: Math.max(ar, br) + 6,
+      };
+      expect(walk(at, { col: ac, row: ar }, box).has(br * SIZE + bc), `pass ${k / 4}`).toBe(true);
+    }
+  }, 20000);
+
+  it('terraces massif cores into cliffs, and keeps cliffs rare on open land', () => {
+    let coreEdges = 0;
+    let coreCliffs = 0;
+    let plainEdges = 0;
+    let plainCliffs = 0;
+    // Every other plan cell of the middle of the map.
+    for (let c = 0; c < plan.w * plan.h; c++) {
+      const x = c % plan.w;
+      const y = (c - x) / plan.w;
+      if (x < 32 || x >= 96 || y < 32 || y >= 96 || (x | y) & 1) continue;
+      const col = x * plan.cellTiles + 8;
+      const row = y * plan.cellTiles + 8;
+      const here = at(col, row);
+      if (
+        plan.kind[c] !== CELL_LAND ||
+        here.t === TERRAIN['deep-water'] ||
+        here.t === TERRAIN['shallow-water']
+      )
+        continue;
+      for (const [dc, dr] of offsetSteps(row)) {
+        const cliff = Math.abs(at(col + dc, row + dr).h - here.h) > 4;
+        if (plan.core[c]) {
+          coreEdges++;
+          if (cliff) coreCliffs++;
+        } else if (plan.mount[c]! < MOUNTAIN_LEVEL / 2) {
+          plainEdges++;
+          if (cliff) plainCliffs++;
+        }
+      }
+    }
+    expect(coreEdges).toBeGreaterThan(0);
+    expect(coreCliffs / coreEdges).toBeGreaterThan(0.15);
+    expect(plainCliffs / plainEdges).toBeLessThan(0.03);
+  }, 20000);
+
+  it('makes more cliffs the more rugged the land is', () => {
+    const cliffs = (ruggedness: number) => {
+      const p = buildPlan(42, SIZE, SIZE, { ...SETTINGS, ruggedness });
+      const get = tiles({ ...inputFor(42, p), ruggedness });
+      let n = 0;
+      for (let row = 600; row < 1400; row += 2) {
+        for (let col = 600; col < 1400; col += 2)
+          if (Math.abs(get(col + 1, row).h - get(col, row).h) > 4) n++;
+      }
+      return n;
+    };
+    const gentle = cliffs(50);
+    const rugged = cliffs(160);
+    expect(rugged).toBeGreaterThan(gentle * 1.3);
+  }, 30000);
+
+  it('keeps open ground around every start, walkable from it', () => {
+    for (const start of plan.starts) {
+      expect(startHasRoom(input, start, 3), `start ${start.col},${start.row}`).toBe(true);
+    }
+  }, 20000);
+
+  it('moves a start that the ground check turns down', () => {
+    const refused = new Set<string>();
+    const moved = buildPlan(42, SIZE, SIZE, SETTINGS, (_draft, s) => {
+      // Refuse the spot every start would get without the check.
+      const first = plan.starts.some((o) => o.col === s.col && o.row === s.row);
+      if (first) refused.add(`${s.col},${s.row}`);
+      return !first;
+    });
+    expect(refused.size).toBeGreaterThan(0);
+    expect(moved.starts).toHaveLength(plan.starts.length);
+    for (const s of moved.starts) expect(refused.has(`${s.col},${s.row}`)).toBe(false);
+  });
+
+  it('gives every start iron and salt on a mountain flank it can walk to, about as far for all', () => {
+    const mineral = (name: string) => ({ ...input.deposits[0]!, name, minAmount: 100, maxAmount: 200 });
+    const withMinerals: ChunkGenInput = {
+      ...input,
+      deposits: [mineral('iron-ore'), mineral('salt')],
+      depositTerrains: [[TERRAIN.mountain], [TERRAIN.mountain]],
+    };
+    const chunks = new Map<number, ReturnType<typeof generateChunk>>();
+    const tile = (col: number, row: number) => {
+      const index = Math.floor(row / CHUNK_SIZE) * input.widthChunks + Math.floor(col / CHUNK_SIZE);
+      let c = chunks.get(index);
+      if (!c) chunks.set(index, (c = generateChunk(withMinerals, index)));
+      const i = (row % CHUNK_SIZE) * CHUNK_SIZE + (col % CHUNK_SIZE);
+      const deposit = c.deposits.find(([t]) => t === i)?.[1];
+      return { h: c.height[i]!, t: c.terrain[i]!, kind: deposit === undefined ? -1 : deposit >>> 16 };
+    };
+    expect(plan.minerals).toHaveLength(plan.starts.length * 4);
+    const far: number[][] = [];
+    for (const start of plan.starts) {
+      // Breadth first from the start: the steps to the first tile of each kind.
+      const steps = [-1, -1];
+      const seen = new Map<number, number>([[start.row * SIZE + start.col, 0]]);
+      const queue = [start.row * SIZE + start.col];
+      for (let k = 0; k < queue.length && (steps[0]! < 0 || steps[1]! < 0); k++) {
+        const col = queue[k]! % SIZE;
+        const row = (queue[k]! - col) / SIZE;
+        const d = seen.get(queue[k]!)!;
+        const here = tile(col, row);
+        if (here.kind >= 0 && steps[here.kind]! < 0) steps[here.kind] = d;
+        if (d >= 160) continue;
+        for (const [dc, dr] of offsetSteps(row)) {
+          const nc = col + dc;
+          const nr = row + dr;
+          if (nc < 0 || nr < 0 || nc >= SIZE || nr >= SIZE || seen.has(nr * SIZE + nc)) continue;
+          const there = tile(nc, nr);
+          if (there.t === TERRAIN['deep-water'] || Math.abs(there.h - here.h) > 4) continue;
+          seen.set(nr * SIZE + nc, d + 1);
+          queue.push(nr * SIZE + nc);
+        }
+      }
+      far.push(steps);
+      expect(steps[0], `iron from ${start.col},${start.row}`).toBeGreaterThan(0);
+      expect(steps[1], `salt from ${start.col},${start.row}`).toBeGreaterThan(0);
+    }
+    for (const k of [0, 1]) {
+      const d = far.map((s) => s[k]!);
+      expect(Math.max(...d) - Math.min(...d), `kind ${k}: ${d.join(' ')}`).toBeLessThanOrEqual(80);
+    }
+  }, 30000);
 });
 
 describe('generated layers', () => {

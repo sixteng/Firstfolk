@@ -11,6 +11,7 @@ export interface MapSettings {
   mountains: number;
   minerals: number;
   climate: number;
+  ruggedness: number;
 }
 
 export interface MapChoice {
@@ -23,7 +24,7 @@ export interface MapOption {
   label: string;
   /** What it changes, for a tooltip. */
   help: string;
-  /** Exactly four choices: the seed code holds two bits per setting. */
+  /** At most four choices: the seed code holds two bits per setting. */
   choices: readonly MapChoice[];
   /** The level a new game starts with. */
   normal: number;
@@ -64,7 +65,7 @@ export const MAP_OPTIONS: readonly MapOption[] = [
       { label: 'Few', value: 8 },
       { label: 'Normal', value: 14 },
       { label: 'Many', value: 22 },
-      { label: 'Rugged', value: 30 },
+      { label: 'Very many', value: 30 },
     ],
     normal: 1,
   },
@@ -92,6 +93,17 @@ export const MAP_OPTIONS: readonly MapOption[] = [
     ],
     normal: 1,
   },
+  {
+    key: 'ruggedness',
+    label: 'Terrain',
+    help: 'How much cliffs, plateaus, peaks and gorges limit where you can build and walk.',
+    choices: [
+      { label: 'Gentle', value: 50 },
+      { label: 'Normal', value: 100 },
+      { label: 'Rugged', value: 160 },
+    ],
+    normal: 1,
+  },
 ];
 
 export const NORMAL_MAP: MapSettings = Object.fromEntries(
@@ -103,6 +115,16 @@ function choiceOf(settings: MapSettings, key: keyof MapSettings): number {
   const choice = option.choices[settings[key]];
   if (!choice) throw new Error(`Map setting "${key}" has no level ${settings[key]}`);
   return choice.value;
+}
+
+/**
+ * Map settings from a save: older saves lack settings added since, which
+ * read as their normal level. Null if any setting is not a valid level.
+ */
+export function readMapSettings(value: unknown): MapSettings | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const map = { ...NORMAL_MAP, ...(value as Partial<MapSettings>) };
+  return isMapSettings(map) ? map : null;
 }
 
 /** True if every setting is a valid level. */
@@ -127,6 +149,7 @@ export function mapConfig(settings: MapSettings): ConfigLayer {
         mountainPercent: choiceOf(settings, 'mountains'),
         mineralScarcity: choiceOf(settings, 'minerals'),
         climateStrength: choiceOf(settings, 'climate'),
+        ruggedness: choiceOf(settings, 'ruggedness'),
       },
     },
   };
@@ -185,13 +208,22 @@ export function rulesConfig(rules: Partial<GameRules> | undefined): ConfigLayer 
 // ---- Seed codes -------------------------------------------------------------
 //
 // A seed code is 10 characters of Crockford base32 ("K7Q2M-9XFA3"): 50 bits
-// holding, from the top, a 4-bit check digit, a 4-bit format version, 2 bits per
+// holding, from the top, a 4-bit check digit, a 4-bit format field, 2 bits per
 // map setting and the 32-bit seed. The check catches most typos. It is
 // case-insensitive, and O, I and L read as 0, 1 and 1, so a code read aloud or
 // copied by hand still works.
+//
+// The format field is 1 for the first codes (no Terrain setting: they read as
+// Normal terrain), or 2 + the Terrain level: the setting added later rides in
+// the field, so codes stayed 10 characters.
 
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
-const CODE_VERSION = 1;
+/** Format field of the first codes, and the one Terrain levels count up from. */
+const CODE_VERSION_1 = 1;
+const CODE_VERSION_2 = 2;
+/** The settings with two bits each in the code; Terrain rides in the format field. */
+const CODED_OPTIONS = MAP_OPTIONS.filter((o) => o.key !== 'ruggedness');
+const NORMAL_RUGGEDNESS = MAP_OPTIONS.find((o) => o.key === 'ruggedness')!.normal;
 const CODE_CHARS = 10;
 const SEED_SPAN = 0x1_0000_0000;
 const SETTING_BITS = 2;
@@ -213,8 +245,8 @@ export function encodeMapCode(seed: number, map: MapSettings): string {
   if (!Number.isInteger(seed) || seed < 0 || seed >= SEED_SPAN)
     throw new Error('Seed must be a 32-bit number');
   if (!isMapSettings(map)) throw new Error('Bad map settings');
-  let high = CODE_VERSION;
-  for (const o of MAP_OPTIONS) high = high * (1 << SETTING_BITS) + map[o.key];
+  let high = CODE_VERSION_2 + map.ruggedness;
+  for (const o of CODED_OPTIONS) high = high * (1 << SETTING_BITS) + map[o.key];
   // high has at most 14 bits, so high * 2^32 + seed stays below 2^53.
   let value = high * SEED_SPAN + seed;
   const digits: number[] = [];
@@ -247,11 +279,13 @@ export function parseMapCode(text: string): MapCode | null {
   const seed = value % SEED_SPAN;
   let high = Math.floor(value / SEED_SPAN);
   const levels: number[] = [];
-  for (let i = 0; i < MAP_OPTIONS.length; i++) {
+  for (let i = 0; i < CODED_OPTIONS.length; i++) {
     levels.unshift(high % (1 << SETTING_BITS));
     high = Math.floor(high / (1 << SETTING_BITS));
   }
-  if (high !== CODE_VERSION) return null;
-  const map = Object.fromEntries(MAP_OPTIONS.map((o, i) => [o.key, levels[i]])) as unknown as MapSettings;
+  if (high < CODE_VERSION_1) return null;
+  const ruggedness = high === CODE_VERSION_1 ? NORMAL_RUGGEDNESS : high - CODE_VERSION_2;
+  const map = Object.fromEntries(CODED_OPTIONS.map((o, i) => [o.key, levels[i]])) as unknown as MapSettings;
+  map.ruggedness = ruggedness;
   return isMapSettings(map) ? { seed, map } : null;
 }

@@ -14,13 +14,16 @@ import { startGame, type GameSetup } from './saveGame';
 export const FINGERPRINT_CASES: readonly { name: string; setup: GameSetup; ticks: number }[] = [
   { name: 'seed 1, normal map', setup: { seed: 1, map: { ...NORMAL_MAP } }, ticks: 3000 },
   {
-    name: 'big seed, small wet rugged scarce extreme map',
-    setup: { seed: 0xdeadbeef, map: { size: 0, water: 2, mountains: 3, minerals: 3, climate: 3 } },
+    name: 'big seed, small wet mountainous scarce extreme rugged map',
+    setup: {
+      seed: 0xdeadbeef,
+      map: { size: 0, water: 2, mountains: 3, minerals: 3, climate: 3, ruggedness: 2 },
+    },
     ticks: 600,
   },
   {
-    name: 'seed 0, huge dry flat rich mild map',
-    setup: { seed: 0, map: { size: 3, water: 0, mountains: 0, minerals: 0, climate: 0 } },
+    name: 'seed 0, huge dry flat rich mild gentle map',
+    setup: { seed: 0, map: { size: 3, water: 0, mountains: 0, minerals: 0, climate: 0, ruggedness: 0 } },
     ticks: 300,
   },
 ];

@@ -1,5 +1,5 @@
 import { Rng } from '@game/sim';
-import { AXIAL_DIRECTIONS, axialToOffset, hexDistance, offsetToAxial } from '../hex';
+import { AXIAL_DIRECTIONS, axialToOffset, hexDistance, offsetSteps, offsetToAxial } from '../hex';
 import { CHUNK_SHIFT, CHUNK_SIZE, CHUNK_TILES } from '../layers';
 import { clamp, fbm, hash2, NOISE_MAX, ridged, subSeed, valueNoise } from './noise';
 import { CELL_LAKE, CELL_LAND, CELL_OCEAN, MOUNTAIN_LEVEL, OCEAN_BODY, type Plan } from './plan';
@@ -21,6 +21,8 @@ export interface ChunkGenInput {
   trees: TreeConfig;
   /** Height step above which nobody can walk (World's cliffStep). Cliffs and ramps are made to fit it. */
   cliffStep: number;
+  /** Generation setting: how much the land limits building (see GenerationSettings.ruggedness). */
+  ruggedness: number;
 }
 
 /** One generated chunk, in local tile order (row-major, 64 × 64). */
@@ -53,7 +55,61 @@ const SALT = {
   deposits: 17,
   grove: 18,
   startKit: 19,
+  plateau: 20,
+  ramps: 21,
+  gorges: 22,
 } as const;
+
+// ---- Terrain that limits building -------------------------------------------
+//
+// Cliffs come from height: a step of more than cliffStep between neighbours
+// can't be walked (pathfinding's rule). The generator makes them on purpose:
+//  - massif cores (mountain strength at or above the plan's coreLevel) are
+//    terraced into ledges one TIER apart, so peaks can't be crossed, except
+//    along the plan's passes, which are smooth saddles from flank to flank;
+//  - plateaus: where the plateau noise passes a threshold the land stands one
+//    TIER higher (two past a second threshold), so their edges are cliff lines
+//    (escarpments), except in ramp patches, where the edge eases up gently;
+//  - gorges: where a river runs through a plateau or deep between mountains,
+//    in gorge stretches its banks stay high and its water is deep: no ford.
+// Start positions keep a ring of open ground: plateaus fade out around them.
+
+/** Height of one terrace or plateau step, above cliffStep by enough that slopes under it never hide it. */
+const tierOf = (cliffStep: number) => cliffStep + 4;
+/** Mountain strength over which a core's terraces fade in. */
+const CORE_BLEND = 16;
+/** Half width of a pass's floor, and the band over which its walls rise to the mountain, in tiles. */
+const PASS_HALF = 2.5;
+const PASS_BLEND = 4;
+/** Steepest a pass climbs, in height units per tile: under cliffStep, with room for rounding. */
+const PASS_GRADE = 2;
+/** Plateau noise around the threshold over which a ramp eases up, each way. */
+const RAMP_SPREAD = 3200;
+/** Second plateau tier this far above the first threshold. */
+const SECOND_TIER = 7000;
+/** Plateaus fade out from this many tiles around a start to none within START_OPEN. */
+const START_OPEN = 16;
+const START_FADE = 8;
+/** Water below the banks at least this deep between mountains makes a gorge. */
+const GORGE_DEPTH = 10;
+
+/** First plateau threshold: lower when rugged, so more land stands on plateaus. */
+const plateauLevel = (ruggedness: number) => 40000 - (ruggedness - 100) * 60;
+/** Ramp patches where the ramp noise is above this: fewer when rugged. */
+const rampLevel = (ruggedness: number) => 40000 + ruggedness * 60;
+/** Gorge stretches where the gorge noise is below this: more when rugged. */
+const gorgeLevel = (ruggedness: number) => ruggedness * 250;
+
+interface Pass {
+  ax: number;
+  ay: number;
+  bx: number;
+  by: number;
+  /** Floor height at each end, and how high the saddle rises over the straight line. */
+  ha: number;
+  hb: number;
+  hump: number;
+}
 
 /** Bilinear interpolation of a plan field between cell centres, ×16 for precision. */
 function sampler(plan: Plan) {
@@ -174,6 +230,77 @@ function traceRivers(input: ChunkGenInput, baseCol: number, baseRow: number): Ri
   return { edge, level, body, halfWidth };
 }
 
+/** The ground's height from the plan alone: the plan's height, small bumps, crags in the mountains. */
+function baseHeight(
+  input: ChunkGenInput,
+  sample: ReturnType<typeof sampler>,
+  col: number,
+  row: number,
+  detailSeed = subSeed(input.seed, SALT.detail),
+  ruggedSeed = subSeed(input.seed, SALT.rugged),
+): number {
+  const { plan } = input;
+  const m = sample(plan.mount, col, row) >> 4;
+  let h = sample(plan.elev, col, row) >> 4;
+  h += Math.floor((valueNoise(detailSeed, col, row, 3) - 32768) / 10923);
+  h += Math.floor((m * m * ridged(ruggedSeed, col, row, 4, 3)) / (65025 * 1365));
+  return h;
+}
+
+/** A tile's place in the hex layout, in units of hex width (as rivers use). */
+const layoutX = (col: number, row: number) => col + (row & 1) * 0.5;
+const layoutY = (row: number) => row * ROW_SPACING;
+
+/** The plan's passes that can reach this chunk, with their floor heights. */
+function passesNear(
+  input: ChunkGenInput,
+  sample: ReturnType<typeof sampler>,
+  baseCol: number,
+  baseRow: number,
+): Pass[] {
+  const { passes } = input.plan;
+  const reach = PASS_HALF + PASS_BLEND + 1;
+  const out: Pass[] = [];
+  for (let k = 0; k + 3 < passes.length; k += 4) {
+    const [c0, r0, c1, r1] = [passes[k]!, passes[k + 1]!, passes[k + 2]!, passes[k + 3]!];
+    if (
+      Math.max(c0, c1) + reach < baseCol ||
+      Math.min(c0, c1) - reach >= baseCol + CHUNK_SIZE ||
+      Math.max(r0, r1) + reach < baseRow ||
+      Math.min(r0, r1) - reach >= baseRow + CHUNK_SIZE
+    ) {
+      continue;
+    }
+    const ax = layoutX(c0, r0);
+    const ay = layoutY(r0);
+    const bx = layoutX(c1, r1);
+    const by = layoutY(r1);
+    const ha = baseHeight(input, sample, c0, r0);
+    const hb = baseHeight(input, sample, c1, r1);
+    const len = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
+    // A saddle a little above the straight line, as long as the climb stays gentle.
+    const hump = clamp(Math.floor((PASS_GRADE * len - Math.abs(hb - ha)) / 4), 0, 12);
+    out.push({ ax, ay, bx, by, ha, hb, hump });
+  }
+  return out;
+}
+
+/** Where a tile lies against a pass: its floor height there and how far off the centre line. Null if beyond the walls. */
+function passFloor(ps: Pass, col: number, row: number): { floor: number; dist: number } | null {
+  const px = layoutX(col, row);
+  const py = layoutY(row);
+  const dx = ps.bx - ps.ax;
+  const dy = ps.by - ps.ay;
+  const len2 = dx * dx + dy * dy;
+  let t = len2 > 0 ? ((px - ps.ax) * dx + (py - ps.ay) * dy) / len2 : 0;
+  t = t < 0 ? 0 : t > 1 ? 1 : t;
+  const qx = ps.ax + dx * t - px;
+  const qy = ps.ay + dy * t - py;
+  const dist = Math.sqrt(qx * qx + qy * qy);
+  if (dist >= PASS_HALF + PASS_BLEND) return null;
+  return { floor: Math.floor(ps.ha + (ps.hb - ps.ha) * t + ps.hump * 4 * t * (1 - t)), dist };
+}
+
 /** Fill one chunk from the plan. A pure function of the input and the chunk index. */
 export function generateChunk(input: ChunkGenInput, index: number): ChunkArrays {
   const { plan, terrain: T, seed } = input;
@@ -196,6 +323,22 @@ export function generateChunk(input: ChunkGenInput, index: number): ChunkArrays 
   const swampSeed = subSeed(seed, SALT.swamp);
   const treeSeed = subSeed(seed, SALT.trees);
   const groveSeed = subSeed(seed, SALT.grove);
+  const plateauSeed = subSeed(seed, SALT.plateau);
+  const rampSeed = subSeed(seed, SALT.ramps);
+  const gorgeSeed = subSeed(seed, SALT.gorges);
+  const tier = tierOf(input.cliffStep);
+  const level1 = plateauLevel(input.ruggedness);
+  const rampAt = rampLevel(input.ruggedness);
+  const gorgeAt = gorgeLevel(input.ruggedness);
+  const coreFrom = plan.coreLevel - CORE_BLEND;
+  const passes = passesNear(input, sample, baseCol, baseRow);
+  const starts = plan.starts
+    .filter(
+      (st) =>
+        Math.abs(st.col - (baseCol + CHUNK_SIZE / 2)) <= CHUNK_SIZE / 2 + START_OPEN + START_FADE + 1 &&
+        Math.abs(st.row - (baseRow + CHUNK_SIZE / 2)) <= CHUNK_SIZE / 2 + START_OPEN + START_FADE + 1,
+    )
+    .map((st) => offsetToAxial(st.col, st.row));
 
   for (let ly = 0; ly < CHUNK_SIZE; ly++) {
     const row = baseRow + ly;
@@ -205,14 +348,53 @@ export function generateChunk(input: ChunkGenInput, index: number): ChunkArrays 
 
       // Height: the plan, plus small bumps, plus crags in the mountains.
       const m = sample(plan.mount, col, row) >> 4;
-      let h = sample(plan.elev, col, row) >> 4;
-      h += Math.floor((valueNoise(detailSeed, col, row, 3) - 32768) / 10923);
-      h += Math.floor((m * m * ridged(ruggedSeed, col, row, 4, 3)) / (65025 * 1365));
+      const base = baseHeight(input, sample, col, row, detailSeed, ruggedSeed);
+      let h = base;
 
-      // River valleys: banks slope down to the water.
+      // Plateaus: one or two tiers up, behind cliffs, with ramps here and there.
+      let raise: number;
+      {
+        const p = fbm(plateauSeed, col, row, 7, 2);
+        // Plateaus thin out towards the sea, so coasts stay low.
+        const coast = Math.max(0, 48 - sample(plan.seaDist, col, row)) * 150;
+        const ramp = valueNoise(rampSeed, col, row, 4) > rampAt;
+        const step = (threshold: number) =>
+          ramp ? clamp((p - threshold + RAMP_SPREAD) / (2 * RAMP_SPREAD), 0, 1) : p >= threshold ? 1 : 0;
+        let r = step(level1 + coast) + step(level1 + coast + SECOND_TIER);
+        if (r > 0 && starts.length > 0) {
+          const here = offsetToAxial(col, row);
+          let near = Infinity;
+          for (const st of starts) near = Math.min(near, hexDistance(here, st));
+          r *= clamp((near - START_OPEN) / START_FADE, 0, 1);
+        }
+        raise = Math.floor(r * tier);
+        h += raise;
+      }
+
+      // Massif cores: terraces one tier apart, faded in over the core's rim.
+      if (m > coreFrom) {
+        const terrace = Math.floor(h / tier) * tier;
+        h += Math.floor(((terrace - h) * Math.min(CORE_BLEND, m - coreFrom)) / CORE_BLEND);
+      }
+
+      // Passes: a smooth floor from flank to flank, walls rising to the mountain beside it.
+      for (const ps of passes) {
+        const at = passFloor(ps, col, row);
+        if (at === null) continue;
+        h =
+          at.dist <= PASS_HALF
+            ? at.floor
+            : Math.floor(at.floor + ((h - at.floor) * (at.dist - PASS_HALF)) / PASS_BLEND);
+      }
+
+      // River valleys: banks slope down to the water, except in gorges.
       const e = rivers.edge[i]!;
       const lvl = rivers.level[i]!;
-      if (e <= 4) h = Math.min(h, lvl + 1 + Math.max(0, Math.floor(e * 2)));
+      const gorge =
+        e <= 4 &&
+        (raise >= tier || (m >= MOUNTAIN_LEVEL && h - lvl >= GORGE_DEPTH)) &&
+        valueNoise(gorgeSeed, col, row, 6) < gorgeAt;
+      if (e <= 4 && !gorge) h = Math.min(h, lvl + 1 + Math.max(0, Math.floor(e * 2)));
 
       const temp = sample(plan.temp, col, row) >> 4;
       const moist = sample(plan.moist, col, row) >> 4;
@@ -224,20 +406,22 @@ export function generateChunk(input: ChunkGenInput, index: number): ChunkArrays 
       if (e < 0) {
         body = rivers.body[i]!;
         surface = Math.min(lvl, h);
-        deep = rivers.halfWidth[i]! >= 2 && e < -1.5;
+        deep = gorge || (rivers.halfWidth[i]! >= 2 && e < -1.5);
       } else {
+        // Lakes and sea by the ground before plateaus: a plateau never drains a lake.
+        const low = Math.min(h, base);
         const lake = lakeAt(plan, col, row);
-        if (lake >= 0 && h < plan.filled[lake]!) {
+        if (lake >= 0 && low < plan.filled[lake]!) {
           body = plan.body[lake]!;
           surface = plan.filled[lake]!;
-          deep = surface - h > 4;
-        } else if (h < 0) {
+          deep = surface - low > 4;
+        } else if (low < 0) {
           if (nearOcean(plan, col, row)) {
             body = OCEAN_BODY;
             surface = 0;
-            deep = h < DEEP_SEA;
+            deep = low < DEEP_SEA;
           } else {
-            h = 1;
+            h = Math.max(h, 1);
           }
         }
       }
@@ -254,11 +438,13 @@ export function generateChunk(input: ChunkGenInput, index: number): ChunkArrays 
         const forest = fbm(forestSeed, col, row, 5, 3) + (moist - 128) * 120;
         // A ragged foot for mountain ranges instead of a contour line.
         const foot = m + ((valueNoise(swampSeed, col, row, 3) - 32768) >> 10);
+        // Terrain by the ground without the plateau: a plateau of meadow stays meadow.
+        const hc = h - raise;
         let t: GeneratedTerrain;
-        if (h >= ALPINE_HEIGHT || (foot >= MOUNTAIN_LEVEL && h >= MOUNTAIN_HEIGHT)) t = 'mountain';
-        else if (h <= 2 && seaDist < 24) t = 'sand';
+        if (hc >= ALPINE_HEIGHT || (foot >= MOUNTAIN_LEVEL && hc >= MOUNTAIN_HEIGHT)) t = 'mountain';
+        else if (hc <= 2 && seaDist < 24) t = 'sand';
         else if (temp > 215 && moist < 60) t = 'sand';
-        else if (moist >= 170 && h <= 5 && temp >= 90 && valueNoise(swampSeed, col, row, 4) > 38000)
+        else if (moist >= 170 && hc <= 5 && temp >= 90 && valueNoise(swampSeed, col, row, 4) > 38000)
           t = 'swamp';
         else if (forest > FOREST_LEVEL) t = 'forest';
         else if (temp < 55) t = 'tundra';
@@ -277,7 +463,7 @@ export function generateChunk(input: ChunkGenInput, index: number): ChunkArrays 
         const mf = Math.min(255, moist + (e <= 8 ? 60 : 0));
         fertility = Math.floor((((tf * mf) >> 8) * TERRAIN_FERTILITY[t]) / 100);
 
-        const odds = t === 'mountain' && h > 30 ? 0 : treeOdds(t, forest, fbm(groveSeed, col, row, 4, 3));
+        const odds = t === 'mountain' && hc > 30 ? 0 : treeOdds(t, forest, fbm(groveSeed, col, row, 4, 3));
         if ((roll & 0xffff) < odds) {
           const stages = input.trees.stages;
           tree = ((roll >>> 16) & 7) === 0 ? 1 + ((roll >>> 19) % stages) : stages;
@@ -290,6 +476,7 @@ export function generateChunk(input: ChunkGenInput, index: number): ChunkArrays 
 
   placeDeposits(input, index, baseRow, out);
   placeStartKit(input, baseCol, baseRow, out);
+  placeStartMinerals(input, baseCol, baseRow, out);
   return out;
 }
 
@@ -414,6 +601,56 @@ function stampPatch(
   if (added.length === 0) return;
   const replaced = new Set(added.map(([t]) => t));
   out.deposits = [...out.deposits.filter(([t]) => !replaced.has(t)), ...added].sort((a, b) => a[0] - b[0]);
+}
+
+/** Each start's own iron and salt, on the mountain flank the plan picked: the kind and its radius. */
+const START_MINERALS: readonly { name: string; radius: number }[] = [
+  { name: 'iron-ore', radius: 4 },
+  { name: 'salt', radius: 3 },
+];
+
+/**
+ * Stamps every start's iron and salt site (`plan.minerals`) as hidden
+ * deposits on the mountain tiles around it. Other tiles of the site stay as
+ * they are: no mountain, no deposit.
+ */
+function placeStartMinerals(input: ChunkGenInput, baseCol: number, baseRow: number, out: ChunkArrays): void {
+  const { minerals } = input.plan;
+  const added: [number, number][] = [];
+  for (let s = 0; s + 3 < minerals.length; s += 4) {
+    START_MINERALS.forEach((m, k) => {
+      const kind = input.deposits.findIndex((d) => d.name === m.name);
+      if (kind < 0 || minerals[s + 2 * k]! < 0) return;
+      let col = minerals[s + 2 * k]!;
+      const row = minerals[s + 2 * k + 1]!;
+      // Both in one flank cell: salt a little way off the iron.
+      if (k === 1 && col === minerals[s] && row === minerals[s + 1]) col += 6;
+      const r = m.radius;
+      if (col + r + 1 < baseCol || col - r - 1 >= baseCol + CHUNK_SIZE) return;
+      if (row + r < baseRow || row - r >= baseRow + CHUNK_SIZE) return;
+      const d = input.deposits[kind]!;
+      const c = offsetToAxial(col, row);
+      for (let y = Math.max(row - r, baseRow); y <= Math.min(row + r, baseRow + CHUNK_SIZE - 1); y++) {
+        for (
+          let x = Math.max(col - r - 1, baseCol);
+          x <= Math.min(col + r + 1, baseCol + CHUNK_SIZE - 1);
+          x++
+        ) {
+          const dist = hexDistance(c, offsetToAxial(x, y));
+          if (dist > r) continue;
+          const i = ((y - baseRow) << CHUNK_SHIFT) | (x - baseCol);
+          if (out.body[i] || !input.depositTerrains[kind]!.includes(out.terrain[i]!)) continue;
+          const amount = Math.max(d.minAmount, Math.floor((d.maxAmount * (r + 1 - dist)) / (r + 1)));
+          added.push([i, (kind << 16) | Math.min(0xffff, amount)]);
+        }
+      }
+    });
+  }
+  if (added.length === 0) return;
+  const replaced = new Set(added.map(([t]) => t));
+  const kept = new Map<number, number>();
+  for (const [t, v] of added) kept.set(t, v); // salt wins where the two meet
+  out.deposits = [...out.deposits.filter(([t]) => !replaced.has(t)), ...kept].sort((a, b) => a[0] - b[0]);
 }
 
 /** Fertility multiplier per terrain, percent. */
@@ -568,4 +805,64 @@ function placeDeposits(input: ChunkGenInput, index: number, baseRow: number, out
   for (const t of [...kinds.keys()].sort((a, b) => a - b)) {
     out.deposits.push([t, (kinds.get(t)! << 16) | Math.min(0xffff, amounts.get(t)!)]);
   }
+}
+
+/** Tiles around a start the open-land check looks at, and the share of them that must be open. */
+const START_ROOM_RADIUS = 14;
+const START_ROOM_PERCENT = 60;
+
+/**
+ * Whether a start position has room to grow: of the tiles within
+ * START_ROOM_RADIUS, enough are open land (not water or mountain, gentle
+ * enough to build on) that its people can walk to without crossing a cliff.
+ * Generates the chunks around it to see; `input.plan.starts` should hold it,
+ * so the start's own open ring and kit are there.
+ */
+export function startHasRoom(
+  input: ChunkGenInput,
+  start: { col: number; row: number },
+  maxSlope: number,
+): boolean {
+  const T = input.terrain;
+  const water = (t: number) => t === T['deep-water'] || t === T['shallow-water'];
+  const chunks = new Map<number, ChunkArrays>();
+  const heightChunks = Math.ceil(input.heightTiles / CHUNK_SIZE);
+  const tile = (col: number, row: number): { h: number; t: number } | null => {
+    if (col < 0 || row < 0 || col >= input.widthChunks * CHUNK_SIZE || row >= input.heightTiles) return null;
+    const index = (row >> CHUNK_SHIFT) * input.widthChunks + (col >> CHUNK_SHIFT);
+    if (index >= input.widthChunks * heightChunks) return null;
+    let data = chunks.get(index);
+    if (!data) chunks.set(index, (data = generateChunk(input, index)));
+    const i = ((row & (CHUNK_SIZE - 1)) << CHUNK_SHIFT) | (col & (CHUNK_SIZE - 1));
+    return { h: data.height[i]!, t: data.terrain[i]! };
+  };
+  const origin = offsetToAxial(start.col, start.row);
+  const here = tile(start.col, start.row);
+  if (!here || water(here.t)) return false;
+  const key = (col: number, row: number) => row * 65536 + col;
+  const seen = new Set<number>([key(start.col, start.row)]);
+  const queue: [number, number][] = [[start.col, start.row]];
+  let open = 0;
+  let total = 0;
+  for (let r = -START_ROOM_RADIUS; r <= START_ROOM_RADIUS; r++)
+    total += 2 * START_ROOM_RADIUS + 1 - Math.abs(r);
+  for (let k = 0; k < queue.length; k++) {
+    const [col, row] = queue[k]!;
+    const at = tile(col, row)!;
+    let gentle = at.t !== T.mountain;
+    for (const [dc, dr] of offsetSteps(row)) {
+      const nc = col + dc;
+      const nr = row + dr;
+      const n = tile(nc, nr);
+      if (!n) continue;
+      const step = Math.abs(n.h - at.h);
+      if (step > maxSlope) gentle = false;
+      if (water(n.t) || step > input.cliffStep || seen.has(key(nc, nr))) continue;
+      if (hexDistance(origin, offsetToAxial(nc, nr)) > START_ROOM_RADIUS) continue;
+      seen.add(key(nc, nr));
+      queue.push([nc, nr]);
+    }
+    if (gentle) open++;
+  }
+  return open * 100 >= total * START_ROOM_PERCENT;
 }

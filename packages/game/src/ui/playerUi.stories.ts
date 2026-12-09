@@ -252,6 +252,19 @@ const placement = stories(
       },
     ),
     ui(
+      'Refused on a mountain',
+      placeAt('woodcutter', (d) =>
+        must(
+          d.world.q<{ col: number; row: number } | null>(`find mountain ${hq(d).col} ${hq(d).row} 128`),
+          'mountain tile',
+        ),
+      ),
+      {
+        notes:
+          'Mountains take only mines, quarries and prospectors: a woodcutter there is refused, and the tip says so. Next to a cliff edge the tip says that instead.',
+      },
+    ),
+    ui(
       'Depot joining a network',
       placeAt('depot', (d) =>
         must(
