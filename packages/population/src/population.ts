@@ -1,4 +1,4 @@
-import { defineModule, intArg, maxArgs, type ModuleContext } from '@game/sim';
+import { defineModule, intArg, isInt, isObj, maxArgs, type ModuleContext } from '@game/sim';
 import type { NetworkService, WorkforceService } from '@game/production';
 import type {} from '@game/time';
 import { hexDistance, offsetToAxial } from '@game/world';
@@ -291,8 +291,6 @@ declare module '@game/sim' {
 
 type Ctx = ModuleContext<PopulationConfig>;
 
-const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 const sortedKeys = <V>(map: Map<number, V>) => [...map.keys()].sort((a, b) => a - b);
 
 function newPool(): NetworkPool {

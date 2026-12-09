@@ -1,4 +1,4 @@
-import { defineModule, intArg, maxArgs, wordArg } from '@game/sim';
+import { defineModule, intArg, isInt, maxArgs, wordArg } from '@game/sim';
 import type { NetworkService } from '../interfaces';
 
 /**
@@ -33,7 +33,6 @@ export interface InstantNetworkState {
 }
 
 const key = (network: number, good: string) => `${network}|${good}`;
-const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
 
 function readGoods(d: unknown): { network: number; good: string; amount: number } | null {
   if (typeof d !== 'object' || d === null) return null;

@@ -1,12 +1,14 @@
 import {
   defineModule,
+  type Hasher,
   hashString,
   intArg,
+  isInt,
+  isObj,
   maxArgs,
-  wordArg,
-  type Hasher,
   type ModuleContext,
   type SimModule,
+  wordArg,
 } from '@game/sim';
 import type {} from '@game/time';
 import { compileProduction, type CompiledBuilding, type CompiledData, type LocalAmount } from './compile';
@@ -261,9 +263,6 @@ function toolsHeld(buffer: readonly number[], b: CompiledBuilding): number {
   for (const local of b.toolLocals) n += buffer[local]!;
   return n;
 }
-
-const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
 /**
  * Builds the production module for a set of production data (the merged

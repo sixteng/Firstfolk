@@ -3,7 +3,7 @@ import type { CostField, PathfindingService } from '@game/pathfinding';
 import type { NetworkService } from '@game/production';
 // Type-only: declared by trade, which reads the Keep lists (and wears trade routes).
 import type { KeepLine, KeepListService } from '@game/trade';
-import { defineModule, intArg, maxArgs, wordArg, type ModuleContext } from '@game/sim';
+import { defineModule, intArg, isInt, maxArgs, type ModuleContext, wordArg } from '@game/sim';
 import {
   CHUNK_SHIFT,
   CHUNK_SIZE,
@@ -1122,7 +1122,6 @@ function flushBands(s: LogisticsState, ctx: Ctx): void {
 
 // --- Commands ----------------------------------------------------------------
 
-const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
 const obj = (d: unknown): Record<string, unknown> | null =>
   typeof d === 'object' && d !== null ? (d as Record<string, unknown>) : null;
 const depotArg = (s: LogisticsState, d: unknown): number => {
