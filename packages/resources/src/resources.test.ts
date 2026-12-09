@@ -12,6 +12,7 @@ import {
   hexDistance,
   offsetSteps,
   offsetToAxial,
+  chunkData,
   worldModule,
   type WorldService,
   type WorldState,
@@ -130,6 +131,43 @@ describe('resources', () => {
     expect(world.deposit(at.col, at.row)).toBeNull();
   });
 
+  it('shows visible deposits as outcrops that look used up as they are mined', () => {
+    const { sim, state, world } = makeSim('continents', {
+      world: {
+        deposits: [
+          {
+            name: 'stone',
+            visible: true,
+            terrains: ['mountain'],
+            weight: 1,
+            northBias: 0,
+            nearWater: false,
+            minAmount: 30,
+            maxAmount: 30,
+            minRadius: 0,
+            maxRadius: 0,
+          },
+        ],
+      },
+    });
+    const at = find(state, (c, r) => state.deposits.get(c, r) !== undefined);
+    const index = (at.row >> 6) * state.layers.size.widthChunks + (at.col >> 6);
+    const local = ((at.row & 63) << 6) | (at.col & 63);
+    const stageOf = () => {
+      const o = chunkData(state, index).outcrops;
+      for (let k = 0; k < o.length; k += 3) if (o[k] === local) return o[k + 2];
+      return null;
+    };
+    expect(stageOf()).toBe(0);
+    world.mine(at.col, at.row, 5);
+    expect(stageOf()).toBe(1);
+    world.mine(at.col, at.row, 20);
+    expect(stageOf()).toBe(3);
+    world.mine(at.col, at.row, 5);
+    expect(stageOf()).toBeNull();
+    sim.step();
+  });
+
   it('never runs out when depositsRunOut is off', () => {
     const { state, world, resources } = makeSim('continents', { resources: { depositsRunOut: false } });
     const at = find(state, (c, r) => state.deposits.get(c, r) !== undefined);
@@ -144,6 +182,8 @@ describe('resources', () => {
     expect(resources.canWork('forest', at.col, at.row)).toBe(true);
     resources.take('forest', at.col, at.row);
     expect(state.trees.get(at.col, at.row)).toBe(0);
+    // The felled tree leaves a stump that rots away in time.
+    expect(state.stumps.get(at.col, at.row)).toBe(1);
     while (resources.canWork('forest', at.col, at.row)) resources.take('forest', at.col, at.row);
     // A forester could plant again; World grows the sapling into a fellable tree.
     expect(world.plantTree(at.col, at.row)).toBe(true);

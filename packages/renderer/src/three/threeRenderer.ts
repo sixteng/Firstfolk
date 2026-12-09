@@ -52,10 +52,21 @@ const DEPOSIT_COLORS = [0xb0b0b0, 0x202020, 0xb5562a, 0xffffff, 0xc4793e, 0xff00
 const WATER = new Set(['deep-water', 'shallow-water']);
 /** The logistics module's wear layer: band per tile, muddy bands offset (see the manifest's `paths`). */
 const PATH_LAYER = 'path-band';
+/** World's stump layer: 1 where a felled tree's stump stands. */
+const STUMP_LAYER = 'stumps';
+/** Stone outcrops are drawn a little larger than their model, so a quarry's stone reads from afar. */
+const OUTCROP_SCALE = 1.5;
+/** Nature models the game itself places (not decor): stumps and stone outcrops by depletion stage. */
+const GAME_NATURE = ['stump', 'stone-outcrop-0', 'stone-outcrop-1', 'stone-outcrop-2', 'stone-outcrop-3'];
 
 const HEX_RADIUS = 1;
-/** World units per height step. A little more than true scale, so hills read from above. */
-const HEIGHT_STEP = 0.3;
+/** World units per height step. More than true scale, so hills read from above. */
+const HEIGHT_STEP = 0.42;
+/**
+ * Mountains rise above their height in the game, by this much give or take a
+ * third per tile, so ranges read as rock masses rather than grey ground. Looks only.
+ */
+const MOUNTAIN_LIFT = 1.6;
 /** How far the ground under shallow and deep water sits below the surface, in world units. */
 const SHALLOW_DEPTH = 0.5;
 const DEEP_DEPTH = 1.4;
@@ -66,7 +77,7 @@ const HIGHEST = 256 * HEIGHT_STEP;
 const VIEW_HEIGHT = 60;
 /** Fixed camera angle: offset from the point the camera looks at. No rotation for now. */
 // Far back along the view direction, so the whole map stays in front of the camera at any zoom.
-const CAMERA_OFFSET = new THREE.Vector3(0, 70, 66).setLength(12000);
+const CAMERA_OFFSET = new THREE.Vector3(0, 62, 72).setLength(12000);
 const MIN_ZOOM = 0.004;
 /** Zoom at the start of a game: close enough to see settlers at work. */
 const START_ZOOM = 1.8;
@@ -201,6 +212,8 @@ export async function createThreeRenderer(
   let terrainFlags: number[] = [];
   /** Per terrain: how far below the water surface its ground lies (0 for land). */
   let waterDepth: number[] = [];
+  /** Per terrain: how far tiles rise above their game height (mountains). */
+  let terrainLift: number[] = [];
   let pineTerrains = new Set<number>();
   let matureStage = 1;
   let overview: THREE.Mesh | null = null;
@@ -219,7 +232,15 @@ export async function createThreeRenderer(
 
   /** The ground of a tile in world units; under water, the lake or sea floor below the surface. */
   function heightOf(data: WorldChunkData, i: number): number {
-    return (data.height?.[i] ?? 0) * HEIGHT_STEP - (waterDepth[data.terrain?.[i] ?? 0] ?? 0);
+    const terrain = data.terrain?.[i] ?? 0;
+    let h = (data.height?.[i] ?? 0) * HEIGHT_STEP - (waterDepth[terrain] ?? 0);
+    const lift = terrainLift[terrain] ?? 0;
+    if (lift > 0) {
+      const col = (data.index % widthChunks) * CHUNK_SIZE + (i & (CHUNK_SIZE - 1));
+      const row = Math.floor(data.index / widthChunks) * CHUNK_SIZE + (i >> CHUNK_SHIFT);
+      h += lift * (0.67 + ((tileHash(col, row) >>> 8) & 255) / 384);
+    }
+    return h;
   }
 
   /** Height of the terrain surface at a world point; null off the map. Smooth across tiles. */
@@ -305,6 +326,7 @@ export async function createThreeRenderer(
     };
     for (const stages of Object.values(manifest.trees.models ?? {})) for (const v of stages) check(v);
     for (const rule of manifest.decor ?? []) check(manifest.nature?.[rule.model]);
+    for (const id of GAME_NATURE) check(manifest.nature?.[id]);
     return n;
   };
 
@@ -348,6 +370,18 @@ export async function createThreeRenderer(
     };
     const oldScale = manifest.scale * (manifest.trees.scale ?? 1);
     const nature = (path: string) => library.plain(modelPath(manifest, path, artSeason), 1);
+    /** A catalog nature model by id, its variant picked by the tile hash. */
+    const natureModel = (id: string, hash: number): { path: string; model: Model } | null => {
+      const variants = manifest.nature?.[id] ?? [];
+      const path = variants[hash % Math.max(1, variants.length)];
+      const model = path ? nature(path) : null;
+      return path && model ? { path, model } : null;
+    };
+    // Stone outcrops, by local tile index: their depletion stage.
+    const outcrops = new Map<number, number>();
+    const oc = chunk.outcrops ?? new Int32Array(0);
+    for (let k = 0; k + 2 < oc.length; k += 3) outcrops.set(oc[k]!, oc[k + 2]!);
+    const stumps = chunk.layers?.[STUMP_LAYER];
     for (let i = 0; i < CHUNK_TILES; i++) {
       const col = baseCol + (i & (CHUNK_SIZE - 1));
       const row = baseRow + (i >> CHUNK_SHIFT);
@@ -376,6 +410,21 @@ export async function createThreeRenderer(
           add(`old:${file}`, model, p.x + jx, p.y + jz, yaw, s);
         }
         continue;
+      }
+      const outcrop = outcrops.get(i);
+      if (outcrop !== undefined) {
+        const found = natureModel(`stone-outcrop-${outcrop}`, hash >>> 12);
+        if (found) {
+          add(`o:${found.path}`, found.model, p.x + jx * 0.5, p.y + jz * 0.5, yaw, OUTCROP_SCALE);
+          continue;
+        }
+      }
+      if (stumps?.[i]) {
+        const found = natureModel('stump', hash >>> 12);
+        if (found) {
+          add(`s:${found.path}`, found.model, p.x + jx, p.y + jz, yaw, manifest.trees.modelScale ?? 1);
+          continue;
+        }
       }
       // Decor: first rule whose roll succeeds.
       const name = terrainNames[terrain] ?? '';
@@ -528,7 +577,7 @@ export async function createThreeRenderer(
         const i = chunk.deposits[2 * k]!;
         const kind = chunk.deposits[2 * k + 1]! >>> 16;
         const p = offsetToWorld(base.col + (i & (CHUNK_SIZE - 1)), base.row + (i >> CHUNK_SHIFT), HEX_RADIUS);
-        matrix.makeTranslation(p.x, (chunk.height?.[i] ?? 0) * HEIGHT_STEP + 0.6, p.y);
+        matrix.makeTranslation(p.x, heightOf(chunk, i) + 0.6, p.y);
         deposits.setMatrixAt(k, matrix);
         deposits.setColorAt(k, color.setHex(DEPOSIT_COLORS[kind] ?? MISSING_COLOR));
       }
@@ -656,6 +705,16 @@ export async function createThreeRenderer(
     const t = tileOf(col, row);
     return t !== null && ((terrainFlags[t.data.terrain?.[t.i] ?? 0] ?? 0) & FLAG_LAND) !== 0;
   };
+  /** Open, vegetated land with no tree, stump, rock or worn path: room for a farm's field. */
+  const fieldable = (col: number, row: number): boolean => {
+    if (widthChunks === 0 || col < 0 || row < 0) return false;
+    const t = tileOf(col, row);
+    if (!t) return false;
+    const flags = terrainFlags[t.data.terrain?.[t.i] ?? 0] ?? 0;
+    if ((flags & FLAG_LAND) === 0 || (flags & FLAG_VEGETATED) === 0) return false;
+    if ((t.data.trees?.[t.i] ?? 0) > 0 || (t.data.layers?.[STUMP_LAYER]?.[t.i] ?? 0) > 0) return false;
+    return (t.data.layers?.[PATH_LAYER]?.[t.i] ?? 0) === 0;
+  };
   const entities = new Entities(
     scene,
     objectMaterial,
@@ -664,6 +723,7 @@ export async function createThreeRenderer(
     tileTop,
     (x, z) => groundAt(x, z) ?? 0,
     walkable,
+    fieldable,
     uniforms,
     options.assetUrl ?? (() => null),
   );
@@ -699,6 +759,7 @@ export async function createThreeRenderer(
         waterDepth = world.terrains.map((name) =>
           name === 'deep-water' ? DEEP_DEPTH : name === 'shallow-water' ? SHALLOW_DEPTH : 0,
         );
+        terrainLift = world.terrains.map((name) => (name === 'mountain' ? MOUNTAIN_LIFT : 0));
         pineTerrains = new Set(
           world.terrains.flatMap((name, i) => (manifest.trees.pineTerrains.includes(name) ? [i] : [])),
         );

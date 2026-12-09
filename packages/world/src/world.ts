@@ -119,6 +119,11 @@ export interface WorldState {
    * 1 = growing, 0 = cleared, the booked wake-up only ends the entry.
    */
   treeGrowth: SparseLayerWriter;
+  /** 1 where a felled tree left a stump that hasn't rotted yet. Looks only, but game state. */
+  stumps: DenseLayerWriter;
+  /** Per deposit kind: shown above ground, and its smallest starting amount (for depletion looks). */
+  visibleDeposits: boolean[];
+  depositMin: number[];
   /** Null for the flat test map. */
   plan: Plan | null;
   starts: Offset[];
@@ -138,6 +143,12 @@ export interface WorldChunkData {
   trees: LayerArray | null;
   /** Pairs of (local tile index, (kind << 16) | amount). For debug views only: deposits are hidden. */
   deposits: Int32Array;
+  /**
+   * Deposits that show above ground (stone outcrops): triples of (local tile
+   * index, kind, depletion stage 0..3). Stage 0 until a tile is mined below its
+   * kind's smallest starting amount, then 1..3 as it runs out.
+   */
+  outcrops: Int32Array;
   /** Other modules' layers marked `shown`, by layer id, where the chunk holds data. */
   layers: Record<string, LayerArray>;
 }
@@ -171,6 +182,14 @@ export interface WorldSnapshot {
 }
 
 export const TREE_WAKE = 'world/tree';
+export const STUMP_WAKE = 'world/stump';
+const DEFAULT_STUMP_TICKS = 9000;
+
+/** How far a visible deposit tile looks used up, 0 (full) to 3 (nearly gone). */
+function depletionStage(amount: number, min: number): number {
+  if (amount >= min) return 0;
+  return Math.min(3, 1 + Math.floor(((min - amount) * 3) / min));
+}
 
 function terrainId(config: WorldConfig, name: string): number {
   const id = config.terrains.indexOf(name);
@@ -189,6 +208,9 @@ function checkConfig(config: WorldConfig): void {
   }
   if (!posInt(trees.stages) || trees.stages > 255 || !posInt(trees.ticksPerStage)) {
     throw new Error('trees.stages must be 1..255 and trees.ticksPerStage positive');
+  }
+  if (trees.stumpTicks !== undefined && !(Number.isInteger(trees.stumpTicks) && trees.stumpTicks >= 0)) {
+    throw new Error('trees.stumpTicks must be a non-negative integer');
   }
   if (!pct(fish.recoverPercentPerDay) || fish.stockPerTile < 0) throw new Error('Bad fish config');
   if (!Number.isInteger(config.build.maxSlope) || config.build.maxSlope < 0) {
@@ -257,16 +279,24 @@ function fillChunk(state: WorldState, input: ChunkGenInput, index: number): void
 
 /** One chunk for the renderer. Generates it if needed, which never changes the state hash. */
 export function chunkData(state: WorldState, index: number): WorldChunkData {
+  // Generate first: the deposits below are read tile by tile, which wouldn't.
+  state.layers.ensureChunk(index);
   const width = state.layers.widthTiles;
   const baseCol = (index % state.layers.size.widthChunks) << CHUNK_SHIFT;
   const baseRow = Math.floor(index / state.layers.size.widthChunks) << CHUNK_SHIFT;
   const tiles = state.deposits.tilesInChunk(index);
   const deposits = new Int32Array(tiles.length * 2);
+  const outcrops: number[] = [];
   tiles.forEach((t, k) => {
     const col = t % width;
     const row = (t - col) / width;
-    deposits[2 * k] = ((row - baseRow) << CHUNK_SHIFT) | (col - baseCol);
-    deposits[2 * k + 1] = state.deposits.get(col, row)!;
+    const local = ((row - baseRow) << CHUNK_SHIFT) | (col - baseCol);
+    const value = state.deposits.get(col, row)!;
+    deposits[2 * k] = local;
+    deposits[2 * k + 1] = value;
+    const kind = value >>> 16;
+    if (state.visibleDeposits[kind])
+      outcrops.push(local, kind, depletionStage(value & 0xffff, state.depositMin[kind]!));
   });
   const layers: Record<string, LayerArray> = {};
   for (const layer of state.layers.shownLayers()) {
@@ -279,6 +309,7 @@ export function chunkData(state: WorldState, index: number): WorldChunkData {
     terrain: state.terrain.chunk(index)?.slice() ?? null,
     trees: state.trees.chunk(index)?.slice() ?? null,
     deposits,
+    outcrops: Int32Array.from(outcrops),
     layers,
   };
 }
@@ -418,6 +449,9 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
       waterBody: layers.registerDense({ id: 'water-body', type: 'u16', ...gen }),
       deposits: layers.registerSparse({ id: 'deposits', ...gen }),
       treeGrowth: layers.registerSparse({ id: 'tree-growth', owner: 'world' }),
+      stumps: layers.registerDense({ id: 'stumps', type: 'u8', owner: 'world', shown: true }),
+      visibleDeposits: config.deposits.map((d) => d.visible === true),
+      depositMin: config.deposits.map((d) => d.minAmount),
       plan: null,
       starts: [],
       fish: new Uint32Array(1),
@@ -513,6 +547,13 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
         takeTree(col, row) {
           if (!layers.inBounds(col, row) || state.trees.get(col, row) !== mature) return false;
           state.trees.set(col, row, 0);
+          const stumpTicks = config.trees.stumpTicks ?? DEFAULT_STUMP_TICKS;
+          if (stumpTicks > 0) {
+            // A stump stays until it rots. Felled again before then, the older wake-up clears it early.
+            const time = ctx.service('time');
+            state.stumps.set(col, row, 1);
+            time.wakeAt(time.now() + stumpTicks, STUMP_WAKE, row * layers.widthTiles + col);
+          }
           if (ctx.rng.chance(config.trees.reseedPercent, 100)) bookGrowth(col, row);
           return true;
         },
@@ -520,6 +561,7 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
           if (!layers.inBounds(col, row)) return false;
           const had = state.trees.get(col, row) !== 0;
           if (had) state.trees.set(col, row, 0);
+          if (state.stumps.get(col, row) !== 0) state.stumps.set(col, row, 0);
           // The booked wake-up still comes; it finds the cleared mark and stops.
           if (state.treeGrowth.get(col, row) === 1) state.treeGrowth.set(col, row, 0);
           return had;
@@ -530,6 +572,7 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
           const t = state.terrain.get(col, row);
           if (water.has(t) || t === mountain) return false;
           state.trees.set(col, row, 1);
+          if (state.stumps.get(col, row) !== 0) state.stumps.set(col, row, 0);
           if (mature > 1) bookGrowth(col, row);
           return true;
         },
@@ -553,10 +596,14 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
 
   on: {
     'time/wake': (state, { topic, data }, ctx) => {
-      if (topic !== TREE_WAKE) return;
+      if (topic !== TREE_WAKE && topic !== STUMP_WAKE) return;
       const width = state.layers.widthTiles;
       const col = data % width;
       const row = (data - col) / width;
+      if (topic === STUMP_WAKE) {
+        if (state.stumps.get(col, row) !== 0) state.stumps.set(col, row, 0);
+        return;
+      }
       if (state.treeGrowth.get(col, row) !== 1) {
         state.treeGrowth.delete(col, row);
         return;
@@ -604,6 +651,7 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
           terrain: ctx.config.terrains[state.terrain.get(col, row)] ?? null,
           height: state.height.get(col, row),
           tree: state.trees.get(col, row),
+          stump: state.stumps.get(col, row) !== 0,
           treeGrowing: state.treeGrowth.get(col, row) !== undefined,
           ...climateAt(state, col, row),
           fertility: state.fertility.get(col, row),

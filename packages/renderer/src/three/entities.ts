@@ -1,4 +1,4 @@
-import { offsetToWorld } from '@game/world';
+import { offsetSteps, offsetToWorld } from '@game/world';
 import * as THREE from 'three/webgpu';
 import {
   colourOf,
@@ -10,7 +10,7 @@ import {
   type Socket,
 } from '../assets';
 import type { FrameBuilding, FrameSnapshot, ViewOverrides } from '../renderer';
-import type { SharedUniforms } from './materials';
+import { BUILDING_WORKING, type SharedUniforms } from './materials';
 import type { ModelLibrary } from './models';
 import { PoolSet } from './pool';
 import { Settlers } from './settlers';
@@ -29,6 +29,35 @@ export function tileHash(col: number, row: number): number {
   let h = (Math.imul(col, 73856093) ^ Math.imul(row, 19349663)) >>> 0;
   h = Math.imul(h ^ (h >>> 13), 0x5bd1e995) >>> 0;
   return (h ^ (h >>> 15)) >>> 0;
+}
+
+/** Building types that work fields around them. */
+const FIELD_BUILDINGS = new Set(['farm']);
+/** Fields per farm, on the free tiles within this many steps. */
+const FIELDS_PER_FARM = 6;
+const FIELD_RINGS = 2;
+
+/**
+ * The wheat stage the calendar shows: ploughed in early spring, shoots, tall
+ * and green in early summer, ripe gold from late summer, stubble after the
+ * autumn harvest, bare ploughed soil through winter.
+ */
+export function fieldStageAt(
+  season: string,
+  time: { day: number; daysPerSeason: number } | undefined,
+  overrides: ViewOverrides,
+): string {
+  const through = overrides.season !== null || !time ? 0.5 : time.day / Math.max(1, time.daysPerSeason);
+  switch (season) {
+    case 'spring':
+      return through < 0.35 ? '0' : '1';
+    case 'summer':
+      return through < 0.5 ? '2' : '3';
+    case 'autumn':
+      return through < 0.3 ? '3' : 'stubble';
+    default:
+      return '0';
+  }
 }
 
 /** A porter's position right now. */
@@ -108,6 +137,8 @@ export class Entities {
     private readonly groundAt: (x: number, z: number) => number,
     /** Can a settler walk here (land)? */
     private readonly walkable: (x: number, z: number) => boolean,
+    /** Could a field lie on this tile: open, vegetated land with no tree, rock or worn path? */
+    private readonly fieldable: (col: number, row: number) => boolean,
     uniforms: SharedUniforms,
     url: (file: string) => string | null,
   ) {
@@ -205,6 +236,57 @@ export class Entities {
     return this.m.compose(this.v.set(p.x + dx, this.tileTop(col, row), p.y + dz), this.q, this.s);
   }
 
+  /**
+   * Wheat fields on the open tiles around a farm, growing with the season.
+   * Looks only: the game has no fields as such (a farm works the land in reach),
+   * so the stage follows the calendar, and the tiles are the free ones nearest the farm.
+   */
+  private drawFields(
+    farm: FrameBuilding,
+    sites: Map<number, Site>,
+    siteKey: (col: number, row: number) => number,
+    season: string,
+    stage: string,
+  ): void {
+    const variants = this.manifest.nature?.[`field-wheat-${stage}`];
+    if (!variants || variants.length === 0) return;
+    const centre = offsetToWorld(farm.col, farm.row);
+    const seen = new Set<number>([siteKey(farm.col, farm.row)]);
+    let ring: [number, number][] = [[farm.col, farm.row]];
+    const candidates: [number, number][] = [];
+    for (let r = 0; r < FIELD_RINGS; r++) {
+      const next: [number, number][] = [];
+      for (const [c0, r0] of ring) {
+        for (const [dc, dr] of offsetSteps(r0)) {
+          const c = c0 + dc;
+          const rr = r0 + dr;
+          const key = siteKey(c, rr);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          next.push([c, rr]);
+          candidates.push([c, rr]);
+        }
+      }
+      ring = next;
+    }
+    let placed = 0;
+    for (const [c, r] of candidates) {
+      if (placed >= FIELDS_PER_FARM) break;
+      const p = offsetToWorld(c, r);
+      // Keep the farm's front clear: its door and yard face the camera (south).
+      if (p.y > centre.y && Math.abs(p.x - centre.x) < 1.3) continue;
+      if (sites.has(siteKey(c, r)) || !this.fieldable(c, r)) continue;
+      const hash = tileHash(c, r);
+      const file = variants[hash % variants.length]!;
+      const model = this.lib.plain(modelPath(this.manifest, file, season), 1);
+      if (!model) continue;
+      // Turned by whole sixths so neighbouring fields line up their furrows.
+      const yaw = ((hash >>> 9) % 6) * (Math.PI / 3);
+      this.models.pool(`field:${file}`, model).add(this.place(c, r, 0, 0, yaw), FINISHED);
+      placed++;
+    }
+  }
+
   /** A site's socket in world space: x, z and facing. Falls back to [x, z, yaw] from the centre. */
   private socketAt(
     site: Site,
@@ -297,10 +379,20 @@ export class Entities {
         const progress = progressOf(b.construction);
         this.models
           .pool(`b:${b.type}:${v}`, model)
-          .add(this.place(b.col, b.row, 0, 0, yaw), progress, b.working ? 1 : 0);
+          .add(
+            this.place(b.col, b.row, 0, 0, yaw),
+            progress,
+            b.working ? 1 : 0,
+            b.working ? BUILDING_WORKING + yaw : 0,
+          );
         const site = { col: b.col, row: b.row, yaw, sockets: spec.sockets?.[v] };
         sites.set(siteKey(b.col, b.row), site);
         if (progress >= FINISHED) this.drawWorker(b, site, houses, now, clock);
+      }
+      const fieldStage = fieldStageAt(overrides.season ?? f.time?.season ?? 'summer', f.time, overrides);
+      for (const b of f.buildings ?? []) {
+        if (FIELD_BUILDINGS.has(b.type) && progressOf(b.construction) >= FINISHED)
+          this.drawFields(b, sites, siteKey, season, fieldStage);
       }
 
       // Porters, smoothly between tiles, on the ground, carrying their good.

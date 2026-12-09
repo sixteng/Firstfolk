@@ -20,6 +20,22 @@ export interface Soup {
   glow: Float32Array;
   /** Model height in world units. */
   height: number;
+  /**
+   * Parts that turn (mill sails), per vertex: the hub (x, y, z) and the facing
+   * yaw plus SPIN_FLAG; all zero for parts that stay still. Absent when nothing turns.
+   */
+  spin?: Float32Array;
+}
+
+/** Added to a spinning vertex's facing yaw in `Soup.spin`, so 0 means "doesn't spin". */
+export const SPIN_FLAG = 10;
+/** The art spec draws parts that turn (mill sails) at this stage. */
+const SPIN_STAGE = 4.9;
+
+/** Where a model's turning part turns: its hub and facing, in model units. */
+export interface SpinHub {
+  pos: readonly [number, number, number];
+  yaw: number;
 }
 
 /** Collects triangles, then finishes them into a `Soup`. */
@@ -183,7 +199,7 @@ const SPEC_STAGE_OFFSET = 1;
  * spec's _STAGE/_UNTIL attributes: then a part shows while _STAGE <= progress
  * < _UNTIL, with no rise (the spec's fine stage steps are smooth already).
  */
-export function soupFromGlb(prims: readonly GlbPrimitive[], scale: number): Soup {
+export function soupFromGlb(prims: readonly GlbPrimitive[], scale: number, hub?: SpinHub): Soup {
   const b = new SoupBuilder();
   const tagged: number[] = [];
   eachTriangle(prims, scale, (p, n, c, glow, prim, first) => {
@@ -197,6 +213,23 @@ export function soupFromGlb(prims: readonly GlbPrimitive[], scale: number): Soup
   const soup = b.finish();
   // No rise for tagged parts: a rise height below 0 is never clipped.
   for (const t of tagged) for (let k = 0; k < 3; k++) soup.stage[(t * 3 + k) * 3 + 2] = -1;
+  if (hub) {
+    const spin = new Float32Array((soup.positions.length / 3) * 4);
+    let any = false;
+    for (const t of tagged) {
+      const stage = soup.stage[t * 9]! + 1e-3 - SPEC_STAGE_OFFSET;
+      if (Math.abs(stage - SPIN_STAGE) > 0.04) continue;
+      any = true;
+      for (let k = 0; k < 3; k++) {
+        const o = (t * 3 + k) * 4;
+        spin[o] = hub.pos[0] * scale;
+        spin[o + 1] = hub.pos[1] * scale;
+        spin[o + 2] = hub.pos[2] * scale;
+        spin[o + 3] = hub.yaw + SPIN_FLAG;
+      }
+    }
+    if (any) soup.spin = spin;
+  }
   return soup;
 }
 
