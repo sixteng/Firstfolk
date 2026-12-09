@@ -102,6 +102,23 @@
         "sign": "log_end"
       }
     },
+    "forester": {
+      "$note": "Placeholder: the woodcutter's hut until a forester model is made.",
+      "stages": "stages/woodcutter_hut_stage_{stage}.glb",
+      "placeholder": {
+        "shape": "house",
+        "roof": "thatch",
+        "sign": "leaf"
+      }
+    },
+    "woodworker": {
+      "$note": "Placeholder until a woodworker model is made.",
+      "placeholder": {
+        "shape": "house",
+        "roof": "thatch",
+        "sign": "plank_dark"
+      }
+    },
     "bakery": {
       "placeholder": {
         "shape": "house",
@@ -319,6 +336,12 @@
       "hat": "hat-woodcutter",
       "tool": "tool-axe"
     },
+    "forester": {
+      "hat": "hat-woodcutter"
+    },
+    "woodworker": {
+      "tool": "tool-saw"
+    },
     "sawmill": {
       "tool": "tool-saw"
     },
@@ -436,6 +459,11 @@
     "tools": {
       "shape": "block",
       "colour": "#8a8f96"
+    },
+    "wooden-tools": {
+      "$note": "Placeholder: the tools block in wood colours until wooden tools art is made.",
+      "shape": "block",
+      "colour": "plank"
     },
     "weapons": {
       "shape": "block",
