@@ -637,7 +637,13 @@ function removeDepot(s: LogisticsState, ctx: Ctx, d: number): void {
 }
 
 function keepOf(s: LogisticsState, ctx: Ctx, network: number, g: number): number {
-  return s.keep.get(network)?.get(g) ?? ctx.config.defaultKeep;
+  return s.keep.get(network)?.get(g) ?? defaultKeepOf(ctx, s.goods[g]!);
+}
+
+/** The Keep target a good has until a Keep line is set. */
+function defaultKeepOf(ctx: Ctx, good: string): number {
+  for (const k of ctx.config.keepDefaults) if (k.good === good) return k.amount;
+  return ctx.config.defaultKeep;
 }
 
 /** Goods move only when pulled: by a Keep target or an open request somewhere in the network. */
@@ -1449,7 +1455,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       },
       keep(network, good) {
         const g = s.goodIndex.get(good);
-        return g === undefined ? ctx.config.defaultKeep : keepOf(s, ctx, network, g);
+        return g === undefined ? defaultKeepOf(ctx, good) : keepOf(s, ctx, network, g);
       },
       request(site, good, amount) {
         if (!s.sAlive[site] || !isInt(amount) || amount <= 0) return;
@@ -1957,6 +1963,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
               keep,
               available,
               defaultKeep: ctx.config.defaultKeep,
+              keepDefaults: Object.fromEntries(ctx.config.keepDefaults.map((k) => [k.good, k.amount])),
               openRequests: open,
             };
           });

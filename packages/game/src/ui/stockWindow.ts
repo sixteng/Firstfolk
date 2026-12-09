@@ -36,6 +36,8 @@ interface Lines {
   keep: Record<string, number>;
   available: string[];
   defaultKeep: number;
+  /** Per-good defaults over `defaultKeep`. */
+  keepDefaults?: Record<string, number>;
 }
 
 const BADGE: Record<RuleName, { text: string; title: string }> = {
@@ -106,7 +108,8 @@ export function createStockWindow(
 
   const ruleOf = (d: DepotSnapshot, good: string): RuleName => d.rules[good] ?? 'allow';
   const held = (d: DepotSnapshot, good: string) => (d.stock[good] ?? 0) + (d.incoming[good] ?? 0);
-  const keepOf = (good: string) => lines?.keep[good] ?? lines?.defaultKeep ?? 0;
+  const keepOf = (good: string) =>
+    lines?.keep[good] ?? lines?.keepDefaults?.[good] ?? lines?.defaultKeep ?? 0;
   const send = (line: string) => void host.send(line).then(() => poll());
 
   async function poll(): Promise<void> {

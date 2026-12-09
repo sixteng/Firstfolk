@@ -443,14 +443,26 @@ describe('planting (forester)', () => {
     expect(state.trees.get(CENTRE.col - 1, CENTRE.row)).toBe(1);
   });
 
-  it('keeps off the land other sources work, such as fields', () => {
+  it("keeps off the land a placed building works, such as a farm's fields", () => {
     const { state, world, resources, tiles } = makePlanter({ avoid: ['field'] });
     const forest = world.terrainId('forest');
+    const farm = { col: CENTRE.col + 2, row: CENTRE.row };
+    resources.claim!('field', farm.col, farm.row, true);
     plantAll(resources);
+    const near = (t: Tile) => hexDistance(offsetToAxial(t.col, t.row), offsetToAxial(farm.col, farm.row)) <= 2;
     for (const t of tiles) {
       const planted = state.trees.get(t.col, t.row) > 0;
-      expect(planted).toBe(state.terrain.get(t.col, t.row) === forest);
+      // Field land in the farm's reach stays free; everything else is planted.
+      expect(planted).toBe(!near(t) || state.terrain.get(t.col, t.row) === forest);
     }
+  });
+
+  it('plants on fertile land that no farm works', () => {
+    const { state, resources, tiles } = makePlanter({ avoid: ['field'] });
+    resources.claim!('field', CENTRE.col, CENTRE.row, true);
+    resources.claim!('field', CENTRE.col, CENTRE.row, false);
+    plantAll(resources);
+    for (const t of tiles) expect(state.trees.get(t.col, t.row)).toBeGreaterThan(0);
   });
 
   it('checks its config', () => {

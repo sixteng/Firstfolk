@@ -272,6 +272,18 @@ type Ctx = ModuleContext<ProductionConfig>;
  * Why the map's resources refuse a building type on a tile (a mine with no
  * known find in reach), or null. The first recipe's resource that refuses wins.
  */
+/** Tell the resources a building that works them was placed (held) or removed. */
+function claimResources(
+  def: CompiledBuilding,
+  col: number,
+  row: number,
+  held: boolean,
+  resources: ResourceService,
+): void {
+  if (!resources.claim) return;
+  for (const r of def.recipes) if (r.resource) resources.claim(r.resource, col, row, held);
+}
+
 function resourceVeto(
   def: CompiledBuilding,
   col: number,
@@ -745,6 +757,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         }
         const b = s.type.length;
         const site = ctx.service('network').addSite(d['col'], d['row']);
+        claimResources(def, d['col'], d['row'], true, ctx.service('resources'));
         s.type.push(type);
         s.level.push(0);
         s.col.push(d['col']);
@@ -819,6 +832,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
           }
           network.abandon(s.site[b]!);
         } else network.removeSite(s.site[b]!);
+        claimResources(s.tables.buildings[s.type[b]!]!, s.col[b]!, s.row[b]!, false, ctx.service('resources'));
         s.bySite.delete(s.site[b]!);
         s.type[b] = REMOVED;
         s.workers[b] = 0;

@@ -57,6 +57,11 @@ export interface LogisticsConfig {
   startStock: { good: string; amount: number }[];
   /** Keep target for every good until a Keep line is set. */
   defaultKeep: number;
+  /**
+   * Keep targets for single goods until a Keep line is set, over `defaultKeep`:
+   * e.g. wheat, which farms only grow in summer and must last the year. A list, so mods replace it whole.
+   */
+  keepDefaults: { good: string; amount: number }[];
   /** Walking progress per tick. A step costs the tile's move cost, so grass at 60 and speed 10 is 6 ticks a tile. */
   porterSpeed: number;
   /** Crowding: a step costs this many percent more per (porters already on the tile)². */
@@ -81,6 +86,7 @@ export const LOGISTICS_DEFAULTS: LogisticsConfig = {
   constructDepots: false,
   startStock: [],
   defaultKeep: 0,
+  keepDefaults: [],
   porterSpeed: 10,
   crowdPercent: 25,
   backhaulRadius: 4,
@@ -130,4 +136,9 @@ export function checkConfig(c: LogisticsConfig): void {
     }
   }
   if (!natural(c.mud.fromBand)) throw new Error('logistics: mud.fromBand must be a non-negative integer');
+  for (const k of c.keepDefaults) {
+    if (typeof k.good !== 'string' || !natural(k.amount)) {
+      throw new Error('logistics: keepDefaults entries need a good and a non-negative integer amount');
+    }
+  }
 }

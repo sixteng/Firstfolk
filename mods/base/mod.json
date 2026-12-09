@@ -164,7 +164,7 @@
         {
           "name": "forest",
           "kind": "trees",
-          "reach": 6
+          "reach": 8
         },
         {
           "name": "planting",
@@ -277,6 +277,7 @@
         { "good": "cloth", "amount": 4 }
       ],
       "defaultKeep": 20,
+      "keepDefaults": [{ "good": "wheat", "amount": 120 }],
       "porterSpeed": 10,
       "crowdPercent": 25,
       "backhaulRadius": 4,
@@ -332,8 +333,8 @@
       "maxChainSteps": 4,
       "toolGood": "tools",
       "toolWear": true,
-      "toolLifeTicks": 12000,
-      "fallbackTools": [{ "good": "wooden-tools", "lifeTicks": 3600 }],
+      "toolLifeTicks": 24000,
+      "fallbackTools": [{ "good": "wooden-tools", "lifeTicks": 7200 }],
       "spoilage": true,
       "mealTicks": 3000,
       "defaultRationCap": "simple",

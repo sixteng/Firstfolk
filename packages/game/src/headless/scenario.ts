@@ -556,9 +556,10 @@ export function settle(bot: ScenarioBot): void {
   bot.house(start);
   bot.house(start);
   const cutter = bot.buildFor('woodcutter', 'forest', home, start, 12);
-  bot.buildFor('woodcutter', 'forest', home, start, 12);
-  // A forester beside the woodcutters keeps their forest standing.
+  const cutter2 = bot.buildFor('woodcutter', 'forest', home, start, 12);
+  // A forester beside each woodcutter keeps their forest standing (1 : 1).
   if (cutter) bot.build('forester', cutter, 4);
+  if (cutter2) bot.build('forester', cutter2, 4);
   bot.build('sawmill', start);
   // New buildings cost planks and stone: a quarry on the start's stone keeps them coming.
   bot.buildFor('quarry', 'stone-deposit', home, start, 16);

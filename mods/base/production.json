@@ -634,7 +634,7 @@
     {
       "id": "beer",
       "building": "brewery",
-      "workTicks": 600,
+      "workTicks": 800,
       "inputs": [
         [
           {
@@ -698,7 +698,7 @@
     {
       "id": "bricks",
       "building": "kiln",
-      "workTicks": 500,
+      "workTicks": 700,
       "inputs": [
         [
           {
@@ -781,7 +781,7 @@
     {
       "id": "coal",
       "building": "coal-mine",
-      "workTicks": 500,
+      "workTicks": 450,
       "outputs": [
         {
           "good": "coal",
@@ -828,7 +828,7 @@
     {
       "id": "flour",
       "building": "mill",
-      "workTicks": 300,
+      "workTicks": 200,
       "inputs": [
         [
           {
@@ -880,7 +880,7 @@
     {
       "id": "iron-ore",
       "building": "iron-mine",
-      "workTicks": 500,
+      "workTicks": 450,
       "outputs": [
         {
           "good": "iron-ore",
@@ -948,7 +948,7 @@
     {
       "id": "pigs",
       "building": "pig-farm",
-      "workTicks": 1200,
+      "workTicks": 1600,
       "inputs": [
         [
           {
@@ -1045,7 +1045,7 @@
     {
       "id": "salt",
       "building": "salt-works",
-      "workTicks": 600,
+      "workTicks": 500,
       "outputs": [
         {
           "good": "salt",
@@ -1142,7 +1142,7 @@
       "outputs": [
         {
           "good": "wheat",
-          "amount": 2
+          "amount": 4
         }
       ],
       "resource": "field",
@@ -1174,7 +1174,7 @@
     {
       "id": "wool",
       "building": "sheep-farm",
-      "workTicks": 900,
+      "workTicks": 1000,
       "outputs": [
         {
           "good": "wool",

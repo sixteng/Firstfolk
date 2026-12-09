@@ -1,6 +1,6 @@
 import type { KnowledgeService } from '@game/knowledge';
 import type { ResourceService } from '@game/production';
-import { defineModule, intArg, maxArgs, wordArg } from '@game/sim';
+import { defineModule, hashString, intArg, maxArgs, wordArg } from '@game/sim';
 import type { TimeService } from '@game/time';
 import { FOOTPRINT_LAYER, hexDistance, offsetToAxial, type WorldService } from '@game/world';
 
@@ -19,8 +19,9 @@ import { FOOTPRINT_LAYER, hexDistance, offsetToAxial, type WorldService } from '
  *   sapling on the nearest free tile, which World then grows into a tree. A
  *   tile is free when it has no tree, nothing stands on it (World's build
  *   rules for a depot say yes), its terrain is listed,
- *   its path wear band is at most `maxPathBand`, and no source named in
- *   `avoid` (fields, pasture) would work it.
+ *   its path wear band is at most `maxPathBand`, and no building that works
+ *   a source named in `avoid` (a farm's fields, a sheep farm's pasture) has it
+ *   in reach. Production claims those buildings' spots ('claim').
  * - `prospect`: rock to search for hidden deposits (a prospector's hut). Each
  *   cycle searches tiles in reach, or works on a survey order there, through
  *   the Knowledge module; it runs out when the area is searched.
@@ -155,7 +156,14 @@ function compile(config: ResourcesConfig, world: WorldService): Map<string, Sour
 }
 
 /** Finds and judges tiles for sources. Read-only: changes go through WorldService. */
-function makeFinder(world: WorldService, time: TimeService) {
+/** Buildings that work a terrain source (farms, sheep farms), as Production placed them. */
+export interface Claims {
+  source: string[];
+  col: number[];
+  row: number[];
+}
+
+function makeFinder(world: WorldService, time: TimeService, claims: () => Claims) {
   const { layers } = world;
   const width = layers.widthTiles;
   const trees = layers.denseLayer('trees');
@@ -179,12 +187,23 @@ function makeFinder(world: WorldService, time: TimeService) {
     return pathBand ? pathBand.get(col, row) : 0;
   };
 
+  /** Whether a building claimed for a source has the tile in its reach. */
+  function claimed(source: Source, col: number, row: number): boolean {
+    const c = claims();
+    const here = offsetToAxial(col, row);
+    for (let i = 0; i < c.source.length; i++) {
+      if (c.source[i] !== source.name) continue;
+      if (hexDistance(here, offsetToAxial(c.col[i]!, c.row[i]!)) <= source.reach) return true;
+    }
+    return false;
+  }
+
   /** Whether a forester could plant a sapling on a tile. */
   function plantable(source: Source, col: number, row: number): boolean {
     if (trees.get(col, row) !== 0 || treeGrowth.get(col, row) !== undefined) return false;
     if (source.terrains[terrain.get(col, row)] !== true) return false;
     if (pathBandAt(col, row) > source.maxPathBand) return false;
-    for (const other of source.avoid) if (workable(other, col, row, '')) return false;
+    for (const other of source.avoid) if (claimed(other, col, row) && workable(other, col, row, '')) return false;
     return world.canBuild(col, row, 'depot') === null;
   }
 
@@ -259,6 +278,8 @@ export interface ResourcesState {
   /** Compiled from config; not game state, so not hashed. */
   sources: Map<string, Source>;
   finder: Finder;
+  /** Game state: buildings working terrain sources, in the order they were claimed. */
+  claims: Claims;
 }
 
 function sourceOf(s: ResourcesState, name: string): Source {
@@ -391,7 +412,13 @@ export const resourcesModule = defineModule<ResourcesState, ResourcesConfig>({
 
   init: (ctx) => {
     const world = ctx.service('world');
-    return { sources: compile(ctx.config, world), finder: makeFinder(world, ctx.service('time')) };
+    const s: ResourcesState = {
+      sources: compile(ctx.config, world),
+      finder: null as unknown as Finder,
+      claims: { source: [], col: [], row: [] },
+    };
+    s.finder = makeFinder(world, ctx.service('time'), () => s.claims);
+    return s;
   },
 
   provide: (s, ctx) => {
@@ -424,6 +451,24 @@ export const resourcesModule = defineModule<ResourcesState, ResourcesConfig>({
           world.plantTree(x, y);
         } else if (source.perCycle > 0) {
           world.takeFish(f.waterBody.get(x, y), source.perCycle);
+        }
+      },
+      claim(resource, col, row, held) {
+        if (s.sources.get(resource)?.kind !== 'terrain') return;
+        const c = s.claims;
+        if (held) {
+          c.source.push(resource);
+          c.col.push(col);
+          c.row.push(row);
+          return;
+        }
+        for (let i = 0; i < c.source.length; i++) {
+          if (c.source[i] === resource && c.col[i] === col && c.row[i] === row) {
+            c.source.splice(i, 1);
+            c.col.splice(i, 1);
+            c.row.splice(i, 1);
+            return;
+          }
         }
       },
       placeCheck(resource, col, row) {
@@ -543,6 +588,12 @@ export const resourcesModule = defineModule<ResourcesState, ResourcesConfig>({
     },
   },
 
-  // No game state of its own: what it changes lives in World and is hashed there.
-  hash() {},
+  // What it changes in the world lives in World and is hashed there; only the claims are its own.
+  hash(s, h) {
+    const c = s.claims;
+    // Nothing claimed hashes as nothing, so a fresh game's hash is what it was before claims existed.
+    if (c.source.length === 0) return;
+    h.u32(c.source.length);
+    for (let i = 0; i < c.source.length; i++) h.u32(hashString(c.source[i]!)).i32(c.col[i]!).i32(c.row[i]!);
+  },
 });

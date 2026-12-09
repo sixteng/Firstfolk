@@ -75,6 +75,12 @@ export interface ResourceService {
    * a reason code, or null if it may: a mine needs a known find in its reach.
    */
   placeCheck(resource: string, col: number, row: number): string | null;
+  /**
+   * A building that works the resource was placed at (col, row) (held) or
+   * removed. Lets the resource keep other work off its ground, e.g. foresters
+   * off a farm's fields. Optional: stand-ins may ignore it.
+   */
+  claim?(resource: string, col: number, row: number, held: boolean): void;
 }
 
 export interface SiteGoods {
