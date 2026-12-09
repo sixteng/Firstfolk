@@ -236,6 +236,14 @@ export interface HouseSnapshot {
   upgrading: boolean;
 }
 
+/** A house still being built, as the `houses` query lists it after the finished ones. */
+export interface HouseSite {
+  site: number;
+  col: number;
+  row: number;
+  built: false;
+}
+
 export interface NetworkSnapshot {
   network: number;
   pop: number;
@@ -951,11 +959,15 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
 
   queries: {
     houses: {
-      help: 'List houses: level, residents, firewood, cold',
-      run: (s, args, ctx): HouseSnapshot[] => (
-        maxArgs(args, 0),
-        (populationModule.snapshot!(s, ctx) as PopulationSnapshot).houses
-      ),
+      help: 'List houses: level, residents, firewood, cold; then houses still being built',
+      run: (s, args, ctx): (HouseSnapshot | HouseSite)[] => {
+        maxArgs(args, 0);
+        const sites: HouseSite[] = [];
+        for (let b = 0; b < s.bSite.length; b++)
+          if (s.bSite[b]! >= 0)
+            sites.push({ site: s.bSite[b]!, col: s.bCol[b]!, row: s.bRow[b]!, built: false });
+        return [...(populationModule.snapshot!(s, ctx) as PopulationSnapshot).houses, ...sites];
+      },
     },
     population: {
       help: 'Per network: population, capacity, free and employed settlers, porters, cold',

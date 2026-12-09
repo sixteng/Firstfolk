@@ -39,14 +39,17 @@ function buildAll(c: SimConsole, limit = 6000): number {
 describe('construction of houses, depots and trade houses', () => {
   it('houses only house people once they are built', () => {
     const { c, depot } = start();
-    const houses = (c.exec('houses').value as unknown[]).length;
+    const list = () => c.exec('houses').value as { built?: false }[];
+    const houses = list().length;
     const capacity = () => (c.exec('population').value as { capacity: number }[])[0]!.capacity;
     c.exec('step'); // the start depot's porter bunks count from the first tick
     const before = capacity();
     const at = c.exec(`build-spot house ${depot.col} ${depot.row} ${depot.radius}`).value as Tile;
     expect(c.exec(`house ${at.col} ${at.row}; step`).ok).toBe(true);
 
-    expect(c.exec('houses').value).toHaveLength(houses);
+    // Listed at once, as a house still being built.
+    expect(list()).toHaveLength(houses + 1);
+    expect(list().at(-1)).toMatchObject({ col: at.col, row: at.row, built: false });
     expect(sites(c)).toMatchObject([{ kind: 'house', col: at.col, row: at.row }]);
     expect(sites(c)[0]!.materials['planks']!.need).toBeGreaterThan(0);
     // The tile is taken while it is being built.
@@ -56,7 +59,8 @@ describe('construction of houses, depots and trade houses', () => {
     expect(capacity()).toBe(before);
 
     expect(buildAll(c)).toBeLessThan(6000);
-    expect(c.exec('houses').value).toHaveLength(houses + 1);
+    expect(list()).toHaveLength(houses + 1);
+    expect(list().every((h) => h.built === undefined)).toBe(true);
     expect(capacity()).toBeGreaterThan(before);
   });
 
