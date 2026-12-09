@@ -8,10 +8,10 @@
    "variants": [
     {
      "file": "models/bakery/v0.glb",
-     "tris": 6356,
+     "tris": 6800,
      "bounds": {
-      "min": [-1.2962, -0.051, -0.6999],
-      "max": [1.3711, 1.2686, 1.0254]
+      "min": [-1.2962, -0.051, -0.9447],
+      "max": [1.3711, 1.455, 1.0254]
      },
      "sockets": {
       "socket_door": {
@@ -54,10 +54,10 @@
     },
     {
      "file": "models/bakery/v1.glb",
-     "tris": 6820,
+     "tris": 7264,
      "bounds": {
       "min": [-1.3992, -0.0545, -0.9243],
-      "max": [1.3244, 1.3143, 1.0244]
+      "max": [1.3244, 1.4766, 1.0244]
      },
      "sockets": {
       "socket_door": {
@@ -100,10 +100,10 @@
     },
     {
      "file": "models/bakery/v2.glb",
-     "tris": 7336,
+     "tris": 7780,
      "bounds": {
-      "min": [-1.3019, -0.0576, -0.73],
-      "max": [1.3886, 1.2799, 1.0553]
+      "min": [-1.3019, -0.0576, -0.9772],
+      "max": [1.3886, 1.4591, 1.0553]
      },
      "sockets": {
       "socket_door": {
@@ -146,10 +146,10 @@
     },
     {
      "file": "models/bakery/v3.glb",
-     "tris": 6448,
+     "tris": 6892,
      "bounds": {
-      "min": [-1.3495, -0.0479, -0.6896],
-      "max": [1.2782, 1.3025, 1.0298]
+      "min": [-1.3495, -0.0479, -0.7188],
+      "max": [1.2782, 1.4778, 1.0298]
      },
      "sockets": {
       "socket_door": {
@@ -192,10 +192,10 @@
     },
     {
      "file": "models/bakery/v4.glb",
-     "tris": 6432,
+     "tris": 6876,
      "bounds": {
       "min": [-1.3136, -0.0481, -0.9384],
-      "max": [1.375, 1.2565, 1.021]
+      "max": [1.375, 1.4422, 1.021]
      },
      "sockets": {
       "socket_door": {
@@ -238,10 +238,10 @@
     },
     {
      "file": "models/bakery/v5.glb",
-     "tris": 6532,
+     "tris": 6976,
      "bounds": {
-      "min": [-1.3696, -0.0537, -0.693],
-      "max": [1.2986, 1.2583, 1.0196]
+      "min": [-1.3696, -0.0537, -0.9434],
+      "max": [1.2986, 1.4104, 1.0196]
      },
      "sockets": {
       "socket_door": {
@@ -295,7 +295,7 @@
    },
    "source": "art/assets/buildings/bakery.py",
    "reference": "art/reference/bakery.jpg",
-   "meshHash": "8cf36cfe7b186efd",
+   "meshHash": "c17ec0bea5fbd434",
    "maxStage": 5
   },
   "beer": {
@@ -844,10 +844,10 @@
    "variants": [
     {
      "file": "models/butcher/v0.glb",
-     "tris": 7048,
+     "tris": 6888,
      "bounds": {
-      "min": [-1.149, -0.0565, -1.0523],
-      "max": [0.9531, 1.4141, 0.7026]
+      "min": [-1.149, -0.0565, -1.1944],
+      "max": [0.9531, 1.4541, 0.7026]
      },
      "sockets": {
       "socket_door": {
@@ -882,10 +882,10 @@
     },
     {
      "file": "models/butcher/v1.glb",
-     "tris": 7660,
+     "tris": 7572,
      "bounds": {
-      "min": [-0.9345, -0.0559, -1.0261],
-      "max": [1.1234, 1.4326, 0.6764]
+      "min": [-0.9345, -0.0559, -1.1682],
+      "max": [1.1234, 1.4726, 0.6764]
      },
      "sockets": {
       "socket_door": {
@@ -920,10 +920,10 @@
     },
     {
      "file": "models/butcher/v2.glb",
-     "tris": 7108,
+     "tris": 6948,
      "bounds": {
-      "min": [-1.1509, -0.0539, -1.03],
-      "max": [0.9573, 1.4083, 0.6807]
+      "min": [-1.1509, -0.0539, -1.1721],
+      "max": [0.9573, 1.4483, 0.6807]
      },
      "sockets": {
       "socket_door": {
@@ -958,10 +958,10 @@
     },
     {
      "file": "models/butcher/v3.glb",
-     "tris": 6752,
+     "tris": 6664,
      "bounds": {
-      "min": [-0.923, -0.0548, -1.0239],
-      "max": [1.1137, 1.3959, 0.6775]
+      "min": [-0.923, -0.0548, -1.166],
+      "max": [1.1138, 1.4359, 0.6775]
      },
      "sockets": {
       "socket_door": {
@@ -996,10 +996,10 @@
     },
     {
      "file": "models/butcher/v4.glb",
-     "tris": 7940,
+     "tris": 7780,
      "bounds": {
-      "min": [-1.126, -0.0582, -1.0273],
-      "max": [0.9341, 1.414, 0.6726]
+      "min": [-1.126, -0.0582, -1.1694],
+      "max": [0.9341, 1.454, 0.6726]
      },
      "sockets": {
       "socket_door": {
@@ -1034,10 +1034,10 @@
     },
     {
      "file": "models/butcher/v5.glb",
-     "tris": 6728,
+     "tris": 6640,
      "bounds": {
-      "min": [-0.9056, -0.0554, -1.0208],
-      "max": [1.104, 1.4331, 0.6736]
+      "min": [-0.9056, -0.0554, -1.1628],
+      "max": [1.104, 1.4731, 0.6736]
      },
      "sockets": {
       "socket_door": {
@@ -1080,7 +1080,7 @@
    },
    "source": "art/assets/buildings/butcher.py",
    "reference": "art/reference/butcher.jpg",
-   "meshHash": "e9b4ebb399aadc8b",
+   "meshHash": "250845412ae8f229",
    "maxStage": 5
   },
   "caravan": {
@@ -4538,10 +4538,10 @@
    "variants": [
     {
      "file": "models/forester/v0.glb",
-     "tris": 6720,
+     "tris": 6836,
      "bounds": {
-      "min": [-1.3176, -0.0173, -0.6298],
-      "max": [1.0905, 1.15, 0.9726]
+      "min": [-1.3176, -0.0173, -0.8151],
+      "max": [1.0905, 1.3708, 0.9726]
      },
      "sockets": {
       "socket_door": {
@@ -4564,10 +4564,10 @@
     },
     {
      "file": "models/forester/v1.glb",
-     "tris": 7572,
+     "tris": 7688,
      "bounds": {
-      "min": [-1.0939, -0.018, -0.6498],
-      "max": [1.2927, 1.1714, 0.997]
+      "min": [-1.0939, -0.018, -0.8349],
+      "max": [1.2927, 1.3924, 0.997]
      },
      "sockets": {
       "socket_door": {
@@ -4590,10 +4590,10 @@
     },
     {
      "file": "models/forester/v2.glb",
-     "tris": 7368,
+     "tris": 7484,
      "bounds": {
-      "min": [-1.2699, -0.0138, -0.6589],
-      "max": [1.0731, 1.2005, 0.9981]
+      "min": [-1.2699, -0.015, -0.8454],
+      "max": [1.0731, 1.4215, 0.9981]
      },
      "sockets": {
       "socket_door": {
@@ -4616,10 +4616,10 @@
     },
     {
      "file": "models/forester/v3.glb",
-     "tris": 7088,
+     "tris": 7204,
      "bounds": {
-      "min": [-1.1221, -0.0167, -0.6696],
-      "max": [1.3177, 1.1761, 1.0023]
+      "min": [-1.1221, -0.0167, -0.8497],
+      "max": [1.3177, 1.3972, 1.0023]
      },
      "sockets": {
       "socket_door": {
@@ -4642,10 +4642,10 @@
     },
     {
      "file": "models/forester/v4.glb",
-     "tris": 7864,
+     "tris": 7980,
      "bounds": {
-      "min": [-1.3125, -0.0185, -0.6375],
-      "max": [1.1271, 1.1563, 0.9848]
+      "min": [-1.3125, -0.0185, -0.8262],
+      "max": [1.1271, 1.3773, 0.9848]
      },
      "sockets": {
       "socket_door": {
@@ -4668,10 +4668,10 @@
     },
     {
      "file": "models/forester/v5.glb",
-     "tris": 6992,
+     "tris": 7108,
      "bounds": {
-      "min": [-1.0649, -0.0188, -0.6497],
-      "max": [1.2801, 1.1686, 0.9922]
+      "min": [-1.0649, -0.0188, -0.8368],
+      "max": [1.2801, 1.3896, 0.9922]
      },
      "sockets": {
       "socket_door": {
@@ -4703,7 +4703,7 @@
    },
    "source": "art/assets/buildings/forester.py",
    "reference": "art/reference/forester.jpg",
-   "meshHash": "1ebd4f41ba15b91f",
+   "meshHash": "62f346bf84be49ef",
    "maxStage": 5
   },
   "grass-tuft": {
@@ -5269,9 +5269,9 @@
    "variants": [
     {
      "file": "models/house-0/v0.glb",
-     "tris": 4960,
+     "tris": 5280,
      "bounds": {
-      "min": [-0.7475, -0.0125, -1.391],
+      "min": [-0.7475, -0.0229, -1.391],
       "max": [1.3205, 1.5596, 1.2577]
      },
      "sockets": {
@@ -5295,7 +5295,7 @@
     },
     {
      "file": "models/house-0/v1.glb",
-     "tris": 5748,
+     "tris": 5924,
      "bounds": {
       "min": [-1.2882, -0.0125, -1.3906],
       "max": [0.7169, 1.5706, 1.2562]
@@ -5321,7 +5321,7 @@
     },
     {
      "file": "models/house-0/v2.glb",
-     "tris": 4960,
+     "tris": 5288,
      "bounds": {
       "min": [-0.7362, -0.0125, -1.36],
       "max": [1.3082, 1.556, 1.229]
@@ -5347,9 +5347,9 @@
     },
     {
      "file": "models/house-0/v3.glb",
-     "tris": 5172,
+     "tris": 5492,
      "bounds": {
-      "min": [-1.3277, -0.0125, -1.3869],
+      "min": [-1.3277, -0.023, -1.3869],
       "max": [0.7562, 1.5405, 1.2503]
      },
      "sockets": {
@@ -5373,7 +5373,7 @@
     },
     {
      "file": "models/house-0/v4.glb",
-     "tris": 5692,
+     "tris": 5868,
      "bounds": {
       "min": [-0.7438, -0.0125, -1.3886],
       "max": [1.3183, 1.5615, 1.2547]
@@ -5399,7 +5399,7 @@
     },
     {
      "file": "models/house-0/v5.glb",
-     "tris": 5044,
+     "tris": 5372,
      "bounds": {
       "min": [-1.3334, -0.0125, -1.3621],
       "max": [0.761, 1.5357, 1.2288]
@@ -5434,7 +5434,7 @@
    },
    "source": "art/assets/buildings/house-0.py",
    "reference": "art/reference/house-0.jpg",
-   "meshHash": "e01f23e8b3b84edd",
+   "meshHash": "eb3ffb2388cbb35c",
    "maxStage": 5
   },
   "house-1": {
@@ -5444,9 +5444,9 @@
    "variants": [
     {
      "file": "models/house-1/v0.glb",
-     "tris": 7636,
+     "tris": 7956,
      "bounds": {
-      "min": [-1.2319, -0.0125, -1.391],
+      "min": [-1.2319, -0.0236, -1.391],
       "max": [1.3217, 1.6083, 1.2514]
      },
      "sockets": {
@@ -5474,7 +5474,7 @@
     },
     {
      "file": "models/house-1/v1.glb",
-     "tris": 7948,
+     "tris": 7924,
      "bounds": {
       "min": [-1.2895, -0.0125, -1.3906],
       "max": [1.2007, 1.6531, 1.2534]
@@ -5504,7 +5504,7 @@
     },
     {
      "file": "models/house-1/v2.glb",
-     "tris": 7692,
+     "tris": 7996,
      "bounds": {
       "min": [-1.2171, -0.0125, -1.36],
       "max": [1.3076, 1.6247, 1.2205]
@@ -5534,9 +5534,9 @@
     },
     {
      "file": "models/house-1/v3.glb",
-     "tris": 7840,
+     "tris": 8000,
      "bounds": {
-      "min": [-1.3219, -0.0125, -1.3869],
+      "min": [-1.3219, -0.0229, -1.3869],
       "max": [1.24, 1.6756, 1.2491]
      },
      "sockets": {
@@ -5564,7 +5564,7 @@
     },
     {
      "file": "models/house-1/v4.glb",
-     "tris": 7992,
+     "tris": 7968,
      "bounds": {
       "min": [-1.229, -0.0125, -1.3886],
       "max": [1.3207, 1.6477, 1.2488]
@@ -5594,7 +5594,7 @@
     },
     {
      "file": "models/house-1/v5.glb",
-     "tris": 7580,
+     "tris": 7884,
      "bounds": {
       "min": [-1.3312, -0.0125, -1.3621],
       "max": [1.246, 1.595, 1.2272]
@@ -5636,7 +5636,7 @@
    },
    "source": "art/assets/buildings/house-1.py",
    "reference": "art/reference/house-1.jpg",
-   "meshHash": "c8e97fc9314c1d98",
+   "meshHash": "f0284e0b4cc6859a",
    "maxStage": 5
   },
   "house-2": {
@@ -5646,9 +5646,9 @@
    "variants": [
     {
      "file": "models/house-2/v0.glb",
-     "tris": 9968,
+     "tris": 10272,
      "bounds": {
-      "min": [-1.3809, -0.0125, -1.4285],
+      "min": [-1.3809, -0.0225, -1.4285],
       "max": [1.3971, 2.3412, 1.2961]
      },
      "sockets": {
@@ -5676,7 +5676,7 @@
     },
     {
      "file": "models/house-2/v1.glb",
-     "tris": 10604,
+     "tris": 10776,
      "bounds": {
       "min": [-1.3595, -0.0125, -1.4281],
       "max": [1.3507, 2.3197, 1.2899]
@@ -5706,7 +5706,7 @@
     },
     {
      "file": "models/house-2/v2.glb",
-     "tris": 10076,
+     "tris": 10388,
      "bounds": {
       "min": [-1.3679, -0.0125, -1.3975],
       "max": [1.3842, 2.3094, 1.2575]
@@ -5736,9 +5736,9 @@
     },
     {
      "file": "models/house-2/v3.glb",
-     "tris": 9748,
+     "tris": 10212,
      "bounds": {
-      "min": [-1.4053, -0.0125, -1.4244],
+      "min": [-1.4053, -0.0225, -1.4244],
       "max": [1.3903, 2.3312, 1.2851]
      },
      "sockets": {
@@ -5766,7 +5766,7 @@
     },
     {
      "file": "models/house-2/v4.glb",
-     "tris": 10540,
+     "tris": 10872,
      "bounds": {
       "min": [-1.3752, -0.0125, -1.4261],
       "max": [1.3927, 2.3155, 1.2872]
@@ -5796,7 +5796,7 @@
     },
     {
      "file": "models/house-2/v5.glb",
-     "tris": 9884,
+     "tris": 10196,
      "bounds": {
       "min": [-1.4083, -0.0125, -1.3996],
       "max": [1.393, 2.3257, 1.2618]
@@ -5838,7 +5838,7 @@
    },
    "source": "art/assets/buildings/house-2.py",
    "reference": "art/reference/house-2.jpg",
-   "meshHash": "7195815aa4f68575",
+   "meshHash": "b5abd1e5608bf208",
    "maxStage": 5
   },
   "hq": {
@@ -10906,10 +10906,10 @@
    "variants": [
     {
      "file": "models/tannery/v0.glb",
-     "tris": 6480,
+     "tris": 7264,
      "bounds": {
-      "min": [-1.2472, -0.0499, -0.9822],
-      "max": [1.0904, 1.3073, 0.9952]
+      "min": [-1.2472, -0.0499, -1.0426],
+      "max": [1.0904, 1.3473, 0.9952]
      },
      "sockets": {
       "socket_door": {
@@ -10944,10 +10944,10 @@
     },
     {
      "file": "models/tannery/v1.glb",
-     "tris": 6584,
+     "tris": 7368,
      "bounds": {
-      "min": [-1.0904, -0.0509, -0.9838],
-      "max": [1.2483, 1.2844, 0.9893]
+      "min": [-1.0904, -0.0509, -1.0442],
+      "max": [1.2483, 1.3244, 0.9893]
      },
      "sockets": {
       "socket_door": {
@@ -10982,10 +10982,10 @@
     },
     {
      "file": "models/tannery/v2.glb",
-     "tris": 5720,
+     "tris": 6140,
      "bounds": {
-      "min": [-1.2164, -0.0509, -0.9863],
-      "max": [1.0348, 1.271, 0.9689]
+      "min": [-1.2164, -0.0509, -1.0467],
+      "max": [1.0348, 1.311, 0.9689]
      },
      "sockets": {
       "socket_door": {
@@ -11020,10 +11020,10 @@
     },
     {
      "file": "models/tannery/v3.glb",
-     "tris": 7100,
+     "tris": 7884,
      "bounds": {
-      "min": [-1.0557, -0.0493, -0.9924],
-      "max": [1.2312, 1.2525, 1.0217]
+      "min": [-1.0557, -0.0493, -1.0529],
+      "max": [1.2312, 1.2925, 1.0217]
      },
      "sockets": {
       "socket_door": {
@@ -11058,10 +11058,10 @@
     },
     {
      "file": "models/tannery/v4.glb",
-     "tris": 5864,
+     "tris": 6284,
      "bounds": {
-      "min": [-1.2011, -0.0505, -0.9795],
-      "max": [1.0232, 1.3011, 0.979]
+      "min": [-1.2011, -0.0505, -1.04],
+      "max": [1.0232, 1.3411, 0.979]
      },
      "sockets": {
       "socket_door": {
@@ -11096,10 +11096,10 @@
     },
     {
      "file": "models/tannery/v5.glb",
-     "tris": 5672,
+     "tris": 6456,
      "bounds": {
-      "min": [-1.0454, -0.05, -0.984],
-      "max": [1.2255, 1.2706, 0.9859]
+      "min": [-1.0454, -0.05, -1.0444],
+      "max": [1.2255, 1.3106, 0.9859]
      },
      "sockets": {
       "socket_door": {
@@ -11146,7 +11146,7 @@
    },
    "source": "art/assets/buildings/tannery.py",
    "reference": "art/reference/tannery.jpg",
-   "meshHash": "b18a5e4d603f3790",
+   "meshHash": "f463294c51670fbf",
    "maxStage": 5
   },
   "tool-axe": {
@@ -11326,10 +11326,10 @@
    "variants": [
     {
      "file": "models/toolsmith/v0.glb",
-     "tris": 7484,
+     "tris": 7612,
      "bounds": {
-      "min": [-1.2739, -0.0097, -0.7317],
-      "max": [1.0406, 1.4152, 1.0642]
+      "min": [-1.2739, -0.0364, -0.8136],
+      "max": [1.0406, 1.4966, 1.0642]
      },
      "sockets": {
       "socket_door": {
@@ -11376,9 +11376,9 @@
     },
     {
      "file": "models/toolsmith/v1.glb",
-     "tris": 7828,
+     "tris": 7936,
      "bounds": {
-      "min": [-1.0549, -0.047, -0.7251],
+      "min": [-1.0549, -0.0364, -0.8263],
       "max": [1.2825, 1.4223, 1.0596]
      },
      "sockets": {
@@ -11426,10 +11426,10 @@
     },
     {
      "file": "models/toolsmith/v2.glb",
-     "tris": 7876,
+     "tris": 7984,
      "bounds": {
-      "min": [-1.3171, -0.0473, -0.7086],
-      "max": [1.0911, 1.4467, 1.0399]
+      "min": [-1.3171, -0.0364, -0.8201],
+      "max": [1.0911, 1.4544, 1.0399]
      },
      "sockets": {
       "socket_door": {
@@ -11476,10 +11476,10 @@
     },
     {
      "file": "models/toolsmith/v3.glb",
-     "tris": 7700,
+     "tris": 7844,
      "bounds": {
-      "min": [-1.0449, -0.0464, -0.6913],
-      "max": [1.2659, 1.4456, 1.0358]
+      "min": [-1.0449, -0.0364, -0.7825],
+      "max": [1.2659, 1.4693, 1.0358]
      },
      "sockets": {
       "socket_door": {
@@ -11526,10 +11526,10 @@
     },
     {
      "file": "models/toolsmith/v4.glb",
-     "tris": 7272,
+     "tris": 7400,
      "bounds": {
-      "min": [-1.2934, -0.0071, -0.7339],
-      "max": [1.0673, 1.4205, 1.0661]
+      "min": [-1.2934, -0.0364, -0.8352],
+      "max": [1.0673, 1.5025, 1.0661]
      },
      "sockets": {
       "socket_door": {
@@ -11576,10 +11576,10 @@
     },
     {
      "file": "models/toolsmith/v5.glb",
-     "tris": 7372,
+     "tris": 7500,
      "bounds": {
-      "min": [-1.0777, -0.0077, -0.6986],
-      "max": [1.2981, 1.4044, 1.0293]
+      "min": [-1.0777, -0.0364, -0.8101],
+      "max": [1.2981, 1.4321, 1.0293]
      },
      "sockets": {
       "socket_door": {
@@ -11646,7 +11646,7 @@
    },
    "source": "art/assets/buildings/toolsmith.py",
    "reference": "art/reference/toolsmith.jpg",
-   "meshHash": "27c5daafd8e05f0a",
+   "meshHash": "ba343429a2af6dfc",
    "maxStage": 5
   },
   "trade-house": {
@@ -14675,10 +14675,10 @@
    "variants": [
     {
      "file": "models/weaver/v0.glb",
-     "tris": 6860,
+     "tris": 6940,
      "bounds": {
-      "min": [-1.2783, -0.0088, -0.8808],
-      "max": [1.1295, 1.4426, 0.8699]
+      "min": [-1.2783, -0.0088, -1.0608],
+      "max": [1.1295, 1.4826, 0.8699]
      },
      "sockets": {
       "socket_door": {
@@ -14709,10 +14709,10 @@
     },
     {
      "file": "models/weaver/v1.glb",
-     "tris": 7900,
+     "tris": 7896,
      "bounds": {
-      "min": [-1.1459, -0.009, -0.8861],
-      "max": [1.2735, 1.3904, 0.8808]
+      "min": [-1.1459, -0.009, -1.0661],
+      "max": [1.2735, 1.4304, 0.8808]
      },
      "sockets": {
       "socket_door": {
@@ -14743,10 +14743,10 @@
     },
     {
      "file": "models/weaver/v2.glb",
-     "tris": 6672,
+     "tris": 6752,
      "bounds": {
-      "min": [-1.3028, -0.0099, -0.8914],
-      "max": [1.1914, 1.4173, 0.8656]
+      "min": [-1.3028, -0.0099, -1.0714],
+      "max": [1.1914, 1.4573, 0.8656]
      },
      "sockets": {
       "socket_door": {
@@ -14777,10 +14777,10 @@
     },
     {
      "file": "models/weaver/v3.glb",
-     "tris": 7104,
+     "tris": 7184,
      "bounds": {
-      "min": [-1.1651, -0.0077, -0.8935],
-      "max": [1.3089, 1.3772, 0.8645]
+      "min": [-1.1651, -0.0077, -1.0735],
+      "max": [1.3089, 1.4172, 0.8645]
      },
      "sockets": {
       "socket_door": {
@@ -14811,10 +14811,10 @@
     },
     {
      "file": "models/weaver/v4.glb",
-     "tris": 7992,
+     "tris": 7988,
      "bounds": {
-      "min": [-1.2817, -0.0092, -0.8718],
-      "max": [1.1703, 1.3708, 0.8824]
+      "min": [-1.2817, -0.0092, -1.0518],
+      "max": [1.1703, 1.4108, 0.8824]
      },
      "sockets": {
       "socket_door": {
@@ -14845,10 +14845,10 @@
     },
     {
      "file": "models/weaver/v5.glb",
-     "tris": 6708,
+     "tris": 6788,
      "bounds": {
-      "min": [-1.177, -0.0075, -0.8892],
-      "max": [1.2884, 1.4075, 0.8706]
+      "min": [-1.177, -0.0075, -1.0692],
+      "max": [1.2884, 1.4475, 0.8706]
      },
      "sockets": {
       "socket_door": {
@@ -14888,7 +14888,7 @@
    },
    "source": "art/assets/buildings/weaver.py",
    "reference": "art/reference/weaver.jpg",
-   "meshHash": "cf78e2f33218b046",
+   "meshHash": "5edd45e1c49352a5",
    "maxStage": 5
   },
   "well": {
@@ -15122,10 +15122,10 @@
    "variants": [
     {
      "file": "models/woodcutter/v0.glb",
-     "tris": 6588,
+     "tris": 7004,
      "bounds": {
-      "min": [-1.1455, -0.0077, -0.7615],
-      "max": [1.168, 1.4191, 1.105]
+      "min": [-1.1455, -0.0092, -1.1201],
+      "max": [1.168, 1.6184, 1.105]
      },
      "sockets": {
       "socket_door": {
@@ -15152,10 +15152,10 @@
     },
     {
      "file": "models/woodcutter/v1.glb",
-     "tris": 7492,
+     "tris": 7800,
      "bounds": {
-      "min": [-1.036, -0.007, -0.7134],
-      "max": [1.0606, 1.4317, 1.0609]
+      "min": [-1.036, -0.007, -1.0472],
+      "max": [1.0606, 1.6115, 1.0609]
      },
      "sockets": {
       "socket_door": {
@@ -15182,10 +15182,10 @@
     },
     {
      "file": "models/woodcutter/v2.glb",
-     "tris": 6652,
+     "tris": 6984,
      "bounds": {
-      "min": [-1.1085, -0.0088, -0.7708],
-      "max": [1.1647, 1.3799, 1.1106]
+      "min": [-1.1085, -0.0088, -1.0988],
+      "max": [1.1647, 1.5509, 1.1106]
      },
      "sockets": {
       "socket_door": {
@@ -15212,10 +15212,10 @@
     },
     {
      "file": "models/woodcutter/v3.glb",
-     "tris": 6880,
+     "tris": 7296,
      "bounds": {
-      "min": [-1.1209, -0.0112, -0.781],
-      "max": [1.0829, 1.3826, 1.1251]
+      "min": [-1.1209, -0.0112, -0.9996],
+      "max": [1.0829, 1.503, 1.1251]
      },
      "sockets": {
       "socket_door": {
@@ -15242,10 +15242,10 @@
     },
     {
      "file": "models/woodcutter/v4.glb",
-     "tris": 7616,
+     "tris": 7924,
      "bounds": {
-      "min": [-1.0701, -0.0088, -0.7566],
-      "max": [1.1387, 1.3921, 1.0975]
+      "min": [-1.0701, -0.0088, -0.9828],
+      "max": [1.1387, 1.5446, 1.0975]
      },
      "sockets": {
       "socket_door": {
@@ -15272,10 +15272,10 @@
     },
     {
      "file": "models/woodcutter/v5.glb",
-     "tris": 6672,
+     "tris": 7004,
      "bounds": {
-      "min": [-1.05, -0.0107, -0.7171],
-      "max": [1.055, 1.4348, 1.0595]
+      "min": [-1.05, -0.0107, -1.0745],
+      "max": [1.055, 1.5747, 1.0595]
      },
      "sockets": {
       "socket_door": {
@@ -15310,7 +15310,7 @@
    },
    "source": "art/assets/buildings/woodcutter.py",
    "reference": "art/reference/woodcutter.jpg",
-   "meshHash": "86aef53fbe1afa5b",
+   "meshHash": "91c852adbfa5618b",
    "maxStage": 5
   },
   "wooden-tools": {
@@ -15345,10 +15345,10 @@
    "variants": [
     {
      "file": "models/woodworker/v0.glb",
-     "tris": 6736,
+     "tris": 6936,
      "bounds": {
-      "min": [-1.2804, -0.0297, -0.6795],
-      "max": [1.0233, 1.1773, 1.0516]
+      "min": [-1.2804, -0.0297, -0.953],
+      "max": [1.0233, 1.3984, 1.0516]
      },
      "sockets": {
       "socket_door": {
@@ -15387,10 +15387,10 @@
     },
     {
      "file": "models/woodworker/v1.glb",
-     "tris": 6908,
+     "tris": 7108,
      "bounds": {
-      "min": [-1.0333, -0.029, -0.6487],
-      "max": [1.2718, 1.2044, 1.0201]
+      "min": [-1.0333, -0.029, -0.9435],
+      "max": [1.2718, 1.4254, 1.0201]
      },
      "sockets": {
       "socket_door": {
@@ -15429,10 +15429,10 @@
     },
     {
      "file": "models/woodworker/v2.glb",
-     "tris": 6592,
+     "tris": 6792,
      "bounds": {
-      "min": [-1.2687, -0.027, -0.6724],
-      "max": [1.0145, 1.1805, 1.0487]
+      "min": [-1.2687, -0.027, -0.9945],
+      "max": [1.0145, 1.4011, 1.0487]
      },
      "sockets": {
       "socket_door": {
@@ -15471,10 +15471,10 @@
     },
     {
      "file": "models/woodworker/v3.glb",
-     "tris": 6616,
+     "tris": 6816,
      "bounds": {
-      "min": [-0.9751, -0.0296, -0.6763],
-      "max": [1.2788, 1.1634, 1.0509]
+      "min": [-0.9751, -0.0296, -0.9499],
+      "max": [1.2788, 1.3844, 1.0509]
      },
      "sockets": {
       "socket_door": {
@@ -15513,10 +15513,10 @@
     },
     {
      "file": "models/woodworker/v4.glb",
-     "tris": 6620,
+     "tris": 6820,
      "bounds": {
-      "min": [-1.2504, -0.0273, -0.6761],
-      "max": [0.9755, 1.1592, 1.0489]
+      "min": [-1.2504, -0.0273, -0.9709],
+      "max": [0.9755, 1.3802, 1.0489]
      },
      "sockets": {
       "socket_door": {
@@ -15555,10 +15555,10 @@
     },
     {
      "file": "models/woodworker/v5.glb",
-     "tris": 6208,
+     "tris": 6408,
      "bounds": {
-      "min": [-0.987, -0.0297, -0.6777],
-      "max": [1.2812, 1.2382, 1.0507]
+      "min": [-0.987, -0.0297, -0.9998],
+      "max": [1.2812, 1.4593, 1.0507]
      },
      "sockets": {
       "socket_door": {
@@ -15609,7 +15609,7 @@
    },
    "source": "art/assets/buildings/woodworker.py",
    "reference": "art/reference/woodworker.jpg",
-   "meshHash": "e39bb234aa322ea3",
+   "meshHash": "6c14e74f9e950879",
    "maxStage": 5
   },
   "wool": {
