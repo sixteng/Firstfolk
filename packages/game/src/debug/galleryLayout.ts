@@ -81,6 +81,22 @@ export const flatEdit = (): TerrainEdit => ({
   flatten: false,
 });
 
+/** Buildings the game places that production.json doesn't list, by their art id. */
+const GAME_BUILDINGS = ['hq', 'house', 'depot', 'trade-house'];
+
+/**
+ * Every building type the gallery shows: the production data's types, the
+ * game's own buildings that aren't production (the HQ, houses, depots, trade
+ * houses), and every building the art manifest knows (house-0..2 and
+ * depot-0..2 as house and depot), so new art shows up without an edit here.
+ */
+export function galleryBuildingTypes(productionTypes: readonly string[], manifest: AssetManifest): string[] {
+  const fromArt = Object.keys(manifest.buildings)
+    .filter((id) => id !== '*')
+    .map((id) => id.replace(/^(house|depot)-\d+$/, '$1'));
+  return [...new Set([...productionTypes, ...GAME_BUILDINGS, ...fromArt])].sort();
+}
+
 /** Ready-made shapes for the terrain panel. */
 export const PRESETS: Record<string, (e: TerrainEdit) => TerrainEdit> = {
   flat: () => flatEdit(),
@@ -171,7 +187,7 @@ export class Gallery {
     let nextId = 1;
 
     // Buildings by state, and every variant of each.
-    const types = [...new Set([...o.buildingTypes, 'trade-house', 'house', 'depot'])].sort();
+    const types = galleryBuildingTypes(o.buildingTypes, mf);
     const statesCol = 8;
     const variantsCol = statesCol + STATES.length * GAP_COL + 6;
     this.headings.push({ label: `Buildings by state (variant ${o.variant})`, col: statesCol, row: row - 3 });
@@ -222,8 +238,10 @@ export class Gallery {
         col += GAP_COL;
       }
     }
+    // The HQ as the game draws a founded one: a depot that is also the first settlers' quarters.
+    depots.push({ id: nextId++, col, row, level: 0, radius: 6, network: 0, variant: o.variant, hq: true });
     houses.push({ id: nextId++, col, row, level: 0, quarters: true, residents: 5 });
-    add('homes', 'h:quarters', 'HQ quarters', col, row);
+    add('homes', 'hq', 'HQ (depot and quarters)', col, row);
     col += GAP_COL;
     for (let level = 0; level < 3; level++) {
       depots.push({ id: nextId++, col, row, level, radius: 4, network: 0, variant: o.variant });

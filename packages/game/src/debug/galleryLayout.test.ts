@@ -1,7 +1,7 @@
 import baseProduction from '@game/mod-base/production.json';
 import { describe, expect, it } from 'vitest';
 import { MANIFEST } from '../art';
-import { BASE_HEIGHT, Gallery, STATES } from './galleryLayout';
+import { BASE_HEIGHT, Gallery, galleryBuildingTypes, STATES } from './galleryLayout';
 
 const make = () =>
   new Gallery({
@@ -19,6 +19,44 @@ describe('graphics gallery layout', () => {
     const tiles = g.items.map((i) => `${i.col},${i.row}`);
     expect(new Set(tiles).size).toBe(tiles.length);
     expect(g.frame.buildings!.filter((b) => b.construction !== undefined).length).toBeGreaterThan(0);
+  });
+
+  it('shows every building the data and the art know, the HQ included, without a list to keep', () => {
+    const g = make();
+    const ids = [
+      ...baseProduction.buildings.map((b) => b.id),
+      ...Object.keys(MANIFEST.buildings)
+        .filter((id) => id !== '*')
+        .map((id) => id.replace(/^(house|depot)-\d+$/, '$1')),
+      'hq',
+      'house',
+      'depot',
+      'trade-house',
+    ];
+    for (const id of ids) {
+      for (let k = 0; k < STATES.length; k++) expect(g.item(`b:${id}:${k}`), `${id} state ${k}`).toBeDefined();
+      expect(g.item(`v:${id}:0`), `${id} variant 0`).toBeDefined();
+    }
+    // The HQ in every construction stage, and every variant of it.
+    const hq = g.frame.buildings!.filter((b) => b.type === 'hq');
+    expect(new Set(hq.map((b) => b.construction)).size).toBeGreaterThan(2);
+    const hqVariants = MANIFEST.buildings['hq']?.variants?.length ?? 1;
+    expect(new Set(hq.map((b) => b.variant)).size).toBe(Math.min(hqVariants, 6));
+    // And as the game draws a founded one: a depot flagged HQ with its quarters.
+    const item = g.item('hq')!;
+    expect(g.frame.depots!.some((d) => d.hq && d.col === item.col && d.row === item.row)).toBe(true);
+    expect(g.frame.houses!.some((h) => h.quarters && h.col === item.col && h.row === item.row)).toBe(true);
+  });
+
+  it('picks up a building that only the art knows', () => {
+    const g = new Gallery({
+      manifest: { ...MANIFEST, buildings: { ...MANIFEST.buildings, 'new-hall': { model: 'x.glb' } } },
+      buildingTypes: [],
+      goods: [],
+      variant: 0,
+    });
+    expect(g.item('b:new-hall:0')).toBeDefined();
+    expect(galleryBuildingTypes([], MANIFEST)).toContain('hq');
   });
 
   it('reshapes the ground under an item and levels it like the game', () => {

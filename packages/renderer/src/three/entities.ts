@@ -67,8 +67,12 @@ export function tileHash(col: number, row: number): number {
   return (h ^ (h >>> 15)) >>> 0;
 }
 
-/** Ground falling away less than this under a building needs no foundation. */
-const PLINTH_MIN = 0.03;
+/**
+ * Ground falling away less than this under a building needs no foundation: the
+ * model's own footings cover it. Keeps the eased ground round a levelled pad
+ * from growing a slab.
+ */
+const PLINTH_MIN = 0.2;
 /** The foundation reaches this far into the ground below its lowest point. */
 const PLINTH_SINK = 0.06;
 /** Footprints never reach past the building's own tile and its walled-off neighbours. */
