@@ -33,9 +33,45 @@ export const UI_CSS = `
 #ui-build { position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); }
 #ui-palette {
   position: fixed; bottom: 70px; left: 50%; transform: translateX(-50%);
-  display: grid; grid-template-columns: repeat(6, auto); gap: 5px;
+  width: min(760px, calc(100% - 20px)); z-index: 3;
 }
-#ui-palette button { padding: 7px 10px 8px; font-size: 13px; }
+#ui-palette > .ff-panel { padding: 12px 12px 10px; }
+#ui-palette .ff-title { margin: -12px -12px 10px; }
+#ui-palette .cards {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 8px;
+  max-height: min(430px, calc(100vh - 240px)); overflow: auto; padding: 2px;
+}
+/* a building card: a parchment tile with the building's picture, name, cost and what it makes */
+#ui-palette button.ff-card {
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  padding: 6px 6px 7px; color: var(--ff-ink); text-shadow: none; font-size: 13px;
+  background: linear-gradient(#fbf3df, var(--ff-parchment-shade));
+  border: 2px solid var(--ff-plank-dark);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.6), 0 2px 0 var(--ff-plank-dark);
+}
+#ui-palette button.ff-card:hover { filter: none; border-color: var(--ff-timber); background: linear-gradient(#fff9ea, #e6d7b4); }
+#ui-palette button.ff-card.active {
+  border-color: var(--ff-grass-dark);
+  box-shadow: 0 0 0 3px var(--ff-gold), 0 2px 0 var(--ff-plank-dark);
+}
+#ui-palette .ff-card .pic { width: 100%; height: 92px; display: flex; align-items: center; justify-content: center; }
+#ui-palette .ff-card-pic { max-width: 100%; max-height: 92px; filter: drop-shadow(0 3px 2px rgb(60 35 15 / 0.35)); }
+#ui-palette .ff-card i.ff-card-pic.missing { width: 60px; height: 60px; border-radius: 12px; background: var(--ff-plank); }
+#ui-palette .ff-card .name { font: 700 13px/1.15 var(--ff-font); text-align: center; }
+#ui-palette .ff-card .cost { display: flex; gap: 6px; justify-content: center; font-size: 12px; color: var(--ff-ink-soft); }
+#ui-palette .ff-card .free { font-style: italic; }
+#ui-palette .ff-card .makes { display: flex; gap: 2px; align-items: center; font-size: 11px; color: var(--ff-ink-soft); }
+#ui-palette .ff-card .makes img.ff-icon { width: 28px; height: 28px; }
+#ui-palette .ff-tabs > button { font-size: 13px; }
+/* a good's picture beside an amount or a name */
+.ff .ff-good { display: inline-flex; align-items: center; gap: 1px; font-variant-numeric: tabular-nums; font-weight: 700; }
+.ff .ff-good.named { gap: 5px; font-weight: 600; }
+.ff img.ff-icon, .ff i.ff-icon { width: 22px; height: 22px; object-fit: contain; vertical-align: middle; }
+.ff i.ff-icon.missing { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--ff-plank); margin: 0 4px; }
+.ff .ff-chip img.ff-icon { width: 18px; height: 18px; margin: -2px 0; }
+.ui-panel .goods { display: inline-flex; flex-wrap: wrap; gap: 4px 8px; justify-content: flex-end; white-space: normal; padding-right: 4px; }
+.ui-panel .info-pic { display: flex; justify-content: center; margin: -6px 0 4px; }
+.ui-panel .ff-info-pic { width: 120px; height: 120px; object-fit: contain; filter: drop-shadow(0 3px 2px rgb(60 35 15 / 0.35)); }
 #ui-palette[hidden], .ui-panel[hidden], #ui-tip[hidden], #ui-toast[hidden] { display: none; }
 .ui-panel { position: fixed; width: 290px; max-height: calc(100% - 150px); overflow: auto; box-sizing: border-box; }
 #ui-info { right: 10px; top: 60px; }

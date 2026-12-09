@@ -1,4 +1,5 @@
 import baseProduction from '@game/mod-base/production.json';
+import baseUi from '@game/mod-base/ui.json';
 import type { LogisticsSnapshot } from '@game/logistics';
 import type { PopulationSnapshot } from '@game/population';
 import type { ProductionSnapshot } from '@game/production';
@@ -7,7 +8,9 @@ import type { Snapshot } from '@game/sim';
 import type { TimeSnapshot } from '@game/time';
 import type { TradeHouseSnapshot, TradeSnapshot } from '@game/trade';
 import type { ConsoleResult } from '../console/format';
+import { blueprintId, buildMenu, type MenuItem } from './buildMenu';
 import { el, UI_CSS } from './dom';
+import { icon } from './icons';
 import type { BuildRejection, WorldSnapshot } from '@game/world';
 import {
   canBuildQuery,
@@ -49,8 +52,28 @@ export interface PlayerUi {
 const BUILDING_NAMES = new Map(baseProduction.buildings.map((b) => [b.id, b.name]));
 const GOOD_NAMES = new Map(baseProduction.goods.map((g) => [g.id, g.name]));
 const TIERS = [...baseProduction.rationTiers].sort((a, b) => a.rank - b.rank);
-const buildingName = (id: string) => BUILDING_NAMES.get(id) ?? id;
+/** The build menu's own things, which are not production buildings. */
+const SPECIAL_NAMES: Record<string, string> = {
+  headquarters: 'Headquarters',
+  house: 'House',
+  depot: 'Depot',
+  'trade-house': 'Trade house',
+};
+const SPECIAL_HINTS: Record<string, string> = {
+  headquarters: 'Place your headquarters: the first settlers live here',
+  house: 'Homes for settlers. Houses belong to the depot network that reaches them',
+  depot: 'Porters and storage. Depots whose areas touch form a network',
+  'trade-house': "Caravans bring what this network's Keep list lacks from other networks",
+};
+const buildingName = (id: string) => SPECIAL_NAMES[id] ?? BUILDING_NAMES.get(id) ?? id;
 const goodName = (id: string) => GOOD_NAMES.get(id) ?? id;
+/** What each building type makes, from the base mod's recipes. */
+const MAKES = new Map<string, string[]>();
+for (const r of baseProduction.recipes) {
+  const list = MAKES.get(r.building) ?? [];
+  for (const o of r.outputs) if (!list.includes(o.good)) list.push(o.good);
+  MAKES.set(r.building, list);
+}
 
 const STATUS_TEXT: Record<number, string> = {
   0: 'Working',
@@ -80,16 +103,14 @@ const CLICK_SLOP = 5;
 /** How often open panels ask the simulation for details. */
 const POLL_MS = 1000;
 
-const blueprintName = (b: Blueprint) =>
-  b.kind === 'found'
-    ? 'Headquarters'
-    : b.kind === 'house'
-      ? 'House'
-      : b.kind === 'depot'
-        ? 'Depot'
-        : b.kind === 'tradeHouse'
-          ? 'Trade house'
-          : buildingName(b.building);
+const blueprintName = (b: Blueprint) => buildingName(blueprintId(b));
+
+/** A good's picture with an amount: "3 [planks]". */
+const goodAmount = (good: string, amount: number | string) =>
+  el('span', { class: 'ff-good', title: goodName(good) }, String(amount), icon(good, goodName(good)));
+/** A good's picture before its name. */
+const goodLabel = (good: string) =>
+  el('span', { class: 'ff-good named' }, icon(good, goodName(good)), goodName(good));
 
 /**
  * The player's mouse-driven UI: HUD, build menu, selection panels and the
@@ -123,6 +144,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     upgradeLevels: number;
     cost?: { good: string; amount: number }[];
   }[] = [];
+  /** What houses, depots and trade houses cost, by site kind. */
+  let siteCosts: { kind: string; cost: { good: string; amount: number }[] }[] = [];
+  /** The build menu's open tab. */
+  let buildTab = '';
   /**
    * The simulation's build rules' answers (a reason code, or null for yes), by
    * `can-build` query. Forgotten whenever something is built or removed.
@@ -138,7 +163,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   const uiRoot = el('div', { id: 'ui-root', class: 'ff' });
   const topbar = el('div', { id: 'ui-top', class: 'ff-bar' });
   const buildBar = el('div', { id: 'ui-build', class: 'ff-bar' });
-  const palette = el('div', { id: 'ui-palette', class: 'ff-bar', hidden: true });
+  const palette = el('div', { id: 'ui-palette', hidden: true });
   const info = el('div', { id: 'ui-info', class: 'ui-panel ff-panel', hidden: true });
   const netPanel = el('div', { id: 'ui-network', class: 'ui-panel ff-panel', hidden: true });
   const tip = el('div', { id: 'ui-tip', class: 'ff-tip', hidden: true });
@@ -185,8 +210,61 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     placing.kind === b.kind &&
     (b.kind !== 'building' || (placing.kind === 'building' && placing.building === b.building));
 
-  const tool = (label: string, b: Blueprint, hint: string) => {
-    const button = el('button', { class: isPlacing(b) ? 'active' : '', title: hint }, label);
+  const togglePalette = () => {
+    palette.hidden = !palette.hidden;
+    renderBuildBar();
+  };
+
+  /** What a menu item costs to build (empty when construction is off). */
+  const costOf = (item: MenuItem): { good: string; amount: number }[] => {
+    const b = item.blueprint;
+    if (b.kind === 'found') return [];
+    if (b.kind === 'building') return buildingTypes.find((t) => t.id === b.building)?.cost ?? [];
+    return siteCosts.find((c) => c.kind === item.id)?.cost ?? [];
+  };
+
+  /** One card of the build menu: picture, name, cost, and what it makes. */
+  const card = (item: MenuItem) => {
+    const b = item.blueprint;
+    const type = b.kind === 'building' ? buildingTypes.find((t) => t.id === b.building) : undefined;
+    const cost = costOf(item);
+    const makes = MAKES.get(item.id) ?? [];
+    const hint = [
+      SPECIAL_HINTS[item.id] ?? '',
+      makes.length > 0 ? `Makes ${makes.map(goodName).join(', ')}` : '',
+      cost.length > 0 ? `Costs ${cost.map((c) => `${c.amount} ${goodName(c.good)}`).join(', ')}` : 'Free',
+      type ? `${type.maxWorkers} worker${type.maxWorkers === 1 ? '' : 's'}` : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    const button = el(
+      'button',
+      {
+        class: `ff-card${isPlacing(b) ? ' active' : ''}`,
+        title: hint,
+        'aria-label': `${buildingName(item.id)}. ${hint}`,
+        'data-id': item.id,
+      },
+      el('span', { class: 'pic' }, icon(item.id, buildingName(item.id), 'ff-card-pic')),
+      el('span', { class: 'name' }, buildingName(item.id)),
+      el(
+        'span',
+        { class: 'cost' },
+        ...(cost.length > 0
+          ? cost.map((c) => goodAmount(c.good, c.amount))
+          : [el('span', { class: 'free' }, 'free')]),
+      ),
+      ...(makes.length > 0
+        ? [
+            el(
+              'span',
+              { class: 'makes', title: `Makes ${makes.map(goodName).join(', ')}` },
+              '→',
+              ...makes.map((g) => icon(g, goodName(g))),
+            ),
+          ]
+        : []),
+    );
     button.onclick = () => (isPlacing(b) ? stopPlacing() : startPlacing(b));
     return button;
   };
@@ -198,66 +276,92 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       return;
     }
     buildBar.hidden = false;
-    // A new game starts with one thing to do: place the headquarters.
-    if (!index.founded) {
-      palette.hidden = true;
-      buildBar.replaceChildren(
-        tool(
-          'Headquarters',
-          { kind: 'found' },
-          'Place your headquarters: your first settlers live here, and it holds your first stores',
-        ),
-      );
+    const tabs = buildMenu(
+      baseUi.buildMenu,
+      buildingTypes.map((t) => t.id),
+      index.founded,
+    );
+    // Before the settlement is founded, open on the headquarters.
+    if (!index.founded && !buildTab)
+      buildTab = tabs.find((t) => t.items.some((i) => i.id === 'headquarters'))?.id ?? '';
+    const tab = tabs.find((t) => t.id === buildTab) ?? tabs[0];
+    const toggle = el(
+      'button',
+      { class: palette.hidden ? '' : 'active', title: 'Everything you can build (B)' },
+      placing ? `Build: ${blueprintName(placing)}` : 'Build ▴',
+    );
+    toggle.onclick = togglePalette;
+    const net = el(
+      'button',
+      { class: networkOpen ? 'active' : '', title: 'Stock, Keep targets, rations (N)' },
+      'Network',
+    );
+    net.onclick = () => toggleNetwork();
+    buildBar.replaceChildren(
+      ...(index.founded
+        ? []
+        : [
+            (() => {
+              const found: MenuItem = { id: 'headquarters', blueprint: { kind: 'found' } };
+              const b = el(
+                'button',
+                {
+                  class: `primary${isPlacing(found.blueprint) ? ' active' : ''}`,
+                  title: SPECIAL_HINTS['headquarters'],
+                },
+                'Found settlement',
+              );
+              b.onclick = () => (isPlacing(found.blueprint) ? stopPlacing() : startPlacing(found.blueprint));
+              return b;
+            })(),
+          ]),
+      toggle,
+      net,
+    );
+    if (!tab) {
+      palette.replaceChildren();
       return;
     }
-    buildBar.replaceChildren(
-      tool('Depot', { kind: 'depot' }, 'Porters and storage. Depots whose areas touch form a network'),
-      tool('House', { kind: 'house' }, 'Homes for settlers'),
-      tool(
-        'Trade house',
-        { kind: 'tradeHouse' },
-        "Caravans bring what this network's Keep list lacks from other networks",
-      ),
-      (() => {
+    const tabBar = el(
+      'div',
+      { class: 'ff-tabs', role: 'tablist' },
+      ...tabs.map((t, i) => {
         const b = el(
           'button',
-          { class: palette.hidden ? '' : 'active', title: 'Production buildings (B)' },
-          'Buildings ▴',
+          { role: 'tab', 'aria-selected': t.id === tab.id ? 'true' : 'false', title: `${t.name} (${i + 1})` },
+          t.name,
         );
         b.onclick = () => {
-          palette.hidden = !palette.hidden;
+          buildTab = t.id;
           renderBuildBar();
         };
         return b;
-      })(),
-      (() => {
-        const b = el(
-          'button',
-          { class: networkOpen ? 'active' : '', title: 'Stock, Keep targets, rations (N)' },
-          'Network',
-        );
-        b.onclick = () => toggleNetwork();
-        return b;
-      })(),
+      }),
     );
+    const close = el('button', { class: 'close', title: 'Close (B or Esc)' }, '✕');
+    close.onclick = togglePalette;
     palette.replaceChildren(
-      ...[...buildingTypes]
-        .sort((a, b) => (buildingName(a.id) < buildingName(b.id) ? -1 : 1))
-        .map((t) =>
-          tool(
-            buildingName(t.id),
-            { kind: 'building', building: t.id },
-            [
-              t.cost && t.cost.length > 0
-                ? `Costs ${t.cost.map((c) => `${c.amount} ${goodName(c.good)}`).join(', ')}`
-                : '',
-              `${t.maxWorkers} workers`,
-            ]
-              .filter(Boolean)
-              .join(' · '),
-          ),
-        ),
+      tabBar,
+      el(
+        'div',
+        { class: 'ff-panel' },
+        el('div', { class: 'ff-title' }, tab.name, close),
+        el('div', { class: 'cards' }, ...tab.items.map(card)),
+      ),
     );
+  }
+  /** Number keys pick a tab while the build menu is open. */
+  function pickTab(n: number): boolean {
+    const tabs = buildMenu(
+      baseUi.buildMenu,
+      buildingTypes.map((t) => t.id),
+      index.founded,
+    );
+    const t = tabs[n - 1];
+    if (!t) return false;
+    buildTab = t.id;
+    renderBuildBar();
+    return true;
   }
 
   // ---- HUD --------------------------------------------------------------
@@ -466,8 +570,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
     // Escape goes through cancel(), which the game shell calls before it opens its menu.
     if (host.isKey('build', e)) {
-      palette.hidden = !palette.hidden;
-      renderBuildBar();
+      togglePalette();
+    } else if (!palette.hidden && /^[1-9]$/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      if (pickTab(Number(e.key))) e.preventDefault();
     } else if (host.isKey('network', e)) {
       toggleNetwork();
     }
@@ -520,6 +625,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     }
   }
 
+  /** The selected thing's picture under the panel's title. */
+  const picture = (id: string) => el('div', { class: 'info-pic' }, icon(id, buildingName(id), 'ff-info-pic'));
   const row = (label: string, ...value: (Node | string)[]) =>
     el('div', { class: 'row' }, el('span', { class: 'label' }, label), el('span', {}, ...value));
   const button = (label: string, line: string, title = '') => {
@@ -535,9 +642,11 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       el('b', {}, value),
       plus ? button('+', plus) : el('button', { disabled: true }, '+'),
     );
-  const goodsList = (goods: Record<string, number> | undefined) => {
+  const goodsList = (goods: Record<string, number> | undefined): Node | string => {
     const entries = Object.entries(goods ?? {}).filter(([, n]) => n > 0);
-    return entries.length === 0 ? '—' : entries.map(([g, n]) => `${n} ${goodName(g)}`).join(', ');
+    return entries.length === 0
+      ? '—'
+      : el('span', { class: 'goods' }, ...entries.map(([g, n]) => goodAmount(g, n)));
   };
   const removeButton = (line: string, what: string) => {
     const b = el('button', { class: 'danger' }, confirmRemove ? `Really remove? ${what}` : 'Remove');
@@ -578,6 +687,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       const type = buildingTypes.find((x) => x.id === b.type);
       body.push(
         el('div', { class: 'ff-title' }, buildingName(b.type), close),
+        picture(b.type),
         row('Level', `${b.level + 1}${type ? ` of ${type.upgradeLevels + 1}` : ''}`),
         row(
           'Status',
@@ -585,12 +695,12 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         ),
       );
       if (b.construction !== undefined) {
-        const goods = Object.entries(b.materials ?? {}).map(
-          ([good, m]) => `${goodName(good)} ${m.have}/${m.need}`,
+        const goods = Object.entries(b.materials ?? {}).map(([good, m]) =>
+          goodAmount(good, `${m.have}/${m.need}`),
         );
         body.push(
           row('Building', el('progress', { max: 100, value: b.construction }), ` ${b.construction}%`),
-          row('Materials', goods.length > 0 ? goods.join(', ') : 'none needed'),
+          row('Materials', goods.length > 0 ? el('span', { class: 'goods' }, ...goods) : 'none needed'),
           row(
             'Builder',
             b.builders ? 'at work' : el('span', { class: 'warn' }, 'waiting for a free settler or goods'),
@@ -634,6 +744,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       const h = t.info;
       body.push(
         el('div', { class: 'ff-title' }, h.quarters ? 'Headquarters' : 'House', close),
+        picture(h.quarters ? 'headquarters' : 'house'),
         row('Level', h.quarters ? 'quarters' : String(h.level + 1)),
         row('Residents', `${h.residents} / ${h.capacity}`),
         row('Firewood', String(h.firewood)),
@@ -656,6 +767,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       const stored = Object.values(d.stock).reduce((a, b) => a + b, 0);
       body.push(
         el('div', { class: 'ff-title' }, d.hq ? 'Headquarters' : 'Depot', close),
+        picture(d.hq ? 'headquarters' : 'depot'),
         ...(d.hq
           ? [
               el('div', { class: 'dim' }, 'Your first settlers live here. It holds the settlement’s first stores.'),
@@ -766,6 +878,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     );
     return [
       el('div', { class: 'ff-title' }, 'Trade house', close),
+      picture('trade-house'),
       row('Network', h.network >= 0 ? String(h.network) : el('span', { class: 'warn' }, 'none')),
       row(
         'Caravans',
@@ -802,6 +915,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         class: `ff-chip flag ${flag}`,
         title: flag === 'available' ? 'Others may take it' : 'For this network only',
       },
+      icon(good, goodName(good)),
       goodName(good),
     );
 
@@ -930,7 +1044,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         el(
           'tr',
           {},
-          el('td', {}, goodName(line.good)),
+          el('td', {}, goodLabel(line.good)),
           el('td', {}, String(line.stock), coming > 0 ? el('span', { class: 'good' }, ` +${coming}`) : ''),
           el('td', {}, input),
           el(
@@ -1010,6 +1124,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     buildingTypes = types ?? [];
     renderBuildBar();
   });
+  void query<typeof siteCosts>('site-costs').then((costs) => {
+    siteCosts = costs ?? [];
+    renderBuildBar();
+  });
 
   /** Say why a place command did nothing, once per rejection. */
   function tellRejections(rejections: readonly BuildRejection[]): void {
@@ -1065,10 +1183,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     cancel: () => {
       if (linking !== null) stopLinking();
       else if (placing) stopPlacing();
-      else if (!palette.hidden) {
-        palette.hidden = true;
-        renderBuildBar();
-      } else if (selected) select(null);
+      else if (!palette.hidden) togglePalette();
+      else if (selected) select(null);
       else if (networkOpen) toggleNetwork();
       else return false;
       return true;

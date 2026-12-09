@@ -20,6 +20,7 @@ import {
   type TreeConfig,
 } from './gen/settings';
 import { hexDistance, neighbor, offsetSteps, offsetToAxial, type Offset } from './hex';
+import { levelPad } from './pad';
 import {
   CHUNK_SHIFT,
   CHUNK_SIZE,
@@ -104,6 +105,9 @@ export interface WorldService {
    * AXIAL_DIRECTIONS), or -1 if no neighbour can be a door: the tile then stays
    * open to walk through. The other five neighbours become walls (the art is
    * wider than a tile): nobody walks onto them while the building stands.
+   * The ground is levelled first: the tile and its neighbours become one flat
+   * pad, the ring beyond eases into it (see levelPad). Water and other
+   * buildings' pads keep their height.
    */
   occupy(col: number, row: number): number;
   /** The building on a tile is gone: the tile is open again. */
@@ -793,6 +797,20 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
           const steps = offsetSteps(row);
           clear(col, row);
           for (let d = 0; d < 6; d++) clear(col + steps[d]![0], row + steps[d]![1]);
+          // Level the ground under it before its own footprint goes down, so other buildings' pads stay put.
+          levelPad(
+            {
+              height: (c, r) => state.height.get(c, r),
+              setHeight: (c, r, h) => state.height.set(c, r, h),
+              fixed: (c, r) =>
+                !layers.inBounds(c, r) ||
+                water.has(state.terrain.get(c, r)) ||
+                state.footprint.get(c, r) !== 0 ||
+                isDoor(state, c, r),
+            },
+            col,
+            row,
+          );
           const door = doorFor(state, water, col, row);
           if (door < 0) return -1;
           state.footprint.set(col, row, door + 1);

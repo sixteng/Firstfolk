@@ -948,6 +948,13 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
             };
           }),
       },
+      'site-costs': {
+        help: "What other modules' sites (houses, depots, trade houses) cost to build, by kind",
+        run: (_s, _args, ctx) =>
+          ctx.config.construction
+            ? ctx.config.siteCosts.map((c) => ({ kind: c.kind, cost: c.cost.map((g) => ({ ...g })), ticks: c.ticks }))
+            : [],
+      },
       'production-stats': {
         help: 'Building counts by status',
         stat: true,

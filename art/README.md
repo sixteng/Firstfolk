@@ -46,3 +46,7 @@ Renders use Cycles on the CPU and take about 1 to 1.5 minutes each on 4 cores. E
 
 - Night is too dark and green, and winter is too white.
 - Variants per building, a stage attribute in the exported meshes, settler animation (vertex animation textures) and LODs are not built yet.
+
+## UI icons
+
+`python art/tools/icons.py` renders a picture of every placeable building and every good into `mods/base/art/icons/<id>.png` (the build menu, network and info panels show them), from the same asset sources as the models. It only re-renders icons whose meshes changed (`--force` for all, `--check` to fail on stale ones) and refreshes the reference sheets `art/reference/ui/icons-buildings.png` and `icons-goods.png`. Run it after changing a building or good. Forester, woodworker and wooden tools use stand-in composites (marked PLACEHOLDER in the script) until their own models exist.

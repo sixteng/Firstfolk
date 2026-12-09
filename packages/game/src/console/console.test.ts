@@ -124,7 +124,9 @@ describe('world console', () => {
 
   it('finds trees, deposits and water, and shows what changes on them', () => {
     const { c, home } = start();
-    expect((c.exec('world-stats').value as { changedChunks: number }).changedChunks).toBe(0);
+    // Only the HQ's levelled pad has changed the generated map so far.
+    const changedAtStart = (c.exec('world-stats').value as { changedChunks: number }).changedChunks;
+    expect(changedAtStart).toBeLessThanOrEqual(2);
 
     // `find` searches around the first start by default.
     const tree = c.exec('find tree').value as Tile & { distance: number };
@@ -133,7 +135,9 @@ describe('world console', () => {
     expect(typeof tile(c, tree).temperature).toBe('number');
     c.exec(`fell-tree ${tree.col} ${tree.row}; step`);
     expect(tile(c, tree).tree).toBe(0);
-    expect((c.exec('world-stats').value as { changedChunks: number }).changedChunks).toBeGreaterThan(0);
+    expect((c.exec('world-stats').value as { changedChunks: number }).changedChunks).toBeGreaterThanOrEqual(
+      Math.max(1, changedAtStart),
+    );
     if (!tile(c, tree).treeGrowing) c.exec(`plant-tree ${tree.col} ${tree.row}; step`);
     expect(tile(c, tree).treeGrowing).toBe(true);
     expect((c.exec('world-stats').value as { treesGrowing: number }).treesGrowing).toBeGreaterThan(0);

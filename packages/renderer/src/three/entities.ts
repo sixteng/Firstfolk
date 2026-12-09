@@ -9,7 +9,7 @@ import {
   type ModelSpec,
   type Socket,
 } from '../assets';
-import type { FrameBuilding, FrameSnapshot, ViewOverrides } from '../renderer';
+import type { FrameBuilding, FrameFigure, FrameSnapshot, ViewOverrides } from '../renderer';
 import { BUILDING_WORKING, type SharedUniforms } from './materials';
 import type { ModelLibrary } from './models';
 import { PoolSet } from './pool';
@@ -474,8 +474,9 @@ export class Entities {
   }
 
   /** Variant number of a spec at a tile: stable for the tile, so replays and every machine agree. */
-  private variant(spec: ModelSpec, col: number, row: number): number {
+  private variant(spec: ModelSpec, col: number, row: number, chosen?: number): number {
     const n = spec.variants?.length ?? 1;
+    if (chosen !== undefined) return ((chosen % n) + n) % n;
     return n > 1 ? tileHash(col, row) % n : 0;
   }
 
@@ -591,7 +592,7 @@ export class Entities {
         if (!d.hq) continue;
         const hqSpec = mf.buildings['hq'] ?? mf.hq;
         // The HQ: one model for the depot and the quarters; its settlers come and go from it.
-        const v = this.variant(hqSpec, d.col, d.row);
+        const v = this.variant(hqSpec, d.col, d.row, d.variant);
         this.models
           .pool(`hq:${v}`, this.modelFor(hqSpec, season, v))
           .add(this.place(d.col, d.row), progressOf(undefined), 1);
@@ -602,7 +603,7 @@ export class Entities {
       for (const h of f.houses ?? []) {
         if (h.quarters) continue;
         const spec = mf.buildings[`house-${h.level}`] ?? mf.house;
-        const v = this.variant(spec, h.col, h.row);
+        const v = this.variant(spec, h.col, h.row, h.variant);
         const yaw = yawAt(h.col, h.row);
         this.models
           .pool(`house-${h.level}:${v}`, this.modelFor(spec, season, v))
@@ -614,7 +615,7 @@ export class Entities {
       for (const d of f.depots ?? []) {
         if (d.hq) continue;
         const spec = mf.buildings[`depot-${d.level}`] ?? mf.depot;
-        const v = this.variant(spec, d.col, d.row);
+        const v = this.variant(spec, d.col, d.row, d.variant);
         this.models
           .pool(`depot-${d.level}:${v}`, this.modelFor(spec, season, v))
           .add(this.place(d.col, d.row), progressOf(undefined), 1);
@@ -631,7 +632,7 @@ export class Entities {
         const spec = mf.buildings[b.type] ??
           site0 ??
           mf.buildings['*'] ?? { placeholder: { shape: 'house' as const } };
-        const v = this.variant(spec, b.col, b.row);
+        const v = this.variant(spec, b.col, b.row, b.variant);
         const model = this.modelFor(spec, season, v);
         const yaw = yawAt(b.col, b.row);
         const progress = progressOf(b.construction);
@@ -697,6 +698,8 @@ export class Entities {
         });
       }
 
+      for (const [k, fig] of (f.figures ?? []).entries()) this.drawFigure(fig, k, now);
+
       // Doorstep piles: real goods stacked by the art's rules at the site's out sockets.
       const piles = f.piles;
       if (piles) {
@@ -722,6 +725,42 @@ export class Entities {
     this.models.end();
     this.goods.end();
     this.settlers.end();
+  }
+
+  /** A settler placed by hand (debug views): its job's hat and tool, the clip asked for, pacing if asked. */
+  private drawFigure(fig: FrameFigure, k: number, now: number): void {
+    const job = this.job(fig.job);
+    const p = offsetToWorld(fig.col, fig.row);
+    const loop = this.settlers.loop(fig.clip);
+    let x = p.x;
+    let z = p.y;
+    let yaw = fig.yaw ?? 0;
+    let phase = now / 1000 / loop.seconds + k * 0.13;
+    const pace = fig.pace ?? 0;
+    if (pace > 0) {
+      // Back and forth along the facing at the clip's own speed, so feet don't slide.
+      const speed = loop.units > 0 ? loop.units / loop.seconds : 1;
+      const d = ((now / 1000) * speed) % (2 * pace);
+      const out = d < pace;
+      const along = (out ? d : 2 * pace - d) - pace / 2;
+      x += Math.sin(yaw) * along;
+      z += Math.cos(yaw) * along;
+      if (!out) yaw += Math.PI;
+      if (loop.units > 0) phase = d / loop.units;
+    }
+    this.settlers.add({
+      x,
+      y: this.groundAt(x, z),
+      z,
+      yaw,
+      clip: fig.clip,
+      phase,
+      look: tileHash(fig.col, fig.row) >>> 4,
+      role: fig.job === 'porter' || fig.job === 'caravan' ? 'porter' : 'worker',
+      ...(fig.good !== undefined ? { good: fig.good } : {}),
+      hat: job.hat,
+      tool: job.tool,
+    });
   }
 
   /** The worker of a building: at work by day, walking from or to home at the day's ends. */

@@ -33,6 +33,8 @@ export interface FrameBuilding {
   builders?: number;
   /** Finds nothing to work in reach, e.g. a farm without field land: it draws no fields. */
   noResource?: boolean;
+  /** Model variant to draw; left out, the tile's hash picks one (debug views set it). */
+  variant?: number;
 }
 
 export interface FrameHouse {
@@ -43,6 +45,8 @@ export interface FrameHouse {
   /** The HQ's quarters for the first settlers: drawn as part of the HQ, not as a house. */
   quarters: boolean;
   residents: number;
+  /** Model variant to draw; left out, the tile's hash picks one (debug views set it). */
+  variant?: number;
 }
 
 export interface FrameDepot {
@@ -55,6 +59,27 @@ export interface FrameDepot {
   network: number;
   /** The headquarters: drawn with its own model. */
   hq?: boolean;
+  /** Model variant to draw; left out, the tile's hash picks one (debug views set it). */
+  variant?: number;
+}
+
+/**
+ * A settler placed by hand rather than by the game, for debug views such as
+ * the graphics gallery: every job in every animation, without a game running.
+ */
+export interface FrameFigure {
+  col: number;
+  row: number;
+  /** Job id from the manifest's `jobs` (porter, builder, woodcutter…): picks the hat and tool. */
+  job: string;
+  /** Animation clip: idle, walk, walk-carry, work, work-hammer… */
+  clip: string;
+  /** Facing in radians; 0 faces south (the camera). */
+  yaw?: number;
+  /** Good id carried in both hands. */
+  good?: string;
+  /** Walk back and forth over this many world units, facing the way it goes. 0 or left out: stays put. */
+  pace?: number;
 }
 
 /** How a highlighted tile is drawn. */
@@ -88,6 +113,8 @@ export interface FrameSnapshot {
    * linked = 1 for a link the player made; 0 for two unlinked houses, which may trade with each other too.
    */
   tradeLinks?: Int32Array;
+  /** Settlers placed by hand, for debug views. The game never sends these. */
+  figures?: FrameFigure[];
 }
 
 /** View settings that override what the snapshot says. For playtests and art review; never game state. */
@@ -141,6 +168,8 @@ export interface Renderer {
   assetStatus(): { loading: number; failed: string[] };
   /** The tile under a canvas point (CSS pixels from the canvas's top left), or null if none is there. */
   pickTile(x: number, y: number): { col: number; row: number } | null;
+  /** Where a tile's centre on the ground shows on the canvas, in CSS pixels, or null if the tile isn't loaded. */
+  tileToScreen(col: number, row: number): { x: number; y: number } | null;
   /** Replace the highlighted tiles. The UI decides what is marked; the renderer only draws it. */
   setHighlights(list: readonly Highlight[]): void;
   /** Draw a frame now and return it as a PNG data URL. Only the 3D view, no HTML on top. */
@@ -159,4 +188,9 @@ export interface RendererOptions {
   pixelRatio?: number;
   /** Smooth jagged edges. Default on. */
   antialias?: boolean;
+  /**
+   * Clock for animations in milliseconds: walks, work loops, sails, water.
+   * Default `performance.now`. A debug view passes its own to pause and step them.
+   */
+  clock?: () => number;
 }
