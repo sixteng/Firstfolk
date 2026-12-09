@@ -144,9 +144,10 @@ export function drape(
         const nz0 = nor[v * 3 + 2]!;
         const nx = nx0 * c + nz0 * s;
         const nz = -nx0 * s + nz0 * c;
-        // Normals of y' = y + h(x, z): (nx - hx·ny, ny, nz - hz·ny).
-        const hx = (ground(wx + eps, wz) - ground(wx - eps, wz)) / (2 * eps);
-        const hz = (ground(wx, wz + eps) - ground(wx, wz - eps)) / (2 * eps);
+        // Normals of y' = y + h(x, z): (nx - hx·ny, ny, nz - hz·ny). One-sided slopes: the
+        // ground is flat within each terrain triangle, so two more samples do.
+        const hx = (ground(wx + eps, wz) - h) / eps;
+        const hz = (ground(wx, wz + eps) - h) / eps;
         const ox = nx - hx * ny;
         const oz = nz - hz * ny;
         const l = Math.hypot(ox, ny, oz) || 1;
