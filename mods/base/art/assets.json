@@ -1,6 +1,625 @@
 {
  "version": 1,
  "assets": {
+  "beer": {
+   "id": "beer",
+   "kind": "good",
+   "name": "Beer",
+   "stack": {
+    "cols": 1,
+    "rows": 3,
+    "step": [0.0, 0.13, 0.16],
+    "max": 6,
+    "taper": true
+   },
+   "source": "art/assets/goods/beer.py",
+   "variants": [
+    {
+     "file": "models/beer/v0.glb",
+     "tris": 248,
+     "bounds": {
+      "min": [-0.105, 0.0037, -0.075],
+      "max": [0.105, 0.1463, 0.0975]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "bread": {
+   "id": "bread",
+   "kind": "good",
+   "name": "Bread",
+   "stack": {
+    "cols": 2,
+    "rows": 2,
+    "step": [0.22, 0.075, 0.22],
+    "max": 8
+   },
+   "source": "art/assets/goods/bread.py",
+   "variants": [
+    {
+     "file": "models/bread/v0.glb",
+     "tris": 328,
+     "bounds": {
+      "min": [-0.106, 0.0, -0.106],
+      "max": [0.106, 0.0777, 0.106]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "bricks": {
+   "id": "bricks",
+   "kind": "good",
+   "name": "Bricks",
+   "stack": {
+    "cols": 3,
+    "rows": 2,
+    "step": [0.125, 0.145, 0.125],
+    "max": 18
+   },
+   "source": "art/assets/goods/bricks.py",
+   "variants": [
+    {
+     "file": "models/bricks/v0.glb",
+     "tris": 352,
+     "bounds": {
+      "min": [-0.0585, 0.0, -0.0585],
+      "max": [0.0584, 0.143, 0.0584]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "charcoal": {
+   "id": "charcoal",
+   "kind": "good",
+   "name": "Charcoal",
+   "stack": {
+    "cols": 2,
+    "rows": 2,
+    "step": [0.22, 0.085, 0.15],
+    "max": 8
+   },
+   "source": "art/assets/goods/charcoal.py",
+   "variants": [
+    {
+     "file": "models/charcoal/v0.glb",
+     "tris": 172,
+     "bounds": {
+      "min": [-0.1183, -0.0042, -0.0752],
+      "max": [0.1182, 0.09, 0.0728]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "clay": {
+   "id": "clay",
+   "kind": "good",
+   "name": "Clay",
+   "stack": {
+    "cols": 2,
+    "rows": 2,
+    "step": [0.23, 0.1, 0.165],
+    "max": 8
+   },
+   "source": "art/assets/goods/clay.py",
+   "variants": [
+    {
+     "file": "models/clay/v0.glb",
+     "tris": 268,
+     "bounds": {
+      "min": [-0.11, 0.0, -0.08],
+      "max": [0.11, 0.0927, 0.08]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "cloth": {
+   "id": "cloth",
+   "kind": "good",
+   "name": "Cloth",
+   "stack": {
+    "cols": 1,
+    "rows": 2,
+    "step": [0.0, 0.085, 0.17],
+    "max": 10
+   },
+   "source": "art/assets/goods/cloth.py",
+   "variants": [
+    {
+     "file": "models/cloth/v0.glb",
+     "tris": 144,
+     "bounds": {
+      "min": [-0.103, -0.0017, -0.0806],
+      "max": [0.1094, 0.0808, 0.0812]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "coal": {
+   "id": "coal",
+   "kind": "good",
+   "name": "Coal",
+   "stack": {
+    "cols": 2,
+    "rows": 2,
+    "step": [0.185, 0.135, 0.185],
+    "max": 8
+   },
+   "source": "art/assets/goods/coal.py",
+   "variants": [
+    {
+     "file": "models/coal/v0.glb",
+     "tris": 268,
+     "bounds": {
+      "min": [-0.0869, 0.0, -0.092],
+      "max": [0.0828, 0.1543, 0.0847]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "firewood": {
+   "id": "firewood",
+   "kind": "good",
+   "name": "Firewood",
+   "stack": {
+    "cols": 2,
+    "rows": 2,
+    "step": [0.18, 0.1, 0.18],
+    "max": 12
+   },
+   "source": "art/assets/goods/firewood.py",
+   "variants": [
+    {
+     "file": "models/firewood/v0.glb",
+     "tris": 72,
+     "bounds": {
+      "min": [-0.0787, 0.0, -0.0737],
+      "max": [0.0787, 0.1135, 0.0737]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "fish": {
+   "id": "fish",
+   "kind": "good",
+   "name": "Fish",
+   "stack": {
+    "cols": 2,
+    "rows": 2,
+    "step": [0.18, 0.03, 0.11],
+    "max": 12
+   },
+   "source": "art/assets/goods/fish.py",
+   "variants": [
+    {
+     "file": "models/fish/v0.glb",
+     "tris": 276,
+     "bounds": {
+      "min": [-0.069, 0.0, -0.07],
+      "max": [0.124, 0.04, 0.07]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "flour": {
+   "id": "flour",
+   "kind": "good",
+   "name": "Flour",
+   "stack": {
+    "cols": 2,
+    "rows": 2,
+    "step": [0.17, 0.135, 0.145],
+    "max": 12
+   },
+   "source": "art/assets/goods/flour.py",
+   "variants": [
+    {
+     "file": "models/flour/v0.glb",
+     "tris": 196,
+     "bounds": {
+      "min": [-0.0831, -0.0057, -0.0711],
+      "max": [0.0832, 0.18, 0.0697]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "hides": {
+   "id": "hides",
+   "kind": "good",
+   "name": "Hides",
+   "stack": {
+    "cols": 1,
+    "rows": 2,
+    "step": [0.0, 0.035, 0.21],
+    "max": 10
+   },
+   "source": "art/assets/goods/hides.py",
+   "variants": [
+    {
+     "file": "models/hides/v0.glb",
+     "tris": 184,
+     "bounds": {
+      "min": [-0.1835, 0.0, -0.1296],
+      "max": [0.1835, 0.0553, 0.1248]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "iron": {
+   "id": "iron",
+   "kind": "good",
+   "name": "Iron",
+   "stack": {
+    "cols": 2,
+    "rows": 2,
+    "step": [0.17, 0.055, 0.17],
+    "max": 12
+   },
+   "source": "art/assets/goods/iron.py",
+   "variants": [
+    {
+     "file": "models/iron/v0.glb",
+     "tris": 60,
+     "bounds": {
+      "min": [-0.0755, 0.0, -0.0788],
+      "max": [0.0755, 0.05, 0.079]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "iron-ore": {
+   "id": "iron-ore",
+   "kind": "good",
+   "name": "Iron ore",
+   "stack": {
+    "cols": 2,
+    "rows": 2,
+    "step": [0.18, 0.1, 0.16],
+    "max": 10
+   },
+   "source": "art/assets/goods/iron-ore.py",
+   "variants": [
+    {
+     "file": "models/iron-ore/v0.glb",
+     "tris": 180,
+     "bounds": {
+      "min": [-0.0976, -0.0069, -0.07],
+      "max": [0.108, 0.1283, 0.0504]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "leather": {
+   "id": "leather",
+   "kind": "good",
+   "name": "Leather",
+   "stack": {
+    "cols": 3,
+    "rows": 2,
+    "step": [0.105, 0.2, 0.105],
+    "max": 12
+   },
+   "source": "art/assets/goods/leather.py",
+   "variants": [
+    {
+     "file": "models/leather/v0.glb",
+     "tris": 120,
+     "bounds": {
+      "min": [-0.049, 0.0, -0.0515],
+      "max": [0.0533, 0.18, 0.0528]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "logs": {
+   "id": "logs",
+   "kind": "good",
+   "variants": [
+    {
+     "file": "models/logs/v0.glb",
+     "tris": 28,
+     "bounds": {
+      "min": [-0.1905, -0.0, -0.0425],
+      "max": [0.1905, 0.085, 0.0425]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/logs/v1.glb",
+     "tris": 44,
+     "bounds": {
+      "min": [-0.172, -0.0, -0.0518],
+      "max": [0.172, 0.1174, 0.0518]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Logs",
+   "stack": {
+    "cols": 1,
+    "rows": 4,
+    "step": [0.0, 0.0775, 0.09],
+    "max": 10,
+    "taper": true
+   },
+   "source": "art/assets/goods/logs.py"
+  },
+  "meat": {
+   "id": "meat",
+   "kind": "good",
+   "name": "Meat",
+   "stack": {
+    "cols": 2,
+    "rows": 2,
+    "step": [0.2, 0.085, 0.13],
+    "max": 8
+   },
+   "source": "art/assets/goods/meat.py",
+   "variants": [
+    {
+     "file": "models/meat/v0.glb",
+     "tris": 204,
+     "bounds": {
+      "min": [-0.1066, 0.0014, -0.0625],
+      "max": [0.1552, 0.0931, 0.0624]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "offcuts": {
+   "id": "offcuts",
+   "kind": "good",
+   "name": "Offcuts",
+   "stack": {
+    "cols": 2,
+    "rows": 2,
+    "step": [0.21, 0.06, 0.16],
+    "max": 8
+   },
+   "source": "art/assets/goods/offcuts.py",
+   "variants": [
+    {
+     "file": "models/offcuts/v0.glb",
+     "tris": 276,
+     "bounds": {
+      "min": [-0.1012, -0.0022, -0.0779],
+      "max": [0.0895, 0.058, 0.0805]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "pigs": {
+   "id": "pigs",
+   "kind": "good",
+   "name": "Pigs",
+   "stack": {
+    "cols": 3,
+    "rows": 2,
+    "step": [0.3, 0.0, 0.24],
+    "max": 6,
+    "spread": true
+   },
+   "source": "art/assets/goods/pigs.py",
+   "variants": [
+    {
+     "file": "models/pigs/v0.glb",
+     "tris": 344,
+     "bounds": {
+      "min": [-0.0646, 0.0, -0.1571],
+      "max": [0.0646, 0.1993, 0.175]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "planks": {
+   "id": "planks",
+   "kind": "good",
+   "name": "Planks",
+   "stack": {
+    "cols": 1,
+    "rows": 2,
+    "step": [0.0, 0.0675, 0.11],
+    "max": 10
+   },
+   "source": "art/assets/goods/planks.py",
+   "variants": [
+    {
+     "file": "models/planks/v0.glb",
+     "tris": 156,
+     "bounds": {
+      "min": [-0.2058, -0.0117, -0.0539],
+      "max": [0.1998, 0.0659, 0.0575]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "preserved-food": {
+   "id": "preserved-food",
+   "kind": "good",
+   "name": "Preserved food",
+   "stack": {
+    "cols": 3,
+    "rows": 2,
+    "step": [0.155, 0.0, 0.155],
+    "max": 6
+   },
+   "source": "art/assets/goods/preserved-food.py",
+   "variants": [
+    {
+     "file": "models/preserved-food/v0.glb",
+     "tris": 204,
+     "bounds": {
+      "min": [-0.0666, 0.0, -0.07],
+      "max": [0.0666, 0.1626, 0.07]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "salt": {
+   "id": "salt",
+   "kind": "good",
+   "name": "Salt",
+   "stack": {
+    "cols": 2,
+    "rows": 2,
+    "step": [0.15, 0.11, 0.13],
+    "max": 12
+   },
+   "source": "art/assets/goods/salt.py",
+   "variants": [
+    {
+     "file": "models/salt/v0.glb",
+     "tris": 248,
+     "bounds": {
+      "min": [-0.0698, -0.0046, -0.0577],
+      "max": [0.0707, 0.1249, 0.0574]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "stone": {
+   "id": "stone",
+   "kind": "good",
+   "variants": [
+    {
+     "file": "models/stone/v0.glb",
+     "tris": 44,
+     "bounds": {
+      "min": [-0.0846, -0.0009, -0.068],
+      "max": [0.0955, 0.1089, 0.0719]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/stone/v1.glb",
+     "tris": 88,
+     "bounds": {
+      "min": [-0.0712, 0.0011, -0.0648],
+      "max": [0.0778, 0.1194, 0.0613]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Stone",
+   "stack": {
+    "cols": 2,
+    "rows": 2,
+    "step": [0.185, 0.1125, 0.15],
+    "max": 12
+   },
+   "source": "art/assets/goods/stone.py"
+  },
+  "tools": {
+   "id": "tools",
+   "kind": "good",
+   "name": "Tools",
+   "stack": {
+    "cols": 2,
+    "rows": 2,
+    "step": [0.22, 0.11, 0.16],
+    "max": 8
+   },
+   "source": "art/assets/goods/tools.py",
+   "variants": [
+    {
+     "file": "models/tools/v0.glb",
+     "tris": 220,
+     "bounds": {
+      "min": [-0.1059, -0.0055, -0.0646],
+      "max": [0.139, 0.1981, 0.0741]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "water": {
+   "id": "water",
+   "kind": "good",
+   "name": "Water",
+   "stack": {
+    "cols": 3,
+    "rows": 2,
+    "step": [0.17, 0.0, 0.17],
+    "max": 6
+   },
+   "source": "art/assets/goods/water.py",
+   "variants": [
+    {
+     "file": "models/water/v0.glb",
+     "tris": 156,
+     "bounds": {
+      "min": [-0.0802, 0.0, -0.0725],
+      "max": [0.0802, 0.21, 0.0725]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "weapons": {
+   "id": "weapons",
+   "kind": "good",
+   "name": "Weapons",
+   "stack": {
+    "cols": 1,
+    "rows": 2,
+    "step": [0.0, 0.08, 0.21],
+    "max": 6
+   },
+   "source": "art/assets/goods/weapons.py",
+   "variants": [
+    {
+     "file": "models/weapons/v0.glb",
+     "tris": 212,
+     "bounds": {
+      "min": [-0.21, 0.0, -0.095],
+      "max": [0.21, 0.0575, 0.095]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "wheat": {
+   "id": "wheat",
+   "kind": "good",
+   "name": "Wheat",
+   "stack": {
+    "cols": 1,
+    "rows": 3,
+    "step": [0.0, 0.085, 0.11],
+    "max": 9
+   },
+   "source": "art/assets/goods/wheat.py",
+   "variants": [
+    {
+     "file": "models/wheat/v0.glb",
+     "tris": 328,
+     "bounds": {
+      "min": [-0.165, -0.0012, -0.0587],
+      "max": [0.1422, 0.0962, 0.0544]
+     },
+     "sockets": {}
+    }
+   ]
+  },
   "woodcutter": {
    "id": "woodcutter",
    "kind": "building",
@@ -166,6 +785,29 @@
    "name": "Woodcutter's hut",
    "source": "art/assets/buildings/woodcutter.py",
    "maxStage": 5
+  },
+  "wool": {
+   "id": "wool",
+   "kind": "good",
+   "name": "Wool",
+   "stack": {
+    "cols": 2,
+    "rows": 2,
+    "step": [0.19, 0.11, 0.16],
+    "max": 8
+   },
+   "source": "art/assets/goods/wool.py",
+   "variants": [
+    {
+     "file": "models/wool/v0.glb",
+     "tris": 268,
+     "bounds": {
+      "min": [-0.1039, -0.0125, -0.0675],
+      "max": [0.1071, 0.1403, 0.0675]
+     },
+     "sockets": {}
+    }
+   ]
   }
  },
  "units": {
