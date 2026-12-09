@@ -15,8 +15,12 @@ import { statsBody, STATS_CSS, type BuildingStats } from './statsView';
 import { createStockWindow, STOCK_CSS } from './stockWindow';
 import type { BuildRejection, WorldSnapshot } from '@game/world';
 import {
+  blueprintRadius,
   canBuildQuery,
+  depotAreaHighlights,
   MapIndex,
+  networkNote,
+  networksTouched,
   placeCommand,
   placementVerdict,
   reasonText,
@@ -134,6 +138,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   let index = new MapIndex({});
   let snap: {
     time?: TimeSnapshot;
+    production?: ProductionSnapshot;
     population?: PopulationSnapshot;
     logistics?: LogisticsSnapshot;
     trade?: TradeSnapshot;
@@ -435,11 +440,12 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   let lastHighlights = '';
   function refreshHighlights(): void {
     const list: Highlight[] = [];
-    // Until the renderer draws buildings, mark where things stand.
+    // Until the renderer draws buildings, mark where things stand, construction sites included.
     for (const t of index.things.values()) list.push({ col: t.col, row: t.row, style: 'site' });
+    for (const c of snap.production?.sites ?? []) list.push({ col: c.col, row: c.row, style: 'site' });
     if (selected?.kind === 'depot') {
       for (const tile of tilesAround(selected.col, selected.row, selected.info.radius))
-        list.push({ ...tile, style: 'area' });
+        list.push({ ...tile, style: 'area', network: selected.info.network });
     }
     if (selected?.kind === 'tradeHouse') {
       for (const id of selected.info.links) {
@@ -449,12 +455,15 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     }
     if (selected) list.push({ col: selected.col, row: selected.row, style: 'selected' });
     if (placing && hover) {
-      if (placing.kind === 'depot' || placing.kind === 'found') {
-        for (const tile of tilesAround(hover.col, hover.row, 6)) list.push({ ...tile, style: 'area' });
-      } else {
-        for (const d of index.depots)
-          for (const tile of tilesAround(d.col, d.row, d.radius)) list.push({ ...tile, style: 'area' });
-      }
+      // Every depot's area in its network's colour, depots being built, and a new depot's own area.
+      const radius = blueprintRadius(placing);
+      list.push(
+        ...depotAreaHighlights(
+          index.depots,
+          snap.logistics?.building ?? [],
+          radius === null ? null : { ...hover, radius },
+        ),
+      );
       const check = placementAt(hover.col, hover.row);
       list.push({ ...hover, style: check.ok ? 'valid' : 'invalid' });
     } else if (hover) {
@@ -522,8 +531,14 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     hover = pointerOnMap ? renderer.pickTile(pointer.x - rect.left, pointer.y - rect.top) : null;
     if (placing && hover) {
       const check = placementAt(hover.col, hover.row);
+      const radius = blueprintRadius(placing);
+      // A depot says what it does to the networks: the coloured areas show the same.
+      const note =
+        radius !== null && placing.kind === 'depot'
+          ? ` · ${networkNote(networksTouched(index.depots, hover.col, hover.row, radius))}`
+          : '';
       tip.textContent = check.ok
-        ? `${blueprintName(placing)}: click to place · right-click to stop`
+        ? `${blueprintName(placing)}${note}: click to place · right-click to stop`
         : `${blueprintName(placing)}: ${check.reason}`;
       tip.className = `ff-tip ${check.ok ? 'ok' : 'bad'}`;
       tip.style.left = `${Math.min(pointer.x + 16, window.innerWidth - 300)}px`;
@@ -1264,6 +1279,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       const m = snapshot.modules;
       snap = {
         time: m['time'] as TimeSnapshot | undefined,
+        production: m['production'] as ProductionSnapshot | undefined,
         population: m['population'] as PopulationSnapshot | undefined,
         logistics: m['logistics'] as LogisticsSnapshot | undefined,
         trade: m['trade'] as TradeSnapshot | undefined,
@@ -1271,7 +1287,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       const wasFounded = started ? index.founded : null;
       started = true;
       index = new MapIndex({
-        production: m['production'] as ProductionSnapshot | undefined,
+        production: snap.production,
         population: snap.population,
         logistics: snap.logistics,
         trade: snap.trade,

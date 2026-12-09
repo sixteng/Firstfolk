@@ -83,13 +83,21 @@ export interface FrameFigure {
 }
 
 /** How a highlighted tile is drawn. */
-export type HighlightStyle = 'hover' | 'valid' | 'invalid' | 'selected' | 'area' | 'site';
+export type HighlightStyle =
+  'hover' | 'valid' | 'invalid' | 'selected' | 'area' | 'planned' | 'ghost' | 'site';
 
-/** A tile the UI wants marked, for hover, placement previews and selection. */
+/**
+ * A tile the UI wants marked, for hover, placement previews and selection.
+ * Area styles (`area`, `planned`, `ghost`) also draw a rim around each area
+ * their tiles make up. A tile may be listed more than once: overlapping areas
+ * show darker there.
+ */
 export interface Highlight {
   col: number;
   row: number;
   style: HighlightStyle;
+  /** Draw in this depot network's colour (as on the logistics map) instead of the style's. */
+  network?: number;
 }
 
 /** The parts of a simulation snapshot the renderer draws. */
