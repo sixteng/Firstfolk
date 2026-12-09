@@ -76,6 +76,7 @@ describe('placement', () => {
       population: { networks: [], houses: [house(20, 20, true)] },
       production: {
         buildings: [],
+        extensionsOpen: [],
         sites: [{ site: 4, kind: 'house', col: 21, row: 20, construction: 0, builders: 0, materials: {} }],
       },
     });
@@ -183,12 +184,15 @@ describe('construction sites in the map index', () => {
   };
 
   it('makes a house, depot or trade-house site clickable', () => {
-    const t = new MapIndex({ production: { buildings: [], sites: [site] } }).at(5, 6);
+    const t = new MapIndex({ production: { buildings: [], extensionsOpen: [], sites: [site] } }).at(5, 6);
     expect(t).toMatchObject({ kind: 'site', id: 7, info: { kind: 'depot' } });
   });
 
   it('finds the finished building where a selected site stood', () => {
-    const before = new MapIndex({ production: { buildings: [], sites: [site] } }).at(5, 6)!;
+    const before = new MapIndex({ production: { buildings: [], extensionsOpen: [], sites: [site] } }).at(
+      5,
+      6,
+    )!;
     const after = new MapIndex({
       logistics: { depots: [depot(5, 6)], porters: new Int32Array(), goods: [], piles: new Int32Array() },
     });
@@ -202,7 +206,6 @@ describe('isUnderConstruction', () => {
     type: 'woodcutter',
     col: 3,
     row: 4,
-    level: 0,
     workers: 0,
     workersWanted: 1,
     maxWorkers: 1,
@@ -211,6 +214,8 @@ describe('isUnderConstruction', () => {
     percent: 0,
     rationTier: null,
     doorstep: 0,
+    extensions: [],
+    freeSlots: 0,
     ...(construction === undefined ? {} : { construction }),
   });
 

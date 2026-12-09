@@ -47,6 +47,12 @@ export interface FrameBuilding {
    * the model's sockets tier_0, tier_1, … up to this many. Nothing without the sockets.
    */
   tiers?: number;
+  /**
+   * Extensions built onto it (production extension ids, e.g. "porter-station"),
+   * in the order built. Each draws beside the building: the manifest's
+   * `<type>.<id>` or `ext.<id>` model, else a small placeholder shed.
+   */
+  extensions?: string[];
 }
 
 export interface FrameHouse {

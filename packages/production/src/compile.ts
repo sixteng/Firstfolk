@@ -21,8 +21,10 @@ export interface CompiledRecipe {
 export interface CompiledBuilding {
   id: string;
   maxWorkers: number;
-  upgradeLevels: number;
-  workersPerLevel: number;
+  /** Limited by a resource area: fewer extension slots. */
+  extraction: boolean;
+  /** Some recipe takes inputs (better gear saves on them). */
+  hasInputs: boolean;
   rations: boolean;
   recipes: CompiledRecipe[];
   /** Goods this building may hold in its input buffer, sorted. */
@@ -85,8 +87,8 @@ export function compileProduction(data: ProductionData, toolGoods: readonly stri
     return {
       id: b.id,
       maxWorkers: b.maxWorkers,
-      upgradeLevels: b.upgradeLevels,
-      workersPerLevel: b.workersPerLevel,
+      extraction: b.extraction,
+      hasInputs: recipes.some((r) => r.inputs.length > 0),
       rations: b.rations,
       recipes: recipes.map((r) => ({
         id: r.id,

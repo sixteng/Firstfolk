@@ -66,6 +66,12 @@ export interface NetworkService {
    * there and back; 0 = nowhere to take it.
    */
   dropIn?(site: number, good: string): number;
+  /**
+   * Optional: `count` settlers now work as porters for this site alone (a
+   * porter station): they fetch its inputs and carry its output, and serve no
+   * other site. 0 = none. Without it, a porter station does nothing.
+   */
+  stationPorters?(site: number, count: number): void;
 }
 
 /** Provided by housing and population. */

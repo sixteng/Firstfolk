@@ -42,7 +42,6 @@ export interface CatalogBuilding {
   /** Its recipes, in data order. */
   recipes: CatalogRecipe[];
   maxWorkers: number;
-  upgradeLevels: number;
 }
 
 export interface Catalog {
@@ -94,7 +93,6 @@ export function catalogOf(data: ProductionData, uis: readonly ModUi[] = [baseUi]
       resources,
       recipes,
       maxWorkers: b.maxWorkers,
-      upgradeLevels: b.upgradeLevels,
     };
   });
   const menu = new Map<string, MenuCategory>();

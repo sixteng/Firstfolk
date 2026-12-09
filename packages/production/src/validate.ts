@@ -84,11 +84,6 @@ export function validateProduction(data: ProductionData, options: ValidateOption
 
   for (const b of data.buildings) {
     if (b.maxWorkers < 1) error('building', b.id, 'maxWorkers must be at least 1');
-    if (b.upgradeLevels < 0) error('building', b.id, 'upgradeLevels cannot be negative');
-    if (b.workersPerLevel < 0) error('building', b.id, 'workersPerLevel cannot be negative');
-    if (b.extraction && b.upgradeLevels > 0) {
-      warning('building', b.id, 'extraction buildings are limited by their area and should not upgrade');
-    }
     if (!recipesPerBuilding.has(b.id)) warning('building', b.id, 'no recipe uses this building');
     if (b.buildTicks < 0) error('building', b.id, 'buildTicks cannot be negative');
     checkAmounts('building', b.id, 'cost', b.cost);

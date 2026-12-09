@@ -75,12 +75,44 @@ export interface ProductionConfig {
    */
   siteCosts: SiteCost[];
   /**
-   * Goods porters bring before a workshop's upgrade takes effect, by the level
-   * it reaches: entry 0 for level 1, entry 1 for level 2. A level with no
-   * entry (or an empty one) upgrades at once, for free. The building keeps
-   * working while it waits.
+   * Extensions a finished building can have built onto it (a porter station,
+   * a second anvil…). Each gives the sum of its numbers. See ExtensionType.
    */
-  upgradeCosts: { good: string; amount: number }[][];
+  extensions: ExtensionType[];
+  /** Extension slots: buildings whose data says `extraction`, and every other one. */
+  extensionSlots: { workshop: number; extraction: number };
+  /**
+   * A building's own name for an extension type ("Second anvil" for the
+   * toolsmith's extra workplace). Without one, the type's name is shown.
+   */
+  extensionNames: { building: string; extension: string; name: string }[];
+  /**
+   * Extension types that wait for a milestone ('unlocks/milestone', e.g.
+   * "rank-hamlet"). Types not listed are open from the start.
+   */
+  extensionUnlocks: { extension: string; milestone: string }[];
+}
+
+/**
+ * One kind of extension. Built like a small construction site: porters bring
+ * `cost`, a builder works `ticks`. While it is built the building keeps working.
+ */
+export interface ExtensionType {
+  id: string;
+  name: string;
+  cost: { good: string; amount: number }[];
+  /** Builder-ticks of work. */
+  ticks: number;
+  /** Extra worker slots. */
+  workers: number;
+  /** Porters who serve only this building, hired from the settlers like workers. */
+  porters: number;
+  /** Percent fewer recipe inputs per cycle (an integer carry keeps it exact). Only offered where recipes take inputs. */
+  inputSavePercent: number;
+  /** Extra units the doorstep may hold before the building stops. */
+  doorstepBonus: number;
+  /** Extra input-buffer cycles per worker. */
+  bufferBonus: number;
 }
 
 export interface SiteCost {
@@ -114,7 +146,10 @@ export const PRODUCTION_DEFAULTS: ProductionConfig = {
   buildersPerSite: 1,
   refundPercent: 50,
   siteCosts: [],
-  upgradeCosts: [],
+  extensions: [],
+  extensionSlots: { workshop: 2, extraction: 1 },
+  extensionNames: [],
+  extensionUnlocks: [],
 };
 
 /** Why a building is or is not working. Shown as an icon in the UI. */
@@ -159,7 +194,6 @@ export interface ProductionState {
   tables: CompiledData;
   day: number;
   type: number[];
-  level: number[];
   col: number[];
   row: number[];
   site: number[];
@@ -196,8 +230,21 @@ export interface ProductionState {
   builders: number[];
   /** Per building, per entry of its cost: units still to arrive. Empty once finished. */
   buildNeed: number[][];
-  /** Per building, per entry of its next level's upgrade cost: units still to arrive. Empty unless upgrading. */
-  upNeed: number[][];
+  /** Per building: its extensions, as indices into config.extensions, in the order built. */
+  ext: number[][];
+  /** Per building: the extension being built (index into config.extensions), -1 = none. */
+  extType: number[];
+  /** Work on that extension, in builder-ticks × 100; -1 when none is being built. */
+  extBuilt: number[];
+  extBuilders: number[];
+  /** Per building, per entry of the extension's cost: units still to arrive. */
+  extNeed: number[][];
+  /** Per building, per buffer good: input owed below one unit, in hundredths (better gear). */
+  saved: number[][];
+  /** Per building: settlers hired as its own porters (porter station). */
+  station: number[];
+  /** Milestones reached that some extension waits for, sorted. */
+  milestones: string[];
   /**
    * Other modules' construction sites (houses, depots, trade houses), one
    * array per field like buildings. `cSite` is -1 once finished or cancelled.
@@ -231,7 +278,6 @@ export interface BuildingSnapshot {
   type: string;
   col: number;
   row: number;
-  level: number;
   workers: number;
   workersWanted: number;
   maxWorkers: number;
@@ -247,8 +293,19 @@ export interface BuildingSnapshot {
   builders?: number;
   /** Construction goods: units delivered and units needed, per good. */
   materials?: Record<string, { have: number; need: number }>;
-  /** While an upgrade waits for its goods: units delivered and needed, per good. */
-  upgrading?: Record<string, { have: number; need: number }>;
+  /** Extensions built, by type id, in the order built. */
+  extensions: string[];
+  /** Free extension slots, the one being built counted as taken. */
+  freeSlots: number;
+  /** The extension being built: its type, progress, builders and goods. */
+  extending?: {
+    extension: string;
+    construction: number;
+    builders: number;
+    materials: Record<string, { have: number; need: number }>;
+  };
+  /** Its own porters (porter station) at work. */
+  stationPorters?: number;
 }
 
 /** Another module's site while it is being built. */
@@ -264,6 +321,8 @@ export interface SiteSnapshot {
 
 export interface ProductionSnapshot {
   buildings: BuildingSnapshot[];
+  /** Extension types the player may build now (their milestone reached), by id. */
+  extensionsOpen: string[];
   /** Houses, depots and trade houses under construction. */
   sites: SiteSnapshot[];
 }
@@ -274,6 +333,8 @@ declare module '@game/sim' {
     'production/produced': { building: number; recipe: string };
     /** A construction site was finished: the building starts hiring. */
     'production/built': { building: number };
+    /** An extension was finished and takes effect. `extension`: its type id. */
+    'production/extended': { building: number; extension: string };
     /** A workplace's workers ran out of food (`hungry`), or ate again, or the workplace went. */
     'production/hungry': { site: number; hungry: boolean };
     /**
@@ -316,8 +377,41 @@ function resourceVeto(
   return null;
 }
 
-function maxWorkersOf(b: CompiledBuilding, level: number): number {
-  return b.maxWorkers + level * b.workersPerLevel;
+/** What a building's extensions add up to, for one of their numbers. */
+function extBonus(
+  s: ProductionState,
+  b: number,
+  config: ProductionConfig,
+  key: 'workers' | 'porters' | 'inputSavePercent' | 'doorstepBonus' | 'bufferBonus',
+): number {
+  let n = 0;
+  for (const e of s.ext[b]!) n += config.extensions[e]?.[key] ?? 0;
+  return n;
+}
+
+function maxWorkersOf(s: ProductionState, b: number, config: ProductionConfig): number {
+  return s.tables.buildings[s.type[b]!]!.maxWorkers + extBonus(s, b, config, 'workers');
+}
+
+/** Extension slots a building type has. */
+function slotsOf(def: CompiledBuilding, config: ProductionConfig): number {
+  return def.extraction ? config.extensionSlots.extraction : config.extensionSlots.workshop;
+}
+
+/** Why building b can't get extension e now, or null if it can. */
+function extensionVeto(s: ProductionState, b: number, e: number, config: ProductionConfig): string | null {
+  const type = config.extensions[e];
+  if (!type) return 'unknown';
+  const def = s.tables.buildings[s.type[b]!]!;
+  if (s.built[b]! >= 0) return 'under-construction';
+  if (s.extType[b]! >= 0) return 'busy';
+  if (s.ext[b]!.includes(e)) return 'has-it';
+  if (type.inputSavePercent > 0 && !def.hasInputs && type.workers + type.porters + type.doorstepBonus === 0)
+    return 'no-inputs';
+  const wait = config.extensionUnlocks.find((u) => u.extension === type.id);
+  if (wait && wait.milestone && !s.milestones.includes(wait.milestone)) return 'locked';
+  if (s.ext[b]!.length >= slotsOf(def, config)) return 'no-slot';
+  return null;
 }
 
 /** The goods workers can work with, best first. Empty when no tools are needed. */
@@ -462,7 +556,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     const season = ctx.service('time').date().seasonName;
     let total = 0;
     for (const n of s.doorstep[b]!) total += n;
-    if (total >= ctx.config.doorstepLimit)
+    if (total >= ctx.config.doorstepLimit + extBonus(s, b, ctx.config, 'doorstepBonus'))
       return carryOut(s, b, ctx) ? Status.CarryingOut : Status.DoorstepFull;
 
     let reason: Status = Status.AtMax;
@@ -483,7 +577,18 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         continue;
       }
       if (type.rations && s.fedTicks[b]! <= 0 && !eat(s, b, network, ctx)) return Status.WaitingForFood;
-      for (const alt of picked) consume(s, b, alt.local, alt.amount);
+      // Better gear: pay a share of each input, carrying the part below a unit to the next cycle.
+      const pay = 100 - Math.min(100, extBonus(s, b, ctx.config, 'inputSavePercent'));
+      for (const alt of picked) {
+        if (pay === 100) {
+          consume(s, b, alt.local, alt.amount);
+          continue;
+        }
+        const owed = s.saved[b]![alt.local]! + alt.amount * pay;
+        const units = Math.floor(owed / 100);
+        s.saved[b]![alt.local] = owed - units * 100;
+        if (units > 0) consume(s, b, alt.local, units);
+      }
       if (recipe.resource) ctx.service('resources').take(recipe.resource, s.col[b]!, s.row[b]!);
       s.recipe[b] = r;
       s.progress[b] = 0;
@@ -569,7 +674,8 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     for (const recipe of type.recipes) {
       if (recipe.season && recipe.season !== season) continue;
       if (recipe.outputs.length > 0 && atMax(s, b, net, network, recipe.outputs[0]!)) continue;
-      for (const slot of recipe.slots) want(slot, ctx.config.bufferCycles * workers);
+      const cycles = ctx.config.bufferCycles + extBonus(s, b, ctx.config, 'bufferBonus');
+      for (const slot of recipe.slots) want(slot, cycles * workers);
     }
     if (type.rations && type.meals.length > 0) {
       const cap = Math.min(capOf(s, b, network, ctx), type.meals.length - 1);
@@ -628,10 +734,12 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
       return;
     }
     const refresh = (ctx.tick + b) % ctx.config.refreshTicks === 0;
+    if (s.extType[b]! >= 0) tickExtension(s, b, network, ctx);
 
     if (refresh && s.workers[b]! < s.workersWanted[b]!) {
       s.workers[b]! += ctx.service('workforce').claim(s.site[b]!, s.workersWanted[b]! - s.workers[b]!);
     }
+    if (refresh) staffStation(s, b, network, ctx);
     if (network < 0) {
       s.status[b] = Status.NoNetwork;
       return;
@@ -663,7 +771,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
   }
 
   function setWorkers(s: ProductionState, b: number, count: number, ctx: Ctx): void {
-    const max = maxWorkersOf(s.tables.buildings[s.type[b]!]!, s.level[b]!);
+    const max = maxWorkersOf(s, b, ctx.config);
     s.workersWanted[b] = Math.max(0, Math.min(count, max));
     if (s.workers[b]! > s.workersWanted[b]!) {
       ctx.service('workforce').release(s.site[b]!, s.workers[b]! - s.workersWanted[b]!);
@@ -671,12 +779,68 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     }
   }
 
-  /** One level up: more max workers; a building at its max keeps hiring up to the new one. */
-  function levelUp(s: ProductionState, b: number, ctx: Ctx): void {
+  /**
+   * Add or take away an extension's effects. A building at its max workers
+   * keeps hiring up to the new max; one above a lower max lets the rest go.
+   */
+  function changeExtensions(s: ProductionState, b: number, ctx: Ctx, change: () => void): void {
+    const wasMax = s.workersWanted[b] === maxWorkersOf(s, b, ctx.config);
+    change();
+    const max = maxWorkersOf(s, b, ctx.config);
+    setWorkers(s, b, wasMax ? max : Math.min(s.workersWanted[b]!, max), ctx);
+    // Fewer porters wanted: those over go back to the pool now.
+    const want = extBonus(s, b, ctx.config, 'porters');
+    if (s.station[b]! > want) {
+      ctx.service('workforce').release(s.site[b]!, s.station[b]! - want);
+      s.station[b] = want;
+      ctx.service('network').stationPorters?.(s.site[b]!, want);
+    }
+  }
+
+  /** Hire the building's own porters (porter station) from the pool, and tell the network. */
+  function staffStation(s: ProductionState, b: number, network: number, ctx: Ctx): void {
+    const net = ctx.service('network');
+    if (!net.stationPorters || network < 0) return;
+    const want = extBonus(s, b, ctx.config, 'porters');
+    if (s.station[b]! >= want) return;
+    const got = ctx.service('workforce').claim(s.site[b]!, want - s.station[b]!);
+    if (got === 0) return;
+    s.station[b]! += got;
+    net.stationPorters(s.site[b]!, s.station[b]!);
+  }
+
+  /** One tick of work on the extension being built; once done it takes effect. */
+  function tickExtension(s: ProductionState, b: number, network: number, ctx: Ctx): void {
+    const e = s.extType[b]!;
+    const type = ctx.config.extensions[e]!;
+    const work = { built: s.extBuilt, builders: s.extBuilders, need: s.extNeed };
+    const cost = { goods: type.cost, ticks: Math.max(1, type.ticks) };
+    if (!advanceSite(work, b, s.site[b]!, s.col[b]!, s.row[b]!, cost, network, ctx)) return;
+    s.extType[b] = -1;
+    changeExtensions(s, b, ctx, () => s.ext[b]!.push(e));
+    ctx.emit('production/extended', { building: b, extension: type.id });
+  }
+
+  /**
+   * Stop the extension being built. What has come goes back out as a pile;
+   * what nobody is bringing yet is no longer asked for.
+   */
+  function cancelExtension(s: ProductionState, b: number, ctx: Ctx): void {
+    const e = s.extType[b]!;
+    if (e < 0) return;
     const def = s.tables.buildings[s.type[b]!]!;
-    const wasMax = s.workersWanted[b] === maxWorkersOf(def, s.level[b]!);
-    s.level[b]! += 1;
-    if (wasMax) setWorkers(s, b, maxWorkersOf(def, s.level[b]!), ctx);
+    const net = ctx.service('network');
+    const need = s.extNeed[b]!;
+    ctx.config.extensions[e]!.cost.forEach((c, i) => {
+      giveBack(s, b, c.good, c.amount - need[i]!, net);
+      if (def.bufferGoods.includes(c.good)) return;
+      net.withdraw?.(s.site[b]!, c.good, need[i]!);
+    });
+    ctx.service('workforce').release(s.site[b]!, s.extBuilders[b]!);
+    s.extType[b] = -1;
+    s.extBuilt[b] = -1;
+    s.extBuilders[b] = 0;
+    s.extNeed[b] = [];
   }
 
   function goodsAt(s: ProductionState, site: number): number | undefined {
@@ -733,13 +897,13 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         throw new Error(`defaultRationCap "${defaultRationCap}" is not a ration tier`);
       }
       if (ctx.config.refreshTicks < 1) throw new Error('refreshTicks must be at least 1');
+      checkExtensions(ctx.config, goodIndex, data);
       const tables = compileProduction(data, toolGoods);
       return {
         dataHash,
         tables,
         day: 0,
         type: [],
-        level: [],
         col: [],
         row: [],
         site: [],
@@ -762,7 +926,14 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         built: [],
         builders: [],
         buildNeed: [],
-        upNeed: [],
+        ext: [],
+        extType: [],
+        extBuilt: [],
+        extBuilders: [],
+        extNeed: [],
+        saved: [],
+        station: [],
+        milestones: [],
         cSite: [],
         cKind: [],
         cCol: [],
@@ -811,7 +982,6 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         const site = ctx.service('network').addSite(d['col'], d['row'], rotation);
         claimResources(def, d['col'], d['row'], true, ctx.service('resources'));
         s.type.push(type);
-        s.level.push(0);
         s.col.push(d['col']);
         s.row.push(d['row']);
         s.site.push(site);
@@ -842,7 +1012,13 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
           s.buildNeed.push([]);
         }
         s.builders.push(0);
-        s.upNeed.push([]);
+        s.ext.push([]);
+        s.extType.push(-1);
+        s.extBuilt.push(-1);
+        s.extBuilders.push(0);
+        s.extNeed.push([]);
+        s.saved.push(new Array<number>(def.bufferGoods.length).fill(0));
+        s.station.push(0);
       },
 
       /**
@@ -874,7 +1050,10 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         if (s.status[b] === Status.WaitingForFood)
           ctx.emit('production/hungry', { site: s.site[b]!, hungry: false });
         const network = ctx.service('network');
-        ctx.service('workforce').release(s.site[b]!, s.workers[b]! + s.builders[b]!);
+        ctx
+          .service('workforce')
+          .release(s.site[b]!, s.workers[b]! + s.builders[b]! + s.extBuilders[b]! + s.station[b]!);
+        if (s.station[b]! > 0) network.stationPorters?.(s.site[b]!, 0);
         if (network.abandon) {
           if (s.built[b]! < 0) {
             const def = s.tables.buildings[s.type[b]!]!;
@@ -902,7 +1081,13 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         s.batches[b] = [];
         s.builders[b] = 0;
         s.buildNeed[b] = [];
-        s.upNeed[b] = [];
+        s.ext[b] = [];
+        s.extType[b] = -1;
+        s.extBuilt[b] = -1;
+        s.extBuilders[b] = 0;
+        s.extNeed[b] = [];
+        s.saved[b] = [];
+        s.station[b] = 0;
       },
 
       /** { id, count } — how many workers should be active, up to the building's max. */
@@ -912,42 +1097,50 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
       },
 
       /**
-       * { id } — one upgrade level: more max workers, and so a bigger buffer.
-       * With an upgrade cost, porters bring it first (see `upgradeCosts`).
+       * { id, extension, replace? } — build an extension onto a finished
+       * building: porters bring its cost, a builder puts it up, then it takes
+       * effect. `replace` names an extension the building has: it goes at once
+       * (nothing comes back) and frees its slot for the new one.
        */
-      'production/upgrade'(s, d, ctx) {
-        if (!isObj(d) || !alive(s, d['id'])) return;
+      'production/extend'(s, d, ctx) {
+        if (!isObj(d) || !alive(s, d['id']) || typeof d['extension'] !== 'string') return;
         const b = d['id'];
-        const def = s.tables.buildings[s.type[b]!]!;
-        if (s.level[b]! >= def.upgradeLevels || s.built[b]! >= 0 || s.upNeed[b]!.length > 0) return;
-        const cost = upgradeCostOf(s.level[b]! + 1, ctx.config);
-        if (cost.length === 0) {
-          levelUp(s, b, ctx);
-          return;
-        }
-        s.upNeed[b] = cost.map((c) => c.amount);
+        const e = ctx.config.extensions.findIndex((x) => x.id === d['extension']);
+        if (e < 0) return;
+        const old =
+          typeof d['replace'] === 'string'
+            ? ctx.config.extensions.findIndex((x) => x.id === d['replace'])
+            : -1;
+        if (typeof d['replace'] === 'string' && (old < 0 || !s.ext[b]!.includes(old) || old === e)) return;
+        // Check as if the old one were gone, and only then take it away.
+        const had = s.ext[b]!;
+        if (old >= 0) s.ext[b] = had.filter((x) => x !== old);
+        const veto = extensionVeto(s, b, e, ctx.config);
+        s.ext[b] = had;
+        if (veto !== null) return;
+        if (old >= 0) changeExtensions(s, b, ctx, () => (s.ext[b] = had.filter((x) => x !== old)));
+        const type = ctx.config.extensions[e]!;
+        s.extType[b] = e;
+        s.extBuilt[b] = 0;
+        s.extBuilders[b] = 0;
+        s.extNeed[b] = type.cost.map((c) => c.amount);
         const net = ctx.service('network');
-        for (const c of cost) net.request(s.site[b]!, c.good, c.amount);
+        for (const c of type.cost) net.request(s.site[b]!, c.good, c.amount);
       },
 
-      /**
-       * { id } — stop an upgrade that waits for goods. What has come goes back
-       * out as a pile for porters; what nobody is bringing yet is no longer
-       * asked for. Goods the building works with still come, for its inputs.
-       */
-      'production/cancelUpgrade'(s, d, ctx) {
+      /** { id } — stop the extension being built; what has come goes back out as a pile. */
+      'production/cancelExtension'(s, d, ctx) {
         if (!isObj(d) || !alive(s, d['id'])) return;
+        cancelExtension(s, d['id'], ctx);
+      },
+
+      /** { id, extension } — tear an extension down. Nothing comes back; its slot is free again. */
+      'production/removeExtension'(s, d, ctx) {
+        if (!isObj(d) || !alive(s, d['id']) || typeof d['extension'] !== 'string') return;
         const b = d['id'];
-        const need = s.upNeed[b]!;
-        if (need.length === 0) return;
-        const def = s.tables.buildings[s.type[b]!]!;
-        const net = ctx.service('network');
-        upgradeCostOf(s.level[b]! + 1, ctx.config).forEach((c, i) => {
-          giveBack(s, b, c.good, c.amount - need[i]!, net);
-          if (def.bufferGoods.includes(c.good)) return;
-          net.withdraw?.(s.site[b]!, c.good, need[i]!);
-        });
-        s.upNeed[b] = [];
+        const e = ctx.config.extensions.findIndex((x) => x.id === d['extension']);
+        if (e < 0 || !s.ext[b]!.includes(e)) return;
+        changeExtensions(s, b, ctx, () => (s.ext[b] = s.ext[b]!.filter((x) => x !== e)));
       },
 
       /** { network, building: type id, tier: tier id } — ration cap for a building type in a network. */
@@ -1009,17 +1202,33 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         command: 'production/setWorkers',
         parse: (args) => (maxArgs(args, 2), { id: intArg(args, 0, 'id'), count: intArg(args, 1, 'count') }),
       },
-      upgrade: {
-        help: 'Upgrade a building one level',
+      extend: {
+        help: 'Build an extension onto a building (see `extension-types`); with a third word, replace that one',
+        usage: '<id> <extension> [replace]',
+        command: 'production/extend',
+        parse(args) {
+          maxArgs(args, 3);
+          return {
+            id: intArg(args, 0, 'id'),
+            extension: wordArg(args, 1, 'extension'),
+            ...(args[2] !== undefined ? { replace: wordArg(args, 2, 'replace') } : {}),
+          };
+        },
+      },
+      'cancel-extension': {
+        help: 'Stop the extension being built; what has come goes back out as a pile',
         usage: '<id>',
-        command: 'production/upgrade',
+        command: 'production/cancelExtension',
         parse: (args) => (maxArgs(args, 1), { id: intArg(args, 0, 'id') }),
       },
-      'cancel-upgrade': {
-        help: 'Stop an upgrade that waits for goods; what has come goes back out as a pile',
-        usage: '<id>',
-        command: 'production/cancelUpgrade',
-        parse: (args) => (maxArgs(args, 1), { id: intArg(args, 0, 'id') }),
+      'remove-extension': {
+        help: 'Tear an extension down (nothing comes back)',
+        usage: '<id> <extension>',
+        command: 'production/removeExtension',
+        parse: (args) => (
+          maxArgs(args, 2),
+          { id: intArg(args, 0, 'id'), extension: wordArg(args, 1, 'extension') }
+        ),
       },
       ration: {
         help: 'Ration cap for a building type in a network',
@@ -1253,16 +1462,43 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
             return {
               id: b.id,
               maxWorkers: b.maxWorkers,
-              upgradeLevels: b.upgradeLevels,
-              /** Max workers each upgrade level adds. */
-              workersPerLevel: b.workersPerLevel,
               recipes: b.recipes.map((r) => r.id),
               cost: ctx.config.construction ? cost.goods.map((c) => ({ ...c })) : [],
               buildTicks: ctx.config.construction ? cost.ticks : 0,
-              /** What each upgrade costs: entry 0 reaches level 1. */
-              upgradeCosts: Array.from({ length: b.upgradeLevels }, (_, i) =>
-                upgradeCostOf(i + 1, ctx.config).map((c) => ({ ...c })),
-              ),
+              /** Extension slots. */
+              slots: slotsOf(b, ctx.config),
+              /** Extension types it can take, with its own name for each. */
+              extensions: ctx.config.extensions
+                .filter(
+                  (x) =>
+                    b.hasInputs || x.inputSavePercent === 0 || x.workers + x.porters + x.doorstepBonus > 0,
+                )
+                .map((x) => ({
+                  id: x.id,
+                  name:
+                    ctx.config.extensionNames.find((n) => n.building === b.id && n.extension === x.id)
+                      ?.name ?? x.name,
+                })),
+            };
+          }),
+      },
+      'extension-types': {
+        help: 'Extension types: what each costs and gives, and the milestone it waits for',
+        run: (s, _args, ctx) =>
+          ctx.config.extensions.map((x) => {
+            const milestone = ctx.config.extensionUnlocks.find((u) => u.extension === x.id)?.milestone ?? '';
+            return {
+              id: x.id,
+              name: x.name,
+              cost: x.cost.map((c) => ({ ...c })),
+              ticks: x.ticks,
+              workers: x.workers,
+              porters: x.porters,
+              inputSavePercent: x.inputSavePercent,
+              doorstepBonus: x.doorstepBonus,
+              bufferBonus: x.bufferBonus,
+              milestone,
+              open: milestone === '' || s.milestones.includes(milestone),
             };
           }),
       },
@@ -1295,7 +1531,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     },
 
     on: {
-      'workforce/leave'(s, { site, count }) {
+      'workforce/leave'(s, { site, count }, ctx) {
         const c = s.bySiteC.get(site);
         if (c !== undefined) {
           s.cBuilders[c] = Math.max(0, s.cBuilders[c]! - count);
@@ -1307,7 +1543,24 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         const w = Math.min(left, s.workers[b]!);
         s.workers[b]! -= w;
         left -= w;
+        const e = Math.min(left, s.extBuilders[b]!);
+        s.extBuilders[b]! -= e;
+        left -= e;
+        const p = Math.min(left, s.station[b]!);
+        if (p > 0) {
+          s.station[b]! -= p;
+          left -= p;
+          ctx.service('network').stationPorters?.(site, s.station[b]!);
+        }
         s.builders[b] = Math.max(0, s.builders[b]! - left);
+      },
+
+      'unlocks/milestone'(s, { name }, ctx) {
+        // Only milestones an extension waits for: without any, nothing is kept or hashed.
+        if (!ctx.config.extensionUnlocks.some((u) => u.milestone === name) || s.milestones.includes(name))
+          return;
+        s.milestones.push(name);
+        s.milestones.sort();
       },
 
       'construction/start'(s, { site, kind, col, row }, ctx) {
@@ -1345,24 +1598,18 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
           return;
         }
         let left = amount;
-        const up = s.upNeed[b]!;
-        if (up.length > 0) {
-          // Upgrade goods first. A good the building also works with (planks at
+        const need = s.extNeed[b]!;
+        if (s.extType[b]! >= 0 && need.length > 0) {
+          // Extension goods first. A good the building also works with (planks at
           // a toolsmith) was asked for twice, so the rest still arrive for its buffer.
-          const cost = upgradeCostOf(s.level[b]! + 1, ctx.config);
-          const before = up.reduce((a, n) => a + n, 0);
-          takeDelivery(up, cost, good, left);
-          const after = up.reduce((a, n) => a + n, 0);
-          left -= before - after;
-          if (after === 0) {
-            s.upNeed[b] = [];
-            levelUp(s, b, ctx);
-          }
+          const before = need.reduce((a, n) => a + n, 0);
+          takeDelivery(need, ctx.config.extensions[s.extType[b]!]!.cost, good, left);
+          left -= before - need.reduce((a, n) => a + n, 0);
           if (left === 0) return;
         }
         const local = def.bufferGoods.indexOf(good);
         if (local < 0) {
-          // Late goods for a cancelled upgrade: back out as a pile, not lost.
+          // Late goods for a cancelled extension: back out as a pile, not lost.
           giveBack(s, b, good, left, ctx.service('network'));
           return;
         }
@@ -1415,7 +1662,6 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
       };
       for (const list of [
         s.type,
-        s.level,
         s.col,
         s.row,
         s.site,
@@ -1429,6 +1675,10 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         s.rationOverride,
         s.built,
         s.builders,
+        s.extType,
+        s.extBuilt,
+        s.extBuilders,
+        s.station,
       ]) {
         ints(list);
       }
@@ -1439,13 +1689,17 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         ints(s.batches[b]!);
         ints(s.toolWear[b]!);
         ints(s.buildNeed[b]!);
-        ints(s.upNeed[b]!);
+        ints(s.ext[b]!);
+        ints(s.extNeed[b]!);
+        ints(s.saved[b]!);
       }
       // Only games where a worker ever carried goods out, so the rest keep their hashes.
       if (s.away?.some((n) => n > 0)) {
         h.string('away');
         ints(s.away);
       }
+      h.u32(s.milestones.length);
+      for (const m of s.milestones) h.u32(hashString(m));
       hashSorted(h, [...s.rationCaps.keys()], (k) => h.i32(k).i32(s.rationCaps.get(k)!));
       hashSorted(h, [...s.blocked], (k) => h.i32(k));
       for (const list of [s.cSite, s.cCol, s.cRow, s.cBuilt, s.cBuilders]) ints(list);
@@ -1461,7 +1715,13 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         if (s.type[b] !== REMOVED) buildings.push(buildingInfo(s, b, ctx.config));
       const sites: SiteSnapshot[] = [];
       for (let c = 0; c < s.cSite.length; c++) if (s.cSite[c]! >= 0) sites.push(siteInfo(s, c, ctx.config));
-      return { buildings, sites };
+      const extensionsOpen = ctx.config.extensions
+        .filter((x) => {
+          const m = ctx.config.extensionUnlocks.find((u) => u.extension === x.id)?.milestone ?? '';
+          return m === '' || s.milestones.includes(m);
+        })
+        .map((x) => x.id);
+      return { buildings, extensionsOpen, sites };
     },
   });
 }
@@ -1532,9 +1792,39 @@ function giveBack(s: ProductionState, b: number, good: string, amount: number, n
   if (local >= 0) s.doorstep[b]![local]! += amount;
 }
 
-/** What reaching an upgrade level costs: `upgradeCosts`, nothing when it lists none. */
-function upgradeCostOf(level: number, config: ProductionConfig): { good: string; amount: number }[] {
-  return config.upgradeCosts[level - 1] ?? [];
+/** Config errors in the extension lists: unknown goods, buildings or types, repeats. */
+function checkExtensions(
+  config: ProductionConfig,
+  goodIndex: Map<string, number>,
+  data: ProductionData,
+): void {
+  const ids = new Set<string>();
+  for (const x of config.extensions) {
+    const at = `extensions: "${x.id}"`;
+    if (typeof x.id !== 'string' || x.id === '' || ids.has(x.id))
+      throw new Error(`${at}: each needs its own id`);
+    ids.add(x.id);
+    for (const c of x.cost ?? [])
+      if (!goodIndex.has(c.good) || !isInt(c.amount) || c.amount < 1)
+        throw new Error(`${at}: cost "${c.good}" needs a known good and an amount of 1 or more`);
+    for (const key of [
+      'ticks',
+      'workers',
+      'porters',
+      'inputSavePercent',
+      'doorstepBonus',
+      'bufferBonus',
+    ] as const)
+      if (!isInt(x[key]) || x[key] < 0) throw new Error(`${at}: ${key} must be a whole number, 0 or more`);
+    if (x.inputSavePercent > 100) throw new Error(`${at}: inputSavePercent is at most 100`);
+  }
+  for (const n of config.extensionNames) {
+    if (!ids.has(n.extension)) throw new Error(`extensionNames: no extension "${n.extension}"`);
+    if (!data.buildings.some((b) => b.id === n.building))
+      throw new Error(`extensionNames: no building "${n.building}"`);
+  }
+  for (const u of config.extensionUnlocks)
+    if (!ids.has(u.extension)) throw new Error(`extensionUnlocks: no extension "${u.extension}"`);
 }
 
 /** What another module's site costs: `siteCosts` for its kind, or the defaults. */
@@ -1589,29 +1879,38 @@ function buildingInfo(s: ProductionState, b: number, config: ProductionConfig): 
       m.have += c.amount - s.buildNeed[b]![i]!;
     });
   }
-  if (s.upNeed[b]!.length > 0) {
-    site.upgrading = {};
-    upgradeCostOf(s.level[b]! + 1, config).forEach((c, i) => {
-      const m = (site.upgrading![c.good] ??= { have: 0, need: 0 });
+  if (s.extType[b]! >= 0) {
+    const type = config.extensions[s.extType[b]!]!;
+    const materials: Record<string, { have: number; need: number }> = {};
+    type.cost.forEach((c, i) => {
+      const m = (materials[c.good] ??= { have: 0, need: 0 });
       m.need += c.amount;
-      m.have += c.amount - s.upNeed[b]![i]!;
+      m.have += c.amount - s.extNeed[b]![i]!;
     });
+    site.extending = {
+      extension: type.id,
+      construction: Math.min(99, Math.floor(Math.max(0, s.extBuilt[b]!) / Math.max(1, type.ticks))),
+      builders: s.extBuilders[b]!,
+      materials,
+    };
   }
+  if (s.station[b]! > 0) site.stationPorters = s.station[b]!;
   return {
     ...site,
     id: b,
     type: def.id,
     col: s.col[b]!,
     row: s.row[b]!,
-    level: s.level[b]!,
     workers: s.workers[b]!,
     workersWanted: s.workersWanted[b]!,
-    maxWorkers: maxWorkersOf(def, s.level[b]!),
+    maxWorkers: maxWorkersOf(s, b, config),
     status: s.status[b] as Status,
     recipe: recipe?.id ?? null,
     percent: recipe ? Math.min(100, Math.floor(s.progress[b]! / recipe.workTicks)) : 0,
     rationTier: s.fedTier[b]! >= 0 ? s.tables.tierIds[s.fedTier[b]!]! : null,
     doorstep,
+    extensions: s.ext[b]!.map((e) => config.extensions[e]!.id),
+    freeSlots: Math.max(0, slotsOf(def, config) - s.ext[b]!.length - (s.extType[b]! >= 0 ? 1 : 0)),
   };
 }
 

@@ -20,6 +20,7 @@ import { createStockWindow, STOCK_CSS } from './stockWindow';
 import { recipeRows } from './recipeView';
 import { hexDistance, offsetToAxial } from '@game/world';
 import { levelRow, materialsList, upgradeSection, type UpgradeInfo } from './upgradeView';
+import { EXTENSION_CSS, extensionSection, milestoneText, type ExtensionTypeInfo } from './extensionView';
 import {
   markerPanel,
   mineFor,
@@ -146,7 +147,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   const fuelText = (h: { fuel: { good: string; amount: number }[] }): Node | string =>
     h.fuel.length === 0 ? '0' : el('span', {}, ...h.fuel.map((f) => goodAmount(f.good, f.amount)));
   document.head.append(
-    el('style', {}, UI_CSS + STOCK_CSS + STATS_CSS + GOALS_CSS + ALERTS_CSS + CHARTER_CSS),
+    el('style', {}, UI_CSS + STOCK_CSS + STATS_CSS + GOALS_CSS + ALERTS_CSS + CHARTER_CSS + EXTENSION_CSS),
   );
 
   // ---- State ------------------------------------------------------------
@@ -176,13 +177,14 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   let buildingTypes: {
     id: string;
     maxWorkers: number;
-    upgradeLevels: number;
-    /** Max workers each upgrade level adds. */
-    workersPerLevel?: number;
     cost?: { good: string; amount: number }[];
-    /** What each upgrade costs: entry 0 reaches level 1. */
-    upgradeCosts?: { good: string; amount: number }[][];
+    /** Extension slots. */
+    slots?: number;
+    /** Extension types it takes, with its own name for each. */
+    extensions?: { id: string; name: string }[];
   }[] = [];
+  /** Extension types (the `extension-types` query). */
+  let extensionTypes: ExtensionTypeInfo[] = [];
   /** House levels (the `house-levels` query): what each holds and costs to reach. */
   let houseLevels: {
     capacity: number;
@@ -1245,7 +1247,6 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         el('div', { class: 'ff-title' }, buildingName(b.type), close),
         panelTabs('general', t),
         picture(t),
-        levelRow(b.level, (type?.upgradeLevels ?? b.level) + 1, { row }),
         row('Status', el('span', { class: b.status === 0 ? 'good' : 'warn' }, buildingStatus(b))),
       );
       if (b.construction !== undefined) body.push(...siteRows(b.construction, b.materials, b.builders, t));
@@ -1282,22 +1283,26 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           row('Doorstep', goodsList(detail['doorstep'] as Record<string, number>)),
         );
       }
-      const actions = el('div', { class: 'actions' });
       if (b.construction === undefined && type) {
-        const per = type.workersPerLevel ?? 1;
-        const up = upgradeParts({
-          level: b.level,
-          levels: type.upgradeLevels + 1,
-          cost: type.upgradeCosts?.[b.level] ?? [],
-          gives: `Workers ${b.maxWorkers} → ${b.maxWorkers + per}, a bigger input store`,
-          ...(b.upgrading ? { progress: b.upgrading } : {}),
-          ...withStock(networkStock(networkAt(b.col, b.row))),
-          upgrade: `upgrade ${b.id}`,
-          cancel: `cancel-upgrade ${b.id}`,
-        });
-        body.push(...up.rows);
-        actions.append(...up.actions);
+        body.push(
+          ...extensionSection(
+            {
+              id: b.id,
+              slots: type.slots ?? 0,
+              offered: type.extensions ?? [],
+              types: extensionTypes,
+              built: b.extensions ?? [],
+              open: snap.production?.extensionsOpen ?? [],
+              ...(b.extending ? { extending: b.extending } : {}),
+              ...withStock(networkStock(networkAt(b.col, b.row))),
+              waitText: (m) => milestoneText(eraName(eras, m), m),
+            },
+            { row, goodAmount, goodNamed, goodName, button },
+          ),
+        );
+        if (b.stationPorters) body.push(row('Own porters', String(b.stationPorters)));
       }
+      const actions = el('div', { class: 'actions' });
       actions.append(removeButton(`remove ${b.id}`, 'Its goods are lost'));
       body.push(actions);
     } else if (t.kind === 'house') {
@@ -1980,6 +1985,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   void query<typeof buildingTypes>('building-types').then((types) => {
     buildingTypes = types ?? [];
     renderBuildBar();
+  });
+  void query<ExtensionTypeInfo[]>('extension-types').then((types) => {
+    extensionTypes = types ?? [];
+    lastInfo = '';
   });
   void query<typeof houseLevels>('house-levels').then((levels) => {
     houseLevels = levels ?? [];

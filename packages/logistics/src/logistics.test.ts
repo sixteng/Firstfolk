@@ -130,6 +130,37 @@ describe('logistics', () => {
     expect(net.stock(0, 'logs')).toBe(0);
   });
 
+  it("staffs a building's porter station: its porters serve that building alone", () => {
+    const sim = makeSim();
+    command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+    command(sim, 'network/setLine', { network: 0, good: 'planks', min: 20, max: 20 });
+    run(sim, 1);
+    // No depot porters: only the station's porter can carry anything.
+    command(sim, 'logistics/setPorters', { depot: 0, count: 0 });
+    run(sim, 2);
+    const { net } = p(sim);
+    const smith = net.addSite(34, 32);
+    const other = net.addSite(26, 28);
+    command(sim, 'network/addStock', { network: 0, good: 'logs', amount: 5 });
+    net.request(smith, 'logs', 2);
+    net.request(other, 'logs', 2);
+    net.offer(smith, 'planks', 2);
+    net.stationPorters!(smith, 1);
+    run(sim, 2);
+    const s = log(sim);
+    expect(s.dStaff[0]).toBe(0);
+    expect(s.pState.filter((st, i) => st !== Porter.Gone && s.pOnly?.[i] === smith).length).toBe(1);
+    run(sim, 800);
+    expect(units(p(sim).delivered, smith, 'logs')).toBe(2);
+    expect(units(p(sim).pickedUp, smith, 'planks')).toBe(2);
+    expect(units(p(sim).delivered, other, 'logs')).toBe(0);
+
+    // Gone again once the station is: the porter leaves when it is home.
+    net.stationPorters!(smith, 0);
+    run(sim, 200);
+    expect(s.pState.filter((st, i) => st !== Porter.Gone && s.pOnly?.[i] === smith).length).toBe(0);
+  });
+
   it('only stores goods a stock line pulls, and counts goods on the way in', () => {
     const sim = makeSim();
     command(sim, 'logistics/placeDepot', { col: 30, row: 30 });

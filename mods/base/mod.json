@@ -410,16 +410,100 @@
           "ticks": 600
         }
       ],
-      "upgradeCosts": [
-        [
-          { "good": "planks", "amount": 2 },
-          { "good": "bricks", "amount": 3 }
-        ],
-        [
-          { "good": "planks", "amount": 2 },
-          { "good": "bricks", "amount": 2 },
-          { "good": "iron", "amount": 2 }
-        ]
+      "extensions": [
+        {
+          "id": "storage-shed",
+          "name": "Storage shed",
+          "cost": [
+            { "good": "planks", "amount": 3 },
+            { "good": "bricks", "amount": 2 }
+          ],
+          "ticks": 200,
+          "workers": 0,
+          "porters": 0,
+          "inputSavePercent": 0,
+          "doorstepBonus": 6,
+          "bufferBonus": 2
+        },
+        {
+          "id": "porter-station",
+          "name": "Porter station",
+          "cost": [
+            { "good": "planks", "amount": 2 },
+            { "good": "bricks", "amount": 1 },
+            { "good": "leather", "amount": 2 }
+          ],
+          "ticks": 200,
+          "workers": 0,
+          "porters": 1,
+          "inputSavePercent": 0,
+          "doorstepBonus": 0,
+          "bufferBonus": 0
+        },
+        {
+          "id": "extra-workplace",
+          "name": "Extra workplace",
+          "cost": [
+            { "good": "planks", "amount": 2 },
+            { "good": "bricks", "amount": 3 },
+            { "good": "iron", "amount": 1 }
+          ],
+          "ticks": 300,
+          "workers": 1,
+          "porters": 0,
+          "inputSavePercent": 0,
+          "doorstepBonus": 0,
+          "bufferBonus": 0
+        },
+        {
+          "id": "better-gear",
+          "name": "Better gear",
+          "cost": [
+            { "good": "planks", "amount": 1 },
+            { "good": "iron", "amount": 2 },
+            { "good": "leather", "amount": 1 }
+          ],
+          "ticks": 300,
+          "workers": 0,
+          "porters": 0,
+          "inputSavePercent": 20,
+          "doorstepBonus": 0,
+          "bufferBonus": 0
+        }
+      ],
+      "extensionSlots": { "workshop": 2, "extraction": 1 },
+      "extensionUnlocks": [
+        { "extension": "storage-shed", "milestone": "rank-hamlet" },
+        { "extension": "porter-station", "milestone": "rank-hamlet" },
+        { "extension": "extra-workplace", "milestone": "rank-village" },
+        { "extension": "better-gear", "milestone": "charter-town" }
+      ],
+      "extensionNames": [
+        { "building": "bakery", "extension": "extra-workplace", "name": "Second oven" },
+        { "building": "bakery", "extension": "better-gear", "name": "Proofing room" },
+        { "building": "brewery", "extension": "extra-workplace", "name": "Second copper" },
+        { "building": "brewery", "extension": "better-gear", "name": "Mash tun" },
+        { "building": "butcher", "extension": "extra-workplace", "name": "Second block" },
+        { "building": "charcoal-burner", "extension": "extra-workplace", "name": "Second kiln mound" },
+        { "building": "charcoal-burner", "extension": "better-gear", "name": "Turf cover" },
+        { "building": "kiln", "extension": "extra-workplace", "name": "Second kiln" },
+        { "building": "kiln", "extension": "better-gear", "name": "Clay press" },
+        { "building": "mill", "extension": "extra-workplace", "name": "Second millstone" },
+        { "building": "mill", "extension": "better-gear", "name": "Dressed stones" },
+        { "building": "sawmill", "extension": "extra-workplace", "name": "Second saw pit" },
+        { "building": "sawmill", "extension": "better-gear", "name": "Frame saw" },
+        { "building": "smelter", "extension": "extra-workplace", "name": "Additional furnace" },
+        { "building": "smelter", "extension": "better-gear", "name": "Bellows" },
+        { "building": "smokehouse", "extension": "extra-workplace", "name": "Second smoke room" },
+        { "building": "tannery", "extension": "extra-workplace", "name": "Second tanning pit" },
+        { "building": "tannery", "extension": "better-gear", "name": "Bark mill" },
+        { "building": "toolsmith", "extension": "extra-workplace", "name": "Second anvil" },
+        { "building": "toolsmith", "extension": "better-gear", "name": "Additional anvil tools" },
+        { "building": "weaponsmith", "extension": "extra-workplace", "name": "Second anvil" },
+        { "building": "weaponsmith", "extension": "better-gear", "name": "Additional anvil tools" },
+        { "building": "weaver", "extension": "extra-workplace", "name": "Second loom" },
+        { "building": "weaver", "extension": "better-gear", "name": "Flying shuttle" },
+        { "building": "woodworker", "extension": "extra-workplace", "name": "Second bench" }
       ]
     },
     "unlocks": {

@@ -27,12 +27,8 @@ export interface Good {
 export interface Building {
   id: string;
   name: string;
-  /** Max workers at upgrade level 0. */
+  /** Max workers, before extensions (an extra workplace) add more. */
   maxWorkers: number;
-  /** How many times the building can be upgraded. Extraction buildings have none. */
-  upgradeLevels: number;
-  /** Extra max workers each upgrade level adds. */
-  workersPerLevel: number;
   /** Limited by a resource area (woodcutter, quarry, mine) rather than inputs. */
   extraction: boolean;
   /** Workers here eat rations delivered to the building. */
@@ -235,8 +231,6 @@ export function parseProduction(json: unknown): ParseResult {
       id,
       name: r.str(o, 'name', at, id),
       maxWorkers: r.int(o, 'maxWorkers', at, 1),
-      upgradeLevels: r.int(o, 'upgradeLevels', at, 0),
-      workersPerLevel: r.int(o, 'workersPerLevel', at, 1),
       extraction: r.bool(o, 'extraction', at),
       rations: r.bool(o, 'rations', at),
       cost: r.amounts(r.list(o, 'cost', at), `${at} cost`),
@@ -294,8 +288,6 @@ export function serializeProduction(data: ProductionData): unknown {
       id: b.id,
       name: b.name,
       maxWorkers: b.maxWorkers,
-      ...(b.upgradeLevels ? { upgradeLevels: b.upgradeLevels } : {}),
-      ...(b.upgradeLevels && b.workersPerLevel !== 1 ? { workersPerLevel: b.workersPerLevel } : {}),
       ...(b.extraction ? { extraction: true } : {}),
       ...(b.rations ? { rations: true } : {}),
       ...(b.cost.length ? { cost: amounts(b.cost) } : {}),

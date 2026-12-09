@@ -14,8 +14,8 @@ export interface RatioOptions {
   perMinute: number;
   /** Extra work speed from rations, in percent, for buildings that eat them. */
   speedBonus: number;
-  /** Upgrade level for every workshop, clamped to what each building allows. */
-  upgradeLevel: number;
+  /** Extra workers per building, as an extra-workplace extension gives (0 = none). */
+  extraWorkers: number;
   /** Chosen recipe per good, when several make it. Unset = the default pick. */
   recipeFor: Record<string, string>;
   /** Chosen alternative per `${recipeId}:${slot}`. Unset = the most preferred (0). */
@@ -50,10 +50,9 @@ export interface RatioResult {
 
 const TICKS_PER_MINUTE = TICKS_PER_SECOND * 60;
 
-export function workersFor(building: Building | undefined, upgradeLevel: number): number {
+export function workersFor(building: Building | undefined, extraWorkers: number): number {
   if (!building) return 1;
-  const level = Math.min(Math.max(upgradeLevel, 0), building.upgradeLevels);
-  return building.maxWorkers + level * building.workersPerLevel;
+  return building.maxWorkers + Math.max(extraWorkers, 0);
 }
 
 /** Recipes that make a good, as a main output first, then as a byproduct. */
@@ -87,7 +86,7 @@ export function calculateRatios(data: ProductionData, options: RatioOptions): Ra
     node.recipe = chosen;
     const made = [...chosen.outputs, ...chosen.byproducts].find((a) => a.good === good)!.amount;
     const building = buildings.get(chosen.building);
-    const workers = workersFor(building, options.upgradeLevel);
+    const workers = workersFor(building, options.extraWorkers);
     const speed = building?.rations ? (100 + options.speedBonus) / 100 : 1;
     const cyclesPerBuilding =
       chosen.workTicks > 0 ? (workers * speed * TICKS_PER_MINUTE) / chosen.workTicks : 0;
