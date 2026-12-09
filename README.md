@@ -51,6 +51,8 @@ A watcher samples every game day and reports findings: buildings stuck in a bad 
 
 ## Determinism check
 
+`npm run bench` times each simulation module per tick in stress towns of three sizes (`--scale small|medium|large`); see [docs/perf.md](docs/perf.md) for the numbers and the performance overlay (F3) in game.
+
 `npm run determinism` checks that the same setup gives the same world and play in every JavaScript engine. It computes world fingerprints for a few fixed seeds and map settings in Node (the start: plan and start positions; the 5×5 chunks around the start, generated in full; the state hash after some played ticks), then opens `/determinism.html` on a temporary dev server in each headless browser it finds (Firefox, Chrome, Edge, Chromium; `--browser <path>` picks one), on the main thread and in a worker, and compares. It stops its dev server and browsers when done. Opening http://localhost:5173/determinism.html under `npm run dev` shows the same table in any browser.
 
 The maps are pinned in `packages/game/src/sim/worldFingerprints.json`, and a test fails if they change: every seed code would then give a different world, and old saves would not load. After a deliberate world generation change, run `npm run determinism -- --pin` and commit the file.
