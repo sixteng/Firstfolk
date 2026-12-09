@@ -5231,7 +5231,7 @@
    "variants": [
     {
      "file": "models/smokehouse/v0.glb",
-     "tris": 7552,
+     "tris": 7288,
      "bounds": {
       "min": [-0.9913, -0.0112, -0.7461],
       "max": [0.7295, 1.9647, 0.7872]
@@ -5261,7 +5261,7 @@
     },
     {
      "file": "models/smokehouse/v1.glb",
-     "tris": 7920,
+     "tris": 7656,
      "bounds": {
       "min": [-0.7164, -0.0076, -0.7692],
       "max": [0.9636, 1.934, 0.8136]
@@ -5291,7 +5291,7 @@
     },
     {
      "file": "models/smokehouse/v2.glb",
-     "tris": 7992,
+     "tris": 7728,
      "bounds": {
       "min": [-0.9714, -0.0078, -0.758],
       "max": [0.7185, 1.9577, 0.7964]
@@ -5321,7 +5321,7 @@
     },
     {
      "file": "models/smokehouse/v3.glb",
-     "tris": 6672,
+     "tris": 6408,
      "bounds": {
       "min": [-0.7207, -0.0099, -0.7485],
       "max": [0.9755, 1.9078, 0.7895]
@@ -5351,7 +5351,7 @@
     },
     {
      "file": "models/smokehouse/v4.glb",
-     "tris": 7520,
+     "tris": 7256,
      "bounds": {
       "min": [-0.9879, -0.0078, -0.7527],
       "max": [0.736, 1.9185, 0.7935]
@@ -5381,7 +5381,7 @@
     },
     {
      "file": "models/smokehouse/v5.glb",
-     "tris": 7908,
+     "tris": 7644,
      "bounds": {
       "min": [-0.7427, -0.006, -0.7596],
       "max": [0.9981, 1.9962, 0.8008]
@@ -5413,7 +5413,7 @@
    "name": "Smokehouse",
    "source": "art/assets/buildings/smokehouse.py",
    "reference": "art/reference/smokehouse.jpg",
-   "meshHash": "ac38dd9c228cc36a",
+   "meshHash": "99f178cbadc9b894",
    "maxStage": 5
   },
   "stone": {

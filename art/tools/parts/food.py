@@ -192,3 +192,18 @@ def soot_streaks(p, x0, x1, y, z_lo, z_hi, facing=-1, n=5, seed=0):
         else:
             s = 1 if facing > 0 else -1
             p.box((.02, wid, z_hi - zl), loc=(y + s * .012, u, (zl + z_hi) / 2), colour=col, wobble=0)
+
+
+def soot_paint(p, verts, amount):
+    """Repaint already-drawn geometry: mix each face corner's colour toward soot by amount(co) (0..1).
+    verts = p.since() after the parts were drawn. A vertex-colour gradient, no extra geometry."""
+    faces = {}
+    for v in verts:
+        for f in v.link_faces:
+            faces[f.index] = f
+    for f in faces.values():
+        for l in f.loops:
+            c = l[p.col]
+            t = max(0.0, min(1.0, amount(l.vert.co)))
+            m = mix((c[0], c[1], c[2]), SOOT, t)
+            l[p.col] = (*m, 1.0)
