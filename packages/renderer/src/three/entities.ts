@@ -11,8 +11,8 @@ import {
 } from '../assets';
 import type { FrameBuilding, FrameFigure, FrameSnapshot, GhostBuilding, ViewOverrides } from '../renderer';
 import type { SharedUniforms } from './materials';
-import { buildingInstZ } from './life';
 import { drape, subdivideGround, type DrapeItem } from './drape';
+import { buildingInstZ } from './life';
 import { footing, FOOTPRINT_SHARE } from './footing';
 import type { Model, ModelLibrary } from './models';
 import type { LifeEffects } from './lifeEffects';

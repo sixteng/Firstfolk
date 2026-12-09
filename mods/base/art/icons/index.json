@@ -156,8 +156,8 @@
   },
   "mountain-depot": {
     "kind": "building",
-    "hash": "154539526136ebaf",
-    "placeholder": true
+    "hash": "99d33936a31124de",
+    "placeholder": false
   },
   "offcuts": {
     "kind": "good",

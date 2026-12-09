@@ -7490,6 +7490,602 @@
    "meshHash": "ce97945642e6d305",
    "maxStage": 5
   },
+  "mountain-depot-0": {
+   "id": "mountain-depot-0",
+   "kind": "building",
+   "size": "small",
+   "variants": [
+    {
+     "file": "models/mountain-depot-0/v0.glb",
+     "tris": 7082,
+     "bounds": {
+      "min": [-1.1318, -0.0545, -1.2823],
+      "max": [1.0667, 1.6109, 1.3097]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.31, 0.0, 0.3125],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.31, 0.0, 1.125],
+       "yaw": 0.0
+      },
+      "socket_glow_0": {
+       "pos": [-0.06, 0.0, 0.7725],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [0.14, 0.23, 0.3925],
+       "yaw": 0.0
+      },
+      "socket_out_1": {
+       "pos": [0.46, 0.23, 0.3925],
+       "yaw": 0.0
+      },
+      "socket_out_2": {
+       "pos": [0.91, 0.045, 0.275],
+       "yaw": 0.048
+      },
+      "socket_out_3": {
+       "pos": [0.91, 0.045, -0.19],
+       "yaw": -0.0329
+      },
+      "socket_smoke_0": {
+       "pos": [0.4247, 1.5759, -0.5625],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/mountain-depot-0/v1.glb",
+     "tris": 7214,
+     "bounds": {
+      "min": [-1.0648, -0.0545, -1.2837],
+      "max": [1.125, 1.6077, 1.3062]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.31, 0.0, 0.3125],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.31, 0.0, 1.125],
+       "yaw": -0.0
+      },
+      "socket_glow_0": {
+       "pos": [0.06, 0.0, 0.7725],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.14, 0.23, 0.3925],
+       "yaw": -0.0
+      },
+      "socket_out_1": {
+       "pos": [-0.46, 0.23, 0.3925],
+       "yaw": -0.0
+      },
+      "socket_out_2": {
+       "pos": [-0.91, 0.045, 0.275],
+       "yaw": 0.0343
+      },
+      "socket_out_3": {
+       "pos": [-0.91, 0.045, -0.19],
+       "yaw": -0.0271
+      },
+      "socket_smoke_0": {
+       "pos": [-0.4178, 1.5727, -0.5625],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/mountain-depot-0/v2.glb",
+     "tris": 7074,
+     "bounds": {
+      "min": [-1.1273, -0.0545, -1.2833],
+      "max": [1.0676, 1.5868, 1.3079]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.31, 0.0, 0.3125],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.31, 0.0, 1.125],
+       "yaw": 0.0
+      },
+      "socket_glow_0": {
+       "pos": [-0.06, 0.0, 0.7725],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [0.14, 0.23, 0.3925],
+       "yaw": 0.0
+      },
+      "socket_out_1": {
+       "pos": [0.46, 0.23, 0.3925],
+       "yaw": 0.0
+      },
+      "socket_out_2": {
+       "pos": [0.91, 0.045, 0.275],
+       "yaw": -0.0201
+      },
+      "socket_out_3": {
+       "pos": [0.91, 0.045, -0.19],
+       "yaw": 0.0547
+      },
+      "socket_smoke_0": {
+       "pos": [0.4201, 1.5518, -0.5625],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/mountain-depot-0/v3.glb",
+     "tris": 7250,
+     "bounds": {
+      "min": [-1.0644, -0.0545, -1.3012],
+      "max": [1.1037, 1.582, 1.3047]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.31, 0.0, 0.3125],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.31, 0.0, 1.125],
+       "yaw": -0.0
+      },
+      "socket_glow_0": {
+       "pos": [0.06, 0.0, 0.7725],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.14, 0.23, 0.3925],
+       "yaw": -0.0
+      },
+      "socket_out_1": {
+       "pos": [-0.46, 0.23, 0.3925],
+       "yaw": -0.0
+      },
+      "socket_out_2": {
+       "pos": [-0.91, 0.045, 0.275],
+       "yaw": -0.0155
+      },
+      "socket_out_3": {
+       "pos": [-0.91, 0.045, -0.19],
+       "yaw": 0.0315
+      },
+      "socket_smoke_0": {
+       "pos": [-0.3965, 1.547, -0.5625],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/mountain-depot-0/v4.glb",
+     "tris": 7034,
+     "bounds": {
+      "min": [-1.1171, -0.0545, -1.3113],
+      "max": [1.0618, 1.5841, 1.3077]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.31, 0.0, 0.3125],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.31, 0.0, 1.125],
+       "yaw": 0.0
+      },
+      "socket_glow_0": {
+       "pos": [-0.06, 0.0, 0.7725],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [0.14, 0.23, 0.3925],
+       "yaw": 0.0
+      },
+      "socket_out_1": {
+       "pos": [0.46, 0.23, 0.3925],
+       "yaw": 0.0
+      },
+      "socket_out_2": {
+       "pos": [0.91, 0.045, 0.275],
+       "yaw": 0.0073
+      },
+      "socket_out_3": {
+       "pos": [0.91, 0.045, -0.19],
+       "yaw": 0.0131
+      },
+      "socket_smoke_0": {
+       "pos": [0.41, 1.5491, -0.5625],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/mountain-depot-0/v5.glb",
+     "tris": 7258,
+     "bounds": {
+      "min": [-1.0651, -0.0545, -1.2847],
+      "max": [1.115, 1.5625, 1.3081]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.31, 0.0, 0.3125],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.31, 0.0, 1.125],
+       "yaw": -0.0
+      },
+      "socket_glow_0": {
+       "pos": [0.06, 0.0, 0.7725],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.14, 0.23, 0.3925],
+       "yaw": -0.0
+      },
+      "socket_out_1": {
+       "pos": [-0.46, 0.23, 0.3925],
+       "yaw": -0.0
+      },
+      "socket_out_2": {
+       "pos": [-0.91, 0.045, 0.275],
+       "yaw": -0.0002
+      },
+      "socket_out_3": {
+       "pos": [-0.91, 0.045, -0.19],
+       "yaw": -0.0366
+      },
+      "socket_smoke_0": {
+       "pos": [-0.4078, 1.5275, -0.5625],
+       "yaw": -0.0
+      }
+     }
+    }
+   ],
+   "name": "Mountain depot (level 0)",
+   "level": 0,
+   "effects": {
+    "smoke_0": {
+     "kind": "hearth",
+     "rate": 0.8
+    },
+    "glow_0": {
+     "radius": 0.6
+    }
+   },
+   "source": "art/assets/buildings/mountain-depot-0.py",
+   "reference": "art/reference/mountain-depot-0.jpg",
+   "meshHash": "a38405480115f696",
+   "maxStage": 5
+  },
+  "mountain-depot-1": {
+   "id": "mountain-depot-1",
+   "kind": "building",
+   "size": "medium",
+   "variants": [
+    {
+     "file": "models/mountain-depot-1/v0.glb",
+     "tris": 10486,
+     "bounds": {
+      "min": [-1.3986, -0.0545, -1.363],
+      "max": [1.2065, 1.8272, 1.4176]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.45, 0.0, 0.325],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.45, 0.0, 1.15],
+       "yaw": 0.0
+      },
+      "socket_glow_0": {
+       "pos": [-0.2125, 0.0, 0.81],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.025, 0.25, 0.4175],
+       "yaw": 0.0
+      },
+      "socket_out_1": {
+       "pos": [0.3, 0.25, 0.4175],
+       "yaw": 0.0
+      },
+      "socket_out_2": {
+       "pos": [0.62, 0.25, 0.4175],
+       "yaw": 0.0
+      },
+      "socket_out_3": {
+       "pos": [1.05, 0.045, 0.375],
+       "yaw": -0.0017
+      },
+      "socket_out_4": {
+       "pos": [1.05, 0.045, -0.075],
+       "yaw": -0.0062
+      },
+      "socket_out_5": {
+       "pos": [1.05, 0.045, -0.5],
+       "yaw": 0.0467
+      },
+      "socket_smoke_0": {
+       "pos": [0.5148, 1.7922, -0.625],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/mountain-depot-1/v1.glb",
+     "tris": 10690,
+     "bounds": {
+      "min": [-1.2054, -0.0545, -1.3432],
+      "max": [1.4192, 1.769, 1.415]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.45, 0.0, 0.325],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.45, 0.0, 1.15],
+       "yaw": -0.0
+      },
+      "socket_glow_0": {
+       "pos": [0.2125, 0.0, 0.81],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [0.025, 0.25, 0.4175],
+       "yaw": -0.0
+      },
+      "socket_out_1": {
+       "pos": [-0.3, 0.25, 0.4175],
+       "yaw": -0.0
+      },
+      "socket_out_2": {
+       "pos": [-0.62, 0.25, 0.4175],
+       "yaw": -0.0
+      },
+      "socket_out_3": {
+       "pos": [-1.05, 0.045, 0.375],
+       "yaw": -0.0375
+      },
+      "socket_out_4": {
+       "pos": [-1.05, 0.045, -0.075],
+       "yaw": 0.0384
+      },
+      "socket_out_5": {
+       "pos": [-1.05, 0.045, -0.5],
+       "yaw": -0.0228
+      },
+      "socket_smoke_0": {
+       "pos": [-0.5318, 1.734, -0.625],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/mountain-depot-1/v2.glb",
+     "tris": 10506,
+     "bounds": {
+      "min": [-1.4125, -0.0545, -1.3441],
+      "max": [1.2069, 1.8337, 1.4142]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.45, 0.0, 0.325],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.45, 0.0, 1.15],
+       "yaw": 0.0
+      },
+      "socket_glow_0": {
+       "pos": [-0.2125, 0.0, 0.81],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.025, 0.25, 0.4175],
+       "yaw": 0.0
+      },
+      "socket_out_1": {
+       "pos": [0.3, 0.25, 0.4175],
+       "yaw": 0.0
+      },
+      "socket_out_2": {
+       "pos": [0.62, 0.25, 0.4175],
+       "yaw": 0.0
+      },
+      "socket_out_3": {
+       "pos": [1.05, 0.045, 0.375],
+       "yaw": 0.0283
+      },
+      "socket_out_4": {
+       "pos": [1.05, 0.045, -0.075],
+       "yaw": 0.05
+      },
+      "socket_out_5": {
+       "pos": [1.05, 0.045, -0.5],
+       "yaw": -0.0352
+      },
+      "socket_smoke_0": {
+       "pos": [0.5253, 1.7987, -0.625],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/mountain-depot-1/v3.glb",
+     "tris": 10714,
+     "bounds": {
+      "min": [-1.2068, -0.0545, -1.3635],
+      "max": [1.4161, 1.8101, 1.4191]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.45, 0.0, 0.325],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.45, 0.0, 1.15],
+       "yaw": -0.0
+      },
+      "socket_glow_0": {
+       "pos": [0.2125, 0.0, 0.81],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [0.025, 0.25, 0.4175],
+       "yaw": -0.0
+      },
+      "socket_out_1": {
+       "pos": [-0.3, 0.25, 0.4175],
+       "yaw": -0.0
+      },
+      "socket_out_2": {
+       "pos": [-0.62, 0.25, 0.4175],
+       "yaw": -0.0
+      },
+      "socket_out_3": {
+       "pos": [-1.05, 0.045, 0.375],
+       "yaw": 0.0063
+      },
+      "socket_out_4": {
+       "pos": [-1.05, 0.045, -0.075],
+       "yaw": 0.0488
+      },
+      "socket_out_5": {
+       "pos": [-1.05, 0.045, -0.5],
+       "yaw": 0.0087
+      },
+      "socket_smoke_0": {
+       "pos": [-0.5277, 1.7751, -0.625],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/mountain-depot-1/v4.glb",
+     "tris": 10478,
+     "bounds": {
+      "min": [-1.4145, -0.0545, -1.3705],
+      "max": [1.2068, 1.7773, 1.4172]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.45, 0.0, 0.325],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.45, 0.0, 1.15],
+       "yaw": 0.0
+      },
+      "socket_glow_0": {
+       "pos": [-0.2125, 0.0, 0.81],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.025, 0.25, 0.4175],
+       "yaw": 0.0
+      },
+      "socket_out_1": {
+       "pos": [0.3, 0.25, 0.4175],
+       "yaw": 0.0
+      },
+      "socket_out_2": {
+       "pos": [0.62, 0.25, 0.4175],
+       "yaw": 0.0
+      },
+      "socket_out_3": {
+       "pos": [1.05, 0.045, 0.375],
+       "yaw": -0.0487
+      },
+      "socket_out_4": {
+       "pos": [1.05, 0.045, -0.075],
+       "yaw": -0.0478
+      },
+      "socket_out_5": {
+       "pos": [1.05, 0.045, -0.5],
+       "yaw": 0.0314
+      },
+      "socket_smoke_0": {
+       "pos": [0.5286, 1.7423, -0.625],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/mountain-depot-1/v5.glb",
+     "tris": 10674,
+     "bounds": {
+      "min": [-1.2014, -0.0545, -1.3483],
+      "max": [1.402, 1.8163, 1.4209]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.45, 0.0, 0.325],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.45, 0.0, 1.15],
+       "yaw": -0.0
+      },
+      "socket_glow_0": {
+       "pos": [0.2125, 0.0, 0.81],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [0.025, 0.25, 0.4175],
+       "yaw": -0.0
+      },
+      "socket_out_1": {
+       "pos": [-0.3, 0.25, 0.4175],
+       "yaw": -0.0
+      },
+      "socket_out_2": {
+       "pos": [-0.62, 0.25, 0.4175],
+       "yaw": -0.0
+      },
+      "socket_out_3": {
+       "pos": [-1.05, 0.045, 0.375],
+       "yaw": 0.0098
+      },
+      "socket_out_4": {
+       "pos": [-1.05, 0.045, -0.075],
+       "yaw": 0.0035
+      },
+      "socket_out_5": {
+       "pos": [-1.05, 0.045, -0.5],
+       "yaw": -0.0054
+      },
+      "socket_smoke_0": {
+       "pos": [-0.5166, 1.7813, -0.625],
+       "yaw": -0.0
+      }
+     }
+    }
+   ],
+   "name": "Mountain depot (level 1)",
+   "level": 1,
+   "effects": {
+    "smoke_0": {
+     "kind": "hearth",
+     "rate": 0.8
+    },
+    "glow_0": {
+     "radius": 0.6
+    }
+   },
+   "source": "art/assets/buildings/mountain-depot-1.py",
+   "reference": "art/reference/mountain-depot-1.jpg",
+   "meshHash": "6e75cf188919b257",
+   "maxStage": 5
+  },
   "offcuts": {
    "id": "offcuts",
    "kind": "good",

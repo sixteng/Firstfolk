@@ -259,6 +259,14 @@
   "meshHash": "ce97945642e6d305",
   "image": "mill.jpg"
  },
+ "mountain-depot-0": {
+  "meshHash": "a38405480115f696",
+  "image": "mountain-depot-0.jpg"
+ },
+ "mountain-depot-1": {
+  "meshHash": "6e75cf188919b257",
+  "image": "mountain-depot-1.jpg"
+ },
  "offcuts": {
   "meshHash": "86c075c78e6f7d19",
   "image": "offcuts.jpg"
