@@ -1,0 +1,454 @@
+import baseProduction from '@game/mod-base/production.json';
+import type { DepotSnapshot, RuleName } from '@game/logistics';
+import type { ConsoleResult } from '../console/format';
+import { el } from './dom';
+import { icon } from './icons';
+
+/**
+ * The depot panel's Storage tab: it takes the panel's place, wider. It lists every good
+ * the depot holds in a two-column ledger, and an inspector for one good: the
+ * depot's store rule for it (allow, deny, clear out), the network's Keep line,
+ * and where in the network the good sits. Like the rest of the player UI it
+ * only reads snapshots and queries and sends console commands.
+ */
+export interface StockWindowHost {
+  send(line: string): Promise<ConsoleResult>;
+  query<T>(line: string): Promise<T | null>;
+  /** Show another depot (the panel and this window follow). */
+  selectDepot(id: number): void;
+  close(): void;
+  /** The building panel's tab strip, Storage chosen. */
+  tabs(): HTMLElement;
+}
+
+export interface StockWindow {
+  readonly element: HTMLElement;
+  /** Draw for a depot and its network's depots; null hides the window. */
+  render(depot: DepotSnapshot | null, depots: DepotSnapshot[]): void;
+  /** Ask the simulation for the network's Keep lines. */
+  poll(): Promise<void>;
+}
+
+const GOODS = baseProduction.goods;
+const GOOD_NAMES = new Map(GOODS.map((g) => [g.id, g.name]));
+const GROUPS = new Map(GOODS.map((g) => [g.id, g.group]));
+const goodName = (id: string) => GOOD_NAMES.get(id) ?? id;
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** One network's Keep lines, from the `networks` query. */
+interface Lines {
+  network: number;
+  keep: Record<string, number>;
+  available: string[];
+  defaultKeep: number;
+}
+
+const BADGE: Record<RuleName, { text: string; title: string }> = {
+  allow: { text: '✓', title: 'Allowed: porters may store it here' },
+  deny: { text: '✕', title: 'Denied: nothing new comes in; what is here stays until used' },
+  clear: { text: '⇥', title: 'Clearing out: porters carry it to depots that allow it' },
+};
+const badge = (rule: RuleName) =>
+  el('span', { class: `ff-rule ${rule}`, title: BADGE[rule].title }, BADGE[rule].text);
+
+export function createStockWindow(host: StockWindowHost, goodsSeen: () => string[]): StockWindow {
+  const element = el('div', { id: 'ui-stock', class: 'ui-panel ff-panel', hidden: true });
+
+  // Parts that live as long as the window, so typing in the search box keeps its focus.
+  const titleBar = el('div', { class: 'ff-title' });
+  const tabBar = el('div', { class: 'tab-slot' });
+  const storeBar = el('progress', { max: 1, value: 0 });
+  const storeText = el('span', { class: 'num' });
+  const onlyStock = el('input', { type: 'checkbox' });
+  const search = el('input', { type: 'search', placeholder: 'Find a good…', 'aria-label': 'Find a good' });
+  const top = el(
+    'div',
+    { class: 'stock-top' },
+    el('span', { class: 'store' }, el('b', {}, 'Storage'), storeBar, storeText),
+    el('label', {}, onlyStock, 'Only in stock'),
+    search,
+  );
+  const list = el('div', { class: 'stock-list' });
+  const inspector = el('div', { class: 'stock-insp' });
+  element.append(titleBar, tabBar, top, el('div', { class: 'stock-cols' }, list, inspector));
+
+  let depot: DepotSnapshot | null = null;
+  let members: DepotSnapshot[] = [];
+  let lines: Lines | null = null;
+  let chosen: string | null = null;
+  let sort: 'name' | 'here' = 'name';
+  let last = '';
+  let editing = false;
+  let pressing = false;
+  // Don't redraw under a Keep amount being typed.
+  inspector.addEventListener('focusin', (e) => (editing = e.target instanceof HTMLInputElement));
+  inspector.addEventListener('focusout', () => (editing = false));
+  element.addEventListener('pointerdown', () => (pressing = true));
+  window.addEventListener('pointerup', () => (pressing = false));
+
+  const redraw = () => {
+    last = '';
+    draw();
+  };
+  onlyStock.onchange = redraw;
+  search.oninput = redraw;
+
+  const ruleOf = (d: DepotSnapshot, good: string): RuleName => d.rules[good] ?? 'allow';
+  const held = (d: DepotSnapshot, good: string) => (d.stock[good] ?? 0) + (d.incoming[good] ?? 0);
+  const keepOf = (good: string) => lines?.keep[good] ?? lines?.defaultKeep ?? 0;
+  const send = (line: string) => void host.send(line).then(() => poll());
+
+  async function poll(): Promise<void> {
+    if (!depot) return;
+    const n = depot.network;
+    const all = await host.query<Lines[]>('networks');
+    if (depot?.network !== n) return;
+    lines = all?.find((x) => x.network === n) ?? null;
+    draw();
+  }
+
+  function render(d: DepotSnapshot | null, depots: DepotSnapshot[]): void {
+    const changed = d?.id !== depot?.id || d?.network !== depot?.network;
+    depot = d;
+    members = d ? depots.filter((x) => x.network === d.network).sort((a, b) => a.id - b.id) : [];
+    if (changed) {
+      lines = null;
+      chosen = null;
+      void poll();
+    }
+    draw();
+  }
+
+  function draw(): void {
+    const d = depot;
+    element.hidden = !d;
+    if (!d) return;
+    const query = search.value.trim().toLowerCase();
+    const signature = JSON.stringify([members, lines, chosen, sort, onlyStock.checked, query]);
+    if (signature === last || editing || pressing) return;
+    last = signature;
+
+    // Title: step through the network's depots.
+    const at = members.findIndex((x) => x.id === d.id);
+    const step = (by: number, label: string, title: string) => {
+      const b = el('button', { class: 'small quiet', title, hidden: members.length < 2 }, label);
+      b.onclick = () => host.selectDepot(members[(at + by + members.length) % members.length]!.id);
+      return b;
+    };
+    const close = el('button', { class: 'close', title: 'Close (Esc)' }, '✕');
+    close.onclick = () => host.close();
+    titleBar.replaceChildren(
+      el(
+        'span',
+        { class: 'nav' },
+        step(-1, '◀', 'Previous depot in this network'),
+        `Depot ${d.id}`,
+        el('span', { class: 'sub' }, `${at + 1} of ${members.length} in network ${d.network}`),
+        step(1, '▶', 'Next depot in this network'),
+      ),
+      close,
+    );
+    tabBar.replaceChildren(host.tabs());
+    const used = Object.keys({ ...d.stock, ...d.incoming }).reduce((n, g) => n + held(d, g), 0);
+    storeBar.max = Math.max(1, d.storage);
+    storeBar.value = used;
+    storeText.textContent = `${used} / ${d.storage}`;
+
+    // The ledger: every good, in two columns.
+    const goods = [...new Set([...GOODS.map((g) => g.id), ...goodsSeen()])];
+    const net = (good: string) => members.reduce((n, x) => n + held(x, good), 0);
+    const rows = goods.filter(
+      (g) =>
+        (!onlyStock.checked || held(d, g) > 0) &&
+        (!query || goodName(g).toLowerCase().includes(query) || g.includes(query)),
+    );
+    rows.sort((a, b) =>
+      sort === 'here'
+        ? held(d, b) - held(d, a) || goodName(a).localeCompare(goodName(b))
+        : goodName(a).localeCompare(goodName(b)),
+    );
+    if (!chosen || !goods.includes(chosen))
+      chosen = rows.find((g) => held(d, g) > 0) ?? rows[0] ?? goods[0] ?? null;
+    const half = Math.ceil(rows.length / 2);
+    const head = () => {
+      const byName = el(
+        'th',
+        { class: `l sortable${sort === 'name' ? ' sorted' : ''}`, colspan: 2, title: 'Sort by name' },
+        'Good',
+      );
+      byName.onclick = () => ((sort = 'name'), redraw());
+      const byHere = el(
+        'th',
+        { class: `sortable${sort === 'here' ? ' sorted' : ''}`, title: 'In this depot. Sort by amount' },
+        'Here',
+      );
+      byHere.onclick = () => ((sort = 'here'), redraw());
+      return el(
+        'tr',
+        {},
+        byName,
+        byHere,
+        el('th', { title: 'In the whole network' }, 'Net'),
+        el('th', { title: "The network's Keep target" }, 'Keep'),
+        el('th', { class: 'r', title: 'Store rule here' }, ''),
+      );
+    };
+    const tables = [rows.slice(0, half), rows.slice(half)].map((part) => {
+      const cols = el(
+        'colgroup',
+        {},
+        ...[26, 0, 56, 34, 38, 28].map((w) => el('col', w ? { style: `width: ${w}px` } : {})),
+      );
+      const t = el('table', {}, cols, el('thead', {}, head()));
+      const body = el('tbody');
+      for (const g of part) {
+        const here = d.stock[g] ?? 0;
+        const coming = d.incoming[g] ?? 0;
+        const own = lines !== null && g in lines.keep;
+        const keep = keepOf(g);
+        const total = net(g);
+        const tr = el(
+          'tr',
+          {
+            class: [g === chosen ? 'sel' : '', here + coming === 0 ? 'zero' : ''].join(' ').trim(),
+            'data-good': g,
+          },
+          el('td', { class: 'i' }, icon(g, goodName(g))),
+          el('td', { class: 'n' }, goodName(g)),
+          el(
+            'td',
+            { class: 'num' },
+            coming > 0 ? el('small', { class: 'good', title: `${coming} on the way in` }, `+${coming} `) : '',
+            el('b', {}, String(here)),
+          ),
+          el('td', { class: `num${own && total < keep ? ' warn' : ''}` }, String(total)),
+          el(
+            'td',
+            { class: `num${own ? '' : ' dim keepdef'}`, title: own ? '' : 'Default Keep' },
+            lines ? String(keep) : '…',
+          ),
+          el('td', { class: 'r' }, badge(ruleOf(d, g))),
+        );
+        tr.onclick = () => ((chosen = g), redraw());
+        body.append(tr);
+      }
+      t.append(body);
+      return t;
+    });
+    list.replaceChildren(
+      ...(rows.length > 0 ? tables : [el('div', { class: 'dim empty' }, 'No goods match')]),
+    );
+
+    // The inspector for the chosen good.
+    if (!chosen) {
+      inspector.replaceChildren();
+      return;
+    }
+    const g = chosen;
+    const rule = ruleOf(d, g);
+    const seg = el('span', { class: 'ff-seg', role: 'group', 'aria-label': 'Store rule' });
+    for (const [r, label] of [
+      ['allow', 'Allow'],
+      ['deny', 'Deny'],
+    ] as const) {
+      const on = r === 'allow' ? rule === 'allow' : rule !== 'allow';
+      const b = el(
+        'button',
+        { class: `${r}${on ? ' on' : ''}`, 'aria-pressed': on ? 'true' : 'false' },
+        label,
+      );
+      b.onclick = () => {
+        if (!on) send(`store ${d.id} ${g} ${r}`);
+      };
+      seg.append(b);
+    }
+    const ctl: Node[] = [seg];
+    if (rule !== 'allow') {
+      const what = el(
+        'select',
+        { title: 'What happens to what is here already' },
+        el('option', { value: 'deny' }, 'Keep what is here'),
+        el('option', { value: 'clear' }, 'Clear it out'),
+      );
+      what.value = rule;
+      what.onchange = () => send(`store ${d.id} ${g} ${what.value}`);
+      ctl.push(what);
+    }
+    const everywhere = el(
+      'button',
+      { class: 'small quiet', title: 'Give every depot in this network the same rule for this good' },
+      `${rule === 'allow' ? 'Allow' : rule === 'deny' ? 'Deny' : 'Clear out'} at all depots in network`,
+    );
+    everywhere.onclick = () => send(`store ${d.id} ${g} ${rule} network`);
+
+    const own = lines !== null && g in lines.keep;
+    const amount = el('input', { type: 'number', min: 0, value: keepOf(g), class: 'keepin' });
+    const flag = el(
+      'select',
+      { title: 'Reserved: for this network only. Available: other networks may take it' },
+      el('option', { value: 'reserved' }, 'Reserved'),
+      el('option', { value: 'available' }, 'Available to trade'),
+    );
+    flag.value = lines?.available.includes(g) ? 'available' : 'reserved';
+    const setKeep = () =>
+      send(`keep ${g} ${Math.max(0, Math.floor(Number(amount.value)))} ${d.network} ${flag.value}`);
+    amount.onchange = setKeep;
+    flag.onchange = setKeep;
+
+    const where = members.map((x) => {
+      const name = el(
+        'button',
+        { class: 'link', title: 'Show this depot' },
+        `${x.id === d.id ? '▸ ' : ''}Depot ${x.id}`,
+      );
+      name.onclick = () => host.selectDepot(x.id);
+      return el(
+        'div',
+        { class: `dep${x.id === d.id ? ' me' : ''}` },
+        name,
+        el('span', { class: 'num' }, String(held(x, g))),
+        badge(ruleOf(x, g)),
+      );
+    });
+    const coming = d.incoming[g] ?? 0;
+    inspector.replaceChildren(
+      el(
+        'div',
+        { class: 'head' },
+        icon(g, goodName(g), 'ff-insp-pic'),
+        el(
+          'div',
+          {},
+          el('h2', {}, goodName(g)),
+          el('small', {}, `${capital(GROUPS.get(g) ?? 'other')} · ${d.stock[g] ?? 0} here`),
+        ),
+      ),
+      el('h3', {}, 'This depot'),
+      el('div', { class: 'ctl' }, ...ctl),
+      el(
+        'div',
+        { class: 'note' },
+        rule === 'allow'
+          ? 'Porters may bring it here to store.'
+          : rule === 'deny'
+            ? 'Nothing new comes in to be stored; what is here stays until it is used. Buildings nearby still get it.'
+            : 'Porters carry what is here to neighbouring depots that allow it.',
+      ),
+      el('div', { class: 'ctl' }, everywhere),
+      el('h3', {}, `Network ${d.network} Keep`),
+      el('div', { class: 'ctl' }, amount, flag),
+      el(
+        'div',
+        { class: 'note' },
+        own ? '' : `No Keep line yet: the default ${lines?.defaultKeep ?? ''} applies. `,
+        'Keep is shared by every depot in the network. Trade houses import up to it.',
+      ),
+      el('h3', {}, `Where it is · ${net(g)} in network`),
+      ...where,
+      el('h3', {}, 'On the way'),
+      el('div', { class: 'row' }, el('span', { class: 'label' }, 'Coming here'), el('b', {}, String(coming))),
+    );
+  }
+
+  return { element, render, poll };
+}
+
+/** How the stock window sits and looks; added to the player UI's styles. */
+export const STOCK_CSS = `
+#ui-stock {
+  right: 10px; top: 60px; width: min(1120px, calc(100vw - 20px)); padding-bottom: 12px;
+}
+/* the building panel's tabs, under its title beam */
+.ui-panel .panel-tabs {
+  margin: -12px -16px 12px; padding: 6px 12px 0; gap: 4px;
+  border-bottom: 3px solid var(--ff-timber); background: rgb(90 59 36 / .12);
+}
+.ui-panel .panel-tabs > button { font-size: 13px; padding: 6px 14px; margin-bottom: 0; }
+.ui-panel .panel-tabs > button[aria-selected='true'] { margin-bottom: -3px; padding-bottom: 9px; }
+#ui-stock .ff-title .nav { display: flex; align-items: center; gap: 8px; }
+#ui-stock .ff-title .nav button { padding: 3px 8px 4px; }
+#ui-stock .ff-title .sub { opacity: .7; font-size: 13px; }
+#ui-stock .stock-top { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+#ui-stock .stock-top .store { flex: 1; display: flex; align-items: center; gap: 10px; }
+#ui-stock .stock-top progress { flex: 1; }
+#ui-stock .stock-top progress::-moz-progress-bar { background: linear-gradient(var(--ff-gold), var(--ff-thatch)); }
+#ui-stock .stock-top progress::-webkit-progress-value { background: linear-gradient(var(--ff-gold), var(--ff-thatch)); }
+#ui-stock .stock-top label { font-size: 13px; white-space: nowrap; }
+#ui-stock .stock-top input[type=search] { width: 150px; padding: 6px 10px; }
+#ui-stock .num { font-variant-numeric: tabular-nums; text-align: right; }
+#ui-stock .stock-cols { display: flex; gap: 12px; align-items: flex-start; }
+#ui-stock .stock-list {
+  flex: 1; display: flex; min-width: 0; border: 2px solid var(--ff-plank-dark); border-radius: 8px;
+  background: rgb(255 250 235 / .55); overflow: hidden;
+}
+#ui-stock .stock-list .empty { padding: 12px; }
+#ui-stock table { width: 50%; table-layout: fixed; border-collapse: collapse; font-size: 13px; align-self: flex-start; }
+#ui-stock table + table { border-left: 2px solid var(--ff-plank-dark); }
+#ui-stock th {
+  background: linear-gradient(#e6d6b2, #d9c9a6); font: 800 10.5px/1 var(--ff-font); text-transform: uppercase;
+  letter-spacing: .05em; color: var(--ff-ink-soft); padding: 7px 4px; text-align: right;
+  border-bottom: 2px solid var(--ff-plank-dark); white-space: nowrap;
+}
+#ui-stock th.l { text-align: left; }
+#ui-stock th.sortable { cursor: pointer; } #ui-stock th.sorted { color: var(--ff-timber); }
+#ui-stock th.sorted::after { content: ' ▲'; font-size: 9px; }
+#ui-stock th:nth-child(2).sorted::after { content: ' ▼'; }
+#ui-stock td { padding: 1px 4px; height: 28px; border-bottom: 1px dashed rgb(148 104 61 / .25); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ui-stock td.i { width: 24px; padding-right: 0; }
+#ui-stock td.n { font-weight: 700; }
+#ui-stock td.r { text-align: center; }
+#ui-stock td small { font-size: 11px; }
+#ui-stock td.keepdef { font-style: italic; }
+#ui-stock tbody tr { cursor: pointer; }
+#ui-stock tbody tr:hover td { background: rgb(227 195 90 / .14); }
+#ui-stock tr.sel td { background: rgb(227 195 90 / .35); box-shadow: inset 0 1px 0 var(--ff-thatch), inset 0 -1px 0 var(--ff-thatch); }
+#ui-stock tr.zero td { color: rgb(122 95 68 / .7); }
+#ui-stock tr.zero td.i img { opacity: .55; }
+.ff .ff-rule {
+  display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; box-sizing: border-box;
+  font: 900 12px/1 var(--ff-font); border: 2px solid var(--ff-timber); color: #fff;
+}
+.ff .ff-rule.allow { background: linear-gradient(var(--ff-grass), var(--ff-grass-dark)); }
+.ff .ff-rule.deny { background: linear-gradient(var(--ff-tile), var(--ff-tile-dark)); }
+.ff .ff-rule.clear { background: linear-gradient(var(--ff-gold), var(--ff-thatch)); color: var(--ff-ink); }
+#ui-stock .stock-insp {
+  width: 262px; flex: none; box-sizing: border-box; border: 2px solid var(--ff-plank-dark); border-radius: 8px;
+  background: rgb(255 250 235 / .7); padding: 12px;
+}
+#ui-stock .stock-insp .head { display: flex; gap: 10px; align-items: center; }
+#ui-stock .stock-insp .ff-insp-pic { width: 52px; height: 52px; object-fit: contain; }
+#ui-stock .stock-insp h2 { margin: 0; font: 700 20px/1 var(--ff-font-title); }
+#ui-stock .stock-insp .head small { color: var(--ff-ink-soft); font-weight: 700; }
+#ui-stock .stock-insp h3 { margin: 14px 0 6px; }
+#ui-stock .stock-insp .ctl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
+#ui-stock .stock-insp select { padding: 5px 28px 5px 8px; font-size: 13px; }
+#ui-stock .stock-insp .keepin { width: 64px; padding: 5px 8px; text-align: right; }
+#ui-stock .stock-insp .note { font-size: 12px; color: var(--ff-ink-soft); line-height: 1.35; margin-top: 4px; }
+#ui-stock .stock-insp .dep {
+  display: grid; grid-template-columns: 1fr 40px 22px; gap: 6px; align-items: center; padding: 2px 0;
+  font-size: 13px; border-bottom: 1px dashed rgb(148 104 61 / .3);
+}
+#ui-stock .stock-insp .dep.me { font-weight: 800; }
+#ui-stock button.link {
+  all: unset; cursor: pointer; color: var(--ff-ink); font: inherit;
+}
+#ui-stock button.link:hover { text-decoration: underline; }
+.ff .ff-seg { display: inline-flex; border: 2px solid var(--ff-timber); border-radius: 7px; overflow: hidden; box-shadow: 0 2px 0 var(--ff-timber-dark); }
+.ff .ff-seg > button {
+  border: 0; border-radius: 0; box-shadow: none; padding: 6px 12px 7px; font-size: 12px;
+  color: var(--ff-ink-soft); text-shadow: none; background: linear-gradient(#fbf3df, var(--ff-parchment-shade));
+}
+.ff .ff-seg > button + button { border-left: 1px solid var(--ff-plank-dark); }
+.ff .ff-seg > button.on.allow { background: linear-gradient(var(--ff-grass), var(--ff-grass-dark)); color: var(--ff-cream); }
+.ff .ff-seg > button.on.deny { background: linear-gradient(var(--ff-tile), var(--ff-tile-dark)); color: var(--ff-cream); }
+/* narrower screens: the inspector folds under the list, then the columns stack */
+@media (max-width: 900px) {
+  #ui-stock .stock-cols { flex-direction: column; align-items: stretch; }
+  #ui-stock .stock-insp { width: auto; }
+}
+@media (max-width: 680px) {
+  #ui-stock .stock-list { flex-direction: column; }
+  #ui-stock table { width: 100%; }
+  #ui-stock table + table { border-left: 0; }
+}
+`;

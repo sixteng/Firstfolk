@@ -18,6 +18,18 @@ import { checkConfig, LOGISTICS_DEFAULTS, type LogisticsConfig } from './config'
 import './events';
 
 /** Porter states. */
+/** A depot's store rule for a good. */
+export const enum Rule {
+  /** Porters may bring it here to store. */
+  Allow = 0,
+  /** Nothing new comes in to be stored; what is here stays until used. */
+  Deny = 1,
+  /** As Deny, and porters carry what is here to depots that allow it. */
+  Clear = 2,
+}
+const RULE_NAMES = ['allow', 'deny', 'clear'] as const;
+export type RuleName = (typeof RULE_NAMES)[number];
+
 export const enum Porter {
   Gone = -1,
   /** Inside its depot, waiting for a job. */
@@ -73,6 +85,11 @@ export interface LogisticsState {
   dIncoming: number[][];
   /** Units relayed toward this depot to fill its area's requests, not yet arrived. */
   dInbound: number[][];
+  /**
+   * The player's store rule per depot and good (Rule): whether porters may
+   * bring it here to store. Saves from before store rules lack it.
+   */
+  dRule?: number[][];
 
   // Sites: building doorsteps (and each depot's own site).
   sCol: number[];
@@ -531,6 +548,9 @@ function removeDepot(s: LogisticsState, ctx: Ctx, d: number): void {
       // A relay into the removed depot: the unit is lost.
       dropJob(s, p);
       goHome(s, ctx, p);
+    } else if (s.pState[p] === Porter.Fetch && s.pDestKind[p] === DEST_DEPOT && s.pDest[p] === d) {
+      // On the way to a pile for the removed depot: bring it home instead.
+      s.pDest[p] = s.pDepot[p]!;
     } else if (s.pFinal[p] === d) {
       s.pFinal[p] = -1;
     }
@@ -542,6 +562,7 @@ function removeDepot(s: LogisticsState, ctx: Ctx, d: number): void {
   emitBunks(s, ctx, d);
   s.dStock[d] = [];
   s.dIncoming[d] = [];
+  if (s.dRule) s.dRule[d] = [];
   s.dInbound[d] = [];
   s.fields[d] = null;
   removeSite(s, ctx, s.dSite[d]!);
@@ -559,6 +580,29 @@ function wanted(s: LogisticsState, ctx: Ctx, network: number, g: number): boolea
 
 function hasRoom(s: LogisticsState, ctx: Ctx, d: number): boolean {
   return sum(s.dStock[d]) + sum(s.dIncoming[d]) < level(s, ctx, d).storage;
+}
+
+const ruleOf = (s: LogisticsState, d: number, g: number): number => s.dRule?.[d]?.[g] ?? Rule.Allow;
+
+/**
+ * Where depot d stores a good it doesn't take itself: the cheapest depot of
+ * its network within its porters' reach that allows the good and has room
+ * (ties: lowest id). -1 = none, and the good waits.
+ */
+function storeElsewhere(s: LogisticsState, ctx: Ctx, d: number, g: number): number {
+  const field = s.fields[d];
+  if (!field) return -1;
+  let best = -1;
+  let bestCost = Infinity;
+  for (const e of s.netDepots.get(s.dNetwork[d]!) ?? []) {
+    if (e === d || ruleOf(s, e, g) !== Rule.Allow || !hasRoom(s, ctx, e)) continue;
+    const c = field.costAt(s.dCol[e]!, s.dRow[e]!);
+    if (c >= 0 && c < bestCost) {
+      best = e;
+      bestCost = c;
+    }
+  }
+  return best;
 }
 
 function startFetch(
@@ -770,11 +814,41 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
       const pile = s.sPile[site]!;
       for (let g = 0; g < pile.length && idle[d]!.length > 0; g++) {
         let avail = pile[g]! - val(s.sTaken, site, g);
-        while (avail > 0 && idle[d]!.length > 0 && wanted(s, ctx, s.dNetwork[d]!, g) && hasRoom(s, ctx, d)) {
+        const allowed = ruleOf(s, d, g) === Rule.Allow;
+        while (avail > 0 && idle[d]!.length > 0 && wanted(s, ctx, s.dNetwork[d]!, g)) {
+          // A good this depot doesn't store goes to a neighbour that does.
+          const to = allowed ? (hasRoom(s, ctx, d) ? d : -1) : storeElsewhere(s, ctx, d, g);
+          if (to < 0) break;
           const p = take(d);
-          startFetch(s, p, site, g, DEST_DEPOT, d, field.pathFromOrigin(s.sCol[site]!, s.sRow[site]!)!);
+          startFetch(s, p, site, g, DEST_DEPOT, to, field.pathFromOrigin(s.sCol[site]!, s.sRow[site]!)!);
           avail--;
         }
+      }
+    }
+  }
+
+  // 4. Clear out: stock the player wants gone, beyond what the area still asks for.
+  if (!s.dRule) return;
+  for (const d of order) {
+    const rules = s.dRule[d];
+    const field = s.fields[d];
+    if (!rules || !field) continue;
+    for (let g = 0; g < rules.length && idle[d]!.length > 0; g++) {
+      if (rules[g] !== Rule.Clear) continue;
+      let spare = val(s.dStock, d, g) - val(openAt, d, g);
+      while (spare > 0 && idle[d]!.length > 0) {
+        const to = storeElsewhere(s, ctx, d, g);
+        if (to < 0) break;
+        const p = take(d);
+        add(s.dStock, d, g, -1);
+        add(s.dIncoming, to, g, 1);
+        s.pState[p] = Porter.Carry;
+        s.pGood[p] = g;
+        s.pDestKind[p] = DEST_DEPOT;
+        s.pDest[p] = to;
+        s.pFinal[p] = -1;
+        setPath(s, p, field.pathFromOrigin(s.dCol[to]!, s.dRow[to]!)!);
+        spare--;
       }
     }
   }
@@ -795,6 +869,7 @@ function backhaul(s: LogisticsState, ctx: Ctx, p: number): boolean {
     const pile = s.sPile[site]!;
     for (let g = 0; g < pile.length; g++) {
       if (pile[g]! - val(s.sTaken, site, g) <= 0 || !wanted(s, ctx, s.dNetwork[home]!, g)) continue;
+      if (ruleOf(s, home, g) !== Rule.Allow) continue;
       bestSite = site;
       bestGood = g;
       best = k;
@@ -1035,12 +1110,18 @@ export interface DepotSnapshot {
   row: number;
   level: number;
   radius: number;
+  /** Units the depot can hold, goods on their way in included. */
+  storage: number;
   network: number;
   staff: number;
   granted: number;
   wanted: number;
   priority: number;
   stock: Record<string, number>;
+  /** Units on their way in to be stored here. */
+  incoming: Record<string, number>;
+  /** Goods whose store rule isn't allow. */
+  rules: Record<string, Exclude<RuleName, 'allow'>>;
 }
 
 export interface LogisticsSnapshot {
@@ -1060,18 +1141,29 @@ function depotSnapshots(s: LogisticsState, ctx: Ctx): DepotSnapshot[] {
     s.dStock[d]!.forEach((n, g) => {
       if (n > 0) stock[s.goods[g]!] = n;
     });
+    const incoming: Record<string, number> = {};
+    s.dIncoming[d]!.forEach((n, g) => {
+      if (n > 0) incoming[s.goods[g]!] = n;
+    });
+    const rules: DepotSnapshot['rules'] = {};
+    s.dRule?.[d]?.forEach((r, g) => {
+      if (r === Rule.Deny || r === Rule.Clear) rules[s.goods[g]!] = RULE_NAMES[r];
+    });
     return {
       id: d,
       col: s.dCol[d]!,
       row: s.dRow[d]!,
       level: s.dLevel[d]!,
       radius: level(s, ctx, d).radius,
+      storage: level(s, ctx, d).storage,
       network: s.dNetwork[d]!,
       staff: s.dStaff[d]!,
       granted: s.dGranted[d]!,
       wanted: s.dWanted[d]!,
       priority: s.dPriority[d]!,
       stock,
+      incoming,
+      rules,
     };
   });
 }
@@ -1104,6 +1196,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       dStock: [],
       dIncoming: [],
       dInbound: [],
+      dRule: [],
       sCol: [],
       sRow: [],
       sAlive: [],
@@ -1316,6 +1409,26 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
         s.available.get(network)?.delete(g);
       }
     },
+    /**
+     * { depot, good, rule, network? }: whether porters may store a good at a
+     * depot: 'allow', 'deny' (nothing new comes in) or 'clear' (deny, and carry
+     * what is here to depots that allow it). network: true sets it at every
+     * depot of the depot's network.
+     */
+    'logistics/setStoreRule'(s, d) {
+      const id = depotArg(s, d);
+      const o = obj(d);
+      const rule = RULE_NAMES.indexOf(o?.['rule'] as RuleName);
+      if (id < 0 || !o || typeof o['good'] !== 'string' || rule < 0) return;
+      const g = goodId(s, o['good']);
+      const depots = o['network'] === true ? (s.netDepots.get(s.dNetwork[id]!) ?? [id]) : [id];
+      s.dRule ??= [];
+      for (const e of depots) {
+        const rules = (s.dRule[e] ??= []);
+        while (rules.length <= g) rules.push(Rule.Allow);
+        rules[g] = rule;
+      }
+    },
     /** { network, good, amount }: add (or remove) stock at the network's first depot. For tests and cheats. */
     'network/addStock'(s, d) {
       const o = obj(d);
@@ -1426,6 +1539,15 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
     for (const c of chunks) h.u32(c).bytes(s.wear.get(c)!);
     ints([...s.pending].sort((a, b) => a - b));
     h.bool(s.muddy).u32(s.fieldCursor);
+    // Only rules that aren't allow, and nothing at all without any: games
+    // (and saves) from before store rules keep their hashes.
+    const rules: number[] = [];
+    s.dRule?.forEach((row, d) =>
+      row?.forEach((r, g) => {
+        if (r !== Rule.Allow) rules.push(d, g, r);
+      }),
+    );
+    if (rules.length > 0) ints(rules);
   },
 
   console: {
@@ -1479,6 +1601,25 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
           amount: intArg(args, 1, 'amount'),
           network: intArg(args, 2, 'network', 0),
           ...(flag ? { flag } : {}),
+        };
+      },
+    },
+    store: {
+      help: 'Whether porters may store a good at a depot. deny: nothing new comes in; clear: also carry away what is here. network: at every depot of its network',
+      usage: '<depot> <good> <allow|deny|clear> [network]',
+      command: 'logistics/setStoreRule',
+      parse(args) {
+        maxArgs(args, 4);
+        const rule = args[2];
+        if (!RULE_NAMES.includes(rule as RuleName))
+          throw new Error(`<rule> must be allow, deny or clear, got "${rule ?? ''}"`);
+        if (args[3] !== undefined && args[3] !== 'network')
+          throw new Error(`the last word may only be "network", got "${args[3]}"`);
+        return {
+          depot: intArg(args, 0, 'depot'),
+          good: wordArg(args, 1, 'good'),
+          rule,
+          ...(args[3] ? { network: true } : {}),
         };
       },
     },

@@ -9,12 +9,15 @@ const depot = (col: number, row: number, radius = 6): DepotSnapshot => ({
   row,
   level: 0,
   radius,
+  storage: 80,
   network: 0,
   staff: 0,
   granted: 0,
   wanted: 4,
   priority: 0,
   stock: {},
+  incoming: {},
+  rules: {},
 });
 const hq = (col: number, row: number): HouseSnapshot => ({
   id: 0,
