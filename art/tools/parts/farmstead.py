@@ -336,6 +336,42 @@ def crop_row(p, y, z0, h, width, colour, rng, teeth_per_m=6.0, jag=.35, R=HEX_R,
             v.co.y += lean * max(0.0, v.co.z - z0)
 
 
+def hex_edge_dist(x, y, R=HEX_R):
+    """Distance from (x, y) to the edge of a pointy-top hex (vertices on +-y), negative outside."""
+    ax, ay = abs(x), abs(y)
+    return R * SQ3 / 2 - max(ax, ax / 2 + ay * SQ3 / 2)
+
+
+def crop_tufts(p, y, z0, h, width, colour, rng, tuft=.3, R=HEX_R, inset=.03, lean=0.0, taper=.8, low=1 / 3):
+    """A row of tall crop with a tufted top that tapers down to `low` of its height within `taper`
+    metres of the hex edge, so neighbouring fields meet in a soft dip instead of a wall. Each tuft is
+    a rounded bump (shoulder, peak, shoulder) with a notch between tufts; heights are jittered."""
+    hw = min(hex_half_width(y - width / 2, R), hex_half_width(y + width / 2, R)) - inset
+    if hw < .12:
+        return
+    n = max(2, round(2 * hw / tuft))
+    yf = y - width / 2
+
+    def fall(x, z):
+        e = min(hex_edge_dist(x, y - width / 2, R), hex_edge_dist(x, y + width / 2, R))
+        f = low + (1 - low) * smooth(0.0, taper, e)
+        return z0 + (z - z0) * f
+    top = []
+    for i in range(n):
+        xa, xb = -hw + 2 * hw * i / n, -hw + 2 * hw * (i + 1) / n
+        hh = h * rng.uniform(.82, 1.08)
+        top.append((xa, z0 + hh * rng.uniform(.68, .78)))                     # notch
+        top.append((xa + (xb - xa) * .25, z0 + hh * .93))
+        top.append((xa + (xb - xa) * rng.uniform(.45, .6), z0 + hh))           # peak
+        top.append((xa + (xb - xa) * .8, z0 + hh * .9))
+    top.append((hw, z0 + h * .72))
+    pts = [(-hw, yf, z0), (hw, yf, z0)] + [(x, yf, fall(x, z)) for x, z in reversed(top)]
+    vs = p.prism(pts, (0, width, 0), colour)
+    if lean:
+        for v in vs:
+            v.co.y += lean * max(0.0, v.co.z - z0)
+
+
 def stones_and_weeds(p, rng, n_stones=2, n_weeds=0, R=HEX_R):
     """A few field stones and weed tufts between the rows (variety between variants)."""
     for i in range(n_stones):
@@ -386,10 +422,10 @@ def wheat_field(a, stage):
         H = r.uniform(.5, .58)
         lo, hi = C["leaf_dark"], mix(C["leaf_light"], C["meadow_yellow"], .15)
         for y in rows:
-            crop_row(p, y, z0, H * r.uniform(.92, 1.06), ROW * .62,
-                     lambda co, n: mul(mix(lo, hi, smooth(z0, z0 + H, co.z) * (.9 + tint)),
-                                       1 + .1 * noise.noise(Vector((co.x * 4, co.y * 4, co.z * 2)))), r, teeth_per_m=5, jag=.16, inset=.03,
-                     lean=.08 * (v % 3 - 1))
+            crop_tufts(p, y, z0, H * r.uniform(.88, 1.08), ROW * .62,
+                       lambda co, n: mul(mix(lo, hi, smooth(z0, z0 + H, co.z) * (.9 + tint)),
+                                         1 + .1 * noise.noise(Vector((co.x * 4, co.y * 4, co.z * 2)))), r,
+                       tuft=r.uniform(.3, .36), lean=.08 * (v % 3 - 1))
         if v % 2 == 0:
             stones_and_weeds(p, r, n_stones=0, n_weeds=0)
         return
@@ -397,9 +433,10 @@ def wheat_field(a, stage):
         H = r.uniform(.7, .8)
         lo, hi = mix(C["thatch_dark"], C["meadow_yellow"], .35), mix(C["grain"], C["sand"], .1 + tint)
         for y in rows:
-            crop_row(p, y, z0, H * r.uniform(.94, 1.06), ROW * .7,
-                     lambda co, n: mul(mix(lo, hi, smooth(z0 + H * .15, z0 + H * .9, co.z)),
-                                       1 + .12 * noise.noise(Vector((co.x * 4, co.y * 4, co.z * 2)))), r, teeth_per_m=5, jag=.14, inset=.03,
+            crop_tufts(p, y, z0, H * r.uniform(.88, 1.08), ROW * .7,
+                       lambda co, n: mul(mix(lo, hi, smooth(z0 + H * .1, z0 + H * .9, co.z)),
+                                         1 + .12 * noise.noise(Vector((co.x * 4, co.y * 4, co.z * 2)))), r,
+                       tuft=r.uniform(.3, .36),
                      lean=.1 * ((v + 1) % 3 - 1))
         return
     # stubble: short pale stalks in rows, a few straw wisps left lying
