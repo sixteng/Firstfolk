@@ -14,6 +14,7 @@ import {
   type ModManifest,
 } from '@game/sim';
 import { timeModule } from '@game/time';
+import { tradeModule } from '@game/trade';
 import { worldModule } from '@game/world';
 
 /** A mod as the game loads it: its manifest and, if it has one, its production.json. */
@@ -22,13 +23,14 @@ export type GameMod = ModManifest & { production?: unknown };
 /**
  * The game's modules in tick order. The order is part of the rules, so it is
  * fixed here and never depends on load order: Time, World, Resources,
- * Pathfinding, Logistics, Population, Production, then mod event handlers. A
+ * Pathfinding, Logistics, Population, Production, Trade, then mod event handlers. A
  * module can only use services from modules before it: Logistics walks porters
  * with Pathfinding and provides Network; Population needs Network (which
  * network a house is in, firewood deliveries); Production needs both. Logistics
  * gets its porters from Population through events, so it needs nothing from it.
  * Map resources come from World's deposits, trees and water bodies through the
- * Resources module.
+ * Resources module. Trade comes last: it moves goods between networks with
+ * Network, the Keep lists logistics provides, and drivers from Workforce.
  */
 export function gameModules(mods: readonly GameMod[]): AnyModule[] {
   const parsed = [];
@@ -46,6 +48,7 @@ export function gameModules(mods: readonly GameMod[]): AnyModule[] {
     logisticsModule,
     populationModule,
     createProductionModule(mergeProduction(parsed)),
+    tradeModule,
   ];
 }
 

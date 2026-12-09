@@ -38,6 +38,10 @@ packages/
              routes and cost fields on the hex map. Knows nothing about goods.
   logistics/ Depots with porter pools, doorstep piles, depot networks, relays
              between depots, Keep lists, worn paths and mud. Provides Network.
+  trade/     Trade houses (logistics layer 3): each network's Keep list pulls
+             surplus from other networks; caravans walk goods between trade
+             houses and wear the route in. Reserved and available Keep lines,
+             trade links, priorities.
   production/ Production module: data-driven goods, buildings and recipes, plus
              stand-ins (instant network, fixed worker pool) for testing it on
              its own. Data format: DATA_FORMAT.md.
