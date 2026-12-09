@@ -73,6 +73,11 @@ export const SHELL_CSS = `
 table.keys { width: 100%; border-collapse: collapse; }
 table.keys td { padding: 5px 6px; border-bottom: 1px dashed rgb(148 104 61 / 0.35); }
 table.keys td:first-child { width: 130px; }
+table.keys button.key { min-width: 96px; font-family: ui-monospace, Consolas, monospace; }
+table.keys tr.conflict button.key { border-color: var(--ff-tile); }
+.clash { color: var(--ff-tile-dark); font-weight: 700; }
+div.clash { font-size: 12.5px; margin-top: 2px; }
+.shell-actions.left { justify-content: flex-start; margin-top: 8px; }
 kbd {
   display: inline-block; padding: 2px 8px; border-radius: 5px; border: 2px solid var(--ff-timber);
   border-bottom-width: 3px; background: linear-gradient(#fbf3df, var(--ff-parchment-shade));

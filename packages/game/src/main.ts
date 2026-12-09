@@ -21,7 +21,7 @@ import type { ConsoleResult } from './console/format';
 import type { FromWorker, ToWorker } from './sim/protocol';
 import { encodeMapCode, NORMAL_MAP, parseMapCode } from './sim/mapSettings';
 import type { GameSetup, SaveGame } from './sim/saveGame';
-import { loadPrefs, pixelRatioFor, type Prefs } from './shell/prefs';
+import { isKey, keyName, loadPrefs, pixelRatioFor, type Prefs } from './shell/prefs';
 import { getSave, type SaveRecord } from './shell/saveStore';
 import { createShell, type Launch, type Shell } from './shell/shell';
 import './ui/theme.css';
@@ -364,7 +364,7 @@ function startGame(launch: Launch, shell: Shell, prefs: Prefs, params: URLSearch
     const showHud = () => {
       hud.textContent =
         `world ${code}   ${r.backend}\ntick ${tick}${clock}   ${date}\nstate hash ${lastHash}` +
-        '\n` opens the console';
+        `\n${keyName(prefs.controls.keys.console)} opens the console`;
     };
 
     // Console requests waiting for the worker's answer, by id.
@@ -468,17 +468,25 @@ function startGame(launch: Launch, shell: Shell, prefs: Prefs, params: URLSearch
           hud.hidden = !visible;
         },
         start: () => start,
+        isToggleKey: (e) => isKey(prefs, 'console', e),
       },
       document.body,
     );
     if (params.get('console') === '1') window.gameConsole.open();
-    ui = createPlayerUi({ renderer: r, canvas, root: document.body, sim: exec });
+    ui = createPlayerUi({
+      renderer: r,
+      canvas,
+      root: document.body,
+      sim: exec,
+      isKey: (action, e) => isKey(prefs, action, e),
+    });
     window.playerUi = ui;
     const playerUi = ui;
 
     // Escape backs out of what the player is doing; with nothing to back out of, it opens the menu.
+    // A press the shell already used (closing its menu) is done.
     window.addEventListener('keydown', (e) => {
-      if (e.key !== 'Escape' || shell.menuOpen) return;
+      if (e.defaultPrevented || !isKey(prefs, 'menu', e) || shell.menuOpen) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
       if (!playerUi.cancel()) shell.openMenu();
     });

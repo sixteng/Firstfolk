@@ -30,6 +30,8 @@ export interface PlayerUiHost {
    * for replays) as if typed.
    */
   sim(input: string): Promise<ConsoleResult>;
+  /** Whether a key press is the player's key for an action (they can rebind them). */
+  isKey(action: 'build' | 'network', e: KeyboardEvent): boolean;
 }
 
 export interface PlayerUi {
@@ -443,10 +445,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   window.addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
     // Escape goes through cancel(), which the game shell calls before it opens its menu.
-    if (e.key === 'b' || e.key === 'B') {
+    if (host.isKey('build', e)) {
       palette.hidden = !palette.hidden;
       renderBuildBar();
-    } else if (e.key === 'n' || e.key === 'N') {
+    } else if (host.isKey('network', e)) {
       toggleNetwork();
     }
   });

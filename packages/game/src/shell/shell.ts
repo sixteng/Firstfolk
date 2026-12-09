@@ -4,7 +4,18 @@
 import { el } from '../ui/dom';
 import { encodeMapCode, MAP_OPTIONS, NORMAL_MAP, parseMapCode, type MapSettings } from '../sim/mapSettings';
 import type { GameSetup } from '../sim/saveGame';
-import { DEFAULT_PREFS, KEYS, savePrefs, type Prefs } from './prefs';
+import {
+  DEFAULT_PREFS,
+  isKey,
+  isModifier,
+  KEY_ACTIONS,
+  keyConflicts,
+  keyName,
+  MOUSE,
+  savePrefs,
+  type KeyAction,
+  type Prefs,
+} from './prefs';
 import {
   deleteSave,
   exportSave,
@@ -79,6 +90,8 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
   let view: View | null = null;
   let inGame: GameSetup | null = null;
   let toastTimer = 0;
+  /** The action waiting for its new key in the controls view. */
+  let capturing: KeyAction | null = null;
 
   const notify = (text: string, bad = false) => {
     toast.textContent = text;
@@ -101,6 +114,8 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
   function show(next: View | null): void {
     const wasMenu = view !== null && view !== 'loading' && inGame !== null;
     view = next;
+    capturing = null;
+    menuButton.title = `Game menu (${keyName(prefs.controls.keys.menu)})`;
     overlay.hidden = next === null;
     overlay.className = `ff ${inGame ? 'in-game' : 'title'}`;
     menuButton.hidden = inGame === null || next !== null;
@@ -423,10 +438,17 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
       'div',
       { class: 'ff-tabs', role: 'tablist' },
       ...(['graphics', 'audio', 'controls', 'game'] as const).map((t) =>
-        button(t[0]!.toUpperCase() + t.slice(1), () => renderSettings(t), {
-          role: 'tab',
-          'aria-selected': t === tab ? 'true' : 'false',
-        }),
+        button(
+          t[0]!.toUpperCase() + t.slice(1),
+          () => {
+            capturing = null;
+            renderSettings(t);
+          },
+          {
+            role: 'tab',
+            'aria-selected': t === tab ? 'true' : 'false',
+          },
+        ),
       ),
     );
     const form = el('div', { class: 'shell-form' });
@@ -548,14 +570,65 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
         () => prefs.controls.invertZoom,
         (v) => (prefs.controls.invertZoom = v),
       );
+      const conflicts = keyConflicts(prefs);
+      const labelOf = (id: KeyAction) => KEY_ACTIONS.find((a) => a.id === id)!.label;
+      const keyRows = KEY_ACTIONS.map(({ id, label }) => {
+        const listening = capturing === id;
+        const keyButton = button(
+          listening ? 'Press a key…' : keyName(prefs.controls.keys[id]),
+          () => {
+            capturing = listening ? null : id;
+            renderSettings('controls');
+          },
+          {
+            class: listening ? 'small active key' : 'small key',
+            title: listening
+              ? 'Press the new key, or click again to keep the old one'
+              : 'Click, then press a new key',
+          },
+        );
+        const clash = conflicts[id];
+        return el(
+          'tr',
+          { class: clash.length ? 'conflict' : '' },
+          el('td', {}, keyButton),
+          el(
+            'td',
+            {},
+            label,
+            ...(clash.length
+              ? [el('div', { class: 'clash' }, `Same key as: ${clash.map(labelOf).join('; ')}`)]
+              : []),
+          ),
+        );
+      });
+      const anyClash = KEY_ACTIONS.some(({ id }) => conflicts[id].length > 0);
       body.push(
         el('h3', {}, 'Keys'),
+        el('table', { class: 'keys' }, ...keyRows),
+        el(
+          'div',
+          { class: 'shell-actions left' },
+          button(
+            'Reset keys',
+            () => {
+              capturing = null;
+              prefs.controls.keys = structuredClone(DEFAULT_PREFS.controls.keys);
+              changed();
+              renderSettings('controls');
+            },
+            { class: 'small quiet' },
+          ),
+        ),
+        ...(anyClash
+          ? [el('div', { class: 'note clash' }, 'Two actions share a key: pressing it does both.')]
+          : []),
+        el('h3', {}, 'Mouse'),
         el(
           'table',
           { class: 'keys' },
-          ...KEYS.map((k) => el('tr', {}, el('td', {}, el('kbd', {}, k.keys)), el('td', {}, k.action))),
+          ...MOUSE.map((k) => el('tr', {}, el('td', {}, el('kbd', {}, k.keys)), el('td', {}, k.action))),
         ),
-        el('div', { class: 'note' }, 'Changing keys comes later.'),
       );
     }
     tabSlot.replaceChildren(tabs);
@@ -569,6 +642,7 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
           'Reset to defaults',
           () => {
             Object.assign(prefs, structuredClone(DEFAULT_PREFS));
+            capturing = null;
             changed();
             renderSettings(tab);
           },
@@ -608,8 +682,24 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
   }
 
   // ---- Keys -----------------------------------------------------------------
+  // A new key for an action in the controls view. Runs first and swallows the press,
+  // so the key doesn't also do what it did before.
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (capturing === null || view !== 'settings' || isModifier(e.code)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      prefs.controls.keys[capturing] = e.code;
+      capturing = null;
+      savePrefs(prefs);
+      host.prefsChanged(prefs);
+      renderSettings('controls');
+    },
+    { capture: true },
+  );
   window.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || view === 'loading') return;
+    if (!(e.key === 'Escape' || isKey(prefs, 'menu', e)) || view === 'loading') return;
     if (view === null) return; // The host decides whether Escape opens the menu.
     if (e.target instanceof HTMLInputElement && e.target.value && view === 'save') return;
     e.preventDefault();
