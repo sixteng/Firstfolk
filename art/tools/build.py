@@ -323,7 +323,7 @@ def render_sheet(meta, results, out_dir, samples=48):
     centre = Vector((0, depth / 2, tall * .45))
     cam.location = centre + Vector((0, -math.cos(el) * 60, math.sin(el) * 60))
     cam.rotation_euler = (math.pi / 2 - el, 0, 0)
-    rx = min(2400, 340 * ncol)
+    rx = min(2400, max(900, 340 * ncol))
     scene.render.resolution_x, scene.render.resolution_y = rx, int(rx * vis_h / vis_w)
     cd.ortho_scale = max(vis_w, vis_h)
     scene.render.engine = 'CYCLES'; scene.cycles.device = 'CPU'; scene.cycles.samples = samples
@@ -371,7 +371,12 @@ def main(argv):
         ref_img = os.path.join(REF_DIR, f"{aid}.jpg")
         stale = ref_index.get(aid, {}).get("meshHash") != mh or not os.path.exists(ref_img)
         if stale and not E and render_refs:
-            render_sheet(meta, results, REF_DIR)
+            # an asset may render its own reference picture: def reference(meta, results, path)
+            custom = getattr(meta["_mod"], "reference", None)
+            if custom:
+                custom(meta, results, ref_img)
+            else:
+                render_sheet(meta, results, REF_DIR)
             ref_index[aid] = {"meshHash": mh, "image": f"{aid}.jpg"}
             if os.path.isdir(SHARED_REVIEW):
                 import shutil
@@ -412,6 +417,10 @@ def main(argv):
             if meta["kind"] == "building":
                 entry["maxStage"] = 5
             man["assets"][aid] = entry
+            # an asset may bake extra data from its exported files: def after_export(meta, out_dir)
+            hook = getattr(meta["_mod"], "after_export", None)
+            if hook:
+                hook(meta, out)
         if sheet:
             print("   sheet:", render_sheet(meta, results, os.path.join(ROOT, sheet) if not os.path.isabs(sheet) else sheet))
     with open(idx_path, "w") as f:

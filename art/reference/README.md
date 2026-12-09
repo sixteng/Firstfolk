@@ -5,6 +5,30 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ## building
 
+### Depot (level 0) (`depot-0`)
+
+![depot-0](depot-0.jpg)
+
+### Depot (level 1) (`depot-1`)
+
+![depot-1](depot-1.jpg)
+
+### Depot (level 2) (`depot-2`)
+
+![depot-2](depot-2.jpg)
+
+### House (level 0) (`house-0`)
+
+![house-0](house-0.jpg)
+
+### House (level 1) (`house-1`)
+
+![house-1](house-1.jpg)
+
+### House (level 2) (`house-2`)
+
+![house-2](house-2.jpg)
+
 ### Quarry (`quarry`)
 
 ![quarry](quarry.jpg)
@@ -16,6 +40,116 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 ### Woodcutter's hut (`woodcutter`)
 
 ![woodcutter](woodcutter.jpg)
+
+## good
+
+### Beer (`beer`)
+
+![beer](beer.jpg)
+
+### Bread (`bread`)
+
+![bread](bread.jpg)
+
+### Bricks (`bricks`)
+
+![bricks](bricks.jpg)
+
+### Charcoal (`charcoal`)
+
+![charcoal](charcoal.jpg)
+
+### Clay (`clay`)
+
+![clay](clay.jpg)
+
+### Cloth (`cloth`)
+
+![cloth](cloth.jpg)
+
+### Coal (`coal`)
+
+![coal](coal.jpg)
+
+### Firewood (`firewood`)
+
+![firewood](firewood.jpg)
+
+### Fish (`fish`)
+
+![fish](fish.jpg)
+
+### Flour (`flour`)
+
+![flour](flour.jpg)
+
+### Hides (`hides`)
+
+![hides](hides.jpg)
+
+### Iron (`iron`)
+
+![iron](iron.jpg)
+
+### Iron ore (`iron-ore`)
+
+![iron-ore](iron-ore.jpg)
+
+### Leather (`leather`)
+
+![leather](leather.jpg)
+
+### Logs (`logs`)
+
+![logs](logs.jpg)
+
+### Meat (`meat`)
+
+![meat](meat.jpg)
+
+### Offcuts (`offcuts`)
+
+![offcuts](offcuts.jpg)
+
+### Pigs (`pigs`)
+
+![pigs](pigs.jpg)
+
+### Planks (`planks`)
+
+![planks](planks.jpg)
+
+### Preserved food (`preserved-food`)
+
+![preserved-food](preserved-food.jpg)
+
+### Salt (`salt`)
+
+![salt](salt.jpg)
+
+### Stone (`stone`)
+
+![stone](stone.jpg)
+
+### Tools (`tools`)
+
+![tools](tools.jpg)
+
+### Water (`water`)
+
+![water](water.jpg)
+
+### Weapons (`weapons`)
+
+![weapons](weapons.jpg)
+
+### Wheat (`wheat`)
+
+![wheat](wheat.jpg)
+
+### Wool (`wool`)
+
+![wool](wool.jpg)
 
 ## prop
 
