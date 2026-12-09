@@ -93,6 +93,14 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![tannery](tannery.jpg)
 
+### Toolsmith (`toolsmith`)
+
+![toolsmith](toolsmith.jpg)
+
+### Weaponsmith (`weaponsmith`)
+
+![weaponsmith](weaponsmith.jpg)
+
 ### Weaver (`weaver`)
 
 ![weaver](weaver.jpg)

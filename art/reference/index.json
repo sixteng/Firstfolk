@@ -295,6 +295,10 @@
   "meshHash": "d0b1fac1963874d5",
   "image": "tools.jpg"
  },
+ "toolsmith": {
+  "meshHash": "c659d68dc220bcd3",
+  "image": "toolsmith.jpg"
+ },
  "tree-leafy-0": {
   "meshHash": "846d2ac106a64db6",
   "image": "tree-leafy-0.jpg"
@@ -350,6 +354,10 @@
  "weapons": {
   "meshHash": "4d03e8173ec3fb80",
   "image": "weapons.jpg"
+ },
+ "weaponsmith": {
+  "meshHash": "0e32c21db7ded906",
+  "image": "weaponsmith.jpg"
  },
  "weaver": {
   "meshHash": "fd6b2467eecda937",
