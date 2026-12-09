@@ -93,6 +93,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![pig-farm](pig-farm.jpg)
 
+### Porter lodge (`porter-lodge`)
+
+![porter-lodge](porter-lodge.jpg)
+
 ### Prospector's shack (`prospector`)
 
 ![prospector](prospector.jpg)
@@ -132,6 +136,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 ### Trade house (`trade-house`)
 
 ![trade-house](trade-house.jpg)
+
+### Warehouse (`warehouse`)
+
+![warehouse](warehouse.jpg)
 
 ### Weaponsmith (`weaponsmith`)
 

@@ -179,6 +179,11 @@
   "hash": "216e548c25597720",
   "placeholder": false
  },
+ "porter-lodge": {
+  "kind": "building",
+  "hash": "cf4c631c500ce41f",
+  "placeholder": false
+ },
  "preserved-food": {
   "kind": "good",
   "hash": "5b6c751092d610df",
@@ -247,6 +252,11 @@
  "trade-house": {
   "kind": "building",
   "hash": "66eb36bb82b58529",
+  "placeholder": false
+ },
+ "warehouse": {
+  "kind": "building",
+  "hash": "c46ecf9618aa320d",
   "placeholder": false
  },
  "water": {

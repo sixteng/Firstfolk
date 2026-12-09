@@ -8480,6 +8480,184 @@
     }
    ]
   },
+  "porter-lodge": {
+   "id": "porter-lodge",
+   "kind": "building",
+   "size": "small",
+   "variants": [
+    {
+     "file": "models/porter-lodge/v0.glb",
+     "tris": 4652,
+     "bounds": {
+      "min": [-1.2016, -0.013, -1.196],
+      "max": [1.1059, 1.1784, 0.93]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.6209, 0.0, 0.4266],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.6209, 0.0, 0.9116],
+       "yaw": 0.0
+      },
+      "socket_glow_0": {
+       "pos": [0.8959, 0.0, 0.7066],
+       "yaw": 0.0
+      },
+      "socket_smoke_0": {
+       "pos": [-0.4772, 1.0286, -0.3345],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/porter-lodge/v1.glb",
+     "tris": 5528,
+     "bounds": {
+      "min": [-1.1101, -0.0132, -1.0776],
+      "max": [1.2075, 1.1974, 0.9235]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.6251, 0.0, 0.3925],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.6251, 0.0, 0.9025],
+       "yaw": -0.0
+      },
+      "socket_glow_0": {
+       "pos": [-0.9001, 0.0, 0.6725],
+       "yaw": -0.0
+      },
+      "socket_smoke_0": {
+       "pos": [0.4983, 1.0443, -0.3305],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/porter-lodge/v2.glb",
+     "tris": 4672,
+     "bounds": {
+      "min": [-1.2177, -0.015, -1.1555],
+      "max": [1.1251, 1.1927, 0.9176]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.6401, 0.0, 0.4159],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.6401, 0.0, 0.9009],
+       "yaw": 0.0
+      },
+      "socket_glow_0": {
+       "pos": [0.9151, 0.0, 0.6959],
+       "yaw": 0.0
+      },
+      "socket_smoke_0": {
+       "pos": [-0.5618, 1.0438, -0.3298],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/porter-lodge/v3.glb",
+     "tris": 5548,
+     "bounds": {
+      "min": [-1.1196, -0.0128, -1.0762],
+      "max": [1.2152, 1.1833, 0.9167]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.6346, 0.0, 0.3911],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.6346, 0.0, 0.9011],
+       "yaw": -0.0
+      },
+      "socket_glow_0": {
+       "pos": [-0.9096, 0.0, 0.6711],
+       "yaw": -0.0
+      },
+      "socket_smoke_0": {
+       "pos": [0.5285, 1.0305, -0.3299],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/porter-lodge/v4.glb",
+     "tris": 5188,
+     "bounds": {
+      "min": [-1.1949, -0.0129, -1.0691],
+      "max": [1.0996, 1.1718, 0.9152]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.6146, 0.0, 0.409],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.6146, 0.0, 0.894],
+       "yaw": 0.0
+      },
+      "socket_glow_0": {
+       "pos": [0.8896, 0.0, 0.689],
+       "yaw": 0.0
+      },
+      "socket_smoke_0": {
+       "pos": [-0.4713, 1.0293, -0.3268],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/porter-lodge/v5.glb",
+     "tris": 4800,
+     "bounds": {
+      "min": [-1.1251, -0.015, -1.0669],
+      "max": [1.2205, 1.2069, 0.9141]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.6401, 0.0, 0.4068],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.6401, 0.0, 0.8918],
+       "yaw": -0.0
+      },
+      "socket_glow_0": {
+       "pos": [-0.9151, 0.0, 0.6868],
+       "yaw": -0.0
+      },
+      "socket_smoke_0": {
+       "pos": [0.4928, 1.0537, -0.3258],
+       "yaw": -0.0
+      }
+     }
+    }
+   ],
+   "name": "Porter lodge",
+   "no_stock": true,
+   "effects": {
+    "smoke_0": {
+     "kind": "hearth",
+     "rate": 0.8
+    },
+    "glow_0": {
+     "radius": 0.5
+    }
+   },
+   "source": "art/assets/buildings/porter-lodge.py",
+   "reference": "art/reference/porter-lodge.jpg",
+   "meshHash": "8751334d2ef35f71",
+   "maxStage": 5
+  },
   "preserved-food": {
    "id": "preserved-food",
    "kind": "good",
@@ -15380,6 +15558,348 @@
    "source": "art/assets/nature/tree-spruce-3.py",
    "reference": "art/reference/tree-spruce-3.jpg",
    "meshHash": "ba05888bac394d1e"
+  },
+  "warehouse": {
+   "id": "warehouse",
+   "kind": "building",
+   "size": "small",
+   "variants": [
+    {
+     "file": "models/warehouse/v0.glb",
+     "tris": 7432,
+     "bounds": {
+      "min": [-1.0787, -0.0397, -1.1924],
+      "max": [1.1075, 2.3609, 1.0084]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.0, 0.0, 0.9025],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.0, 0.0, 1.3525],
+       "yaw": 0.0
+      },
+      "socket_glow_0": {
+       "pos": [0.425, 0.0, 0.28],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.31, 0.334, 0.2625],
+       "yaw": 0
+      },
+      "socket_out_1": {
+       "pos": [0.31, 0.334, 0.2625],
+       "yaw": 0
+      },
+      "socket_out_2": {
+       "pos": [-0.51, 0.045, 0.6025],
+       "yaw": -0.0068
+      },
+      "socket_out_3": {
+       "pos": [0.51, 0.045, 0.6025],
+       "yaw": -0.003
+      },
+      "socket_out_4": {
+       "pos": [-0.9037, 0.045, -0.12],
+       "yaw": 0.0572
+      },
+      "socket_out_5": {
+       "pos": [-0.9037, 0.045, -0.49],
+       "yaw": -0.0392
+      },
+      "socket_out_6": {
+       "pos": [0.8937, 0.045, -0.12],
+       "yaw": 0.033
+      },
+      "socket_out_7": {
+       "pos": [0.8937, 0.045, -0.49],
+       "yaw": 0.0169
+      }
+     }
+    },
+    {
+     "file": "models/warehouse/v1.glb",
+     "tris": 6644,
+     "bounds": {
+      "min": [-1.1278, -0.0399, -1.2198],
+      "max": [1.1055, 2.3179, 1.0085]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.0, 0.0, 0.9025],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.0, 0.0, 1.3525],
+       "yaw": -0.0
+      },
+      "socket_glow_0": {
+       "pos": [-0.425, 0.0, 0.2525],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [0.31, 0.3175, 0.2625],
+       "yaw": 0
+      },
+      "socket_out_1": {
+       "pos": [-0.31, 0.3175, 0.2625],
+       "yaw": 0
+      },
+      "socket_out_2": {
+       "pos": [0.51, 0.045, 0.6025],
+       "yaw": -0.0341
+      },
+      "socket_out_3": {
+       "pos": [-0.51, 0.045, 0.6025],
+       "yaw": 0.0391
+      },
+      "socket_out_4": {
+       "pos": [0.9305, 0.045, -0.12],
+       "yaw": 0.054
+      },
+      "socket_out_5": {
+       "pos": [0.9305, 0.045, -0.49],
+       "yaw": -0.0352
+      },
+      "socket_out_6": {
+       "pos": [-0.9205, 0.045, -0.12],
+       "yaw": 0.0082
+      },
+      "socket_out_7": {
+       "pos": [-0.9205, 0.045, -0.49],
+       "yaw": -0.0506
+      }
+     }
+    },
+    {
+     "file": "models/warehouse/v2.glb",
+     "tris": 7512,
+     "bounds": {
+      "min": [-1.1119, -0.0398, -1.2159],
+      "max": [1.1409, 2.3105, 1.0092]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.0, 0.0, 0.9025],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.0, 0.0, 1.3525],
+       "yaw": 0.0
+      },
+      "socket_glow_0": {
+       "pos": [0.425, 0.0, 0.28],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.31, 0.3267, 0.2625],
+       "yaw": 0
+      },
+      "socket_out_1": {
+       "pos": [0.31, 0.3267, 0.2625],
+       "yaw": 0
+      },
+      "socket_out_2": {
+       "pos": [-0.51, 0.045, 0.6025],
+       "yaw": 0.0394
+      },
+      "socket_out_3": {
+       "pos": [0.51, 0.045, 0.6025],
+       "yaw": -0.0508
+      },
+      "socket_out_4": {
+       "pos": [-0.9369, 0.045, -0.12],
+       "yaw": -0.0192
+      },
+      "socket_out_5": {
+       "pos": [-0.9369, 0.045, -0.49],
+       "yaw": -0.0
+      },
+      "socket_out_6": {
+       "pos": [0.9269, 0.045, -0.12],
+       "yaw": -0.0241
+      },
+      "socket_out_7": {
+       "pos": [0.9269, 0.045, -0.49],
+       "yaw": 0.0151
+      }
+     }
+    },
+    {
+     "file": "models/warehouse/v3.glb",
+     "tris": 7356,
+     "bounds": {
+      "min": [-1.1218, -0.04, -1.1886],
+      "max": [1.091, 2.3124, 1.0073]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.0, 0.0, 0.9025],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.0, 0.0, 1.3525],
+       "yaw": -0.0
+      },
+      "socket_glow_0": {
+       "pos": [-0.425, 0.0, 0.28],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [0.31, 0.3156, 0.2625],
+       "yaw": 0
+      },
+      "socket_out_1": {
+       "pos": [-0.31, 0.3156, 0.2625],
+       "yaw": 0
+      },
+      "socket_out_2": {
+       "pos": [0.51, 0.045, 0.6025],
+       "yaw": -0.0126
+      },
+      "socket_out_3": {
+       "pos": [-0.51, 0.045, 0.6025],
+       "yaw": 0.0281
+      },
+      "socket_out_4": {
+       "pos": [0.916, 0.045, -0.12],
+       "yaw": 0.012
+      },
+      "socket_out_5": {
+       "pos": [0.916, 0.045, -0.49],
+       "yaw": 0.0054
+      },
+      "socket_out_6": {
+       "pos": [-0.906, 0.045, -0.12],
+       "yaw": -0.041
+      },
+      "socket_out_7": {
+       "pos": [-0.906, 0.045, -0.49],
+       "yaw": -0.0067
+      }
+     }
+    },
+    {
+     "file": "models/warehouse/v4.glb",
+     "tris": 6508,
+     "bounds": {
+      "min": [-1.0982, -0.04, -1.1746],
+      "max": [1.1279, 2.3174, 1.0106]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.0, 0.0, 0.9025],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.0, 0.0, 1.3525],
+       "yaw": 0.0
+      },
+      "socket_glow_0": {
+       "pos": [0.425, 0.0, 0.2525],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.31, 0.3151, 0.2625],
+       "yaw": 0
+      },
+      "socket_out_1": {
+       "pos": [0.31, 0.3151, 0.2625],
+       "yaw": 0
+      },
+      "socket_out_2": {
+       "pos": [-0.51, 0.045, 0.6025],
+       "yaw": -0.0048
+      },
+      "socket_out_3": {
+       "pos": [0.51, 0.045, 0.6025],
+       "yaw": 0.02
+      },
+      "socket_out_4": {
+       "pos": [-0.9232, 0.045, -0.12],
+       "yaw": 0.0362
+      },
+      "socket_out_5": {
+       "pos": [-0.9232, 0.045, -0.49],
+       "yaw": 0.0033
+      },
+      "socket_out_6": {
+       "pos": [0.9132, 0.045, -0.12],
+       "yaw": 0.0476
+      },
+      "socket_out_7": {
+       "pos": [0.9132, 0.045, -0.49],
+       "yaw": -0.0222
+      }
+     }
+    },
+    {
+     "file": "models/warehouse/v5.glb",
+     "tris": 7568,
+     "bounds": {
+      "min": [-1.1197, -0.0399, -1.1952],
+      "max": [1.096, 2.3207, 1.0035]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.0, 0.0, 0.9025],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.0, 0.0, 1.3525],
+       "yaw": -0.0
+      },
+      "socket_glow_0": {
+       "pos": [-0.425, 0.0, 0.28],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [0.31, 0.3173, 0.2625],
+       "yaw": 0
+      },
+      "socket_out_1": {
+       "pos": [-0.31, 0.3173, 0.2625],
+       "yaw": 0
+      },
+      "socket_out_2": {
+       "pos": [0.51, 0.045, 0.6025],
+       "yaw": 0.0249
+      },
+      "socket_out_3": {
+       "pos": [-0.51, 0.045, 0.6025],
+       "yaw": -0.0596
+      },
+      "socket_out_4": {
+       "pos": [0.921, 0.045, -0.12],
+       "yaw": 0.0401
+      },
+      "socket_out_5": {
+       "pos": [0.921, 0.045, -0.49],
+       "yaw": 0.0502
+      },
+      "socket_out_6": {
+       "pos": [-0.911, 0.045, -0.12],
+       "yaw": 0.0024
+      },
+      "socket_out_7": {
+       "pos": [-0.911, 0.045, -0.49],
+       "yaw": 0.0547
+      }
+     }
+    }
+   ],
+   "name": "Warehouse",
+   "no_windows": true,
+   "effects": {
+    "glow_0": {
+     "radius": 0.5
+    }
+   },
+   "source": "art/assets/buildings/warehouse.py",
+   "reference": "art/reference/warehouse.jpg",
+   "meshHash": "9a2fbc9986413971",
+   "maxStage": 5
   },
   "water": {
    "id": "water",
