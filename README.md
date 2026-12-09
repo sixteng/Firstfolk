@@ -85,6 +85,10 @@ packages/
   unlocks/   Unlocks module: building types open the first time the player holds
              their inputs, sees or finds their deposit, or reaches a milestone;
              place commands for locked ones are refused (reason "locked").
+  outcome/   Outcome module: days-left warnings for tools, firewood and food, and
+             defeat (too few settlers, or the HQ empty a season). Every number is
+             config; outcome.defeat=false is the sandbox. Difficulty presets live
+             in game/src/sim/difficulty.ts.
   resources/ Resources module: gives production the map's resources (deposits that
              run dry, trees to fell, fish stocks per water body, winter ice).
   renderer/  Renderer interface and the three.js implementation: terrain with
