@@ -87,10 +87,6 @@ export function buildingSpec(mf: AssetManifest, id: string): ModelSpec {
   if (kind === 'depot') return mf.buildings['depot-0'] ?? mf.depot;
   // Stand-in until the mountain depot has art of its own: the small depot.
   if (kind === 'mountain-depot') return mf.buildings['depot-0'] ?? mf.depot;
-  // Stand-ins until the depot add-ons have art of their own: the big depot's
-  // store for the warehouse, a small house for the porter lodge.
-  if (kind === 'warehouse') return mf.buildings['depot-2'] ?? mf.depot;
-  if (kind === 'porter-lodge') return mf.buildings['house-0'] ?? mf.house;
   return mf.buildings['*'] ?? { placeholder: { shape: 'house' } };
 }
 
