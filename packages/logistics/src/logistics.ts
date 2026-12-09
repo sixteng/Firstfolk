@@ -658,44 +658,87 @@ interface Towards {
 }
 
 /**
- * `towards` results per target depot, dropped whenever a cost field or the
- * depot graph changes. Outside the state: it only saves time, never changes an
- * answer, so saves leave it out and a loaded game starts with none.
+ * A network's depot graph and its `towards` results per target depot, dropped
+ * whenever a cost field or the depot graph changes. Outside the state: it only
+ * saves time, never changes an answer, so saves leave it out and a loaded game
+ * starts with none.
  */
-const towardsCaches = new WeakMap<LogisticsState, Map<number, Towards>>();
+interface TowardsCache {
+  /** Link costs between a network's members, by its member list. */
+  graphs: WeakMap<number[], Int32Array>;
+  paths: Map<number, Towards>;
+}
+const towardsCaches = new WeakMap<LogisticsState, TowardsCache>();
 
 function towardsCached(s: LogisticsState, ctx: Ctx, members: number[], target: number): Towards {
   let cache = towardsCaches.get(s);
-  if (!cache) towardsCaches.set(s, (cache = new Map()));
-  let paths = cache.get(target);
-  if (!paths) cache.set(target, (paths = towards(s, ctx, members, target)));
+  if (!cache) towardsCaches.set(s, (cache = { graphs: new WeakMap(), paths: new Map() }));
+  let paths = cache.paths.get(target);
+  if (!paths) {
+    let graph = cache.graphs.get(members);
+    if (!graph) cache.graphs.set(members, (graph = linkGraph(s, ctx, members)));
+    cache.paths.set(target, (paths = towards(members, graph, target)));
+  }
   return paths;
 }
 
-function towards(s: LogisticsState, ctx: Ctx, members: number[], target: number): Towards {
-  const cost = new Map<number, number>([[target, 0]]);
-  const next = new Map<number, number>();
-  const done = new Set<number>();
-  for (;;) {
-    let u = -1;
-    for (const d of members) {
-      if (done.has(d) || !cost.has(d)) continue;
-      if (u < 0 || cost.get(d)! < cost.get(u)!) u = d;
-    }
-    if (u < 0) break;
-    done.add(u);
-    for (const v of members) {
-      if (done.has(v) || v === u) continue;
+/**
+ * Link costs between every two members (row-major by member index), or -1
+ * where their areas can't touch or either can't reach the other. Links are
+ * the same both ways.
+ */
+function linkGraph(s: LogisticsState, ctx: Ctx, members: number[]): Int32Array {
+  const n = members.length;
+  const w = new Int32Array(n * n).fill(-1);
+  for (let i = 0; i < n; i++) {
+    const u = members[i]!;
+    for (let j = i + 1; j < n; j++) {
+      const v = members[j]!;
       const reach = level(s, ctx, u).radius + level(s, ctx, v).radius + 1;
       if (dist(s.dCol[u]!, s.dRow[u]!, s.dCol[v]!, s.dRow[v]!) > reach) continue;
-      const w = linkCost(s, u, v);
+      w[i * n + j] = w[j * n + i] = linkCost(s, u, v);
+    }
+  }
+  return w;
+}
+
+/** Dijkstra over the members' graph toward `target`. Ties go to the earlier member. */
+function towards(members: number[], graph: Int32Array, target: number): Towards {
+  const n = members.length;
+  const cost = new Map<number, number>([[target, 0]]);
+  const next = new Map<number, number>();
+  const t = members.indexOf(target);
+  if (t < 0) return { cost, next };
+  const c = new Float64Array(n);
+  const reached = new Uint8Array(n);
+  const done = new Uint8Array(n);
+  const via = new Int32Array(n).fill(-1);
+  reached[t] = 1;
+  for (;;) {
+    let u = -1;
+    for (let i = 0; i < n; i++) {
+      if (done[i] || !reached[i]) continue;
+      if (u < 0 || c[i]! < c[u]!) u = i;
+    }
+    if (u < 0) break;
+    done[u] = 1;
+    const row = u * n;
+    for (let v = 0; v < n; v++) {
+      if (done[v] || v === u) continue;
+      const w = graph[row + v]!;
       if (w < 0) continue;
-      const c = cost.get(u)! + w;
-      if (!cost.has(v) || c < cost.get(v)!) {
-        cost.set(v, c);
-        next.set(v, u);
+      const cv = c[u]! + w;
+      if (!reached[v] || cv < c[v]!) {
+        reached[v] = 1;
+        c[v] = cv;
+        via[v] = u;
       }
     }
+  }
+  for (let i = 0; i < n; i++) {
+    if (i === t || !reached[i]) continue;
+    cost.set(members[i]!, c[i]!);
+    next.set(members[i]!, members[via[i]!]!);
   }
   return { cost, next };
 }
