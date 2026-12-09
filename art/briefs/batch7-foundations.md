@@ -14,10 +14,10 @@ Renderer: replace the scaled box with stacked courses (`ceil((depth + PLINTH_SIN
 
 Branch `art/b7-v-foundations` from `origin/main`. Read the "Common" section of `art/briefs/batch4.md`. Report to the coordinator. Merging to main needs Emuel's OK, via the art director.
 
-## Worker W: mountain depot (art) — starts when the code thread gives the id and footprint
+## Worker W: mountain depot (art)
 
 Role: a mountain-only small depot (area 5, storage 40, 3 porters; upgrades to area 6/80/5), costing 2 planks + 5 stone. It's the stepping stone that carries ore out of the ranges. It should read as a **rugged stone-and-timber waystation**, clearly a depot (same family as `depot-0..2`: the depot sign, the porters' bench, the cart) but mountain-built: dry-stone walls, a steep slate or shingle roof weighted with stones, a sheltered loading porch, a pack-frame rack, a lantern, maybe a small cairn with the player pennant. It must not be confused with the lowland depot or with the mines.
 
-- Two assets if the code has an upgrade level, e.g. `mountain-depot-0` and `mountain-depot-1`, following how `depot-0..2` map to levels. Small size, 6 variants, construction stages 0-5, life markers (hearth smoke, lantern glow), backs and sides per "Every side counts", sockets like the depots (door, entry, the stock sockets the code needs).
-- Icon: add it to `ICONS` in `art/tools/icons.py` and render it.
+- Ids (from the code thread, branch `claude/mountain-depot`): `mountain-depot-0` (level 0) and `mountain-depot-1` (the upgrade: bigger store and more porters, so a bit larger, with a second shed or a taller store). The renderer falls back to `depot-0` until they exist (`packages/renderer/src/three/standing.ts`). Footprint like every building: 1 tile plus the levelled yard, door on a neighbour picked by rotation, and the player can turn it, so the backs matter. It only stands on mountain terrain, up to slope 4, so it often sits high on worker V's terraces. Give it a rough rock-and-dry-stone footing of its own so it looks bedded into the mountain. Small size, 6 variants, construction stages 0-5, life markers (hearth smoke, lantern glow), backs and sides per "Every side counts", sockets like the depots (door, entry, the stock sockets the code needs).
+- Icon: `mods/base/art/icons/mountain-depot.png` is currently a copy of depot.png and marked as a placeholder in `icons/index.json`. Add `mountain-depot` to `ICONS` in `art/tools/icons.py` (and take it off the placeholder list there), then render it. It's in the Logistics build tab after Depot.
 - Branch `art/b7-w-mountain-depot` from `origin/main`. Same "Common" rules. Report to the coordinator.
