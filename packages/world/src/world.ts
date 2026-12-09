@@ -783,6 +783,7 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
       unbuildableTerrains: ['deep-water', 'shallow-water'],
       maxSlope: 3,
       mountain: { terrains: [], buildings: [], maxSlope: 3 },
+      startZoneRadius: 0,
     },
     surfaceHintPercent: 0,
     cliffStep: 4,

@@ -3,14 +3,17 @@ import { describe, expect, it } from 'vitest';
 import { SimConsole } from '../console/simConsole';
 import { createGameSim } from './createGameSim';
 
-/** Rules only: everything placed stands at once, so the test is about prospecting. */
+/**
+ * Rules only: everything placed stands at once, so the test is about
+ * prospecting. No start zone: the HQ goes next to the coal, not the start.
+ */
 const quick = {
   id: 'quick-build',
   version: '0.0.0',
   title: 'No construction',
   dependencies: ['base'],
   config: {
-    world: { widthChunks: 32, heightChunks: 32 },
+    world: { widthChunks: 32, heightChunks: 32, build: { startZoneRadius: 0 } },
     logistics: { constructDepots: false },
     population: { constructHouses: false },
     production: { construction: false },
