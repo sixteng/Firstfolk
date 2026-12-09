@@ -16,6 +16,7 @@ import { statsBody, STATS_CSS, type BuildingStats } from './statsView';
 import { depotName, kindOf, SPECIAL_KINDS } from './kinds';
 import { createStockWindow, STOCK_CSS } from './stockWindow';
 import { recipeRows } from './recipeView';
+import { hexDistance, offsetToAxial } from '@game/world';
 import { levelRow, materialsList, upgradeSection, type UpgradeInfo } from './upgradeView';
 import {
   markerPanel,
@@ -98,6 +99,9 @@ const TAB_LABELS: Record<PanelTab, { label: string; title: string }> = {
   stats: { label: 'Statistics', title: 'What it made and how its time was spent, day by day' },
 };
 
+/** `{ stock }` when it is known, for an UpgradeInfo. */
+const withStock = (stock: Record<string, number> | undefined) => (stock ? { stock } : {});
+
 /** A click that moved less than this many pixels is a click, not a pan. */
 const CLICK_SLOP = 5;
 /** How often open panels ask the simulation for details. */
@@ -118,6 +122,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   /** A good's picture with an amount: "3 [planks]". */
   const goodAmount = (good: string, amount: number | string) =>
     el('span', { class: 'ff-good', title: goodName(good) }, String(amount), icon(good, goodName(good)));
+  /** A good's amount, picture and name: "3 [planks] Planks". */
+  const goodNamed = (good: string, amount: number | string) =>
+    el('span', { class: 'ff-good named amount' }, String(amount), icon(good, goodName(good)), goodName(good));
   /** A good's picture before its name. */
   const goodLabel = (good: string) =>
     el('span', { class: 'ff-good named' }, icon(good, goodName(good)), goodName(good));
@@ -965,7 +972,26 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   };
 
   /** A panel's upgrade rows and button, with this panel's row and button makers. */
-  const upgradeParts = (u: UpgradeInfo) => upgradeSection(u, { row, goodAmount, button });
+  const upgradeParts = (u: UpgradeInfo) =>
+    upgradeSection(u, { row, goodAmount, goodNamed, goodName, button });
+  /** A network's goods, stored and on their way into its depots. */
+  const networkStock = (network: number): Record<string, number> | undefined => {
+    const depots = (snap.logistics?.depots ?? []).filter((d) => d.network === network);
+    if (network < 0 || depots.length === 0) return undefined;
+    const out: Record<string, number> = {};
+    for (const d of depots)
+      for (const src of [d.stock, d.incoming])
+        for (const [g, n] of Object.entries(src)) out[g] = (out[g] ?? 0) + n;
+    return out;
+  };
+  /** The network of the first depot whose area covers a tile, or -1. */
+  const networkAt = (col: number, r: number): number => {
+    const at = offsetToAxial(col, r);
+    const d = (snap.logistics?.depots ?? []).find(
+      (x) => hexDistance(at, offsetToAxial(x.col, x.row)) <= x.radius,
+    );
+    return d ? d.network : -1;
+  };
 
   /** Progress, materials and builders of a construction site. */
   const siteRows = (
@@ -1084,7 +1110,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
             ? el('span', {}, b.recipe, ' ', el('progress', { max: 100, value: b.percent }))
             : el('span', { class: 'dim' }, 'nothing'),
         ),
-        ...recipeRows(catalog.recipes(b.type), b.recipe, snap.time?.ticksPerDay ?? 600, { row, goodAmount }),
+        ...recipeRows(catalog.recipes(b.type), b.recipe, snap.time?.ticksPerDay ?? 600, { row, goodNamed }),
         row('Fed', b.rationTier ? capital(b.rationTier) : '—'),
         row(
           'Ration cap',
@@ -1106,6 +1132,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           cost: type.upgradeCosts?.[b.level] ?? [],
           gives: `Workers ${b.maxWorkers} → ${b.maxWorkers + per}, a bigger input store`,
           ...(b.upgrading ? { progress: b.upgrading } : {}),
+          ...withStock(networkStock(networkAt(b.col, b.row))),
           upgrade: `upgrade ${b.id}`,
           cancel: `cancel-upgrade ${b.id}`,
         });
@@ -1139,6 +1166,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           gives: `Room for ${h.capacity} → ${next?.capacity ?? h.capacity} settlers`,
           ...(waits ? { waits: `Level ${h.level + 2} needs the ${waits} era` } : {}),
           ...(h.upgrading ? { progress: h.upgradeGoods ?? {} } : {}),
+          ...withStock(networkStock(h.network)),
           upgrade: `upgrade-house ${h.id}`,
           cancel: `cancel-upgrade-house ${h.id}`,
         });

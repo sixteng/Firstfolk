@@ -8,8 +8,8 @@ import { capital, el } from './dom';
 
 export interface RecipeHelpers {
   row(label: string, ...value: (Node | string)[]): HTMLElement;
-  /** A good's picture with an amount. */
-  goodAmount(good: string, amount: number | string): HTMLElement;
+  /** A good's amount, picture and name: "1 [wheat] Wheat". */
+  goodNamed(good: string, amount: number | string): HTMLElement;
 }
 
 /** Work hours for a number of ticks: "12 h", "1.5 h". */
@@ -31,12 +31,12 @@ export function recipeLine(r: CatalogRecipe, h: RecipeHelpers): HTMLElement {
       ...join(
         r.inputs.map((slot) =>
           slot.length === 1
-            ? h.goodAmount(slot[0]!.good, slot[0]!.amount)
+            ? h.goodNamed(slot[0]!.good, slot[0]!.amount)
             : el(
                 'span',
                 { class: 'alts' },
                 ...join(
-                  slot.map((a) => h.goodAmount(a.good, a.amount)),
+                  slot.map((a) => h.goodNamed(a.good, a.amount)),
                   ' or ',
                 ),
               ),
@@ -50,7 +50,7 @@ export function recipeLine(r: CatalogRecipe, h: RecipeHelpers): HTMLElement {
   parts.push(el('span', { class: 'arrow' }, ' → '));
   parts.push(
     ...join(
-      r.outputs.map((a) => h.goodAmount(a.good, a.amount)),
+      r.outputs.map((a) => h.goodNamed(a.good, a.amount)),
       ' + ',
     ),
   );
@@ -58,7 +58,7 @@ export function recipeLine(r: CatalogRecipe, h: RecipeHelpers): HTMLElement {
     parts.push(
       el('span', { class: 'dim' }, ' and '),
       ...join(
-        r.byproducts.map((a) => h.goodAmount(a.good, a.amount)),
+        r.byproducts.map((a) => h.goodNamed(a.good, a.amount)),
         ' + ',
       ),
     );
@@ -82,7 +82,10 @@ export function recipeRows(
     if (r.inputs.length > 0 && r.resource) notes.push(`works ${resourceName(r.resource).toLowerCase()}`);
     const line = el(
       'div',
-      { class: `recipe-row${recipes.length > 1 && r.id === current ? ' current' : ''}` },
+      {
+        class: `recipe-row${recipes.length > 1 && r.id === current ? ' current' : ''}`,
+        ...(recipes.length > 1 && r.id === current ? { title: 'Working on this one now' } : {}),
+      },
       recipeLine(r, h),
       el('div', { class: 'dim recipe-note' }, notes.join(' · ')),
     );
