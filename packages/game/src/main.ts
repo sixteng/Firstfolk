@@ -13,6 +13,7 @@ import {
 } from '@game/renderer';
 import { TICKS_PER_SECOND, type Snapshot } from '@game/sim';
 import type { TimeSnapshot } from '@game/time';
+import type { TradeSnapshot } from '@game/trade';
 import type { WorldSnapshot } from '@game/world';
 import palette from '../../../art/palette.json';
 import { createDevConsole, type GameConsoleApi } from './console/devConsole';
@@ -64,6 +65,25 @@ function modelUrl(file: string): string | null {
 /** Status value of a production building that is working (see @game/production). */
 const WORKING = 0;
 
+/** Ids for trade houses and caravans among buildings and porters, clear of theirs. */
+const TRADE_IDS = 1_000_000;
+
+/** Caravans walk like porters for now: appended to the porter list, their goods by logistics' index. */
+function withCaravans(logistics?: LogisticsSnapshot, trade?: TradeSnapshot): Int32Array | undefined {
+  if (!logistics || !trade || trade.caravans.length === 0) return logistics?.porters;
+  const out = new Int32Array(logistics.porters.length + trade.caravans.length);
+  out.set(logistics.porters);
+  for (let i = 0; i + 3 < trade.caravans.length; i += 4) {
+    const k = logistics.porters.length + i;
+    const good = trade.caravans[i + 2]!;
+    out[k] = trade.caravans[i]!;
+    out[k + 1] = trade.caravans[i + 1]!;
+    out[k + 2] = good < 0 ? -1 : logistics.goods.indexOf(trade.goods[good]!);
+    out[k + 3] = TRADE_IDS + trade.caravans[i + 3]!;
+  }
+  return out;
+}
+
 /** What the renderer draws, from the modules' snapshots. */
 function frameOf(snapshot: Snapshot): FrameSnapshot {
   const m = snapshot.modules;
@@ -71,6 +91,7 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
   const logistics = m['logistics'] as LogisticsSnapshot | undefined;
   const population = m['population'] as PopulationSnapshot | undefined;
   const production = m['production'] as ProductionSnapshot | undefined;
+  const trade = m['trade'] as TradeSnapshot | undefined;
   return {
     tick: snapshot.tick,
     world: m['world'] as WorldSnapshot | undefined,
@@ -81,14 +102,25 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
       day: time.date.day,
       daysPerSeason: time.daysPerSeason,
     },
-    buildings: production?.buildings.map((b) => ({
-      id: b.id,
-      type: b.type,
-      col: b.col,
-      row: b.row,
-      level: b.level,
-      working: b.status === WORKING && b.workers > 0,
-    })),
+    buildings: [
+      ...(production?.buildings.map((b) => ({
+        id: b.id,
+        type: b.type,
+        col: b.col,
+        row: b.row,
+        level: b.level,
+        working: b.status === WORKING && b.workers > 0,
+      })) ?? []),
+      // Trade houses draw as a building type until they have their own art.
+      ...(trade?.houses.map((h) => ({
+        id: TRADE_IDS + h.id,
+        type: 'trade-house',
+        col: h.col,
+        row: h.row,
+        level: 0,
+        working: h.caravans > 0,
+      })) ?? []),
+    ],
     houses: population?.houses.map((h) => ({
       id: h.id,
       col: h.col,
@@ -106,7 +138,7 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
       network: d.network,
     })),
     goods: logistics?.goods,
-    porters: logistics?.porters,
+    porters: withCaravans(logistics, trade),
     piles: logistics?.piles,
   };
 }

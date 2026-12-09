@@ -1,0 +1,16 @@
+{
+  "name": "@game/trade",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Trade module (logistics layer 3): trade houses that move goods between depot networks by caravan, pulled by each network's Keep list.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@game/pathfinding": "*",
+    "@game/production": "*",
+    "@game/sim": "*",
+    "@game/world": "*"
+  }
+}
