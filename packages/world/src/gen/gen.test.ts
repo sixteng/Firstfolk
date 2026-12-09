@@ -453,7 +453,7 @@ describe('terrain that limits building', () => {
     for (const s of moved.starts) expect(refused.has(`${s.col},${s.row}`)).toBe(false);
   });
 
-  it('gives every start iron and salt on a mountain flank it can walk to, about as far for all', () => {
+  it('gives every start iron and salt on a mountain it can walk to, about as far for all', () => {
     const mineral = (name: string) => ({ ...input.deposits[0]!, name, minAmount: 100, maxAmount: 200 });
     const withMinerals: ChunkGenInput = {
       ...input,

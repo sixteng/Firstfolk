@@ -621,10 +621,8 @@ function placeStartMinerals(input: ChunkGenInput, baseCol: number, baseRow: numb
     START_MINERALS.forEach((m, k) => {
       const kind = input.deposits.findIndex((d) => d.name === m.name);
       if (kind < 0 || minerals[s + 2 * k]! < 0) return;
-      let col = minerals[s + 2 * k]!;
+      const col = minerals[s + 2 * k]!;
       const row = minerals[s + 2 * k + 1]!;
-      // Both in one flank cell: salt a little way off the iron.
-      if (k === 1 && col === minerals[s] && row === minerals[s + 1]) col += 6;
       const r = m.radius;
       if (col + r + 1 < baseCol || col - r - 1 >= baseCol + CHUNK_SIZE) return;
       if (row + r < baseRow || row - r >= baseRow + CHUNK_SIZE) return;

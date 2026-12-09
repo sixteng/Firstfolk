@@ -69,8 +69,8 @@ export interface Plan {
   starts: Offset[];
   /**
    * Each start's own mineral sites, as tiles: the centre of its iron site and of
-   * its salt site (col, row, col, row), four numbers per start. Both lie on a
-   * mountain flank a walk away, so iron and salt are within reach of every
+   * its salt site (col, row, col, row), four numbers per start. Both lie in the
+   * nearest mountain a walk away, so iron and salt are within reach of every
    * start, about as far as for the others. (The deposits themselves stay hidden.)
    */
   minerals: Int32Array;
@@ -656,40 +656,45 @@ function openCells(plan: Plan): Uint8Array {
   return open;
 }
 
-/** Plan cells a start's mines may be from it at most, walking: 8 cells, 128 tiles. */
-const MINERAL_WALK = 8;
+/**
+ * A plan cell whose ground is mountain (where mines go), by the chunks' own
+ * rule with a margin: mountain strength and height, or alpine height.
+ */
+function isMineCell(plan: Plan, c: number): boolean {
+  const elev = plan.elev[c]!;
+  return elev >= 45 || (plan.mount[c]! >= MOUNTAIN_LEVEL + 24 && elev >= 20);
+}
+
+/** Plan cells a start's mines may be from it at most, walking: 5 cells, 80 tiles (rules relax if no start fits). */
+const MINERAL_WALK = 5;
 
 /**
- * Every start's iron and salt site: the nearest mountain flank cell by walk,
- * and the next nearest for salt (the same one if it is the only flank). Cell
- * centres, so the chunks stamp the deposits from the plan alone.
+ * Every start's iron and salt site: side by side in the nearest mountain cell
+ * by walk, iron to the west of its centre and salt to the east. Tiles from the
+ * plan alone, so the chunks stamp the deposits without looking further.
  */
 function placeMinerals(plan: Plan): Int32Array {
-  const { w, mount, cellTiles } = plan;
+  const { w, cellTiles } = plan;
   const open = openCells(plan);
   const out: number[] = [];
+  const half = cellTiles >> 1;
   for (const start of plan.starts) {
     const from =
       clamp(start.row >> plan.cellShift, 0, plan.h - 1) * w + clamp(start.col >> plan.cellShift, 0, w - 1);
     const dist = walkDistance(plan, open, [from]);
-    let first = -1;
-    let second = -1;
+    let site = -1;
     for (let c = 0; c < dist.length; c++) {
-      if (dist[c] === UNREACHED || dist[c] === 0 || mount[c]! < MOUNTAIN_LEVEL) continue;
-      if (first < 0 || dist[c]! < dist[first]!) {
-        second = first;
-        first = c;
-      } else if (second < 0 || dist[c]! < dist[second]!) second = c;
+      if (dist[c] === UNREACHED || dist[c] === 0 || !isMineCell(plan, c)) continue;
+      if (site < 0 || dist[c]! < dist[site]!) site = c;
     }
-    if (first < 0) {
+    if (site < 0) {
       out.push(-1, -1, -1, -1);
       continue;
     }
-    if (second < 0) second = first;
-    for (const c of [first, second]) {
-      const x = c % w;
-      out.push(x * cellTiles + (cellTiles >> 1), ((c - x) / w) * cellTiles + (cellTiles >> 1));
-    }
+    const x = site % w;
+    const col = x * cellTiles + half;
+    const row = ((site - x) / w) * cellTiles + half;
+    out.push(col - (half >> 1), row, col + (half >> 1), row);
   }
   return Int32Array.from(out);
 }
@@ -708,9 +713,9 @@ function placeStarts(plan: Plan, count: number, checkStart?: StartCheck): Offset
   const n = w * h;
   const waterDist = distanceField(w, h, (c) => kind[c] !== CELL_LAND || river[c]! > 0);
   const open = openCells(plan);
-  // Minerals: the walk to the nearest mountain flank, where mines can go.
+  // Minerals: the walk to the nearest mountain, where mines can go.
   const flanks: number[] = [];
-  for (let c = 0; c < n; c++) if (open[c] && mount[c]! >= MOUNTAIN_LEVEL) flanks.push(c);
+  for (let c = 0; c < n; c++) if (open[c] && isMineCell(plan, c)) flanks.push(c);
   const mountainDist = walkDistance(plan, open, flanks);
   const cellOf = (col: number, row: number) =>
     clamp(row >> plan.cellShift, 0, h - 1) * w + clamp(col >> plan.cellShift, 0, w - 1);
