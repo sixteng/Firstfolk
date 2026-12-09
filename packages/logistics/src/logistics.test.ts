@@ -272,6 +272,91 @@ describe('logistics', () => {
     expect(net.networkOf(site)).toBe(-1);
   });
 
+  it('stores a good a depot denies at a neighbour that allows it', () => {
+    const sim = makeSim({ logistics: { startStock: [] } });
+    command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+    command(sim, 'logistics/placeDepot', { col: 43, row: 30 });
+    run(sim, 1);
+    command(sim, 'network/setKeep', { network: 0, good: 'planks', amount: 50 });
+    command(sim, 'logistics/setStoreRule', { depot: 0, good: 'planks', rule: 'deny' });
+    run(sim, 1);
+    const { net } = p(sim);
+    const sawmill = net.addSite(27, 30);
+    expect(log(sim).sDepot[sawmill]).toBe(0);
+    net.offer(sawmill, 'planks', 4);
+    net.offer(sawmill, 'logs', 2);
+    command(sim, 'network/setKeep', { network: 0, good: 'logs', amount: 50 });
+    run(sim, 1500);
+    const s = log(sim);
+    const planks = s.goods.indexOf('planks');
+    const logs = s.goods.indexOf('logs');
+    expect(units(p(sim).pickedUp, sawmill, 'planks')).toBe(4);
+    expect(s.dStock[0]![planks] ?? 0).toBe(0);
+    expect(s.dStock[1]![planks]).toBe(4);
+    // Other goods still go to the nearest depot.
+    expect(s.dStock[0]![logs]).toBe(2);
+    const snap = sim.snapshot().modules['logistics'] as { depots: { rules: object }[] };
+    expect(snap.depots[0]!.rules).toEqual({ planks: 'deny' });
+  });
+
+  it('leaves a denied good at the doorstep when no depot nearby takes it', () => {
+    const sim = makeSim({ logistics: { startStock: [] } });
+    command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+    command(sim, 'logistics/placeDepot', { col: 43, row: 30 });
+    run(sim, 1);
+    command(sim, 'network/setKeep', { network: 0, good: 'planks', amount: 50 });
+    command(sim, 'logistics/setStoreRule', { depot: 0, good: 'planks', rule: 'deny', network: true });
+    run(sim, 1);
+    const { net } = p(sim);
+    const sawmill = net.addSite(27, 30);
+    net.offer(sawmill, 'planks', 3);
+    run(sim, 800);
+    expect(units(p(sim).pickedUp, sawmill, 'planks')).toBe(0);
+    // A building that asks still gets them straight from the doorstep.
+    const builder = net.addSite(33, 31);
+    net.request(builder, 'planks', 2);
+    run(sim, 800);
+    expect(units(p(sim).delivered, builder, 'planks')).toBe(2);
+  });
+
+  it('keeps denied stock until it is used, and clears it out on request', () => {
+    const sim = makeSim({ logistics: { startStock: [] } });
+    command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+    command(sim, 'logistics/placeDepot', { col: 43, row: 30 });
+    run(sim, 1);
+    command(sim, 'network/addStock', { network: 0, good: 'stone', amount: 6 });
+    command(sim, 'logistics/setStoreRule', { depot: 0, good: 'stone', rule: 'deny' });
+    run(sim, 600);
+    const s = log(sim);
+    const stone = s.goods.indexOf('stone');
+    expect(s.dStock[0]![stone]).toBe(6);
+
+    command(sim, 'logistics/setStoreRule', { depot: 0, good: 'stone', rule: 'clear' });
+    run(sim, 1500);
+    expect(s.dStock[0]![stone]).toBe(0);
+    expect(s.dStock[1]![stone]).toBe(6);
+    expect(p(sim).net.stock(0, 'stone')).toBe(6);
+
+    // Back to allow: nothing moves back on its own.
+    command(sim, 'logistics/setStoreRule', { depot: 0, good: 'stone', rule: 'allow' });
+    run(sim, 600);
+    expect(s.dStock[1]![stone]).toBe(6);
+  });
+
+  it('hashes games without store rules as before', () => {
+    const sim = makeSim();
+    command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+    run(sim, 2);
+    const before = sim.hash();
+    delete log(sim).dRule;
+    expect(sim.hash()).toBe(before);
+    // An old save without rules still runs.
+    run(sim, 50);
+    command(sim, 'logistics/setStoreRule', { depot: 0, good: 'logs', rule: 'deny' });
+    run(sim, 1);
+    expect(log(sim).dRule![0]).toBeDefined();
+  });
+
   it('is deterministic', () => {
     const hash = () => {
       const sim = makeSim({}, 9);
