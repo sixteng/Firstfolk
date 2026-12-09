@@ -23,13 +23,25 @@
   "meshHash": "5bcf7d8d444f86ab",
   "image": "bush.jpg"
  },
+ "butcher": {
+  "meshHash": "07280a5edad0bca2",
+  "image": "butcher.jpg"
+ },
  "charcoal": {
   "meshHash": "8ba16005a9545c78",
   "image": "charcoal.jpg"
  },
+ "charcoal-burner": {
+  "meshHash": "1f52017a555e8696",
+  "image": "charcoal-burner.jpg"
+ },
  "clay": {
   "meshHash": "7ae65e5e76a695ef",
   "image": "clay.jpg"
+ },
+ "clay-pit": {
+  "meshHash": "7129f1459253a33b",
+  "image": "clay-pit.jpg"
  },
  "cloth": {
   "meshHash": "125d7442c43dc8d8",
@@ -64,11 +76,11 @@
   "image": "field-wheat-1.jpg"
  },
  "field-wheat-2": {
-  "meshHash": "08ee76e36c7f5354",
+  "meshHash": "00120e7fb438e150",
   "image": "field-wheat-2.jpg"
  },
  "field-wheat-3": {
-  "meshHash": "6999bfffe4d234ac",
+  "meshHash": "9548ca95aebc46ef",
   "image": "field-wheat-3.jpg"
  },
  "field-wheat-stubble": {
@@ -151,6 +163,10 @@
   "meshHash": "11768c256a8489d0",
   "image": "iron-ore.jpg"
  },
+ "kiln": {
+  "meshHash": "1d996188358dff9c",
+  "image": "kiln.jpg"
+ },
  "leather": {
   "meshHash": "b6a4abe02de54b3c",
   "image": "leather.jpg"
@@ -170,6 +186,10 @@
  "offcuts": {
   "meshHash": "86c075c78e6f7d19",
   "image": "offcuts.jpg"
+ },
+ "pig-farm": {
+  "meshHash": "68ec84f28eb494ab",
+  "image": "pig-farm.jpg"
  },
  "pigs": {
   "meshHash": "9551f7766248a034",
@@ -215,8 +235,12 @@
   "meshHash": "8a28f4e69fded75c",
   "image": "settler-pose.jpg"
  },
+ "sheep-farm": {
+  "meshHash": "c6f45f7f6c934b17",
+  "image": "sheep-farm.jpg"
+ },
  "smokehouse": {
-  "meshHash": "ac38dd9c228cc36a",
+  "meshHash": "99f178cbadc9b894",
   "image": "smokehouse.jpg"
  },
  "stone": {
@@ -242,6 +266,10 @@
  "stump": {
   "meshHash": "1774240f7afbb486",
   "image": "stump.jpg"
+ },
+ "tannery": {
+  "meshHash": "5efd63fe37b6a83b",
+  "image": "tannery.jpg"
  },
  "tool-axe": {
   "meshHash": "cb5cd4e87ad276d5",
@@ -322,6 +350,10 @@
  "weapons": {
   "meshHash": "4d03e8173ec3fb80",
   "image": "weapons.jpg"
+ },
+ "weaver": {
+  "meshHash": "fd6b2467eecda937",
+  "image": "weaver.jpg"
  },
  "well": {
   "meshHash": "b784711177d3f8c8",

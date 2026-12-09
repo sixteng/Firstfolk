@@ -73,6 +73,15 @@ export interface SparseLayerWriter extends SparseLayerReader {
   delete(col: number, row: number): void;
 }
 
+/** What LayerRegistry.saveState writes. */
+export interface LayersSave {
+  /** Generated chunks the game changed since generation. */
+  changed: number[];
+  dense: [id: string, chunks: [chunk: number, values: LayerArray][]][];
+  /** Each chunk's tiles and values, flat: tile, value, tile, value… */
+  sparse: [id: string, chunks: [chunk: number, flat: number[]][]][];
+}
+
 /** Index of the chunk holding a tile. */
 export function chunkIndex(size: MapSize, col: number, row: number): number {
   return (row >> CHUNK_SHIFT) * size.widthChunks + (col >> CHUNK_SHIFT);
@@ -130,6 +139,13 @@ class DenseLayer implements DenseLayerWriter {
     return this.chunks[index] ?? null;
   }
 
+  /** Saved by the registry (see LayerRegistry.saveState); a layer handle saves nothing itself. */
+  saveState(): null {
+    return null;
+  }
+
+  loadState(): void {}
+
   hash(h: Hasher): void {
     for (let i = 0; i < this.chunks.length; i++) {
       const c = this.chunks[i];
@@ -140,7 +156,7 @@ class DenseLayer implements DenseLayerWriter {
 
 class SparseLayer implements SparseLayerWriter {
   /** Per chunk: tile index → value. */
-  private readonly chunks = new Map<number, Map<number, number>>();
+  readonly chunks = new Map<number, Map<number, number>>();
   private readonly generated: boolean;
 
   constructor(
@@ -190,6 +206,12 @@ class SparseLayer implements SparseLayerWriter {
       this.registry.changed(index, this.generated);
     }
   }
+
+  saveState(): null {
+    return null;
+  }
+
+  loadState(): void {}
 
   tiles(): number[] {
     if (this.generated) throw new Error(`Layer "${this.id}" is generated: read it per chunk`);
@@ -333,6 +355,75 @@ export class LayerRegistry {
     const chunks = [...this.dirty].sort((a, b) => a - b);
     this.dirty.clear();
     return chunks;
+  }
+
+  /**
+   * The layers for a save: every chunk except generated chunks the game never
+   * changed, which the generator makes again exactly when they are next needed.
+   * So a save holds the seed, the settings and only what changed.
+   */
+  saveState(): LayersSave {
+    const keep = (chunk: number, generatedLayer: boolean) =>
+      !generatedLayer || (this.generatedChunks[chunk] === 1 && this.pristine[chunk] === 0);
+    const changed: number[] = [];
+    for (let c = 0; c < this.pristine.length; c++)
+      if (this.generatedChunks[c] && !this.pristine[c]) changed.push(c);
+    const dense: LayersSave['dense'] = [];
+    for (const id of [...this.dense.keys()].sort()) {
+      const layer = this.dense.get(id)!;
+      const chunks: [number, LayerArray][] = [];
+      layer.chunks.forEach((data, c) => {
+        if (data && keep(c, layer.spec.generated ?? false)) chunks.push([c, data]);
+      });
+      dense.push([id, chunks]);
+    }
+    const sparse: LayersSave['sparse'] = [];
+    for (const id of [...this.sparse.keys()].sort()) {
+      const layer = this.sparse.get(id)!;
+      const chunks: [number, number[]][] = [];
+      for (const c of [...layer.chunks.keys()].sort((a, b) => a - b)) {
+        if (!keep(c, layer.spec.generated ?? false)) continue;
+        const values = layer.chunks.get(c)!;
+        // Insertion order kept: it is the order the layer hands tiles out in.
+        const flat: number[] = [];
+        for (const [tile, value] of values) flat.push(tile, value);
+        chunks.push([c, flat]);
+      }
+      sparse.push([id, chunks]);
+    }
+    return { changed, dense, sparse };
+  }
+
+  /** Restore what `saveState` saved into a registry with the same layers. */
+  loadState(data: unknown): void {
+    const save = data as LayersSave;
+    this.generatedChunks.fill(0);
+    this.pristine.fill(0);
+    this.dirty.clear();
+    for (const c of save.changed) {
+      this.generatedChunks[c] = 1;
+      this.dirty.add(c);
+    }
+    for (const layer of this.dense.values()) layer.chunks.fill(null);
+    for (const layer of this.sparse.values()) layer.chunks.clear();
+    for (const [id, chunks] of save.dense) {
+      const layer = this.dense.get(id);
+      if (!layer) throw new Error(`The save has a layer "${id}" this game does not`);
+      for (const [c, values] of chunks) {
+        layer.chunks[c] = values;
+        this.dirty.add(c);
+      }
+    }
+    for (const [id, chunks] of save.sparse) {
+      const layer = this.sparse.get(id);
+      if (!layer) throw new Error(`The save has a layer "${id}" this game does not`);
+      for (const [c, flat] of chunks) {
+        const values = new Map<number, number>();
+        for (let i = 0; i + 1 < flat.length; i += 2) values.set(flat[i]!, flat[i + 1]!);
+        layer.chunks.set(c, values);
+        this.dirty.add(c);
+      }
+    }
   }
 
   hash(h: Hasher): void {

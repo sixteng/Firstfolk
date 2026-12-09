@@ -1,6 +1,8 @@
+import { CostField } from '@game/pathfinding';
+import type { EncodedState, SnapshotClasses } from '@game/sim';
 import { hashHex, SimConsole, type SimConsoleOptions } from '../console/simConsole';
 import { createGameSim, type GameSim } from './createGameSim';
-import { isMapSettings, mapConfig, type MapSettings } from './mapSettings';
+import { encodeMapCode, isMapSettings, mapConfig, type MapSettings } from './mapSettings';
 
 /** What a new game is made from: a seed and map settings. Same setup, same world. */
 export interface GameSetup {
@@ -16,16 +18,28 @@ export interface SavedCommand {
 }
 
 export const SAVE_FORMAT = 'firstfolk-save';
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
+/** Versions this game still loads. Version 1 saves have no state and load by replay. */
+const LOADS_VERSIONS: readonly number[] = [1, 2];
 
 /**
- * A saved game. The simulation is deterministic, so the setup plus every
- * command the player sent, replayed to `tick`, rebuilds the game exactly;
- * `hash` checks that it did. Saves stay tiny however big the map is.
+ * Classes modules make instances of during play, so a saved state can rebuild
+ * them. A module that keeps a new class in its state adds it here; saving
+ * fails loudly until it does.
+ */
+export const SNAPSHOT_CLASSES: SnapshotClasses = { CostField };
+
+/**
+ * A saved game: the setup, the game's state at `tick` and every command the
+ * player sent. Loading puts the state straight back, so it takes the same time
+ * however long the game ran; `hash` checks it. The map's state holds only the
+ * chunks the game changed: the rest comes again from the seed. The simulation
+ * is deterministic, so the setup plus the commands, replayed to `tick`, rebuild
+ * the same game too: that is the verify mode, and how version 1 saves load.
  */
 export interface SaveGame extends GameSetup {
   format: typeof SAVE_FORMAT;
-  version: typeof SAVE_VERSION;
+  version: 1 | 2;
   /** Mods the game ran with. A different mod list or version may not replay to the same state. */
   mods: { id: string; version: string }[];
   modHash: string;
@@ -34,7 +48,12 @@ export interface SaveGame extends GameSetup {
   hash: string;
   /** Every command sent, in the order sent. Ones still waiting to run have tick >= `tick`. */
   commands: SavedCommand[];
+  /** The simulation's state at `tick` (Simulation.saveState). Version 2 on. */
+  state?: EncodedState;
 }
+
+/** How to load a save: put its state back (fast), or replay its commands from the start and check. */
+export type LoadMode = 'state' | 'replay';
 
 /** Ticks replayed between progress reports while loading. */
 const PROGRESS_EVERY = 500;
@@ -45,7 +64,8 @@ export function startGame(
   options: Omit<SimConsoleOptions, 'seed'> = {},
 ): { game: GameSim; console: SimConsole } {
   const game = createGameSim(setup.seed, [], [mapConfig(setup.map)]);
-  return { game, console: new SimConsole(game.sim, { ...options, seed: setup.seed }) };
+  const code = encodeMapCode(setup.seed, setup.map);
+  return { game, console: new SimConsole(game.sim, { ...options, seed: setup.seed, code }) };
 }
 
 /** The save for a running game. */
@@ -62,35 +82,70 @@ export function saveGame(setup: GameSetup, game: GameSim, console: SimConsole): 
     commands: console.history.map((h) =>
       h.data === undefined ? { tick: h.tick, type: h.type } : { tick: h.tick, type: h.type, data: h.data },
     ),
+    state: game.sim.saveState(SNAPSHOT_CLASSES),
   };
 }
 
 export interface RestoredGame {
   game: GameSim;
   console: SimConsole;
-  /** The state hash after replaying, which should equal the save's. */
+  /** The state hash after loading, which should equal the save's. */
   hash: string;
+  /** How it was loaded. */
+  mode: LoadMode;
   /** Why the replay may differ from the saved game, if it might. */
   warnings: string[];
 }
 
 /**
- * Rebuild a saved game by replaying its commands from the start. Calls
- * `progress` now and then with ticks done and ticks in all.
+ * Rebuild a saved game. With `mode` 'state' (the default) and a save that has
+ * its state, the state goes straight back in; if that fails or its hash is
+ * off, the commands are replayed instead. 'replay' always replays from the
+ * start (the verify mode). Calls `progress` with ticks done and ticks in all.
  */
 export function restoreGame(
   save: SaveGame,
   progress?: (done: number, total: number) => void,
   options: Omit<SimConsoleOptions, 'seed'> = {},
+  mode: LoadMode = 'state',
+): RestoredGame {
+  const warnings: string[] = [];
+  if (mode === 'state' && save.state !== undefined) {
+    const { game, console } = startGame(save, options);
+    let problem: string | null = null;
+    try {
+      game.sim.loadState(save.state, SNAPSHOT_CLASSES);
+      const hash = hashHex(game.sim.hash());
+      if (hash !== save.hash) problem = `its state hash is ${hash}, saved ${save.hash}`;
+    } catch (error) {
+      problem = error instanceof Error ? error.message : String(error);
+    }
+    if (problem === null) {
+      for (const c of save.commands)
+        console.history.push({ tick: c.tick, type: c.type, data: c.data, text: null });
+      progress?.(save.tick, save.tick);
+      return { game, console, hash: save.hash, mode: 'state', warnings: modWarnings(save, game) };
+    }
+    warnings.push(`The saved state did not load (${problem}), so the game was replayed from its commands.`);
+  }
+  return replayGame(save, progress, options, warnings);
+}
+
+function modWarnings(save: SaveGame, game: GameSim): string[] {
+  if (hashHex(game.modHash) === save.modHash) return [];
+  const now = game.mods.map((m) => `${m.id} ${m.version}`).join(', ');
+  const then = save.mods.map((m) => `${m.id} ${m.version}`).join(', ');
+  return [`The save was made with mods ${then}; this game has ${now}.`];
+}
+
+function replayGame(
+  save: SaveGame,
+  progress: ((done: number, total: number) => void) | undefined,
+  options: Omit<SimConsoleOptions, 'seed'>,
+  warnings: string[],
 ): RestoredGame {
   const { game, console } = startGame(save, options);
-  const warnings: string[] = [];
-  const modHash = hashHex(game.modHash);
-  if (modHash !== save.modHash) {
-    const now = game.mods.map((m) => `${m.id} ${m.version}`).join(', ');
-    const then = save.mods.map((m) => `${m.id} ${m.version}`).join(', ');
-    warnings.push(`The save was made with mods ${then}; this game has ${now}.`);
-  }
+  warnings.push(...modWarnings(save, game));
   for (const c of save.commands) {
     game.sim.enqueue({ tick: c.tick, player: 0, type: c.type, data: c.data });
     console.history.push({ tick: c.tick, type: c.type, data: c.data, text: null });
@@ -108,7 +163,7 @@ export function restoreGame(
         'The game rules changed since it was saved.',
     );
   }
-  return { game, console, hash, warnings };
+  return { game, console, hash, mode: 'replay', warnings };
 }
 
 /** Check a save read from a file or storage. Returns what is wrong, if anything. */
@@ -117,8 +172,10 @@ export function checkSave(value: unknown): { save: SaveGame | null; problem: str
   if (typeof value !== 'object' || value === null) return bad('Not a save file.');
   const v = value as Record<string, unknown>;
   if (v['format'] !== SAVE_FORMAT) return bad('Not a Firstfolk save file.');
-  if (v['version'] !== SAVE_VERSION)
+  if (!LOADS_VERSIONS.includes(v['version'] as number))
     return bad(`Save format version ${String(v['version'])} is not supported.`);
+  if (v['state'] !== undefined && (typeof v['state'] !== 'object' || v['state'] === null))
+    return bad('The save has a broken state.');
   const int = (x: unknown) => typeof x === 'number' && Number.isInteger(x) && x >= 0;
   if (!int(v['seed']) || (v['seed'] as number) > 0xffffffff) return bad('The save has no valid seed.');
   if (!isMapSettings(v['map'])) return bad('The save has invalid map settings.');

@@ -32,6 +32,8 @@ export interface HistoryEntry {
 export interface SimConsoleOptions {
   /** The game's seed, written at the top of replay scripts. */
   seed: number;
+  /** The game's seed code (seed plus map settings), written instead of the seed when given. */
+  code?: string;
   /** Called after `step` advanced the simulation. */
   afterStep?: () => void;
   /** Wall clock in milliseconds, for tick timing. Leave out for no timing. */
@@ -245,7 +247,7 @@ export class SimConsole {
    */
   replayScript(): string {
     const lines = [
-      `# Replay: npm run headless -- --seed ${this.options.seed} --script <this file>`,
+      `# Replay: npm run headless -- ${this.options.code ? `--code ${this.options.code}` : `--seed ${this.options.seed}`} --script <this file>`,
       `# Ends at tick ${this.sim.tick} with hash ${hashHex(this.sim.hash())}`,
     ];
     let tick = 0;

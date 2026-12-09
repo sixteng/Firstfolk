@@ -8,6 +8,7 @@ Nothing else in the village is this tall and thin except the mill. Front = -y.
 import math
 import kit
 from kit import C, mix, smooth
+from mathutils import noise, Vector
 from parts import food as fd
 from parts import settlement as st
 from parts import producers as pr
@@ -38,6 +39,7 @@ def build(a):
     p.box((.6, .3, .1), loc=(cx - .2, cy - d / 2 - .25, .05), colour=C["stone"], bevel=.03)
 
     p.stage = 2
+    p.mark()
     if walls == "timber":
         kit.timber_walls(p, w, d, hgt, z0, cx=cx, cy=cy, braces=True)
     else:
@@ -46,13 +48,13 @@ def build(a):
     if walls == "stone":
         p.box((w + .1, d + .1, hgt * .7), loc=(cx, cy, z0 + hgt * .35), bevel=.04, wobble=0,
               colour=lambda co, n: mix(fd.stone_col(co, n), fd.SOOT, .3 * smooth(z0, z0 + hgt, co.z)))
-    # smoke stains running up all four walls, darkest under the eaves
-    zs0, zs1 = z0 + hgt * .35, z0 + hgt
-    off = .05 if walls != "stone" else .07
-    fd.soot_streaks(p, cx + .1, cx + w / 2 - .08, cy - d / 2 - off, zs0, zs1, facing=-1, n=3, seed=v)
-    fd.soot_streaks(p, cx - w / 2 + .08, cx + w / 2 - .08, cy + d / 2 + off, zs0, zs1, facing=1, n=4, seed=v + 1)
-    for sx in (-1, 1):
-        fd.soot_streaks(p, cy - d / 2 + .08, cy + d / 2 - .08, cx + sx * (w / 2 + off), zs0, zs1, facing=2 * sx, n=3, seed=v + 2 + sx)
+    # smoke stains: the upper walls darken toward soot under the eaves, in uneven vertical streaks
+    zs0, zs1 = z0 + hgt * .3, z0 + hgt
+
+    def wall_soot(co):
+        streak = .6 + .4 * noise.noise(Vector(((co.x + co.y) * 5.0, v * 1.7, co.z * .4)))
+        return .8 * smooth(zs0, zs1, co.z) * streak
+    fd.soot_paint(p, p.since(), wall_soot)
     p.box((w + .06, d + .06, .14), loc=(cx, cy, z0 + hgt - .07), colour=fd.SOOT, wobble=0)   # black band under the eaves
     kit.gable_end(p, w, d, pitch, z0 + hgt, fd.SOOT if vents else C["plank_dark"], cx=cx, cy=cy)
     if vents:
@@ -63,7 +65,19 @@ def build(a):
 
     p.stage = 4
     roh = r.uniform(.22, .28)
+    p.mark()
     kit.gable_roof(p, w, d, pitch, z0 + hgt, oh=roh, kind=roof, cx=cx, cy=cy)
+    # soot on the roof: darkest at the ridge where the vent smokes, running down the slopes in streaks,
+    # and along the gable verges and the eaves
+    z_top = z0 + hgt + pitch
+
+    def roof_soot(co):
+        streak = .7 + .3 * noise.noise(Vector((co.x * 4.5, v * 2.3, 0.0)))
+        ridge = .95 * smooth(z_top - pitch * 1.25, z_top - pitch * .3, co.z) * streak
+        verge = .55 * smooth(w / 2 + roh - .35, w / 2 + roh, abs(co.x - cx))
+        eave = .45 * smooth(z0 + hgt + .05, z0 + hgt - .3, co.z)
+        return max(ridge, verge, eave)
+    fd.soot_paint(p, p.since(), roof_soot)
     # soot-black barge boards along both gable verges and a dark eave fascia: the roof edge reads smoky
     p.stage = 4.8
     oh_ = roh
@@ -74,26 +88,15 @@ def build(a):
             yy = cy + side * (Lv / 2 * math.cos(ang))
             zz = z0 + hgt + pitch - Lv / 2 * math.sin(ang) + .2
             p.box((.07, Lv, .16), loc=(cx + sx * (w / 2 + oh_ + .02), yy, zz), rot=(-side * ang, 0, 0), colour=fd.SOOT, wobble=0)
-    # soot streaks running down both roof slopes from the ridge vent
-    lift = .27 if roof == "thatch" else .15
-    for side in (-1, 1):
-        for i in range(4):
-            sl = Lv * (.3 + .18 * ((i * 3 + v + side) % 4) / 3)     # streak length down the slope
-            xs = cx + (-w * .3 + w * .6 * i / 3) + ((i + v) % 3 - 1) * .05
-            sm = sl / 2
-            yy = cy + side * (sm * math.cos(ang) + lift * math.sin(ang))
-            zz = z0 + hgt + pitch - sm * math.sin(ang) + lift * math.cos(ang)
-            p.box((.16 + .06 * (i % 2), sl, .03), loc=(xs, yy, zz), rot=(-side * ang, 0, 0), wobble=0,
-                  colour=lambda co, n, z_top=z0 + hgt + pitch: mix(mix(C["plank_dark"], fd.SOOT, .5), fd.SOOT,
-                                                                    smooth(z_top - 1.0, z_top, co.z)))
     p.stage = 4.9  # the ridge vent: a raised mini roof on stubby posts, black gap below
     zr = z0 + hgt + pitch + .08
     vw = w * .7
     p.box((vw, .3, .2), loc=(cx, cy, zr + .02), colour=fd.SOOT, wobble=0)
-    p.box((vw + .3, .7, .06), loc=(cx, cy, zr - .1), colour=fd.SOOT, wobble=0)   # soot-black ridge patch
     for sx in (-1, 0, 1):
         p.box((.06, .06, .28), loc=(cx + sx * (vw / 2 - .03), cy, zr + .1), colour=C["beam"], wobble=0)
+    p.mark()
     st.lean_roof(p, vw + .1, .55, .18, zr + .22, oh=.1, kind="tile" if roof == "tile" else "thatch", cx=cx, cy=cy)
+    fd.soot_paint(p, p.since(), lambda co: .7)      # the vent's little roof is smoked black
 
     p.stage = 5   # front pent eave with the hanging rail
     ez = z0 + hgt * .78

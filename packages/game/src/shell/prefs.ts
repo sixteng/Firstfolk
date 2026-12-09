@@ -11,17 +11,36 @@ export interface Prefs {
   };
   /** Placeholders: the game has no sound yet. 0..100. */
   audio: { master: number; music: number; effects: number };
+  game: {
+    /** Load saves by replaying every command from the start, checking the result (slow on long games). */
+    verifyLoads: boolean;
+  };
   controls: {
     /** 25..200: how far one wheel notch zooms, in percent of normal. */
     zoomSpeed: number;
     invertZoom: boolean;
+    /** The key for each action, as a KeyboardEvent.code (the key's place, whatever the layout). */
+    keys: Record<KeyAction, string>;
   };
 }
+
+/** The things a key can be bound to, in the order the controls view lists them. */
+export const KEY_ACTIONS = [
+  { id: 'menu', label: 'Cancel, close a panel; with nothing open, the game menu', key: 'Escape' },
+  { id: 'build', label: 'Open or close the build menu', key: 'KeyB' },
+  { id: 'network', label: 'Open or close the network panel', key: 'KeyN' },
+  { id: 'console', label: 'Developer console', key: 'Backquote' },
+] as const;
+
+export type KeyAction = (typeof KEY_ACTIONS)[number]['id'];
+
+const DEFAULT_KEYS = Object.fromEntries(KEY_ACTIONS.map((a) => [a.id, a.key])) as Record<KeyAction, string>;
 
 export const DEFAULT_PREFS: Prefs = {
   graphics: { renderScale: 0, antialias: true, showDebugInfo: true },
   audio: { master: 80, music: 70, effects: 80 },
-  controls: { zoomSpeed: 100, invertZoom: false },
+  game: { verifyLoads: false },
+  controls: { zoomSpeed: 100, invertZoom: false, keys: DEFAULT_KEYS },
 };
 
 const KEY = 'firstfolk.prefs';
@@ -40,8 +59,13 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> = localStorage): Pre
     const target = prefs[group] as Record<string, unknown>;
     for (const key of Object.keys(target)) {
       const value = s?.[group]?.[key];
-      if (typeof value === typeof target[key]) target[key] = value;
+      if (key !== 'keys' && typeof value === typeof target[key]) target[key] = value;
     }
+  }
+  const keys = s?.['controls']?.['keys'] as Record<string, unknown> | undefined;
+  for (const { id } of KEY_ACTIONS) {
+    const code = keys?.[id];
+    if (typeof code === 'string' && code) prefs.controls.keys[id] = code;
   }
   return prefs;
 }
@@ -56,14 +80,63 @@ export function pixelRatioFor(prefs: Prefs): number {
   return prefs.graphics.renderScale > 0 ? prefs.graphics.renderScale : screen;
 }
 
-/** The keys the game uses, for the controls view. */
-export const KEYS: readonly { keys: string; action: string }[] = [
+/** The mouse controls, for the controls view. They can't be changed. */
+export const MOUSE: readonly { keys: string; action: string }[] = [
   { keys: 'Drag', action: 'Pan the map' },
   { keys: 'Wheel', action: 'Zoom (out past the settlements for the logistics map)' },
   { keys: 'Click', action: 'Select a building, house or depot' },
-  { keys: 'B', action: 'Open or close the build menu' },
-  { keys: 'N', action: 'Open or close the network panel' },
   { keys: 'Shift + click', action: 'Keep placing the same thing' },
-  { keys: 'Esc', action: 'Cancel placing or close a panel; with nothing open, the game menu' },
-  { keys: '`', action: 'Developer console' },
 ];
+
+/** Whether a key press is the one bound to an action. Ignores presses with Ctrl, Alt or Meta. */
+export function isKey(prefs: Prefs, action: KeyAction, e: KeyboardEvent): boolean {
+  return !e.ctrlKey && !e.altKey && !e.metaKey && e.code === prefs.controls.keys[action];
+}
+
+/** Keys that only modify others: they can't be bound on their own. */
+export function isModifier(code: string): boolean {
+  return /^(Shift|Control|Alt|Meta|OS)(Left|Right)?$/.test(code) || code === 'CapsLock' || code === 'Fn';
+}
+
+const NAMES: Record<string, string> = {
+  Escape: 'Esc',
+  Backquote: '`',
+  Minus: '-',
+  Equal: '=',
+  BracketLeft: '[',
+  BracketRight: ']',
+  Backslash: '\\',
+  Semicolon: ';',
+  Quote: "'",
+  Comma: ',',
+  Period: '.',
+  Slash: '/',
+  IntlBackslash: '<',
+  Space: 'Space',
+  Enter: 'Enter',
+  Tab: 'Tab',
+  Backspace: 'Backspace',
+  ArrowUp: '↑',
+  ArrowDown: '↓',
+  ArrowLeft: '←',
+  ArrowRight: '→',
+};
+
+/** A short name for a key code, as printed on a keyboard. */
+export function keyName(code: string): string {
+  if (NAMES[code]) return NAMES[code];
+  const m = /^(?:Key|Digit)(.)$/.exec(code) ?? /^Numpad(.+)$/.exec(code);
+  if (m) return code.startsWith('Numpad') ? `Num ${m[1]}` : m[1]!;
+  return code;
+}
+
+/** For each action, the other actions bound to the same key. */
+export function keyConflicts(prefs: Prefs): Record<KeyAction, KeyAction[]> {
+  const keys = prefs.controls.keys;
+  return Object.fromEntries(
+    KEY_ACTIONS.map(({ id }) => [
+      id,
+      KEY_ACTIONS.filter((o) => o.id !== id && keys[o.id] === keys[id]).map((o) => o.id),
+    ]),
+  ) as Record<KeyAction, KeyAction[]>;
+}

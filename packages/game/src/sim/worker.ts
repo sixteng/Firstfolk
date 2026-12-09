@@ -88,7 +88,7 @@ function addClockCommands(current: Simulation, c: SimConsole): void {
   });
 }
 
-function start(setup: GameSetup, save: SaveGame | undefined, paused: boolean): void {
+function start(setup: GameSetup, save: SaveGame | undefined, paused: boolean, verify: boolean): void {
   // Stepping by hand leaves the clock paused, so what you see stays put.
   const options = {
     clock: () => performance.now(),
@@ -100,7 +100,12 @@ function start(setup: GameSetup, save: SaveGame | undefined, paused: boolean): v
   let warnings: string[] = [];
   let made;
   if (save) {
-    const restored = restoreGame(save, (done, total) => post({ type: 'loading', done, total }), options);
+    const restored = restoreGame(
+      save,
+      (done, total) => post({ type: 'loading', done, total }),
+      options,
+      verify ? 'replay' : 'state',
+    );
     warnings = restored.warnings;
     made = restored;
   } else {
@@ -138,7 +143,7 @@ self.onmessage = (event: MessageEvent<ToWorker>) => {
     switch (message.type) {
       case 'start':
         if (sim) throw new Error('Simulation already started');
-        start(message.setup, message.save, message.paused ?? false);
+        start(message.setup, message.save, message.paused ?? false, message.verify ?? false);
         break;
       case 'save':
         if (!game || !simConsole) throw new Error('Simulation not started');

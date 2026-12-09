@@ -13,6 +13,18 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![brewery](brewery.jpg)
 
+### Butcher (`butcher`)
+
+![butcher](butcher.jpg)
+
+### Charcoal burner (`charcoal-burner`)
+
+![charcoal-burner](charcoal-burner.jpg)
+
+### Clay pit (`clay-pit`)
+
+![clay-pit](clay-pit.jpg)
+
 ### Depot (level 0) (`depot-0`)
 
 ![depot-0](depot-0.jpg)
@@ -45,9 +57,17 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![house-2](house-2.jpg)
 
+### Kiln (`kiln`)
+
+![kiln](kiln.jpg)
+
 ### Mill (`mill`)
 
 ![mill](mill.jpg)
+
+### Pig farm (`pig-farm`)
+
+![pig-farm](pig-farm.jpg)
 
 ### Quarry (`quarry`)
 
@@ -61,9 +81,21 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![sawmill](sawmill.jpg)
 
+### Sheep farm (`sheep-farm`)
+
+![sheep-farm](sheep-farm.jpg)
+
 ### Smokehouse (`smokehouse`)
 
 ![smokehouse](smokehouse.jpg)
+
+### Tannery (`tannery`)
+
+![tannery](tannery.jpg)
+
+### Weaver (`weaver`)
+
+![weaver](weaver.jpg)
 
 ### Well (`well`)
 

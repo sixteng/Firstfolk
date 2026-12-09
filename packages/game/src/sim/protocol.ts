@@ -8,8 +8,9 @@ export type ToWorker =
   /**
    * Start a new game from `setup`, or rebuild `save` by replaying it.
    * `paused`: start with the real-time clock stopped (for scripted playtests and loaded games).
+   * `verify`: load the save by replaying its commands from the start instead of from its state.
    */
-  | { type: 'start'; setup: GameSetup; save?: SaveGame; paused?: boolean }
+  | { type: 'start'; setup: GameSetup; save?: SaveGame; paused?: boolean; verify?: boolean }
   /** Make a save of the game as it is now. Answered with a 'saved' message of the same id. */
   | { type: 'save'; id: number }
   /** A player command. The worker schedules it a few ticks ahead, as lockstep will. */
