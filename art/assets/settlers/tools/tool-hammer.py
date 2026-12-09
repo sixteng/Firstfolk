@@ -6,3 +6,7 @@ META = {"id": "tool-hammer", "kind": "prop", "variants": 2, "name": "Tool (hamme
 
 def build(a):
     P.tool(a.p, "hammer", a.rng, a.variant)
+
+
+def reference(meta, results, path):
+    P.side_reference(meta, results, path)

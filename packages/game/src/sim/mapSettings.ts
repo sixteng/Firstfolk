@@ -1,0 +1,206 @@
+import type { ConfigLayer } from '@game/sim';
+
+/**
+ * The map settings a player picks for a new game. Each is a level into a fixed
+ * list of choices, so a seed plus settings fits in a short code that can be
+ * shared: the same code gives the same world on every machine.
+ */
+export interface MapSettings {
+  size: number;
+  water: number;
+  mountains: number;
+  minerals: number;
+  climate: number;
+}
+
+export interface MapChoice {
+  label: string;
+  value: number;
+}
+
+export interface MapOption {
+  key: keyof MapSettings;
+  label: string;
+  /** What it changes, for a tooltip. */
+  help: string;
+  /** Exactly four choices: the seed code holds two bits per setting. */
+  choices: readonly MapChoice[];
+  /** The level a new game starts with. */
+  normal: number;
+}
+
+/** Every map setting, in the order the New Game screen shows them and the seed code packs them. */
+export const MAP_OPTIONS: readonly MapOption[] = [
+  {
+    key: 'size',
+    label: 'Map size',
+    help: 'Width and height in 64-tile chunks. Bigger maps cost nothing until someone travels there.',
+    choices: [
+      { label: 'Small (2k tiles)', value: 32 },
+      { label: 'Medium (4k tiles)', value: 64 },
+      { label: 'Large (6k tiles)', value: 96 },
+      { label: 'Huge (8k tiles)', value: 128 },
+    ],
+    normal: 3,
+  },
+  {
+    key: 'water',
+    label: 'Water',
+    help: 'How much of the map is sea and lakes.',
+    choices: [
+      { label: 'Dry', value: 25 },
+      { label: 'Normal', value: 40 },
+      { label: 'Wet', value: 55 },
+      { label: 'Islands', value: 70 },
+    ],
+    normal: 1,
+  },
+  {
+    key: 'mountains',
+    label: 'Mountains',
+    help: 'Share of land that is mountain. Minerals are found in mountains.',
+    choices: [
+      { label: 'Few', value: 8 },
+      { label: 'Normal', value: 14 },
+      { label: 'Many', value: 22 },
+      { label: 'Rugged', value: 30 },
+    ],
+    normal: 1,
+  },
+  {
+    key: 'minerals',
+    label: 'Minerals',
+    help: 'How many deposits the mountains hold.',
+    choices: [
+      { label: 'Rich', value: 60 },
+      { label: 'Normal', value: 100 },
+      { label: 'Scarce', value: 150 },
+      { label: 'Very scarce', value: 220 },
+    ],
+    normal: 1,
+  },
+  {
+    key: 'climate',
+    label: 'Climate',
+    help: 'How strongly latitude sets climate: cold north, warm south.',
+    choices: [
+      { label: 'Mild', value: 50 },
+      { label: 'Normal', value: 100 },
+      { label: 'Harsh', value: 150 },
+      { label: 'Extreme', value: 200 },
+    ],
+    normal: 1,
+  },
+];
+
+export const NORMAL_MAP: MapSettings = Object.fromEntries(
+  MAP_OPTIONS.map((o) => [o.key, o.normal]),
+) as unknown as MapSettings;
+
+function choiceOf(settings: MapSettings, key: keyof MapSettings): number {
+  const option = MAP_OPTIONS.find((o) => o.key === key)!;
+  const choice = option.choices[settings[key]];
+  if (!choice) throw new Error(`Map setting "${key}" has no level ${settings[key]}`);
+  return choice.value;
+}
+
+/** True if every setting is a valid level. */
+export function isMapSettings(value: unknown): value is MapSettings {
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return MAP_OPTIONS.every((o) => {
+    const level = v[o.key];
+    return typeof level === 'number' && Number.isInteger(level) && level >= 0 && level < o.choices.length;
+  });
+}
+
+/** The config layer these settings put over the mods. */
+export function mapConfig(settings: MapSettings): ConfigLayer {
+  const chunks = choiceOf(settings, 'size');
+  return {
+    world: {
+      widthChunks: chunks,
+      heightChunks: chunks,
+      generation: {
+        waterPercent: choiceOf(settings, 'water'),
+        mountainPercent: choiceOf(settings, 'mountains'),
+        mineralScarcity: choiceOf(settings, 'minerals'),
+        climateStrength: choiceOf(settings, 'climate'),
+      },
+    },
+  };
+}
+
+// ---- Seed codes -------------------------------------------------------------
+//
+// A seed code is 10 characters of Crockford base32 ("K7Q2M-9XFA3"): 50 bits
+// holding, from the top, a 4-bit check digit, a 4-bit format version, 2 bits per
+// map setting and the 32-bit seed. The check catches most typos. It is
+// case-insensitive, and O, I and L read as 0, 1 and 1, so a code read aloud or
+// copied by hand still works.
+
+const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+const CODE_VERSION = 1;
+const CODE_CHARS = 10;
+const SEED_SPAN = 0x1_0000_0000;
+const SETTING_BITS = 2;
+
+/** Check digit (0..15) over the code's digits, the first counting only its lowest bit. */
+function checkOf(digits: readonly number[]): number {
+  let check = digits[0]! % 2;
+  for (let i = 1; i < digits.length; i++) check = (check * 7 + digits[i]!) % 16;
+  return check;
+}
+
+export interface MapCode {
+  seed: number;
+  map: MapSettings;
+}
+
+/** The shareable code for a seed and map settings. */
+export function encodeMapCode(seed: number, map: MapSettings): string {
+  if (!Number.isInteger(seed) || seed < 0 || seed >= SEED_SPAN)
+    throw new Error('Seed must be a 32-bit number');
+  if (!isMapSettings(map)) throw new Error('Bad map settings');
+  let high = CODE_VERSION;
+  for (const o of MAP_OPTIONS) high = high * (1 << SETTING_BITS) + map[o.key];
+  // high has at most 14 bits, so high * 2^32 + seed stays below 2^53.
+  let value = high * SEED_SPAN + seed;
+  const digits: number[] = [];
+  for (let i = 0; i < CODE_CHARS; i++) {
+    digits.unshift(value % 32);
+    value = Math.floor(value / 32);
+  }
+  digits[0] = digits[0]! + checkOf(digits) * 2;
+  const out = digits.map((d) => ALPHABET[d]).join('');
+  return `${out.slice(0, 5)}-${out.slice(5)}`;
+}
+
+/**
+ * Read what a player typed as a seed: a seed code, or a plain whole number
+ * (that seed with normal settings). Returns null if it is neither.
+ */
+export function parseMapCode(text: string): MapCode | null {
+  const trimmed = text.trim();
+  if (/^\d{1,10}$/.test(trimmed)) {
+    const seed = Number(trimmed);
+    return seed < SEED_SPAN ? { seed, map: { ...NORMAL_MAP } } : null;
+  }
+  const chars = trimmed.toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+  if (chars.length !== CODE_CHARS) return null;
+  const digits = [...chars].map((c) => ALPHABET.indexOf(c));
+  if (digits.some((d) => d < 0)) return null;
+  if (Math.floor(digits[0]! / 2) !== checkOf(digits)) return null;
+  let value = digits[0]! % 2;
+  for (let i = 1; i < digits.length; i++) value = value * 32 + digits[i]!;
+  const seed = value % SEED_SPAN;
+  let high = Math.floor(value / SEED_SPAN);
+  const levels: number[] = [];
+  for (let i = 0; i < MAP_OPTIONS.length; i++) {
+    levels.unshift(high % (1 << SETTING_BITS));
+    high = Math.floor(high / (1 << SETTING_BITS));
+  }
+  if (high !== CODE_VERSION) return null;
+  const map = Object.fromEntries(MAP_OPTIONS.map((o, i) => [o.key, levels[i]])) as unknown as MapSettings;
+  return isMapSettings(map) ? { seed, map } : null;
+}

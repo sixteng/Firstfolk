@@ -8,10 +8,12 @@ Needs Node 22.12 or newer.
 
 ```sh
 npm install
-npm run dev        # http://localhost:5173  (add ?seed=123 for a fixed map)
+npm run dev        # http://localhost:5173  (?seed=123 or ?code=<seed code> skips the start screen)
 ```
 
-Drag to pan, scroll to zoom. The corner shows the seed, graphics backend, tick, game date and the state hash. Zoom out past 0.4 for the logistics map (depot areas, networks, porter flows).
+The game opens on a start screen: New game (a seed code plus map settings), Load game, Settings. A **seed code** such as `45AMW-V943C` packs the seed and the map settings with a check digit, so the same code gives the same world everywhere. **Saves** are the seed, map settings and every command sent; loading replays them and checks the state hash, so a save is a few kilobytes and restores the game exactly. They live in the browser's IndexedDB, and Export/Import moves them as `.json` files. Esc in a game cancels what you are doing, or opens the game menu (pause, save, load, settings). The UI uses the "village workshop" style in `packages/game/src/ui/theme.css` (see `art/ui/README.md`).
+
+Drag to pan, scroll to zoom. The corner shows the seed code, graphics backend, tick, game date and the state hash. Zoom out past 0.4 for the logistics map (depot areas, networks, porter flows).
 
 What draws each thing is data: `mods/base/assets.json` maps building types, goods, depots, houses and porters to models in `art/models` (or placeholders until the art exists). When the art pipeline's catalog `mods/base/art/assets.json` exists, its assets replace the placeholders for matching ids. In the dev console, `view construction 40`, `view hour 22` and `view season winter` preview construction stages, night and seasons without touching the game.
 
@@ -38,6 +40,10 @@ packages/
              routes and cost fields on the hex map. Knows nothing about goods.
   logistics/ Depots with porter pools, doorstep piles, depot networks, relays
              between depots, Keep lists, worn paths and mud. Provides Network.
+  trade/     Trade houses (logistics layer 3): each network's Keep list pulls
+             surplus from other networks; caravans walk goods between trade
+             houses and wear the route in. Reserved and available Keep lines,
+             trade links, priorities.
   production/ Production module: data-driven goods, buildings and recipes, plus
              stand-ins (instant network, fixed worker pool) for testing it on
              its own. Data format: DATA_FORMAT.md.
@@ -58,6 +64,7 @@ mods/
 
 - **The simulation is the game.** It runs headless in a Web Worker at 10 ticks per second and changes only through commands. The same seed, mods and commands give the same state hash on every machine. That gives us replays, tiny saves, regression tests and lockstep multiplayer later.
 - **Modules** each own plain-data state, a `tick`, the services they `need` and `provide`, and typed config defaults. They talk through services and events, never by importing each other. Tick order is fixed in `packages/game/src/sim/createGameSim.ts`.
+- **Placement rules live in the simulation.** World asks every module's build veto ("can I build here?") in a fixed priority order: ground and slope (World), one thing per tile and depot areas (Logistics), one HQ (Population). Place commands that fail are dropped and listed in the snapshot with a reason code; the UI previews with the same rules through the `can-build` query. `build-spot <kind>` finds the nearest allowed tile, `rejections` lists recent refusals.
 - **The renderer** only reads snapshots. three.js is used as a low-level toolkit (instanced meshes filled from typed arrays), behind the `Renderer` interface.
 - **Mods**: the base game is a mod. A mod's `config` is layered over each module's defaults in load order. Unknown keys fail loudly.
 

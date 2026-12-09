@@ -105,6 +105,45 @@ AUTUMN = (  # (low, mid, high) per tree; picked per variant so a forest mixes
 )
 
 
+def bare_wood(co, n):
+    """Winter bark: dark, with snow lying on the up-facing side of limbs."""
+    c = mix(C["bark_dark"], C["bark"], .1)
+    return mix(c, C["snow"], .95 * smooth(.45, .7, n.z)) if co.z > .25 else c
+
+
+def bare_tree(p, r, stage, s, th, tr, lean, top, blobs):
+    """Winter broadleaf: each canopy blob gets a limb that forks, ending in a fan of fine twigs that
+    fills the blob's volume, so the round crown silhouette survives; small snow caps sit in big forks."""
+    depth = (1, 2, 2, 2)[stage]
+
+    def branch(p0, p1, r0, d):
+        p.limb(tuple(p0), tuple(p1), r0, r0 * (.62 if d else .45), seg=5 if r0 > .03 else 4, colour=bare_wood)
+        if d == 0:
+            return
+        L = (p1 - p0).length
+        dirv = (p1 - p0).normalized()
+        side = Vector((-dirv.y, dirv.x, 0))
+        if side.length < 1e-3:
+            side = Vector((1, 0, 0))
+        side.normalize()
+        rot = r.uniform(0, TAU)
+        kids = 3 if d == 1 else 2       # the last fork fans out into three fine twigs
+        for j in range(kids):
+            ang = rot + j * TAU / kids
+            off = side * math.cos(ang) + dirv.cross(side) * math.sin(ang)
+            nd = (dirv + off * r.uniform(.5, .8) + Vector((0, 0, r.uniform(.15, .4)))).normalized()
+            branch(p1, p1 + nd * L * r.uniform(.75, .95), max(.006, r0 * .58), d - 1)
+        if r0 > .045 * s and r.random() < .45:      # a small snow cap in a big fork
+            blob(p, tuple(p1 + Vector((0, 0, r0 * .7))), r0 * 1.2, C["snow"], scale=(1.3, 1.3, .4), ico=1)
+    for i, (bx, by, bz, br) in enumerate(blobs):
+        z0 = th * r.uniform(.68, .92) if i else th * .97
+        p0 = Vector((0, 0, z0)) + lean * z0
+        centre = top + Vector((bx, by, bz)) * s
+        # first fork about two thirds of the way to the blob centre; the forks reach its surface
+        p1 = p0.lerp(centre, .55)
+        branch(p0, p1, max(.014, tr * .5), depth)
+
+
 def tree_leafy(a, stage):
     p, v, season = a.p, a.variant, a.season
     r = rng("tree-leafy", v)
@@ -136,24 +175,14 @@ def tree_leafy(a, stage):
         return mix(C["bark_dark"], C["bark"], smooth(0, th * .6, co.z) * .8 + .2 * max(0, n.z))
 
     # trunk + root flare
-    p.limb((0, 0, -.04), tuple(top), tr, tr * .6, seg=6 if stage else 5, colour=bark)
+    winter = season == "winter"
+    p.limb((0, 0, -.04), tuple(top), tr, tr * (.45 if winter else .6), seg=6 if stage else 5,
+           colour=bare_wood if winter else bark)
     if stage:
         p.cyl(tr * 1.35, tr * .85, .1 * s, loc=(0, 0, .05 * s), seg=6, colour=C["bark_dark"])
 
-    if season == "winter":  # bare: one limb per canopy blob, a twig or two at its end
-        for i, (bx, by, bz, br) in enumerate(blobs):
-            f, ta, tz = twig[i]
-            z0 = th * (.62 + .3 * f) if i else th * .95
-            p0 = Vector((0, 0, z0)) + lean * z0
-            end = top + Vector((bx * s, by * s, (bz + br * .55) * s))
-            p.limb(tuple(p0), tuple(end), max(.018, tr * .55), max(.01, tr * .12), seg=5, colour=bark)
-            if stage:
-                d = (end - p0).normalized()
-                side = Vector((-d.y, d.x, 0)).normalized()
-                for sgn in (-1, 1):
-                    t_end = end + (side * sgn * (.3 + .2 * ta) + Vector((0, 0, .28 * tz))) * s * .9
-                    mid = p0.lerp(end, .7)
-                    p.limb(tuple(mid), tuple(t_end), max(.014, tr * .2), .01, seg=4, colour=C["bark"])
+    if season == "winter":  # bare: forked limbs into each canopy blob, a snow on top
+        bare_tree(p, rng("tree-leafy-winter", v), stage, s, th, tr, lean, top, blobs)
         return
 
     if season == "autumn":
@@ -266,8 +295,8 @@ def conifer(a, stage, kind):
                 return mul(lo, .72)
             if winter:
                 k = noise.noise(co * 3.1 + Vector((snow_seed, 0, 0)))
-                amt = smooth(.2, .5, f + .2 * k) * smooth(.1, .4, nn.z)
-                c = mix(c, mix(C["snow_shadow"], C["snow"], smooth(.4, .9, f)), .85 * amt)
+                amt = smooth(.14, .34, f + .2 * k) * smooth(.05, .3, nn.z)
+                c = mix(c, C["snow"], .97 * amt)
             return c
         tier(p, base, rad, h, cf["seg"], cf["droop"] * s, tier_rngs[i], col)
 
@@ -356,7 +385,7 @@ def bush(a):
                     return mul(lo, .72)
                 if season == "winter":
                     k = noise.noise(co * 5.0 + Vector((v * 3.3, 0, 0)))
-                    c = mix(c, C["snow"], .85 * smooth(.3, .6, f + .2 * k) * smooth(.1, .4, n.z))
+                    c = mix(c, C["snow"], .97 * smooth(.18, .4, f + .2 * k) * smooth(.05, .3, n.z))
                 return c
             tier(p, Vector((0, 0, z0)), .42 * s * (1 - .3 * t) * k, h, 6, .05 * s, tr_rng, jcol)
         return

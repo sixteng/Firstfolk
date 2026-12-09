@@ -1,5 +1,13 @@
 export * from './hex';
 export {
+  BUILD_KINDS,
+  isBuildKind,
+  type BuildConfig,
+  type BuildKind,
+  type BuildRejection,
+  type BuildVeto,
+} from './build';
+export {
   CHUNK_SHIFT,
   CHUNK_SIZE,
   CHUNK_TILES,

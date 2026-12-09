@@ -11,12 +11,11 @@ from mathutils import noise, Vector
 
 def construction_site_at(p, cx, w, d, z0, hgt, cy=0.0):
     """kit.construction_site centred on (cx, cy) instead of the origin (for off-centre footprints)."""
-    before = set(p.bm.verts)
+    p.mark()
     kit.construction_site(p, w, d, z0, hgt)
-    for v in p.bm.verts:
-        if v not in before:
-            v.co.x += cx
-            v.co.y += cy
+    for v in p.since():
+        v.co.x += cx
+        v.co.y += cy
 
 
 def lean_to_roof(p, x, y, w, d, front_h, back_h, oh=.25, th=.1, kind="plank"):

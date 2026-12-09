@@ -1,7 +1,7 @@
 import type { DepotSnapshot } from '@game/logistics';
 import type { HouseSnapshot } from '@game/population';
 import { describe, expect, it } from 'vitest';
-import { checkPlacement, MapIndex, placeCommand, tilesAround } from './placement';
+import { canBuildQuery, MapIndex, placeCommand, placementVerdict, tilesAround } from './placement';
 
 const depot = (col: number, row: number, radius = 6): DepotSnapshot => ({
   id: 0,
@@ -37,26 +37,20 @@ describe('placement', () => {
   });
   const sawmill = { kind: 'building', building: 'sawmill' } as const;
 
-  it('accepts land inside a depot area', () => {
-    expect(checkPlacement(sawmill, 11, 12, 'grass', index).ok).toBe(true);
-  });
-
-  it('refuses water, taken tiles, unknown ground and tiles no depot reaches', () => {
-    expect(checkPlacement(sawmill, 11, 12, 'shallow-water', index).ok).toBe(false);
-    expect(checkPlacement(sawmill, 12, 10, 'grass', index).reason).toMatch(/already/);
-    expect(checkPlacement(sawmill, 11, 12, undefined, index).ok).toBe(false);
-    expect(checkPlacement(sawmill, 30, 30, 'grass', index).reason).toMatch(/depot/);
-  });
-
-  it('lets depots go anywhere on land, and the HQ once', () => {
-    expect(checkPlacement({ kind: 'depot' }, 30, 30, 'grass', index).ok).toBe(true);
+  it('finds what stands where', () => {
+    expect(index.at(12, 10)?.kind).toBe('house');
+    expect(index.at(11, 12)).toBeUndefined();
     expect(index.founded).toBe(true);
-    expect(checkPlacement({ kind: 'found' }, 30, 30, 'grass', index).ok).toBe(false);
-    const unfounded = new MapIndex({
-      logistics: { depots: [depot(10, 10)], goods: [], porters: new Int32Array(), piles: new Int32Array() },
-    });
-    expect(checkPlacement({ kind: 'found' }, 11, 12, 'grass', unfounded).ok).toBe(true);
-    expect(checkPlacement({ kind: 'found' }, 30, 30, 'grass', unfounded).ok).toBe(true);
+  });
+
+  it("asks the simulation's build rules and puts their answer into words", () => {
+    expect(canBuildQuery(sawmill, 3, 4)).toBe('can-build building 3 4');
+    expect(canBuildQuery({ kind: 'found' }, 3, 4)).toBe('can-build hq 3 4');
+    expect(placementVerdict(null)).toEqual({ ok: true, reason: '' });
+    expect(placementVerdict(undefined)).toMatchObject({ ok: false, reason: /Checking/ });
+    expect(placementVerdict('no-depot').reason).toMatch(/depot/);
+    expect(placementVerdict('water').reason).toMatch(/water/);
+    expect(placementVerdict('mod-reason')).toEqual({ ok: false, reason: 'mod-reason' });
   });
 
   it('builds the same console lines the dev console takes', () => {
@@ -64,6 +58,19 @@ describe('placement', () => {
     expect(placeCommand({ kind: 'depot' }, 3, 4)).toBe('depot 3 4');
     expect(placeCommand({ kind: 'house' }, 3, 4)).toBe('house 3 4');
     expect(placeCommand({ kind: 'found' }, 3, 4)).toBe('found 3 4');
+    expect(placeCommand({ kind: 'tradeHouse' }, 3, 4)).toBe('trade-house 3 4');
+  });
+
+  it('checks trade houses with the building rules and indexes them for selection', () => {
+    expect(canBuildQuery({ kind: 'tradeHouse' }, 3, 4)).toBe('can-build building 3 4');
+    const withTrade = new MapIndex({
+      trade: {
+        houses: [{ id: 3, col: 9, row: 12, network: 0, priority: 0, caravans: 2, wanted: 2, links: [] }],
+        goods: [],
+        caravans: new Int32Array(),
+      },
+    });
+    expect(withTrade.at(9, 12)).toMatchObject({ kind: 'tradeHouse', id: 3 });
   });
 
   it('counts a hex area of radius r as 3r(r+1)+1 tiles', () => {

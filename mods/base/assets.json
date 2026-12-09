@@ -86,6 +86,14 @@
         "shape": "house"
       }
     },
+    "trade-house": {
+      "placeholder": {
+        "shape": "house",
+        "roof": "roof_tile",
+        "sign": "sack",
+        "size": [2.6, 1.5, 2.2]
+      }
+    },
     "woodcutter": {
       "stages": "stages/woodcutter_hut_stage_{stage}.glb",
       "placeholder": {

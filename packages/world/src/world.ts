@@ -1,4 +1,13 @@
 import { defineModule, hashString, intArg, maxArgs, wordArg } from '@game/sim';
+import {
+  BuildRules,
+  BUILD_KINDS,
+  isBuildKind,
+  type BuildConfig,
+  type BuildKind,
+  type BuildRejection,
+  type BuildVeto,
+} from './build';
 import { generateChunk, type ChunkGenInput } from './gen/chunk';
 import { hash2 } from './gen/noise';
 import { buildPlan, CELL_LAKE, CELL_LAND, CELL_OCEAN, MOUNTAIN_LEVEL, type Plan } from './gen/plan';
@@ -10,7 +19,7 @@ import {
   type GenerationSettings,
   type TreeConfig,
 } from './gen/settings';
-import { hexDistance, offsetToAxial, type Offset } from './hex';
+import { hexDistance, neighbor, offsetToAxial, type Offset } from './hex';
 import {
   CHUNK_SHIFT,
   CHUNK_SIZE,
@@ -32,6 +41,8 @@ export interface WorldConfig {
   deposits: DepositConfig[];
   trees: TreeConfig;
   fish: FishConfig;
+  /** World's own placement rules: ground and slope. */
+  build: BuildConfig;
 }
 
 /** A deposit as World knows it: the true amount. Players only learn rough sizes. */
@@ -71,6 +82,19 @@ export interface WorldService {
   fishStock(body: number): number;
   /** Catch up to `amount` fish from a water body. Returns how many were caught. */
   takeFish(body: number, amount: number): number;
+  /**
+   * Add a "can I build here?" rule. Call from init. Every module whose state
+   * makes a tile unbuildable adds one, so place commands and the UI's preview
+   * ask the same question.
+   */
+  addBuildVeto(veto: BuildVeto): void;
+  /** Why a tile can't take a thing of this kind (a reason code), or null if it can. */
+  canBuild(col: number, row: number, kind: BuildKind): string | null;
+  /**
+   * For place commands: true if the tile takes it. A false answer is kept in
+   * the snapshot so the player's HUD can say why the command did nothing.
+   */
+  permitBuild(col: number, row: number, kind: BuildKind): boolean;
 }
 
 declare module '@game/sim' {
@@ -102,6 +126,8 @@ export interface WorldState {
   fishCap: Uint32Array;
   /** View only: whether the overview went out in a snapshot yet. Not game state. */
   overviewSent: boolean;
+  /** Placement vetoes and recent rejections. */
+  build: BuildRules;
 }
 
 /** One chunk as the renderer gets it. */
@@ -140,6 +166,8 @@ export interface WorldSnapshot {
   matureTreeStage?: number;
   /** Chunks changed by the game since the previous snapshot. */
   chunks: WorldChunkData[];
+  /** The most recent place commands the build rules turned down, oldest first. */
+  rejections: BuildRejection[];
 }
 
 export const TREE_WAKE = 'world/tree';
@@ -163,6 +191,10 @@ function checkConfig(config: WorldConfig): void {
     throw new Error('trees.stages must be 1..255 and trees.ticksPerStage positive');
   }
   if (!pct(fish.recoverPercentPerDay) || fish.stockPerTile < 0) throw new Error('Bad fish config');
+  if (!Number.isInteger(config.build.maxSlope) || config.build.maxSlope < 0) {
+    throw new Error('build.maxSlope must be a non-negative integer');
+  }
+  for (const t of config.build.unbuildableTerrains) terrainId(config, t);
   for (const d of config.deposits) {
     if (!(d.minAmount >= 1 && d.maxAmount >= d.minAmount && d.maxAmount <= 0xffff)) {
       throw new Error(`Deposit "${d.name}": amounts must be 1..65535, min <= max`);
@@ -306,6 +338,33 @@ function tilesAround(
   return out.sort((a, b) => a.distance - b.distance || a.row - b.row || a.col - b.col);
 }
 
+/** World's own build rule: on the map, buildable ground, not too steep. */
+function groundVeto(state: WorldState, config: WorldConfig): BuildVeto {
+  const unbuildable = new Set(config.build.unbuildableTerrains.map((t) => terrainId(config, t)));
+  const water = new Set(['deep-water', 'shallow-water'].map((t) => config.terrains.indexOf(t)));
+  return {
+    id: 'world/ground',
+    priority: 0,
+    check(col, row) {
+      const { layers } = state;
+      if (!layers.inBounds(col, row)) return 'off-map';
+      const t = state.terrain.get(col, row);
+      if (unbuildable.has(t)) return water.has(t) ? 'water' : 'bad-ground';
+      const h = state.height.get(col, row);
+      for (let dir = 0; dir < 6; dir++) {
+        const n = neighbor(col, row, dir);
+        if (
+          layers.inBounds(n.col, n.row) &&
+          Math.abs(state.height.get(n.col, n.row) - h) > config.build.maxSlope
+        ) {
+          return 'too-steep';
+        }
+      }
+      return null;
+    },
+  };
+}
+
 /** Console: a radius word, with a default and a cap so a query can't scan half the map. */
 function radiusArg(args: readonly string[], index: number, fallback: number, max: number): number {
   const r = intArg(args, index, 'radius', fallback);
@@ -341,6 +400,7 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
     deposits: [],
     trees: { stages: 4, ticksPerStage: 3000, reseedPercent: 30 },
     fish: { stockPerTile: 2, maxStockPerBody: 20000, recoverPercentPerDay: 5 },
+    build: { unbuildableTerrains: ['deep-water', 'shallow-water'], maxSlope: 3 },
   },
 
   init(ctx) {
@@ -363,7 +423,9 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
       fish: new Uint32Array(1),
       fishCap: new Uint32Array(1),
       overviewSent: false,
+      build: new BuildRules(),
     };
+    state.build.add(groundVeto(state, config));
     // The map seed comes from the module's own generator, which is seeded from the game seed.
     const seed = ctx.rng.nextU32();
 
@@ -477,6 +539,13 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
           const taken = Math.min(left, Math.max(0, Math.floor(amount)));
           if (taken > 0) state.fish[body] = left - taken;
           return taken;
+        },
+        addBuildVeto: (veto) => state.build.add(veto),
+        canBuild: (col, row, kind) => state.build.check(col, row, kind),
+        permitBuild(col, row, kind) {
+          const reason = state.build.check(col, row, kind);
+          if (reason !== null) state.build.reject(ctx.tick, kind, col, row, reason);
+          return reason === null;
         },
       },
     };
@@ -613,6 +682,38 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
         };
       },
     },
+    'can-build': {
+      help: `Whether a tile takes a ${BUILD_KINDS.join('|')}, and the reason if not`,
+      usage: '<kind> <col> <row>',
+      run(state, args) {
+        maxArgs(args, 3);
+        const kind = wordArg(args, 0, 'kind');
+        if (!isBuildKind(kind)) throw new Error(`<kind> must be ${BUILD_KINDS.join(', ')}`);
+        const col = intArg(args, 1, 'col');
+        const row = intArg(args, 2, 'row');
+        const reason = state.build.check(col, row, kind);
+        return { kind, col, row, ok: reason === null, reason };
+      },
+    },
+    'build-spot': {
+      help: 'Nearest tile that takes a thing of this kind (default: around the first start)',
+      usage: '<kind> [col row] [radius=16]',
+      run(state, args) {
+        maxArgs(args, 4);
+        const kind = wordArg(args, 0, 'kind');
+        if (!isBuildKind(kind)) throw new Error(`<kind> must be ${BUILD_KINDS.join(', ')}`);
+        const centre = tileArgs(state, args, 1, state.starts[0] ?? { col: 0, row: 0 });
+        const radius = radiusArg(args, 3, 16, 64);
+        const spot = tilesAround(state, centre, radius).find(
+          (t) => state.build.check(t.col, t.row, kind) === null,
+        );
+        return spot ? { col: spot.col, row: spot.row } : null;
+      },
+    },
+    rejections: {
+      help: 'The most recent place commands the build rules turned down',
+      run: (state, args) => (maxArgs(args, 0), state.build.rejections.map((r) => ({ ...r }))),
+    },
     'world-stats': {
       help: 'Chunks the game has changed, trees growing back, fish left in all waters',
       stat: true,
@@ -636,6 +737,7 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
     h.u32(state.plan?.digest ?? hashString('flat'));
     h.bytes(state.fish);
     state.layers.hash(h);
+    state.build.hash(h);
   },
 
   snapshot(state, ctx): WorldSnapshot {
@@ -644,6 +746,7 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
       widthChunks,
       heightChunks,
       chunks: state.layers.takeDirtyChunks().map((index) => chunkData(state, index)),
+      rejections: state.build.rejections.map((r) => ({ ...r })),
     };
     if (!state.overviewSent) {
       state.overviewSent = true;

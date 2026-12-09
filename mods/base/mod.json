@@ -91,6 +91,10 @@
         "stockPerTile": 2,
         "maxStockPerBody": 20000,
         "recoverPercentPerDay": 5
+      },
+      "build": {
+        "unbuildableTerrains": ["deep-water", "shallow-water"],
+        "maxSlope": 3
       }
     },
     "resources": {
@@ -256,6 +260,12 @@
     },
     "population": {
       "start": { "settlers": 20, "quarters": 20, "clothed": true, "atStart": true }
+    },
+    "trade": {
+      "caravan": { "profile": "porter", "speed": 10, "capacity": 6, "wearSteps": 3 },
+      "caravansPerHouse": 2,
+      "maxCaravans": 6,
+      "planEvery": 50
     },
     "production": {
       "maxChainSteps": 4,

@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Firstfolk UI style guide</title>
+    <!-- The one source of the style: the game imports the same file. -->
+    <link rel="stylesheet" href="../../packages/game/src/ui/theme.css" />
+    <style>
+      body {
+        margin: 0;
+        background: #1d2329;
+      }
+      .scene {
+        position: relative;
+        width: 1600px;
+        height: 900px;
+        overflow: hidden;
+        background: url('../renders/overview_summer.jpg') center / cover;
+      }
+      .scene.dim::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(90deg, rgb(20 12 6 / 0.7), rgb(20 12 6 / 0.2));
+      }
+      .abs {
+        position: absolute;
+      }
+      .sheet {
+        width: 1600px;
+        padding: 40px;
+        box-sizing: border-box;
+        background: var(--ff-grain), #6fa83b;
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 28px;
+        align-items: start;
+      }
+      .sheet > .stack > h3 {
+        color: var(--ff-cream);
+        text-shadow: 0 1px 0 rgb(0 0 0 / 0.4);
+      }
+      .stack {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .line {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+    </style>
+  </head>
+  <body class="ff">
+    <!-- 1. in game: top bar, building info, tooltip, toasts, build bar -->
+    <section class="scene" id="ingame">
+      <div
+        class="abs ff-bar"
+        style="top: 12px; left: 50%; transform: translateX(-50%); gap: 10px; padding: 6px 10px"
+      >
+        <span class="ff-chip"><i style="--good: #6b4a2f"></i>Logs 42</span>
+        <span class="ff-chip"><i style="--good: #c08a55"></i>Planks 18</span>
+        <span class="ff-chip"><i style="--good: #b9b3a6"></i>Stone 27</span>
+        <span class="ff-chip"><i style="--good: #c98a3e"></i>Bread 9</span>
+        <span class="ff-chip"><i style="--good: #e3c35a"></i>Wheat 14</span>
+        <span class="ff-chip"><i style="--good: #eab48a"></i>Settlers 36 / 40</span>
+        <span class="ff-chip"><i style="--good: #93c152"></i>Day 4 · Summer</span>
+      </div>
+      <div class="abs ff-panel" style="right: 24px; top: 80px; width: 300px">
+        <div class="ff-title">Woodcutter's hut <button class="close">✕</button></div>
+        <div class="ff-row"><span>Workers</span><b>1 / 1</b></div>
+        <div class="ff-row"><span>Output</span><b>Logs · 3 waiting</b></div>
+        <div class="ff-row"><span>Trees in reach</span><b>23</b></div>
+        <h3>Working</h3>
+        <progress value="0.62"></progress>
+        <h3>Tools</h3>
+        <div class="ff-row"><span>Axe</span><b>worn 40%</b></div>
+        <hr />
+        <div class="line">
+          <button class="quiet small">Pause</button>
+          <button class="quiet small">Upgrade</button>
+          <button class="danger small">Demolish</button>
+        </div>
+      </div>
+      <div class="abs ff-tip ok" style="left: 640px; top: 470px">
+        Sawmill · medium<br />Logs → planks + offcuts
+      </div>
+      <div class="abs ff-toast good" style="left: 24px; top: 80px; width: 300px">
+        The sawmill is finished.
+      </div>
+      <div class="abs ff-toast bad" style="left: 24px; top: 140px; width: 300px">
+        The bakery has no flour.
+      </div>
+      <div class="abs ff-bar" style="bottom: 16px; left: 50%; transform: translateX(-50%)">
+        <button class="icon active" title="Build">🔨</button>
+        <button class="icon" title="Paths">🥾</button>
+        <button class="icon" title="Depots">📦</button>
+        <button class="icon" title="Houses">🏠</button>
+        <button class="icon" title="Food">🍞</button>
+        <button class="icon" title="Industry">⚒️</button>
+        <button class="icon" disabled title="Military">🛡️</button>
+      </div>
+    </section>
+
+    <!-- 2. main menu and settings -->
+    <section class="scene dim" id="menu">
+      <div class="abs" style="left: 120px; top: 140px">
+        <h1>Firstfolk</h1>
+        <div class="stack" style="margin-top: 36px">
+          <button class="primary big">New settlement</button>
+          <button class="big">Continue</button>
+          <button class="big">Load game</button>
+          <button class="big">Settings</button>
+          <button class="big quiet">Quit</button>
+        </div>
+      </div>
+      <div class="abs" style="left: 820px; top: 150px; width: 560px">
+        <div class="ff-tabs">
+          <button aria-selected="true">Game</button><button>Graphics</button><button>Audio</button>
+        </div>
+        <div class="ff-panel">
+          <div class="ff-title">Settings</div>
+          <div class="stack">
+            <label>Settlement name <input type="text" placeholder="Ashford" style="flex: 1" /></label>
+            <label
+              >Map size
+              <select style="flex: 1">
+                <option>Large (256 × 256)</option>
+                <option>Huge</option>
+              </select>
+            </label>
+            <label>Game speed <input type="range" min="0" max="4" value="2" style="flex: 1" /></label>
+            <label><input type="checkbox" checked /> Day and night cycle</label>
+            <label><input type="checkbox" /> Show hex grid</label>
+            <div class="line">
+              <label><input type="radio" name="c" checked /> Gentle winters</label>
+              <label><input type="radio" name="c" /> Harsh winters</label>
+            </div>
+            <hr />
+            <div class="line" style="justify-content: flex-end">
+              <button class="quiet">Cancel</button><button class="good">Save</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. every component -->
+    <section class="sheet" id="components">
+      <div class="stack">
+        <h3>Buttons</h3>
+        <div class="line">
+          <button>Default</button><button class="primary">Primary</button
+          ><button class="good">Confirm</button>
+        </div>
+        <div class="line">
+          <button class="danger">Demolish</button><button class="quiet">Quiet</button
+          ><button disabled>Disabled</button>
+        </div>
+        <div class="line">
+          <button class="active">Active tool</button><button class="small">Small</button
+          ><button class="icon">🏠</button><button class="close">✕</button>
+        </div>
+        <button class="primary big">Big main action</button>
+      </div>
+      <div class="ff-panel stack">
+        <div class="ff-title">Inputs</div>
+        <input type="text" placeholder="Type a name…" />
+        <input type="number" value="20" />
+        <select>
+          <option>Keep 20 in reserve</option>
+        </select>
+        <input type="range" value="70" />
+        <label><input type="checkbox" checked /> Checked</label>
+        <label><input type="checkbox" /> Unchecked</label>
+        <label><input type="radio" checked /> Radio</label>
+        <progress value="0.4"></progress>
+      </div>
+      <div class="stack">
+        <h3>Chips, tips, toasts, bar</h3>
+        <div class="line">
+          <span class="ff-chip"><i style="--good: #6b4a2f"></i>42</span>
+          <span class="ff-chip"><i style="--good: #b65a3c"></i>12</span>
+          <span class="ff-chip"><i style="--good: #5e9a94"></i>7</span>
+          <span class="ff-chip"><i style="--good: #e3c35a"></i>30</span>
+        </div>
+        <div class="ff-tip">A plain tooltip with a little help text.</div>
+        <div class="ff-tip ok">Can build here</div>
+        <div class="ff-tip bad">Too steep to build</div>
+        <div class="ff-toast">A new settler has arrived.</div>
+        <div class="ff-toast good">The quarry is finished.</div>
+        <div class="ff-toast bad">The woodcutter has no trees in reach.</div>
+        <div class="ff-bar">
+          <button class="icon active">🔨</button><button class="icon">📦</button
+          ><button class="icon">🏠</button>
+        </div>
+      </div>
+    </section>
+  </body>
+</html>

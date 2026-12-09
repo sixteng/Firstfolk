@@ -6,3 +6,4 @@ META = {"id": "hat-stonecutter", "kind": "prop", "variants": 2, "name": "Hat (st
 
 def build(a):
     P.hat(a.p, "stonecutter", a.rng, a.variant)
+    P.clean(a.p)

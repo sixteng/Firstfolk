@@ -19,6 +19,7 @@
     "@game/resources": "*",
     "@game/sim": "*",
     "@game/time": "*",
+    "@game/trade": "*",
     "@game/world": "*"
   }
 }
