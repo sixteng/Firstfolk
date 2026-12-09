@@ -31,15 +31,15 @@ const smooth = (a: number, b: number, x: number) => {
 const DAY_SKY = new THREE.Color(0xa9cfe6);
 const DUSK_SKY = new THREE.Color(0xe9b88a);
 const NIGHT_SKY = new THREE.Color(0x2a3a5e);
-const SUN_DAY = new THREE.Color(0xfff1d6);
+const SUN_DAY = new THREE.Color(0xffe9c8);
 const SUN_LOW = new THREE.Color(0xffb46a);
 const MOON = new THREE.Color(0x9fb4e8);
-const HEMI_DAY = new THREE.Color(0xffffff);
+const HEMI_DAY = new THREE.Color(0xfff6e6);
 const HEMI_NIGHT = new THREE.Color(0x8ea6e0);
 
 /** Season looks: the colour vegetation leans towards, and how far. */
 const SEASON_TINT: Record<string, [number, number]> = {
-  spring: [0x9fd060, 0.22],
+  spring: [0x9cc45c, 0.14],
   summer: [0x6fa83b, 0],
   autumn: [0xc9a640, 0.42],
   winter: [0x8f9a7a, 0.45],
@@ -50,7 +50,7 @@ const SEASON_TINT: Record<string, [number, number]> = {
  * blue-tinted and never too dark to play; dusk and dawn turn golden.
  */
 export class Lighting {
-  readonly hemi = new THREE.HemisphereLight(0xffffff, 0x4a5a3a, 1.1);
+  readonly hemi = new THREE.HemisphereLight(0xfff6e6, 0x5a5a3a, 1.1);
   readonly sun = new THREE.DirectionalLight(0xfff4e0, 2.6);
   private readonly sky = new THREE.Color();
   private readonly tmp = new THREE.Color();
@@ -73,9 +73,11 @@ export class Lighting {
     const night = 1 - day;
 
     // The sun swings east to west; at night a moon lights from high in the south-west.
-    const sunDir = new THREE.Vector3(-Math.cos(angle) * 60, Math.max(0.15, elevation) * 80 + 10, 35);
+    // Not too high even at noon, so the land keeps some modelling.
+    const sunDir = new THREE.Vector3(-Math.cos(angle) * 60, Math.max(0.15, elevation) * 58 + 10, 38);
     const moonDir = new THREE.Vector3(-30, 80, 45);
     const dir = (day > 0.15 ? sunDir : moonDir).setLength(200);
+    u.lightXZ.value.set(dir.x, dir.z).normalize();
     this.sun.position.copy(target).add(dir);
     this.sun.target.position.copy(target);
     this.sun.target.updateMatrixWorld();

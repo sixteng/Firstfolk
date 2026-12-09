@@ -211,6 +211,40 @@ describe('chunk detail', () => {
     expect(found).toBeGreaterThan(0);
   });
 
+  it('grows trees in groves: clearings in the forest, copses in the open', () => {
+    let forest = 0;
+    let forestBare = 0;
+    let open = 0;
+    let openTrees = 0;
+    let pairs = 0;
+    let treePairs = 0;
+    for (let i = 0; i < 1024; i += 3) {
+      const c = generateChunk(input, i);
+      for (let k = 0; k < c.terrain.length; k++) {
+        const t = c.terrain[k]!;
+        const tree = c.trees[k]! > 0;
+        if (t === TERRAIN.forest) {
+          forest++;
+          if (!tree) forestBare++;
+        } else if (t === TERRAIN.grass) {
+          open++;
+          if (tree) openTrees++;
+          // Is the east neighbour (same row) a tree too?
+          if (tree && (k & (CHUNK_SIZE - 1)) < CHUNK_SIZE - 1 && c.terrain[k + 1] === TERRAIN.grass) {
+            pairs++;
+            if (c.trees[k + 1]! > 0) treePairs++;
+          }
+        }
+      }
+    }
+    // Forest has room to breathe, but is still mostly trees.
+    expect(forestBare / forest).toBeGreaterThan(0.12);
+    expect(forestBare / forest).toBeLessThan(0.45);
+    // Open-country trees stand next to other trees far more often than chance would.
+    expect(treePairs / pairs).toBeGreaterThan((2 * openTrees) / open);
+    expect(openTrees / open).toBeLessThan(0.12);
+  });
+
   it('makes a varied landscape', () => {
     const seen = new Set<number>();
     for (let i = 0; i < 1024; i += 5) for (const t of generateChunk(input, i).terrain) seen.add(t);

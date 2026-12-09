@@ -37,6 +37,8 @@ export interface DepositConfig {
   /** Deposit radius in tiles. */
   minRadius: number;
   maxRadius: number;
+  /** Shows above ground (stone outcrops), so the renderer may draw it. Ores stay hidden. */
+  visible?: boolean;
 }
 
 export interface TreeConfig {
@@ -46,6 +48,8 @@ export interface TreeConfig {
   ticksPerStage: number;
   /** Chance in percent that a felled tree's tile reseeds by itself. */
   reseedPercent: number;
+  /** Ticks a felled tree's stump stays before it rots away. Default 9000; 0 = no stumps. */
+  stumpTicks?: number;
 }
 
 export interface FishConfig {
