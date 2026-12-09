@@ -61,11 +61,19 @@ function played(ticks: number): string {
 
 export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): Shell {
   document.head.append(el('style', {}, SHELL_CSS));
-  const overlay = el('div', { id: 'shell', hidden: true });
+  const overlay = el('div', { id: 'shell', class: 'ff', hidden: true });
+  const column = el('div', { class: 'shell-column' });
+  /** Tabs sit above the panel, outside it (settings). */
+  const tabSlot = el('div', { class: 'shell-tabs' });
   const card = el('div', { class: 'shell-card' });
-  const toast = el('div', { id: 'shell-toast', hidden: true });
-  const menuButton = el('button', { id: 'shell-menu-button', title: 'Game menu (Esc)', hidden: true }, '☰');
-  overlay.append(card);
+  const toast = el('div', { id: 'shell-toast', class: 'ff-toast', hidden: true });
+  const menuButton = el(
+    'button',
+    { id: 'shell-menu-button', class: 'ff-btn icon', title: 'Game menu (Esc)', hidden: true },
+    '☰',
+  );
+  column.append(tabSlot, card);
+  overlay.append(column);
   root.append(overlay, toast, menuButton);
 
   let view: View | null = null;
@@ -74,7 +82,7 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
 
   const notify = (text: string, bad = false) => {
     toast.textContent = text;
-    toast.className = bad ? 'bad' : '';
+    toast.className = `ff-toast ${bad ? 'bad' : 'good'}`;
     toast.hidden = false;
     clearTimeout(toastTimer);
     toastTimer = window.setTimeout(() => (toast.hidden = true), 4000);
@@ -86,17 +94,20 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
     return b;
   };
   const back = () => show(inGame ? 'menu' : 'start');
+  /** The timber title bar of a panel view; its close button goes back. */
   const header = (title: string) =>
-    el('div', { class: 'shell-head' }, el('h2', {}, title), button('Back', back, { class: 'ghost' }));
+    el('div', { class: 'ff-title' }, title, button('✕', back, { class: 'close', title: 'Back (Esc)' }));
 
   function show(next: View | null): void {
     const wasMenu = view !== null && view !== 'loading' && inGame !== null;
     view = next;
     overlay.hidden = next === null;
-    overlay.className = inGame ? 'in-game' : 'title';
+    overlay.className = `ff ${inGame ? 'in-game' : 'title'}`;
     menuButton.hidden = inGame === null || next !== null;
     card.replaceChildren();
-    card.className = `shell-card view-${next ?? 'none'}`;
+    tabSlot.replaceChildren();
+    const panelView = next === 'new' || next === 'load' || next === 'save' || next === 'settings';
+    card.className = `shell-card view-${next ?? 'none'}${panelView ? ' ff-panel' : ''}`;
     const isMenu = next !== null && next !== 'loading' && inGame !== null;
     if (wasMenu !== isMenu) host.setMenuOpen(isMenu);
     switch (next) {
@@ -133,12 +144,12 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
       el('p', {}, 'Settle a new land'),
     );
     const list = el('div', { class: 'shell-buttons' });
-    const cont = button('Continue', () => undefined, { class: 'primary', hidden: true });
+    const cont = button('Continue', () => undefined, { class: 'big primary', hidden: true });
     list.append(
       cont,
-      button('New game', () => show('new'), { class: cont.hidden ? 'primary' : '' }),
-      button('Load game', () => show('load')),
-      button('Settings', () => show('settings')),
+      button('New game', () => show('new'), { class: 'big primary' }),
+      button('Load game', () => show('load'), { class: 'big' }),
+      button('Settings', () => show('settings'), { class: 'big' }),
     );
     card.append(
       title,
@@ -238,7 +249,7 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
             map = { ...NORMAL_MAP };
             sync();
           },
-          { class: 'ghost' },
+          { class: 'quiet' },
         ),
         start,
       ),
@@ -271,7 +282,7 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
         'div',
         { class: 'shell-actions' },
         file,
-        button('Import from file…', () => file.click(), { class: 'ghost' }),
+        button('Import from file…', () => file.click(), { class: 'quiet' }),
       ),
     );
     let saves: SaveRecord[];
@@ -304,7 +315,7 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
             notify(`Deleted “${record.name}”`);
             void renderLoad();
           },
-          { class: 'ghost small' },
+          { class: 'quiet small' },
         );
         const row = el(
           'div',
@@ -325,7 +336,7 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
             'div',
             { class: 'save-buttons' },
             button('Load', () => host.launch({ kind: 'load', record }), { class: 'primary small' }),
-            button('Export', () => exportSave(record), { class: 'ghost small', title: 'Download as a file' }),
+            button('Export', () => exportSave(record), { class: 'quiet small', title: 'Download as a file' }),
             del,
           ),
         );
@@ -410,10 +421,11 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
     };
     const tabs = el(
       'div',
-      { class: 'tabs' },
+      { class: 'ff-tabs', role: 'tablist' },
       ...(['graphics', 'audio', 'controls'] as const).map((t) =>
         button(t[0]!.toUpperCase() + t.slice(1), () => renderSettings(t), {
-          class: t === tab ? 'active' : '',
+          role: 'tab',
+          'aria-selected': t === tab ? 'true' : 'false',
         }),
       ),
     );
@@ -532,9 +544,9 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
         el('div', { class: 'note' }, 'Changing keys comes later.'),
       );
     }
+    tabSlot.replaceChildren(tabs);
     card.replaceChildren(
       header('Settings'),
-      tabs,
       ...body,
       el(
         'div',
@@ -546,7 +558,7 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
             changed();
             renderSettings(tab);
           },
-          { class: 'ghost' },
+          { class: 'quiet' },
         ),
       ),
     );
@@ -559,21 +571,22 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
       if (!confirmQuit) {
         confirmQuit = true;
         quit.textContent = 'Leave without saving?';
-        quit.classList.add('danger');
+        quit.classList.replace('quiet', 'danger');
         return;
       }
       host.quitToMenu();
     });
+    quit.className = 'big quiet';
     const code = inGame ? encodeMapCode(inGame.seed, inGame.map) : '';
     card.append(
       el('div', { class: 'shell-title small' }, el('h1', {}, 'Firstfolk'), el('p', {}, 'Paused')),
       el(
         'div',
         { class: 'shell-buttons' },
-        button('Resume', () => show(null), { class: 'primary', autofocus: true }),
-        button('Save game', () => show('save')),
-        button('Load game', () => show('load')),
-        button('Settings', () => show('settings')),
+        button('Resume', () => show(null), { class: 'big primary', autofocus: true }),
+        button('Save game', () => show('save'), { class: 'big' }),
+        button('Load game', () => show('load'), { class: 'big' }),
+        button('Settings', () => show('settings'), { class: 'big' }),
         quit,
       ),
       el('div', { class: 'shell-foot' }, `World ${code}`),

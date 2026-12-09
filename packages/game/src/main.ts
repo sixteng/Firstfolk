@@ -23,6 +23,7 @@ import type { GameSetup, SaveGame } from './sim/saveGame';
 import { loadPrefs, pixelRatioFor, type Prefs } from './shell/prefs';
 import { getSave, type SaveRecord } from './shell/saveStore';
 import { createShell, type Launch, type Shell } from './shell/shell';
+import './ui/theme.css';
 import { createPlayerUi, type PlayerUi } from './ui/playerUi';
 
 declare global {
