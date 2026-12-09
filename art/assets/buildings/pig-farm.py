@@ -10,6 +10,7 @@ import math
 import kit
 from kit import C, mix
 from parts import settlement as st, farmyard as fy
+from parts import yards as Y
 
 META = {
     "id": "pig-farm",
@@ -95,6 +96,27 @@ def build(a):
             kit.stump(p, cx - w / 2 - .25, cy + d / 2 + .1, s=r.uniform(.8, 1.0))
         elif e == "bench":
             st.bench(p, cx - .2, cy - d / 2 - .35, L=.7)
+
+    # ---- back (batch 6, every side counts): the pen fence wraps round behind the sty into a back run
+    # with its own wallow and trough, so the sty reads as a pig farm from every turn
+    rr = Y.rng(a, 91)
+    yb = cy + d / 2
+    ry = yb + 1.15
+    rxl, rxr = cx - w / 2 + .3, cx + w / 2 + .55
+    p.stage = 1
+    fy.mud(p, (rxl + rxr) / 2 + .35, yb + .62, (rxr - rxl) / 2 - .35, .45, seed=v + 5, puddles=1)
+    p.stage = 2
+    run = [(rxl, yb - .05), (rxl, ry), (rxr, ry), (rxr, y1)]
+    if fence == "rail":
+        fy.rail_fence(p, run)
+    else:
+        fy.wattle_fence(p, run)
+    p.stage = 5
+    fy.trough(p, rxl + .75, ry - .32, yaw=0, L=1.0, fill=mix(C["dirt"], C["grain"], .35))
+    fy.bucket(p, rxl - .3, ry - .1)
+    Y.back_window(a, cx - .35, yb, z0 + .55, w=.22, h=.2)
+    p.box((.5, .08, .42), loc=(cx + .55, yb + .03, z0 + .21), colour=C["door"], wobble=0)         # a low muck-out hatch
+    fy.patch(p, rxl - .55, yb - .45, .35, .3, C["mud"], C["dirt_dark"], seed=v + 6, f=4, z=.1, h=.2)   # dung heap
 
     a.socket("door", (door_x, cy - d / 2 - .3, 0))
     a.socket("entry", (door_x, cy - d / 2 - 1.25, 0))

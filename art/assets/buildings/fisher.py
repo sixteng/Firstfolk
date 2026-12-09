@@ -9,6 +9,8 @@ import kit
 from kit import C, mix
 from parts import farmstead as fs
 from parts import settlement as st
+from parts import yards as Y
+from parts import food
 
 META = {
     "id": "fisher",
@@ -90,6 +92,35 @@ def build(a):
         fs.bucket(p, jx + .15, -2.2, z=.37, s=.8)
     if r.random() < .6:
         p.limb((jx - .25, -2.5, .37), (jx - .45, -1.2, 1.5), .02, .015, seg=4, colour=C["plank"])     # fishing rod leant on the jetty
+
+    # ---- back (batch 6, every side counts): fish drying under the back eaves, a smoke barrel, a back window,
+    # and a second boat turned over on trestles, so a boat shows from every turn
+    rr = Y.rng(a, 71)
+    yb = hy + d / 2
+    Y.back_window(a, hx - .35, yb, z0 + .62, w=.24, h=.22)
+    zr = z0 + hgt - .12
+    p.limb((hx + .05, yb + .28, zr), (hx + w / 2 + .05, yb + .28, zr), .02, .02, seg=4, colour=C["bark"])
+    for x in (hx + w / 2 - .02,):
+        p.limb((x, yb + .02, zr), (x, yb + .28, zr), .02, .02, seg=4, colour=C["bark"])
+    for i in range(4):
+        food.hanging_fish(p, hx + .2 + i * .22, yb + .28, zr - .02)
+    bx, by = hx + w / 2 - .15, yb + .55
+    p.cyl(.2, .18, .55, loc=(bx, by, .275), seg=10, colour=lambda co, n: C["iron"] if abs(co.z - .1) < .03 or
+          abs(co.z - .45) < .03 else (mix(C["plank_dark"], C["soot"], .5) if co.z > .48 else C["plank_dark"]))
+    p.cyl(.22, .22, .04, loc=(bx, by, .57), seg=10, colour=C["beam"], smooth_shade=False)                # lid
+    p.limb((bx - .12, by, .6), (bx + .12, by, .6), .015, .015, seg=3, colour=C["iron"])                  # handle
+    ux, uy, L = hx - 1.1, yb + .62, 1.35
+    for u in (-.4, .4):                                                                                    # trestles
+        p.box((.06, .5, .06), loc=(ux + u, uy, .3), colour=C["bark"], wobble=0)
+        for sy in (-1, 1):
+            p.limb((ux + u, uy + sy * .2, 0), (ux + u, uy + sy * .2, .3), .025, .025, seg=4, colour=C["bark"])
+    p.mark()
+    fs.rowboat(p, 0, 0, yaw=0, L=L, wd=.56, colour=(C["plank_dark"] if boat == C["plank"] else C["plank"]), oars=False)
+    for vv in p.since():                                                                                   # keel up
+        vv.co.y, vv.co.z = -vv.co.y, .72 - vv.co.z
+        vv.co.x += ux
+        vv.co.y += uy
+    p.limb((ux - .5, uy - .3, .0), (ux - .1, uy - .32, .8), .018, .015, seg=4, colour=C["plank"])         # an oar leant on it
 
     a.socket("out_0", (hx + .25, -.75, 0), yaw=0)                   # fish crates at the foot of the steps
     a.socket("work_0", (jx, -2.35, .37), yaw=0)                      # the fisher stands at the jetty end

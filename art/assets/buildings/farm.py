@@ -9,6 +9,7 @@ import kit
 from kit import C, mix, smooth
 from parts import farmstead as fs
 from parts import settlement as st
+from parts import yards as Y
 
 META = {
     "id": "farm",
@@ -104,6 +105,22 @@ def build(a):
         st.barrel(p, hx + hw / 2 + .22, hy - hd / 2 + .15)
     if r.random() < .5:
         st.bench(p, hx - .6, hy - hd / 2 - .35, L=.7)
+
+    # ---- back (batch 6, every side counts): a second, smaller rick tucked behind between house and barn,
+    # a loft hatch in the barn's back gable, a back door and windows on the farmhouse, a harrow on the barn wall
+    rr = Y.rng(a, 111)
+    yb, hb_ = by + bd / 2, hy + hd / 2
+    fs.hay_rick(p, bx - bw / 2 - .45, hb_ + .75, r=.5, h=1.25, seed=v + 3)
+    Y.back_door(a, hx + .55, hb_, z0, w=.44, h=.76)
+    Y.back_window(a, hx - .45, hb_, z0 + .65)
+    yh = yb + .07
+    Y.ridge_pennant(p, bx, yb + .2, .14 + bh + brise - .05, C["p_blue"], h=.6)                              # colour from every side
+    p.box((.5, .07, .45), loc=(bx, yh + .01, .14 + bh + brise * .35), colour=C["door"], wobble=0)          # back loft hatch
+    p.box((.62, .08, .07), loc=(bx, yh + .02, .14 + bh + brise * .35 + .27), colour=C["beam"], wobble=0)
+    for k in range(5):                                                                                      # harrow hung on the wall
+        p.box((.05, .04, .7), loc=(bx + .3 + k * .16, yh + .02, .75), colour=C["beam"], wobble=0)
+    for z in (.5, 1.0):
+        p.box((.75, .045, .05), loc=(bx + .62, yh + .05, z), colour=C["plank_dark"], wobble=0)
 
     a.socket("out_0", (bx - .25, by - bd / 2 - .5, .06), yaw=0)             # sheaves on the threshing apron
     a.socket("work_0", (bx + .55, by - bd / 2 - .95, 0), yaw=math.pi)

@@ -9,6 +9,7 @@ import math
 import kit
 from kit import C, mix, smooth
 from parts import producers as pr
+from parts import yards as Y
 
 META = {
     "id": "quarry",              # = building id in mods/base/production.json
@@ -75,6 +76,26 @@ def build(a):
     if r.random() < .6:
         p.cyl(.12, .1, .22, loc=(bx + .85, by + .1, .11), seg=8, colour=C["plank_dark"])
     a.socket("out_0", (1.05, -.55, 0), yaw=0)        # dressed stone stacks here, by the hoist
+
+    # ---- back (batch 6, every side counts): dressed blocks stacked behind the shed on skids, a back
+    # window, a lean-to rack of crowbars and wedges; the hoist already pokes over the roof from most turns
+    rr = Y.rng(a, 81)
+    yb = hy + d / 2
+    Y.back_window(a, hx + .3, yb, z0 + .62, w=.24, h=.22)
+    sx0 = hx - w / 2 + .35
+    for u in (-.05, .55):                                                   # skids under the stack
+        p.box((1.2, .09, .08), loc=(sx0 + .45, yb + .42 + u, .04), colour=C["beam"], wobble=0)
+    for i in range(4):
+        for j in range(2):
+            Y.block(p, (sx0 + i * .34, yb + .42 + j * .3, .08), yaw=rr.uniform(-.06, .06))
+    for i in range(1 + v % 2 + 1):
+        Y.block(p, (sx0 + .17 + i * .34, yb + .55, .3), yaw=rr.uniform(-.1, .1))
+    rx = hx + w / 2 - .25                                                    # tool rack on the back wall
+    p.box((.7, .05, .06), loc=(rx - .1, yb + .1, z0 + .75), colour=C["beam"], wobble=0)
+    for k in range(3):
+        p.limb((rx - .35 + k * .2, yb + .2, .02), (rx - .35 + k * .2 + .04, yb + .12, z0 + .8), .018, .016, seg=4,
+               colour=C["iron"] if k != 1 else C["plank_dark"])
+    pr.rough_stone(p, (rx + .15, yb + .55, .1), (.22, .2, .15), seed=v + 11)
 
     kit.banner(p, hx - w / 2 - .1, hy + d / 2 - .05, 0, C["p_blue"], h=r.uniform(1.2, 1.45))
     a.socket("door", (door_x, hy - d / 2 - .28, 0))

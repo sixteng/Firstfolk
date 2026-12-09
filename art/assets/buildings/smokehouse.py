@@ -12,6 +12,7 @@ from mathutils import noise, Vector
 from parts import food as fd
 from parts import settlement as st
 from parts import producers as pr
+from parts import yards as Y
 
 META = {
     "id": "smokehouse",
@@ -133,6 +134,7 @@ def build(a):
     a.socket("in_1", (lx, cy, .06), yaw=math.pi / 2)                       # salt / firewood under the log store
     a.socket("in_0", (cx + w / 2 + .55, cy - .1, 0), yaw=math.pi / 2)     # meat / fish on the right
     a.socket("out_0", (cx + .5, cy - d / 2 - 1.0, 0), yaw=0)              # preserved food in front
+    Y.ridge_pennant(p, cx + w / 2 - .02, cy, z0 + hgt + pitch - .08, C["p_blue"], h=.6)   # batch 6: colour from every side
     kit.banner(p, cx + w / 2 + .15, cy + d / 2, 0, C["p_blue"], h=r.uniform(1.3, 1.5))
     if r.random() < .6:
         kit.stump(p, cx - w / 2 - .35, cy - d / 2 - .55, s=.8)

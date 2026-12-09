@@ -11,6 +11,7 @@ import math
 import kit
 from kit import C, mix, smooth
 from parts import producers as pr
+from parts import yards as Y
 
 META = {
     "id": "sawmill",             # = building id in mods/base/production.json
@@ -122,6 +123,7 @@ def build(a):
     a.socket("out_0", (sx + .1, sy + .15, .08), yaw=0)
     a.socket("out_1", (ox + .1, oy - od / 2 - .85, 0), yaw=0)
 
+    Y.ridge_pennant(p, sx + sw / 2 - .1, sy - sd / 2 - .05, front_h + .05, C["p_blue"], h=.6)   # batch 6: colour from every side
     kit.banner(p, sx - sw / 2 - .05, sy + sd / 2 - .1, 0, C["p_blue"], h=r.uniform(1.4, 1.7))
     extras = ["barrel", "grindstone", "stump", "bench"]
     r.shuffle(extras)
