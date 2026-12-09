@@ -40,6 +40,8 @@ describe('prospecting in the game', () => {
     const { c, coal } = start();
     const spot = c.exec(`build-spot building ${coal.col} ${coal.row} 2`).value as Tile;
     expect(spot).not.toBeNull();
+    // A coal mine unlocks with the first coal find anywhere; past that, each mine still needs a find in reach.
+    c.exec('unlock coal-mine; step');
     expect(canPlace(c, 'coal-mine', spot)).toBe('no-find');
     // Other buildings don't care.
     expect(canPlace(c, 'woodcutter', spot)).toBeNull();

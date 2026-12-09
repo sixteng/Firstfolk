@@ -46,6 +46,7 @@ describe('building unlocks', () => {
         'farm',
         'fisher',
         'forester',
+        'prospector',
         'quarry',
         'sheep-farm',
         'smokehouse',
