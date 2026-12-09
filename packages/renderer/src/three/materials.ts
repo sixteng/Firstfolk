@@ -21,7 +21,6 @@ import {
   select,
   sin,
   smoothstep,
-  time,
   uniform,
   vec2,
   vec3,
@@ -48,6 +47,8 @@ export function sharedUniforms() {
     lightXZ: uniform(new THREE.Vector2(-0.7, 0.7)),
     /** 0..1: how strongly hex tile outlines are drawn on the terrain. */
     grid: uniform(0),
+    /** Animation clock in seconds (sails, bobbing, water), from the renderer's clock so a debug view can pause it. */
+    seconds: uniform(0),
   };
 }
 export type SharedUniforms = ReturnType<typeof sharedUniforms>;
@@ -90,7 +91,7 @@ export function modelMaterial(u: SharedUniforms, snowColour: THREE.Color): THREE
   const progress = inst.x;
 
   const shown = progress.greaterThan(stage.x).and(progress.lessThan(stage.y));
-  const bob = abs(sin(time.mul(11).add(inst.z)))
+  const bob = abs(sin(u.seconds.mul(11).add(inst.z)))
     .mul(0.05)
     .mul(inst.w);
   // Turning parts (mill sails) turn about their hub while the building works. A working
@@ -101,7 +102,7 @@ export function modelMaterial(u: SharedUniforms, snowColour: THREE.Color): THREE
   const facing = spin.w.sub(SPIN_FLAG);
   const axis = vec3(sin(facing), 0, cos(facing));
   const working = inst.z.greaterThan(BUILDING_WORKING / 2);
-  const angle = select(working, time.mul(SAIL_TURNS_PER_SECOND * Math.PI * 2), float(0));
+  const angle = select(working, u.seconds.mul(SAIL_TURNS_PER_SECOND * Math.PI * 2), float(0));
   const c = cos(angle);
   const s = sin(angle);
   const arm = positionGeometry.sub(hub);
@@ -354,12 +355,12 @@ export function waterMaterial(
   const deepCol = vec3(colours.deep.r, colours.deep.g, colours.deep.b);
   const foamCol = vec3(colours.foam.r, colours.foam.g, colours.foam.b);
   const xz = positionWorld.xz;
-  const drift = vec2(time.mul(0.07), time.mul(0.05));
+  const drift = vec2(u.seconds.mul(0.07), u.seconds.mul(0.05));
   const ripple = mx_noise_float(xz.mul(0.9).add(drift)).add(mx_noise_float(xz.mul(2.3).sub(drift)).mul(0.5));
   // How deep the water is here: its surface above the ground below.
   const below = positionWorld.y.sub(floor);
   // Foam: a thin line where the ground comes up to the surface, breathing in and out.
-  const swell = sin(time.mul(1.1).add(xz.x.mul(0.6)).add(xz.y.mul(0.4))).mul(0.04);
+  const swell = sin(u.seconds.mul(1.1).add(xz.x.mul(0.6)).add(xz.y.mul(0.4))).mul(0.04);
   const foam = float(1).sub(smoothstep(0.02, 0.16, below.add(ripple.mul(0.05)).add(swell)));
   m.colorNode = Fn(() => {
     const colour = mix(shallowCol, deepCol, smoothstep(0.1, 1.2, below)).toVar();

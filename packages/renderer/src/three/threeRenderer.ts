@@ -98,6 +98,24 @@ const TREE_REBUILDS_PER_FRAME = 6;
 /** Chunks whose terrain is rebuilt per frame once a neighbouring chunk arrives. */
 const TERRAIN_REBUILDS_PER_FRAME = 3;
 const SQRT3 = 1.7320508075688772;
+/** Tiles this close to a chunk's edge share terrain corners with the neighbouring chunk. */
+const EDGE_TILES = 2;
+
+/** True if any height within EDGE_TILES of the chunk's edge differs. */
+export function heightsChangedNearEdge(
+  before: ArrayLike<number> | null,
+  after: ArrayLike<number> | null,
+): boolean {
+  if (!before || !after) return before !== after;
+  for (let i = 0; i < CHUNK_TILES; i++) {
+    const c = i & (CHUNK_SIZE - 1);
+    const r = i >> CHUNK_SHIFT;
+    const edge =
+      c < EDGE_TILES || r < EDGE_TILES || c >= CHUNK_SIZE - EDGE_TILES || r >= CHUNK_SIZE - EDGE_TILES;
+    if (edge && before[i] !== after[i]) return true;
+  }
+  return false;
+}
 
 interface ChunkView {
   data: WorldChunkData;
@@ -146,6 +164,7 @@ export async function createThreeRenderer(
   renderer.setPixelRatio(options.pixelRatio ?? Math.min(window.devicePixelRatio, 2));
 
   const manifest: AssetManifest = options.assets ?? EMPTY_MANIFEST;
+  const animClock = options.clock ?? (() => performance.now());
   const library = new ModelLibrary(manifest, options.assetUrl ?? (() => null));
   library.preload();
 
@@ -582,6 +601,10 @@ export async function createThreeRenderer(
   };
 
   const applyChunk = (chunk: WorldChunkData) => {
+    const old = chunks.get(chunk.index);
+    // The game reshaped ground near the chunk's edge (a building's pad): the neighbours
+    // share those corners, so their terrain and trees are rebuilt too.
+    const reshaped = old !== undefined && heightsChangedNearEdge(old.data.height, chunk.height);
     removeChunk(chunk.index);
     const base = {
       col: (chunk.index % widthChunks) * CHUNK_SIZE,
@@ -631,12 +654,14 @@ export async function createThreeRenderer(
         const z = cz + dz;
         if (x < 0 || z < 0 || x >= widthChunks || z >= heightChunks) continue;
         const n = chunks.get(z * widthChunks + x);
-        if (n?.missing) n.stale = true;
+        if (!n) continue;
+        if (n.missing || reshaped) n.stale = true;
+        if (reshaped) n.treeKey = '';
       }
     }
   };
 
-  /** Rebuild a chunk's terrain mesh in place, keeping its trees. */
+  /** Rebuild a chunk's terrain mesh in place, keeping its trees (a reshape clears treeKey to rebuild them). */
   const rebuildTerrain = (view: ChunkView) => {
     const base = {
       col: (view.data.index % widthChunks) * CHUNK_SIZE,
@@ -775,7 +800,7 @@ export async function createThreeRenderer(
 
     update(snapshot: FrameSnapshot) {
       frame = snapshot;
-      const now = performance.now();
+      const now = animClock();
       entities.update(snapshot, now);
       logisticsMap.track(entities.walkerPositions(now));
       const world = snapshot.world;
@@ -846,7 +871,8 @@ export async function createThreeRenderer(
     },
 
     render(alpha: number) {
-      const now = performance.now();
+      const now = animClock();
+      uniforms.seconds.value = now / 1000;
       const detail = camera.zoom >= DETAIL_ZOOM;
       const map = camera.zoom < MAP_ZOOM;
       const sky = skyAt(frame?.time, overrides, alpha);
@@ -960,6 +986,16 @@ export async function createThreeRenderer(
     },
 
     assetStatus: () => ({ loading: library.loading, failed: [...library.failed] }),
+
+    tileToScreen(col: number, row: number) {
+      if (!tileOf(col, row) || col < 0 || row < 0) return null;
+      const p = offsetToWorld(col, row, HEX_RADIUS);
+      position.set(p.x, groundAt(p.x, p.y) ?? 0, p.y).project(camera);
+      return {
+        x: ((position.x + 1) / 2) * canvas.clientWidth,
+        y: ((1 - position.y) / 2) * canvas.clientHeight,
+      };
+    },
 
     pickTile(x: number, y: number) {
       return pickTile(x, y, {

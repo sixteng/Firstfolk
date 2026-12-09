@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Firstfolk · graphics gallery</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #1d2329;
+        font-family: system-ui, sans-serif;
+      }
+      #view {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+        cursor: grab;
+      }
+      #labels {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        overflow: hidden;
+      }
+      #labels div {
+        position: absolute;
+        left: 0;
+        top: 0;
+        transform: translate(-50%, 0);
+        padding: 1px 5px;
+        border-radius: 4px;
+        background: rgb(20 24 28 / 0.72);
+        color: #f2ead8;
+        font:
+          11px/1.3 ui-monospace,
+          monospace;
+        white-space: nowrap;
+      }
+      #labels div.heading {
+        font:
+          bold 15px/1.3 system-ui,
+          sans-serif;
+        background: rgb(46 32 21 / 0.9);
+        border: 1px solid #94683d;
+        transform: none;
+      }
+      #labels div.selected {
+        background: #b8861b;
+        color: #fff;
+      }
+      .panel {
+        position: fixed;
+        z-index: 5;
+        padding: 8px 10px;
+        border-radius: 6px;
+        background: rgb(30 26 22 / 0.92);
+        border: 1px solid #94683d;
+        color: #f2ead8;
+        font:
+          12px/1.6 system-ui,
+          sans-serif;
+      }
+      .panel button,
+      .panel select,
+      .panel input {
+        font: inherit;
+      }
+      .panel input[type='number'] {
+        width: 4em;
+      }
+      #bar {
+        top: 8px;
+        left: 8px;
+        right: 8px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 14px;
+        align-items: center;
+      }
+      #terrain {
+        top: 64px;
+        right: 8px;
+        width: 290px;
+      }
+      #terrain h3 {
+        margin: 0 0 4px;
+        font-size: 13px;
+      }
+      #terrain .grid {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 2px 8px;
+        align-items: center;
+      }
+      #terrain .note {
+        color: #d9c39a;
+        font-size: 11px;
+      }
+      #terrain .bad {
+        color: #ff8a80;
+      }
+      #status {
+        bottom: 8px;
+        left: 8px;
+        white-space: pre;
+        font-family: ui-monospace, monospace;
+        font-size: 11px;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="labels"></div>
+    <div id="bar" class="panel"></div>
+    <div id="terrain" class="panel" hidden></div>
+    <div id="status" class="panel"></div>
+    <script type="module" src="/src/debug/gallery.ts"></script>
+  </body>
+</html>

@@ -1,21 +1,12 @@
-import assets from '@game/mod-base/assets.json';
 import type { LogisticsSnapshot } from '@game/logistics';
 import type { PopulationSnapshot } from '@game/population';
 import type { ProductionSnapshot } from '@game/production';
-import {
-  CATALOG_PREFIX,
-  createThreeRenderer,
-  withArtCatalog,
-  type ArtCatalog,
-  type AssetManifest,
-  type FrameSnapshot,
-  type Renderer,
-} from '@game/renderer';
+import { createThreeRenderer, type FrameSnapshot, type Renderer } from '@game/renderer';
 import { TICKS_PER_SECOND, type Snapshot } from '@game/sim';
 import type { TimeSnapshot } from '@game/time';
 import type { TradeSnapshot } from '@game/trade';
 import type { WorldSnapshot } from '@game/world';
-import palette from '../../../art/palette.json';
+import { MANIFEST, modelUrl } from './art';
 import { createDevConsole, type GameConsoleApi } from './console/devConsole';
 import type { ConsoleResult } from './console/format';
 import type { FromWorker, ToWorker } from './sim/protocol';
@@ -42,40 +33,6 @@ const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const hud = document.querySelector<HTMLElement>('#hud')!;
 /** Map chunks asked for per request. */
 const VIEW_BATCH = 4;
-
-/** Every model file under art/models, by its path there, as a URL the browser can fetch. */
-const MODEL_URLS = import.meta.glob('../../../art/models/**/*.glb', {
-  query: '?url',
-  import: 'default',
-  eager: true,
-}) as Record<string, string>;
-const MODEL_ROOT = '../../../art/models/';
-/** The art catalog's models and animation bakes (mods/base/art), and the catalog itself if the art pipeline has written it. */
-const CATALOG_URLS = import.meta.glob(
-  [
-    '../../../mods/base/art/**/*.glb',
-    '../../../mods/base/art/**/*.bin',
-    '../../../mods/base/art/models/**/*.json',
-  ],
-  {
-    query: '?url',
-    import: 'default',
-    eager: true,
-  },
-) as Record<string, string>;
-const CATALOG_ROOT = '../../../mods/base/art/';
-const CATALOG = Object.values(
-  import.meta.glob('../../../mods/base/art/assets.json', { import: 'default', eager: true }),
-)[0] as ArtCatalog | undefined;
-
-/** The base game's asset manifest with the art palette and the art catalog filled in. */
-const MANIFEST = withArtCatalog({ ...assets, palette: palette.colours } as unknown as AssetManifest, CATALOG);
-
-function modelUrl(file: string): string | null {
-  if (file.startsWith(CATALOG_PREFIX))
-    return CATALOG_URLS[CATALOG_ROOT + file.slice(CATALOG_PREFIX.length)] ?? null;
-  return MODEL_URLS[MODEL_ROOT + file] ?? null;
-}
 
 /** Status value of a production building that is working (see @game/production). */
 const WORKING = 0;
