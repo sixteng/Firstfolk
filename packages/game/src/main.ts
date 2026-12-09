@@ -144,6 +144,7 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
       radius: d.radius,
       network: d.network,
       hq: d.hq,
+      ...(d.type ? { type: d.type } : {}),
     })),
     goods: logistics?.goods,
     porters: logistics?.porters,

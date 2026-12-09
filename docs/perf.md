@@ -110,3 +110,13 @@ What changed:
 3. **Low nature casts no shadow:** grass, flowers, small bushes, stones and stumps (under 0.3 world units). Shadow-casting is decided from each model's height, so new art follows the same rule.
 
 The step 3 idea, simpler trees far away, isn't needed. The camera is orthographic, so no part of the view is "far", and the view now holds 60 fps at every zoom that has shadows.
+
+## Wheat fields (2026-12-09)
+
+A small town (21 buildings, 5 depots) ran at 28 fps with 400 ms hitches. The cause was the fields that follow the ground (each farm's fields draped over the terrain as one model):
+
+- **Every farm was draped again whenever any map chunk changed** (a tree grew, a path wore in, a pad was levelled anywhere on the map), about once a second in a living town. Draping a farm took about 190 ms.
+- Now a farm's fields are draped again only when their own layout, models or the heights under them change. At most one farm is draped per frame; the others keep their last fields until their turn.
+- Draping is about 7× faster (190 → 27 ms per farm in headless Chrome): `groundAt` keeps the heights of the last tile it read instead of looking up and allocating them on every call, and the slope for each vertex's normal takes two extra samples instead of four. `groundAt` also serves every settler, tree and pile, so those got cheaper too.
+
+Still the biggest share of the triangles: mature trees (700–1,100 triangles each, about 1,300 on screen in a forested view, drawn twice with the shadow pass).

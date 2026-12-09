@@ -71,6 +71,8 @@ export interface FrameDepot {
   network: number;
   /** The headquarters: drawn with its own model. */
   hq?: boolean;
+  /** Its depot type (mountain-depot), drawn with that type's art; left out for a plain depot. */
+  type?: string;
   /** Model variant to draw; left out, the tile's hash picks one (debug views set it). */
   variant?: number;
   /**

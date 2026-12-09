@@ -38,8 +38,13 @@ export interface BuildConfig {
    */
   mountain: {
     terrains: string[];
-    /** Building types allowed there: mines, quarries, the prospector's hut. */
+    /**
+     * Types allowed there: mines, quarries, the prospector's hut, the mountain
+     * depot. Any kind may name its type (a depot names "mountain-depot").
+     */
     buildings: string[];
+    /** Types that go ONLY on these terrains (the mountain depot). Must be in `buildings` too. */
+    only: string[];
     /** Steepest height step to a neighbour there (instead of maxSlope). */
     maxSlope: number;
   };

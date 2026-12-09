@@ -105,6 +105,31 @@ describe('build rules', () => {
     expect(world.canBuild(20, 20, 'building', 'coal-mine')).toBe('too-steep');
   });
 
+  it('puts a mountain-only depot type on mountain ground and nowhere else', () => {
+    const { sim, world } = makeSim([], {
+      build: {
+        unbuildableTerrains: [],
+        maxSlope: 3,
+        mountain: {
+          terrains: ['mountain'],
+          buildings: ['coal-mine', 'mountain-depot'],
+          only: ['mountain-depot'],
+          maxSlope: 4,
+        },
+      },
+    });
+    const ws = sim.stateOf<{ terrain: DenseLayerWriter }>('world');
+    for (let row = 10; row < 30; row++)
+      for (let col = 10; col < 30; col++) ws.terrain.set(col, row, world.terrainId('mountain'));
+    expect(world.canBuild(20, 20, 'depot', 'mountain-depot')).toBeNull();
+    expect(world.canBuild(20, 20, 'depot')).toBe('mountain');
+    // Only a depot may name it: a house can't sneak up by naming a mountain building.
+    expect(world.canBuild(20, 20, 'house', 'coal-mine')).toBe('mountain');
+    expect(world.canBuild(40, 40, 'depot', 'mountain-depot')).toBe('not-mountain');
+    expect(world.canBuild(40, 40, 'depot')).toBeNull();
+    expect(sim.query('can-build', ['depot', '20', '20', 'mountain-depot'])).toMatchObject({ ok: true });
+  });
+
   it('keeps the pad away from cliff edges', () => {
     const { sim, world } = makeSim([], { cliffStep: 4 });
     const { height } = sim.stateOf<{ height: DenseLayerWriter }>('world');

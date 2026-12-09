@@ -1,297 +1,302 @@
 {
- "bakery": {
-  "kind": "building",
-  "hash": "147d1e82f2308bac",
-  "placeholder": false
- },
- "beer": {
-  "kind": "good",
-  "hash": "204818af1ba10088",
-  "placeholder": false
- },
- "bread": {
-  "kind": "good",
-  "hash": "b22a6161cba114bf",
-  "placeholder": false
- },
- "brewery": {
-  "kind": "building",
-  "hash": "33b9011914c0cc60",
-  "placeholder": false
- },
- "bricks": {
-  "kind": "good",
-  "hash": "cae80a91e3c1bff0",
-  "placeholder": false
- },
- "butcher": {
-  "kind": "building",
-  "hash": "32aaa3488f6c10ac",
-  "placeholder": false
- },
- "charcoal": {
-  "kind": "good",
-  "hash": "4168c311cad66373",
-  "placeholder": false
- },
- "charcoal-burner": {
-  "kind": "building",
-  "hash": "e1721aa0c5d4ca29",
-  "placeholder": false
- },
- "clay": {
-  "kind": "good",
-  "hash": "899fb7436f8c5b73",
-  "placeholder": false
- },
- "clay-pit": {
-  "kind": "building",
-  "hash": "ea22d93c4f49d8e2",
-  "placeholder": false
- },
- "cloth": {
-  "kind": "good",
-  "hash": "99d245240ce693d1",
-  "placeholder": false
- },
- "coal": {
-  "kind": "good",
-  "hash": "44c5875fc885e0a4",
-  "placeholder": false
- },
- "coal-mine": {
-  "kind": "building",
-  "hash": "1b0a42f0e4aebeb0",
-  "placeholder": false
- },
- "depot": {
-  "kind": "building",
-  "hash": "154539526136ebaf",
-  "placeholder": false
- },
- "farm": {
-  "kind": "building",
-  "hash": "7e5373bcb76a475a",
-  "placeholder": false
- },
- "firewood": {
-  "kind": "good",
-  "hash": "af975c135db5683a",
-  "placeholder": false
- },
- "fish": {
-  "kind": "good",
-  "hash": "4c8857464b13e65c",
-  "placeholder": false
- },
- "fisher": {
-  "kind": "building",
-  "hash": "95baaca793a8c8ed",
-  "placeholder": false
- },
- "flour": {
-  "kind": "good",
-  "hash": "5ddf905ca3095af9",
-  "placeholder": false
- },
- "forester": {
-  "kind": "building",
-  "hash": "d018da80d50b6093",
-  "placeholder": true
- },
- "headquarters": {
-  "kind": "building",
-  "hash": "5494a52a1d361836",
-  "placeholder": false
- },
- "hides": {
-  "kind": "good",
-  "hash": "b50ce4baad045f0c",
-  "placeholder": false
- },
- "house": {
-  "kind": "building",
-  "hash": "1e4f56609187e9dc",
-  "placeholder": false
- },
- "iron": {
-  "kind": "good",
-  "hash": "9449093e19d561a4",
-  "placeholder": false
- },
- "iron-mine": {
-  "kind": "building",
-  "hash": "c1c4a5811518c174",
-  "placeholder": false
- },
- "iron-ore": {
-  "kind": "good",
-  "hash": "b89b4a3801d9ccec",
-  "placeholder": false
- },
- "kiln": {
-  "kind": "building",
-  "hash": "ca40fd9e3827b2f0",
-  "placeholder": false
- },
- "leather": {
-  "kind": "good",
-  "hash": "c7793d9a25ddb8be",
-  "placeholder": false
- },
- "logs": {
-  "kind": "good",
-  "hash": "8441f25a823f61c8",
-  "placeholder": false
- },
- "meat": {
-  "kind": "good",
-  "hash": "f2e6f7705cc52cb2",
-  "placeholder": false
- },
- "mill": {
-  "kind": "building",
-  "hash": "2219569dc5aa2340",
-  "placeholder": false
- },
- "offcuts": {
-  "kind": "good",
-  "hash": "c07fba4b9f2c4a7a",
-  "placeholder": false
- },
- "pig-farm": {
-  "kind": "building",
-  "hash": "24a4532f6c9bcd2a",
-  "placeholder": false
- },
- "pigs": {
-  "kind": "good",
-  "hash": "8a8de949963afbb3",
-  "placeholder": false
- },
- "planks": {
-  "kind": "good",
-  "hash": "216e548c25597720",
-  "placeholder": false
- },
- "preserved-food": {
-  "kind": "good",
-  "hash": "5b6c751092d610df",
-  "placeholder": false
- },
- "prospector": {
-  "kind": "building",
-  "hash": "0ee1025ef0464f4a",
-  "placeholder": false
- },
- "quarry": {
-  "kind": "building",
-  "hash": "e692d8be1ea48858",
-  "placeholder": false
- },
- "salt": {
-  "kind": "good",
-  "hash": "b426581805f5d50c",
-  "placeholder": false
- },
- "salt-works": {
-  "kind": "building",
-  "hash": "258c48e644f3aa4b",
-  "placeholder": false
- },
- "sawmill": {
-  "kind": "building",
-  "hash": "6ad10cf5cb59f23d",
-  "placeholder": false
- },
- "sheep-farm": {
-  "kind": "building",
-  "hash": "cd87eafe8ce71091",
-  "placeholder": false
- },
- "smelter": {
-  "kind": "building",
-  "hash": "31f06679e0d7f0d7",
-  "placeholder": false
- },
- "smokehouse": {
-  "kind": "building",
-  "hash": "9af569f740aff05f",
-  "placeholder": false
- },
- "stone": {
-  "kind": "good",
-  "hash": "e2dece6eadd7c038",
-  "placeholder": false
- },
- "tannery": {
-  "kind": "building",
-  "hash": "90e3327f1e355dec",
-  "placeholder": false
- },
- "tools": {
-  "kind": "good",
-  "hash": "df7fc9549f5a29af",
-  "placeholder": false
- },
- "toolsmith": {
-  "kind": "building",
-  "hash": "3cd1203061593cbd",
-  "placeholder": false
- },
- "trade-house": {
-  "kind": "building",
-  "hash": "66eb36bb82b58529",
-  "placeholder": false
- },
- "water": {
-  "kind": "good",
-  "hash": "4f18aeb01d85866e",
-  "placeholder": false
- },
- "weapons": {
-  "kind": "good",
-  "hash": "75788734882604f2",
-  "placeholder": false
- },
- "weaponsmith": {
-  "kind": "building",
-  "hash": "634bb4431275eebb",
-  "placeholder": false
- },
- "weaver": {
-  "kind": "building",
-  "hash": "63d324eb7fe96447",
-  "placeholder": false
- },
- "well": {
-  "kind": "building",
-  "hash": "12c018b7d4ab7112",
-  "placeholder": false
- },
- "wheat": {
-  "kind": "good",
-  "hash": "860553e3ce34d177",
-  "placeholder": false
- },
- "woodcutter": {
-  "kind": "building",
-  "hash": "265e80966f2bfb6a",
-  "placeholder": false
- },
- "wooden-tools": {
-  "kind": "good",
-  "hash": "bec841fa3035774c",
-  "placeholder": true
- },
- "woodworker": {
-  "kind": "building",
-  "hash": "f3b4b0944dca9ec7",
-  "placeholder": true
- },
- "wool": {
-  "kind": "good",
-  "hash": "8213326342829983",
-  "placeholder": false
- }
+  "bakery": {
+    "kind": "building",
+    "hash": "147d1e82f2308bac",
+    "placeholder": false
+  },
+  "beer": {
+    "kind": "good",
+    "hash": "204818af1ba10088",
+    "placeholder": false
+  },
+  "bread": {
+    "kind": "good",
+    "hash": "b22a6161cba114bf",
+    "placeholder": false
+  },
+  "brewery": {
+    "kind": "building",
+    "hash": "33b9011914c0cc60",
+    "placeholder": false
+  },
+  "bricks": {
+    "kind": "good",
+    "hash": "cae80a91e3c1bff0",
+    "placeholder": false
+  },
+  "butcher": {
+    "kind": "building",
+    "hash": "32aaa3488f6c10ac",
+    "placeholder": false
+  },
+  "charcoal": {
+    "kind": "good",
+    "hash": "4168c311cad66373",
+    "placeholder": false
+  },
+  "charcoal-burner": {
+    "kind": "building",
+    "hash": "e1721aa0c5d4ca29",
+    "placeholder": false
+  },
+  "clay": {
+    "kind": "good",
+    "hash": "899fb7436f8c5b73",
+    "placeholder": false
+  },
+  "clay-pit": {
+    "kind": "building",
+    "hash": "ea22d93c4f49d8e2",
+    "placeholder": false
+  },
+  "cloth": {
+    "kind": "good",
+    "hash": "99d245240ce693d1",
+    "placeholder": false
+  },
+  "coal": {
+    "kind": "good",
+    "hash": "44c5875fc885e0a4",
+    "placeholder": false
+  },
+  "coal-mine": {
+    "kind": "building",
+    "hash": "1b0a42f0e4aebeb0",
+    "placeholder": false
+  },
+  "depot": {
+    "kind": "building",
+    "hash": "154539526136ebaf",
+    "placeholder": false
+  },
+  "farm": {
+    "kind": "building",
+    "hash": "7e5373bcb76a475a",
+    "placeholder": false
+  },
+  "firewood": {
+    "kind": "good",
+    "hash": "af975c135db5683a",
+    "placeholder": false
+  },
+  "fish": {
+    "kind": "good",
+    "hash": "4c8857464b13e65c",
+    "placeholder": false
+  },
+  "fisher": {
+    "kind": "building",
+    "hash": "95baaca793a8c8ed",
+    "placeholder": false
+  },
+  "flour": {
+    "kind": "good",
+    "hash": "5ddf905ca3095af9",
+    "placeholder": false
+  },
+  "forester": {
+    "kind": "building",
+    "hash": "d018da80d50b6093",
+    "placeholder": true
+  },
+  "headquarters": {
+    "kind": "building",
+    "hash": "5494a52a1d361836",
+    "placeholder": false
+  },
+  "hides": {
+    "kind": "good",
+    "hash": "b50ce4baad045f0c",
+    "placeholder": false
+  },
+  "house": {
+    "kind": "building",
+    "hash": "1e4f56609187e9dc",
+    "placeholder": false
+  },
+  "iron": {
+    "kind": "good",
+    "hash": "9449093e19d561a4",
+    "placeholder": false
+  },
+  "iron-mine": {
+    "kind": "building",
+    "hash": "c1c4a5811518c174",
+    "placeholder": false
+  },
+  "iron-ore": {
+    "kind": "good",
+    "hash": "b89b4a3801d9ccec",
+    "placeholder": false
+  },
+  "kiln": {
+    "kind": "building",
+    "hash": "ca40fd9e3827b2f0",
+    "placeholder": false
+  },
+  "leather": {
+    "kind": "good",
+    "hash": "c7793d9a25ddb8be",
+    "placeholder": false
+  },
+  "logs": {
+    "kind": "good",
+    "hash": "8441f25a823f61c8",
+    "placeholder": false
+  },
+  "meat": {
+    "kind": "good",
+    "hash": "f2e6f7705cc52cb2",
+    "placeholder": false
+  },
+  "mill": {
+    "kind": "building",
+    "hash": "2219569dc5aa2340",
+    "placeholder": false
+  },
+  "mountain-depot": {
+    "kind": "building",
+    "hash": "154539526136ebaf",
+    "placeholder": true
+  },
+  "offcuts": {
+    "kind": "good",
+    "hash": "c07fba4b9f2c4a7a",
+    "placeholder": false
+  },
+  "pig-farm": {
+    "kind": "building",
+    "hash": "24a4532f6c9bcd2a",
+    "placeholder": false
+  },
+  "pigs": {
+    "kind": "good",
+    "hash": "8a8de949963afbb3",
+    "placeholder": false
+  },
+  "planks": {
+    "kind": "good",
+    "hash": "216e548c25597720",
+    "placeholder": false
+  },
+  "preserved-food": {
+    "kind": "good",
+    "hash": "5b6c751092d610df",
+    "placeholder": false
+  },
+  "prospector": {
+    "kind": "building",
+    "hash": "0ee1025ef0464f4a",
+    "placeholder": false
+  },
+  "quarry": {
+    "kind": "building",
+    "hash": "e692d8be1ea48858",
+    "placeholder": false
+  },
+  "salt": {
+    "kind": "good",
+    "hash": "b426581805f5d50c",
+    "placeholder": false
+  },
+  "salt-works": {
+    "kind": "building",
+    "hash": "258c48e644f3aa4b",
+    "placeholder": false
+  },
+  "sawmill": {
+    "kind": "building",
+    "hash": "6ad10cf5cb59f23d",
+    "placeholder": false
+  },
+  "sheep-farm": {
+    "kind": "building",
+    "hash": "cd87eafe8ce71091",
+    "placeholder": false
+  },
+  "smelter": {
+    "kind": "building",
+    "hash": "31f06679e0d7f0d7",
+    "placeholder": false
+  },
+  "smokehouse": {
+    "kind": "building",
+    "hash": "9af569f740aff05f",
+    "placeholder": false
+  },
+  "stone": {
+    "kind": "good",
+    "hash": "e2dece6eadd7c038",
+    "placeholder": false
+  },
+  "tannery": {
+    "kind": "building",
+    "hash": "90e3327f1e355dec",
+    "placeholder": false
+  },
+  "tools": {
+    "kind": "good",
+    "hash": "df7fc9549f5a29af",
+    "placeholder": false
+  },
+  "toolsmith": {
+    "kind": "building",
+    "hash": "3cd1203061593cbd",
+    "placeholder": false
+  },
+  "trade-house": {
+    "kind": "building",
+    "hash": "66eb36bb82b58529",
+    "placeholder": false
+  },
+  "water": {
+    "kind": "good",
+    "hash": "4f18aeb01d85866e",
+    "placeholder": false
+  },
+  "weapons": {
+    "kind": "good",
+    "hash": "75788734882604f2",
+    "placeholder": false
+  },
+  "weaponsmith": {
+    "kind": "building",
+    "hash": "634bb4431275eebb",
+    "placeholder": false
+  },
+  "weaver": {
+    "kind": "building",
+    "hash": "63d324eb7fe96447",
+    "placeholder": false
+  },
+  "well": {
+    "kind": "building",
+    "hash": "12c018b7d4ab7112",
+    "placeholder": false
+  },
+  "wheat": {
+    "kind": "good",
+    "hash": "860553e3ce34d177",
+    "placeholder": false
+  },
+  "woodcutter": {
+    "kind": "building",
+    "hash": "265e80966f2bfb6a",
+    "placeholder": false
+  },
+  "wooden-tools": {
+    "kind": "good",
+    "hash": "bec841fa3035774c",
+    "placeholder": true
+  },
+  "woodworker": {
+    "kind": "building",
+    "hash": "f3b4b0944dca9ec7",
+    "placeholder": true
+  },
+  "wool": {
+    "kind": "good",
+    "hash": "8213326342829983",
+    "placeholder": false
+  }
 }

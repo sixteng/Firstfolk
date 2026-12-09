@@ -364,26 +364,42 @@ export async function createThreeRenderer(
     return h;
   }
 
+  /** Counts changes to the ground (chunks loaded, dropped or rebuilt): buildings stand anew when it moves. */
+  let groundVersion = 0;
+  /** Neighbour heights for groundAt, reused: it runs for every settler and draped vertex. */
+  const groundNeighbours = [0, 0, 0, 0, 0, 0];
+  /** The tile groundNeighbours belong to, and the ground version they were read at. */
+  const groundTile = { col: -1, row: -1, version: -1, h0: 0 };
   /** Height of the terrain surface at a world point; null off the map. Smooth across tiles. */
   const groundAt = (x: number, z: number): number | null => {
     const { col, row } = worldToOffset(x, z, HEX_RADIUS);
-    if (col < 0 || row < 0 || col >= widthChunks * CHUNK_SIZE || row >= heightChunks * CHUNK_SIZE)
-      return null;
-    const h0 = tileTop(col, row);
-    const steps = offsetSteps(row);
-    const hn = steps.map(([dc, dr]) => {
-      const c = col + dc;
-      const r = row + dr;
-      const known =
-        c >= 0 &&
-        r >= 0 &&
-        c < widthChunks * CHUNK_SIZE &&
-        r < heightChunks * CHUNK_SIZE &&
-        chunks.has((r >> CHUNK_SHIFT) * widthChunks + (c >> CHUNK_SHIFT));
-      return known ? tileTop(c, r) : h0;
-    });
-    const centre = offsetToWorld(col, row, HEX_RADIUS);
-    return surfaceHeight((x - centre.x) / HEX_RADIUS, (z - centre.y) / HEX_RADIUS, h0, hn);
+    const cols = widthChunks * CHUNK_SIZE;
+    const rows = heightChunks * CHUNK_SIZE;
+    if (col < 0 || row < 0 || col >= cols || row >= rows) return null;
+    // Calls come in runs on one tile (a draped field, a walking settler): its heights are kept.
+    if (col !== groundTile.col || row !== groundTile.row || groundTile.version !== groundVersion) {
+      groundTile.col = col;
+      groundTile.row = row;
+      groundTile.version = groundVersion;
+      const h0 = tileTop(col, row);
+      groundTile.h0 = h0;
+      const steps = offsetSteps(row);
+      for (let d = 0; d < 6; d++) {
+        const c = col + steps[d]![0];
+        const r = row + steps[d]![1];
+        const known =
+          c >= 0 &&
+          r >= 0 &&
+          c < cols &&
+          r < rows &&
+          chunks.has((r >> CHUNK_SHIFT) * widthChunks + (c >> CHUNK_SHIFT));
+        groundNeighbours[d] = known ? tileTop(c, r) : h0;
+      }
+    }
+    const h0 = groundTile.h0;
+    const cx = HEX_RADIUS * SQRT3 * (col + 0.5 * (row & 1));
+    const cz = HEX_RADIUS * 1.5 * row;
+    return surfaceHeight((x - cx) / HEX_RADIUS, (z - cz) / HEX_RADIUS, h0, groundNeighbours);
   };
 
   // The camera looks at a point on the ground, so the tile it centres on sits in the middle
@@ -485,8 +501,6 @@ export async function createThreeRenderer(
     naturePools.end();
   };
 
-  /** Counts changes to the ground (chunks loaded, dropped or rebuilt): buildings stand anew when it moves. */
-  let groundVersion = 0;
   const removeChunk = (index: number) => {
     const view = chunks.get(index);
     if (!view) return;

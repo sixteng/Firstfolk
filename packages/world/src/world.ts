@@ -329,6 +329,10 @@ function checkConfig(config: WorldConfig): void {
   if (!Number.isInteger(mountain.maxSlope) || mountain.maxSlope < 0) {
     throw new Error('build.mountain.maxSlope must be a non-negative integer');
   }
+  for (const only of mountain.only) {
+    if (!mountain.buildings.includes(only))
+      throw new Error(`build.mountain.only: "${only}" must be in build.mountain.buildings too`);
+  }
   const zone = config.build.startZoneRadius;
   if (zone !== undefined && !(Number.isInteger(zone) && zone >= 0)) {
     throw new Error('build.startZoneRadius must be a non-negative integer');
@@ -533,6 +537,7 @@ function groundVeto(state: WorldState, config: WorldConfig): BuildVeto {
   const mountain = config.build.mountain;
   const mountainTerrains = new Set(mountain.terrains.map((t) => terrainId(config, t)));
   const mountainBuildings = new Set(mountain.buildings);
+  const mountainOnly = new Set(mountain.only);
   const { cliffStep } = config;
   return {
     id: 'world/ground',
@@ -544,10 +549,14 @@ function groundVeto(state: WorldState, config: WorldConfig): BuildVeto {
       if (unbuildable.has(t)) return water.has(t) ? 'water' : 'bad-ground';
       let maxSlope = config.build.maxSlope;
       if (mountainTerrains.has(t)) {
-        const allowed = type === ANY_MOUNTAIN_BUILDING || (type !== undefined && mountainBuildings.has(type));
-        if (kind !== 'building' || !allowed) return 'mountain';
+        // A building, or another kind that names a mountain type (the mountain depot).
+        const allowed =
+          type === ANY_MOUNTAIN_BUILDING
+            ? kind === 'building'
+            : type !== undefined && mountainBuildings.has(type);
+        if (!allowed || (kind !== 'building' && !mountainOnly.has(type!))) return 'mountain';
         maxSlope = mountain.maxSlope;
-      }
+      } else if (type !== undefined && mountainOnly.has(type)) return 'not-mountain';
       const h = state.height.get(col, row);
       for (let dir = 0; dir < 6; dir++) {
         const n = neighbor(col, row, dir);
@@ -825,7 +834,7 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
     build: {
       unbuildableTerrains: ['deep-water', 'shallow-water'],
       maxSlope: 3,
-      mountain: { terrains: [], buildings: [], maxSlope: 3 },
+      mountain: { terrains: [], buildings: [], only: [], maxSlope: 3 },
       startZoneRadius: 0,
     },
     surfaceHintPercent: 0,

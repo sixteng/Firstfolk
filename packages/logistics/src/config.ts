@@ -7,6 +7,18 @@ export interface DepotLevel {
   porterSlots: number;
 }
 
+/**
+ * A depot type besides the plain depot (e.g. the mountain depot): its own
+ * sizes. It is placed with the depot command naming the type, its site's
+ * construction kind is the type, and the build rules are asked with it.
+ * Otherwise it is a depot like any other: area, porters, storage, networks.
+ */
+export interface DepotType {
+  type: string;
+  /** Sizes from level 0 up, as `depotLevels`. */
+  levels: DepotLevel[];
+}
+
 export interface WearConfig {
   /** Wear added each time a porter steps onto a tile. */
   perStep: number;
@@ -38,6 +50,8 @@ export interface LogisticsConfig {
   /** Travel profile porters walk with (see the pathfinding config). */
   profile: string;
   depotLevels: DepotLevel[];
+  /** Other depot types and their sizes. A list, so mods replace it whole. */
+  depotTypes: DepotType[];
   /**
    * The headquarters: the settlement's first depot, founded by
    * 'logistics/found' (the player's first action). One per game, never
@@ -85,6 +99,7 @@ export const LOGISTICS_DEFAULTS: LogisticsConfig = {
     { radius: 8, storage: 200, porterSlots: 8 },
     { radius: 10, storage: 400, porterSlots: 14 },
   ],
+  depotTypes: [],
   hq: { radius: 6, storage: 400, porterSlots: 8 },
   foundAtStart: false,
   constructDepots: false,
@@ -112,7 +127,14 @@ export function checkConfig(c: LogisticsConfig): void {
   const posInt = (v: number) => Number.isInteger(v) && v >= 1;
   const natural = (v: number) => Number.isInteger(v) && v >= 0;
   if (c.depotLevels.length === 0) throw new Error('logistics: at least one depot level');
-  for (const l of [...c.depotLevels, c.hq]) {
+  const types = new Set<string>(['depot']);
+  for (const t of c.depotTypes) {
+    if (typeof t.type !== 'string' || t.type === '' || types.has(t.type))
+      throw new Error(`logistics: depot type "${String(t.type)}" must be a new, non-empty name`);
+    if (t.levels.length === 0) throw new Error(`logistics: depot type "${t.type}" needs at least one level`);
+    types.add(t.type);
+  }
+  for (const l of [...c.depotLevels, ...c.depotTypes.flatMap((t) => t.levels), c.hq]) {
     if (!natural(l.radius) || !natural(l.storage) || !natural(l.porterSlots)) {
       throw new Error('logistics: depot level values must be non-negative integers');
     }
