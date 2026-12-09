@@ -51,6 +51,30 @@
   "meshHash": "9ca5081035e058fe",
   "image": "depot-2.jpg"
  },
+ "farm": {
+  "meshHash": "b7a9c13d7bb84e59",
+  "image": "farm.jpg"
+ },
+ "field-wheat-0": {
+  "meshHash": "976f1a71e0cce7ca",
+  "image": "field-wheat-0.jpg"
+ },
+ "field-wheat-1": {
+  "meshHash": "14456932d8336c6a",
+  "image": "field-wheat-1.jpg"
+ },
+ "field-wheat-2": {
+  "meshHash": "08ee76e36c7f5354",
+  "image": "field-wheat-2.jpg"
+ },
+ "field-wheat-3": {
+  "meshHash": "6999bfffe4d234ac",
+  "image": "field-wheat-3.jpg"
+ },
+ "field-wheat-stubble": {
+  "meshHash": "8577cdc40b09291c",
+  "image": "field-wheat-stubble.jpg"
+ },
  "firewood": {
   "meshHash": "19c9a29a85317901",
   "image": "firewood.jpg"
@@ -58,6 +82,10 @@
  "fish": {
   "meshHash": "a3d326460abf7553",
   "image": "fish.jpg"
+ },
+ "fisher": {
+  "meshHash": "03b9c9200329dd03",
+  "image": "fisher.jpg"
  },
  "flour": {
   "meshHash": "277f7b65a2931f8e",
@@ -294,6 +322,10 @@
  "weapons": {
   "meshHash": "4d03e8173ec3fb80",
   "image": "weapons.jpg"
+ },
+ "well": {
+  "meshHash": "b784711177d3f8c8",
+  "image": "well.jpg"
  },
  "wheat": {
   "meshHash": "61cd5d1a80119459",

@@ -25,6 +25,14 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![depot-2](depot-2.jpg)
 
+### Farm (`farm`)
+
+![farm](farm.jpg)
+
+### Fisher's hut (`fisher`)
+
+![fisher](fisher.jpg)
+
 ### House (level 0) (`house-0`)
 
 ![house-0](house-0.jpg)
@@ -56,6 +64,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 ### Smokehouse (`smokehouse`)
 
 ![smokehouse](smokehouse.jpg)
+
+### Well (`well`)
+
+![well](well.jpg)
 
 ### Woodcutter's hut (`woodcutter`)
 
@@ -176,6 +188,26 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 ### Bush (`bush`)
 
 ![bush](bush.jpg)
+
+### Wheat field (ploughed) (`field-wheat-0`)
+
+![field-wheat-0](field-wheat-0.jpg)
+
+### Wheat field (green shoots) (`field-wheat-1`)
+
+![field-wheat-1](field-wheat-1.jpg)
+
+### Wheat field (tall green) (`field-wheat-2`)
+
+![field-wheat-2](field-wheat-2.jpg)
+
+### Wheat field (golden ripe) (`field-wheat-3`)
+
+![field-wheat-3](field-wheat-3.jpg)
+
+### Wheat field (stubble) (`field-wheat-stubble`)
+
+![field-wheat-stubble](field-wheat-stubble.jpg)
 
 ### Wild flowers (`flowers`)
 
