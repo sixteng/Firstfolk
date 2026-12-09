@@ -3,6 +3,8 @@ import type { CostField, PathfindingService } from '@game/pathfinding';
 import type { NetworkService } from '@game/production';
 // Type-only: declared by trade, which reads the Keep lists (and wears trade routes).
 import type { KeepLine, KeepListService } from '@game/trade';
+// Type-only: declared by unlocks, which watches what the player holds.
+import type { StoresService } from '@game/unlocks';
 import { defineModule, intArg, isInt, maxArgs, type ModuleContext, wordArg } from '@game/sim';
 import {
   CHUNK_SHIFT,
@@ -1313,7 +1315,7 @@ function depotSnapshots(s: LogisticsState, ctx: Ctx): DepotSnapshot[] {
 export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
   id: 'logistics',
   needs: ['time', 'world', 'pathfinding'],
-  provides: ['network', 'keepLists'],
+  provides: ['network', 'keepLists', 'stores'],
   defaults: LOGISTICS_DEFAULTS,
 
   init(ctx) {
@@ -1432,6 +1434,23 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
           }));
       },
     } satisfies KeepListService,
+    stores: {
+      goodsHeld() {
+        const held: string[] = [];
+        s.goods.forEach((good, g) => {
+          for (const d of liveDepots(s)) {
+            if (val(s.dStock, d, g) + val(s.dIncoming, d, g) > 0) {
+              held.push(good);
+              return;
+            }
+          }
+        });
+        return held.sort();
+      },
+      networkCount: () => s.netDepots.size,
+      areas: () =>
+        liveDepots(s).map((d) => ({ col: s.dCol[d]!, row: s.dRow[d]!, radius: level(s, ctx, d).radius })),
+    } satisfies StoresService,
   }),
 
   tick(s, ctx) {

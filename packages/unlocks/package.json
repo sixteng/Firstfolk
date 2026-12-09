@@ -1,0 +1,14 @@
+{
+  "name": "@game/unlocks",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Unlocks module: buildings open up the first time the player holds their inputs, sees or finds their deposit, or reaches a milestone. Refuses place commands for locked buildings.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@game/sim": "*",
+    "@game/world": "*"
+  }
+}

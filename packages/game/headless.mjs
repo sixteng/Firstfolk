@@ -17,7 +17,8 @@ const USAGE = `Usage: npm run headless -- [options]
   --quiet           Don't echo statements and their output to stderr
   --scenario <name> Play a scripted scenario instead ("settlement": about two years with
                     homes, food, clothing, a fishing outpost and trade; "stress": a 7×7 grid
-                    of busy depot areas for timing) and report findings
+                    of busy depot areas for timing; "progression": one of every building as
+                    it unlocks, with the day each opened) and report findings
   --years <n>       Years the scenario plays (default 2)
   --days <n>        Days the scenario plays instead; --exec lines then run at the end
   --replay <file>   Write the scenario's replay script (same hash with --script)
@@ -128,12 +129,21 @@ try {
 const here = fileURLToPath(new URL('.', import.meta.url));
 
 if (opts.scenario !== null) {
-  const scenarios = { settlement: 'runSettlementScenario', stress: 'runStressScenario' };
+  const scenarios = {
+    settlement: ['scenario', 'runSettlementScenario'],
+    stress: ['scenario', 'runStressScenario'],
+    progression: ['progression', 'runProgressionScenario'],
+  };
   if (!(opts.scenario in scenarios)) {
     console.error(`Unknown scenario "${opts.scenario}" (try ${Object.keys(scenarios).join(', ')})`);
     process.exit(2);
   }
-  const { module } = await runnerImport(resolve(here, 'src/headless/scenario.ts'), {
+  const [file, run] = scenarios[opts.scenario];
+  const { module } = await runnerImport(resolve(here, `src/headless/${file}.ts`), {
+    root: here,
+    logLevel: 'error',
+  });
+  const { module: common } = await runnerImport(resolve(here, 'src/headless/scenario.ts'), {
     root: here,
     logLevel: 'error',
   });
@@ -151,7 +161,7 @@ if (opts.scenario !== null) {
     }
     ({ seed, map } = parsed);
   }
-  const report = module[scenarios[opts.scenario]]({
+  const report = module[run]({
     seed,
     ...(map ? { map } : {}),
     years: opts.years,
@@ -164,9 +174,9 @@ if (opts.scenario !== null) {
   });
   if (opts.replay) writeFileSync(opts.replay, report.replay);
   if (opts.out) writeFileSync(opts.out, JSON.stringify(report, null, 1) + '\n');
-  const { replay: _replay, samples, stats, ...summary } = report;
+  const { replay: _replay, samples, stats, unlocks: _unlocks, ...summary } = report;
   console.log(
-    JSON.stringify({ ...summary, timing: stats.timing, days: module.summarizeDays(samples) }, null, 2),
+    JSON.stringify({ ...summary, timing: stats.timing, days: common.summarizeDays(samples) }, null, 2),
   );
   process.exit(0);
 }

@@ -43,7 +43,17 @@ export interface Building {
   buildTicks: number;
   /** Workers here need no tools: the woodworker carves its own, so tools can always be made. */
   noTools: boolean;
+  /** When the player may first build it. See DATA_FORMAT.md. */
+  unlock: BuildingUnlock;
 }
+
+/**
+ * When a building type opens up for a player. "inputs": the first time the
+ * player holds every input of one of its recipes (open from the start when its
+ * recipes take none). "start": open from the start. A deposit: once one is
+ * seen or prospected. An event: a milestone, e.g. "military".
+ */
+export type BuildingUnlock = 'inputs' | 'start' | { deposit: string } | { event: string };
 
 export interface Amount {
   good: string;
@@ -149,6 +159,20 @@ class Reader {
     return v;
   }
 
+  unlock(o: Obj, where: string): BuildingUnlock {
+    const v = o['unlock'];
+    if (v === undefined || v === 'inputs') return 'inputs';
+    if (v === 'start') return 'start';
+    if (isObj(v) && Object.keys(v).length === 1) {
+      if (typeof v['deposit'] === 'string') return { deposit: v['deposit'] };
+      if (typeof v['event'] === 'string') return { event: v['event'] };
+    }
+    this.problems.push(
+      `${where}: "unlock" must be "inputs", "start", { "deposit": name } or { "event": name }`,
+    );
+    return 'inputs';
+  }
+
   amounts(list: unknown[], where: string): Amount[] {
     const out: Amount[] = [];
     list.forEach((item, i) => {
@@ -218,6 +242,7 @@ export function parseProduction(json: unknown): ParseResult {
       cost: r.amounts(r.list(o, 'cost', at), `${at} cost`),
       buildTicks: r.int(o, 'buildTicks', at, 0),
       noTools: r.bool(o, 'noTools', at),
+      unlock: r.unlock(o, at),
     };
   });
 
@@ -276,6 +301,7 @@ export function serializeProduction(data: ProductionData): unknown {
       ...(b.cost.length ? { cost: amounts(b.cost) } : {}),
       ...(b.buildTicks ? { buildTicks: b.buildTicks } : {}),
       ...(b.noTools ? { noTools: true } : {}),
+      ...(b.unlock !== 'inputs' ? { unlock: b.unlock } : {}),
     })),
     recipes: [...data.recipes].sort(byId).map((r) => ({
       id: r.id,

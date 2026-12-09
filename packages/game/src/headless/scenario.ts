@@ -132,6 +132,10 @@ export class ScenarioBot {
   private readonly clock: (() => number) | undefined;
   /** The run ends when this day starts, wherever the build order is. */
   stopDay = Infinity;
+  /** Runs at the start of every day, wherever the build order is (e.g. waiting for a depot). */
+  daily: (() => void) | null = null;
+  /** Builds asked for while their type was locked, tried again each day once it opens. */
+  private waiting: { type: string; retry: () => void }[] = [];
 
   constructor(readonly options: ScenarioOptions) {
     this.clock = options.clock;
@@ -261,8 +265,22 @@ export class ScenarioBot {
     return built();
   }
 
+  /** Building types the player can't build yet. */
+  locked(): Set<string> {
+    return new Set((this.q('unlocks') as { locked: { building: string }[] }).locked.map((l) => l.building));
+  }
+
+  /** True (and queued to try again each day) while a type is locked. */
+  private wait(type: string, retry: () => void): boolean {
+    if (!this.locked().has(type)) return false;
+    this.log(`[day ${this.day()}] ${type} is locked: waiting`);
+    this.waiting.push({ type, retry });
+    return true;
+  }
+
   /** Place a building near a tile (inside the network's area). Returns its tile. */
   build(type: string, near: Tile, radius = 6): Tile | null {
+    if (this.wait(type, () => this.build(type, near, radius))) return null;
     const at = this.spot('building', near, radius);
     if (!at) {
       this.finding('build', `no spot for ${type} near ${near.col},${near.row}`);
@@ -302,6 +320,8 @@ export class ScenarioBot {
     radius = 40,
     relayPorters = 2,
   ): Tile | null {
+    if (this.wait(type, () => this.buildFor(type, resource, network, near, radius, relayPorters)))
+      return null;
     const res = this.findResource(resource, near, radius);
     if (!res) {
       this.finding('build', `no ${resource} within ${radius} of ${near.col},${near.row} for ${type}`);
@@ -339,8 +359,19 @@ export class ScenarioBot {
       if (this.con.sim.tick % this.ticksPerDay === 0) {
         this.sample();
         if (this.day() >= this.stopDay) throw new StopScenario();
+        this.daily?.();
+        this.retryWaiting();
       }
     }
+  }
+
+  /** Builds whose type has opened since they were asked for. */
+  private retryWaiting(): void {
+    if (this.waiting.length === 0) return;
+    const locked = this.locked();
+    const ready = this.waiting.filter((w) => !locked.has(w.type));
+    this.waiting = this.waiting.filter((w) => locked.has(w.type));
+    for (const w of ready) w.retry();
   }
 
   advanceDays(days: number): void {
@@ -614,6 +645,14 @@ export function settle(bot: ScenarioBot): void {
     }
   }
 
+  // Bricks, for trade houses and upgrades: clay shows on the surface, so
+  // reaching it with a depot is enough to open the clay pit; clay opens the kiln.
+  const clay = bot.findDeposit('clay', 'clay-deposit', start);
+  if (clay && dist(clay, start) <= 40) {
+    bot.reach(home, clay);
+    bot.buildFor('clay-pit', 'clay-deposit', home, clay, 8);
+    bot.build('kiln', start, 10);
+  } else bot.finding('build', 'no clay within 40 tiles of the start');
   // Grow: more homes and a second sawmill before the first winter.
   bot.advanceDays(10);
   bot.house(start);
@@ -735,6 +774,8 @@ export function buildStressTown(bot: ScenarioBot, radius = 3): void {
   const start = (bot.q('map') as { starts: Tile[] }).starts[0]!;
   bot.act(`found ${start.col} ${start.row}`);
   const home = bot.nearestDepot(0, start)!.network;
+  // A timing town, not a playthrough: everything is open from the start.
+  for (const b of bot.locked()) bot.q(`unlock ${b}`);
   for (let gy = -radius; gy <= radius; gy++) {
     for (let gx = -radius; gx <= radius; gx++) {
       const aim = { col: start.col + gx * 10, row: start.row + gy * 10 };
