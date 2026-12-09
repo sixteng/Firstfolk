@@ -13,7 +13,7 @@ import type { FrameBuilding, FrameFigure, FrameSnapshot, GhostBuilding, ViewOver
 import type { SharedUniforms } from './materials';
 import { drape, subdivideGround, type DrapeItem } from './drape';
 import { buildingInstZ } from './life';
-import { footing, FOOTPRINT_SHARE } from './footing';
+import { courseCount, courseScale, COURSE_HEIGHT, footing, FOOTPRINT_SHARE, terraceSteps } from './footing';
 import type { Model, ModelLibrary } from './models';
 import type { LifeEffects } from './lifeEffects';
 import { PoolSet } from './pool';
@@ -198,6 +198,13 @@ interface Walker {
 }
 
 /** A building, house or depot as placed: where it stands and its model's sockets. */
+/** One instanced piece of a building's foundation: which pool, its model and where it stands. */
+interface Foundation {
+  key: string;
+  model: Model;
+  m: THREE.Matrix4;
+}
+
 interface Site {
   col: number;
   row: number;
@@ -244,7 +251,7 @@ export class Entities {
   /** Each staffed building's way from home, found once per refill. By building id. */
   private readonly routes = new Map<number, { home: Site; walk: Walk | null } | null>();
   /** Floor height and foundation of each building model on its tile, while the ground and models stay. */
-  private readonly stands = new Map<string, { base: number; plinth: THREE.Matrix4 | null }>();
+  private readonly stands = new Map<string, { base: number; foundation: Foundation[] }>();
   private standGround = -1;
   /** The placement ghost (see setGhost) and the pool it is drawn with. */
   private ghost: GhostBuilding | null = null;
@@ -544,9 +551,19 @@ export class Entities {
   /**
    * The floor height for a building model on its tile: the highest ground
    * under its footprint, so no corner sinks into a slope. Where the ground
-   * falls away below that, a stone foundation reaches down to it.
+   * falls away below that, a built terrace reaches down to it: dry-stone
+   * courses (the foundation-* props), each a little wider than the one above,
+   * with steps down from the door. Until those models load, one stone box.
    */
-  private stand(model: Model, art: string, variant: number, col: number, row: number, yaw: number): number {
+  private stand(
+    model: Model,
+    art: string,
+    variant: number,
+    col: number,
+    row: number,
+    yaw: number,
+    sockets?: Record<string, Socket>,
+  ): number {
     const key = `${art}:${variant}:${col}:${row}:${yaw}`;
     let s = this.stands.get(key);
     if (!s) {
@@ -554,17 +571,73 @@ export class Entities {
       const { hx, hz } = this.footprintOf(model);
       const { base, low } = footing(this.groundAt, p.x, p.y, yaw, hx, hz);
       const depth = base - low;
-      let plinth: THREE.Matrix4 | null = null;
+      const foundation: Foundation[] = [];
       if (depth > PLINTH_MIN) {
         this.q.setFromAxisAngle(this.up, yaw);
-        this.s.set(hx * 2, depth + PLINTH_SINK, hz * 2);
-        plinth = new THREE.Matrix4().compose(this.v.set(p.x, base - 0.01, p.y), this.q, this.s);
+        const terrace = this.terrace(p.x, p.y, yaw, hx, hz, base, depth, col, row, sockets);
+        if (terrace) foundation.push(...terrace);
+        else {
+          this.s.set(hx * 2, depth + PLINTH_SINK, hz * 2);
+          const m = new THREE.Matrix4().compose(this.v.set(p.x, base - 0.01, p.y), this.q, this.s);
+          foundation.push({ key: 'plinth', model: this.lib.plinth(), m });
+        }
       }
-      s = { base, plinth };
+      s = { base, foundation };
       this.stands.set(key, s);
     }
-    if (s.plinth) this.fixed.pool('plinth', this.lib.plinth()).add(s.plinth, FINISHED);
+    for (const f of s.foundation) this.fixed.pool(f.key, f.model).add(f.m, FINISHED);
     return s.base;
+  }
+
+  /**
+   * The terrace pieces under a building (see `stand`), or null while their
+   * models are still loading. Expects `this.q` turned to the building's yaw.
+   */
+  private terrace(
+    x: number,
+    z: number,
+    yaw: number,
+    hx: number,
+    hz: number,
+    base: number,
+    depth: number,
+    col: number,
+    row: number,
+    sockets?: Record<string, Socket>,
+  ): Foundation[] | null {
+    const props = this.manifest.props ?? {};
+    const load = (id: string) => (props[id] ?? []).map((f) => this.lib.plain(f, 1));
+    const caps = load('foundation-cap');
+    const courses = load('foundation-course');
+    const steps = load('foundation-steps');
+    const all = [...caps, ...courses, ...steps];
+    if (caps.length === 0 || courses.length === 0 || steps.length === 0 || all.some((m) => !m)) return null;
+    const out: Foundation[] = [];
+    const n = courseCount(depth, PLINTH_SINK);
+    for (let k = 0; k < n; k++) {
+      const set = k === 0 ? caps : courses;
+      const v = tileHash(col * 37 + k, row * 11 - k) % set.length;
+      const w = courseScale(k);
+      this.s.set(hx * 2 * w, 1, hz * 2 * w);
+      const m = new THREE.Matrix4().compose(this.v.set(x, base - (k + 1) * COURSE_HEIGHT, z), this.q, this.s);
+      out.push({ key: `${k === 0 ? 'foundation-cap' : 'foundation-course'}:${v}`, model: set[v]!, m });
+    }
+    // Steps down from the door, turned with the building.
+    const door = sockets?.['door'];
+    const doorX = door ? door.pos[0] : 0;
+    const c = Math.cos(yaw);
+    const sn = Math.sin(yaw);
+    this.s.set(1, 1, 1);
+    for (const b of terraceSteps(this.groundAt, x, z, yaw, doorX, hz, base, PLINTH_SINK)) {
+      const v = tileHash(col * 13 + b.step, row) % steps.length;
+      const m = new THREE.Matrix4().compose(
+        this.v.set(x + b.lx * c + b.lz * sn, b.y, z + b.lz * c - b.lx * sn),
+        this.q,
+        this.s,
+      );
+      out.push({ key: `foundation-steps:${v}`, model: steps[v]!, m });
+    }
+    return out;
   }
 
   /**
@@ -938,7 +1011,7 @@ export class Entities {
         const lit = finished && (look.lit === 'always' || standing.active);
         const working =
           finished && (look.works === 'always' || (look.works === 'working' && standing.active));
-        const base = this.stand(model, standing.art, v, standing.col, standing.row, yaw);
+        const base = this.stand(model, standing.art, v, standing.col, standing.row, yaw, spec.sockets?.[v]);
         this.fixed
           .pool(`${standing.art}:${v}`, model)
           .add(

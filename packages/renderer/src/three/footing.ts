@@ -41,3 +41,67 @@ export function footing(
   }
   return { base, low };
 }
+
+/** Height of one dry-stone course of a terrace (the foundation-* props), world units. */
+export const COURSE_HEIGHT = 0.15;
+/** Each lower course is this much wider than the one above (in x and z)... */
+export const BATTER = 0.04;
+/** ...up to this much in all, so a tall mountain terrace doesn't spread onto the neighbours' tiles. */
+export const MAX_BATTER = 0.4;
+/** Depth of one step (the foundation-steps prop) out from the terrace, world units. */
+export const TREAD = 0.13;
+/** Most steps down from a door: on ground steeper than the stair, the last one stands on a pier. */
+const MAX_STEPS = 12;
+
+/** Courses a terrace needs to fill a drop of `depth` and reach `sink` into the ground. */
+export function courseCount(depth: number, sink: number): number {
+  return Math.max(1, Math.ceil((depth + sink) / COURSE_HEIGHT - 1e-9));
+}
+
+/** How much wider than the footprint course `k` is (0 = the cap under the floor). */
+export function courseScale(k: number): number {
+  return 1 + Math.min(k * BATTER, MAX_BATTER);
+}
+
+/** One block of the stair: in the building's own frame (front = +z), `y` its bottom. */
+export interface StepBlock {
+  /** Which step out from the terrace, 0 = the first one under the door. */
+  step: number;
+  lx: number;
+  lz: number;
+  y: number;
+}
+
+/**
+ * The stair down from a door on a terrace: one column of step blocks per step,
+ * each one course lower and one tread further out than the last, filled down
+ * into the ground. Stops when a step would sit less than a third of a course
+ * above the ground there (so a door facing uphill gets none). `doorX` is the
+ * door socket's x and `hz` the footprint's half depth, both in the building's
+ * own frame; `x`, `z` and `yaw` place and turn it as in `footing`.
+ */
+export function terraceSteps(
+  ground: (x: number, z: number) => number,
+  x: number,
+  z: number,
+  yaw: number,
+  doorX: number,
+  hz: number,
+  base: number,
+  sink: number,
+): StepBlock[] {
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  const edge = hz * courseScale(1);
+  const out: StepBlock[] = [];
+  for (let k = 0; k < MAX_STEPS; k++) {
+    const lz = edge + k * TREAD;
+    const mid = lz + TREAD / 2;
+    const g = ground(x + doorX * c + mid * s, z + mid * c - doorX * s);
+    const top = base - (k + 1) * COURSE_HEIGHT;
+    if (top <= g + COURSE_HEIGHT / 3) break;
+    for (let y = top - COURSE_HEIGHT; y + COURSE_HEIGHT > g - sink; y -= COURSE_HEIGHT)
+      out.push({ step: k, lx: doorX, lz, y });
+  }
+  return out;
+}
