@@ -5,6 +5,7 @@ import type { Highlight } from '@game/renderer';
 import type { Snapshot } from '@game/sim';
 import type { TimeSnapshot } from '@game/time';
 import type { TradeHouseSnapshot, TradeSnapshot } from '@game/trade';
+import type { UnlocksSnapshot } from '@game/unlocks';
 import { hexDistance, offsetToAxial } from '@game/world';
 import { kindOf, NEW_DEPOT_RADIUS, SPECIAL_KINDS, type BuildKind } from './kinds';
 
@@ -37,6 +38,7 @@ export interface Blueprint {
 
 /** The parts of a snapshot the UI reads, by module id. */
 export interface UiSnapshot {
+  unlocks?: UnlocksSnapshot;
   time?: TimeSnapshot;
   production?: ProductionSnapshot;
   population?: PopulationSnapshot;
@@ -48,6 +50,7 @@ export interface UiSnapshot {
 export function uiSnapshot(snapshot: Snapshot): UiSnapshot {
   const m = snapshot.modules;
   return {
+    unlocks: m['unlocks'] as UnlocksSnapshot | undefined,
     time: m['time'] as TimeSnapshot | undefined,
     production: m['production'] as ProductionSnapshot | undefined,
     population: m['population'] as PopulationSnapshot | undefined,
@@ -150,7 +153,9 @@ export function buildKind(blueprint: Blueprint): BuildKind['rule'] {
 
 /** The query that asks the simulation's build rules about a tile. */
 export function canBuildQuery(blueprint: Blueprint, col: number, row: number): string {
-  return `can-build ${buildKind(blueprint)} ${col} ${row}`;
+  const kind = buildKind(blueprint);
+  // Buildings name their type too, for rules about what rather than where (unlocks).
+  return `can-build ${kind} ${col} ${row}${kind === 'building' ? ` ${blueprint.id}` : ''}`;
 }
 
 /** Words for the build rules' reason codes. A code a mod adds shows as itself. */
@@ -166,6 +171,7 @@ const REASONS: Record<string, string> = {
   doorway: "Would block another building's door",
   'no-door': 'No room for a door here',
   'seals-in': 'Would wall a building in',
+  locked: 'Not unlocked yet',
 };
 export const reasonText = (code: string): string => REASONS[code] ?? code;
 

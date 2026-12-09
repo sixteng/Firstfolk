@@ -5,6 +5,7 @@ import type { Highlight, Renderer } from '@game/renderer';
 import type { Snapshot } from '@game/sim';
 import type { TimeSnapshot } from '@game/time';
 import type { TradeHouseSnapshot, TradeSnapshot } from '@game/trade';
+import type { UnlocksSnapshot } from '@game/unlocks';
 import { gameCatalog, statusText, type Catalog } from '../catalog';
 import type { ConsoleResult } from '../console/format';
 import { buildMenu, type MenuItem } from './buildMenu';
@@ -13,6 +14,7 @@ import { icon } from './icons';
 import { statsBody, STATS_CSS, type BuildingStats } from './statsView';
 import { depotName, kindOf, SPECIAL_KINDS } from './kinds';
 import { createStockWindow, STOCK_CSS } from './stockWindow';
+import { needsText } from './unlockText';
 import type { BuildRejection, WorldSnapshot } from '@game/world';
 import {
   blueprintRadius,
@@ -103,6 +105,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   // ---- State ------------------------------------------------------------
   let index = new MapIndex({});
   let snap: {
+    unlocks?: UnlocksSnapshot;
     time?: TimeSnapshot;
     production?: ProductionSnapshot;
     population?: PopulationSnapshot;
@@ -123,6 +126,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     maxWorkers: number;
     upgradeLevels: number;
     cost?: { good: string; amount: number }[];
+    /** What each upgrade costs: entry 0 reaches level 1. */
+    upgradeCosts?: { good: string; amount: number }[][];
   }[] = [];
   /** What houses, depots and trade houses cost, by site kind. */
   let siteCosts: { kind: string; cost: { good: string; amount: number }[] }[] = [];
@@ -137,6 +142,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   let thingsSignature = '';
   /** The last build-rule rejection the player was told about; -1 before the first snapshot. */
   let lastRejection = -1;
+  /** The last unlock the player was told about; -1 before the first snapshot. */
+  let lastUnlock = -1;
 
   // ---- Elements ---------------------------------------------------------
   // Everything sits in one root with the "village workshop" style (ui/theme.css).
@@ -174,8 +181,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   new ResizeObserver(topSpace).observe(topbar);
 
   let toastTimer = 0;
-  const say = (text: string) => {
+  const say = (text: string, tone: 'good' | 'bad' = 'bad') => {
     toast.textContent = text;
+    toast.className = `ff-toast ${tone}`;
     toast.hidden = false;
     clearTimeout(toastTimer);
     toastTimer = window.setTimeout(() => (toast.hidden = true), 3500);
@@ -221,13 +229,21 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     return siteCosts.find((c) => c.kind === item.id)?.cost ?? [];
   };
 
-  /** One card of the build menu: picture, name, cost, and what it makes. */
+  /** What a locked menu item still needs, in words; null when it is open. */
+  const lockedNeeds = (id: string): string | null => {
+    const l = snap.unlocks?.locked.find((x) => x.building === id);
+    return l ? needsText(l.needs, goodName) || 'Not unlocked yet' : null;
+  };
+
+  /** One card of the build menu: picture, name, cost, and what it makes (or, locked, what it needs). */
   const card = (item: MenuItem) => {
     const b: Blueprint = item;
     const type = buildingTypes.find((t) => t.id === item.id);
     const cost = costOf(item);
     const makes = catalog.makes(item.id);
+    const needs = lockedNeeds(item.id);
     const hint = [
+      needs ? `Locked. ${needs}` : '',
       kindOf(item.id).hint,
       makes.length > 0 ? `Makes ${makes.map(goodName).join(', ')}` : '',
       cost.length > 0 ? `Costs ${cost.map((c) => `${c.amount} ${goodName(c.good)}`).join(', ')}` : 'Free',
@@ -238,8 +254,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     const button = el(
       'button',
       {
-        class: `ff-card${isPlacing(b) ? ' active' : ''}`,
+        class: `ff-card${isPlacing(b) ? ' active' : ''}${needs ? ' locked' : ''}`,
         title: hint,
+        ...(needs ? { 'aria-disabled': 'true' } : {}),
         'aria-label': `${buildingName(item.id)}. ${hint}`,
         'data-id': item.id,
       },
@@ -252,18 +269,24 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           ? cost.map((c) => goodAmount(c.good, c.amount))
           : [el('span', { class: 'free' }, 'free')]),
       ),
-      ...(makes.length > 0
-        ? [
-            el(
-              'span',
-              { class: 'makes', title: `Makes ${makes.map(goodName).join(', ')}` },
-              '→',
-              ...makes.map((g) => icon(g, goodName(g))),
-            ),
-          ]
-        : []),
+      ...(needs
+        ? [el('span', { class: 'needs' }, '🔒 ', needs)]
+        : makes.length > 0
+          ? [
+              el(
+                'span',
+                { class: 'makes', title: `Makes ${makes.map(goodName).join(', ')}` },
+                '→',
+                ...makes.map((g) => icon(g, goodName(g))),
+              ),
+            ]
+          : []),
     );
-    button.onclick = () => (isPlacing(b) ? stopPlacing() : startPlacing(b));
+    button.onclick = () => {
+      if (needs) say(`${buildingName(item.id)}: ${needs}`);
+      else if (isPlacing(b)) stopPlacing();
+      else startPlacing(b);
+    };
     return button;
   };
 
@@ -771,6 +794,17 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         row('Status', el('span', { class: b.status === 0 ? 'good' : 'warn' }, statusText(b.status))),
       );
       if (b.construction !== undefined) body.push(...siteRows(b.construction, b.materials, b.builders));
+      if (b.upgrading)
+        body.push(
+          row(
+            'Upgrading',
+            el(
+              'span',
+              { class: 'goods' },
+              ...Object.entries(b.upgrading).map(([good, m]) => goodAmount(good, `${m.have}/${m.need}`)),
+            ),
+          ),
+        );
       body.push(
         row(
           'Workers',
@@ -800,8 +834,12 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         );
       }
       const actions = el('div', { class: 'actions' });
-      if (b.construction === undefined && (!type || b.level < type.upgradeLevels))
-        actions.append(button('Upgrade', `upgrade ${b.id}`, 'More workers'));
+      if (b.construction === undefined && !b.upgrading && (!type || b.level < type.upgradeLevels)) {
+        const cost = type?.upgradeCosts?.[b.level] ?? [];
+        const costs =
+          cost.length > 0 ? `. Costs ${cost.map((c) => `${c.amount} ${goodName(c.good)}`).join(', ')}` : '';
+        actions.append(button('Upgrade', `upgrade ${b.id}`, `More workers${costs}`));
+      }
       actions.append(removeButton(`remove ${b.id}`, 'Its goods are lost'));
       body.push(actions);
     } else if (t.kind === 'house') {
@@ -1267,6 +1305,19 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     renderBuildBar();
   });
 
+  /** Say when a building type opens up, once per unlock. */
+  function tellUnlocks(recent: UnlocksSnapshot['recent']): void {
+    const newest = recent.at(-1)?.seq ?? 0;
+    // The first snapshot may carry unlocks from before this page loaded.
+    const quiet = lastUnlock < 0;
+    if (newest <= lastUnlock) return;
+    const fresh = recent.filter((r) => r.seq > lastUnlock);
+    lastUnlock = newest;
+    renderBuildBar();
+    if (quiet) return;
+    say(`Unlocked: ${fresh.map((r) => buildingName(r.building)).join(', ')}`, 'good');
+  }
+
   /** Say why a place command did nothing, once per rejection. */
   function tellRejections(rejections: readonly BuildRejection[]): void {
     const newest = rejections.at(-1)?.seq ?? 0;
@@ -1304,6 +1355,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         verdictsAsked.clear();
       }
       tellRejections((m['world'] as WorldSnapshot | undefined)?.rejections ?? []);
+      tellUnlocks(snap.unlocks?.recent ?? []);
       if (selected) {
         selected = index.same(selected) ?? null;
         if (!selected) detail = null;

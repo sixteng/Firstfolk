@@ -63,6 +63,11 @@ export const UI_CSS = `
 #ui-palette .ff-card .name { font: 700 13px/1.15 var(--ff-font); text-align: center; }
 #ui-palette .ff-card .cost { display: flex; gap: 6px; justify-content: center; font-size: 12px; color: var(--ff-ink-soft); }
 #ui-palette .ff-card .free { font-style: italic; }
+/* locked: greyed, with what it still needs instead of what it makes */
+#ui-palette button.ff-card.locked { border-style: dashed; background: linear-gradient(#efe7d4, #d9ccae); cursor: help; }
+#ui-palette button.ff-card.locked .ff-card-pic { filter: grayscale(1) opacity(0.45); }
+#ui-palette button.ff-card.locked .name { color: var(--ff-ink-soft); }
+#ui-palette .ff-card .needs { font-size: 11px; line-height: 1.2; text-align: center; color: var(--ff-ink-soft); }
 #ui-palette .ff-card .makes { display: flex; gap: 2px; align-items: center; font-size: 11px; color: var(--ff-ink-soft); }
 #ui-palette .ff-card .makes img.ff-icon { width: 28px; height: 28px; }
 #ui-palette .ff-tabs > button { font-size: 13px; }
