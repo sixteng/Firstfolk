@@ -25,6 +25,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![clay-pit](clay-pit.jpg)
 
+### Coal mine (`coal-mine`)
+
+![coal-mine](coal-mine.jpg)
+
 ### Depot (level 0) (`depot-0`)
 
 ![depot-0](depot-0.jpg)
@@ -57,6 +61,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![house-2](house-2.jpg)
 
+### Iron mine (`iron-mine`)
+
+![iron-mine](iron-mine.jpg)
+
 ### Kiln (`kiln`)
 
 ![kiln](kiln.jpg)
@@ -84,6 +92,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 ### Sheep farm (`sheep-farm`)
 
 ![sheep-farm](sheep-farm.jpg)
+
+### Smelter (`smelter`)
+
+![smelter](smelter.jpg)
 
 ### Smokehouse (`smokehouse`)
 

@@ -1401,6 +1401,174 @@
     }
    ]
   },
+  "coal-mine": {
+   "id": "coal-mine",
+   "kind": "building",
+   "size": "small",
+   "variants": [
+    {
+     "file": "models/coal-mine/v0.glb",
+     "tris": 4586,
+     "bounds": {
+      "min": [-1.265, -0.02, -1.0471],
+      "max": [0.9805, 1.3755, 0.8914]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.1, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.1, 0.0, 0.5],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.025, 0.0, 0.875],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-1.025, 0.0, 0.875],
+       "yaw": 3.1416
+      }
+     }
+    },
+    {
+     "file": "models/coal-mine/v1.glb",
+     "tris": 4464,
+     "bounds": {
+      "min": [-1.0525, -0.02, -1.0478],
+      "max": [1.265, 1.4481, 0.9338]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.1, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.1, 0.0, 0.5],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [0.025, 0.0, 0.875],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [1.025, 0.0, 0.875],
+       "yaw": -3.1416
+      }
+     }
+    },
+    {
+     "file": "models/coal-mine/v2.glb",
+     "tris": 4066,
+     "bounds": {
+      "min": [-1.265, -0.0206, -1.0607],
+      "max": [1.004, 1.3979, 0.9107]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.1, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.1, 0.0, 0.5],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.025, 0.0, 0.875],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-1.025, 0.0, 0.875],
+       "yaw": 3.1416
+      }
+     }
+    },
+    {
+     "file": "models/coal-mine/v3.glb",
+     "tris": 4434,
+     "bounds": {
+      "min": [-1.0312, -0.02, -1.0436],
+      "max": [1.265, 1.3201, 0.9382]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.1, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.1, 0.0, 0.5],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [0.025, 0.0, 0.875],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [1.025, 0.0, 0.875],
+       "yaw": -3.1416
+      }
+     }
+    },
+    {
+     "file": "models/coal-mine/v4.glb",
+     "tris": 4390,
+     "bounds": {
+      "min": [-1.265, -0.0211, -1.0403],
+      "max": [0.9577, 1.4007, 0.9192]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.1, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.1, 0.0, 0.5],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.025, 0.0, 0.875],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-1.025, 0.0, 0.875],
+       "yaw": 3.1416
+      }
+     }
+    },
+    {
+     "file": "models/coal-mine/v5.glb",
+     "tris": 4314,
+     "bounds": {
+      "min": [-0.9978, -0.02, -1.0424],
+      "max": [1.265, 1.3345, 0.8965]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.1, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.1, 0.0, 0.5],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [0.025, 0.0, 0.875],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [1.025, 0.0, 0.875],
+       "yaw": -3.1416
+      }
+     }
+    }
+   ],
+   "name": "Coal mine",
+   "source": "art/assets/buildings/coal-mine.py",
+   "reference": "art/reference/coal-mine.jpg",
+   "meshHash": "018abea48aff00b3",
+   "maxStage": 5
+  },
   "depot-0": {
    "id": "depot-0",
    "kind": "building",
@@ -4203,6 +4371,174 @@
     }
    ]
   },
+  "iron-mine": {
+   "id": "iron-mine",
+   "kind": "building",
+   "size": "small",
+   "variants": [
+    {
+     "file": "models/iron-mine/v0.glb",
+     "tris": 4938,
+     "bounds": {
+      "min": [-1.0516, -0.0208, -1.0378],
+      "max": [1.1705, 1.0, 0.8446]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.15, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.15, 0.0, 0.5],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [0.1, 0.0, 0.875],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.575, 0.0, 0.85],
+       "yaw": 3.1416
+      }
+     }
+    },
+    {
+     "file": "models/iron-mine/v1.glb",
+     "tris": 4892,
+     "bounds": {
+      "min": [-1.2152, -0.02, -1.0572],
+      "max": [0.9893, 1.0, 1.0634]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.15, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.15, 0.0, 0.5],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.2, 0.0, 0.925],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.575, 0.0, 0.85],
+       "yaw": -3.1416
+      }
+     }
+    },
+    {
+     "file": "models/iron-mine/v2.glb",
+     "tris": 5072,
+     "bounds": {
+      "min": [-0.9029, -0.02, -1.0497],
+      "max": [1.1061, 1.0, 0.8487]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.15, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.15, 0.0, 0.5],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [0.1, 0.0, 0.875],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.575, 0.0, 0.85],
+       "yaw": 3.1416
+      }
+     }
+    },
+    {
+     "file": "models/iron-mine/v3.glb",
+     "tris": 5282,
+     "bounds": {
+      "min": [-1.1734, -0.02, -1.0513],
+      "max": [0.9301, 1.0, 1.0505]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.15, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.15, 0.0, 0.5],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.2, 0.0, 0.925],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.575, 0.0, 0.85],
+       "yaw": -3.1416
+      }
+     }
+    },
+    {
+     "file": "models/iron-mine/v4.glb",
+     "tris": 4880,
+     "bounds": {
+      "min": [-1.0665, -0.02, -1.0433],
+      "max": [1.141, 1.0, 0.8524]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.15, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.15, 0.0, 0.5],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [0.1, 0.0, 0.875],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.575, 0.0, 0.85],
+       "yaw": 3.1416
+      }
+     }
+    },
+    {
+     "file": "models/iron-mine/v5.glb",
+     "tris": 5318,
+     "bounds": {
+      "min": [-1.1655, -0.02, -1.0209],
+      "max": [1.0, 1.0, 1.0552]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.15, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.15, 0.0, 0.5],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.2, 0.0, 0.925],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.575, 0.0, 0.85],
+       "yaw": -3.1416
+      }
+     }
+    }
+   ],
+   "name": "Iron mine",
+   "source": "art/assets/buildings/iron-mine.py",
+   "reference": "art/reference/iron-mine.jpg",
+   "meshHash": "8c69e37a09b0d45d",
+   "maxStage": 5
+  },
   "iron-ore": {
    "id": "iron-ore",
    "kind": "good",
@@ -6424,6 +6760,222 @@
    "source": "art/assets/buildings/sheep-farm.py",
    "reference": "art/reference/sheep-farm.jpg",
    "meshHash": "c6f45f7f6c934b17",
+   "maxStage": 5
+  },
+  "smelter": {
+   "id": "smelter",
+   "kind": "building",
+   "size": "medium",
+   "variants": [
+    {
+     "file": "models/smelter/v0.glb",
+     "tris": 9876,
+     "bounds": {
+      "min": [-1.8405, -0.0162, -1.2047],
+      "max": [1.5072, 1.5835, 0.8601]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.8668, 0.0, -0.1635],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.8668, 0.0, 0.2965],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [1.275, 0.0, 0.225],
+       "yaw": 0
+      },
+      "socket_in_1": {
+       "pos": [1.225, 0.0, 0.725],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [0.425, 0.0, 0.925],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.125, 0.0, 0.4387],
+       "yaw": 3.1416
+      }
+     }
+    },
+    {
+     "file": "models/smelter/v1.glb",
+     "tris": 10552,
+     "bounds": {
+      "min": [-1.5048, -0.0179, -1.2],
+      "max": [1.8017, 1.5801, 0.8428]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.8901, 0.0, -0.1749],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.8901, 0.0, 0.2851],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [-1.275, 0.0, 0.225],
+       "yaw": 0
+      },
+      "socket_in_1": {
+       "pos": [-1.225, 0.0, 0.725],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [-0.425, 0.0, 0.925],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.125, 0.0, 0.4929],
+       "yaw": -3.1416
+      }
+     }
+    },
+    {
+     "file": "models/smelter/v2.glb",
+     "tris": 8862,
+     "bounds": {
+      "min": [-1.4217, -0.015, -1.1328],
+      "max": [1.5134, 1.5295, 0.8675]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.881, 0.0, -0.1809],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.881, 0.0, 0.2791],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [1.275, 0.0, 0.225],
+       "yaw": 0
+      },
+      "socket_in_1": {
+       "pos": [1.225, 0.0, 0.725],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [0.425, 0.0, 0.925],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.125, 0.0, 0.4378],
+       "yaw": 3.1416
+      }
+     }
+    },
+    {
+     "file": "models/smelter/v3.glb",
+     "tris": 9910,
+     "bounds": {
+      "min": [-1.5016, -0.015, -1.2],
+      "max": [1.8483, 1.6363, 0.8833]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.8899, 0.0, -0.1707],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.8899, 0.0, 0.2893],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [-1.275, 0.0, 0.225],
+       "yaw": 0
+      },
+      "socket_in_1": {
+       "pos": [-1.225, 0.0, 0.725],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [-0.425, 0.0, 0.925],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.125, 0.0, 0.4396],
+       "yaw": -3.1416
+      }
+     }
+    },
+    {
+     "file": "models/smelter/v4.glb",
+     "tris": 10374,
+     "bounds": {
+      "min": [-1.8359, -0.0167, -1.2028],
+      "max": [1.5233, 1.534, 0.8423]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.8961, 0.0, -0.178],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.8961, 0.0, 0.282],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [1.275, 0.0, 0.225],
+       "yaw": 0
+      },
+      "socket_in_1": {
+       "pos": [1.225, 0.0, 0.725],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [0.425, 0.0, 0.925],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.125, 0.0, 0.4919],
+       "yaw": 3.1416
+      }
+     }
+    },
+    {
+     "file": "models/smelter/v5.glb",
+     "tris": 9330,
+     "bounds": {
+      "min": [-1.5183, -0.015, -1.0939],
+      "max": [1.3438, 1.672, 0.8662]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.866, 0.0, -0.1841],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.866, 0.0, 0.2759],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [-1.275, 0.0, 0.225],
+       "yaw": 0
+      },
+      "socket_in_1": {
+       "pos": [-1.225, 0.0, 0.725],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [-0.425, 0.0, 0.925],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.125, 0.0, 0.4401],
+       "yaw": -3.1416
+      }
+     }
+    }
+   ],
+   "name": "Smelter",
+   "source": "art/assets/buildings/smelter.py",
+   "reference": "art/reference/smelter.jpg",
+   "meshHash": "d477d965ac44df76",
    "maxStage": 5
   },
   "smokehouse": {
