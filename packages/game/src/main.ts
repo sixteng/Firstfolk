@@ -14,6 +14,7 @@ import type { FromWorker, ToWorker } from './sim/protocol';
 import { encodeMapCode, NORMAL_MAP, parseMapCode } from './sim/mapSettings';
 import type { GameSetup, SaveGame } from './sim/saveGame';
 import { isKey, keyName, loadPrefs, pixelRatioFor, savePrefs, type Prefs } from './shell/prefs';
+import { setupKeyPan } from './shell/keyPan';
 import { getSave, type SaveRecord } from './shell/saveStore';
 import { createShell, type Launch, type Shell } from './shell/shell';
 import './ui/theme.css';
@@ -367,6 +368,7 @@ function startGame(launch: Launch, shell: Shell, prefs: Prefs, params: URLSearch
     new ResizeObserver(resize).observe(canvas);
     resize();
     setupInput(canvas, r, prefs);
+    setupKeyPan(prefs, (dx, dy) => r.panBy(dx, dy), () => shell.menuOpen);
 
     let lastSnapshotAt = performance.now();
     let lastHash = '–';

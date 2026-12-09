@@ -31,10 +31,14 @@ export const KEY_ACTIONS = [
   { id: 'menu', label: 'Cancel, close a panel; with nothing open, the game menu', key: 'Escape' },
   { id: 'build', label: 'Open or close the build menu', key: 'KeyB' },
   { id: 'network', label: 'Open or close the network panel', key: 'KeyN' },
-  { id: 'stock', label: "Open or close the selected depot's stock", key: 'KeyS' },
+  { id: 'stock', label: "Open or close the selected depot's stock", key: 'KeyI' },
   { id: 'minerals', label: 'Show or hide prospecting markers and the Minerals map layer', key: 'KeyM' },
   { id: 'console', label: 'Developer console', key: 'Backquote' },
   { id: 'perf', label: 'Show or hide the performance overlay', key: 'F3' },
+  { id: 'panUp', label: 'Move the view up (the arrow keys work too)', key: 'KeyW' },
+  { id: 'panLeft', label: 'Move the view left', key: 'KeyA' },
+  { id: 'panDown', label: 'Move the view down', key: 'KeyS' },
+  { id: 'panRight', label: 'Move the view right', key: 'KeyD' },
 ] as const;
 
 export type KeyAction = (typeof KEY_ACTIONS)[number]['id'];
@@ -68,6 +72,8 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> = localStorage): Pre
     }
   }
   const keys = s?.['controls']?.['keys'] as Record<string, unknown> | undefined;
+  // Saves from before WASD panning had the depot stock on S, which now moves the view down.
+  if (keys && !('panDown' in keys) && keys['stock'] === 'KeyS') delete keys['stock'];
   for (const { id } of KEY_ACTIONS) {
     const code = keys?.[id];
     if (typeof code === 'string' && code) prefs.controls.keys[id] = code;

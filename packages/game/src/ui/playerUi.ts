@@ -89,7 +89,7 @@ interface TradeLine {
 type PanelTab = 'general' | 'storage' | 'stats';
 const TAB_LABELS: Record<PanelTab, { label: string; title: string }> = {
   general: { label: 'General', title: 'Workers, status, settings' },
-  storage: { label: 'Storage', title: 'Stock and store rules (S)' },
+  storage: { label: 'Storage', title: 'Stock and store rules (I)' },
   stats: { label: 'Statistics', title: 'What it made and how its time was spent, day by day' },
 };
 
