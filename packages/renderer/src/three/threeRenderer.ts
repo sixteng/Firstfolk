@@ -265,6 +265,26 @@ export async function createThreeRenderer(
     return surfaceHeight((x - centre.x) / HEX_RADIUS, (z - centre.y) / HEX_RADIUS, h0, hn);
   };
 
+  // The camera looks at a point on the ground, so the tile it centres on sits in the middle
+  // of the screen on high land too. Until that tile's chunk is loaded it keeps the last height.
+  let groundPending = false;
+  const settleTarget = () => {
+    const { col, row } = worldToOffset(target.x, target.z, HEX_RADIUS);
+    const loaded =
+      widthChunks > 0 &&
+      col >= 0 &&
+      row >= 0 &&
+      chunks.has((row >> CHUNK_SHIFT) * widthChunks + (col >> CHUNK_SHIFT));
+    groundPending = !loaded;
+    if (loaded) target.y = groundAt(target.x, target.z) ?? target.y;
+    placeCamera();
+  };
+  const centreOn = (col: number, row: number) => {
+    const p = offsetToWorld(col, row, HEX_RADIUS);
+    target.set(p.x, target.y, p.y);
+    settleTarget();
+  };
+
   /** Path band of a tile, from this chunk or whichever loaded chunk holds it. */
   const bandAt = (
     col: number,
@@ -773,9 +793,7 @@ export async function createThreeRenderer(
           col: (widthChunks * CHUNK_SIZE) >> 1,
           row: (heightChunks * CHUNK_SIZE) >> 1,
         };
-        const p = offsetToWorld(start.col, start.row, HEX_RADIUS);
-        target.set(p.x, 0, p.y);
-        placeCamera();
+        centreOn(start.col, start.row);
         api.setZoom(START_ZOOM);
         centred = true;
       }
@@ -797,6 +815,7 @@ export async function createThreeRenderer(
 
     loadChunks(loaded: readonly WorldChunkData[]) {
       for (const chunk of loaded) applyChunk(chunk);
+      if (groundPending) settleTarget();
       if (chunks.size <= MAX_LOADED_CHUNKS) return;
       // Drop the chunks farthest from the camera.
       const v = visibleChunks();
@@ -897,9 +916,7 @@ export async function createThreeRenderer(
     },
 
     lookAt(col: number, row: number) {
-      const p = offsetToWorld(col, row, HEX_RADIUS);
-      target.set(p.x, 0, p.y);
-      placeCamera();
+      centreOn(col, row);
       centred = true;
     },
 
