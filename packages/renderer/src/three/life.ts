@@ -26,7 +26,7 @@ export interface Emitter {
   z: number;
   /** Smoke kind. */
   kind: SmokeKind;
-  /** Smoke rate (1 = the kind's normal pace). */
+  /** Smoke and spark rate (1 = the normal pace). */
   rate: number;
   /** Light pool radius in model units. */
   radius: number;

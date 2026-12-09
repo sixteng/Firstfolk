@@ -510,10 +510,17 @@ export class Entities {
   }
 
   /** Hand a placed site to the life effects (smoke, light pools, sparks). */
-  private lifeAt(spec: ModelSpec, variant: number, site: Site, active: boolean, house: boolean): void {
-    if (!this.life || !active) return;
+  private lifeAt(
+    spec: ModelSpec,
+    variant: number,
+    site: Site,
+    lit: boolean,
+    working: boolean,
+    home: boolean,
+  ): void {
+    if (!this.life || (!lit && !working)) return;
     const p = offsetToWorld(site.col, site.row);
-    this.life.site(spec, variant, p.x, p.y, site.yaw, site.base, active, house);
+    this.life.site(spec, variant, p.x, p.y, site.yaw, site.base, lit, working, home);
   }
 
   /** A site's socket in world space: x, z and facing. Falls back to [x, z, yaw] from the centre. */
@@ -661,7 +668,7 @@ export class Entities {
           .pool(`hq:${v}`, model)
           .add(this.place(d.col, d.row, 0, 0, 0, 1, base), progressOf(undefined), 1, BUILDING_WORKING);
         const site = { col: d.col, row: d.row, yaw: 0, base, sockets: hqSpec.sockets?.[v] };
-        this.lifeAt(hqSpec, v, site, true, true);
+        this.lifeAt(hqSpec, v, site, true, true, true);
         sites.set(siteKey(d.col, d.row), site);
         houses.push(site);
       }
@@ -683,7 +690,7 @@ export class Entities {
             home ? BUILDING_WORKING + yaw : 0,
           );
         const site = { col: h.col, row: h.row, yaw, base, sockets: spec.sockets?.[v] };
-        this.lifeAt(spec, v, site, home, true);
+        this.lifeAt(spec, v, site, home, home, true);
         sites.set(siteKey(h.col, h.row), site);
         houses.push(site);
       }
@@ -696,13 +703,10 @@ export class Entities {
         this.models
           .pool(`depot-${d.level}:${v}`, model)
           .add(this.place(d.col, d.row, 0, 0, 0, 1, base), progressOf(undefined), 1);
-        sites.set(siteKey(d.col, d.row), {
-          col: d.col,
-          row: d.row,
-          yaw: 0,
-          base,
-          sockets: spec.sockets?.[v],
-        });
+        const site = { col: d.col, row: d.row, yaw: 0, base, sockets: spec.sockets?.[v] };
+        sites.set(siteKey(d.col, d.row), site);
+        // Porters live and work here: its lanterns and hearth are always lit.
+        this.lifeAt(spec, v, site, true, false, true);
       }
       for (const b of f.buildings ?? []) {
         // A house or depot site draws as the house or depot it will be.
@@ -730,7 +734,8 @@ export class Entities {
           );
         const site = { col: b.col, row: b.row, yaw, base, sockets: spec.sockets?.[v] };
         sites.set(siteKey(b.col, b.row), site);
-        this.lifeAt(spec, v, site, b.working && progress >= FINISHED, b.type === 'house');
+        const working = b.working && progress >= FINISHED;
+        this.lifeAt(spec, v, site, working, working, false);
         if (progress >= FINISHED) this.drawWorker(b, site, houses, now, clock);
         else this.drawBuilder(b, site, houses, now);
       }
