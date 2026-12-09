@@ -5,6 +5,12 @@ export const BUILD_KINDS = ['hq', 'house', 'depot', 'building'] as const;
 export type BuildKind = (typeof BUILD_KINDS)[number];
 
 /**
+ * The building type to ask the rules with for "could a mine go here?" when
+ * the exact type isn't known: any building mountain ground takes.
+ */
+export const ANY_MOUNTAIN_BUILDING = '*';
+
+/**
  * One rule of "can I build here?". Any veto can say no. Vetoes run by
  * priority, then id, never in registration order, so every machine gets the
  * same first reason. The reason is a short code such as "occupied"; the UI
@@ -14,7 +20,7 @@ export interface BuildVeto {
   id: string;
   /** Lower runs first. World's ground rules are 0. */
   priority: number;
-  /** `type` names what exactly goes up (a building type, "trade-house"), when the caller knows it. */
+  /** `type` names what exactly goes up (a building type, "trade-house"), when the caller knows it: unlocks and mountain ground care. */
   check(col: number, row: number, kind: BuildKind, type?: string): string | null;
 }
 
@@ -23,6 +29,17 @@ export interface BuildConfig {
   unbuildableTerrains: string[];
   /** Steepest height step to any neighbour that still takes a building. */
   maxSlope: number;
+  /**
+   * Mountain ground: only these building types (kind "building") go on these
+   * terrains, and they may stand on steeper ground. No terrains: no such rule.
+   */
+  mountain: {
+    terrains: string[];
+    /** Building types allowed there: mines, quarries, the prospector's hut. */
+    buildings: string[];
+    /** Steepest height step to a neighbour there (instead of maxSlope). */
+    maxSlope: number;
+  };
 }
 
 /** A place command the rules turned down, for the player's HUD. */

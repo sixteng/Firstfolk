@@ -19,6 +19,8 @@ export interface ChunkGenInput {
   depositTerrains: readonly (readonly number[])[];
   mineralScarcity: number;
   trees: TreeConfig;
+  /** Height step above which nobody can walk (World's cliffStep). Cliffs and ramps are made to fit it. */
+  cliffStep: number;
 }
 
 /** One generated chunk, in local tile order (row-major, 64 × 64). */

@@ -10,6 +10,7 @@ const STYLES: Record<HighlightStyle, { color: number; opacity: number; lift: num
   area: { color: 0x7fc4ff, opacity: 0.3, lift: 0.03, rim: 1 },
   planned: { color: 0xf4ead2, opacity: 0.12, lift: 0.035, rim: 0.4 },
   ghost: { color: 0xfff6dc, opacity: 0.32, lift: 0.04, rim: 1 },
+  unserved: { color: 0x3a2a24, opacity: 0.45, lift: 0.045 },
   site: { color: 0x7a4a22, opacity: 0.85, lift: 0.05 },
   /** A known mineral find, while placing a mine. */
   find: { color: 0xffb02e, opacity: 0.55, lift: 0.06 },

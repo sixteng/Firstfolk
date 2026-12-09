@@ -39,9 +39,14 @@ function rings(col: number, row: number): { ring1: [number, number][]; ring2: [n
  * way towards the pad, so the pad meets the land without a cliff. Fixed tiles
  * keep their height and leave the average alone. Integer maths only, a fixed
  * tile order: the same ground always gives the same pad.
+ * With `cliffStep`, the easing leaves cliffs alone and makes none: a tile at
+ * a cliff edge keeps its height, others stay within that step of their
+ * neighbours and of the pad (or keep their height if they can't). The pad
+ * itself must not touch a cliff (World's build rules see to that), so
+ * levelling never opens or closes a way.
  * Returns the pad height.
  */
-export function levelPad(ground: PadGround, col: number, row: number): number {
+export function levelPad(ground: PadGround, col: number, row: number, cliffStep?: number): number {
   const { ring1, ring2 } = rings(col, row);
   const pad: [number, number][] = [[col, row], ...ring1.filter(([c, r]) => !ground.fixed(c, r))];
   let sum = 0;
@@ -54,7 +59,21 @@ export function levelPad(ground: PadGround, col: number, row: number): number {
     if (ground.fixed(c, r)) continue;
     const h = ground.height(c, r);
     // Half the way to the pad, rounded towards the pad.
-    const blended = level + Math.trunc((h - level) / 2);
+    let blended = level + Math.trunc((h - level) / 2);
+    if (cliffStep !== undefined && blended !== h) {
+      // A tile at a cliff edge keeps its height, so the cliff stays. Others stay
+      // within a cliff step of the pad and of every open neighbour (as it stands now).
+      let lo = level - cliffStep;
+      let hi = level + cliffStep;
+      for (const [dc, dr] of offsetSteps(r)) {
+        if (ground.fixed(c + dc, r + dr)) continue; // water, off the map, another pad
+        const nh = ground.height(c + dc, r + dr);
+        if (Math.abs(nh - h) > cliffStep) lo = Infinity;
+        lo = Math.max(lo, nh - cliffStep);
+        hi = Math.min(hi, nh + cliffStep);
+      }
+      blended = lo > hi ? h : Math.min(hi, Math.max(lo, blended));
+    }
     if (blended !== h) ground.setHeight(c, r, blended);
   }
   return level;

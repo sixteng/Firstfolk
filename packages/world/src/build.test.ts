@@ -3,6 +3,7 @@ import { timeModule } from '@game/time';
 import { describe, expect, it } from 'vitest';
 import type { BuildKind } from './build';
 import { offsetSteps } from './hex';
+import type { DenseLayerWriter } from './layers';
 import { FOOTPRINT_LAYER, FOOTPRINT_WALL, worldModule, type WorldService } from './world';
 
 /** A module that adds vetoes in init and places things with a command, like real modules do. */
@@ -79,6 +80,40 @@ describe('build rules', () => {
     }
     expect(reasons).toContain('too-steep');
     expect(reasons).toContain(null);
+  });
+
+  it('takes only mountain buildings on mountain ground, on steeper ground there', () => {
+    const { sim, world } = makeSim([], {
+      build: {
+        unbuildableTerrains: [],
+        maxSlope: 3,
+        mountain: { terrains: ['mountain'], buildings: ['coal-mine'], maxSlope: 4 },
+      },
+    });
+    const ws = sim.stateOf<{ terrain: DenseLayerWriter; height: DenseLayerWriter }>('world');
+    for (let row = 10; row < 30; row++)
+      for (let col = 10; col < 30; col++) ws.terrain.set(col, row, world.terrainId('mountain'));
+    expect(world.canBuild(20, 20, 'building')).toBe('mountain');
+    expect(world.canBuild(20, 20, 'building', 'sawmill')).toBe('mountain');
+    expect(world.canBuild(20, 20, 'house')).toBe('mountain');
+    expect(world.canBuild(20, 20, 'building', 'coal-mine')).toBeNull();
+    expect(sim.query('can-build', ['building:coal-mine', '20', '20'])).toMatchObject({ ok: true });
+    // A step of 4: too steep elsewhere, fine for a mine.
+    ws.height.set(21, 20, 4);
+    expect(world.canBuild(20, 20, 'building', 'coal-mine')).toBeNull();
+    ws.terrain.set(20, 20, world.terrainId('grass'));
+    expect(world.canBuild(20, 20, 'building', 'coal-mine')).toBe('too-steep');
+  });
+
+  it('keeps the pad away from cliff edges', () => {
+    const { sim, world } = makeSim([], { cliffStep: 4 });
+    const { height } = sim.stateOf<{ height: DenseLayerWriter }>('world');
+    // A cliff between columns 22 and 23.
+    for (let row = 0; row < 64; row++) for (let col = 23; col < 64; col++) height.set(col, row, 8);
+    expect(world.canBuild(20, 20, 'building')).toBeNull();
+    // Its neighbour 22 stands at the edge: the pad would touch the cliff.
+    expect(world.canBuild(21, 20, 'building')).toBe('cliff');
+    expect(world.canBuild(25, 20, 'building')).toBeNull();
   });
 
   it('asks vetoes by priority then id, not in the order they were added', () => {

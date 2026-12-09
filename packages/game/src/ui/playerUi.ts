@@ -28,7 +28,9 @@ import type { BuildRejection, WorldSnapshot } from '@game/world';
 import {
   blueprintRadius,
   canBuildQuery,
+  areaHighlights,
   depotAreaHighlights,
+  depotReachQuery,
   MapIndex,
   networkNote,
   networksTouched,
@@ -152,6 +154,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
    */
   const verdicts = new Map<string, string | null>();
   const verdictsAsked = new Map<string, Promise<void>>();
+  /** `depot-reach` answers, by query; forgotten with the verdicts. */
+  const reaches = new Map<string, number[]>();
   let thingsSignature = '';
   /** The last build-rule rejection the player was told about; -1 before the first snapshot. */
   let lastRejection = -1;
@@ -465,8 +469,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     // Mark where things stand, construction sites included.
     for (const t of index.things) list.push({ col: t.col, row: t.row, style: 'site' });
     if (selected?.kind === 'depot') {
-      for (const tile of tilesAround(selected.col, selected.row, selected.info.radius))
-        list.push({ ...tile, style: 'area', network: selected.info.network });
+      const d = selected.info;
+      list.push(...areaHighlights(d.col, d.row, d.radius, 'area', d.unserved, d.network));
     }
     if (selected?.kind === 'tradeHouse') {
       for (const id of selected.info.links) {
@@ -495,7 +499,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         ...depotAreaHighlights(
           index.depots,
           snap.logistics?.building ?? [],
-          radius === null ? null : { ...hover, radius },
+          radius === null ? null : { ...hover, radius, unserved: reachAt(hover.col, hover.row, radius) },
         ),
       );
       // A building that works the map: its reach; a mine: the known finds it may go near.
@@ -551,6 +555,25 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     lastInfo = '';
     renderInfo();
     refreshHighlights();
+  }
+
+  /**
+   * Tiles a new depot here would not serve, from the simulation; empty while
+   * the answer is on its way. Forgotten with the rules' answers.
+   */
+  function reachAt(col: number, row: number, radius: number): readonly number[] {
+    const k = depotReachQuery(col, row, radius);
+    const known = reaches.get(k);
+    if (known) return known;
+    if (!verdictsAsked.has(k)) {
+      const asked = query<number[]>(k).then((v) => {
+        if (verdictsAsked.get(k) !== asked) return;
+        reaches.set(k, v ?? []);
+        if (placing && hover) refreshHighlights();
+      });
+      verdictsAsked.set(k, asked);
+    }
+    return [];
   }
 
   /** Ask the simulation's build rules about a tile once; resolves when the answer is in. */
@@ -1583,6 +1606,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         knowledgeVersion = version;
         verdicts.clear();
         verdictsAsked.clear();
+        reaches.clear();
       }
       tellRejections((m['world'] as WorldSnapshot | undefined)?.rejections ?? []);
       tellUnlocks(snap.unlocks?.recent ?? []);

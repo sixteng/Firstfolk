@@ -1,6 +1,7 @@
 import './events';
 import { defineModule, intArg, maxArgs, wordArg, type ModuleContext } from '@game/sim';
 import {
+  ANY_MOUNTAIN_BUILDING,
   CHUNK_SHIFT,
   CHUNK_SIZE,
   hexDistance,
@@ -358,7 +359,7 @@ function finishSurvey(s: KnowledgeState, ctx: Ctx, order: SurveyOrder): void {
     const row = (c - col) / width;
     let covered = 0;
     around(world, col, row, reach, (x, y) => (covered += amountAt.get(y * width + x) ?? 0));
-    const buildable = world.canBuild(col, row, 'building') === null;
+    const buildable = world.canBuild(col, row, 'building', ANY_MOUNTAIN_BUILDING) === null;
     if ((buildable && !bestBuildable) || (buildable === bestBuildable && covered > bestReach)) {
       best = { col, row };
       bestReach = covered;
@@ -734,7 +735,7 @@ export const knowledgeModule = defineModule<KnowledgeState, KnowledgeConfig>({
         let best: { col: number; row: number; distance: number } | null = null;
         around(world, col, row, radius, (x, y, d) => {
           if (best && d >= best.distance) return;
-          if (world.canBuild(x, y, 'building') !== null) return;
+          if (world.canBuild(x, y, 'building', ANY_MOUNTAIN_BUILDING) !== null) return;
           let has = false;
           around(world, x, y, reach, (a, b) => {
             const dep = world.deposit(a, b);

@@ -2,7 +2,7 @@ import { pathfindingModule } from '@game/pathfinding';
 import type { NetworkService, SiteGoods } from '@game/production';
 import { defineModule, Simulation, type ConfigLayer } from '@game/sim';
 import { timeModule } from '@game/time';
-import { worldModule, type WorldService } from '@game/world';
+import { worldModule, type DenseLayerWriter, type WorldService } from '@game/world';
 import { describe, expect, it } from 'vitest';
 import { fullBunksModule, logisticsModule, Porter, type LogisticsState } from './index';
 
@@ -75,6 +75,28 @@ describe('logistics', () => {
     command(sim, 'logistics/setPorters', { depot: 0, count: 2 });
     run(sim, 2);
     expect(s.dStaff[0]).toBe(2);
+  });
+
+  it("doesn't serve tiles of its area that its porters can't reach", () => {
+    const sim = makeSim({ world: { cliffStep: 4 } });
+    // A plateau 8 high from column 34 on, with no way up nearby: a cliff through the area.
+    const { height } = sim.stateOf<{ height: DenseLayerWriter }>('world');
+    for (let row = 0; row < 128; row++) for (let col = 34; col < 128; col++) height.set(col, row, 8);
+    command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+    run(sim, 2);
+    const { net, world } = p(sim);
+    expect(world.canBuild(36, 31, 'building')).toBe('no-depot');
+    const [depot] = sim.query('depots', []) as { unserved: number[] }[];
+    const unserved = depot!.unserved;
+    expect(unserved.length).toBeGreaterThan(0);
+    for (let i = 0; i < unserved.length; i += 2) expect(unserved[i]).toBeGreaterThanOrEqual(34);
+    // A new depot up there would serve nothing below.
+    const reach = sim.query('depot-reach', ['36', '30']) as number[];
+    for (let i = 0; i < reach.length; i += 2) expect(reach[i]).toBeLessThan(34);
+    expect(reach.length).toBeGreaterThan(0);
+    // Sites (placed without the build rules here) go to the depot only where its porters walk.
+    expect(net.networkOf(net.addSite(32, 30))).toBe(0);
+    expect(net.networkOf(net.addSite(35, 34))).toBe(-1);
   });
 
   it('carries goods from a doorstep to a building that asked for them', () => {

@@ -138,3 +138,21 @@ describe('World.occupy levels the ground', () => {
     expect([[col, row], ...ring1(col, row)].map(([c, r]) => height.get(c!, r!))).toEqual(first);
   });
 });
+
+describe('levelPad with cliffs', () => {
+  it('leaves a cliff in the ring beyond the pad alone', () => {
+    const heights = new Map<string, number>();
+    const k = (c: number, r: number) => `${c},${r}`;
+    // Flat at 0 up to column 12, a plateau 9 high from column 13.
+    const ground = {
+      height: (c: number, r: number) => heights.get(k(c, r)) ?? (c >= 13 ? 9 : 0),
+      setHeight: (c: number, r: number, h: number) => void heights.set(k(c, r), h),
+      fixed: () => false,
+    };
+    for (let c = 8; c <= 12; c++) heights.set(k(c, 10), c === 12 ? 2 : 1);
+    levelPad(ground, 10, 10, 4);
+    // Column 12 is two steps from the pad and stands at the cliff: it keeps its height.
+    expect(ground.height(12, 10)).toBe(2);
+    expect(ground.height(13, 10)).toBe(9);
+  });
+});

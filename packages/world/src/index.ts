@@ -1,6 +1,7 @@
 export * from './hex';
 export { levelPad, type PadGround } from './pad';
 export {
+  ANY_MOUNTAIN_BUILDING,
   BUILD_KINDS,
   isBuildKind,
   type BuildConfig,

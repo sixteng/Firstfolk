@@ -172,6 +172,8 @@ const REASONS: Record<string, string> = {
   water: "Can't build on water",
   'bad-ground': "Can't build on this ground",
   'too-steep': 'Too steep to build on',
+  cliff: 'Too close to a cliff edge',
+  mountain: 'Only mines, quarries and prospectors build on mountains',
   occupied: 'Something already stands here',
   'not-walkable': 'Porters could not reach a depot here',
   'no-depot': 'No depot reaches here: place a depot nearby first',
@@ -216,27 +218,49 @@ export function blueprintRadius(blueprint: Blueprint): number | null {
 }
 
 /**
- * Depot areas for the map while the player places something: every depot's
- * area in its network's colour (overlaps show darker), depots still being
- * built as planned areas, and the area of the depot under the cursor.
+ * One depot's area as highlights: the tiles it serves in `style`, and the
+ * tiles inside its radius its porters can't reach (`unserved`: col, row
+ * pairs) marked as not served.
  */
-export function depotAreaHighlights(
-  depots: readonly Pick<DepotSnapshot, 'col' | 'row' | 'radius' | 'network'>[],
-  planned: readonly { col: number; row: number }[],
-  ghost: { col: number; row: number; radius: number } | null,
+export function areaHighlights(
+  col: number,
+  row: number,
+  radius: number,
+  style: 'area' | 'planned' | 'ghost',
+  unserved: readonly number[] = [],
+  network?: number,
 ): Highlight[] {
+  const out = new Set<string>();
+  for (let i = 0; i + 1 < unserved.length; i += 2) out.add(key(unserved[i]!, unserved[i + 1]!));
   const list: Highlight[] = [];
-  for (const d of depots) {
-    for (const t of tilesAround(d.col, d.row, d.radius))
-      list.push({ ...t, style: 'area', network: d.network });
+  for (const t of tilesAround(col, row, radius)) {
+    if (out.has(key(t.col, t.row))) list.push({ ...t, style: 'unserved' });
+    else list.push(network === undefined ? { ...t, style } : { ...t, style, network });
   }
-  for (const p of planned) {
-    for (const t of tilesAround(p.col, p.row, NEW_DEPOT_RADIUS)) list.push({ ...t, style: 'planned' });
-  }
-  if (ghost)
-    for (const t of tilesAround(ghost.col, ghost.row, ghost.radius)) list.push({ ...t, style: 'ghost' });
   return list;
 }
+
+/**
+ * Depot areas for the map while the player places something: every depot's
+ * area in its network's colour (overlaps show darker), depots still being
+ * built as planned areas, and the area of the depot under the cursor. Tiles
+ * an area can't serve (below a cliff) show as not served.
+ */
+export function depotAreaHighlights(
+  depots: readonly (Pick<DepotSnapshot, 'col' | 'row' | 'radius' | 'network'> & { unserved?: number[] })[],
+  planned: readonly { col: number; row: number }[],
+  ghost: { col: number; row: number; radius: number; unserved?: readonly number[] } | null,
+): Highlight[] {
+  const list: Highlight[] = [];
+  for (const d of depots) list.push(...areaHighlights(d.col, d.row, d.radius, 'area', d.unserved, d.network));
+  for (const p of planned) list.push(...areaHighlights(p.col, p.row, NEW_DEPOT_RADIUS, 'planned'));
+  if (ghost) list.push(...areaHighlights(ghost.col, ghost.row, ghost.radius, 'ghost', ghost.unserved));
+  return list;
+}
+
+/** The query for the tiles a new depot's area would not serve (see `depotAreaHighlights`). */
+export const depotReachQuery = (col: number, row: number, radius: number): string =>
+  `depot-reach ${col} ${row} ${radius}`;
 
 /**
  * The networks a new depot's area would touch, lowest first: depots whose

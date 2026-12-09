@@ -224,13 +224,23 @@ function markFieldsStale(s: LogisticsState, ctx: Ctx, chunk: number): void {
   }
 }
 
-/** The depot whose area covers a tile: the nearest, ties to the lowest id. */
+/**
+ * Does depot d's area serve a tile: within its radius, and its porters can
+ * walk there (a cliff or water can cut off part of the area).
+ */
+function serves(s: LogisticsState, ctx: Ctx, d: number, col: number, row: number): boolean {
+  if (dist(col, row, s.dCol[d]!, s.dRow[d]!) > level(s, ctx, d).radius) return false;
+  const field = s.fields[d];
+  return !field || field.costAt(col, row) >= 0;
+}
+
+/** The depot whose area serves a tile: the nearest, ties to the lowest id. */
 function coverDepot(s: LogisticsState, ctx: Ctx, col: number, row: number, anyDistance = false): number {
   let best = -1;
   let bestDist = Infinity;
   for (const d of liveDepots(s)) {
     const k = dist(col, row, s.dCol[d]!, s.dRow[d]!);
-    if ((anyDistance || k <= level(s, ctx, d).radius) && k < bestDist) {
+    if ((anyDistance || serves(s, ctx, d, col, row)) && k < bestDist) {
       best = d;
       bestDist = k;
     }
@@ -1265,6 +1275,11 @@ export interface DepotSnapshot {
   incoming: Record<string, number>;
   /** Goods whose store rule isn't allow. */
   rules: Record<string, Exclude<RuleName, 'allow'>>;
+  /**
+   * Land tiles inside the radius its porters can't walk to (below a cliff,
+   * across water), as col, row pairs: the area doesn't serve them. Empty on open ground.
+   */
+  unserved: number[];
 }
 
 export interface LogisticsSnapshot {
@@ -1308,8 +1323,35 @@ function depotSnapshots(s: LogisticsState, ctx: Ctx): DepotSnapshot[] {
       stock,
       incoming,
       rules,
+      unserved: unservedTiles(s, ctx, d),
     };
   });
+}
+
+/** Unserved tiles per cost field: derived from the field alone, so kept beside the state, not in it. */
+const unservedCache = new WeakMap<CostField, number[]>();
+
+function unservedTiles(s: LogisticsState, ctx: Ctx, d: number): number[] {
+  const field = s.fields[d];
+  if (!field) return [];
+  let out = unservedCache.get(field);
+  if (!out) unservedCache.set(field, (out = unservedIn(ctx, field, level(s, ctx, d).radius)));
+  return [...out];
+}
+
+/** Land tiles within `radius` of a field's origin that porters walk on but can't reach from it. */
+function unservedIn(ctx: Ctx, field: CostField, radius: number): number[] {
+  const out: number[] = [];
+  const col0 = field.col;
+  const row0 = field.row;
+  const { layers } = ctx.service('world');
+  for (let row = row0 - radius; row <= row0 + radius; row++) {
+    for (let col = col0 - radius - 1; col <= col0 + radius + 1; col++) {
+      if (!layers.inBounds(col, row) || dist(col, row, col0, row0) > radius) continue;
+      if (field.costAt(col, row) < 0 && walkable(ctx, col, row)) out.push(col, row);
+    }
+  }
+  return out;
 }
 
 export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
@@ -1835,6 +1877,19 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
   },
 
   queries: {
+    'depot-reach': {
+      help: "Tiles a new depot's area here would not serve (its porters can't walk there), as col, row pairs",
+      usage: '<col> <row> [radius=new depot]',
+      run(s, args, ctx) {
+        maxArgs(args, 3);
+        const col = intArg(args, 0, 'col');
+        const row = intArg(args, 1, 'row');
+        const radius = intArg(args, 2, 'radius', ctx.config.depotLevels[0]!.radius);
+        if (radius < 0 || radius > maxRadius(ctx)) throw new Error(`<radius> must be 0..${maxRadius(ctx)}`);
+        if (!ctx.service('world').layers.inBounds(col, row)) return [];
+        return unservedIn(ctx, pf(ctx).field(profileOf(ctx), col, row, radius + maxRadius(ctx) + 1), radius);
+      },
+    },
     depots: {
       help: 'List depots: place, level, network, porters, stock',
       run: (s, args, ctx): DepotSnapshot[] => (maxArgs(args, 0), depotSnapshots(s, ctx)),

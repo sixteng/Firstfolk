@@ -60,6 +60,7 @@ function inputFor(seed: number, plan: Plan): ChunkGenInput {
     depositTerrains: [[TERRAIN.mountain], [TERRAIN.grass, TERRAIN.sand]],
     mineralScarcity: 100,
     trees: { stages: 4, ticksPerStage: 100, reseedPercent: 50 },
+    cliffStep: 4,
   };
 }
 

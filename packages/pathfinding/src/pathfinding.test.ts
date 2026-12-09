@@ -219,3 +219,64 @@ describe('buildings (entryLayer)', () => {
     expect(at(path[path.length - 2]!)).toEqual(door);
   });
 });
+
+describe('cliffs', () => {
+  /** A plateau 6 high east of column 30, with a ramp up at rows 40..42. */
+  function plateau() {
+    const holder = defineModule<{ pf: PathfindingService }, object>({
+      id: 'holder',
+      needs: ['world', 'pathfinding'],
+      defaults: {},
+      init: (ctx) => ({ pf: ctx.service('pathfinding') }),
+      hash: () => {},
+    });
+    const sim = new Simulation({
+      seed: 3,
+      modules: [timeModule, worldModule, pathfindingModule, holder],
+      config: [
+        {
+          world: { widthChunks: 2, heightChunks: 2, generator: 'flat', cliffStep: 4 },
+          pathfinding: {
+            profiles: [
+              {
+                name: 'porter',
+                terrain: [
+                  { terrain: 'grass', cost: 60 },
+                  { terrain: 'forest', cost: 60 },
+                ],
+                slopeUp: 0,
+                slopeDown: 0,
+                modifiers: [],
+              },
+            ],
+          },
+        },
+      ],
+    });
+    const { height } = sim.stateOf<{ height: DenseLayerWriter }>('world');
+    for (let row = 0; row < W; row++) {
+      for (let col = 30; col < W; col++) height.set(col, row, 6);
+      if (row >= 40 && row <= 42) height.set(29, row, 3);
+    }
+    return sim.stateOf<{ pf: PathfindingService }>('holder').pf;
+  }
+
+  it('a step of more than cliffStep is no step at all', () => {
+    const pf = plateau();
+    expect(pf.stepCost(0, 29, 20, 30, 20)).toBe(0);
+    expect(pf.stepCost(0, 30, 20, 29, 20)).toBe(0);
+    expect(pf.stepCost(0, 29, 41, 30, 41)).toBeGreaterThan(0);
+    expect(pf.stepCost(0, 28, 41, 29, 41)).toBeGreaterThan(0);
+  });
+
+  it('routes go up the ramp, and fields leave the plateau out where it has none', () => {
+    const pf = plateau();
+    const route = pf.route(0, 20, 20, 40, 20)!;
+    expect(route).not.toBeNull();
+    // Up by the ramp: the route crosses column 29/30 on rows 40..42.
+    expect([...route].some((t) => at(t).row >= 40 && at(t).row <= 42 && at(t).col === 29)).toBe(true);
+    const field = pf.field(0, 25, 20, 8);
+    expect(field.costAt(28, 20)).toBeGreaterThan(0);
+    expect(field.costAt(31, 20)).toBe(-1);
+  });
+});

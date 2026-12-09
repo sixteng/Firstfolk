@@ -109,7 +109,7 @@ export class CostField {
 export interface PathfindingService {
   /** A profile's index by name. Throws for unknown names. */
   profile(name: string): number;
-  /** Cost of one step between neighbouring tiles. 0 = impassable. */
+  /** Cost of one step between neighbouring tiles. 0 = impassable, as is any cliff (World's cliffStep). */
   stepCost(profile: number, fromCol: number, fromRow: number, toCol: number, toRow: number): number;
   /**
    * Cheapest route, as tile indices (row * mapWidth + col) after the start up
@@ -195,6 +195,7 @@ export const pathfindingModule = defineModule<PathfindingState, PathfindingConfi
     const profiles = ctx.config.profiles.map((p) => compileProfile(p, world, 256));
     const names = ctx.config.profiles.map((p) => p.name);
     const heap = new TileHeap();
+    const cliff = world.cliffStep;
     let height: DenseLayerReader | null = null;
     let terrain: DenseLayerReader | null = null;
 
@@ -268,6 +269,7 @@ export const pathfindingModule = defineModule<PathfindingState, PathfindingConfi
       if (profile.entryLayer !== null && walled(profile.entryLayer, fc, fr, tc, tr)) return 0;
       height ??= layers.denseLayer('height');
       const dh = height.get(tc, tr) - height.get(fc, fr);
+      if (dh > cliff || -dh > cliff) return 0;
       return entry + (dh > 0 ? dh * profile.slopeUp : -dh * profile.slopeDown);
     }
 

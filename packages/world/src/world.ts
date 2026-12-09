@@ -1,5 +1,6 @@
 import { defineModule, fixedState, hashString, intArg, maxArgs, wordArg } from '@game/sim';
 import {
+  ANY_MOUNTAIN_BUILDING,
   BuildRules,
   BUILD_KINDS,
   isBuildKind,
@@ -49,6 +50,12 @@ export interface WorldConfig {
    * above ground at their richest tile (rusty rocks over iron). 0 = none.
    */
   surfaceHintPercent: number;
+  /**
+   * Cliffs: a step between neighbouring tiles that changes height by more
+   * than this can't be walked, and no building stands where its pad would
+   * touch one. Pathfinding applies it to every travel profile.
+   */
+  cliffStep: number;
 }
 
 /** A deposit as World knows it: the true amount. Players only learn rough sizes. */
@@ -98,10 +105,12 @@ export interface WorldService {
    * ask the same question.
    */
   addBuildVeto(veto: BuildVeto): void;
+  /** Height step between neighbours above which nobody can walk: a cliff (see WorldConfig.cliffStep). */
+  readonly cliffStep: number;
   /**
    * Why a tile can't take a thing of this kind (a reason code), or null if it
    * can. `type` names the exact thing (a building type), for rules about what
-   * rather than where, such as unlocks.
+   * rather than only where: unlocks, and mountain ground taking only some.
    */
   canBuild(col: number, row: number, kind: BuildKind, type?: string): string | null;
   /**
@@ -285,6 +294,14 @@ function checkConfig(config: WorldConfig): void {
     throw new Error('build.maxSlope must be a non-negative integer');
   }
   for (const t of config.build.unbuildableTerrains) terrainId(config, t);
+  const mountain = config.build.mountain;
+  for (const t of mountain.terrains) terrainId(config, t);
+  if (!Number.isInteger(mountain.maxSlope) || mountain.maxSlope < 0) {
+    throw new Error('build.mountain.maxSlope must be a non-negative integer');
+  }
+  if (!Number.isInteger(config.cliffStep) || config.cliffStep < 1) {
+    throw new Error('cliffStep must be a positive integer');
+  }
   for (const d of config.deposits) {
     if (!(d.minAmount >= 1 && d.maxAmount >= d.minAmount && d.maxAmount <= 0xffff)) {
       throw new Error(`Deposit "${d.name}": amounts must be 1..65535, min <= max`);
@@ -471,31 +488,58 @@ function tilesAround(
   return out.sort((a, b) => a.distance - b.distance || a.row - b.row || a.col - b.col);
 }
 
-/** World's own build rule: on the map, buildable ground, not too steep. */
+/**
+ * World's own build rule: on the map, buildable ground, not too steep, no
+ * cliff at the edge of the pad (the tile and its six neighbours), and on
+ * mountain ground only the building types that belong there.
+ */
 function groundVeto(state: WorldState, config: WorldConfig): BuildVeto {
   const unbuildable = new Set(config.build.unbuildableTerrains.map((t) => terrainId(config, t)));
   const water = new Set(['deep-water', 'shallow-water'].map((t) => config.terrains.indexOf(t)));
+  const mountain = config.build.mountain;
+  const mountainTerrains = new Set(mountain.terrains.map((t) => terrainId(config, t)));
+  const mountainBuildings = new Set(mountain.buildings);
+  const { cliffStep } = config;
   return {
     id: 'world/ground',
     priority: 0,
-    check(col, row) {
+    check(col, row, kind, type) {
       const { layers } = state;
       if (!layers.inBounds(col, row)) return 'off-map';
       const t = state.terrain.get(col, row);
       if (unbuildable.has(t)) return water.has(t) ? 'water' : 'bad-ground';
+      let maxSlope = config.build.maxSlope;
+      if (mountainTerrains.has(t)) {
+        const allowed = type === ANY_MOUNTAIN_BUILDING || (type !== undefined && mountainBuildings.has(type));
+        if (kind !== 'building' || !allowed) return 'mountain';
+        maxSlope = mountain.maxSlope;
+      }
       const h = state.height.get(col, row);
       for (let dir = 0; dir < 6; dir++) {
         const n = neighbor(col, row, dir);
-        if (
-          layers.inBounds(n.col, n.row) &&
-          Math.abs(state.height.get(n.col, n.row) - h) > config.build.maxSlope
-        ) {
-          return 'too-steep';
+        if (!layers.inBounds(n.col, n.row)) continue;
+        const nh = state.height.get(n.col, n.row);
+        if (Math.abs(nh - h) > maxSlope) return 'too-steep';
+        // The pad levels the neighbours too: none of them may stand at a cliff edge.
+        if (water.has(state.terrain.get(n.col, n.row))) continue;
+        for (let d2 = 0; d2 < 6; d2++) {
+          const o = neighbor(n.col, n.row, d2);
+          if (!layers.inBounds(o.col, o.row) || water.has(state.terrain.get(o.col, o.row))) continue;
+          if (Math.abs(state.height.get(o.col, o.row) - nh) > cliffStep) return 'cliff';
         }
       }
       return null;
     },
   };
+}
+
+/** A building's kind word in console queries: "building" or "building:<type>". */
+function kindArg(args: readonly string[], index: number): { kind: BuildKind; type?: string } {
+  const word = wordArg(args, index, 'kind');
+  const [kind, type] = word.split(':', 2) as [string, string | undefined];
+  if (!isBuildKind(kind))
+    throw new Error(`<kind> must be ${BUILD_KINDS.join(', ')} (building:<type> for a building type)`);
+  return type ? { kind, type } : { kind };
 }
 
 /** The building standing on a neighbour of this tile whose door this tile is, as true/false. */
@@ -692,8 +736,13 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
     deposits: [],
     trees: { stages: 4, ticksPerStage: 3000, reseedPercent: 30 },
     fish: { stockPerTile: 2, maxStockPerBody: 20000, recoverPercentPerDay: 5 },
-    build: { unbuildableTerrains: ['deep-water', 'shallow-water'], maxSlope: 3 },
+    build: {
+      unbuildableTerrains: ['deep-water', 'shallow-water'],
+      maxSlope: 3,
+      mountain: { terrains: [], buildings: [], maxSlope: 3 },
+    },
     surfaceHintPercent: 0,
+    cliffStep: 4,
   },
 
   init(ctx) {
@@ -777,6 +826,7 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
       depositTerrains: config.deposits.map((d) => d.terrains.map((t) => terrainId(config, t))),
       mineralScarcity: config.generation.mineralScarcity,
       trees: config.trees,
+      cliffStep: config.cliffStep,
     };
     layers.setGenerator((index) => fillChunk(state, input, index));
     return state;
@@ -882,6 +932,7 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
             },
             col,
             row,
+            config.cliffStep,
           );
           const door = doorFor(state, water, col, row);
           if (door < 0) return -1;
@@ -923,6 +974,7 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
           const [dc, dr] = offsetSteps(row)[v - 1]!;
           return { col: col + dc, row: row + dr };
         },
+        cliffStep: config.cliffStep,
         canBuild: (col, row, kind, type) => state.build.check(col, row, kind, type),
         permitBuild(col, row, kind, type) {
           const reason = state.build.check(col, row, kind, type);
@@ -1072,29 +1124,28 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
     },
     'can-build': {
       help: `Whether a tile takes a ${BUILD_KINDS.join('|')}, and the reason if not`,
-      usage: '<kind> <col> <row> [type]',
+      usage: '<kind>[:type] <col> <row> [type]',
       run(state, args) {
         maxArgs(args, 4);
-        const kind = wordArg(args, 0, 'kind');
-        if (!isBuildKind(kind)) throw new Error(`<kind> must be ${BUILD_KINDS.join(', ')}`);
+        const parsed = kindArg(args, 0);
+        const kind = parsed.kind;
         const col = intArg(args, 1, 'col');
         const row = intArg(args, 2, 'row');
-        const type = args[3];
+        const type = args[3] ?? parsed.type;
         const reason = state.build.check(col, row, kind, type);
         return { kind, col, row, ok: reason === null, reason };
       },
     },
     'build-spot': {
       help: 'Nearest tile that takes a thing of this kind (default: around the first start)',
-      usage: '<kind> [col row] [radius=16]',
+      usage: '<kind>[:type] [col row] [radius=16]',
       run(state, args) {
         maxArgs(args, 4);
-        const kind = wordArg(args, 0, 'kind');
-        if (!isBuildKind(kind)) throw new Error(`<kind> must be ${BUILD_KINDS.join(', ')}`);
+        const { kind, type } = kindArg(args, 0);
         const centre = tileArgs(state, args, 1, state.starts[0] ?? { col: 0, row: 0 });
         const radius = radiusArg(args, 3, 16, 64);
         const spot = tilesAround(state, centre, radius).find(
-          (t) => state.build.check(t.col, t.row, kind) === null,
+          (t) => state.build.check(t.col, t.row, kind, type) === null,
         );
         return spot ? { col: spot.col, row: spot.row } : null;
       },

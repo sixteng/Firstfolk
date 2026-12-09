@@ -32,6 +32,7 @@ const depot = (col: number, row: number, radius = 6): DepotSnapshot => ({
   stock: {},
   incoming: {},
   rules: {},
+  unserved: [],
 });
 const house = (col: number, row: number, quarters = false): HouseSnapshot => ({
   id: 0,
