@@ -20,13 +20,17 @@ Each asset follows `art/ASSET_SPEC.md`. Ids match `mods/base/production.json` wh
 | D. Core buildings | `depot-0`, `depot-1`, `depot-2` (start depot = level 0 + HQ dressing?), `house-0`, `house-1`, `house-2` | depot and house levels grow visibly |
 | E. First producers | `sawmill`, `quarry` | sawmill: saw-pit or water wheel readable; quarry: stone cutting yard |
 
-## Batch 2: food and cloth
+## Batch 2: food and cloth (briefs: art/briefs/batch2.md)
 
-`well`, `fisher`, `farm` (+ field crop stages as nature assets), `mill`, `bakery`, `pig-farm`, `butcher`, `sheep-farm`, `weaver`, `smokehouse`, `salt-works`
+| worker | assets |
+| --- | --- |
+| F. Water, fish, fields | `well`, `fisher`, `farm`, `field-wheat-0..3`, `field-wheat-stubble` |
+| G. Bakery and brewing | `mill`, `bakery`, `brewery`, `smokehouse`, `salt-works` |
+| H. Animals and cloth | `pig-farm`, `butcher`, `sheep-farm`, `weaver`, `tannery` |
 
 ## Batch 3: industry
 
-`clay-pit`, `kiln`, `charcoal-burner`, `coal-mine`, `iron-mine`, `smelter`, `toolsmith`, `weaponsmith`, `tannery`, `brewery`
+`clay-pit`, `kiln`, `charcoal-burner`, `coal-mine`, `iron-mine`, `smelter`, `toolsmith`, `weaponsmith`
 
 ## Later
 
