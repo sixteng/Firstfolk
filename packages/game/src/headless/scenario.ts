@@ -369,7 +369,8 @@ export class ScenarioBot {
   private watch(s: DaySample, buildings: BuildingInfo[]): void {
     // Stalls: a building stuck in the same bad status for days.
     for (const b of buildings) {
-      if (RESTFUL.has(b.status)) {
+      // A forester with nothing left to plant has done its job.
+      if (RESTFUL.has(b.status) || (b.type === 'forester' && b.status === 'NoResource')) {
         this.badSince.delete(b.id);
         continue;
       }
@@ -476,8 +477,10 @@ export function settle(bot: ScenarioBot): void {
   bot.act(`upgrade-depot ${bot.nearestDepot(home, start)!.id}`);
   bot.house(start);
   bot.house(start);
+  const cutter = bot.buildFor('woodcutter', 'forest', home, start, 12);
   bot.buildFor('woodcutter', 'forest', home, start, 12);
-  bot.buildFor('woodcutter', 'forest', home, start, 12);
+  // A forester beside the woodcutters keeps their forest standing.
+  if (cutter) bot.build('forester', cutter, 4);
   bot.build('sawmill', start);
   // New buildings cost planks and stone: a quarry on the start's stone keeps them coming.
   bot.buildFor('quarry', 'stone-deposit', home, start, 16);
@@ -499,6 +502,10 @@ export function settle(bot: ScenarioBot): void {
   const sheep = bot.buildFor('sheep-farm', 'pasture', home, farm ?? start);
   if (sheep) bot.build('weaver', sheep, 8);
   bot.house(start);
+  // The start's iron tools are all handed out by now: a woodworker makes
+  // wooden ones for new workplaces until there is iron. A few in stock is enough.
+  bot.build('woodworker', start);
+  bot.act(`keep wooden-tools 4 ${home}`);
   bot.advanceDays(4);
 
   // A fishing outpost: its own network by the nearest water, not touching home.
@@ -525,7 +532,8 @@ export function settle(bot: ScenarioBot): void {
       bot.house(at);
       bot.buildFor('fisher', 'water-body', outpost, at, 12);
       bot.buildFor('fisher', 'water-body', outpost, at, 12);
-      bot.buildFor('woodcutter', 'forest', outpost, at, 12);
+      const outCutter = bot.buildFor('woodcutter', 'forest', outpost, at, 12);
+      if (outCutter) bot.build('forester', outCutter, 4);
       bot.build('sawmill', at);
       bot.advance(1);
       bot.act(`migrate ${home} ${outpost} 6`);
@@ -550,8 +558,10 @@ export function settle(bot: ScenarioBot): void {
       bot.act(`keep planks 6 ${home}`);
       bot.act(`keep firewood 12 ${outpost}`);
       bot.act(`keep tools 3 ${outpost}`);
+      bot.act(`keep wooden-tools 2 ${outpost}`);
       bot.act(`keep bread 4 ${outpost}`);
       bot.act(`keep tools 6 ${home} available`);
+      bot.act(`keep wooden-tools 4 ${home} available`);
     }
   }
 
@@ -560,7 +570,8 @@ export function settle(bot: ScenarioBot): void {
   bot.house(start);
   bot.house(farm ?? start);
   bot.build('sawmill', start, 10);
-  bot.buildFor('woodcutter', 'forest', home, start, 16);
+  const third = bot.buildFor('woodcutter', 'forest', home, start, 16);
+  if (third) bot.build('forester', third, 4);
 
   let lastDay = bot.day();
   let iron = false;
@@ -581,10 +592,14 @@ export function settle(bot: ScenarioBot): void {
       } else if (!ore) bot.finding('build', 'no iron ore within 128 tiles of the start');
     }
     if (bot.day() % 8 === 0) bot.checkTrade();
-    // A woodcutter that has felled everything in reach moves to standing forest.
+    // A woodcutter that has felled everything in reach moves to standing
+    // forest, unless a forester nearby is growing it back.
     if (bot.day() % 4 === 0) {
-      for (const b of bot.buildings()) {
+      const all = bot.buildings();
+      const foresters = all.filter((b) => b.type === 'forester');
+      for (const b of all) {
         if (b.type !== 'woodcutter' || b.status !== 'NoResource') continue;
+        if (foresters.some((f) => dist(f, b) <= 6)) continue;
         const network =
           bot.nearestDepot(home, b) && dist(bot.nearestDepot(home, b)!, b) <= 8 ? home : outpost;
         if (network === null) continue;

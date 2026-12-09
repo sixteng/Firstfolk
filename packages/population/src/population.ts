@@ -130,7 +130,7 @@ export const POPULATION_DEFAULTS: PopulationConfig = {
   migrationTicksPerTile: 20,
   refreshTicks: 10,
   portersPerDepotMin: 2,
-  porterMinPercent: 30,
+  porterMinPercent: 40,
   porterMaxPercent: 60,
 };
 

@@ -31,8 +31,8 @@ export interface CompiledBuilding {
   doorstepGoods: string[];
   /** Meal slots per ration tier (tiers in rank order). Empty if the building takes no rations. */
   meals: LocalAmount[][][];
-  /** Buffer index of the tool good, or -1 when tools are not used. */
-  toolLocal: number;
+  /** Buffer indices of the tool goods, best first (the tool good, then fallbacks). Empty when tools are not used. */
+  toolLocals: number[];
   /** Construction: goods to deliver and builder-ticks of work (0 = the config's defaults). */
   cost: { good: string; amount: number }[];
   buildTicks: number;
@@ -49,8 +49,11 @@ export interface CompiledData {
   spoilDays: Map<string, number>;
 }
 
-/** Turn validated data into lookup tables the module ticks over. */
-export function compileProduction(data: ProductionData, toolGood: string): CompiledData {
+/**
+ * Turn validated data into lookup tables the module ticks over. `toolGoods`:
+ * the goods a worker can work with, best first; empty when no tools are needed.
+ */
+export function compileProduction(data: ProductionData, toolGoods: readonly string[]): CompiledData {
   const tiers = [...data.rationTiers].sort((a, b) => a.rank - b.rank);
   const spoilDays = new Map<string, number>();
   for (const g of data.goods) if (g.spoilDays > 0) spoilDays.set(g.id, g.spoilDays);
@@ -67,7 +70,8 @@ export function compileProduction(data: ProductionData, toolGood: string): Compi
       for (const a of [...r.outputs, ...r.byproducts]) outGoods.add(a.good);
     }
     if (b.rations) for (const t of tiers) addSlots(t.meal);
-    if (toolGood) inGoods.add(toolGood);
+    const tools = b.noTools ? [] : toolGoods;
+    for (const tool of tools) inGoods.add(tool);
 
     const bufferGoods = [...inGoods].sort();
     const doorstepGoods = [...outGoods].sort();
@@ -96,7 +100,7 @@ export function compileProduction(data: ProductionData, toolGood: string): Compi
       bufferGoods,
       doorstepGoods,
       meals: b.rations ? tiers.map((t) => inLocal(t.meal)) : [],
-      toolLocal: toolGood ? bufferGoods.indexOf(toolGood) : -1,
+      toolLocals: tools.map((tool) => bufferGoods.indexOf(tool)),
       cost: b.cost.map((a) => ({ good: a.good, amount: a.amount })),
       buildTicks: b.buildTicks,
     };

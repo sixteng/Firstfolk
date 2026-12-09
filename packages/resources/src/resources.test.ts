@@ -14,6 +14,7 @@ import {
   offsetToAxial,
   chunkData,
   worldModule,
+  type DenseLayerWriter,
   type WorldService,
   type WorldState,
 } from '@game/world';
@@ -317,5 +318,211 @@ describe('resources', () => {
     expect(mature).toBeGreaterThan(0);
     expect(logs).toBeGreaterThan(0);
     expect(logs).toBe(mature);
+  });
+});
+
+describe('planting (forester)', () => {
+  const CENTRE = { col: 20, row: 20 };
+  const REACH = 2;
+
+  /** Stands in for logistics: a tile taken by a building, and path wear. */
+  const blocker = defineModule<{ band: DenseLayerWriter; taken: Set<number> }, object>({
+    id: 'blocker',
+    needs: ['world'],
+    defaults: {},
+    init(ctx) {
+      const world = ctx.service('world');
+      const taken = new Set<number>();
+      world.addBuildVeto({
+        id: 'test/taken',
+        priority: 100,
+        check: (col, row) => (taken.has(row * world.layers.widthTiles + col) ? 'occupied' : null),
+      });
+      const band = world.layers.registerDense({ id: 'path-band', owner: 'blocker', type: 'u8' });
+      return { band, taken };
+    },
+    hash: () => {},
+  });
+
+  function makePlanter(planting: Partial<ResourceSourceConfig> = {}) {
+    const sim = new Simulation({
+      seed: 5,
+      modules: [timeModule, worldModule, blocker, resourcesModule, probe],
+      config: [
+        {
+          time: { ticksPerDay: TICKS_PER_DAY, daysPerSeason: DAYS_PER_SEASON },
+          world: {
+            generator: 'flat',
+            widthChunks: 1,
+            heightChunks: 1,
+            trees: { stages: 3, ticksPerStage: 20, reseedPercent: 0 },
+          },
+          resources: {
+            sources: [
+              { name: 'forest', kind: 'trees', reach: REACH },
+              { name: 'field', kind: 'terrain', reach: 2, terrains: ['grass'], minFertility: 1 },
+              {
+                name: 'planting',
+                kind: 'plant',
+                reach: REACH,
+                terrains: ['grass', 'forest'],
+                maxPathBand: 1,
+                ...planting,
+              },
+            ],
+          },
+        },
+      ],
+    });
+    const state = sim.stateOf<WorldState>('world');
+    const { world, resources } = sim.stateOf<{ world: WorldService; resources: ResourceService }>('probe');
+    const block = sim.stateOf<{ band: DenseLayerWriter; taken: Set<number> }>('blocker');
+    // Start from bare land in reach, so every tile is a candidate.
+    const tiles = around(CENTRE, REACH);
+    for (const t of tiles) world.clearTree(t.col, t.row);
+    return { sim, state, world, resources, block, tiles };
+  }
+
+  function around(centre: Tile, reach: number): Tile[] {
+    const here = offsetToAxial(centre.col, centre.row);
+    const out: Tile[] = [];
+    for (let row = centre.row - reach; row <= centre.row + reach; row++) {
+      for (let col = centre.col - reach - 1; col <= centre.col + reach + 1; col++) {
+        if (hexDistance(here, offsetToAxial(col, row)) <= reach) out.push({ col, row });
+      }
+    }
+    return out;
+  }
+
+  /** Plant until nothing in reach is free. Returns how many saplings went in. */
+  function plantAll(resources: ResourceService): number {
+    let n = 0;
+    while (resources.canWork('planting', CENTRE.col, CENTRE.row) && n < 100) {
+      resources.take('planting', CENTRE.col, CENTRE.row);
+      n++;
+    }
+    return n;
+  }
+
+  it('plants a sapling on the nearest free tile, and World grows it into a fellable tree', () => {
+    const { sim, state, world, resources, tiles } = makePlanter();
+    expect(resources.canWork('forest', CENTRE.col, CENTRE.row)).toBe(false);
+    resources.take('planting', CENTRE.col, CENTRE.row);
+    expect(state.trees.get(CENTRE.col, CENTRE.row)).toBe(1);
+
+    expect(plantAll(resources)).toBe(tiles.length - 1);
+    for (const t of tiles) expect(state.trees.get(t.col, t.row)).toBeGreaterThan(0);
+    expect(sim.query('resource', ['planting', String(CENTRE.col), String(CENTRE.row)])).toMatchObject({
+      canWork: false,
+      left: 0,
+      growing: tiles.length,
+    });
+
+    for (let i = 0; i < 20 * world.matureTreeStage + 5; i++) sim.step();
+    for (const t of tiles) expect(state.trees.get(t.col, t.row)).toBe(world.matureTreeStage);
+    expect(resources.canWork('forest', CENTRE.col, CENTRE.row)).toBe(true);
+
+    // A felled tile is free again.
+    resources.take('forest', CENTRE.col, CENTRE.row);
+    expect(resources.canWork('planting', CENTRE.col, CENTRE.row)).toBe(true);
+  });
+
+  it('leaves built-on tiles and worn paths free, but plants on lightly trodden ones', () => {
+    const { state, world, resources, block } = makePlanter();
+    const width = world.layers.widthTiles;
+    block.taken.add(CENTRE.row * width + CENTRE.col);
+    block.band.set(CENTRE.col + 1, CENTRE.row, 2);
+    block.band.set(CENTRE.col - 1, CENTRE.row, 1);
+    block.band.set(CENTRE.col, CENTRE.row + 1, 5); // muddy
+    plantAll(resources);
+    expect(state.trees.get(CENTRE.col, CENTRE.row)).toBe(0);
+    expect(state.trees.get(CENTRE.col + 1, CENTRE.row)).toBe(0);
+    expect(state.trees.get(CENTRE.col, CENTRE.row + 1)).toBe(0);
+    expect(state.trees.get(CENTRE.col - 1, CENTRE.row)).toBe(1);
+  });
+
+  it('keeps off the land other sources work, such as fields', () => {
+    const { state, world, resources, tiles } = makePlanter({ avoid: ['field'] });
+    const forest = world.terrainId('forest');
+    plantAll(resources);
+    for (const t of tiles) {
+      const planted = state.trees.get(t.col, t.row) > 0;
+      expect(planted).toBe(state.terrain.get(t.col, t.row) === forest);
+    }
+  });
+
+  it('checks its config', () => {
+    expect(() => makePlanter({ terrains: [] })).toThrow(/list its terrains/);
+    expect(() => makePlanter({ avoid: ['forest'] })).toThrow(/not a terrain source/);
+    expect(() => makePlanter({ maxPathBand: -1 })).toThrow(/maxPathBand/);
+  });
+
+  it('lets a forester with an output-less recipe replant the land around it', () => {
+    const data = parseProduction({
+      goods: [{ id: 'logs', name: 'Logs', group: 'building', endUse: true }],
+      buildings: [
+        { id: 'forester', name: 'Forester', maxWorkers: 1, extraction: true },
+        { id: 'woodcutter', name: 'Woodcutter', maxWorkers: 1, extraction: true },
+      ],
+      recipes: [
+        {
+          id: 'logs',
+          building: 'woodcutter',
+          workTicks: 5,
+          outputs: [{ good: 'logs', amount: 1 }],
+          resource: 'forest',
+        },
+        { id: 'plant-trees', building: 'forester', workTicks: 10, outputs: [], resource: 'planting' },
+      ],
+    }).data;
+    const sim = new Simulation({
+      seed: 3,
+      modules: [
+        timeModule,
+        worldModule,
+        resourcesModule,
+        fixedWorkforceModule,
+        instantNetworkModule,
+        createProductionModule(data),
+      ],
+      config: [
+        {
+          time: { ticksPerDay: TICKS_PER_DAY, daysPerSeason: DAYS_PER_SEASON },
+          world: {
+            generator: 'flat',
+            widthChunks: 1,
+            heightChunks: 1,
+            trees: { stages: 3, ticksPerStage: 20, reseedPercent: 0 },
+          },
+          resources: {
+            sources: [
+              { name: 'forest', kind: 'trees', reach: 2 },
+              { name: 'planting', kind: 'plant', reach: 2, terrains: ['grass', 'forest'] },
+            ],
+          },
+          instantNetwork: { defaultKeep: 1000 },
+          production: { toolGood: '' },
+        },
+      ],
+    });
+    const state = sim.stateOf<WorldState>('world');
+    const place = (building: string, col: number, row: number) =>
+      sim.enqueue({ tick: sim.tick, player: 0, type: 'production/place', data: { building, col, row } });
+    const tiles = around({ col: 10, row: 10 }, 2);
+    const mature = () => tiles.filter((t) => state.trees.get(t.col, t.row) === 3).length;
+    // A woodcutter clears the area first.
+    place('woodcutter', 10, 10);
+    for (let i = 0; i < 400; i++) sim.step();
+    expect(mature()).toBe(0);
+
+    place('forester', 10, 10);
+    for (let i = 0; i < 400; i++) sim.step();
+    // The forester planted, and the woodcutter felled what grew: both keep working.
+    const logs = sim.stateOf<InstantNetworkState>('instantNetwork').stock.get('0|logs') ?? 0;
+    expect(logs).toBeGreaterThan(tiles.length);
+    const snapshot = sim.snapshot().modules['production'] as {
+      buildings: { type: string; status: number }[];
+    };
+    expect(snapshot.buildings.find((b) => b.type === 'forester')!.status).toBe(0);
   });
 });

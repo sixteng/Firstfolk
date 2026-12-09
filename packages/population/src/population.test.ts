@@ -370,18 +370,18 @@ describe('porters', () => {
     expect(t.pool().employed).toBe(4);
   });
 
-  it('in a larger network, take 30 to 60 percent of the settlers', () => {
+  it('in a larger network, take 40 to 60 percent of the settlers', () => {
     const t = makeSim({ population: { start: { settlers: 40, quarters: 40, clothed: true } } });
     t.run('population/found', { col: 1, row: 1 });
     for (let d = 0; d < 6; d++) t.run('probe/bunks', { site: t.site(10 + d, 2), bunks: 8 });
     t.steps(2);
     // No work to do: porters up to 60 %.
     expect(t.pool().porters).toBe(24);
-    // Every workplace wants more than there are: porters step down to 30 %.
+    // Every workplace wants more than there are: porters step down to 40 %.
     const sites = Array.from({ length: 10 }, (_, k) => ({ site: t.site(20 + k, 5), count: 5 }));
     staff(t, sites, 10);
-    expect(t.pool().porters).toBe(12);
-    expect(t.pool().employed).toBe(28);
+    expect(t.pool().porters).toBe(16);
+    expect(t.pool().employed).toBe(24);
   });
 });
 

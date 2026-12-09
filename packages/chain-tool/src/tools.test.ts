@@ -34,6 +34,7 @@ function data(goods: string[], recipes: Recipe[]): ProductionData {
         buildTicks: 0,
         extraction: false,
         rations: false,
+        noTools: false,
       },
     ],
     recipes,

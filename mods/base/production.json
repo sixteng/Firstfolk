@@ -145,6 +145,12 @@
       "group": "food"
     },
     {
+      "id": "wooden-tools",
+      "name": "Wooden tools",
+      "group": "building",
+      "endUse": true
+    },
+    {
       "id": "wool",
       "name": "Wool",
       "group": "cloth"
@@ -272,6 +278,19 @@
     {
       "id": "fisher",
       "name": "Fisher",
+      "maxWorkers": 1,
+      "extraction": true,
+      "cost": [
+        {
+          "good": "planks",
+          "amount": 2
+        }
+      ],
+      "buildTicks": 240
+    },
+    {
+      "id": "forester",
+      "name": "Forester",
       "maxWorkers": 1,
       "extraction": true,
       "cost": [
@@ -555,6 +574,23 @@
         }
       ],
       "buildTicks": 240
+    },
+    {
+      "id": "woodworker",
+      "name": "Woodworker",
+      "maxWorkers": 1,
+      "noTools": true,
+      "cost": [
+        {
+          "good": "planks",
+          "amount": 2
+        },
+        {
+          "good": "stone",
+          "amount": 1
+        }
+      ],
+      "buildTicks": 300
     }
   ],
   "recipes": [
@@ -923,6 +959,13 @@
       ]
     },
     {
+      "id": "plant-trees",
+      "building": "forester",
+      "workTicks": 350,
+      "outputs": [],
+      "resource": "planting"
+    },
+    {
       "id": "preserved-food",
       "building": "smokehouse",
       "workTicks": 500,
@@ -1060,6 +1103,29 @@
       ],
       "resource": "field",
       "season": "summer"
+    },
+    {
+      "id": "wooden-tools",
+      "building": "woodworker",
+      "workTicks": 400,
+      "inputs": [
+        [
+          {
+            "good": "planks",
+            "amount": 1
+          },
+          {
+            "good": "logs",
+            "amount": 1
+          }
+        ]
+      ],
+      "outputs": [
+        {
+          "good": "wooden-tools",
+          "amount": 1
+        }
+      ]
     },
     {
       "id": "wool",

@@ -73,7 +73,9 @@ export function validateProduction(data: ProductionData, options: ValidateOption
     if (!buildings.has(r.building)) error('recipe', r.id, `unknown building "${r.building}"`);
     recipesPerBuilding.set(r.building, (recipesPerBuilding.get(r.building) ?? 0) + 1);
     if (r.workTicks < 1) error('recipe', r.id, 'workTicks must be at least 1');
-    if (r.outputs.length === 0) error('recipe', r.id, 'makes nothing: it needs at least one output');
+    // Without outputs a recipe only works the map (a forester plants trees), so it needs a resource.
+    if (r.outputs.length === 0 && !r.resource)
+      error('recipe', r.id, 'makes nothing: it needs at least one output, or a resource to work');
     checkSlots('recipe', r.id, 'inputs', r.inputs);
     checkAmounts('recipe', r.id, 'outputs', r.outputs);
     checkAmounts('recipe', r.id, 'byproducts', r.byproducts);

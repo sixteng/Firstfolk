@@ -11,7 +11,7 @@ describe('settlement scenario', () => {
     const replay = runHeadless({ seed: 3, script: a.replay });
     expect(replay.ok).toBe(true);
     expect(replay.stats['hash']).toBe(a.hash);
-  });
+  }, 20_000); // three 12-day games: slow when the whole suite runs at once
 
   it('builds an outpost with trade and finds no porter deadlocks early on', () => {
     const r = runSettlementScenario({ seed: 1, days: 12 });

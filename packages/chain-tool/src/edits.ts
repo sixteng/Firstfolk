@@ -43,6 +43,7 @@ export function newBuilding(data: ProductionData): Building {
     cost: [],
     buildTicks: 0,
     rations: true,
+    noTools: false,
   };
   data.buildings.push(building);
   return building;

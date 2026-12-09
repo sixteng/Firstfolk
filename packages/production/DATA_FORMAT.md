@@ -45,23 +45,24 @@ Code that reads and writes this format lives in `src/data.ts` (`parseProduction`
 | `rations`         | boolean  | false   | Workers here eat rations delivered to the building, and work faster on better food                                          |
 | `cost`            | Amount[] | []      | Goods porters bring to the construction site before it is finished. Count as a use of the good                              |
 | `buildTicks`      | integer  | 0       | Builder-ticks of work to put it up. 0 = the defaults in `config.production` (`defaultBuildCost`, `defaultBuildTicks`) apply |
+| `noTools`         | boolean  | false   | Workers here need no tools (the woodworker), so tools can always be made again                                              |
 
-Every active worker also needs one unit of the tool good (`config.production.toolGood`). That is not a per-building field.
+Every active worker, except in `noTools` buildings, also needs one unit of the tool good (`config.production.toolGood`). That is not a per-building field. `config.production.fallbackTools` lists makeshift tools (best first, each with its own `lifeTicks`): a building asks for them only for workers the network has no better tools for, and its workers use the best tools they hold.
 
 ### Recipe
 
 A building can have several recipes. Between cycles it starts the first one, in id order, that can run.
 
-| Field        | Type    | Default | Meaning                                                                                         |
-| ------------ | ------- | ------- | ----------------------------------------------------------------------------------------------- |
-| `id`         | string  |         |                                                                                                 |
-| `building`   | string  |         | The building id that runs it                                                                    |
-| `workTicks`  | integer | 100     | Ticks one worker needs for one cycle, without a ration bonus. 10 ticks = 1 second               |
-| `inputs`     | slots   | `[]`    | Taken at the start of each cycle: one alternative from every slot                               |
-| `outputs`    | amounts |         | Put on the doorstep at the end. The first output's Keep target decides whether the recipe runs  |
-| `byproducts` | amounts | `[]`    | Also put on the doorstep, but never a reason to work. Piles up and stops the building if unused |
-| `resource`   | string  | `""`    | Map resource the recipe works, e.g. `forest`. Whether it can be worked is the world's call      |
-| `season`     | string  | `""`    | The only season it runs in, e.g. `summer`. Empty = all year                                     |
+| Field        | Type    | Default | Meaning                                                                                                                                                                                                                                        |
+| ------------ | ------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`         | string  |         |                                                                                                                                                                                                                                                |
+| `building`   | string  |         | The building id that runs it                                                                                                                                                                                                                   |
+| `workTicks`  | integer | 100     | Ticks one worker needs for one cycle, without a ration bonus. 10 ticks = 1 second                                                                                                                                                              |
+| `inputs`     | slots   | `[]`    | Taken at the start of each cycle: one alternative from every slot                                                                                                                                                                              |
+| `outputs`    | amounts |         | Put on the doorstep at the end. The first output's Keep target decides whether the recipe runs. May be empty only when `resource` is set: such a recipe works the map (a forester planting trees) and runs whenever the resource can be worked |
+| `byproducts` | amounts | `[]`    | Also put on the doorstep, but never a reason to work. Piles up and stops the building if unused                                                                                                                                                |
+| `resource`   | string  | `""`    | Map resource the recipe works, e.g. `forest`. Whether it can be worked is the world's call                                                                                                                                                     |
+| `season`     | string  | `""`    | The only season it runs in, e.g. `summer`. Empty = all year                                                                                                                                                                                    |
 
 **Amounts** are `[{ "good": "logs", "amount": 1 }]`.
 
@@ -94,7 +95,7 @@ A building with `rations` eats the best tier it holds food for, up to its cap, f
 
 `validateProduction(data, { maxChainSteps })` returns issues and the chain steps of every good.
 
-Errors (the game refuses to start): unknown goods or buildings, duplicate ids or ranks, amounts below 1, `workTicks` or `maxWorkers` below 1, negative numbers, recipes without outputs, empty slots or meals, and goods that need a longer chain than `maxChainSteps` (4 by default; 0 = no limit).
+Errors (the game refuses to start): unknown goods or buildings, duplicate ids or ranks, amounts below 1, `workTicks` or `maxWorkers` below 1, negative numbers, recipes without outputs or a resource, empty slots or meals, and goods that need a longer chain than `maxChainSteps` (4 by default; 0 = no limit).
 
 Warnings (for the design tool): goods nothing produces, goods nothing uses (unless `endUse`), buildings without recipes, extraction buildings with upgrades, and goods only made in a loop with no way in.
 

@@ -2,7 +2,7 @@ import type { PathfindingService } from '@game/pathfinding';
 // Type-only: these interfaces are declared by production, their first consumer.
 import type { NetworkService, WorkforceService } from '@game/production';
 import { defineModule, intArg, maxArgs, type ModuleContext } from '@game/sim';
-import { hexDistance, offsetToAxial } from '@game/world';
+import { hexDistance, offsetSteps, offsetToAxial } from '@game/world';
 import { checkConfig, TRADE_DEFAULTS, type TradeConfig } from './config';
 import type { KeepLine } from './interfaces';
 import './interfaces';
@@ -447,7 +447,8 @@ function placeHouse(s: TradeState, ctx: Ctx, col: number, row: number): number {
   if (!world.layers.inBounds(col, row)) return -1;
   for (const h of liveHouses(s)) if (s.hCol[h] === col && s.hRow[h] === row) return -1;
   const p = profileOf(ctx);
-  const walkable = [col + 1, col - 1].some((nc) => pf(ctx).stepCost(p, nc, row, col, row) > 0);
+  // Walkers must reach it from some side (its door comes later, from World).
+  const walkable = offsetSteps(row).some(([dc, dr]) => pf(ctx).stepCost(p, col + dc, row + dr, col, row) > 0);
   if (!walkable) return -1;
   const site = net(ctx).addSite(col, row);
   // A trade house belongs to a network: it must stand in a depot's area.
