@@ -9,10 +9,10 @@ Every game asset follows these rules. `art/tools/build.py` enforces the ones mar
 3. Build, check and render a review sheet:
    ```sh
    python -m venv .venv && .venv/bin/pip install -r art/tools/requirements.txt
-   .venv/bin/python art/tools/build.py woodcutter --sheet art/review     # one asset
-   .venv/bin/python art/tools/build.py --sheet art/review                # everything
+   .venv/bin/python art/tools/build.py woodcutter     # one asset
+   .venv/bin/python art/tools/build.py                # everything
    ```
-   Output: `mods/base/art/models/<id>/v<k>.glb`, `mods/base/art/assets.json`, `mods/base/art/palette.json`, and `art/review/<id>.jpg`.
+   Output: `mods/base/art/models/<id>/v<k>.glb`, `mods/base/art/assets.json`, `mods/base/art/palette.json`, and the reference image `art/reference/<id>.jpg` (see below).
 4. Shared helpers that more than one asset needs go in `art/tools/parts/<theme>.py`. Only the art director edits `kit.py` and the palette, so parallel workers don't collide. Ask for a palette entry instead of inventing a colour.
 
 ## META
@@ -95,9 +95,18 @@ Call `a.socket(name, (x, y, z), yaw)` in kit metres. Exported as empty nodes and
 | `_EMIT` | 1 = glows at night (window glass; draw it through `a.wnd`) |
 | `_WEAR` | 0..1 exposure to age weathering (ground grime, roof moss) |
 
-## Review sheet
+## Reference images (required, Emuel's rule)
 
-`--sheet DIR` renders one image per asset: the finished variants in the back row, and for buildings variant 0 at stages 0, 1, 2, 3, 4.45 and 5 in the front row. Vegetation adds its seasons. The art director reviews this sheet against this spec before anything is shown to Emuel.
+Every asset has an up-to-date reference image, so everything can be verified from pictures.
+
+- `build.py` renders `art/reference/<id>.jpg` from the exact meshes it exports: finished variants in the back row, and for buildings variant 0 at stages 0, 1, 2, 3, 4.45 and 5 in front. Vegetation adds its seasons.
+- `art/reference/index.json` records the mesh hash each image shows. When the meshes change, the image is re-rendered; with `--no-render` a changed asset **fails** as out of date. **[checked]**
+- `art/reference/README.md` is a generated gallery of every image (GitHub shows it as a page).
+- Images are also copied to the shared project folder `/mnt/project-files/art/review/` when it exists.
+- Commit `art/reference/` together with the models. Extra pictures (close-ups, overviews like the goods grid) go in `art/reference/extra/<id>-<what>.jpg`.
+- Builds are deterministic: the same source gives the same meshes (the noise seed is fixed in `kit.py`). Unchanged models are not rewritten.
+
+The art director reviews the reference image against this spec before anything is shown to Emuel.
 
 ## Known gaps
 

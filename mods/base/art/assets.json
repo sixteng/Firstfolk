@@ -13,6 +13,8 @@
     "taper": true
    },
    "source": "art/assets/goods/beer.py",
+   "reference": "art/reference/beer.jpg",
+   "meshHash": "e91238f5f3356dc7",
    "variants": [
     {
      "file": "models/beer/v0.glb",
@@ -36,6 +38,8 @@
     "max": 8
    },
    "source": "art/assets/goods/bread.py",
+   "reference": "art/reference/bread.jpg",
+   "meshHash": "37c5d45cba6867ca",
    "variants": [
     {
      "file": "models/bread/v0.glb",
@@ -59,6 +63,8 @@
     "max": 18
    },
    "source": "art/assets/goods/bricks.py",
+   "reference": "art/reference/bricks.jpg",
+   "meshHash": "0ad323220d1e9576",
    "variants": [
     {
      "file": "models/bricks/v0.glb",
@@ -82,13 +88,15 @@
     "max": 8
    },
    "source": "art/assets/goods/charcoal.py",
+   "reference": "art/reference/charcoal.jpg",
+   "meshHash": "8ba16005a9545c78",
    "variants": [
     {
      "file": "models/charcoal/v0.glb",
      "tris": 172,
      "bounds": {
-      "min": [-0.1183, -0.0042, -0.0752],
-      "max": [0.1182, 0.09, 0.0728]
+      "min": [-0.1183, -0.0049, -0.0737],
+      "max": [0.1182, 0.09, 0.0781]
      },
      "sockets": {}
     }
@@ -105,6 +113,8 @@
     "max": 8
    },
    "source": "art/assets/goods/clay.py",
+   "reference": "art/reference/clay.jpg",
+   "meshHash": "08623c31832d1e08",
    "variants": [
     {
      "file": "models/clay/v0.glb",
@@ -128,6 +138,8 @@
     "max": 10
    },
    "source": "art/assets/goods/cloth.py",
+   "reference": "art/reference/cloth.jpg",
+   "meshHash": "125d7442c43dc8d8",
    "variants": [
     {
      "file": "models/cloth/v0.glb",
@@ -151,6 +163,8 @@
     "max": 8
    },
    "source": "art/assets/goods/coal.py",
+   "reference": "art/reference/coal.jpg",
+   "meshHash": "a301299b8759d5cc",
    "variants": [
     {
      "file": "models/coal/v0.glb",
@@ -174,6 +188,8 @@
     "max": 12
    },
    "source": "art/assets/goods/firewood.py",
+   "reference": "art/reference/firewood.jpg",
+   "meshHash": "19c9a29a85317901",
    "variants": [
     {
      "file": "models/firewood/v0.glb",
@@ -197,6 +213,8 @@
     "max": 12
    },
    "source": "art/assets/goods/fish.py",
+   "reference": "art/reference/fish.jpg",
+   "meshHash": "a3d326460abf7553",
    "variants": [
     {
      "file": "models/fish/v0.glb",
@@ -220,6 +238,8 @@
     "max": 12
    },
    "source": "art/assets/goods/flour.py",
+   "reference": "art/reference/flour.jpg",
+   "meshHash": "277f7b65a2931f8e",
    "variants": [
     {
      "file": "models/flour/v0.glb",
@@ -243,6 +263,8 @@
     "max": 10
    },
    "source": "art/assets/goods/hides.py",
+   "reference": "art/reference/hides.jpg",
+   "meshHash": "cf2fada1594b8490",
    "variants": [
     {
      "file": "models/hides/v0.glb",
@@ -266,6 +288,8 @@
     "max": 12
    },
    "source": "art/assets/goods/iron.py",
+   "reference": "art/reference/iron.jpg",
+   "meshHash": "99f038ad953415f1",
    "variants": [
     {
      "file": "models/iron/v0.glb",
@@ -289,6 +313,8 @@
     "max": 10
    },
    "source": "art/assets/goods/iron-ore.py",
+   "reference": "art/reference/iron-ore.jpg",
+   "meshHash": "11768c256a8489d0",
    "variants": [
     {
      "file": "models/iron-ore/v0.glb",
@@ -312,6 +338,8 @@
     "max": 12
    },
    "source": "art/assets/goods/leather.py",
+   "reference": "art/reference/leather.jpg",
+   "meshHash": "45c06799d3eef841",
    "variants": [
     {
      "file": "models/leather/v0.glb",
@@ -355,7 +383,9 @@
     "max": 10,
     "taper": true
    },
-   "source": "art/assets/goods/logs.py"
+   "source": "art/assets/goods/logs.py",
+   "reference": "art/reference/logs.jpg",
+   "meshHash": "9b98b517e06e2800"
   },
   "meat": {
    "id": "meat",
@@ -368,6 +398,8 @@
     "max": 8
    },
    "source": "art/assets/goods/meat.py",
+   "reference": "art/reference/meat.jpg",
+   "meshHash": "e5623ed0aa9bddf9",
    "variants": [
     {
      "file": "models/meat/v0.glb",
@@ -391,13 +423,15 @@
     "max": 8
    },
    "source": "art/assets/goods/offcuts.py",
+   "reference": "art/reference/offcuts.jpg",
+   "meshHash": "86c075c78e6f7d19",
    "variants": [
     {
      "file": "models/offcuts/v0.glb",
      "tris": 276,
      "bounds": {
-      "min": [-0.1012, -0.0022, -0.0779],
-      "max": [0.0895, 0.058, 0.0805]
+      "min": [-0.1012, -0.0102, -0.0779],
+      "max": [0.0895, 0.0522, 0.0809]
      },
      "sockets": {}
     }
@@ -415,6 +449,8 @@
     "spread": true
    },
    "source": "art/assets/goods/pigs.py",
+   "reference": "art/reference/pigs.jpg",
+   "meshHash": "9551f7766248a034",
    "variants": [
     {
      "file": "models/pigs/v0.glb",
@@ -438,13 +474,15 @@
     "max": 10
    },
    "source": "art/assets/goods/planks.py",
+   "reference": "art/reference/planks.jpg",
+   "meshHash": "ce21a3fa0bae534b",
    "variants": [
     {
      "file": "models/planks/v0.glb",
      "tris": 156,
      "bounds": {
-      "min": [-0.2058, -0.0117, -0.0539],
-      "max": [0.1998, 0.0659, 0.0575]
+      "min": [-0.2058, -0.0068, -0.054],
+      "max": [0.1998, 0.0688, 0.0634]
      },
      "sockets": {}
     }
@@ -461,6 +499,8 @@
     "max": 6
    },
    "source": "art/assets/goods/preserved-food.py",
+   "reference": "art/reference/preserved-food.jpg",
+   "meshHash": "4cbad488f66c6952",
    "variants": [
     {
      "file": "models/preserved-food/v0.glb",
@@ -473,6 +513,174 @@
     }
    ]
   },
+  "quarry": {
+   "id": "quarry",
+   "kind": "building",
+   "size": "small",
+   "variants": [
+    {
+     "file": "models/quarry/v0.glb",
+     "tris": 6972,
+     "bounds": {
+      "min": [-1.2823, -0.0494, -0.9256],
+      "max": [0.9838, 1.299, 0.7329]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.3382, 0.0, 0.2627],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.3382, 0.0, 0.7227],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [0.525, 0.0, 0.275],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.2675, 0.0, 0.65],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/quarry/v1.glb",
+     "tris": 7588,
+     "bounds": {
+      "min": [-0.9128, -0.047, -0.9009],
+      "max": [1.2632, 1.3385, 0.7665]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.3604, 0.0, 0.2372],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.3604, 0.0, 0.6972],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.525, 0.0, 0.275],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.2336, 0.0, 0.65],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/quarry/v2.glb",
+     "tris": 6544,
+     "bounds": {
+      "min": [-1.2625, -0.0492, -0.9077],
+      "max": [0.9447, 1.3875, 0.7024]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.382, 0.0, 0.2419],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.382, 0.0, 0.7019],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [0.525, 0.0, 0.275],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.1892, 0.0, 0.65],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/quarry/v3.glb",
+     "tris": 7088,
+     "bounds": {
+      "min": [-0.9798, -0.048, -0.9114],
+      "max": [1.2875, 1.3658, 0.7591]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.4006, 0.0, 0.2481],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.4006, 0.0, 0.7081],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.525, 0.0, 0.275],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.2746, 0.0, 0.65],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/quarry/v4.glb",
+     "tris": 6796,
+     "bounds": {
+      "min": [-1.2559, -0.0472, -0.9104],
+      "max": [0.9702, 1.3863, 0.7024]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.3761, 0.0, 0.2455],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.3761, 0.0, 0.7055],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [0.525, 0.0, 0.275],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.2404, 0.0, 0.65],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/quarry/v5.glb",
+     "tris": 7540,
+     "bounds": {
+      "min": [-0.9957, -0.0508, -0.9163],
+      "max": [1.2469, 1.3039, 0.7498]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.4397, 0.0, 0.2526],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.4397, 0.0, 0.7126],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.525, 0.0, 0.275],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.2289, 0.0, 0.65],
+       "yaw": 0
+      }
+     }
+    }
+   ],
+   "name": "Quarry",
+   "source": "art/assets/buildings/quarry.py",
+   "reference": "art/reference/quarry.jpg",
+   "meshHash": "21a31aa9ff350ffb",
+   "maxStage": 5
+  },
   "salt": {
    "id": "salt",
    "kind": "good",
@@ -484,6 +692,8 @@
     "max": 12
    },
    "source": "art/assets/goods/salt.py",
+   "reference": "art/reference/salt.jpg",
+   "meshHash": "edcaed317b070c34",
    "variants": [
     {
      "file": "models/salt/v0.glb",
@@ -496,6 +706,222 @@
     }
    ]
   },
+  "sawmill": {
+   "id": "sawmill",
+   "kind": "building",
+   "size": "medium",
+   "variants": [
+    {
+     "file": "models/sawmill/v0.glb",
+     "tris": 8804,
+     "bounds": {
+      "min": [-1.457, -0.0521, -1.0583],
+      "max": [1.5343, 1.3296, 1.058]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.7972, 0.0, 0.3716],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.7972, 0.0, 0.8316],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.972, 0.0, 0.7316],
+       "yaw": 1.5708
+      },
+      "socket_out_0": {
+       "pos": [-0.175, 0.04, -0.35],
+       "yaw": 0
+      },
+      "socket_out_1": {
+       "pos": [0.8809, 0.0, 0.6566],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.025, 0.0, 0.9566],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/sawmill/v1.glb",
+     "tris": 7728,
+     "bounds": {
+      "min": [-1.5558, -0.0565, -1.0335],
+      "max": [1.4734, 1.3329, 1.0332]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.8334, 0.0, 0.3474],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.8334, 0.0, 0.8074],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [0.9946, 0.0, 0.7074],
+       "yaw": -1.5708
+      },
+      "socket_out_0": {
+       "pos": [0.175, 0.04, -0.35],
+       "yaw": 0
+      },
+      "socket_out_1": {
+       "pos": [-0.9, 0.0, 0.6324],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.1026, 0.0, 0.9324],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/sawmill/v2.glb",
+     "tris": 8160,
+     "bounds": {
+      "min": [-1.4519, -0.0521, -1.0406],
+      "max": [1.5588, 1.3502, 1.0414]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.8675, 0.0, 0.3559],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.8675, 0.0, 0.8159],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.9622, 0.0, 0.7159],
+       "yaw": 1.5708
+      },
+      "socket_out_0": {
+       "pos": [-0.175, 0.04, -0.35],
+       "yaw": 0
+      },
+      "socket_out_1": {
+       "pos": [0.8866, 0.0, 0.6409],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.0585, 0.0, 0.9409],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/sawmill/v3.glb",
+     "tris": 7952,
+     "bounds": {
+      "min": [-1.5561, -0.0516, -1.0316],
+      "max": [1.4681, 1.3278, 1.0307]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.8136, 0.0, 0.3441],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.8136, 0.0, 0.8041],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [0.9828, 0.0, 0.7041],
+       "yaw": -1.5708
+      },
+      "socket_out_0": {
+       "pos": [0.175, 0.04, -0.35],
+       "yaw": 0
+      },
+      "socket_out_1": {
+       "pos": [-0.8969, 0.0, 0.6291],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.0146, 0.0, 0.9291],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/sawmill/v4.glb",
+     "tris": 8192,
+     "bounds": {
+      "min": [-1.4417, -0.0566, -1.0596],
+      "max": [1.5725, 1.3246, 1.0566]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.8012, 0.0, 0.3709],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.8012, 0.0, 0.8309],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.9552, 0.0, 0.7309],
+       "yaw": 1.5708
+      },
+      "socket_out_0": {
+       "pos": [-0.175, 0.04, -0.35],
+       "yaw": 0
+      },
+      "socket_out_1": {
+       "pos": [0.8892, 0.0, 0.6559],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.1223, 0.0, 0.9559],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/sawmill/v5.glb",
+     "tris": 8100,
+     "bounds": {
+      "min": [-1.5311, -0.0523, -1.0346],
+      "max": [1.4616, 1.3556, 1.0365]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.8359, 0.0, 0.3501],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.8359, 0.0, 0.8101],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [0.9792, 0.0, 0.7101],
+       "yaw": -1.5708
+      },
+      "socket_out_0": {
+       "pos": [0.175, 0.04, -0.35],
+       "yaw": 0
+      },
+      "socket_out_1": {
+       "pos": [-0.8832, 0.0, 0.6351],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.0465, 0.0, 0.9351],
+       "yaw": 0
+      }
+     }
+    }
+   ],
+   "name": "Sawmill",
+   "source": "art/assets/buildings/sawmill.py",
+   "reference": "art/reference/sawmill.jpg",
+   "meshHash": "d0586578b455e8b8",
+   "maxStage": 5
+  },
   "stone": {
    "id": "stone",
    "kind": "good",
@@ -504,8 +930,8 @@
      "file": "models/stone/v0.glb",
      "tris": 44,
      "bounds": {
-      "min": [-0.0846, -0.0009, -0.068],
-      "max": [0.0955, 0.1089, 0.0719]
+      "min": [-0.0911, -0.0068, -0.0713],
+      "max": [0.0871, 0.1059, 0.074]
      },
      "sockets": {}
     },
@@ -513,8 +939,8 @@
      "file": "models/stone/v1.glb",
      "tris": 88,
      "bounds": {
-      "min": [-0.0712, 0.0011, -0.0648],
-      "max": [0.0778, 0.1194, 0.0613]
+      "min": [-0.0796, -0.0087, -0.0643],
+      "max": [0.0736, 0.1118, 0.0606]
      },
      "sockets": {}
     }
@@ -526,7 +952,9 @@
     "step": [0.185, 0.1125, 0.15],
     "max": 12
    },
-   "source": "art/assets/goods/stone.py"
+   "source": "art/assets/goods/stone.py",
+   "reference": "art/reference/stone.jpg",
+   "meshHash": "fa12a587d8eafed1"
   },
   "tools": {
    "id": "tools",
@@ -539,13 +967,15 @@
     "max": 8
    },
    "source": "art/assets/goods/tools.py",
+   "reference": "art/reference/tools.jpg",
+   "meshHash": "d0b1fac1963874d5",
    "variants": [
     {
      "file": "models/tools/v0.glb",
      "tris": 220,
      "bounds": {
-      "min": [-0.1059, -0.0055, -0.0646],
-      "max": [0.139, 0.1981, 0.0741]
+      "min": [-0.1062, -0.0068, -0.0688],
+      "max": [0.139, 0.1955, 0.0742]
      },
      "sockets": {}
     }
@@ -562,6 +992,8 @@
     "max": 6
    },
    "source": "art/assets/goods/water.py",
+   "reference": "art/reference/water.jpg",
+   "meshHash": "159b73b66841af88",
    "variants": [
     {
      "file": "models/water/v0.glb",
@@ -585,6 +1017,8 @@
     "max": 6
    },
    "source": "art/assets/goods/weapons.py",
+   "reference": "art/reference/weapons.jpg",
+   "meshHash": "4d03e8173ec3fb80",
    "variants": [
     {
      "file": "models/weapons/v0.glb",
@@ -608,6 +1042,8 @@
     "max": 9
    },
    "source": "art/assets/goods/wheat.py",
+   "reference": "art/reference/wheat.jpg",
+   "meshHash": "61cd5d1a80119459",
    "variants": [
     {
      "file": "models/wheat/v0.glb",
@@ -629,8 +1065,8 @@
      "file": "models/woodcutter/v0.glb",
      "tris": 6588,
      "bounds": {
-      "min": [-1.1387, -0.0086, -0.7643],
-      "max": [1.1709, 1.4216, 1.1121]
+      "min": [-1.1455, -0.0077, -0.7615],
+      "max": [1.168, 1.4191, 1.105]
      },
      "sockets": {
       "socket_door": {
@@ -655,8 +1091,8 @@
      "file": "models/woodcutter/v1.glb",
      "tris": 7492,
      "bounds": {
-      "min": [-1.0295, -0.0095, -0.7197],
-      "max": [1.0587, 1.4334, 1.0593]
+      "min": [-1.036, -0.007, -0.7134],
+      "max": [1.0606, 1.4317, 1.0609]
      },
      "sockets": {
       "socket_door": {
@@ -681,8 +1117,8 @@
      "file": "models/woodcutter/v2.glb",
      "tris": 6652,
      "bounds": {
-      "min": [-1.1074, -0.0097, -0.7713],
-      "max": [1.1699, 1.3856, 1.1155]
+      "min": [-1.1085, -0.0088, -0.7708],
+      "max": [1.1647, 1.3799, 1.1106]
      },
      "sockets": {
       "socket_door": {
@@ -707,8 +1143,8 @@
      "file": "models/woodcutter/v3.glb",
      "tris": 6880,
      "bounds": {
-      "min": [-1.1161, -0.0082, -0.7798],
-      "max": [1.094, 1.3802, 1.1273]
+      "min": [-1.1209, -0.0112, -0.781],
+      "max": [1.0829, 1.3826, 1.1251]
      },
      "sockets": {
       "socket_door": {
@@ -733,8 +1169,8 @@
      "file": "models/woodcutter/v4.glb",
      "tris": 7540,
      "bounds": {
-      "min": [-1.0641, -0.0104, -0.7599],
-      "max": [1.1354, 1.3235, 1.1046]
+      "min": [-1.0701, -0.0088, -0.7566],
+      "max": [1.1387, 1.3235, 1.0975]
      },
      "sockets": {
       "socket_door": {
@@ -759,8 +1195,8 @@
      "file": "models/woodcutter/v5.glb",
      "tris": 6672,
      "bounds": {
-      "min": [-1.0524, -0.0097, -0.7172],
-      "max": [1.053, 1.4332, 1.0598]
+      "min": [-1.05, -0.0107, -0.7171],
+      "max": [1.055, 1.4348, 1.0595]
      },
      "sockets": {
       "socket_door": {
@@ -784,6 +1220,8 @@
    ],
    "name": "Woodcutter's hut",
    "source": "art/assets/buildings/woodcutter.py",
+   "reference": "art/reference/woodcutter.jpg",
+   "meshHash": "81f6ba597221a838",
    "maxStage": 5
   },
   "wool": {
@@ -797,6 +1235,8 @@
     "max": 8
    },
    "source": "art/assets/goods/wool.py",
+   "reference": "art/reference/wool.jpg",
+   "meshHash": "18f14a59f25aa308",
    "variants": [
     {
      "file": "models/wool/v0.glb",

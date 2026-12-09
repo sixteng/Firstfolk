@@ -1,0 +1,122 @@
+{
+ "beer": {
+  "meshHash": "e91238f5f3356dc7",
+  "image": "beer.jpg"
+ },
+ "bread": {
+  "meshHash": "37c5d45cba6867ca",
+  "image": "bread.jpg"
+ },
+ "bricks": {
+  "meshHash": "0ad323220d1e9576",
+  "image": "bricks.jpg"
+ },
+ "charcoal": {
+  "meshHash": "8ba16005a9545c78",
+  "image": "charcoal.jpg"
+ },
+ "clay": {
+  "meshHash": "08623c31832d1e08",
+  "image": "clay.jpg"
+ },
+ "cloth": {
+  "meshHash": "125d7442c43dc8d8",
+  "image": "cloth.jpg"
+ },
+ "coal": {
+  "meshHash": "a301299b8759d5cc",
+  "image": "coal.jpg"
+ },
+ "firewood": {
+  "meshHash": "19c9a29a85317901",
+  "image": "firewood.jpg"
+ },
+ "fish": {
+  "meshHash": "a3d326460abf7553",
+  "image": "fish.jpg"
+ },
+ "flour": {
+  "meshHash": "277f7b65a2931f8e",
+  "image": "flour.jpg"
+ },
+ "hides": {
+  "meshHash": "cf2fada1594b8490",
+  "image": "hides.jpg"
+ },
+ "iron": {
+  "meshHash": "99f038ad953415f1",
+  "image": "iron.jpg"
+ },
+ "iron-ore": {
+  "meshHash": "11768c256a8489d0",
+  "image": "iron-ore.jpg"
+ },
+ "leather": {
+  "meshHash": "45c06799d3eef841",
+  "image": "leather.jpg"
+ },
+ "logs": {
+  "meshHash": "9b98b517e06e2800",
+  "image": "logs.jpg"
+ },
+ "meat": {
+  "meshHash": "e5623ed0aa9bddf9",
+  "image": "meat.jpg"
+ },
+ "offcuts": {
+  "meshHash": "86c075c78e6f7d19",
+  "image": "offcuts.jpg"
+ },
+ "pigs": {
+  "meshHash": "9551f7766248a034",
+  "image": "pigs.jpg"
+ },
+ "planks": {
+  "meshHash": "ce21a3fa0bae534b",
+  "image": "planks.jpg"
+ },
+ "preserved-food": {
+  "meshHash": "4cbad488f66c6952",
+  "image": "preserved-food.jpg"
+ },
+ "quarry": {
+  "meshHash": "21a31aa9ff350ffb",
+  "image": "quarry.jpg"
+ },
+ "salt": {
+  "meshHash": "edcaed317b070c34",
+  "image": "salt.jpg"
+ },
+ "sawmill": {
+  "meshHash": "d0586578b455e8b8",
+  "image": "sawmill.jpg"
+ },
+ "stone": {
+  "meshHash": "fa12a587d8eafed1",
+  "image": "stone.jpg"
+ },
+ "tools": {
+  "meshHash": "d0b1fac1963874d5",
+  "image": "tools.jpg"
+ },
+ "water": {
+  "meshHash": "159b73b66841af88",
+  "image": "water.jpg"
+ },
+ "weapons": {
+  "meshHash": "4d03e8173ec3fb80",
+  "image": "weapons.jpg"
+ },
+ "wheat": {
+  "meshHash": "61cd5d1a80119459",
+  "image": "wheat.jpg"
+ },
+ "woodcutter": {
+  "meshHash": "81f6ba597221a838",
+  "image": "woodcutter.jpg"
+ },
+ "wool": {
+  "meshHash": "18f14a59f25aa308",
+  "image": "wool.jpg"
+ }
+}

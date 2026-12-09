@@ -4,13 +4,15 @@ usage:
   python art/tools/goods_overview.py OUT.jpg [--samples N] [--units]
   python art/tools/goods_overview.py --each DIR [--samples N]
 
-Reference images live in the repo next to the assets: art/assets/goods/ref/ (<id>.jpg from --each,
-plus goods-overview.jpg and goods-units.jpg). Regenerate them with every change to a good.
+These are EXTRA pictures on top of build.py's own art/reference/<id>.jpg. They live in
+art/reference/extra/ (see ASSET_SPEC "Reference images"); regenerate them with every change to a good:
+  python art/tools/goods_overview.py art/reference/extra/goods-overview.jpg
+  python art/tools/goods_overview.py art/reference/extra/goods-units.jpg --units
+  python art/tools/goods_overview.py --each art/reference/extra
 
 --units: close-up of the carried units only (no piles), to check the details.
---each:  one reference image per good, DIR/<id>.jpg: every variant of the unit, the full pile, and a
-         settler for scale. Run it after build.py --sheet (it replaces build.py's small goods sheets),
-         so the references always match the current meshes.
+--each:  one picture per good, DIR/<id>-pile.jpg: every variant of the unit, the full pile, and a
+         settler for scale.
 
 The pile here follows the same rule the renderer uses (see art/tools/parts/goods.py), so this sheet is
 also the review of the pile rules. A carrier settler stands in the first cell for scale.
@@ -144,7 +146,7 @@ def main(argv):
         d = os.path.abspath(argv[argv.index("--each") + 1])
         os.makedirs(d, exist_ok=True)
         for g in goods:
-            render(["_carrier", g], built, assets, os.path.join(d, f"{g}.jpg"), False, samples, 2, 1100)
+            render(["_carrier", g], built, assets, os.path.join(d, f"{g}-pile.jpg"), False, samples, 2, 1100)
         return
     units = "--units" in argv
     render(["_carrier"] + goods, built, assets, os.path.abspath(argv[0]), units, samples, COLS, 2400)
