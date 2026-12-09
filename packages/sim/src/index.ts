@@ -29,6 +29,7 @@ export {
   type ConsoleEntry,
   type SimulationOptions,
   type Snapshot,
+  type TickProfile,
 } from './simulation';
 
 /*
