@@ -1,0 +1,465 @@
+/*
+ * Firstfolk UI style: "village workshop".
+ * Warm parchment panels framed in dark timber, wooden plank buttons, thatch-gold for the main action.
+ * Colours come from the art palette (art/palette.json); player colours stay reserved for players.
+ *
+ * Use: import this file once, then either
+ *   - add class "ff" to a container (or <body>): plain <button>, <input>, <select>, <textarea>, <label>,
+ *     <h1>-<h4>, <progress> and <input type=range|checkbox|radio> inside it get the style, or
+ *   - use the component classes anywhere: .ff-panel .ff-btn .ff-input .ff-tabs .ff-chip .ff-tip .ff-toast
+ * Reference images: art/reference/ui/ (rendered from art/ui/styleguide.html).
+ */
+
+:root {
+  /* palette (sRGB from art/palette.json) */
+  --ff-parchment: #efe3c6; /* plaster */
+  --ff-parchment-shade: #d9c9a6; /* plaster_shade */
+  --ff-timber: #5a3b24; /* beam */
+  --ff-timber-dark: #3d281a;
+  --ff-plank: #c08a55;
+  --ff-plank-dark: #94683d;
+  --ff-thatch: #c99b4d;
+  --ff-gold: #e3c35a; /* grain */
+  --ff-grass: #6fa83b;
+  --ff-grass-dark: #4f8a2f;
+  --ff-tile: #b4553a; /* roof_tile */
+  --ff-tile-dark: #8e3f2b;
+  --ff-ink: #3a2a1c; /* text on parchment */
+  --ff-ink-soft: #7a5f44;
+  --ff-cream: #fff6e0; /* text on wood */
+  --ff-window: #3a3f4a;
+  --ff-glow: #ffcf73; /* window_lit */
+
+  /* shape */
+  --ff-radius: 10px;
+  --ff-radius-sm: 7px;
+  --ff-border: 3px;
+  --ff-shadow: 0 3px 0 rgb(0 0 0 / 0.25), 0 8px 18px rgb(40 22 8 / 0.35);
+  --ff-font: 'Nunito', 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif;
+  --ff-font-title: 'Fredoka', 'Nunito', 'Trebuchet MS', system-ui, sans-serif;
+
+  /* weathering: a faint grain on parchment and wood, like the 3D shader's grain */
+  --ff-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .2 0 0 0 0 .1 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --ff-woodgrain: repeating-linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.05) 0 2px,
+    transparent 2px 7px,
+    rgb(0 0 0 / 0.05) 7px 8px,
+    transparent 8px 13px
+  );
+}
+
+/* ------------------------------------------------------------------ panel */
+.ff-panel,
+.ff .panel {
+  position: relative;
+  color: var(--ff-ink);
+  font: 14px/1.45 var(--ff-font);
+  background:
+    var(--ff-grain),
+    radial-gradient(120% 90% at 50% 0%, var(--ff-parchment) 55%, var(--ff-parchment-shade) 100%);
+  border: var(--ff-border) solid var(--ff-timber);
+  border-radius: var(--ff-radius);
+  box-shadow:
+    inset 0 0 0 2px rgb(255 255 255 / 0.35),
+    inset 0 -6px 14px rgb(122 95 68 / 0.18),
+    var(--ff-shadow);
+  padding: 14px 16px;
+}
+/* title bar: a timber beam across the top of the panel */
+.ff-panel > .ff-title,
+.ff .panel > h2:first-child {
+  margin: -14px -16px 12px;
+  padding: 8px 16px 9px;
+  border-radius: calc(var(--ff-radius) - 4px) calc(var(--ff-radius) - 4px) 0 0;
+  background: var(--ff-woodgrain), linear-gradient(var(--ff-timber), var(--ff-timber-dark));
+  color: var(--ff-cream);
+  font: 700 16px/1.2 var(--ff-font-title);
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 0 rgb(0 0 0 / 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ff-panel h3,
+.ff h3 {
+  margin: 12px 0 6px;
+  font: 700 13px/1.2 var(--ff-font);
+  color: var(--ff-ink-soft);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.ff-panel hr,
+.ff hr {
+  border: 0;
+  height: 2px;
+  margin: 10px 0;
+  background: linear-gradient(90deg, transparent, var(--ff-plank-dark), transparent);
+  opacity: 0.5;
+}
+.ff h1 {
+  font: 700 44px/1.05 var(--ff-font-title);
+  color: var(--ff-cream);
+  text-shadow:
+    0 3px 0 var(--ff-timber),
+    0 6px 14px rgb(0 0 0 / 0.45);
+  margin: 0 0 8px;
+}
+
+/* ------------------------------------------------------------------ buttons: wooden planks */
+.ff-btn,
+.ff button {
+  font: 700 14px/1 var(--ff-font);
+  color: var(--ff-cream);
+  text-shadow: 0 1px 0 rgb(0 0 0 / 0.45);
+  background: var(--ff-woodgrain), linear-gradient(var(--ff-plank) 0%, var(--ff-plank-dark) 100%);
+  border: 2px solid var(--ff-timber);
+  border-radius: var(--ff-radius-sm);
+  padding: 9px 16px 10px;
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 0.28),
+    inset 0 -3px 0 rgb(0 0 0 / 0.18),
+    0 3px 0 var(--ff-timber-dark);
+  cursor: pointer;
+  transition:
+    transform 0.06s,
+    box-shadow 0.06s,
+    filter 0.12s;
+  user-select: none;
+}
+.ff-btn:hover:not(:disabled),
+.ff button:hover:not(:disabled) {
+  filter: brightness(1.08) saturate(1.05);
+}
+.ff-btn:active:not(:disabled),
+.ff button:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 2px 4px rgb(0 0 0 / 0.25),
+    0 1px 0 var(--ff-timber-dark);
+}
+.ff-btn:focus-visible,
+.ff button:focus-visible,
+.ff-input:focus-visible,
+.ff input:focus-visible,
+.ff select:focus-visible,
+.ff textarea:focus-visible {
+  outline: 3px solid var(--ff-glow);
+  outline-offset: 2px;
+}
+.ff-btn:disabled,
+.ff button:disabled {
+  cursor: default;
+  filter: grayscale(0.7) brightness(0.9);
+  opacity: 0.6;
+}
+/* main action: thatch gold */
+.ff-btn.primary,
+.ff button.primary {
+  color: var(--ff-ink);
+  text-shadow: 0 1px 0 rgb(255 255 255 / 0.4);
+  background: var(--ff-woodgrain), linear-gradient(var(--ff-gold), var(--ff-thatch));
+}
+/* confirm / positive: meadow green */
+.ff-btn.good,
+.ff button.good {
+  background: var(--ff-woodgrain), linear-gradient(var(--ff-grass), var(--ff-grass-dark));
+}
+/* destructive: roof-tile red */
+.ff-btn.danger,
+.ff button.danger {
+  background: var(--ff-woodgrain), linear-gradient(var(--ff-tile), var(--ff-tile-dark));
+}
+/* quiet: parchment, for secondary actions inside panels */
+.ff-btn.quiet,
+.ff button.quiet {
+  color: var(--ff-ink);
+  text-shadow: none;
+  background: linear-gradient(#fbf3df, var(--ff-parchment-shade));
+  border-color: var(--ff-plank-dark);
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 0.6),
+    0 2px 0 var(--ff-plank-dark);
+}
+/* toggled on (build tool selected, tab) */
+.ff-btn.active,
+.ff button.active,
+.ff-btn[aria-pressed='true'],
+.ff button[aria-pressed='true'] {
+  background: var(--ff-woodgrain), linear-gradient(var(--ff-timber), var(--ff-timber-dark));
+  box-shadow:
+    inset 0 3px 6px rgb(0 0 0 / 0.4),
+    0 0 0 2px var(--ff-glow);
+  color: var(--ff-glow);
+}
+.ff-btn.big,
+.ff button.big {
+  font-size: 18px;
+  padding: 13px 28px 14px;
+  min-width: 220px;
+}
+.ff-btn.small,
+.ff button.small {
+  font-size: 12px;
+  padding: 5px 9px 6px;
+}
+/* square icon button (build bar, close) */
+.ff-btn.icon,
+.ff button.icon {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  font-size: 20px;
+}
+.ff-btn.close,
+.ff button.close {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  font-size: 15px;
+  border-radius: 50%;
+  background: linear-gradient(var(--ff-tile), var(--ff-tile-dark));
+}
+
+/* ------------------------------------------------------------------ inputs */
+.ff-input,
+.ff input:not([type]),
+.ff input[type='text'],
+.ff input[type='number'],
+.ff input[type='search'],
+.ff select,
+.ff textarea {
+  font: 600 14px/1.2 var(--ff-font);
+  color: var(--ff-ink);
+  background: linear-gradient(#e9dbb9, #fbf4e2 40%);
+  border: 2px solid var(--ff-plank-dark);
+  border-radius: var(--ff-radius-sm);
+  padding: 8px 10px;
+  box-shadow: inset 0 2px 3px rgb(90 59 36 / 0.25);
+  outline: none;
+}
+.ff-input::placeholder,
+.ff input::placeholder,
+.ff textarea::placeholder {
+  color: var(--ff-ink-soft);
+  opacity: 0.7;
+}
+.ff select {
+  appearance: none;
+  padding-right: 30px;
+  background:
+    linear-gradient(45deg, transparent 50%, var(--ff-timber) 50%) right 14px top 55% / 6px 6px no-repeat,
+    linear-gradient(-45deg, transparent 50%, var(--ff-timber) 50%) right 9px top 55% / 6px 6px no-repeat,
+    linear-gradient(#e9dbb9, #fbf4e2 40%);
+}
+.ff label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+/* checkbox and radio: little wooden boxes with a gold mark */
+.ff input[type='checkbox'],
+.ff input[type='radio'] {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 2px solid var(--ff-timber);
+  border-radius: 5px;
+  background: linear-gradient(#e9dbb9, #fbf4e2);
+  box-shadow: inset 0 2px 2px rgb(90 59 36 / 0.25);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+}
+.ff input[type='radio'] {
+  border-radius: 50%;
+}
+.ff input[type='checkbox']:checked::after {
+  content: '';
+  width: 6px;
+  height: 11px;
+  margin-top: -3px;
+  border: solid var(--ff-grass-dark);
+  border-width: 0 3px 3px 0;
+  transform: rotate(45deg);
+}
+.ff input[type='radio']:checked::after {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, var(--ff-gold), var(--ff-thatch));
+  box-shadow: 0 0 0 1px var(--ff-timber);
+}
+/* slider: a groove in the wood with a round knob */
+.ff input[type='range'] {
+  appearance: none;
+  height: 22px;
+  background: transparent;
+  cursor: pointer;
+}
+.ff input[type='range']::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(var(--ff-plank-dark), var(--ff-plank));
+  box-shadow: inset 0 2px 2px rgb(0 0 0 / 0.35);
+}
+.ff input[type='range']::-moz-range-track {
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(var(--ff-plank-dark), var(--ff-plank));
+  box-shadow: inset 0 2px 2px rgb(0 0 0 / 0.35);
+}
+.ff input[type='range']::-moz-range-progress {
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(var(--ff-gold), var(--ff-thatch));
+}
+.ff input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -6px;
+  border-radius: 50%;
+  border: 2px solid var(--ff-timber);
+  background: radial-gradient(circle at 35% 30%, #fff3c4, var(--ff-gold) 45%, var(--ff-thatch));
+  box-shadow: 0 2px 0 var(--ff-timber-dark);
+}
+.ff input[type='range']::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--ff-timber);
+  background: radial-gradient(circle at 35% 30%, #fff3c4, var(--ff-gold) 45%, var(--ff-thatch));
+  box-shadow: 0 2px 0 var(--ff-timber-dark);
+}
+/* progress bar (construction, production) */
+.ff progress,
+.ff-progress {
+  appearance: none;
+  width: 100%;
+  height: 12px;
+  border: 2px solid var(--ff-timber);
+  border-radius: 6px;
+  background: var(--ff-parchment-shade);
+  box-shadow: inset 0 2px 2px rgb(0 0 0 / 0.2);
+  overflow: hidden;
+}
+.ff progress::-webkit-progress-bar {
+  background: var(--ff-parchment-shade);
+}
+.ff progress::-webkit-progress-value {
+  background: linear-gradient(var(--ff-grass), var(--ff-grass-dark));
+}
+.ff progress::-moz-progress-bar {
+  background: linear-gradient(var(--ff-grass), var(--ff-grass-dark));
+}
+
+/* ------------------------------------------------------------------ tabs */
+.ff-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 0 0 -3px 10px;
+  position: relative;
+  z-index: 1;
+}
+.ff-tabs > button {
+  border-radius: var(--ff-radius-sm) var(--ff-radius-sm) 0 0;
+  border-bottom: 0;
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.25);
+  padding: 7px 14px;
+}
+.ff-tabs > button[aria-selected='true'] {
+  color: var(--ff-ink);
+  text-shadow: none;
+  background: var(--ff-parchment);
+  border-color: var(--ff-timber);
+  padding-bottom: 10px;
+}
+
+/* ------------------------------------------------------------------ small parts */
+/* resource chip: a good's icon/hue + a number (top bar, stock lists) */
+.ff-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 4px;
+  border-radius: 999px;
+  background: rgb(58 42 28 / 0.82);
+  border: 2px solid var(--ff-timber-dark);
+  color: var(--ff-cream);
+  font: 700 13px/1 var(--ff-font);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ff-chip > i {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--good, var(--ff-plank));
+  box-shadow:
+    inset 0 -3px 0 rgb(0 0 0 / 0.25),
+    inset 0 2px 0 rgb(255 255 255 / 0.3);
+}
+/* tooltip */
+.ff-tip {
+  max-width: 260px;
+  padding: 7px 10px;
+  border-radius: var(--ff-radius-sm);
+  background: rgb(46 32 21 / 0.94);
+  border: 2px solid var(--ff-plank-dark);
+  color: var(--ff-cream);
+  font: 13px/1.4 var(--ff-font);
+  box-shadow: 0 6px 14px rgb(0 0 0 / 0.35);
+}
+.ff-tip.ok {
+  border-color: var(--ff-grass);
+}
+.ff-tip.bad {
+  border-color: var(--ff-tile);
+}
+/* toast: a note pinned on a board */
+.ff-toast {
+  padding: 10px 16px;
+  border-radius: var(--ff-radius-sm);
+  background: var(--ff-grain), var(--ff-parchment);
+  border: 2px solid var(--ff-timber);
+  border-left-width: 8px;
+  color: var(--ff-ink);
+  font: 600 14px/1.35 var(--ff-font);
+  box-shadow: var(--ff-shadow);
+}
+.ff-toast.good {
+  border-left-color: var(--ff-grass-dark);
+}
+.ff-toast.bad {
+  border-left-color: var(--ff-tile);
+}
+/* key-value rows in info panels */
+.ff-row,
+.ff .row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 3px 0;
+  border-bottom: 1px dashed rgb(148 104 61 / 0.35);
+}
+.ff-row > :first-child,
+.ff .row > .label {
+  color: var(--ff-ink-soft);
+}
+/* the bar along the bottom of the screen (build menu) */
+.ff-bar {
+  display: flex;
+  gap: 6px;
+  padding: 8px;
+  border-radius: var(--ff-radius);
+  background: var(--ff-woodgrain), linear-gradient(var(--ff-timber), var(--ff-timber-dark));
+  border: 2px solid #2a1b10;
+  box-shadow: var(--ff-shadow);
+}
