@@ -955,6 +955,9 @@ export async function createThreeRenderer(
   );
   const logisticsMap = new LogisticsMap(scene);
   const highlights = createHighlights(scene, HEX_RADIUS, (x, z) => groundAt(x, z) ?? 0);
+  /** The highlights shown, and the ground they were laid on: laid again when chunks arrive. */
+  let shownHighlights: readonly Highlight[] = [];
+  let highlightGround = -1;
 
   let stats: FrameStats = {
     cpu: { terrain: 0, buildings: 0, settlers: 0, effects: 0, overlays: 0, submit: 0 },
@@ -1063,6 +1066,12 @@ export async function createThreeRenderer(
       lighting.fitShadows(halfH * aspect, halfH / depthForeshortening, camera.zoom >= SHADOW_ZOOM);
       artSeason = Lighting.artSeason(sky);
       uniforms.mapMode.value = Math.min(1, Math.max(0, (MAP_ZOOM - camera.zoom) / (MAP_ZOOM * 0.3)));
+
+      // Highlights set before their chunks arrived lie at height 0, under the ground.
+      if (highlightGround !== groundVersion && shownHighlights.length > 0) {
+        highlights.set(shownHighlights);
+        highlightGround = groundVersion;
+      }
 
       // Trees follow model loads and season changes, a few chunks per frame.
       const key = natureKey();
@@ -1227,6 +1236,8 @@ export async function createThreeRenderer(
 
     setHighlights(list: readonly Highlight[]) {
       highlights.set(list);
+      shownHighlights = list;
+      highlightGround = groundVersion;
     },
 
     capture() {
