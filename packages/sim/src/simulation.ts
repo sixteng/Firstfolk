@@ -50,6 +50,22 @@ interface Entry {
   state: unknown;
   ctx: ModuleContext<object> & { tick: number };
   rng: Rng;
+  /** Wall-clock ms in tick() and in event handlers since the last `takeProfile`, while profiling. */
+  tickMs: number;
+  eventsMs: number;
+}
+
+/**
+ * Where the wall-clock time of the ticks since the last `takeProfile` went, for
+ * performance displays and benchmarks. Never part of the game: not hashed, not saved.
+ */
+export interface TickProfile {
+  ticks: number;
+  /** Total ms in `step()`, commands, ticks and events together. */
+  totalMs: number;
+  commandsMs: number;
+  /** Per module in tick order: ms in its tick() and in its event handlers. */
+  modules: { id: string; tickMs: number; eventsMs: number }[];
 }
 
 /** After this many event deliveries in one tick we assume an event loop and stop. */
@@ -63,6 +79,9 @@ export class Simulation {
   private readonly consoleRoutes = new Map<string, { entry: Entry; info: ConsoleEntry }>();
   private pending: Command[] = [];
   private eventQueue: { type: EventType; payload: unknown }[] = [];
+  /** Wall clock while profiling (see `profile`), else null. */
+  private clock: (() => number) | null = null;
+  private profiled = { ticks: 0, totalMs: 0, commandsMs: 0 };
 
   constructor(readonly options: SimulationOptions) {
     const { seed, modules, config = [] } = options;
@@ -97,7 +116,7 @@ export class Simulation {
           this.eventQueue.push({ type, payload });
         },
       };
-      const entry: Entry = { module, state: undefined, ctx, rng };
+      const entry: Entry = { module, state: undefined, ctx, rng, tickMs: 0, eventsMs: 0 };
       entry.state = module.init(ctx);
 
       if (module.provide) {
@@ -188,9 +207,58 @@ export class Simulation {
 
   /** Advance one tick: commands, then each module in order, then events. */
   step(): void {
+    if (this.clock) {
+      this.profiledStep(this.clock);
+      return;
+    }
+    this.runCommands();
+    for (const entry of this.entries) entry.module.tick?.(entry.state, entry.ctx);
+    this.flushEvents();
+    this._tick++;
+  }
+
+  /**
+   * Time every tick from now on with `clock` (wall-clock ms), or stop with null.
+   * The game plays exactly the same either way: timing is only read, never fed back.
+   */
+  profile(clock: (() => number) | null): void {
+    this.clock = clock;
+    this.takeProfile();
+  }
+
+  /** Time spent since the last call (or since profiling started), and start counting again. */
+  takeProfile(): TickProfile {
+    const out: TickProfile = {
+      ...this.profiled,
+      modules: this.entries.map((e) => ({ id: e.module.id, tickMs: e.tickMs, eventsMs: e.eventsMs })),
+    };
+    this.profiled = { ticks: 0, totalMs: 0, commandsMs: 0 };
+    for (const entry of this.entries) entry.tickMs = entry.eventsMs = 0;
+    return out;
+  }
+
+  /** `step` with timing: the same calls in the same order. */
+  private profiledStep(clock: () => number): void {
+    const start = clock();
+    this.runCommands();
+    let t = clock();
+    this.profiled.commandsMs += t - start;
+    for (const entry of this.entries) {
+      entry.module.tick?.(entry.state, entry.ctx);
+      const now = clock();
+      entry.tickMs += now - t;
+      t = now;
+    }
+    this.flushEvents(clock);
+    this._tick++;
+    this.profiled.ticks++;
+    this.profiled.totalMs += clock() - start;
+  }
+
+  private runCommands(): void {
     const tick = this._tick;
     for (const entry of this.entries) entry.ctx.tick = tick;
-
+    if (this.pending.length === 0) return;
     const due = this.pending.filter((c) => c.tick === tick);
     if (due.length > 0) {
       this.pending = this.pending.filter((c) => c.tick !== tick);
@@ -202,13 +270,10 @@ export class Simulation {
         entry?.module.commands?.[command.type]?.(entry.state, command.data, entry.ctx);
       }
     }
-
-    for (const entry of this.entries) entry.module.tick?.(entry.state, entry.ctx);
-    this.flushEvents();
-    this._tick = tick + 1;
   }
 
-  private flushEvents(): void {
+  /** Deliver queued events in order. With `clock`, time each handler for its module. */
+  private flushEvents(clock?: () => number): void {
     let delivered = 0;
     for (let i = 0; i < this.eventQueue.length; i++) {
       const { type, payload } = this.eventQueue[i]!;
@@ -216,7 +281,11 @@ export class Simulation {
         const handler = entry.module.on?.[type];
         if (!handler) continue;
         if (++delivered > MAX_EVENTS_PER_TICK) throw new Error(`Event loop detected at "${type}"`);
-        handler(entry.state, payload as never, entry.ctx);
+        if (clock) {
+          const t = clock();
+          handler(entry.state, payload as never, entry.ctx);
+          entry.eventsMs += clock() - t;
+        } else handler(entry.state, payload as never, entry.ctx);
       }
     }
     this.eventQueue = [];

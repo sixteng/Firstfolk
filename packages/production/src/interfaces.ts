@@ -83,7 +83,10 @@ declare module '@game/sim' {
      * answers with 'construction/finished'.
      */
     'construction/start': { site: number; kind: string; col: number; row: number };
-    /** That site is gone before it was finished: its builder goes home. */
+    /**
+     * The player removed that site before it was finished ('construction/remove').
+     * Production has sent its builder home and freed its tile; the owner forgets it.
+     */
     'construction/cancel': { site: number };
     /** The site is built: its owner may start using it. */
     'construction/finished': { site: number };

@@ -224,7 +224,9 @@ export function soupFromGlb(prims: readonly GlbPrimitive[], scale: number, motio
     const move = prim.move ? Math.round(prim.move[first]!) : 0;
     if (move > 0) anyMove = true;
     if (prim.stage) {
-      const appear = prim.stage[first]! + SPEC_STAGE_OFFSET - 1e-3;
+      // Spec stage 0 (stakes, a cleared plot) is there from the moment the site is staked out.
+      const spec = prim.stage[first]!;
+      const appear = spec <= 0 ? -1 : spec + SPEC_STAGE_OFFSET - 1e-3;
       const until = prim.until ? prim.until[first]! : NEVER;
       b.tri(p, n, c, appear, until >= NEVER - 1 ? NEVER : until + SPEC_STAGE_OFFSET - 1e-3, glow);
       tagged.push(b.triangles - 1);

@@ -83,13 +83,21 @@ export interface FrameFigure {
 }
 
 /** How a highlighted tile is drawn. */
-export type HighlightStyle = 'hover' | 'valid' | 'invalid' | 'selected' | 'area' | 'site';
+export type HighlightStyle =
+  'hover' | 'valid' | 'invalid' | 'selected' | 'area' | 'planned' | 'ghost' | 'site';
 
-/** A tile the UI wants marked, for hover, placement previews and selection. */
+/**
+ * A tile the UI wants marked, for hover, placement previews and selection.
+ * Area styles (`area`, `planned`, `ghost`) also draw a rim around each area
+ * their tiles make up. A tile may be listed more than once: overlapping areas
+ * show darker there.
+ */
 export interface Highlight {
   col: number;
   row: number;
   style: HighlightStyle;
+  /** Draw in this depot network's colour (as on the logistics map) instead of the style's. */
+  network?: number;
 }
 
 /** The parts of a simulation snapshot the renderer draws. */
@@ -125,6 +133,29 @@ export interface ViewOverrides {
   hour: number | null;
   /** Season name, or null to follow the game calendar. */
   season: string | null;
+}
+
+/**
+ * Where the last frame's CPU time went and how much was drawn, for the
+ * performance overlay. Times are milliseconds of the last `render`, by part:
+ * terrain (chunks, trees, joins), buildings (laid out again only when
+ * something changed), settlers, effects (smoke, lights, lanterns), overlays
+ * (logistics map, highlights) and submit (handing the frame to the GPU).
+ */
+export interface FrameStats {
+  cpu: {
+    terrain: number;
+    buildings: number;
+    settlers: number;
+    effects: number;
+    overlays: number;
+    submit: number;
+  };
+  /** Draw calls and triangles of the last frame, shadow passes included. */
+  drawCalls: number;
+  triangles: number;
+  /** Things drawn: buildings, walking porters and caravans, loaded map chunks. */
+  counts: { buildings: number; walkers: number; chunks: number };
 }
 
 /**
@@ -172,6 +203,8 @@ export interface Renderer {
   tileToScreen(col: number, row: number): { x: number; y: number } | null;
   /** Replace the highlighted tiles. The UI decides what is marked; the renderer only draws it. */
   setHighlights(list: readonly Highlight[]): void;
+  /** Where the last frame's time went, for the performance overlay. */
+  frameStats(): FrameStats;
   /** Draw a frame now and return it as a PNG data URL. Only the 3D view, no HTML on top. */
   capture(): string;
   dispose(): void;

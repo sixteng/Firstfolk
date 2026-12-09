@@ -1,7 +1,7 @@
 import type { PathfindingService } from '@game/pathfinding';
 // Type-only: these interfaces are declared by production, their first consumer.
 import type { NetworkService, WorkforceService } from '@game/production';
-import { defineModule, intArg, maxArgs, type ModuleContext } from '@game/sim';
+import { defineModule, intArg, isInt, maxArgs, type ModuleContext } from '@game/sim';
 import { hexDistance, offsetSteps, offsetToAxial } from '@game/world';
 import { checkConfig, TRADE_DEFAULTS, type TradeConfig } from './config';
 import type { KeepLine } from './interfaces';
@@ -515,7 +515,6 @@ function removeHouse(s: TradeState, ctx: Ctx, h: number): void {
 
 // --- Commands, queries, snapshot -----------------------------------------------------
 
-const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
 const obj = (d: unknown): Record<string, unknown> | null =>
   typeof d === 'object' && d !== null ? (d as Record<string, unknown>) : null;
 const houseArg = (s: TradeState, d: unknown, key = 'house'): number => {
@@ -672,6 +671,10 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
   },
 
   on: {
+    'construction/cancel'(s, { site }) {
+      const b = s.bSite.indexOf(site);
+      if (b >= 0) s.bSite[b] = -1;
+    },
     'construction/finished'(s, { site }, ctx) {
       const b = s.bSite.indexOf(site);
       if (b < 0) return;

@@ -3,6 +3,7 @@ export {
   populationModule,
   type DepotRecord,
   type HouseLevel,
+  type HouseSite,
   type HouseSnapshot,
   type NetworkPool,
   type NetworkSnapshot,

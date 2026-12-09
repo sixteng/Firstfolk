@@ -24,6 +24,19 @@ describe('game simulation', () => {
     expect(hashAfter(1234, 1500)).toBe(hashAfter(1234, 1500));
   });
 
+  it('plays the same with tick profiling on, and times every module', () => {
+    const { sim } = createGameSim(1234);
+    let fake = 0;
+    sim.profile(() => (fake += 0.5));
+    for (let i = 0; i < 1500; i++) sim.step();
+    expect(sim.hash()).toBe(hashAfter(1234, 1500));
+    const profile = sim.takeProfile();
+    expect(profile.ticks).toBe(1500);
+    expect(profile.modules.map((m) => m.id)).toContain('production');
+    expect(profile.modules.every((m) => m.tickMs > 0)).toBe(true);
+    expect(sim.takeProfile().ticks).toBe(0);
+  });
+
   it('gives a different state for a different seed', () => {
     expect(hashAfter(1, 10)).not.toBe(hashAfter(2, 10));
   });
@@ -148,7 +161,13 @@ describe('world', () => {
     found(start.col + 4, start.row); // one per game
     sim.step();
     const houses = sim.query('houses', []) as { id: number; quarters: boolean; network: number }[];
-    const depots = sim.query('depots', []) as { id: number; col: number; row: number; hq: boolean; storage: number }[];
+    const depots = sim.query('depots', []) as {
+      id: number;
+      col: number;
+      row: number;
+      hq: boolean;
+      storage: number;
+    }[];
     expect(depots).toMatchObject([{ col: start.col, row: start.row, hq: true, storage: 400 }]);
     expect(houses).toMatchObject([{ quarters: true, network: 0, residents: 20 }]);
     expect(sim.query('population', [])).toMatchObject([{ network: 0, pop: 20 }]);

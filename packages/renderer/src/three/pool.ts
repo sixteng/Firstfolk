@@ -28,6 +28,8 @@ export class InstancePool {
   private inst = new Float32Array(0);
   private count = 0;
   visible = true;
+  /** Whether its instances cast shadows. */
+  castShadow = true;
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -57,7 +59,7 @@ export class InstancePool {
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     if (this.coloured) mesh.setColorAt(0, new THREE.Color(1, 1, 1));
     mesh.frustumCulled = false;
-    mesh.castShadow = true;
+    mesh.castShadow = this.castShadow;
     mesh.receiveShadow = true;
     mesh.count = 0;
     mesh.renderOrder = this.renderOrder;
@@ -143,10 +145,11 @@ export class PoolSet {
   }
 
   /** The pool for a key, started with the model on first use in this refill. */
-  pool(key: string, model: Model): InstancePool {
+  pool(key: string, model: Model, castShadow = true): InstancePool {
     let pool = this.pools.get(key);
     if (!pool) {
       pool = new InstancePool(this.scene, this.material, this.coloured);
+      pool.castShadow = castShadow;
       this.pools.set(key, pool);
     }
     if (!this.used.has(key)) {

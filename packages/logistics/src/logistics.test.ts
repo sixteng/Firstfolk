@@ -121,6 +121,43 @@ describe('logistics', () => {
     expect(log(sim).dStock[0]![0]).toBe(5);
   });
 
+  it('never sends a depot more than it has room for', () => {
+    const sim = makeSim({ logistics: { startStock: [] } });
+    command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+    run(sim, 1);
+    command(sim, 'network/addStock', { network: 0, good: 'stone', amount: 78 });
+    command(sim, 'network/setKeep', { network: 0, good: 'planks', amount: 50 });
+    const { net } = p(sim);
+    const site = net.addSite(35, 30);
+    net.offer(site, 'planks', 10);
+    const s = log(sim);
+    const total = (a: number[][]) => (a[0] ?? []).reduce((x, y) => x + y, 0);
+    for (let t = 0; t < 800; t++) {
+      sim.step();
+      // Storage 80: stock and goods on the way never pass it.
+      expect(total(s.dStock) + total(s.dIncoming)).toBeLessThanOrEqual(80);
+    }
+    expect(total(s.dStock)).toBe(80);
+    expect(units(p(sim).pickedUp, site, 'planks')).toBe(2);
+  });
+
+  it('stores goods at a neighbour when their own depot is full', () => {
+    const sim = makeSim({ logistics: { startStock: [] } });
+    command(sim, 'logistics/placeDepot', { col: 20, row: 30 });
+    command(sim, 'logistics/placeDepot', { col: 33, row: 30 });
+    run(sim, 1);
+    command(sim, 'network/addStock', { network: 0, good: 'stone', amount: 80 });
+    command(sim, 'network/setKeep', { network: 0, good: 'planks', amount: 50 });
+    const { net } = p(sim);
+    const site = net.addSite(23, 30);
+    expect(log(sim).sDepot[site]).toBe(0);
+    net.offer(site, 'planks', 6);
+    run(sim, 1500);
+    const s = log(sim);
+    expect(units(p(sim).pickedUp, site, 'planks')).toBe(6);
+    expect(s.dStock[1]![s.goods.indexOf('planks')]).toBe(6);
+  });
+
   it('relays goods between depots of one network', () => {
     const sim = makeSim({ logistics: { startStock: [] } });
     command(sim, 'logistics/placeDepot', { col: 20, row: 30 });
@@ -142,6 +179,24 @@ describe('logistics', () => {
     // The units travelled depot 0 → 1 → 2: the middle depot ends with none.
     expect(s.dStock[1]![0] ?? 0).toBe(0);
     expect(s.dInbound.flat().every((n) => n === 0)).toBe(true);
+  });
+
+  it('adds cheat stock only as far as the depots have room, first depot first', () => {
+    const sim = makeSim({ logistics: { startStock: [] } });
+    command(sim, 'logistics/placeDepot', { col: 20, row: 30 });
+    command(sim, 'logistics/placeDepot', { col: 33, row: 30 });
+    run(sim, 1);
+    command(sim, 'network/addStock', { network: 0, good: 'stone', amount: 70 });
+    command(sim, 'network/addStock', { network: 0, good: 'planks', amount: 100 });
+    run(sim, 1);
+    const s = log(sim);
+    const total = (d: number) => (s.dStock[d] ?? []).reduce((a, b) => a + b, 0);
+    // Storage 80 each: 70 stone + 10 planks fill the first, 80 planks the second, 10 are dropped.
+    expect([total(0), total(1)]).toEqual([80, 80]);
+    expect(p(sim).net.stock(0, 'planks')).toBe(90);
+    command(sim, 'network/addStock', { network: 0, good: 'stone', amount: -100 });
+    run(sim, 1);
+    expect(p(sim).net.stock(0, 'stone')).toBe(0);
   });
 
   it('relays every good even when a busy flow keeps a one-porter depot occupied', () => {

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { runHeadless } from '../headless/runHeadless';
 import { createGameSim, FOUND_AT_START, type GameMod } from '../sim/createGameSim';
+import { NORMAL_MAP } from '../sim/mapSettings';
+import { startGame } from '../sim/saveGame';
 import { SimConsole } from './simConsole';
 import { parseStatements } from './words';
 
@@ -12,7 +14,8 @@ const spot = (c: SimConsole, kind = 'building') => {
 
 /** A console on a new game whose player has founded the HQ on the start, as the first command. */
 const founded = (seed: number, mods: GameMod[] = []) => {
-  const c = new SimConsole(createGameSim(seed, mods).sim, { seed });
+  // A new game as the browser and the headless runner start it, so history replays there.
+  const c = startGame({ seed, map: { ...NORMAL_MAP } }, {}, mods).console;
   const [home] = (c.exec('map').value as { starts: { col: number; row: number }[] }).starts;
   c.exec(`found ${home!.col} ${home!.row}; step`);
   return c;
@@ -116,7 +119,7 @@ describe('world console', () => {
     deposit: { kind: string; amount: number } | null;
   };
   const start = (seed = 3) => {
-    const c = new SimConsole(createGameSim(seed).sim, { seed });
+    const c = startGame({ seed, map: { ...NORMAL_MAP } }).console;
     const [home] = (c.exec('map').value as { starts: Tile[] }).starts;
     return { c, home: home! };
   };

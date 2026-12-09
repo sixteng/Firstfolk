@@ -1,6 +1,6 @@
 import type { LogisticsSnapshot } from '@game/logistics';
 import type { PopulationSnapshot } from '@game/population';
-import type { ProductionSnapshot } from '@game/production';
+import { Status, type ProductionSnapshot } from '@game/production';
 import { createThreeRenderer, type FrameSnapshot, type Renderer } from '@game/renderer';
 import { TICKS_PER_SECOND, type Snapshot } from '@game/sim';
 import type { TimeSnapshot } from '@game/time';
@@ -12,10 +12,11 @@ import type { ConsoleResult } from './console/format';
 import type { FromWorker, ToWorker } from './sim/protocol';
 import { encodeMapCode, NORMAL_MAP, parseMapCode } from './sim/mapSettings';
 import type { GameSetup, SaveGame } from './sim/saveGame';
-import { isKey, keyName, loadPrefs, pixelRatioFor, type Prefs } from './shell/prefs';
+import { isKey, keyName, loadPrefs, pixelRatioFor, savePrefs, type Prefs } from './shell/prefs';
 import { getSave, type SaveRecord } from './shell/saveStore';
 import { createShell, type Launch, type Shell } from './shell/shell';
 import './ui/theme.css';
+import { createPerfOverlay } from './ui/perfOverlay';
 import { createPlayerUi, type PlayerUi } from './ui/playerUi';
 
 declare global {
@@ -33,11 +34,6 @@ const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const hud = document.querySelector<HTMLElement>('#hud')!;
 /** Map chunks asked for per request. */
 const VIEW_BATCH = 4;
-
-/** Status value of a production building that is working (see @game/production). */
-const WORKING = 0;
-/** Status of a building that finds nothing to work in reach (a farm with no field land). */
-const NO_RESOURCE = 6;
 
 /** Ids for trade houses and caravans among buildings and porters, clear of theirs. */
 const TRADE_IDS = 1_000_000;
@@ -59,6 +55,13 @@ function caravansOf(logistics?: LogisticsSnapshot, trade?: TradeSnapshot): Int32
 }
 
 /** What the renderer draws, from the modules' snapshots. */
+/** How many of each thing the frame holds (its lists), for the performance overlay. */
+function countsOf(frame: FrameSnapshot): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const [key, value] of Object.entries(frame)) if (Array.isArray(value)) counts[key] = value.length;
+  return counts;
+}
+
 function frameOf(snapshot: Snapshot): FrameSnapshot {
   const m = snapshot.modules;
   const time = m['time'] as TimeSnapshot | undefined;
@@ -83,10 +86,10 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
         col: b.col,
         row: b.row,
         level: b.level,
-        working: b.status === WORKING && b.workers > 0,
+        working: b.status === Status.Working && b.workers > 0,
         workers: b.workers,
         ...(b.construction !== undefined ? { construction: b.construction, builders: b.builders ?? 0 } : {}),
-        ...(b.status === NO_RESOURCE ? { noResource: true } : {}),
+        ...(b.status === Status.NoResource ? { noResource: true } : {}),
       })) ?? []),
       // Houses, depots and trade houses under construction draw as sites.
       ...(production?.sites.map((c) => ({
@@ -108,6 +111,8 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
         row: h.row,
         level: 0,
         working: h.caravans > 0,
+        // Caravans, not a worker, are what makes it busy.
+        workers: 0,
       })) ?? []),
     ],
     houses: population?.houses.map((h) => ({
@@ -306,6 +311,14 @@ function startGame(launch: Launch, shell: Shell, prefs: Prefs, params: URLSearch
   const saves = new Map<number, (save: SaveGame) => void>();
   let nextSaveId = 1;
   let simExec: ((input: string) => Promise<ConsoleResult>) | null = null;
+  const perf = createPerfOverlay();
+  document.body.append(perf.element);
+  /** Shows or hides the overlay, and has the worker measure only while it shows. */
+  const showPerf = () => {
+    if (perf.visible === prefs.graphics.showPerf) return;
+    perf.setVisible(prefs.graphics.showPerf);
+    worker?.postMessage({ type: 'profile', on: prefs.graphics.showPerf } satisfies ToWorker);
+  };
 
   const running: RunningGame = {
     async save() {
@@ -329,6 +342,7 @@ function startGame(launch: Launch, shell: Shell, prefs: Prefs, params: URLSearch
     },
     prefsChanged() {
       hud.hidden = !prefs.graphics.showDebugInfo;
+      showPerf();
     },
   };
 
@@ -410,11 +424,13 @@ function startGame(launch: Launch, shell: Shell, prefs: Prefs, params: URLSearch
         case 'snapshot':
           break;
       }
+      const applyStart = performance.now();
       const { snapshot } = message;
       tick = snapshot.tick;
       const world = snapshot.modules['world'] as WorldSnapshot | undefined;
       if (world?.starts) start = world.starts[0] ?? null;
-      r.update(frameOf(snapshot));
+      const frameSnapshot = frameOf(snapshot);
+      r.update(frameSnapshot);
       if (viewToRestore && world) {
         const v = viewToRestore;
         viewToRestore = undefined;
@@ -439,6 +455,12 @@ function startGame(launch: Launch, shell: Shell, prefs: Prefs, params: URLSearch
       }
       if (message.hash !== undefined) lastHash = message.hash.toString(16).padStart(8, '0');
       showHud();
+      if (perf.visible) {
+        const now = performance.now();
+        const latency = message.perf ? performance.timeOrigin + now - message.perf.sentAt : undefined;
+        perf.snapshot(now - applyStart, message.perf, latency);
+        perf.counts(countsOf(frameSnapshot));
+      }
     };
     w.onerror = (event) => {
       shell.showLoading(`The simulation failed: ${event.message}`, 0);
@@ -450,6 +472,10 @@ function startGame(launch: Launch, shell: Shell, prefs: Prefs, params: URLSearch
       paused: params.get('paused') === '1',
       verify: prefs.game.verifyLoads || params.get('verify') === '1',
     } satisfies ToWorker);
+    if (prefs.graphics.showPerf) {
+      perf.setVisible(true);
+      w.postMessage({ type: 'profile', on: true } satisfies ToWorker);
+    }
     simExec = exec;
 
     window.gameConsole = createDevConsole(
@@ -483,6 +509,14 @@ function startGame(launch: Launch, shell: Shell, prefs: Prefs, params: URLSearch
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
       if (!playerUi.cancel()) shell.openMenu();
     });
+    window.addEventListener('keydown', (e) => {
+      if (e.defaultPrevented || e.repeat || !isKey(prefs, 'perf', e) || shell.menuOpen) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+      e.preventDefault();
+      prefs.graphics.showPerf = !prefs.graphics.showPerf;
+      savePrefs(prefs);
+      showPerf();
+    });
 
     // Ask the worker for map chunks the camera needs, one batch at a time.
     const requestChunks = () => {
@@ -493,10 +527,16 @@ function startGame(launch: Launch, shell: Shell, prefs: Prefs, params: URLSearch
       w.postMessage({ type: 'view', chunks } satisfies ToWorker);
     };
 
+    let lastFrameAt = 0;
     const frame = (now: number) => {
       requestChunks();
       const alpha = Math.min(1, (now - lastSnapshotAt) / (1000 / TICKS_PER_SECOND));
+      const renderStart = performance.now();
       r.render(alpha);
+      if (perf.visible && lastFrameAt > 0) {
+        perf.frame(now - lastFrameAt, performance.now() - renderStart, r.frameStats());
+      }
+      lastFrameAt = now;
       requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);

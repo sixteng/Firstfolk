@@ -1,4 +1,4 @@
-import { defineModule, intArg, maxArgs, type ModuleContext } from '@game/sim';
+import { defineModule, intArg, isInt, isObj, maxArgs, type ModuleContext } from '@game/sim';
 import type { NetworkService, WorkforceService } from '@game/production';
 import type {} from '@game/time';
 import { hexDistance, offsetToAxial } from '@game/world';
@@ -236,6 +236,14 @@ export interface HouseSnapshot {
   upgrading: boolean;
 }
 
+/** A house still being built, as the `houses` query lists it after the finished ones. */
+export interface HouseSite {
+  site: number;
+  col: number;
+  row: number;
+  built: false;
+}
+
 export interface NetworkSnapshot {
   network: number;
   pop: number;
@@ -283,8 +291,6 @@ declare module '@game/sim' {
 
 type Ctx = ModuleContext<PopulationConfig>;
 
-const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 const sortedKeys = <V>(map: Map<number, V>) => [...map.keys()].sort((a, b) => a - b);
 
 function newPool(): NetworkPool {
@@ -791,10 +797,12 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
         const rec = s.sites.get(site);
         if (!rec) return;
         rec.unmet = 0;
-        if (count <= 0) return;
-        const n = Math.min(count, rec.workers);
+        const n = Math.max(0, Math.min(count, rec.workers));
         rec.workers -= n;
         pool(s, rec.network).employed -= n;
+        // Nobody works there any more: forget the site (a removed one would stay forever).
+        // A later claim or efficiency call makes a fresh record.
+        if (rec.workers === 0) s.sites.delete(site);
       },
       efficiency(site, col, row) {
         const rec = siteRecord(s, site, ctx.service('network'));
@@ -887,6 +895,7 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       s.burnAcc[h] = 0;
       s.upgradeNeed[h] = [];
       s.commute.clear();
+      recountCapacity(s, ctx);
     },
 
     /** { from, to, count } — free settlers walk to another network that has free homes. */
@@ -951,11 +960,15 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
 
   queries: {
     houses: {
-      help: 'List houses: level, residents, firewood, cold',
-      run: (s, args, ctx): HouseSnapshot[] => (
-        maxArgs(args, 0),
-        (populationModule.snapshot!(s, ctx) as PopulationSnapshot).houses
-      ),
+      help: 'List houses: level, residents, firewood, cold; then houses still being built',
+      run: (s, args, ctx): (HouseSnapshot | HouseSite)[] => {
+        maxArgs(args, 0);
+        const sites: HouseSite[] = [];
+        for (let b = 0; b < s.bSite.length; b++)
+          if (s.bSite[b]! >= 0)
+            sites.push({ site: s.bSite[b]!, col: s.bCol[b]!, row: s.bRow[b]!, built: false });
+        return [...(populationModule.snapshot!(s, ctx) as PopulationSnapshot).houses, ...sites];
+      },
     },
     population: {
       help: 'Per network: population, capacity, free and employed settlers, porters, cold',
@@ -970,6 +983,10 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
   on: {
     'settlement/founded'(s, { site, col, row }, ctx) {
       if (!founded(s)) found(s, col, row, ctx, site);
+    },
+    'construction/cancel'(s, { site }) {
+      const b = s.bSite.indexOf(site);
+      if (b >= 0) s.bSite[b] = -1;
     },
     'construction/finished'(s, { site }, ctx) {
       const b = s.bSite.indexOf(site);

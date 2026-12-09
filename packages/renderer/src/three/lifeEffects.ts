@@ -21,6 +21,7 @@ import type { Node } from 'three/webgpu';
 import { colourOf, type AssetManifest, type ModelSpec, type Socket } from '../assets';
 import {
   emittersOf,
+  poolFloor,
   lifeLod,
   nearestFirst,
   SMOKE_KIND_INDEX,
@@ -28,6 +29,7 @@ import {
   SPARKS_PER_EMITTER,
   type Emitter,
 } from './life';
+import { Lanterns } from './lanternEffects';
 import { flicker, hash11, type SharedUniforms } from './materials';
 
 /** Most smoke puffs drawn at once; the emitters nearest the view centre get theirs first. */
@@ -35,8 +37,8 @@ export const MAX_PUFFS = 4000;
 /** Most light pools and spark emitters drawn at once. */
 export const MAX_POOLS = 1500;
 export const MAX_SPARK_EMITTERS = 160;
-/** Houses smoke a little thinner than workshops. */
-const HOUSE_SMOKE = 0.8;
+/** Homes smoke a little thinner than workshops. */
+const HOME_SMOKE = 0.8;
 /** Pools sit this far above the floor, so they don't fight the ground for depth. */
 const POOL_LIFT = 0.04;
 
@@ -83,7 +85,7 @@ class Candidates {
 }
 
 /** One instanced batch whose instances are placed by their own attributes, not matrices. */
-class Batch {
+export class Batch {
   readonly mesh: THREE.InstancedMesh;
   private readonly attrs: THREE.InstancedBufferAttribute[];
   private dirty = false;
@@ -121,11 +123,28 @@ class Batch {
     }
   }
 
+  /** Write instance i's attribute k, no questions asked: for instances that move every frame. */
+  put(k: number, i: number, x: number, y: number, z: number, w: number): void {
+    const arr = this.attrs[k]!.array as Float32Array;
+    const o = i * 4;
+    arr[o] = x;
+    arr[o + 1] = y;
+    arr[o + 2] = z;
+    arr[o + 3] = w;
+    this.dirty = true;
+  }
+
   finish(count: number, visible: boolean): void {
     if (count !== this.mesh.count) this.dirty = true;
     this.mesh.count = count;
     this.mesh.visible = visible && count > 0;
-    if (this.dirty) for (const a of this.attrs) a.needsUpdate = true;
+    // Upload only the instances drawn, not the whole capacity.
+    if (this.dirty && count > 0)
+      for (const a of this.attrs) {
+        a.clearUpdateRanges();
+        a.addUpdateRange(0, count * 4);
+        a.needsUpdate = true;
+      }
     this.dirty = false;
   }
 
@@ -164,19 +183,27 @@ export class LifeEffects {
   private lastKey: number[] | null = null;
   /** Puffs, pools and spark emitters drawn last frame, for the debug views. */
   readonly stats = { smoke: 0, puffs: 0, pools: 0, sparks: 0 };
+  /** Lanterns settlers carry at night; the settlers hand theirs in while they are drawn. */
+  readonly lanterns: Lanterns;
 
   constructor(
     private readonly scene: THREE.Scene,
     u: SharedUniforms,
     manifest: AssetManifest,
+    /** Ground height at world (x, z), for light pools outside a footprint. */
+    private readonly ground: (x: number, z: number) => number,
   ) {
+    this.lanterns = new Lanterns(scene, u, manifest.settlerScale ?? 1);
     const col = (name: string, fallback: number) => {
       const c = new THREE.Color().setHex(colourOf(manifest, name, fallback));
       return vec3(c.r, c.g, c.b) as Node<'vec3'>;
     };
+    // Twenty faces with round normals: soft puffs, not stones.
+    const puff = new THREE.IcosahedronGeometry(1, 0);
+    puff.setAttribute('normal', puff.getAttribute('position').clone());
     this.smoke = new Batch(
       scene,
-      new THREE.IcosahedronGeometry(1, 0),
+      puff,
       this.smokeMaterial(u, [col('smoke', 0xb9b4aa), col('smoke_soot', 0x5e5650), col('steam', 0xeef1f2)]),
       MAX_PUFFS,
       ['puff', 'puffB'],
@@ -196,7 +223,7 @@ export class LifeEffects {
 
   /** Puffs rise, drift with the wind, grow, then shrink to nothing: no transparency to sort. */
   private smokeMaterial(u: SharedUniforms, colours: Node<'vec3'>[]): THREE.Material {
-    const m = new THREE.MeshStandardNodeMaterial({ roughness: 1, metalness: 0, flatShading: true });
+    const m = new THREE.MeshStandardNodeMaterial({ roughness: 1, metalness: 0 });
     const a = attribute('puff', 'vec4'); // x, y, z, seed
     const b = attribute('puffB', 'vec4'); // kind, rate, slot (i / puffs), strength
     const kind = b.x;
@@ -235,11 +262,13 @@ export class LifeEffects {
       colours[0]!,
       select(kind.lessThan(1.5), colours[1]!, colours[2]!),
     );
-    // Lighter as it thins out.
-    const tone = mix(colour, vec3(0.9, 0.9, 0.9), phase.mul(0.25));
+    // Lighter as it thins out (soot hardly), and dimmer at night: the night sky light
+    // would otherwise turn every puff's round top pale, soot included.
+    const thin = select(kind.lessThan(0.5).or(kind.greaterThan(1.5)), float(0.25), float(0.08));
+    const tone = mix(colour, vec3(0.9, 0.9, 0.9), phase.mul(thin)).mul(float(1).sub(u.night.mul(0.4)));
     m.colorNode = vec4(tone, 1);
-    // A little light of its own, so at night puffs read as smoke and not as floating stones.
-    m.emissiveNode = tone.mul(float(0.06).add(u.night.mul(0.12)));
+    // A little light of its own, so puffs read soft rather than as stones.
+    m.emissiveNode = tone.mul(0.14);
     return m;
   }
 
@@ -268,9 +297,12 @@ export class LifeEffects {
   private sparkMaterial(u: SharedUniforms): THREE.Material {
     const m = new THREE.MeshBasicNodeMaterial();
     const a = attribute('spark', 'vec4'); // x, y, z, seed
-    const b = attribute('sparkB', 'vec4'); // index in the burst
+    const b = attribute('sparkB', 'vec4'); // index in the burst, rate
     const seed = a.w;
-    const period = float(1).add(hash11(seed.mul(17.1)).mul(2));
+    // One to three seconds between bursts at rate 1; a higher rate bursts more often.
+    const period = float(1)
+      .add(hash11(seed.mul(17.1)).mul(2))
+      .div(b.y);
     const tt = u.seconds.div(period).add(seed.mul(7));
     const burst = floor(tt);
     const local = fract(tt).mul(period);
@@ -293,8 +325,9 @@ export class LifeEffects {
     return m;
   }
 
-  /** Start listing emitters for a frame seen from `view`. `on` false hides everything. */
-  begin(view: LifeView, on: boolean): void {
+  /** Start listing emitters for a frame seen from `view`. `on` false hides everything; `lanterns` false just the lanterns. */
+  begin(view: LifeView, on: boolean, lanterns = on): void {
+    this.lanterns.begin(view, on && lanterns);
     this.view = view;
     this.on = on;
     this.lod = lifeLod(view.zoom);
@@ -304,8 +337,10 @@ export class LifeEffects {
   }
 
   /**
-   * A placed building, house or HQ at world (x, z), turned by `yaw`, its floor
-   * at `base`. `active`: working (houses: someone home), so it smokes and glows.
+   * A placed building, house, depot or HQ at world (x, z), turned by `yaw`, its
+   * floor at `base`, its footprint `hx` by `hz` either side. `lit`: someone is in, so its fires and lanterns cast light
+   * pools (and homes smoke). `working`: workshops smoke and spark. `home`: a
+   * house, depot or HQ, which smokes while lit, a little thinner.
    */
   site(
     spec: ModelSpec,
@@ -314,10 +349,13 @@ export class LifeEffects {
     z: number,
     yaw: number,
     base: number,
-    active: boolean,
-    house: boolean,
+    hx: number,
+    hz: number,
+    lit: boolean,
+    working: boolean,
+    home: boolean,
   ): void {
-    if (!active || !this.on) return;
+    if ((!lit && !working) || !this.on) return;
     const sockets = spec.sockets?.[variant];
     if (!sockets) return;
     let list = this.cache.get(sockets);
@@ -336,11 +374,14 @@ export class LifeEffects {
       const wz = z + e.z * c - e.x * s;
       const wy = base + e.y;
       if (e.type === 'smoke') {
-        if (this.lod.smoke > 0)
-          this.smokeC.push(wx, wy, wz, SMOKE_KIND_INDEX[e.kind], house ? HOUSE_SMOKE : 1, e.rate);
+        if (this.lod.smoke > 0 && (home ? lit : working))
+          this.smokeC.push(wx, wy, wz, SMOKE_KIND_INDEX[e.kind], home ? HOME_SMOKE : 1, e.rate);
       } else if (e.type === 'glow') {
-        if (this.lod.pools > 0) this.poolC.push(wx, wy + POOL_LIFT, wz, e.radius, seedAt(wx, wz));
-      } else if (this.lod.sparks > 0) this.sparkC.push(wx, wy, wz, seedAt(wx, wz), 0);
+        if (this.lod.pools > 0 && lit) {
+          const floor = poolFloor(e, hx, hz, base, this.ground(wx, wz));
+          this.poolC.push(wx, floor + e.y + POOL_LIFT, wz, e.radius, seedAt(wx, wz));
+        }
+      } else if (this.lod.sparks > 0 && working) this.sparkC.push(wx, wy, wz, seedAt(wx, wz), e.rate);
     }
   }
 
@@ -350,6 +391,7 @@ export class LifeEffects {
    * are as last frame, nothing is redone: the shaders animate on their own.
    */
   end(): void {
+    this.lanterns.end();
     const v = this.view;
     const key = [
       this.smokeC.count,
@@ -406,7 +448,7 @@ export class LifeEffects {
     for (const i of sparks) {
       for (let k = 0; k < SPARKS_PER_EMITTER; k++) {
         this.sparks.set(0, m, kc.xs[i]!, kc.ys[i]!, kc.zs[i]!, kc.a[i]!);
-        this.sparks.set(1, m, k, 0, 0, 0);
+        this.sparks.set(1, m, k, kc.b[i]!, 0, 0);
         m++;
       }
     }
@@ -415,6 +457,7 @@ export class LifeEffects {
   }
 
   dispose(): void {
+    this.lanterns.dispose();
     this.smoke.dispose(this.scene);
     this.pools.dispose(this.scene);
     this.sparks.dispose(this.scene);

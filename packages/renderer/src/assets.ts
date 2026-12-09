@@ -7,6 +7,7 @@
  * replaced by the season's art (see `seasonArt`), `{stage}` by 0..5.
  * Colours are palette names (art/palette.json) or "#rrggbb".
  */
+import { buildingSpec, isKindArt } from './three/standing';
 export interface AssetManifest {
   /** Palette colour names to sRGB hex. */
   palette: Record<string, string>;
@@ -242,11 +243,12 @@ export function withArtCatalog(
     if (asset.variants.length === 0) continue;
     switch (asset.kind) {
       case 'building': {
-        const before = buildings[id] ?? (/^((depot|house)-\d+|hq)$/.test(id) ? undefined : buildings['*']);
+        const before = buildings[id] ?? (isKindArt(id) ? undefined : buildings['*']);
         buildings[id] = {
           variants: asset.variants.map((v) => CATALOG_PREFIX + v.file),
           hexUnits: true,
-          placeholder: before?.placeholder ?? (id === 'hq' ? manifest.hq : manifest.house).placeholder,
+          placeholder:
+            before?.placeholder ?? buildingSpec(manifest, id).placeholder ?? manifest.house.placeholder,
           sockets: asset.variants.map(socketsOf),
           ...(asset.effects ? { effects: asset.effects } : {}),
         };

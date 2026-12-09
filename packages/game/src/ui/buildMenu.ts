@@ -1,17 +1,16 @@
-import type { Blueprint } from './placement';
+import { SPECIAL_KINDS } from './kinds';
 
 /** One tab of the build menu as data (mods/base/ui.json). */
 export interface MenuCategory {
   id: string;
   name: string;
-  /** Production building ids, or one of the special ids in SPECIAL. */
+  /** Production building ids, or kind ids (headquarters, house, depot, trade-house: see SPECIAL_KINDS). */
   items: string[];
 }
 
+/** One card: a kind id or building type id, which is also what it places (a Blueprint). */
 export interface MenuItem {
-  /** The id its name and picture go by. */
   id: string;
-  blueprint: Blueprint;
 }
 
 export interface MenuTab {
@@ -20,29 +19,8 @@ export interface MenuTab {
   items: MenuItem[];
 }
 
-/** Things the build menu places that are not production buildings. */
-const SPECIAL: Record<string, Blueprint> = {
-  headquarters: { kind: 'found' },
-  house: { kind: 'house' },
-  depot: { kind: 'depot' },
-  'trade-house': { kind: 'tradeHouse' },
-};
-
-/** The menu id a blueprint goes by (for its name and picture). */
-export function blueprintId(b: Blueprint): string {
-  switch (b.kind) {
-    case 'found':
-      return 'headquarters';
-    case 'house':
-      return 'house';
-    case 'depot':
-      return 'depot';
-    case 'tradeHouse':
-      return 'trade-house';
-    case 'building':
-      return b.building;
-  }
-}
+/** The headquarters: the only thing to build before the settlement is founded, and gone after. */
+const isHq = (id: string) => SPECIAL_KINDS[id]?.rule === 'hq';
 
 /**
  * The build menu's tabs: the categories with the building types the loaded
@@ -61,15 +39,9 @@ export function buildMenu(
   const tabs: MenuTab[] = [];
   const item = (id: string): MenuItem | null => {
     if (listed.has(id)) return null;
-    const special = SPECIAL[id];
-    if (special) {
-      if (special.kind === 'found' && founded) return null;
-      listed.add(id);
-      return { id, blueprint: special };
-    }
-    if (!known.has(id)) return null;
+    if (SPECIAL_KINDS[id] ? isHq(id) && founded : !known.has(id)) return null;
     listed.add(id);
-    return { id, blueprint: { kind: 'building', building: id } };
+    return { id };
   };
   for (const c of categories) {
     tabs.push({ id: c.id, name: c.name, items: c.items.map(item).filter((i): i is MenuItem => i !== null) });
@@ -77,7 +49,7 @@ export function buildMenu(
   const rest = [...types].filter((t) => !listed.has(t)).sort();
   tabs.push({ id: 'other', name: 'Other', items: rest.map(item).filter((i): i is MenuItem => i !== null) });
   if (!founded) {
-    for (const t of tabs) t.items = t.items.filter((i) => i.blueprint.kind === 'found');
+    for (const t of tabs) t.items = t.items.filter((i) => isHq(i.id));
   }
   return tabs.filter((t) => t.items.length > 0);
 }

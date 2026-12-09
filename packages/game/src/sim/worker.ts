@@ -3,7 +3,7 @@ import { TICKS_PER_SECOND, type Simulation } from '@game/sim';
 import { chunkData, type WorldState } from '@game/world';
 import { SimConsole } from '../console/simConsole';
 import type { GameSim } from './createGameSim';
-import type { FromWorker, ToWorker } from './protocol';
+import type { FromWorker, ToWorker, WorkerTiming } from './protocol';
 import { restoreGame, saveGame, startGame, type GameSetup, type SaveGame } from './saveGame';
 
 /** Most map chunks sent for one view request, so the tick loop never stalls for long. */
@@ -49,13 +49,33 @@ function collectTransferables(
   return out;
 }
 
+/** Measuring tick times for the performance overlay. Wall clock only: never hashed or saved. */
+let profiling = false;
+
 function sendSnapshot(current: Simulation, forceHash = false): void {
+  const t0 = performance.now();
   const hash = forceHash || current.tick % HASH_EVERY_TICKS === 0 ? current.hash() : undefined;
+  const t1 = performance.now();
+  const snapshot = current.snapshot();
+  const t2 = performance.now();
+  let perf: WorkerTiming | undefined;
+  if (profiling) {
+    const p = current.takeProfile();
+    perf = {
+      ticks: p.ticks,
+      stepMs: p.totalMs,
+      modules: p.modules.map((m) => ({ id: m.id, ms: m.tickMs + m.eventsMs })),
+      snapshotMs: t2 - t1,
+      hashMs: hash === undefined ? 0 : t1 - t0,
+      sentAt: performance.timeOrigin + performance.now(),
+    };
+  }
   post({
     type: 'snapshot',
-    snapshot: current.snapshot(),
+    snapshot,
     hash,
     clock: { paused: clock.paused, speed: clock.speed },
+    ...(perf ? { perf } : {}),
   });
 }
 
@@ -122,6 +142,7 @@ function start(setup: GameSetup, save: SaveGame | undefined, paused: boolean, ve
   }
   const current = made.game.sim;
   sim = current;
+  if (profiling) current.profile(() => performance.now());
   simConsole = made.console;
   game = { setup: { seed: setup.seed, map: { ...setup.map } }, game: made.game };
   clock.paused = paused;
@@ -178,6 +199,10 @@ self.onmessage = (event: MessageEvent<ToWorker>) => {
       case 'command':
         if (!simConsole) throw new Error('Simulation not started');
         simConsole.send(message.command.type, message.command.data, COMMAND_DELAY_TICKS);
+        break;
+      case 'profile':
+        profiling = message.on;
+        sim?.profile(profiling ? () => performance.now() : null);
         break;
       case 'console': {
         if (!simConsole) throw new Error('Simulation not started');

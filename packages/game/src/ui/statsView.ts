@@ -1,4 +1,4 @@
-import baseProduction from '@game/mod-base/production.json';
+import type { Status } from '@game/production';
 import { el } from './dom';
 import { icon } from './icons';
 
@@ -11,9 +11,6 @@ export interface BuildingStats {
   status: Record<string, number[]>;
 }
 
-const GOOD_NAMES = new Map(baseProduction.goods.map((g) => [g.id, g.name]));
-const goodName = (id: string) => GOOD_NAMES.get(id) ?? id;
-
 /**
  * Series colours for goods made, in fixed order (main output first). Checked
  * with the dataviz palette validator against the parchment surface: they pass
@@ -24,9 +21,15 @@ const SERIES = ['#e0662a', '#2370cd', '#00a888'];
 
 /**
  * Statuses grouped into what the player cares about, each with a status colour
- * and a label. Time under construction isn't counted.
+ * and a label. Time under construction isn't counted. Every other status of
+ * `@game/production` must be in a group (a test checks).
  */
-const TIME_GROUPS = [
+export const TIME_GROUPS: readonly {
+  id: string;
+  label: string;
+  color: string;
+  statuses: readonly (keyof typeof Status)[];
+}[] = [
   { id: 'working', label: 'Working', color: '#4f8a2f', statuses: ['Working'] },
   {
     id: 'idle',
@@ -46,7 +49,7 @@ const TIME_GROUPS = [
     color: '#b4553a',
     statuses: ['DoorstepFull', 'NoResource', 'NoNetwork'],
   },
-] as const;
+];
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const dayLabel = (stats: BuildingStats, i: number, n: number) =>
@@ -57,7 +60,7 @@ const H = 150;
 const PAD = { left: 30, right: 6, top: 8, bottom: 20 };
 
 /** Grouped bars: units made per day, one bar per good. */
-function madeChart(stats: BuildingStats, goods: string[]): string {
+function madeChart(stats: BuildingStats, goods: string[], goodName: (good: string) => string): string {
   const n = Math.max(1, ...goods.map((g) => stats.made[g]!.length));
   const max = Math.max(1, ...goods.flatMap((g) => stats.made[g]!));
   const step = niceStep(max);
@@ -175,7 +178,14 @@ function sinceStarted(raw: BuildingStats, makes: string[]): BuildingStats {
   return { day: raw.day, made, used: cut(raw.used), status: cut(raw.status) };
 }
 
-export function statsBody(raw: BuildingStats | null, makes: string[], ticksPerDay: number): Node[] {
+/** `raw`: the building's stats, null while they load, or 'none' when the simulation had none to give. */
+export function statsBody(
+  raw: BuildingStats | null | 'none',
+  makes: string[],
+  ticksPerDay: number,
+  goodName: (good: string) => string,
+): Node[] {
+  if (raw === 'none') return [el('div', { class: 'dim' }, 'No statistics for this building right now.')];
   if (!raw) return [el('div', { class: 'dim' }, 'Loading…')];
   const stats = sinceStarted(raw, makes);
   const goods = Object.keys(stats.made);
@@ -218,7 +228,7 @@ export function statsBody(raw: BuildingStats | null, makes: string[], ticksPerDa
   body.push(el('h3', {}, 'Made per day'), tiles);
   if (goods.length > 0) {
     const chart = el('div', { class: 'stat-chart' });
-    chart.innerHTML = madeChart(stats, goods);
+    chart.innerHTML = madeChart(stats, goods, goodName);
     body.push(chart);
   }
 

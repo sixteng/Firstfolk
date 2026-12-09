@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Firstfolk · determinism check</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        background: #1d2329;
+        color: #e8e2d6;
+        margin: 2em;
+      }
+      table {
+        border-collapse: collapse;
+      }
+      td,
+      th {
+        border: 1px solid #4a535c;
+        padding: 0.3em 0.6em;
+        font-family: ui-monospace, monospace;
+      }
+      .pass {
+        color: #8fd18f;
+        font-weight: bold;
+      }
+      .fail,
+      .bad {
+        color: #ff8f80;
+        font-weight: bold;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Determinism check</h1>
+    <div id="out">Generating worlds…</div>
+    <script type="module" src="/src/determinism/page.ts"></script>
+  </body>
+</html>

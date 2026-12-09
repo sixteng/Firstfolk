@@ -1,4 +1,4 @@
-export { intArg, maxArgs, wordArg } from './consoleArgs';
+export { intArg, isInt, isObj, maxArgs, wordArg } from './consoleArgs';
 export { mergeConfig, type ConfigLayer, type DeepPartial } from './config';
 export { Hasher, hashString } from './hash';
 export {
@@ -29,6 +29,7 @@ export {
   type ConsoleEntry,
   type SimulationOptions,
   type Snapshot,
+  type TickProfile,
 } from './simulation';
 
 /*

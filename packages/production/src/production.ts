@@ -1,12 +1,14 @@
 import {
   defineModule,
+  type Hasher,
   hashString,
   intArg,
+  isInt,
+  isObj,
   maxArgs,
-  wordArg,
-  type Hasher,
   type ModuleContext,
   type SimModule,
+  wordArg,
 } from '@game/sim';
 import type {} from '@game/time';
 import { compileProduction, type CompiledBuilding, type CompiledData, type LocalAmount } from './compile';
@@ -261,9 +263,6 @@ function toolsHeld(buffer: readonly number[], b: CompiledBuilding): number {
   for (const local of b.toolLocals) n += buffer[local]!;
   return n;
 }
-
-const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
 /**
  * Builds the production module for a set of production data (the merged
@@ -696,6 +695,24 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         s.builders.push(0);
       },
 
+      /**
+       * { site } — remove a house, depot or trade house still being built: its
+       * builder goes home, goods delivered to it are lost, and its owner hears
+       * 'construction/cancel'.
+       */
+      'construction/remove'(s, d, ctx) {
+        if (!isObj(d) || !isInt(d['site'])) return;
+        const site = d['site'];
+        const c = s.bySiteC.get(site);
+        if (c === undefined) return;
+        ctx.service('workforce').release(site, s.cBuilders[c]!);
+        ctx.service('network').removeSite(site);
+        s.cBuilders[c] = 0;
+        s.cSite[c] = -1;
+        s.bySiteC.delete(site);
+        ctx.emit('construction/cancel', { site });
+      },
+
       /** { id } — goods in the building are lost. */
       'production/remove'(s, d, ctx) {
         if (!isObj(d) || !alive(s, d['id'])) return;
@@ -778,6 +795,12 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
             row: intArg(args, 2, 'row'),
           };
         },
+      },
+      'remove-site': {
+        help: 'Remove a house, depot or trade house still being built (goods delivered to it are lost)',
+        usage: '<site>',
+        command: 'construction/remove',
+        parse: (args) => (maxArgs(args, 1), { site: intArg(args, 0, 'site') }),
       },
       remove: {
         help: 'Remove a building (its goods are lost)',
@@ -1058,15 +1081,6 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         for (const c of cost.goods) net.request(site, c.good, c.amount);
       },
 
-      'construction/cancel'(s, { site }, ctx) {
-        const c = s.bySiteC.get(site);
-        if (c === undefined) return;
-        ctx.service('workforce').release(site, s.cBuilders[c]!);
-        s.cBuilders[c] = 0;
-        s.cSite[c] = -1;
-        s.bySiteC.delete(site);
-      },
-
       'network/delivered'(s, { site, good, amount }, ctx) {
         const c = s.bySiteC.get(site);
         if (c !== undefined) {
@@ -1205,6 +1219,11 @@ function advanceSite(
   const cap = units === 0 ? total : Math.floor((total * (units - missing)) / units);
   const workforce = ctx.service('workforce');
   const want = work.built[i]! < cap ? ctx.config.buildersPerSite : 0;
+  // Builders with nothing to build until more goods come go back to work elsewhere.
+  if (work.builders[i]! > want) {
+    workforce.release(site, work.builders[i]! - want);
+    work.builders[i] = want;
+  }
   if (network >= 0 && (ctx.tick + i) % ctx.config.refreshTicks === 0 && work.builders[i]! < want)
     work.builders[i]! += workforce.claim(site, want - work.builders[i]!);
   if (work.builders[i]! === 0) return false;

@@ -1,6 +1,8 @@
 import { hexDistance, offsetToAxial } from '@game/world';
 import { hashHex, SimConsole } from '../console/simConsole';
-import { createGameSim, type GameMod } from '../sim/createGameSim';
+import type { GameMod } from '../sim/createGameSim';
+import { encodeMapCode, NORMAL_MAP, type MapSettings } from '../sim/mapSettings';
+import { startGame } from '../sim/saveGame';
 
 /**
  * A scripted playtest: a reasonable build order played by a bot that reads the
@@ -20,6 +22,8 @@ export interface Tile {
 
 export interface ScenarioOptions {
   seed: number;
+  /** Map settings. Default normal, as a new game in the browser. */
+  map?: MapSettings;
   /** Game years to play (a year is four seasons). Default 2. */
   years?: number;
   /** Days to play instead of whole years, for looking at one moment. */
@@ -73,6 +77,8 @@ export interface DaySample {
 
 export interface ScenarioReport {
   seed: number;
+  /** Seed code (seed plus map settings): the same world in the browser with `?code=`. */
+  code: string;
   ticks: number;
   hash: string;
   /** Console script that replays the run to the same hash. */
@@ -122,12 +128,12 @@ export class ScenarioBot {
   stopDay = Infinity;
 
   constructor(readonly options: ScenarioOptions) {
-    const game = createGameSim(options.seed, options.mods ?? []);
     this.clock = options.clock;
-    this.con = new SimConsole(game.sim, {
-      seed: options.seed,
-      ...(options.clock ? { clock: options.clock } : {}),
-    });
+    this.con = startGame(
+      { seed: options.seed, map: { ...(options.map ?? NORMAL_MAP) } },
+      options.clock ? { clock: options.clock } : {},
+      options.mods ?? [],
+    ).console;
     this.log = options.log ?? (() => {});
     const time = this.con.sim.snapshot().modules['time'] as { ticksPerDay: number; daysPerSeason: number };
     this.ticksPerDay = time.ticksPerDay;
@@ -451,6 +457,7 @@ export class ScenarioBot {
   report(): ScenarioReport {
     return {
       seed: this.options.seed,
+      code: encodeMapCode(this.options.seed, this.options.map ?? NORMAL_MAP),
       ticks: this.con.sim.tick,
       hash: hashHex(this.con.sim.hash()),
       replay: this.con.replayScript(),
@@ -478,7 +485,8 @@ export function runSettlementScenario(options: ScenarioOptions): ScenarioReport 
   return bot.report();
 }
 
-class StopScenario extends Error {}
+/** Thrown when a scenario reaches its `stopDay`. */
+export class StopScenario extends Error {}
 
 export function settle(bot: ScenarioBot): void {
   const start = (bot.q('map') as { starts: Tile[] }).starts[0]!;
@@ -668,30 +676,38 @@ export function summarizeDays(samples: readonly DaySample[], every = 4): string[
 }
 
 /**
- * A large, busy settlement for timing: a 7×7 grid of depots around the start,
- * each area with homes, wood, water, food and a sawmill, and a season of play.
+ * A busy town for timing: a grid of (2·radius+1)² depots around the start, each
+ * area with homes, wood, water, food and a sawmill, and tools in the HQ.
+ */
+export function buildStressTown(bot: ScenarioBot, radius = 3): void {
+  const start = (bot.q('map') as { starts: Tile[] }).starts[0]!;
+  bot.act(`found ${start.col} ${start.row}`);
+  const home = bot.nearestDepot(0, start)!.network;
+  for (let gy = -radius; gy <= radius; gy++) {
+    for (let gx = -radius; gx <= radius; gx++) {
+      const aim = { col: start.col + gx * 10, row: start.row + gy * 10 };
+      if (gx !== 0 || gy !== 0) {
+        const at = bot.spot('depot', aim, 3);
+        if (!at || !bot.act(`depot ${at.col} ${at.row}`)) continue;
+      }
+      bot.house(aim);
+      bot.house(aim);
+      for (const type of ['woodcutter', 'sawmill', 'well', 'farm', 'mill', 'bakery']) bot.build(type, aim, 5);
+    }
+  }
+  bot.act(`add-stock tools 200 ${home}`);
+}
+
+/**
+ * A large, busy settlement for timing: a 7×7 grid of depots around the start
+ * (see `buildStressTown`) and a season of play.
  * Play it with a mod that starts with many settlers to see the cost at scale.
  */
 export function runStressScenario(options: ScenarioOptions): ScenarioReport {
   const bot = new ScenarioBot(options);
   bot.stopDay = options.days ?? bot.daysPerSeason * 2;
   try {
-    const start = (bot.q('map') as { starts: Tile[] }).starts[0]!;
-    const home = bot.nearestDepot(0, start)!.network;
-    for (let gy = -3; gy <= 3; gy++) {
-      for (let gx = -3; gx <= 3; gx++) {
-        const aim = { col: start.col + gx * 10, row: start.row + gy * 10 };
-        if (gx !== 0 || gy !== 0) {
-          const at = bot.spot('depot', aim, 3);
-          if (!at || !bot.act(`depot ${at.col} ${at.row}`)) continue;
-        }
-        bot.house(aim);
-        bot.house(aim);
-        for (const type of ['woodcutter', 'sawmill', 'well', 'farm', 'mill', 'bakery'])
-          bot.build(type, aim, 5);
-      }
-    }
-    bot.act(`add-stock tools 200 ${home}`);
+    buildStressTown(bot);
     for (;;) bot.advanceDays(1);
   } catch (error) {
     if (!(error instanceof StopScenario)) throw error;

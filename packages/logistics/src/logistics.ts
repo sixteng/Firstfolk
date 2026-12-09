@@ -3,7 +3,7 @@ import type { CostField, PathfindingService } from '@game/pathfinding';
 import type { NetworkService } from '@game/production';
 // Type-only: declared by trade, which reads the Keep lists (and wears trade routes).
 import type { KeepLine, KeepListService } from '@game/trade';
-import { defineModule, intArg, maxArgs, wordArg, type ModuleContext } from '@game/sim';
+import { defineModule, intArg, isInt, maxArgs, type ModuleContext, wordArg } from '@game/sim';
 import {
   CHUNK_SHIFT,
   CHUNK_SIZE,
@@ -205,7 +205,7 @@ const fieldRadius = (s: LogisticsState, ctx: Ctx, d: number) => level(s, ctx, d)
 function computeField(s: LogisticsState, ctx: Ctx, d: number): void {
   s.fields[d] = pf(ctx).field(profileOf(ctx), s.dCol[d]!, s.dRow[d]!, fieldRadius(s, ctx, d));
   s.dFieldStale[d] = 0;
-  towardsCaches.delete(s);
+  linksChanged(s, ctx, d);
 }
 
 /** Mark the fields that overlap a chunk whose path bands changed. */
@@ -502,6 +502,7 @@ function dropJob(s: LogisticsState, p: number): void {
   if (st === Porter.Fetch) {
     add(s.sTaken, s.pSource[p]!, g, -1);
     if (s.pDestKind[p] === DEST_SITE) reopen(s, s.pDest[p]!, g);
+    else add(s.dIncoming, s.pDest[p]!, g, -1);
   } else if (st === Porter.Carry) {
     if (s.pDestKind[p] === DEST_SITE) reopen(s, s.pDest[p]!, g);
     else {
@@ -526,17 +527,20 @@ function removeSite(s: LogisticsState, ctx: Ctx, site: number): void {
     const g = s.pGood[p]!;
     if (st === Porter.Fetch && s.pSource[p] === site) {
       if (s.pDestKind[p] === DEST_SITE) reopen(s, s.pDest[p]!, g);
+      else add(s.dIncoming, s.pDest[p]!, g, -1);
       goHome(s, ctx, p);
     } else if (st === Porter.Fetch && s.pDestKind[p] === DEST_SITE && s.pDest[p] === site) {
       add(s.sTaken, s.pSource[p]!, g, -1);
       goHome(s, ctx, p);
     } else if (st === Porter.Carry && s.pDestKind[p] === DEST_SITE && s.pDest[p] === site) {
-      // Bring it to the home depot instead.
+      // Bring it to the home depot instead, or a neighbour with room when home is full.
       const home = s.pDepot[p]!;
+      const other = hasRoom(s, ctx, home) ? -1 : storeElsewhere(s, ctx, home, g);
+      const to = other >= 0 ? other : home;
       s.pDestKind[p] = DEST_DEPOT;
-      s.pDest[p] = home;
-      add(s.dIncoming, home, g, 1);
-      setPath(s, p, pathToDepot(s, ctx, s.pTile[p]!, home));
+      s.pDest[p] = to;
+      add(s.dIncoming, to, g, 1);
+      setPath(s, p, pathToDepot(s, ctx, s.pTile[p]!, to));
     }
   }
 }
@@ -548,7 +552,13 @@ function removeSite(s: LogisticsState, ctx: Ctx, site: number): void {
 function found(s: LogisticsState, ctx: Ctx, col: number, row: number): void {
   const d = placeDepot(s, ctx, col, row, -1, true);
   if (d < 0) return;
-  for (const { good, amount } of ctx.config.startStock) add(s.dStock, d, goodId(s, good), amount);
+  // The start stock, as far as the HQ has room for it.
+  let room = level(s, ctx, d).storage;
+  for (const { good, amount } of ctx.config.startStock) {
+    const n = Math.min(amount, room);
+    add(s.dStock, d, goodId(s, good), n);
+    room -= n;
+  }
   ctx.emit('settlement/founded', { site: s.dSite[d]!, col, row });
 }
 
@@ -567,6 +577,7 @@ function removeDepot(s: LogisticsState, ctx: Ctx, d: number): void {
     } else if (s.pState[p] === Porter.Fetch && s.pDestKind[p] === DEST_DEPOT && s.pDest[p] === d) {
       // On the way to a pile for the removed depot: bring it home instead.
       s.pDest[p] = s.pDepot[p]!;
+      add(s.dIncoming, s.pDest[p]!, s.pGood[p]!, 1);
     } else if (s.pFinal[p] === d) {
       s.pFinal[p] = -1;
     }
@@ -631,6 +642,8 @@ function startFetch(
   path: Int32Array,
 ): void {
   add(s.sTaken, src, g, 1);
+  // Bound for a depot: it counts against the depot's room from now, so no more is sent than fits.
+  if (destKind === DEST_DEPOT) add(s.dIncoming, dest, g, 1);
   s.pState[p] = Porter.Fetch;
   s.pGood[p] = g;
   s.pSource[p] = src;
@@ -658,44 +671,112 @@ interface Towards {
 }
 
 /**
- * `towards` results per target depot, dropped whenever a cost field or the
- * depot graph changes. Outside the state: it only saves time, never changes an
- * answer, so saves leave it out and a loaded game starts with none.
+ * A network's depot graph and its `towards` results per target depot, dropped
+ * whenever a cost field or the depot graph changes. Outside the state: it only
+ * saves time, never changes an answer, so saves leave it out and a loaded game
+ * starts with none.
  */
-const towardsCaches = new WeakMap<LogisticsState, Map<number, Towards>>();
+interface TowardsCache {
+  /** Link costs between a network's members, by its member list. */
+  graphs: Map<number[], Int32Array>;
+  paths: Map<number, Towards>;
+}
+const towardsCaches = new WeakMap<LogisticsState, TowardsCache>();
 
 function towardsCached(s: LogisticsState, ctx: Ctx, members: number[], target: number): Towards {
   let cache = towardsCaches.get(s);
-  if (!cache) towardsCaches.set(s, (cache = new Map()));
-  let paths = cache.get(target);
-  if (!paths) cache.set(target, (paths = towards(s, ctx, members, target)));
+  if (!cache) towardsCaches.set(s, (cache = { graphs: new Map(), paths: new Map() }));
+  let paths = cache.paths.get(target);
+  if (!paths) {
+    let graph = cache.graphs.get(members);
+    if (!graph) cache.graphs.set(members, (graph = linkGraph(s, ctx, members)));
+    cache.paths.set(target, (paths = towards(members, graph, target)));
+  }
   return paths;
 }
 
-function towards(s: LogisticsState, ctx: Ctx, members: number[], target: number): Towards {
+/**
+ * Link costs between every two members (row-major by member index), or -1
+ * where their areas can't touch or either can't reach the other. Links are
+ * the same both ways.
+ */
+function linkGraph(s: LogisticsState, ctx: Ctx, members: number[]): Int32Array {
+  const n = members.length;
+  const w = new Int32Array(n * n).fill(-1);
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) w[i * n + j] = w[j * n + i] = link(s, ctx, members[i]!, members[j]!);
+  }
+  return w;
+}
+
+/** The link between two depots of a network: -1 where their areas can't touch. */
+function link(s: LogisticsState, ctx: Ctx, u: number, v: number): number {
+  const reach = level(s, ctx, u).radius + level(s, ctx, v).radius + 1;
+  if (dist(s.dCol[u]!, s.dRow[u]!, s.dCol[v]!, s.dRow[v]!) > reach) return -1;
+  return linkCost(s, u, v);
+}
+
+/**
+ * Depot d's cost field was made again: update its links in the cached graphs,
+ * and drop the cached paths only if a link really changed (worn paths remake
+ * fields often, and most remakes change no link between depots).
+ */
+function linksChanged(s: LogisticsState, ctx: Ctx, d: number): void {
+  const cache = towardsCaches.get(s);
+  if (!cache) return;
+  let changed = false;
+  for (const [members, w] of cache.graphs) {
+    const i = members.indexOf(d);
+    if (i < 0) continue;
+    const n = members.length;
+    for (let j = 0; j < n; j++) {
+      if (j === i) continue;
+      const c = link(s, ctx, d, members[j]!);
+      if (c === w[i * n + j]) continue;
+      w[i * n + j] = w[j * n + i] = c;
+      changed = true;
+    }
+  }
+  if (changed) cache.paths.clear();
+}
+
+/** Dijkstra over the members' graph toward `target`. Ties go to the earlier member. */
+function towards(members: number[], graph: Int32Array, target: number): Towards {
+  const n = members.length;
   const cost = new Map<number, number>([[target, 0]]);
   const next = new Map<number, number>();
-  const done = new Set<number>();
+  const t = members.indexOf(target);
+  if (t < 0) return { cost, next };
+  const c = new Float64Array(n);
+  const reached = new Uint8Array(n);
+  const done = new Uint8Array(n);
+  const via = new Int32Array(n).fill(-1);
+  reached[t] = 1;
   for (;;) {
     let u = -1;
-    for (const d of members) {
-      if (done.has(d) || !cost.has(d)) continue;
-      if (u < 0 || cost.get(d)! < cost.get(u)!) u = d;
+    for (let i = 0; i < n; i++) {
+      if (done[i] || !reached[i]) continue;
+      if (u < 0 || c[i]! < c[u]!) u = i;
     }
     if (u < 0) break;
-    done.add(u);
-    for (const v of members) {
-      if (done.has(v) || v === u) continue;
-      const reach = level(s, ctx, u).radius + level(s, ctx, v).radius + 1;
-      if (dist(s.dCol[u]!, s.dRow[u]!, s.dCol[v]!, s.dRow[v]!) > reach) continue;
-      const w = linkCost(s, u, v);
+    done[u] = 1;
+    const row = u * n;
+    for (let v = 0; v < n; v++) {
+      if (done[v] || v === u) continue;
+      const w = graph[row + v]!;
       if (w < 0) continue;
-      const c = cost.get(u)! + w;
-      if (!cost.has(v) || c < cost.get(v)!) {
-        cost.set(v, c);
-        next.set(v, u);
+      const cv = c[u]! + w;
+      if (!reached[v] || cv < c[v]!) {
+        reached[v] = 1;
+        c[v] = cv;
+        via[v] = u;
       }
     }
+  }
+  for (let i = 0; i < n; i++) {
+    if (i === t || !reached[i]) continue;
+    cost.set(members[i]!, c[i]!);
+    next.set(members[i]!, members[via[i]!]!);
   }
   return { cost, next };
 }
@@ -814,6 +895,8 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
           // them: pulling from farther away instead leaves units mid-chain, they
           // stop counting as inbound and the deficit pulls yet more.
           if (src < 0 || idle[src]!.length === 0) break;
+          // Relays don't check the hop's room: the unit only passes through, and
+          // waiting on a full depot in the middle would stall the whole chain.
           const hop = paths.next.get(src)!;
           const p = take(src);
           add(s.dStock, src, g, -1);
@@ -843,8 +926,8 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
         let avail = pile[g]! - val(s.sTaken, site, g);
         const allowed = ruleOf(s, d, g) === Rule.Allow;
         while (avail > 0 && idle[d]!.length > 0 && wanted(s, ctx, s.dNetwork[d]!, g)) {
-          // A good this depot doesn't store goes to a neighbour that does.
-          const to = allowed ? (hasRoom(s, ctx, d) ? d : -1) : storeElsewhere(s, ctx, d, g);
+          // A good this depot doesn't store, or has no room for, goes to a neighbour that does.
+          const to = allowed && hasRoom(s, ctx, d) ? d : storeElsewhere(s, ctx, d, g);
           if (to < 0) break;
           const p = take(d);
           startFetch(s, p, site, g, DEST_DEPOT, to, field.pathFromOrigin(s.sCol[site]!, s.sRow[site]!)!);
@@ -918,6 +1001,7 @@ function arrive(s: LogisticsState, ctx: Ctx, p: number): void {
       add(s.sTaken, src, g, -1);
       if (!s.sAlive[src] || val(s.sPile, src, g) <= 0) {
         if (s.pDestKind[p] === DEST_SITE) reopen(s, s.pDest[p]!, g);
+        else add(s.dIncoming, s.pDest[p]!, g, -1);
         goHome(s, ctx, p);
         return;
       }
@@ -926,7 +1010,6 @@ function arrive(s: LogisticsState, ctx: Ctx, p: number): void {
       s.pState[p] = Porter.Carry;
       const dest = s.pDest[p]!;
       if (s.pDestKind[p] === DEST_DEPOT) {
-        add(s.dIncoming, dest, g, 1);
         setPath(s, p, pathToDepot(s, ctx, s.pTile[p]!, dest));
         return;
       }
@@ -1122,7 +1205,6 @@ function flushBands(s: LogisticsState, ctx: Ctx): void {
 
 // --- Commands ----------------------------------------------------------------
 
-const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
 const obj = (d: unknown): Record<string, unknown> | null =>
   typeof d === 'object' && d !== null ? (d as Record<string, unknown>) : null;
 const depotArg = (s: LogisticsState, d: unknown): number => {
@@ -1465,18 +1547,37 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
         rules[g] = rule;
       }
     },
-    /** { network, good, amount }: add (or remove) stock at the network's first depot. For tests and cheats. */
-    'network/addStock'(s, d) {
+    /**
+     * { network, good, amount }: add stock to the network's depots in order, each
+     * up to its room (what fits nowhere is dropped), or with a negative amount
+     * remove it from the first depot. For tests and cheats.
+     */
+    'network/addStock'(s, d, ctx) {
       const o = obj(d);
       if (!o || !isInt(o['network']) || typeof o['good'] !== 'string' || !isInt(o['amount'])) return;
-      const depot = s.netDepots.get(o['network'])?.[0];
-      if (depot === undefined) return;
+      const members = s.netDepots.get(o['network']);
+      if (!members || members.length === 0) return;
       const g = goodId(s, o['good']);
-      add(s.dStock, depot, g, Math.max(-val(s.dStock, depot, g), o['amount']));
+      let left = o['amount'];
+      if (left < 0) {
+        add(s.dStock, members[0]!, g, Math.max(-val(s.dStock, members[0]!, g), left));
+        return;
+      }
+      for (const e of members) {
+        if (left === 0) break;
+        const room = level(s, ctx, e).storage - sum(s.dStock[e]) - sum(s.dIncoming[e]);
+        const n = Math.min(left, Math.max(0, room));
+        add(s.dStock, e, g, n);
+        left -= n;
+      }
     },
   },
 
   on: {
+    'construction/cancel'(s, { site }) {
+      const b = s.bSite.indexOf(site);
+      if (b >= 0) s.bSite[b] = -1;
+    },
     'construction/finished'(s, { site }, ctx) {
       const b = s.bSite.indexOf(site);
       if (b < 0) return;
@@ -1667,7 +1768,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       },
     },
     'add-stock': {
-      help: "Add (or with a negative amount, remove) stock at a network's first depot. A cheat",
+      help: "Add stock to a network's depots, as much as they have room for (a negative amount removes it from the first). A cheat",
       usage: '<good> <amount> [network=0]',
       command: 'network/addStock',
       parse: (args) => (

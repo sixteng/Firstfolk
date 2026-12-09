@@ -1,8 +1,9 @@
-import baseProduction from '@game/mod-base/production.json';
 import type { DepotSnapshot, RuleName } from '@game/logistics';
 import type { ConsoleResult } from '../console/format';
-import { el } from './dom';
+import type { Catalog } from '../catalog';
+import { capital, el } from './dom';
 import { icon } from './icons';
+import { depotName } from './kinds';
 
 /**
  * The depot panel's Storage tab: it takes the panel's place, wider. It lists every good
@@ -29,13 +30,6 @@ export interface StockWindow {
   poll(): Promise<void>;
 }
 
-const GOODS = baseProduction.goods;
-const GOOD_NAMES = new Map(GOODS.map((g) => [g.id, g.name]));
-const GROUPS = new Map(GOODS.map((g) => [g.id, g.group]));
-const goodName = (id: string) => GOOD_NAMES.get(id) ?? id;
-const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const depotName = (d: DepotSnapshot) => (d.hq ? 'Headquarters' : `Depot ${d.id}`);
-
 /** One network's Keep lines, from the `networks` query. */
 interface Lines {
   network: number;
@@ -52,7 +46,12 @@ const BADGE: Record<RuleName, { text: string; title: string }> = {
 const badge = (rule: RuleName) =>
   el('span', { class: `ff-rule ${rule}`, title: BADGE[rule].title }, BADGE[rule].text);
 
-export function createStockWindow(host: StockWindowHost, goodsSeen: () => string[]): StockWindow {
+export function createStockWindow(
+  host: StockWindowHost,
+  goodsSeen: () => string[],
+  catalog: Catalog,
+): StockWindow {
+  const goodName = catalog.goodName;
   const element = el('div', { id: 'ui-stock', class: 'ui-panel ff-panel', hidden: true });
 
   // Parts that live as long as the window, so typing in the search box keeps its focus.
@@ -167,7 +166,7 @@ export function createStockWindow(host: StockWindowHost, goodsSeen: () => string
     storeText.textContent = `${used} / ${d.storage}`;
 
     // The ledger: every good, in two columns.
-    const goods = [...new Set([...GOODS.map((g) => g.id), ...goodsSeen()])];
+    const goods = [...new Set([...catalog.goods.map((g) => g.id), ...goodsSeen()])];
     const net = (good: string) => members.reduce((n, x) => n + held(x, good), 0);
     const rows = goods.filter(
       (g) =>
@@ -358,7 +357,7 @@ export function createStockWindow(host: StockWindowHost, goodsSeen: () => string
           'div',
           {},
           el('h2', {}, goodName(g)),
-          el('small', {}, `${capital(GROUPS.get(g) ?? 'other')} · ${d.stock[g] ?? 0} here`),
+          el('small', {}, `${capital(catalog.goodGroup(g))} · ${d.stock[g] ?? 0} here`),
         ),
       ),
       el('h3', {}, 'This depot'),
@@ -390,7 +389,7 @@ export function createStockWindow(host: StockWindowHost, goodsSeen: () => string
 /** How the stock window sits and looks; added to the player UI's styles. */
 export const STOCK_CSS = `
 #ui-stock {
-  right: 10px; top: 60px; width: min(1120px, calc(100vw - 20px)); padding-bottom: 12px;
+  right: 10px; top: max(60px, var(--ui-top-space, 60px)); width: min(1120px, calc(100vw - 20px)); padding-bottom: 12px;
 }
 /* the building panel's tabs, under its title beam */
 .ui-panel .panel-tabs {
@@ -480,7 +479,7 @@ export const STOCK_CSS = `
 .ff .ff-seg > button.on.deny { background: linear-gradient(var(--ff-tile), var(--ff-tile-dark)); color: var(--ff-cream); }
 /* narrower screens: the inspector folds under the list, then the columns stack */
 @media (max-width: 900px) {
-  #ui-stock { top: 100px; max-height: calc(100% - 190px); }
+  #ui-stock { max-height: calc(100% - var(--ui-top-space, 60px) - 90px); }
   #ui-stock .stock-cols { flex-direction: column; align-items: stretch; }
   #ui-stock .stock-insp { width: auto; min-height: 0; }
 }

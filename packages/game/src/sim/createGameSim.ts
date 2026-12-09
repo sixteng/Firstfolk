@@ -1,24 +1,15 @@
-import baseMod from '@game/mod-base/mod.json';
-import baseProduction from '@game/mod-base/production.json';
 import { logisticsModule } from '@game/logistics';
 import { pathfindingModule } from '@game/pathfinding';
 import { populationModule } from '@game/population';
 import { createProductionModule, mergeProduction, parseProduction } from '@game/production';
 import { resourcesModule } from '@game/resources';
-import {
-  modListHash,
-  orderMods,
-  Simulation,
-  type AnyModule,
-  type ConfigLayer,
-  type ModManifest,
-} from '@game/sim';
+import { modListHash, orderMods, Simulation, type AnyModule, type ConfigLayer } from '@game/sim';
 import { timeModule } from '@game/time';
 import { tradeModule } from '@game/trade';
 import { worldModule } from '@game/world';
+import { baseGameMods, type GameMod } from './gameMods';
 
-/** A mod as the game loads it: its manifest and, if it has one, its production.json. */
-export type GameMod = ModManifest & { production?: unknown };
+export { baseGameMods, type GameMod } from './gameMods';
 
 /**
  * The game's modules in tick order. The order is part of the rules, so it is
@@ -76,8 +67,7 @@ export function createGameSim(
   extraMods: readonly GameMod[] = [],
   settings: readonly ConfigLayer[] = [],
 ): GameSim {
-  const base: GameMod = { ...(baseMod as ModManifest), production: baseProduction };
-  const mods = orderMods([base, ...extraMods]) as GameMod[];
+  const mods = orderMods([...baseGameMods(), ...extraMods]) as GameMod[];
   const sim = new Simulation({
     seed,
     modules: gameModules(mods),

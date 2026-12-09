@@ -10,7 +10,14 @@ import {
 } from '@game/world';
 import * as THREE from 'three/webgpu';
 import { colourOf, EMPTY_MANIFEST, modelPath, type AssetManifest } from '../assets';
-import type { FrameSnapshot, Highlight, Renderer, RendererOptions, ViewOverrides } from '../renderer';
+import type {
+  FrameSnapshot,
+  FrameStats,
+  Highlight,
+  Renderer,
+  RendererOptions,
+  ViewOverrides,
+} from '../renderer';
 import { TilePaths } from './tilePaths';
 import { Entities, tileHash } from './entities';
 import { Lighting, skyAt } from './lighting';
@@ -21,14 +28,13 @@ import {
   FLAG_VEGETATED,
   GROUND_BASE,
   GROUND_FLAGS,
-  INST_ITEM_SIZE,
   modelMaterial,
   sharedUniforms,
   terrainMaterial,
   waterMaterial,
 } from './materials';
 import { ModelLibrary, type Model } from './models';
-import { releaseGeometry } from './pool';
+import { InstancePool, PoolSet, releaseGeometry } from './pool';
 import { FINISHED, NEVER } from './soup';
 import { createHighlights, pickTile, worldToOffset } from './highlights';
 import { buildTerrain, buildWater, surfaceHeight, type TerrainSource } from './terrain';
@@ -88,6 +94,24 @@ const START_ZOOM = 1.8;
 const MAX_ZOOM = 8;
 /** Below this zoom only the overview is drawn: terrain colour, no tiles. */
 const DETAIL_ZOOM = 0.15;
+/**
+ * Nature lower than this (world units, after scaling) casts no shadow: grass,
+ * flowers, small bushes, stones and stumps. Their shadows are a few pixels,
+ * but drawing them again into the shadow map doubled the draw calls and the
+ * triangles of a forest view.
+ */
+const SHADOW_MIN_HEIGHT = 0.3;
+
+/** Whether a group of nature instances (x, z, yaw, scale per item) is tall enough to cast a shadow. */
+function castsShadow(model: Model, items: number[]): boolean {
+  const g = model.geometry;
+  if (!g.boundingBox) g.computeBoundingBox();
+  const height = g.boundingBox!.max.y - g.boundingBox!.min.y;
+  let scale = 0;
+  for (let k = 3; k < items.length; k += 4) scale = Math.max(scale, items[k]!);
+  return height * scale >= SHADOW_MIN_HEIGHT;
+}
+
 /** Below this zoom shadows are off: they would be too coarse to help. */
 const SHADOW_ZOOM = 0.7;
 /** Below this zoom the logistics map replaces settlers and buildings. */
@@ -126,11 +150,30 @@ interface ChunkView {
   missing: boolean;
   /** Rebuild the terrain: a neighbour it was missing has arrived. */
   stale: boolean;
-  trees: THREE.InstancedMesh[];
+  /** Trees and decor, by model: drawn by the shared nature pools (see refillNature). */
+  trees: NatureGroup[];
   /** Which tree models the trees were built with. */
   treeKey: string;
   deposits: THREE.InstancedMesh | null;
 }
+
+/** One chunk's instances of one nature model: x, z and a full matrix each. */
+interface NatureGroup {
+  key: string;
+  model: Model;
+  casts: boolean;
+  xz: Float32Array;
+  matrices: Float32Array;
+}
+
+/**
+ * Nature is drawn from one instanced mesh per model for the whole view, not
+ * one per chunk and model (that was hundreds of draw calls, twice with
+ * shadows). Instances within this many world units round the view are kept,
+ * and the pools are refilled when the view moves by NATURE_STEP.
+ */
+const NATURE_MARGIN = 14;
+const NATURE_STEP = 6;
 
 /** A dark cone, for trees until their model loads. */
 function fallbackTreeModel(): Model {
@@ -221,6 +264,8 @@ export async function createThreeRenderer(
     grid: false,
     /** Life effects: fire flicker, moving parts, smoke, light pools, sparks. Off for comparisons. */
     life: true,
+    /** Lanterns settlers carry at night (with life effects on). Off for comparisons. */
+    lanterns: true,
   };
   const overrides: ViewOverrides = { construction: null, hour: null, season: null };
   const matrix = new THREE.Matrix4();
@@ -344,14 +389,57 @@ export async function createThreeRenderer(
     if (mesh.geometry !== depositGeometry) releaseGeometry(mesh.geometry);
   };
 
+  /** Nature pools for the whole view, and what they were last filled for. */
+  const naturePools = new PoolSet(scene, objectMaterial);
+  let natureVersion = 0;
+  let natureFill = '';
+  const natureMatrix = new THREE.Matrix4();
+
   const disposeTrees = (view: ChunkView) => {
-    for (const t of view.trees) disposeMesh(t);
+    if (view.trees.length > 0) natureVersion++;
     view.trees = [];
   };
 
+  /** Fill the nature pools with the instances in and round the view (hx, hz: half its size). */
+  const refillNature = (cx: number, cz: number, hx: number, hz: number, visible: boolean): void => {
+    const key = `${natureVersion}:${Math.round(cx / NATURE_STEP)}:${Math.round(cz / NATURE_STEP)}:${Math.ceil(hx / NATURE_STEP)}:${Math.ceil(hz / NATURE_STEP)}:${visible}`;
+    if (key === natureFill) return;
+    natureFill = key;
+    naturePools.begin();
+    if (visible) {
+      // The rectangle kept: the view rounded out to whole steps, plus the margin.
+      const sx = Math.round(cx / NATURE_STEP) * NATURE_STEP;
+      const sz = Math.round(cz / NATURE_STEP) * NATURE_STEP;
+      const rx = Math.ceil(hx / NATURE_STEP) * NATURE_STEP + NATURE_STEP + NATURE_MARGIN;
+      const rz = Math.ceil(hz / NATURE_STEP) * NATURE_STEP + NATURE_STEP + NATURE_MARGIN;
+      const chunkW = CHUNK_SIZE * SQRT3 * HEX_RADIUS;
+      const chunkD = CHUNK_SIZE * 1.5 * HEX_RADIUS;
+      for (const view of chunks.values()) {
+        // Chunks wholly outside the rectangle (with a tile to spare for jitter) are skipped.
+        const x0 = (view.data.index % widthChunks) * chunkW;
+        const z0 = Math.floor(view.data.index / widthChunks) * chunkD;
+        if (x0 - 2 > sx + rx || x0 + chunkW + 2 < sx - rx || z0 - 2 > sz + rz || z0 + chunkD + 2 < sz - rz)
+          continue;
+        for (const g of view.trees) {
+          let pool: InstancePool | null = null;
+          const n = g.xz.length / 2;
+          for (let k = 0; k < n; k++) {
+            if (Math.abs(g.xz[k * 2]! - sx) > rx || Math.abs(g.xz[k * 2 + 1]! - sz) > rz) continue;
+            pool ??= naturePools.pool(g.key, g.model, g.casts);
+            pool.add(natureMatrix.fromArray(g.matrices, k * 16), FINISHED);
+          }
+        }
+      }
+    }
+    naturePools.end();
+  };
+
+  /** Counts changes to the ground (chunks loaded, dropped or rebuilt): buildings stand anew when it moves. */
+  let groundVersion = 0;
   const removeChunk = (index: number) => {
     const view = chunks.get(index);
     if (!view) return;
+    groundVersion++;
     scene.remove(view.terrain);
     view.terrain.geometry.dispose();
     if (view.water) {
@@ -504,30 +592,23 @@ export async function createThreeRenderer(
         break;
       }
     }
-    for (const g of groups.values()) {
+    for (const [key, g] of groups) {
       const count = g.items.length / 4;
-      const geometry = new THREE.BufferGeometry();
-      for (const [name, attr] of Object.entries(g.model.geometry.attributes))
-        geometry.setAttribute(name, attr);
-      const inst = new Float32Array(count * INST_ITEM_SIZE);
-      for (let k = 0; k < count; k++) inst[k * INST_ITEM_SIZE] = FINISHED;
-      geometry.setAttribute('inst', new THREE.InstancedBufferAttribute(inst, INST_ITEM_SIZE));
-      const mesh = new THREE.InstancedMesh(geometry, objectMaterial, count);
+      const xz = new Float32Array(count * 2);
+      const matrices = new Float32Array(count * 16);
       for (let k = 0; k < count; k++) {
         const x = g.items[k * 4]!;
         const z = g.items[k * 4 + 1]!;
         const s = g.items[k * 4 + 3]!;
         rotation.setFromAxisAngle(yAxis, g.items[k * 4 + 2]!);
         matrix.compose(position.set(x, groundAt(x, z) ?? 0, z), rotation, scale.set(s, s, s));
-        mesh.setMatrixAt(k, matrix);
+        matrix.toArray(matrices, k * 16);
+        xz[k * 2] = x;
+        xz[k * 2 + 1] = z;
       }
-      mesh.instanceMatrix.needsUpdate = true;
-      mesh.computeBoundingSphere();
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      scene.add(mesh);
-      view.trees.push(mesh);
+      view.trees.push({ key, model: g.model, casts: castsShadow(g.model, g.items), xz, matrices });
     }
+    natureVersion++;
   };
 
   /** A tile's path band, its six neighbours' bands and its land flags, packed into one exact float. */
@@ -604,6 +685,7 @@ export async function createThreeRenderer(
   };
 
   const applyChunk = (chunk: WorldChunkData) => {
+    groundVersion++;
     const old = chunks.get(chunk.index);
     // The game reshaped ground near the chunk's edge (a building's pad): the neighbours
     // share those corners, so their terrain and trees are rebuilt too.
@@ -666,6 +748,7 @@ export async function createThreeRenderer(
 
   /** Rebuild a chunk's terrain mesh in place, keeping its trees (a reshape clears treeKey to rebuild them). */
   const rebuildTerrain = (view: ChunkView) => {
+    groundVersion++;
     const base = {
       col: (view.data.index % widthChunks) * CHUNK_SIZE,
       row: Math.floor(view.data.index / widthChunks) * CHUNK_SIZE,
@@ -780,7 +863,7 @@ export async function createThreeRenderer(
       return t?.data.layers?.[FOOTPRINT_LAYER]?.[t.i] ?? 0;
     },
   );
-  const life = new LifeEffects(scene, uniforms, manifest);
+  const life = new LifeEffects(scene, uniforms, manifest, (x, z) => groundAt(x, z) ?? 0);
   const entities = new Entities(
     scene,
     objectMaterial,
@@ -794,10 +877,17 @@ export async function createThreeRenderer(
     uniforms,
     options.assetUrl ?? (() => null),
     life,
+    () => groundVersion,
   );
   const logisticsMap = new LogisticsMap(scene);
   const highlights = createHighlights(scene, HEX_RADIUS, (x, z) => groundAt(x, z) ?? 0);
 
+  let stats: FrameStats = {
+    cpu: { terrain: 0, buildings: 0, settlers: 0, effects: 0, overlays: 0, submit: 0 },
+    drawCalls: 0,
+    triangles: 0,
+    counts: { buildings: 0, walkers: 0, chunks: 0 },
+  };
   const backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL2';
 
   const api: Renderer = {
@@ -876,13 +966,15 @@ export async function createThreeRenderer(
     },
 
     render(alpha: number) {
+      const tStart = performance.now();
       const now = animClock();
       uniforms.seconds.value = now / 1000;
       const detail = camera.zoom >= DETAIL_ZOOM;
       const map = camera.zoom < MAP_ZOOM;
       const sky = skyAt(frame?.time, overrides, alpha);
       lighting.apply(sky, uniforms, target);
-      lighting.fitShadows((VIEW_HEIGHT / 2 / camera.zoom) * Math.max(1, aspect), camera.zoom >= SHADOW_ZOOM);
+      const halfH = VIEW_HEIGHT / 2 / camera.zoom;
+      lighting.fitShadows(halfH * aspect, halfH / depthForeshortening, camera.zoom >= SHADOW_ZOOM);
       artSeason = Lighting.artSeason(sky);
       uniforms.mapMode.value = Math.min(1, Math.max(0, (MAP_ZOOM - camera.zoom) / (MAP_ZOOM * 0.3)));
 
@@ -911,9 +1003,10 @@ export async function createThreeRenderer(
       for (const view of chunks.values()) {
         view.terrain.visible = detail;
         if (view.water) view.water.visible = detail;
-        for (const t of view.trees) t.visible = detail;
         if (view.deposits) view.deposits.visible = detail && overlays['deposits']!;
       }
+      refillNature(target.x, target.z, halfH * aspect, halfH / depthForeshortening, detail);
+      const tTerrain = performance.now();
       const time = frame?.time;
       const clock = time
         ? {
@@ -925,20 +1018,20 @@ export async function createThreeRenderer(
             ticksPerDay: time.ticksPerDay,
           }
         : null;
-      const halfH = VIEW_HEIGHT / 2 / camera.zoom;
       uniforms.life.value = overlays['life'] ? 1 : 0;
-      life.begin(
-        {
-          cx: target.x,
-          cz: target.z,
-          hx: halfH * aspect,
-          hz: halfH / depthForeshortening,
-          zoom: camera.zoom,
-        },
-        overlays['life']! && !map,
-      );
-      entities.draw(now, artSeason, overrides, map, clock);
+      const view = {
+        cx: target.x,
+        cz: target.z,
+        hx: halfH * aspect,
+        hz: halfH / depthForeshortening,
+        zoom: camera.zoom,
+      };
+      life.begin(view, overlays['life']! && !map, overlays['lanterns']!);
+      const tLife = performance.now();
+      entities.draw(now, artSeason, overrides, map, clock, view);
+      const tEntities = performance.now();
       life.end();
+      const tEffects = performance.now();
       const pixel = VIEW_HEIGHT / camera.zoom / Math.max(1, canvas.clientHeight);
       const goods = frame?.goods ?? [];
       logisticsMap.draw(
@@ -950,8 +1043,27 @@ export async function createThreeRenderer(
         tileTop,
         (good) => entities.goodColour(goods[good]),
       );
+      const tOverlays = performance.now();
       renderer.render(scene, camera);
+      const tEnd = performance.now();
+      const info = (renderer as unknown as { info?: { render?: { drawCalls?: number; triangles?: number } } })
+        .info?.render;
+      stats = {
+        cpu: {
+          terrain: tTerrain - tStart,
+          buildings: entities.timing.buildings,
+          settlers: entities.timing.settlers,
+          effects: tLife - tTerrain + entities.timing.effects + (tEffects - tEntities),
+          overlays: tOverlays - tEffects,
+          submit: tEnd - tOverlays,
+        },
+        drawCalls: info?.drawCalls ?? 0,
+        triangles: info?.triangles ?? 0,
+        counts: { ...entities.counts, chunks: chunks.size },
+      };
     },
+
+    frameStats: () => stats,
 
     resize(width: number, height: number) {
       renderer.setSize(width, height, false);
@@ -1041,6 +1153,7 @@ export async function createThreeRenderer(
         overview.geometry.dispose();
         (overview.material as THREE.Material).dispose();
       }
+      naturePools.dispose();
       entities.dispose();
       life.dispose();
       logisticsMap.dispose();

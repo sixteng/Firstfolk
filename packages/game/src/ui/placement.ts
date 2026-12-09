@@ -1,8 +1,14 @@
 import type { DepotSnapshot, LogisticsSnapshot } from '@game/logistics';
 import type { HouseSnapshot, PopulationSnapshot } from '@game/population';
-import type { BuildingSnapshot, ProductionSnapshot } from '@game/production';
+import type { BuildingSnapshot, ProductionSnapshot, SiteSnapshot } from '@game/production';
+import type { Highlight } from '@game/renderer';
+import type { Snapshot } from '@game/sim';
+import type { TimeSnapshot } from '@game/time';
 import type { TradeHouseSnapshot, TradeSnapshot } from '@game/trade';
 import { hexDistance, offsetToAxial } from '@game/world';
+import { kindOf, NEW_DEPOT_RADIUS, SPECIAL_KINDS, type BuildKind } from './kinds';
+
+export { HQ_RADIUS, NEW_DEPOT_RADIUS } from './kinds';
 
 /** Something on the map the player can select. */
 export type Thing =
@@ -17,84 +23,129 @@ export type Thing =
       /** The HQ's quarters, on the same tile. */
       quarters?: HouseSnapshot;
     }
-  | { kind: 'tradeHouse'; id: number; col: number; row: number; info: TradeHouseSnapshot };
+  | { kind: 'tradeHouse'; id: number; col: number; row: number; info: TradeHouseSnapshot }
+  /** A house, depot or trade house still being built (production buildings are sites of their own). */
+  | { kind: 'site'; id: number; col: number; row: number; info: SiteSnapshot };
 
-/** What the build menu can place. `building` is a production building type id. */
-export type Blueprint =
-  | { kind: 'found' }
-  | { kind: 'house' }
-  | { kind: 'depot' }
-  | { kind: 'tradeHouse' }
-  | { kind: 'building'; building: string };
+/**
+ * What the build menu can place: a kind id (headquarters, house, depot,
+ * trade-house) or a production building type id. See `kindOf`.
+ */
+export interface Blueprint {
+  id: string;
+}
 
 /** The parts of a snapshot the UI reads, by module id. */
 export interface UiSnapshot {
+  time?: TimeSnapshot;
   production?: ProductionSnapshot;
   population?: PopulationSnapshot;
   logistics?: LogisticsSnapshot;
   trade?: TradeSnapshot;
 }
 
+/** The modules' snapshots the UI reads, typed. */
+export function uiSnapshot(snapshot: Snapshot): UiSnapshot {
+  const m = snapshot.modules;
+  return {
+    time: m['time'] as TimeSnapshot | undefined,
+    production: m['production'] as ProductionSnapshot | undefined,
+    population: m['population'] as PopulationSnapshot | undefined,
+    logistics: m['logistics'] as LogisticsSnapshot | undefined,
+    trade: m['trade'] as TradeSnapshot | undefined,
+  };
+}
+
 const key = (col: number, row: number) => `${col},${row}`;
 
-/** Where everything stands, rebuilt from each snapshot. */
+/** The kind id a thing goes by for its name, picture and build rules (see `kindOf`). */
+export function thingKind(t: Thing): string {
+  switch (t.kind) {
+    case 'building':
+      return t.info.type;
+    case 'house':
+      return 'house';
+    case 'depot':
+      return t.info.hq ? 'headquarters' : 'depot';
+    case 'tradeHouse':
+      return 'trade-house';
+    case 'site':
+      return t.info.kind;
+  }
+}
+
+/**
+ * Where everything stands, rebuilt from each snapshot: every building of every
+ * kind once in `things`, and the tiles a click selects it on. A thing owns its
+ * own tile; the tiles its model covers around it (its kind's `reach`, the HQ's
+ * walls) go to it unless something stands there.
+ */
 export class MapIndex {
-  readonly things = new Map<string, Thing>();
+  readonly things: Thing[] = [];
+  private readonly tiles = new Map<string, Thing>();
   readonly depots: DepotSnapshot[] = [];
   /** True once someone founded the settlement (the HQ stands). */
   founded = false;
 
   constructor(snapshot: UiSnapshot) {
-    for (const b of snapshot.production?.buildings ?? []) {
-      this.things.set(key(b.col, b.row), { kind: 'building', id: b.id, col: b.col, row: b.row, info: b });
-    }
+    const quarters = new Map<string, HouseSnapshot>();
+    for (const b of snapshot.production?.buildings ?? [])
+      this.add({ kind: 'building', id: b.id, col: b.col, row: b.row, info: b });
     for (const h of snapshot.population?.houses ?? []) {
-      this.things.set(key(h.col, h.row), { kind: 'house', id: h.id, col: h.col, row: h.row, info: h });
-      if (h.quarters) this.founded = true;
+      // The HQ is one building: its depot, with the quarters on the same tile.
+      if (h.quarters) {
+        quarters.set(key(h.col, h.row), h);
+        this.founded = true;
+      } else this.add({ kind: 'house', id: h.id, col: h.col, row: h.row, info: h });
     }
     for (const d of snapshot.logistics?.depots ?? []) {
-      // The HQ is one building: its depot, with the quarters on the same tile.
-      const under = this.things.get(key(d.col, d.row));
-      const quarters = under?.kind === 'house' && under.info.quarters ? under.info : undefined;
-      this.things.set(key(d.col, d.row), {
-        kind: 'depot',
-        id: d.id,
-        col: d.col,
-        row: d.row,
-        info: d,
-        ...(quarters ? { quarters } : {}),
-      });
+      const q = d.hq ? quarters.get(key(d.col, d.row)) : undefined;
+      this.add({ kind: 'depot', id: d.id, col: d.col, row: d.row, info: d, ...(q ? { quarters: q } : {}) });
       this.depots.push(d);
       if (d.hq) this.founded = true;
     }
-    // The HQ's model covers the tiles around it (its walls): a click there opens it too.
-    for (const d of this.depots) {
-      if (!d.hq) continue;
-      const hq = this.things.get(key(d.col, d.row))!;
-      for (const t of tilesAround(d.col, d.row, 1)) {
-        if (!this.things.has(key(t.col, t.row))) this.things.set(key(t.col, t.row), hq);
+    for (const h of snapshot.trade?.houses ?? [])
+      this.add({ kind: 'tradeHouse', id: h.id, col: h.col, row: h.row, info: h });
+    // Sites of houses, depots and trade houses: clickable like a production building's site.
+    for (const c of snapshot.production?.sites ?? [])
+      this.add({ kind: 'site', id: c.site, col: c.col, row: c.row, info: c });
+    // Then the tiles models cover around their own.
+    for (const t of this.things) {
+      const reach = SPECIAL_KINDS[thingKind(t)]?.reach ?? 0;
+      if (reach === 0) continue;
+      for (const tile of tilesAround(t.col, t.row, reach)) {
+        const k = key(tile.col, tile.row);
+        if (!this.tiles.has(k)) this.tiles.set(k, t);
       }
     }
-    for (const h of snapshot.trade?.houses ?? []) {
-      this.things.set(key(h.col, h.row), { kind: 'tradeHouse', id: h.id, col: h.col, row: h.row, info: h });
-    }
+  }
+
+  private add(t: Thing): void {
+    const k = key(t.col, t.row);
+    // Two things never share a tile in the game; if they do, the first stays clickable.
+    if (this.tiles.has(k)) return;
+    this.tiles.set(k, t);
+    this.things.push(t);
   }
 
   at(col: number, row: number): Thing | undefined {
-    return this.things.get(key(col, row));
+    return this.tiles.get(key(col, row));
   }
 
-  /** Find a selected thing again in a newer index. */
+  /** Find a selected thing again in a newer index: a finished site is the building now standing there. */
   same(thing: Thing): Thing | undefined {
-    for (const t of this.things.values()) if (t.kind === thing.kind && t.id === thing.id) return t;
+    for (const t of this.things) if (t.kind === thing.kind && t.id === thing.id) return t;
+    if (thing.kind === 'site') {
+      const now = this.at(thing.col, thing.row);
+      if (now && now.kind !== 'site') return now;
+    }
     return undefined;
   }
 }
 
 /** The simulation's name for what a blueprint puts down (see `can-build`). */
-export function buildKind(blueprint: Blueprint): 'hq' | 'house' | 'depot' | 'building' {
-  // A trade house follows the same rules as a production building.
-  return blueprint.kind === 'found' ? 'hq' : blueprint.kind === 'tradeHouse' ? 'building' : blueprint.kind;
+export function buildKind(blueprint: Blueprint): BuildKind['rule'] {
+  return kindOf(blueprint.id).rule;
 }
 
 /** The query that asks the simulation's build rules about a tile. */
@@ -123,24 +174,13 @@ export const reasonText = (code: string): string => REASONS[code] ?? code;
  * code, null if it can, or undefined while the answer is on its way.
  */
 export function placementVerdict(reason: string | null | undefined): { ok: boolean; reason: string } {
-  if (reason === undefined) return { ok: false, reason: 'Checking the ground�' };
+  if (reason === undefined) return { ok: false, reason: 'Checking the ground…' };
   return reason === null ? { ok: true, reason: '' } : { ok: false, reason: reasonText(reason) };
 }
 
 /** The console line that places a blueprint: the same sim command the dev console sends. */
 export function placeCommand(blueprint: Blueprint, col: number, row: number): string {
-  switch (blueprint.kind) {
-    case 'found':
-      return `found ${col} ${row}`;
-    case 'house':
-      return `house ${col} ${row}`;
-    case 'depot':
-      return `depot ${col} ${row}`;
-    case 'tradeHouse':
-      return `trade-house ${col} ${row}`;
-    case 'building':
-      return `place ${blueprint.building} ${col} ${row}`;
-  }
+  return kindOf(blueprint.id).place(col, row);
 }
 
 /** Tiles within `radius` steps of a tile, for drawing a depot's area. */
@@ -153,4 +193,71 @@ export function tilesAround(col: number, row: number, radius: number): { col: nu
     }
   }
   return out;
+}
+
+/** Area radius of what a blueprint puts down, if it is a depot (or the HQ). */
+export function blueprintRadius(blueprint: Blueprint): number | null {
+  return kindOf(blueprint.id).radius ?? null;
+}
+
+/**
+ * Depot areas for the map while the player places something: every depot's
+ * area in its network's colour (overlaps show darker), depots still being
+ * built as planned areas, and the area of the depot under the cursor.
+ */
+export function depotAreaHighlights(
+  depots: readonly Pick<DepotSnapshot, 'col' | 'row' | 'radius' | 'network'>[],
+  planned: readonly { col: number; row: number }[],
+  ghost: { col: number; row: number; radius: number } | null,
+): Highlight[] {
+  const list: Highlight[] = [];
+  for (const d of depots) {
+    for (const t of tilesAround(d.col, d.row, d.radius))
+      list.push({ ...t, style: 'area', network: d.network });
+  }
+  for (const p of planned) {
+    for (const t of tilesAround(p.col, p.row, NEW_DEPOT_RADIUS)) list.push({ ...t, style: 'planned' });
+  }
+  if (ghost)
+    for (const t of tilesAround(ghost.col, ghost.row, ghost.radius)) list.push({ ...t, style: 'ghost' });
+  return list;
+}
+
+/**
+ * The networks a new depot's area would touch, lowest first: depots whose
+ * areas overlap or touch form one network (the logistics module's rule).
+ */
+export function networksTouched(
+  depots: readonly Pick<DepotSnapshot, 'col' | 'row' | 'radius' | 'network'>[],
+  col: number,
+  row: number,
+  radius: number,
+): number[] {
+  const at = offsetToAxial(col, row);
+  const out = new Set<number>();
+  for (const d of depots) {
+    if (hexDistance(at, offsetToAxial(d.col, d.row)) <= radius + d.radius + 1) out.add(d.network);
+  }
+  return [...out].sort((a, b) => a - b);
+}
+
+/** Does a new depot's area touch a depot still being built (which has no network yet)? */
+export function touchesPlanned(
+  planned: readonly { col: number; row: number }[],
+  col: number,
+  row: number,
+  radius: number,
+): boolean {
+  const at = offsetToAxial(col, row);
+  return planned.some((p) => hexDistance(at, offsetToAxial(p.col, p.row)) <= radius + NEW_DEPOT_RADIUS + 1);
+}
+
+/**
+ * Words for what a new depot does to the networks, for the placement tip.
+ * `planned`: it touches a depot still being built, whose network it will share.
+ */
+export function networkNote(touched: readonly number[], planned = false): string {
+  if (touched.length === 0) return planned ? 'joins the depot being built nearby' : 'starts a new network';
+  if (touched.length === 1) return `joins network ${touched[0]}`;
+  return `links networks ${touched.slice(0, -1).join(', ')} and ${touched[touched.length - 1]} into one`;
 }

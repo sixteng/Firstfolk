@@ -514,6 +514,12 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
         (v) => (prefs.graphics.showDebugInfo = v),
         'Seed, tick and state hash in the corner',
       );
+      check(
+        'Performance',
+        () => prefs.graphics.showPerf,
+        (v) => (prefs.graphics.showPerf = v),
+        `Frame and tick times, draw calls and counts (${keyName(prefs.controls.keys.perf)})`,
+      );
       body.push(
         el('div', { class: 'note' }, 'Resolution and smooth edges apply the next time a game starts.'),
       );

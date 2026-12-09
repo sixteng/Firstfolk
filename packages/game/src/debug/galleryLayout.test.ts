@@ -1,6 +1,8 @@
 import baseProduction from '@game/mod-base/production.json';
 import { describe, expect, it } from 'vitest';
+import { typeOfArt } from '@game/renderer';
 import { MANIFEST } from '../art';
+import { SPECIAL_KINDS } from '../ui/kinds';
 import { BASE_HEIGHT, Gallery, galleryBuildingTypes, STATES, withStandInLife } from './galleryLayout';
 
 const make = () =>
@@ -27,11 +29,8 @@ describe('graphics gallery layout', () => {
       ...baseProduction.buildings.map((b) => b.id),
       ...Object.keys(MANIFEST.buildings)
         .filter((id) => id !== '*')
-        .map((id) => id.replace(/^(house|depot)-\d+$/, '$1')),
-      'hq',
-      'house',
-      'depot',
-      'trade-house',
+        .map(typeOfArt),
+      ...Object.values(SPECIAL_KINDS).map((k) => k.art),
     ];
     for (const id of ids) {
       for (let k = 0; k < STATES.length; k++)
@@ -93,6 +92,29 @@ describe('graphics gallery layout', () => {
     );
     expect(new Set(tiles).size).toBe(tiles.length);
     for (const b of g.frame.buildings!) expect(b.row).toBeLessThan(g.heightChunks * 64);
+  });
+
+  it('adds porters walking between the stress town buildings', () => {
+    const plain = make();
+    const g = new Gallery({
+      manifest: MANIFEST,
+      buildingTypes: baseProduction.buildings.map((b) => b.id),
+      goods: baseProduction.goods.map((g) => g.id),
+      variant: 0,
+      stress: 100,
+      walkers: 500,
+    });
+    const frame = g.stepWalkers();
+    expect((frame.porters!.length - plain.stepWalkers().porters!.length) / 4).toBe(500);
+    const footprint = new Set(
+      g.frame
+        .buildings!.map((b) => `${b.col},${b.row}`)
+        .concat(g.frame.houses!.map((h) => `${h.col},${h.row}`)),
+    );
+    for (let i = 0; i + 3 < frame.porters!.length; i += 4) {
+      expect(footprint.has(`${frame.porters![i]},${frame.porters![i + 1]}`)).toBe(false);
+      expect(frame.porters![i + 1]).toBeLessThan(g.heightChunks * 64);
+    }
   });
 
   it('gives stand-in life effects only to buildings whose art has none', () => {

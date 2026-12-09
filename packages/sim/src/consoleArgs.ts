@@ -1,4 +1,4 @@
-/** Helpers for modules parsing dev-console words. Each throws an Error the console shows. */
+/** Helpers for modules parsing dev-console words and checking command data. Each parser throws an Error the console shows. */
 
 /** An integer argument. With `fallback`, the argument is optional. */
 export function intArg(args: readonly string[], index: number, name: string, fallback?: number): number {
@@ -25,3 +25,7 @@ export function wordArg(args: readonly string[], index: number, name: string, fa
 export function maxArgs(args: readonly string[], count: number): void {
   if (args.length > count) throw new Error(`Too many arguments: "${args.slice(count).join(' ')}"`);
 }
+
+/** Command data checks: an integer, and a non-null object. */
+export const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
+export const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;

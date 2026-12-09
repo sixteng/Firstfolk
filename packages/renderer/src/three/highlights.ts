@@ -1,12 +1,15 @@
 import { axialToOffset, offsetToWorld } from '@game/world';
 import * as THREE from 'three/webgpu';
 import type { Highlight, HighlightStyle } from '../renderer';
+import { networkColour } from './logisticsMap';
 
 const SQRT3 = 1.7320508075688772;
 
 /** Colour and opacity per highlight style. */
-const STYLES: Record<HighlightStyle, { color: number; opacity: number; lift: number }> = {
-  area: { color: 0x7fc4ff, opacity: 0.2, lift: 0.03 },
+const STYLES: Record<HighlightStyle, { color: number; opacity: number; lift: number; rim?: number }> = {
+  area: { color: 0x7fc4ff, opacity: 0.3, lift: 0.03, rim: 1 },
+  planned: { color: 0xf4ead2, opacity: 0.12, lift: 0.035, rim: 0.4 },
+  ghost: { color: 0xfff6dc, opacity: 0.32, lift: 0.04, rim: 1 },
   site: { color: 0x7a4a22, opacity: 0.85, lift: 0.05 },
   hover: { color: 0xffffff, opacity: 0.35, lift: 0.07 },
   valid: { color: 0x48d266, opacity: 0.6, lift: 0.07 },
@@ -85,70 +88,155 @@ for (let k = 0; k < 12; k++) {
 }
 
 /**
- * Translucent hexes laid over the ground, one mesh per style. Each hex follows
- * the terrain surface (sampled at its centre and around its rim), so it lies
- * on slopes instead of cutting into them.
+ * The sides of an area's tiles that face out of the area: tile and side
+ * 0..5, side k facing the neighbour at angle k·60° (RIM index 2k).
+ */
+export function areaEdges(
+  tiles: readonly { col: number; row: number }[],
+): { col: number; row: number; side: number }[] {
+  const inside = new Set(tiles.map((t) => `${t.col},${t.row}`));
+  const out: { col: number; row: number; side: number }[] = [];
+  for (const k of inside) {
+    const [col, row] = k.split(',').map(Number) as [number, number];
+    const c = offsetToWorld(col, row, 1);
+    for (let side = 0; side < 6; side++) {
+      const [dx, dz] = RIM[side * 2]!;
+      const n = worldToOffset(c.x + dx * 2, c.y + dz * 2, 1);
+      if (!inside.has(`${n.col},${n.row}`)) out.push({ col, row, side });
+    }
+  }
+  return out;
+}
+
+/**
+ * Translucent hexes laid over the ground, one mesh per style and network
+ * colour. Each hex follows the terrain surface (sampled at its centre and
+ * around its rim), so it lies on slopes instead of cutting into them. Areas
+ * (depot coverage, a depot about to be placed) also get a line around their rim,
+ * so the player sees where one ends even where areas overlap.
  */
 export function createHighlights(
   scene: THREE.Scene,
   radius: number,
   groundAt: (x: number, z: number) => number,
 ) {
-  const meshes = new Map<HighlightStyle, THREE.Mesh>();
+  const meshes = new Map<string, THREE.Mesh>();
   const inset = 0.92;
 
-  const meshFor = (style: HighlightStyle) => {
-    let mesh = meshes.get(style);
+  const meshFor = (key: string, color: number, opacity: number, order: number, overAll = false) => {
+    let mesh = meshes.get(key);
     if (!mesh) {
-      const s = STYLES[style];
       const material = new THREE.MeshBasicNodeMaterial({
-        color: s.color,
+        color,
         transparent: true,
-        opacity: s.opacity,
+        opacity,
         depthWrite: false,
+        // Rim bands are wound either way round; drawing both faces is cheaper than caring.
+        side: THREE.DoubleSide,
         polygonOffset: true,
         polygonOffsetFactor: -2,
         polygonOffsetUnits: -2,
       });
+      // Rims show through trees and buildings, so an area's edge reads even in a forest.
+      if (overAll) material.depthTest = false;
       mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
       mesh.frustumCulled = false;
-      mesh.renderOrder = 10 + STYLE_ORDER.indexOf(style);
+      mesh.renderOrder = order;
       scene.add(mesh);
-      meshes.set(style, mesh);
+      meshes.set(key, mesh);
     }
     return mesh;
   };
 
+  const setGeometry = (mesh: THREE.Mesh, pos: Float32Array, index: Uint32Array) => {
+    mesh.geometry.dispose();
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setIndex(new THREE.BufferAttribute(index, 1));
+    mesh.geometry = g;
+    mesh.visible = index.length > 0;
+  };
+
+  /** Hexes, one per tile. */
+  function fill(mesh: THREE.Mesh, tiles: readonly Highlight[], lift: number) {
+    const pos = new Float32Array(tiles.length * 13 * 3);
+    const index = new Uint32Array(tiles.length * 12 * 3);
+    tiles.forEach((tile, n) => {
+      const c = offsetToWorld(tile.col, tile.row, radius);
+      const v0 = n * 13;
+      pos.set([c.x, groundAt(c.x, c.y) + lift, c.y], v0 * 3);
+      RIM.forEach(([dx, dz], k) => {
+        const x = c.x + dx * radius * inset;
+        const z = c.y + dz * radius * inset;
+        pos.set([x, groundAt(x, z) + lift, z], (v0 + 1 + k) * 3);
+        const t = (n * 12 + k) * 3;
+        // Rim angles grow towards +z, so (centre, next, this) faces up.
+        index[t] = v0;
+        index[t + 1] = v0 + 1 + ((k + 1) % 12);
+        index[t + 2] = v0 + 1 + k;
+      });
+    });
+    setGeometry(mesh, pos, index);
+  }
+
+  /** A band just inside the outward sides of an area's tiles, in pieces that follow the ground. */
+  function outline(mesh: THREE.Mesh, tiles: readonly Highlight[], lift: number) {
+    const edges = areaEdges(tiles);
+    const PIECES = 3;
+    const outer = 0.99;
+    const inner = 0.76;
+    const pos = new Float32Array(edges.length * (PIECES + 1) * 2 * 3);
+    const index = new Uint32Array(edges.length * PIECES * 6);
+    edges.forEach((e, n) => {
+      const c = offsetToWorld(e.col, e.row, radius);
+      const a = RIM[(e.side * 2 + 11) % 12]!;
+      const b = RIM[e.side * 2 + 1]!;
+      const v0 = n * (PIECES + 1) * 2;
+      for (let p = 0; p <= PIECES; p++) {
+        const f = p / PIECES;
+        const dx = a[0] + (b[0] - a[0]) * f;
+        const dz = a[1] + (b[1] - a[1]) * f;
+        for (const [k, r] of [outer, inner].entries()) {
+          const x = c.x + dx * radius * r;
+          const z = c.y + dz * radius * r;
+          pos.set([x, groundAt(x, z) + lift, z], (v0 + p * 2 + k) * 3);
+        }
+        if (p < PIECES) {
+          const t = (n * PIECES + p) * 6;
+          const o = v0 + p * 2;
+          // Corner a to b runs counter-clockwise seen from above (+y): wind to face up.
+          index.set([o, o + 2, o + 1, o + 1, o + 2, o + 3], t);
+        }
+      }
+    });
+    setGeometry(mesh, pos, index);
+  }
+
   return {
     set(list: readonly Highlight[]) {
-      for (const style of STYLE_ORDER) {
-        const tiles = list.filter((h) => h.style === style);
-        const mesh = meshFor(style);
-        const lift = STYLES[style].lift;
-        const pos = new Float32Array(tiles.length * 13 * 3);
-        const index = new Uint32Array(tiles.length * 12 * 3);
-        tiles.forEach((tile, n) => {
-          const c = offsetToWorld(tile.col, tile.row, radius);
-          const v0 = n * 13;
-          pos.set([c.x, groundAt(c.x, c.y) + lift, c.y], v0 * 3);
-          RIM.forEach(([dx, dz], k) => {
-            const x = c.x + dx * radius * inset;
-            const z = c.y + dz * radius * inset;
-            pos.set([x, groundAt(x, z) + lift, z], (v0 + 1 + k) * 3);
-            const t = (n * 12 + k) * 3;
-            // Rim angles grow towards +z, so (centre, next, this) faces up.
-            index[t] = v0;
-            index[t + 1] = v0 + 1 + ((k + 1) % 12);
-            index[t + 2] = v0 + 1 + k;
-          });
-        });
-        mesh.geometry.dispose();
-        const g = new THREE.BufferGeometry();
-        g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-        g.setIndex(new THREE.BufferAttribute(index, 1));
-        mesh.geometry = g;
-        mesh.visible = tiles.length > 0;
+      const groups = new Map<string, Highlight[]>();
+      for (const h of list) {
+        const k = `${h.style}:${h.network ?? ''}`;
+        let g = groups.get(k);
+        if (!g) groups.set(k, (g = []));
+        g.push(h);
       }
+      const used = new Set<string>();
+      for (const [k, tiles] of groups) {
+        const style = tiles[0]!.style;
+        const network = tiles[0]!.network;
+        const s = STYLES[style];
+        const color = network === undefined ? s.color : networkColour(network);
+        const order = 10 + STYLE_ORDER.indexOf(style) * 2;
+        fill(meshFor(`fill:${k}`, color, s.opacity, order), tiles, s.lift);
+        used.add(`fill:${k}`);
+        // Area styles get a rim around each area their tiles make up.
+        if (s.rim !== undefined) {
+          outline(meshFor(`rim:${k}`, color, s.rim, 900 + order, true), tiles, s.lift + 0.005);
+          used.add(`rim:${k}`);
+        }
+      }
+      for (const [k, mesh] of meshes) if (!used.has(k)) mesh.visible = false;
     },
     dispose() {
       for (const mesh of meshes.values()) {

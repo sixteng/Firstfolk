@@ -7,6 +7,15 @@ import {
   POSE_WORK,
   type SharedUniforms,
 } from './materials';
+import type { Lanterns } from './lanternEffects';
+import {
+  carriesLantern,
+  freeHand,
+  lanternHand,
+  PLACEHOLDER_HAND,
+  settlerToWorld,
+  underLoad,
+} from './lanterns';
 import type { Model, ModelLibrary } from './models';
 import { InstancePool, type PoolSet } from './pool';
 import { FINISHED } from './soup';
@@ -106,8 +115,11 @@ export class Settlers {
     private readonly props: PoolSet,
     /** Draw a carried good with its bottom centre at this matrix. */
     private readonly drawGood: (matrix: THREE.Matrix4, good: string) => void,
+    /** Where settlers out at night hang their lanterns, if anywhere. */
+    private readonly lanterns: Lanterns | null = null,
   ) {
     this.size = new THREE.Vector3().setScalar(manifest.settlerScale ?? 1);
+    this.loadHand = underLoad(manifest.settlerScale ?? 1);
     const vat = manifest.settler?.vat;
     if (vat) {
       lib.loading++;
@@ -146,6 +158,14 @@ export class Settlers {
 
   begin(): void {
     this.used.clear();
+    // The art's lantern, once its models have loaded; the stand-in until then.
+    const lanterns = this.lanterns;
+    if (lanterns && !lanterns.hasArt) {
+      const files = this.manifest.props?.['lantern'] ?? [];
+      const models = files.map((f) => this.lib.plain(f, 1));
+      if (files.length > 0 && models.every((m) => m !== null))
+        lanterns.useArt(models.map((m) => m!.geometry));
+    }
     if (this.vat) this.vat.variants.forEach((v, i) => this.vatPools[i]!.begin(this.modelOf(v.geometry), 64));
   }
 
@@ -164,6 +184,47 @@ export class Settlers {
     this.m.compose(this.v.set(p.x, p.y, p.z), this.q, this.size);
     if (this.vat) this.addAnimated(p);
     else this.addPlaceholder(p);
+    if (this.lanterns?.wants(p.x, p.z) && carriesLantern(p.role, p.clip)) this.addLantern(p);
+  }
+
+  private readonly hand = { x: 0, y: 0, z: 0 };
+  private readonly lampFrame: VatFrame = { row0: 0, row1: 0, frac: 0 };
+  /** Where the left hand holds a lantern under a load, from the `carry` socket (settler units). */
+  private readonly loadHand: [number, number, number];
+
+  /** The lantern in a hand: see lanternHand. */
+  private addLantern(p: SettlerPose): void {
+    const walking = p.clip.startsWith('walk');
+    let [hx, hy, hz] = PLACEHOLDER_HAND;
+    const vat = this.vat;
+    if (vat) {
+      const variant = p.look % vat.variants.length;
+      const hand = lanternHand(p.clip, p.good !== undefined, p.tool !== undefined);
+      const h = this.hand;
+      if (hand === 'carry') {
+        if (!vat.socketPoint(variant, 'carry', vat.frame(p.clip, p.phase, this.lampFrame), h)) return;
+        const [ox, oy, oz] = this.loadHand;
+        [hx, hy, hz] = [h.x + ox, h.y + oy, h.z + oz];
+      } else if (hand === 'tool') {
+        if (!vat.socketPoint(variant, 'tool', vat.frame(p.clip, p.phase, this.lampFrame), h)) return;
+        [hx, hy, hz] = [h.x, h.y, h.z];
+      } else {
+        // The left hand swings opposite the right while walking: half a loop on.
+        if (
+          !vat.socketPoint(
+            variant,
+            'tool',
+            vat.frame(p.clip, walking ? p.phase + 0.5 : p.phase, this.lampFrame),
+            h,
+          )
+        )
+          return;
+        [hx, hy, hz] = freeHand(h.x, h.y, h.z);
+      }
+    }
+    settlerToWorld(hx, hy, hz, p.x, p.y, p.z, p.yaw, this.size.x, this.hand);
+    const seed = ((p.look >>> 2) & 1023) / 1024;
+    this.lanterns!.add(this.hand.x, this.hand.y, this.hand.z, p.y, p.yaw, seed, walking ? 1 : 0);
   }
 
   private addAnimated(p: SettlerPose): void {

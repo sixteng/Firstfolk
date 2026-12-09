@@ -26,13 +26,29 @@ export interface Emitter {
   z: number;
   /** Smoke kind. */
   kind: SmokeKind;
-  /** Smoke rate (1 = the kind's normal pace). */
+  /** Smoke and spark rate (1 = the normal pace). */
   rate: number;
   /** Light pool radius in model units. */
   radius: number;
 }
 
 const NUMBERED = /^(smoke|glow|spark)_\d+$/;
+
+/**
+ * The height a light pool lies at. A glow over the building's footprint (half
+ * sizes `hx`, `hz` in its own units) lights its floor, `base`, which is the
+ * highest ground under it; one outside lights the ground where it is, so a
+ * lantern by the door of a house on a slope lights the slope, not the air.
+ */
+export function poolFloor(
+  e: { x: number; z: number },
+  hx: number,
+  hz: number,
+  base: number,
+  ground: number,
+): number {
+  return Math.abs(e.x) <= hx && Math.abs(e.z) <= hz ? base : ground;
+}
 
 /**
  * The effects a model variant carries: one per `smoke_<n>`, `glow_<n>` and

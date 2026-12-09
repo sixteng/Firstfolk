@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { FrameTime, ViewOverrides } from '../renderer';
+import { daylight } from './daylight';
 import type { SharedUniforms } from './materials';
 
 /** The calendar as the renderer sees it: hour 0..24, season name, 0..1 through the season. */
@@ -30,11 +31,13 @@ const smooth = (a: number, b: number, x: number) => {
 
 const DAY_SKY = new THREE.Color(0xa9cfe6);
 const DUSK_SKY = new THREE.Color(0xe9b88a);
+const BLUE_HOUR_SKY = new THREE.Color(0x3f5688);
 const NIGHT_SKY = new THREE.Color(0x2a3a5e);
 const SUN_DAY = new THREE.Color(0xffe9c8);
 const SUN_LOW = new THREE.Color(0xffb46a);
 const MOON = new THREE.Color(0x9fb4e8);
 const HEMI_DAY = new THREE.Color(0xfff6e6);
+const HEMI_GOLD = new THREE.Color(0xffdcb4);
 const HEMI_NIGHT = new THREE.Color(0x8ea6e0);
 
 /** Season looks: the colour vegetation leans towards, and how far. */
@@ -44,6 +47,12 @@ const SEASON_TINT: Record<string, [number, number]> = {
   autumn: [0xc9a640, 0.42],
   winter: [0x8f9a7a, 0.45],
 };
+
+const UP = new THREE.Vector3(0, 1, 0);
+/** Height range round the view's centre that the shadow map covers (hills and trees). */
+const SHADOW_RELIEF = 4;
+/** Extra shadow map round the view, in world units, so nothing pops at the edge. */
+const SHADOW_MARGIN = 1;
 
 /**
  * Sun, moon and sky for the hour, and the season uniforms. Night is
@@ -64,35 +73,45 @@ export class Lighting {
     scene.background = this.sky;
   }
 
+  private readonly sunDir = new THREE.Vector3();
+  private readonly forward = new THREE.Vector3();
+  private readonly right = new THREE.Vector3();
+  private readonly up = new THREE.Vector3();
+  private readonly corner = new THREE.Vector3();
+  private readonly moonDir = new THREE.Vector3(-30, 80, 45).normalize();
+
   apply(sky: Sky, u: SharedUniforms, target: THREE.Vector3): void {
-    // Sun angle: rises at 6, sets at 18.
+    // Everything eases over a couple of hours round sunrise and sunset (see daylight.ts):
+    // golden hour, blue hour, then night, with no step anywhere.
+    const d = daylight(sky.hour);
     const angle = ((sky.hour - 6) / 12) * Math.PI;
-    const elevation = Math.sin(angle);
-    const day = smooth(-0.12, 0.3, elevation);
-    const low = 1 - smooth(0.05, 0.45, Math.abs(elevation)); // golden hour near the horizon
-    const night = 1 - day;
 
     // The sun swings east to west; at night a moon lights from high in the south-west.
-    // Not too high even at noon, so the land keeps some modelling.
-    const sunDir = new THREE.Vector3(-Math.cos(angle) * 60, Math.max(0.15, elevation) * 58 + 10, 38);
-    const moonDir = new THREE.Vector3(-30, 80, 45);
-    const dir = (day > 0.15 ? sunDir : moonDir).setLength(200);
+    // Not too high even at noon, so the land keeps some modelling. The key light turns
+    // from the sun to the moon as the sun goes down, rather than jumping.
+    this.sunDir.set(-Math.cos(angle) * 60, Math.max(0.15, d.elevation) * 58 + 10, 38).normalize();
+    const dir = this.sunDir.lerp(this.moonDir, 1 - d.sun).setLength(200);
     u.lightXZ.value.set(dir.x, dir.z).normalize();
     this.sun.position.copy(target).add(dir);
     this.sun.target.position.copy(target);
     this.sun.target.updateMatrixWorld();
 
-    const sunColour = this.tmp.copy(SUN_DAY).lerp(SUN_LOW, low * day);
-    this.sun.color.copy(day > 0.15 ? sunColour : MOON);
-    this.sun.intensity = day > 0.15 ? 0.7 + 2.2 * day : 0.55;
-    this.hemi.color.copy(HEMI_DAY).lerp(HEMI_NIGHT, night);
-    this.hemi.intensity = 1.15 - 0.3 * night;
+    const sunColour = this.tmp.copy(SUN_DAY).lerp(SUN_LOW, d.gold);
+    this.sun.color.copy(MOON).lerp(sunColour, d.sun);
+    const sunIntensity = 0.7 + 2.2 * d.day;
+    this.sun.intensity = 0.55 + (sunIntensity - 0.55) * d.sun;
+    this.hemi.color
+      .copy(HEMI_DAY)
+      .lerp(HEMI_GOLD, d.gold * 0.5)
+      .lerp(HEMI_NIGHT, d.night);
+    this.hemi.intensity = 1.15 - 0.3 * d.night;
 
     this.sky
       .copy(DAY_SKY)
-      .lerp(DUSK_SKY, low * 0.6)
-      .lerp(NIGHT_SKY, night);
-    u.night.value = smooth(0.25, 0.85, night);
+      .lerp(DUSK_SKY, d.gold * 0.7)
+      .lerp(BLUE_HOUR_SKY, d.blue * 0.8)
+      .lerp(NIGHT_SKY, d.night * d.night);
+    u.night.value = d.glow;
 
     // Season tint, blended into the next season over the last fifth of this one.
     const order = ['spring', 'summer', 'autumn', 'winter'];
@@ -126,23 +145,43 @@ export class Lighting {
   }
 
   /**
-   * Shadows cover the view: `half` is half its width in world units. Far out
-   * they would be too coarse to help, so they switch off.
+   * Shadows cover the ground in view and no more: `halfW` and `halfD` are half
+   * its width and depth in world units, round the sun's target. The shadow map
+   * is fitted to that rectangle as the sun sees it (a point and anything that
+   * shades it share the same spot there, so casters outside the view are kept).
+   * `relief` covers hills above and below the target. Far out shadows would be
+   * too coarse to help, so they switch off.
    */
-  fitShadows(half: number, on: boolean): void {
+  fitShadows(halfW: number, halfD: number, on: boolean): void {
     this.sun.castShadow = on;
     if (!on) return;
+    const t = this.sun.target.position;
+    const f = this.forward.copy(t).sub(this.sun.position).normalize();
+    const right = this.right.crossVectors(f, UP).normalize();
+    const up = this.up.crossVectors(right, f);
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    let y0 = Infinity;
+    let y1 = -Infinity;
+    for (const dx of [-halfW, halfW])
+      for (const dz of [-halfD, halfD])
+        for (const dy of [-SHADOW_RELIEF, SHADOW_RELIEF]) {
+          const p = this.corner.set(dx, dy, dz);
+          const x = p.dot(right);
+          const y = p.dot(up);
+          x0 = Math.min(x0, x);
+          x1 = Math.max(x1, x);
+          y0 = Math.min(y0, y);
+          y1 = Math.max(y1, y);
+        }
     const cam = this.sun.shadow.camera;
-    const r = half * 1.25;
-    if (cam.right !== r) {
-      cam.left = -r;
-      cam.right = r;
-      cam.top = r;
-      cam.bottom = -r;
-      cam.near = 1;
-      cam.far = 600;
-      cam.updateProjectionMatrix();
-    }
+    cam.left = x0 - SHADOW_MARGIN;
+    cam.right = x1 + SHADOW_MARGIN;
+    cam.bottom = y0 - SHADOW_MARGIN;
+    cam.top = y1 + SHADOW_MARGIN;
+    cam.near = 1;
+    cam.far = 600;
+    cam.updateProjectionMatrix();
   }
 
   /** Which art season (summer, autumn, winter models) fits this sky. */

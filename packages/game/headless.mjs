@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { runnerImport } from 'vite';
 
 const USAGE = `Usage: npm run headless -- [options]
-  --seed <n>        Game seed (default 1), with normal map settings
+  --seed <n>        Game seed (default 1), with normal map settings (as ?seed= in the browser)
   --code <code>     Seed code from the New Game screen (seed plus map settings), e.g. 45AMW-V943C
   --script <file>   Console script to run ("-" reads stdin)
   --exec "<cmds>"   Console commands to run after the script (repeatable)
@@ -102,6 +102,8 @@ function loadMod(dir) {
   const mod = JSON.parse(readFileSync(join(dir, 'mod.json'), 'utf8'));
   const production = join(dir, 'production.json');
   if (existsSync(production)) mod.production = JSON.parse(readFileSync(production, 'utf8'));
+  const ui = join(dir, 'ui.json');
+  if (existsSync(ui)) mod.ui = JSON.parse(readFileSync(ui, 'utf8'));
   return mod;
 }
 
@@ -125,8 +127,23 @@ if (opts.scenario !== null) {
     root: here,
     logLevel: 'error',
   });
+  let { seed } = opts;
+  let map;
+  if (opts.code) {
+    const settings = await runnerImport(resolve(here, 'src/sim/mapSettings.ts'), {
+      root: here,
+      logLevel: 'error',
+    });
+    const parsed = settings.module.parseMapCode(opts.code);
+    if (!parsed) {
+      console.error(`Not a seed code: ${opts.code}`);
+      process.exit(2);
+    }
+    ({ seed, map } = parsed);
+  }
   const report = module[scenarios[opts.scenario]]({
-    seed: opts.seed,
+    seed,
+    ...(map ? { map } : {}),
     years: opts.years,
     ...(opts.days === undefined ? {} : { days: opts.days }),
     inspect: opts.scripts,

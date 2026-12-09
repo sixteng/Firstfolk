@@ -1,5 +1,5 @@
 import type { AssetManifest, FrameFigure, FrameSnapshot } from '@game/renderer';
-import { tileHash } from '@game/renderer';
+import { buildingSpec, lookOf, tileHash, typeOfArt } from '@game/renderer';
 import {
   CHUNK_SHIFT,
   CHUNK_SIZE,
@@ -13,6 +13,7 @@ import {
   offsetToWorld,
   type WorldChunkData,
 } from '@game/world';
+import { SPECIAL_KINDS } from '../ui/kinds';
 
 /**
  * The graphics gallery's world: every building in every state, every settler
@@ -81,8 +82,8 @@ export const flatEdit = (): TerrainEdit => ({
   flatten: false,
 });
 
-/** Buildings the game places that production.json doesn't list, by their art id. */
-const GAME_BUILDINGS = ['hq', 'house', 'depot', 'trade-house'];
+/** Buildings the game places that production.json doesn't list, by their art id (from the kinds table). */
+const GAME_BUILDINGS = Object.values(SPECIAL_KINDS).map((k) => k.art);
 
 /**
  * Every building type the gallery shows: the production data's types, the
@@ -93,7 +94,7 @@ const GAME_BUILDINGS = ['hq', 'house', 'depot', 'trade-house'];
 export function galleryBuildingTypes(productionTypes: readonly string[], manifest: AssetManifest): string[] {
   const fromArt = Object.keys(manifest.buildings)
     .filter((id) => id !== '*')
-    .map((id) => id.replace(/^(house|depot)-\d+$/, '$1'));
+    .map(typeOfArt);
   return [...new Set([...productionTypes, ...GAME_BUILDINGS, ...fromArt])].sort();
 }
 
@@ -114,7 +115,7 @@ export function withStandInLife(manifest: AssetManifest): AssetManifest {
         buildings[id] = spec;
         return;
       }
-      const house = /^(house-\d+|hq)$/.test(id);
+      const house = lookOf(typeOfArt(id)).residents;
       buildings[id] = {
         ...spec,
         sockets: spec.sockets.map((s) => {
@@ -178,6 +179,11 @@ export interface GalleryOptions {
    * for measuring frame time. 0 or absent: none.
    */
   stress?: number;
+  /**
+   * Porters walking back and forth in the stress town (needs `stress`), the
+   * way the game moves them, for measuring settlers and their lanterns. 0 or absent: none.
+   */
+  walkers?: number;
 }
 
 /** Stress town spacing: columns and rows between buildings, and buildings per row. */
@@ -229,14 +235,7 @@ export class Gallery {
       return item;
     };
     const mf = o.manifest;
-    const variantsOf = (type: string) => {
-      const spec =
-        mf.buildings[type] ??
-        (type === 'house' ? (mf.buildings['house-0'] ?? mf.house) : undefined) ??
-        (type === 'depot' ? (mf.buildings['depot-0'] ?? mf.depot) : undefined) ??
-        mf.buildings['*'];
-      return spec?.variants?.length ?? 1;
-    };
+    const variantsOf = (type: string) => buildingSpec(mf, type).variants?.length ?? 1;
     let nextId = 1;
 
     // Buildings by state, and every variant of each.
@@ -429,6 +428,21 @@ export class Gallery {
             residents: 3,
             variant: k,
           });
+      }
+      // Porters on the rows between the buildings, four tiles each way, half of them laden.
+      const lines = Math.ceil((stress + homes) / STRESS_PER_ROW) * 2;
+      const span = (STRESS_PER_ROW - 1) * STRESS_GAP_COL - 4;
+      for (let k = 0; k < (o.walkers ?? 0); k++) {
+        const line = k % lines;
+        const r = row + Math.floor(line / 2) * STRESS_GAP_ROW + 1 + (line % 2);
+        const c = statesCol + ((Math.floor(k / lines) * 7 + line * 3) % span);
+        this.walkers.push({
+          id: 10_000 + k,
+          a: [c, r],
+          b: [c + 4, r],
+          good: k % 2 === 0 ? k % o.goods.length : -1,
+          caravan: false,
+        });
       }
       row += Math.ceil((stress + homes) / STRESS_PER_ROW) * STRESS_GAP_ROW + 4;
     }

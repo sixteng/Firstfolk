@@ -97,6 +97,23 @@ describe('population pool', () => {
     t.workforce.release(a, 2);
     expect(t.workforce.claim(c, 4)).toBe(2);
     expect(t.pool().employed).toBe(8);
+
+    // A site nobody works at any more is forgotten, as a removed building's would be.
+    t.workforce.release(a, 3);
+    expect(t.state().sites.has(a)).toBe(false);
+    expect(t.state().sites.has(b)).toBe(true);
+    expect(t.pool().employed).toBe(5);
+  });
+
+  it('a removed house no longer counts as a home', () => {
+    const t = makeSim({ population: { start: { settlers: 4, quarters: 4, clothed: true } } });
+    t.run('population/found', { col: 5, row: 5 });
+    t.run('population/placeHouse', { col: 9, row: 5 });
+    const capacity = t.pool().capacity;
+    expect(capacity).toBeGreaterThan(4);
+    const house = t.state().houseCol.findIndex((c, h) => c === 9 && t.state().houseRow[h] === 5);
+    t.run('population/removeHouse', { id: house });
+    expect(t.pool().capacity).toBe(4);
   });
 
   it('grows while there is free housing, and stops when homes are full', () => {

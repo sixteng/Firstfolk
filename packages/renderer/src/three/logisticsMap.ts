@@ -4,7 +4,7 @@ import type { FrameSnapshot } from '../renderer';
 import { SQRT3, type Walking } from './entities';
 
 /** Network colours, by network id. Not player colours: networks are one player's depot groups. */
-const NETWORK_COLOURS = [0x3b8fd6, 0xe0782f, 0x47a05a, 0xb84fa6, 0xd6c13b, 0x2fb8b0, 0xc64545, 0x7d6cd6];
+const NETWORK_COLOURS = [0x3b8fd6, 0xe0782f, 0x9be04a, 0xb84fa6, 0xd6c13b, 0x2fb8b0, 0xc64545, 0x7d6cd6];
 /** Trade links between trade houses. */
 const TRADE_LINK_COLOUR = 0xf2c230;
 /** Trail points kept per porter for the flow lines. */
