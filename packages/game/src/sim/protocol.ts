@@ -18,11 +18,34 @@ export type ToWorker =
   /** Map chunks the camera wants to draw. Not a command: it never changes the game. */
   | { type: 'view'; chunks: number[] }
   /** Dev-console input for the simulation side. Answered with a 'console' message of the same id. */
-  | { type: 'console'; id: number; input: string };
+  | { type: 'console'; id: number; input: string }
+  /** Measure tick times per module and send them with each snapshot (the performance overlay). */
+  | { type: 'profile'; on: boolean };
+
+/** The worker's timing since its previous snapshot, while profiling. Never part of the game. */
+export interface WorkerTiming {
+  ticks: number;
+  /** Whole steps: commands, every module's tick and its event handlers. */
+  stepMs: number;
+  /** Per module in tick order: its tick plus its event handlers. */
+  modules: { id: string; ms: number }[];
+  /** Building this snapshot, and the state hash when one was sent. */
+  snapshotMs: number;
+  hashMs: number;
+  /** When the worker posted it, as `performance.timeOrigin + performance.now()`. */
+  sentAt: number;
+}
 
 /** Messages from the simulation worker to the main thread. */
 export type FromWorker =
-  | { type: 'snapshot'; snapshot: Snapshot; hash?: number; clock: { paused: boolean; speed: number } }
+  | {
+      type: 'snapshot';
+      snapshot: Snapshot;
+      hash?: number;
+      clock: { paused: boolean; speed: number };
+      /** Only while profiling (see 'profile'). */
+      perf?: WorkerTiming;
+    }
   | { type: 'chunks'; chunks: WorldChunkData[] }
   | { type: 'console'; id: number; result: ConsoleResult }
   /** Replaying a save: ticks done of the total. */

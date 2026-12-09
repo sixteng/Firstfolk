@@ -8,6 +8,8 @@ export interface Prefs {
     antialias: boolean;
     /** The corner box with seed, tick and state hash. */
     showDebugInfo: boolean;
+    /** The performance overlay: frame and tick times, draw calls, counts. */
+    showPerf: boolean;
   };
   /** Placeholders: the game has no sound yet. 0..100. */
   audio: { master: number; music: number; effects: number };
@@ -31,6 +33,7 @@ export const KEY_ACTIONS = [
   { id: 'network', label: 'Open or close the network panel', key: 'KeyN' },
   { id: 'stock', label: "Open or close the selected depot's stock", key: 'KeyS' },
   { id: 'console', label: 'Developer console', key: 'Backquote' },
+  { id: 'perf', label: 'Show or hide the performance overlay', key: 'F3' },
 ] as const;
 
 export type KeyAction = (typeof KEY_ACTIONS)[number]['id'];
@@ -38,7 +41,7 @@ export type KeyAction = (typeof KEY_ACTIONS)[number]['id'];
 const DEFAULT_KEYS = Object.fromEntries(KEY_ACTIONS.map((a) => [a.id, a.key])) as Record<KeyAction, string>;
 
 export const DEFAULT_PREFS: Prefs = {
-  graphics: { renderScale: 0, antialias: true, showDebugInfo: true },
+  graphics: { renderScale: 0, antialias: true, showDebugInfo: true, showPerf: false },
   audio: { master: 80, music: 70, effects: 80 },
   game: { verifyLoads: false },
   controls: { zoomSpeed: 100, invertZoom: false, keys: DEFAULT_KEYS },
