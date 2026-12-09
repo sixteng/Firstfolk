@@ -625,7 +625,29 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
   return defineModule<ProductionState, ProductionConfig>({
     id: 'production',
     needs: ['time', 'world', 'resources', 'workforce', 'network'],
+    provides: ['meals'],
     defaults: PRODUCTION_DEFAULTS,
+
+    provide: (s, ctx) => ({
+      meals: {
+        fedAtLeast(tier) {
+          const t = s.tables.tierIds.indexOf(tier);
+          const net = ctx.service('network');
+          const by = new Map<number, { network: number; workplaces: number; fed: number }>();
+          for (let b = 0; b < s.type.length; b++) {
+            if (s.type[b] === REMOVED || s.built[b] !== -1 || s.workers[b] === 0) continue;
+            if (!s.tables.buildings[s.type[b]!]!.rations) continue;
+            const network = net.networkOf(s.site[b]!);
+            if (network < 0) continue;
+            const row = by.get(network) ?? { network, workplaces: 0, fed: 0 };
+            row.workplaces++;
+            if (t >= 0 && s.fedTicks[b]! > 0 && s.fedTier[b]! >= t) row.fed++;
+            by.set(network, row);
+          }
+          return [...by.values()].sort((a, b) => a.network - b.network);
+        },
+      },
+    }),
 
     init(ctx) {
       const { issues } = validateProduction(data, { maxChainSteps: ctx.config.maxChainSteps });

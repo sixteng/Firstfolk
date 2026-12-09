@@ -8,6 +8,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@game/eras": "*",
     "@game/outcome": "*",
     "@game/production": "*",
     "@game/sim": "*",

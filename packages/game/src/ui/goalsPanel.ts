@@ -1,0 +1,85 @@
+import type { ErasSnapshot } from '@game/eras';
+import { el } from './dom';
+
+export const GOALS_CSS = `
+#ui-goals { position: fixed; left: 10px; bottom: 10px; width: 250px; padding: 8px 10px 10px; box-sizing: border-box; z-index: 2; }
+#ui-goals[hidden] { display: none; }
+#ui-goals .ff-title { margin: -8px -10px 6px; cursor: pointer; font-size: 15px; }
+#ui-goals .era-next { font-size: 12px; opacity: .8; margin-bottom: 6px; }
+#ui-goals ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+#ui-goals li { font-size: 13px; }
+#ui-goals li.done { opacity: .65; }
+#ui-goals li .line { display: flex; justify-content: space-between; gap: 6px; }
+#ui-goals li progress { width: 100%; height: 7px; display: block; margin-top: 2px; }
+#ui-goals.folded ul, #ui-goals.folded .era-next { display: none; }
+`;
+
+/** The era's name for a milestone like "rank-hamlet", if it is one. */
+export function eraName(eras: ErasSnapshot | undefined, event: string): string | undefined {
+  if (!eras || !event.startsWith('rank-')) return undefined;
+  return eras.eras.find((e) => `rank-${e.id}` === event)?.name;
+}
+
+/**
+ * The goals panel of the eras mod (experimental): the settlement's era and
+ * the milestones that lead to the next one, with progress. Hidden in games
+ * without the mod. Click the title to fold it.
+ */
+export function createGoalsPanel(): { element: HTMLElement; update(eras: ErasSnapshot | undefined): void } {
+  const element = el('div', { id: 'ui-goals', class: 'ff-panel', hidden: true });
+  let folded = false;
+  let last = '';
+  return {
+    element,
+    update(eras) {
+      if (!eras || eras.eras.length === 0) {
+        element.hidden = true;
+        return;
+      }
+      const key = JSON.stringify([eras.era, eras.milestones, folded]);
+      if (key === last) return;
+      last = key;
+      const current = eras.eras[Math.min(eras.era, eras.eras.length - 1)]!;
+      const next = eras.eras[eras.era + 1];
+      const title = el(
+        'div',
+        { class: 'ff-title', title: 'Goals (eras mod, experimental). Click to fold.' },
+        `${folded ? '▸' : '▾'} ${current.name}`,
+      );
+      title.onclick = () => {
+        folded = !folded;
+        last = '';
+        this.update(eras);
+      };
+      const sub =
+        eras.era >= eras.eras.length
+          ? 'Every era reached for now.'
+          : next
+            ? `Meet these, in any order, to become a ${next.name}.`
+            : 'The last era for now: its goals lead nowhere yet.';
+      element.classList.toggle('folded', folded);
+      element.replaceChildren(
+        title,
+        el('div', { class: 'era-next' }, sub),
+        el(
+          'ul',
+          {},
+          ...eras.milestones.map((m) =>
+            el(
+              'li',
+              { class: m.done ? 'done' : '' },
+              el(
+                'div',
+                { class: 'line' },
+                el('span', {}, `${m.done ? '✓ ' : ''}${m.name}`),
+                el('span', {}, m.need > 1 ? `${Math.min(m.have, m.need)}/${m.need}` : ''),
+              ),
+              el('progress', { max: m.need, value: Math.min(m.have, m.need) }),
+            ),
+          ),
+        ),
+      );
+      element.hidden = false;
+    },
+  };
+}

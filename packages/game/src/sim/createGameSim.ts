@@ -9,6 +9,7 @@ import { modListHash, orderMods, Simulation, type AnyModule, type ConfigLayer } 
 import { timeModule } from '@game/time';
 import { tradeModule } from '@game/trade';
 import { createUnlocksModule } from '@game/unlocks';
+import { erasModule } from '@game/eras';
 import { worldModule } from '@game/world';
 import { baseGameMods, type GameMod } from './gameMods';
 import { unlockRules } from './unlockRules';
@@ -31,6 +32,8 @@ export { baseGameMods, type GameMod } from './gameMods';
  * logistics) and turns down place commands for buildings not open yet.
  * Outcome after that: it reads the day's stock and settlers (People, from
  * population) for days-left warnings and defeat.
+ * Eras last, and only when a loaded mod configures it (the optional eras
+ * mod): without one the module list, and so the game and its hash, are as before.
  */
 export function gameModules(mods: readonly GameMod[]): AnyModule[] {
   const parsed = [];
@@ -53,6 +56,7 @@ export function gameModules(mods: readonly GameMod[]): AnyModule[] {
     tradeModule,
     createUnlocksModule(unlockRules(production)),
     outcomeModule,
+    ...(mods.some((m) => m.config?.['eras'] !== undefined) ? [erasModule] : []),
   ];
 }
 

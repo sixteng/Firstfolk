@@ -1,4 +1,5 @@
 import { defineModule, intArg, isInt, isObj, maxArgs, type ModuleContext } from '@game/sim';
+import type { HomesService } from '@game/eras';
 import type { PeopleService } from '@game/outcome';
 import type { NetworkService, WorkforceService } from '@game/production';
 import type {} from '@game/time';
@@ -100,6 +101,12 @@ export interface PopulationConfig {
    * "house"): it houses nobody until it is finished. The HQ is always finished.
    */
   constructHouses: boolean;
+  /**
+   * Per house level (index = level): a milestone ('unlocks/milestone', e.g.
+   * "rank-hamlet") the upgrade to it waits for; "" or missing = none. The
+   * eras mod sets these.
+   */
+  levelMilestones: string[];
 }
 
 export const POPULATION_DEFAULTS: PopulationConfig = {
@@ -158,6 +165,7 @@ export const POPULATION_DEFAULTS: PopulationConfig = {
   porterMinPercent: 40,
   porterMaxPercent: 60,
   constructHouses: false,
+  levelMilestones: [],
 };
 
 /** The pooled population of one depot network. Every field is game state. */
@@ -241,6 +249,8 @@ export interface PopulationState {
   /** Settlers who left the settlement for good, and who arrived, since the start. */
   leftTotal: number;
   arrivedTotal: number;
+  /** Milestones some house level waits for that were reached, sorted. Empty unless `levelMilestones` names any. */
+  milestones: string[];
   /** site → house id. Derived, not hashed. */
   bySite: Map<number, number>;
   /** site → commute efficiency in percent. Derived from houses, cleared when they change. Not hashed. */
@@ -259,6 +269,8 @@ export interface HouseSnapshot {
   firewood: number;
   cold: boolean;
   upgrading: boolean;
+  /** The milestone the next level waits for, if it has not been reached. */
+  nextNeeds?: string;
 }
 
 /** A house still being built, as the `houses` query lists it after the finished ones. */
@@ -897,13 +909,19 @@ function found(s: PopulationState, col: number, row: number, ctx: Ctx, site = -1
 }
 
 /** True while an HQ stands. */
+/** The milestone an upgrade to `level` still waits for, or undefined. */
+function levelWaits(s: PopulationState, level: number, ctx: Ctx): string | undefined {
+  const name = ctx.config.levelMilestones[level];
+  return name && !s.milestones.includes(name) ? name : undefined;
+}
+
 const founded = (s: PopulationState): boolean =>
   s.houseQuarters.some((q, h) => q > 0 && s.houseLevel[h] !== REMOVED);
 
 export const populationModule = defineModule<PopulationState, PopulationConfig>({
   id: 'population',
   needs: ['time', 'world', 'network'],
-  provides: ['workforce', 'people'],
+  provides: ['workforce', 'people', 'homes'],
   defaults: POPULATION_DEFAULTS,
 
   init(ctx) {
@@ -948,6 +966,7 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       hungry: new Map(),
       leftTotal: 0,
       arrivedTotal: 0,
+      milestones: [],
       bySite: new Map(),
       commute: new Map(),
     };
@@ -1030,6 +1049,18 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
         return have;
       },
     } satisfies PeopleService,
+    homes: {
+      housesByLevel() {
+        const out = ctx.config.levels.map(() => 0);
+        for (let h = 0; h < s.houseLevel.length; h++)
+          if (s.houseLevel[h] !== REMOVED && s.houseQuarters[h] === 0) out[s.houseLevel[h]!]!++;
+        return out;
+      },
+      hqNetwork() {
+        const hq = hqHouse(s);
+        return hq < 0 ? -1 : s.houseNetwork[hq]!;
+      },
+    } satisfies HomesService,
   }),
 
   tick(s, ctx) {
@@ -1080,6 +1111,7 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       const h = d['id'];
       const next = s.houseLevel[h]! + 1;
       if (s.houseQuarters[h]! > 0 || next >= ctx.config.levels.length || s.upgradeNeed[h]!.length > 0) return;
+      if (levelWaits(s, next, ctx) !== undefined) return;
       const cost = ctx.config.levels[next]!.upgradeCost.filter((c) => c.amount > 0);
       if (cost.length === 0) {
         s.houseLevel[h] = next;
@@ -1179,6 +1211,13 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
   },
 
   on: {
+    'unlocks/milestone'(s, { name }, ctx) {
+      // Only milestones a house level waits for: without any, nothing is kept or hashed.
+      if (ctx.config.levelMilestones.includes(name) && !s.milestones.includes(name)) {
+        s.milestones.push(name);
+        s.milestones.sort();
+      }
+    },
     'settlement/founded'(s, { site, col, row }, ctx) {
       if (!founded(s)) found(s, col, row, ctx, site);
     },
@@ -1314,6 +1353,11 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
     for (let i = 0; i < s.migrantTo.length; i++) {
       h.i32(s.migrantTo[i]!).i32(s.migrantCount[i]!).i32(s.migrantClothed[i]!).i32(s.migrantArrive[i]!);
     }
+    // Only games with level milestones (the eras mod) have any: others hash as before.
+    if (s.milestones.length > 0) {
+      h.u32(s.milestones.length);
+      for (const m of s.milestones) h.string(m);
+    }
   },
 
   snapshot(s, ctx): PopulationSnapshot {
@@ -1339,6 +1383,9 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
         firewood: s.firewood[h]!,
         cold: s.houseShort[h] === 1,
         upgrading: s.upgradeNeed[h]!.length > 0,
+        ...(s.houseQuarters[h] === 0 && levelWaits(s, s.houseLevel[h]! + 1, ctx)
+          ? { nextNeeds: levelWaits(s, s.houseLevel[h]! + 1, ctx)! }
+          : {}),
       });
     }
     const networks = sortedKeys(s.nets).map((n): NetworkSnapshot => {
