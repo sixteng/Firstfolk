@@ -154,7 +154,11 @@ export class VatSettler {
           'color',
           new THREE.BufferAttribute(prim.colours ?? new Float32Array(prim.positions.length).fill(0.8), 3),
         );
-        g.setAttribute('vid', new THREE.BufferAttribute(prim.vid, 1));
+        // The bake's texture column is the glTF vertex index (art/tools/vat.py), not _VID: _VID only
+        // maps the exported vertices back to the procedural body inside the bake.
+        const column = new Float32Array(prim.positions.length / 3);
+        for (let i = 0; i < column.length; i++) column[i] = i;
+        g.setAttribute('vid', new THREE.BufferAttribute(column, 1));
         if (prim.indices) g.setIndex(new THREE.BufferAttribute(prim.indices, 1));
         g.computeBoundingSphere();
         const posTex = halfTexture(pos, v.vertexCount, v.rows);
