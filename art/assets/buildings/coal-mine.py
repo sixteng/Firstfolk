@@ -18,7 +18,7 @@ META = {
     "name": "Coal mine",
     # life effects: the head sheave and the winding drum turn while working, the adit lantern flickers
     "effects": {"hub_0": {"motion": "spin", "speed": 0.3}, "hub_1": {"motion": "spin", "speed": 0.2},
-                "glow_0": {"radius": 0.5}},
+                "glow_0": {"radius": 0.8}},
 }
 
 

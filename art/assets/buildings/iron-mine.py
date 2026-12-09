@@ -19,11 +19,11 @@ META = {
     # life effects: windlass turns; the three stamps pound in turn, driven by the turning cam shaft;
     # the adit lantern flickers
     "effects": {"hub_0": {"motion": "spin", "speed": 0.25},
-                "hub_1": {"motion": "pump", "axis": "up", "speed": 0.6, "amount": 0.14, "phase": 0.0},
-                "hub_2": {"motion": "pump", "axis": "up", "speed": 0.6, "amount": 0.14, "phase": 0.33},
-                "hub_3": {"motion": "pump", "axis": "up", "speed": 0.6, "amount": 0.14, "phase": 0.67},
+                "hub_1": {"motion": "pump", "axis": "up", "speed": 0.6, "amount": 0.3, "phase": 0.0},
+                "hub_2": {"motion": "pump", "axis": "up", "speed": 0.6, "amount": 0.3, "phase": 0.33},
+                "hub_3": {"motion": "pump", "axis": "up", "speed": 0.6, "amount": 0.3, "phase": 0.67},
                 "hub_4": {"motion": "spin", "speed": 0.6},
-                "glow_0": {"radius": 0.5}},
+                "glow_0": {"radius": 0.8}},
 }
 
 

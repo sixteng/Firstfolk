@@ -2038,7 +2038,7 @@
      "speed": 0.2
     },
     "glow_0": {
-     "radius": 0.5
+     "radius": 0.8
     }
    },
    "source": "art/assets/buildings/coal-mine.py",
@@ -6227,21 +6227,21 @@
      "motion": "pump",
      "axis": "up",
      "speed": 0.6,
-     "amount": 0.14,
+     "amount": 0.3,
      "phase": 0.0
     },
     "hub_2": {
      "motion": "pump",
      "axis": "up",
      "speed": 0.6,
-     "amount": 0.14,
+     "amount": 0.3,
      "phase": 0.33
     },
     "hub_3": {
      "motion": "pump",
      "axis": "up",
      "speed": 0.6,
-     "amount": 0.14,
+     "amount": 0.3,
      "phase": 0.67
     },
     "hub_4": {
@@ -6249,7 +6249,7 @@
      "speed": 0.6
     },
     "glow_0": {
-     "radius": 0.5
+     "radius": 0.8
     }
    },
    "source": "art/assets/buildings/iron-mine.py",

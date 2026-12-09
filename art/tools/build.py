@@ -564,6 +564,7 @@ def main(argv):
         failed |= bool(E)
         old = man["assets"].get(aid, {})
         unchanged = (old.get("meshHash") == mh and "--force-export" not in argv and
+                     old.get("effects") == meta.get("effects") and   # META-only edits still reach assets.json
                      all(os.path.exists(os.path.join(out, x["file"])) for x in old.get("variants", [])))
         if export and not E and unchanged:
             print("   models unchanged, not re-exported")
