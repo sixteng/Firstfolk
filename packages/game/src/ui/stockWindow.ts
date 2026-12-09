@@ -70,7 +70,8 @@ export function createStockWindow(host: StockWindowHost, goodsSeen: () => string
   );
   const list = el('div', { class: 'stock-list' });
   const inspector = el('div', { class: 'stock-insp' });
-  element.append(titleBar, tabBar, top, el('div', { class: 'stock-cols' }, list, inspector));
+  const cols = el('div', { class: 'stock-cols' }, list, inspector);
+  element.append(titleBar, tabBar, top, cols);
 
   let depot: DepotSnapshot | null = null;
   let members: DepotSnapshot[] = [];
@@ -90,6 +91,16 @@ export function createStockWindow(host: StockWindowHost, goodsSeen: () => string
     last = '';
     draw();
   };
+  // The game ignores Esc while a text box has focus: let it leave the box first.
+  element.addEventListener('keydown', (e) => {
+    if (
+      e.key === 'Escape' &&
+      (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)
+    ) {
+      e.target.blur();
+      e.preventDefault();
+    }
+  });
   onlyStock.onchange = redraw;
   search.oninput = redraw;
 
@@ -167,9 +178,10 @@ export function createStockWindow(host: StockWindowHost, goodsSeen: () => string
         ? held(d, b) - held(d, a) || goodName(a).localeCompare(goodName(b))
         : goodName(a).localeCompare(goodName(b)),
     );
-    if (!chosen || !goods.includes(chosen))
-      chosen = rows.find((g) => held(d, g) > 0) ?? rows[0] ?? goods[0] ?? null;
-    const half = Math.ceil(rows.length / 2);
+    if (!chosen || !rows.includes(chosen))
+      chosen = rows.find((g) => held(d, g) > 0) ?? rows[0] ?? chosen ?? goods[0] ?? null;
+    // Short lists (a search) use one column.
+    const half = rows.length > 8 ? Math.ceil(rows.length / 2) : rows.length;
     const head = () => {
       const byName = el(
         'th',
@@ -193,7 +205,9 @@ export function createStockWindow(host: StockWindowHost, goodsSeen: () => string
         el('th', { class: 'r', title: 'Store rule here' }, ''),
       );
     };
-    const tables = [rows.slice(0, half), rows.slice(half)].map((part) => {
+    const parts = half < rows.length ? [rows.slice(0, half), rows.slice(half)] : [rows];
+    list.classList.toggle('one', parts.length === 1);
+    const tables = parts.map((part) => {
       const cols = el(
         'colgroup',
         {},
@@ -226,10 +240,19 @@ export function createStockWindow(host: StockWindowHost, goodsSeen: () => string
             'td',
             { class: `num${own ? '' : ' dim keepdef'}`, title: own ? '' : 'Default Keep' },
             lines ? String(keep) : '…',
+            lines?.available.includes(g)
+              ? el('span', { class: 'avail', title: 'Available to trade' }, '↗')
+              : '',
           ),
           el('td', { class: 'r' }, badge(ruleOf(d, g))),
         );
-        tr.onclick = () => ((chosen = g), redraw());
+        tr.onclick = () => {
+          chosen = g;
+          redraw();
+          // Folded layout: the inspector is under the list.
+          if (getComputedStyle(cols).flexDirection === 'column')
+            inspector.scrollIntoView({ block: 'nearest' });
+        };
         body.append(tr);
       }
       t.append(body);
@@ -257,23 +280,25 @@ export function createStockWindow(host: StockWindowHost, goodsSeen: () => string
         { class: `${r}${on ? ' on' : ''}`, 'aria-pressed': on ? 'true' : 'false' },
         label,
       );
-      b.onclick = () => {
-        if (!on) send(`store ${d.id} ${g} ${r}`);
-      };
+      // Sent even when it looks chosen: a quick Deny then Allow must not lose the Allow.
+      b.onclick = () => send(`store ${d.id} ${g} ${r === 'deny' && rule === 'clear' ? 'clear' : r}`);
       seg.append(b);
     }
-    const ctl: Node[] = [seg];
-    if (rule !== 'allow') {
-      const what = el(
-        'select',
-        { title: 'What happens to what is here already' },
-        el('option', { value: 'deny' }, 'Keep what is here'),
-        el('option', { value: 'clear' }, 'Clear it out'),
-      );
-      what.value = rule;
-      what.onchange = () => send(`store ${d.id} ${g} ${what.value}`);
-      ctl.push(what);
-    }
+    // Always there (greyed out while allowed), so the panel doesn't change height.
+    const what = el(
+      'select',
+      {
+        title: 'When denied: what happens to what is here already',
+        'aria-label': 'What happens to what is here already',
+        disabled: rule === 'allow',
+      },
+      el('option', { value: 'deny' }, 'Keep what is here'),
+      el('option', { value: 'clear' }, 'Clear it out'),
+    );
+    what.value = rule === 'clear' ? 'clear' : 'deny';
+    what.onchange = () => send(`store ${d.id} ${g} ${what.value}`);
+    const ctl: Node[] = [seg, what];
+    const takers = members.filter((x) => x.id !== d.id && ruleOf(x, g) === 'allow').length;
     const everywhere = el(
       'button',
       { class: 'small quiet', title: 'Give every depot in this network the same rule for this good' },
@@ -282,7 +307,13 @@ export function createStockWindow(host: StockWindowHost, goodsSeen: () => string
     everywhere.onclick = () => send(`store ${d.id} ${g} ${rule} network`);
 
     const own = lines !== null && g in lines.keep;
-    const amount = el('input', { type: 'number', min: 0, value: keepOf(g), class: 'keepin' });
+    const amount = el('input', {
+      type: 'number',
+      min: 0,
+      value: keepOf(g),
+      class: 'keepin',
+      'aria-label': `Network ${d.network} Keep for ${goodName(g)}`,
+    });
     const flag = el(
       'select',
       { title: 'Reserved: for this network only. Available: other networks may take it' },
@@ -306,11 +337,17 @@ export function createStockWindow(host: StockWindowHost, goodsSeen: () => string
         'div',
         { class: `dep${x.id === d.id ? ' me' : ''}` },
         name,
-        el('span', { class: 'num' }, String(held(x, g))),
+        el(
+          'span',
+          { class: 'num' },
+          (x.incoming[g] ?? 0) > 0
+            ? el('small', { class: 'good', title: 'On the way in' }, `+${x.incoming[g]} `)
+            : '',
+          String(x.stock[g] ?? 0),
+        ),
         badge(ruleOf(x, g)),
       );
     });
-    const coming = d.incoming[g] ?? 0;
     inspector.replaceChildren(
       el(
         'div',
@@ -331,22 +368,18 @@ export function createStockWindow(host: StockWindowHost, goodsSeen: () => string
         rule === 'allow'
           ? 'Porters may bring it here to store.'
           : rule === 'deny'
-            ? 'Nothing new comes in to be stored; what is here stays until it is used. Buildings nearby still get it.'
-            : 'Porters carry what is here to neighbouring depots that allow it.',
+            ? 'Nothing new is stored here; what is here stays until used.'
+            : 'Porters carry what is here to depots that allow it.',
+        rule !== 'allow' && takers === 0
+          ? el('span', { class: 'warn' }, ' No other depot in the network takes it.')
+          : '',
       ),
       el('div', { class: 'ctl' }, everywhere),
       el('h3', {}, `Network ${d.network} Keep`),
       el('div', { class: 'ctl' }, amount, flag),
-      el(
-        'div',
-        { class: 'note' },
-        own ? '' : `No Keep line yet: the default ${lines?.defaultKeep ?? ''} applies. `,
-        'Keep is shared by every depot in the network. Trade houses import up to it.',
-      ),
+      el('div', { class: 'note' }, own ? '' : 'Default Keep. ', 'Shared by every depot in the network.'),
       el('h3', {}, `Where it is · ${net(g)} in network`),
       ...where,
-      el('h3', {}, 'On the way'),
-      el('div', { class: 'row' }, el('span', { class: 'label' }, 'Coming here'), el('b', {}, String(coming))),
     );
   }
 
@@ -376,12 +409,14 @@ export const STOCK_CSS = `
 #ui-stock .stock-top label { font-size: 13px; white-space: nowrap; }
 #ui-stock .stock-top input[type=search] { width: 150px; padding: 6px 10px; }
 #ui-stock .num { font-variant-numeric: tabular-nums; text-align: right; }
-#ui-stock .stock-cols { display: flex; gap: 12px; align-items: flex-start; }
+#ui-stock .stock-cols { display: flex; gap: 12px; align-items: stretch; }
 #ui-stock .stock-list {
   flex: 1; display: flex; min-width: 0; border: 2px solid var(--ff-plank-dark); border-radius: 8px;
   background: rgb(255 250 235 / .55); overflow: hidden;
 }
 #ui-stock .stock-list .empty { padding: 12px; }
+#ui-stock .stock-list.one table { width: 100%; }
+#ui-stock td .avail { margin-left: 2px; color: var(--ff-grass-dark); font-weight: 800; font-style: normal; }
 #ui-stock table { width: 50%; table-layout: fixed; border-collapse: collapse; font-size: 13px; align-self: flex-start; }
 #ui-stock table + table { border-left: 2px solid var(--ff-plank-dark); }
 #ui-stock th {
@@ -413,19 +448,20 @@ export const STOCK_CSS = `
 .ff .ff-rule.clear { background: linear-gradient(var(--ff-gold), var(--ff-thatch)); color: var(--ff-ink); }
 #ui-stock .stock-insp {
   width: 262px; flex: none; box-sizing: border-box; border: 2px solid var(--ff-plank-dark); border-radius: 8px;
-  background: rgb(255 250 235 / .7); padding: 12px;
+  background: rgb(255 250 235 / .7); padding: 10px 12px;
 }
 #ui-stock .stock-insp .head { display: flex; gap: 10px; align-items: center; }
 #ui-stock .stock-insp .ff-insp-pic { width: 52px; height: 52px; object-fit: contain; }
 #ui-stock .stock-insp h2 { margin: 0; font: 700 20px/1 var(--ff-font-title); }
 #ui-stock .stock-insp .head small { color: var(--ff-ink-soft); font-weight: 700; }
-#ui-stock .stock-insp h3 { margin: 14px 0 6px; }
-#ui-stock .stock-insp .ctl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
+#ui-stock .stock-insp h3 { margin: 10px 0 4px; }
+#ui-stock .stock-insp .ctl { display: flex; gap: 6px; align-items: center; margin: 5px 0; }
+#ui-stock .stock-insp .ctl select { min-width: 0; flex: 1; }
 #ui-stock .stock-insp select { padding: 5px 28px 5px 8px; font-size: 13px; }
 #ui-stock .stock-insp .keepin { width: 64px; padding: 5px 8px; text-align: right; }
 #ui-stock .stock-insp .note { font-size: 12px; color: var(--ff-ink-soft); line-height: 1.35; margin-top: 4px; }
 #ui-stock .stock-insp .dep {
-  display: grid; grid-template-columns: 1fr 40px 22px; gap: 6px; align-items: center; padding: 2px 0;
+  display: grid; grid-template-columns: 1fr 56px 22px; gap: 6px; align-items: center; padding: 2px 0;
   font-size: 13px; border-bottom: 1px dashed rgb(148 104 61 / .3);
 }
 #ui-stock .stock-insp .dep.me { font-weight: 800; }
@@ -443,8 +479,9 @@ export const STOCK_CSS = `
 .ff .ff-seg > button.on.deny { background: linear-gradient(var(--ff-tile), var(--ff-tile-dark)); color: var(--ff-cream); }
 /* narrower screens: the inspector folds under the list, then the columns stack */
 @media (max-width: 900px) {
+  #ui-stock { top: 100px; max-height: calc(100% - 190px); }
   #ui-stock .stock-cols { flex-direction: column; align-items: stretch; }
-  #ui-stock .stock-insp { width: auto; }
+  #ui-stock .stock-insp { width: auto; min-height: 0; }
 }
 @media (max-width: 680px) {
   #ui-stock .stock-list { flex-direction: column; }
