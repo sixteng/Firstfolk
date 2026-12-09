@@ -73,6 +73,8 @@ export interface WorldService {
   readonly hiddenDeposits: readonly boolean[];
   /** The hidden deposit at a tile, or null. */
   deposit(col: number, row: number): DepositInfo | null;
+  /** Whether deposits of a kind show above ground (config `visible`), so anyone nearby sees them. */
+  depositVisible(kind: number): boolean;
   /** Take up to `amount` from the deposit at a tile. Returns how much was taken. */
   mine(col: number, row: number, amount: number): number;
   /** Growth stage that counts as a mature, fellable tree. */
@@ -96,13 +98,17 @@ export interface WorldService {
    * ask the same question.
    */
   addBuildVeto(veto: BuildVeto): void;
-  /** Why a tile can't take a thing of this kind (a reason code), or null if it can. */
-  canBuild(col: number, row: number, kind: BuildKind): string | null;
+  /**
+   * Why a tile can't take a thing of this kind (a reason code), or null if it
+   * can. `type` names the exact thing (a building type), for rules about what
+   * rather than where, such as unlocks.
+   */
+  canBuild(col: number, row: number, kind: BuildKind, type?: string): string | null;
   /**
    * For place commands: true if the tile takes it. A false answer is kept in
    * the snapshot so the player's HUD can say why the command did nothing.
    */
-  permitBuild(col: number, row: number, kind: BuildKind): boolean;
+  permitBuild(col: number, row: number, kind: BuildKind, type?: string): boolean;
   /**
    * A place command another module's own rule turned down (a mine with no
    * known find): kept with the build rules' rejections for the player's HUD.
@@ -806,6 +812,8 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
         climate: (col, row) => climateAt(state, col, row),
         depositKinds: config.deposits.map((d) => d.name),
         hiddenDeposits: [...state.hiddenDeposits],
+        // Seen on the surface, or simply on the map in a game that doesn't hide it.
+        depositVisible: (kind) => state.visibleDeposits[kind] === true || state.hiddenDeposits[kind] !== true,
         deposit(col, row) {
           if (!layers.inBounds(col, row)) return null;
           const v = state.deposits.get(col, row);
@@ -915,9 +923,9 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
           const [dc, dr] = offsetSteps(row)[v - 1]!;
           return { col: col + dc, row: row + dr };
         },
-        canBuild: (col, row, kind) => state.build.check(col, row, kind),
-        permitBuild(col, row, kind) {
-          const reason = state.build.check(col, row, kind);
+        canBuild: (col, row, kind, type) => state.build.check(col, row, kind, type),
+        permitBuild(col, row, kind, type) {
+          const reason = state.build.check(col, row, kind, type);
           if (reason !== null) state.build.reject(ctx.tick, kind, col, row, reason);
           return reason === null;
         },
@@ -1064,14 +1072,15 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
     },
     'can-build': {
       help: `Whether a tile takes a ${BUILD_KINDS.join('|')}, and the reason if not`,
-      usage: '<kind> <col> <row>',
+      usage: '<kind> <col> <row> [type]',
       run(state, args) {
-        maxArgs(args, 3);
+        maxArgs(args, 4);
         const kind = wordArg(args, 0, 'kind');
         if (!isBuildKind(kind)) throw new Error(`<kind> must be ${BUILD_KINDS.join(', ')}`);
         const col = intArg(args, 1, 'col');
         const row = intArg(args, 2, 'row');
-        const reason = state.build.check(col, row, kind);
+        const type = args[3];
+        const reason = state.build.check(col, row, kind, type);
         return { kind, col, row, ok: reason === null, reason };
       },
     },

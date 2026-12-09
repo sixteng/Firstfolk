@@ -727,11 +727,6 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
     for (const level of cfg.levels) {
       if (!isInt(level.capacity) || level.capacity < 1)
         throw new Error('House capacity must be a positive integer');
-      for (const c of level.upgradeCost) {
-        if (c.good === cfg.firewoodGood || c.good === cfg.clothingGood) {
-          throw new Error(`Upgrade costs cannot use "${c.good}": it is a home need`);
-        }
-      }
     }
     if (cfg.clothingWearDays < 1) throw new Error('clothingWearDays must be at least 1');
     if (cfg.refreshTicks < 1) throw new Error('refreshTicks must be at least 1');
@@ -999,16 +994,12 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       const h = s.bySite.get(site);
       if (h === undefined) return;
       const cfg = ctx.config;
-      if (good === cfg.firewoodGood) {
-        s.firewood[h]! += amount;
-        s.firewoodOut[h] = Math.max(0, s.firewoodOut[h]! - amount);
-      } else if (good === cfg.clothingGood) {
-        s.cloth[h]! += amount;
-        s.clothOut[h] = Math.max(0, s.clothOut[h]! - amount);
-      } else if (s.upgradeNeed[h]!.length > 0) {
+      let left = amount;
+      // Upgrade goods first. A home need in the cost (cloth) was asked for
+      // twice, once for each, so the rest still arrive for the home.
+      if (s.upgradeNeed[h]!.length > 0) {
         const cost = cfg.levels[s.houseLevel[h]! + 1]!.upgradeCost;
         const need = s.upgradeNeed[h]!;
-        let left = amount;
         for (let i = 0; i < cost.length && left > 0; i++) {
           if (cost[i]!.good !== good) continue;
           const n = Math.min(left, need[i]!);
@@ -1019,6 +1010,14 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
           s.houseLevel[h]!++;
           s.upgradeNeed[h] = [];
         }
+      }
+      if (left === 0) return;
+      if (good === cfg.firewoodGood) {
+        s.firewood[h]! += left;
+        s.firewoodOut[h] = Math.max(0, s.firewoodOut[h]! - left);
+      } else if (good === cfg.clothingGood) {
+        s.cloth[h]! += left;
+        s.clothOut[h] = Math.max(0, s.clothOut[h]! - left);
       }
     },
 

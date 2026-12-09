@@ -6,6 +6,7 @@ export {
   serializeProduction,
   type Amount,
   type Building,
+  type BuildingUnlock,
   type EntityKind,
   type Good,
   type InputSlot,

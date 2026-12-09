@@ -7,8 +7,10 @@ import { resourcesModule } from '@game/resources';
 import { modListHash, orderMods, Simulation, type AnyModule, type ConfigLayer } from '@game/sim';
 import { timeModule } from '@game/time';
 import { tradeModule } from '@game/trade';
+import { createUnlocksModule } from '@game/unlocks';
 import { worldModule } from '@game/world';
 import { baseGameMods, type GameMod } from './gameMods';
+import { unlockRules } from './unlockRules';
 
 export { baseGameMods, type GameMod } from './gameMods';
 
@@ -24,6 +26,8 @@ export { baseGameMods, type GameMod } from './gameMods';
  * Resources module, which asks Knowledge what the player has prospected (a
  * prospector's hut searches through it; mines need a known find). Trade comes last: it moves goods between networks with
  * Network, the Keep lists logistics provides, and drivers from Workforce.
+ * Unlocks last: it watches what the player's depots hold (Stores, from
+ * logistics) and turns down place commands for buildings not open yet.
  */
 export function gameModules(mods: readonly GameMod[]): AnyModule[] {
   const parsed = [];
@@ -33,6 +37,7 @@ export function gameModules(mods: readonly GameMod[]): AnyModule[] {
     if (problems.length > 0) throw new Error(`Mod "${mod.id}" production.json:\n  ${problems.join('\n  ')}`);
     parsed.push(data);
   }
+  const production = mergeProduction(parsed);
   return [
     timeModule,
     worldModule,
@@ -41,8 +46,9 @@ export function gameModules(mods: readonly GameMod[]): AnyModule[] {
     pathfindingModule,
     logisticsModule,
     populationModule,
-    createProductionModule(mergeProduction(parsed)),
+    createProductionModule(production),
     tradeModule,
+    createUnlocksModule(unlockRules(production)),
   ];
 }
 
