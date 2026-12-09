@@ -76,11 +76,43 @@ def _hat(p, kind, r, v):
         p.emit = True
         p.cyl(.026, .026, .012, loc=(0, -HAT_R - .074, .05), rot=(math.pi / 2, 0, 0), seg=8, colour=C["window_lit"])
         p.emit = False
-    elif kind == "baker":       # tall puffy cloth cap
-        cloth = mix(C["plaster"], C["shirt"], j(.0, .3))
-        p.cyl(HAT_R + .012, HAT_R + .02, .05, loc=(0, 0, .02), seg=12, colour=PLAYER)
-        p.sphere(HAT_R + .04, loc=(0, .0, .11), scale=(1, 1, j(.8, 1.0)), colour=cloth, u=12, vv=7)
-        p.sphere(.06, loc=(j(-.05, .05), -.03, .2), colour=cloth, u=8, vv=5)
+    elif kind == "baker":       # pleated white toque, a little wider at the top, about head width
+        cloth = mix(C["plaster"], C["shirt"], j(.0, .25))
+        h = j(.15, .18)
+        _band(p, HAT_R + .012, .04, .02)
+        p.cyl(HAT_R + .01, HAT_R + .035, h, loc=(0, 0, .04 + h / 2), seg=16, colour=cloth)
+        for i in range(8):     # pleats: soft ridges round the crown
+            a = (i + .5) / 8 * math.tau
+            c, s = math.cos(a), math.sin(a)
+            p.limb((c * (HAT_R + .008), s * (HAT_R + .008), .05), (c * (HAT_R + .03), s * (HAT_R + .03), .03 + h),
+                   .008, .01, seg=4, colour=mul(cloth, .94))
+        # puffed top, flopping a little to one side on odd variants
+        tilt = .1 if v % 2 else .0
+        p.sphere(HAT_R + .055, loc=(tilt * .2, 0, .04 + h), scale=(1, 1, .45), rot=(0, tilt, 0), colour=cloth,
+                 u=14, vv=6)
+    elif kind == "miller":      # soft flour-dusted beret flopping over one ear
+        cloth = mix(C["flour"], C["sack"], j(.25, .5))
+        _band(p, HAT_R + .01, .03, .015)
+        side = 1 if v % 2 else -1
+        p.sphere(HAT_R + .06, loc=(side * .03, .01, .055), scale=(1, .95, .32), rot=(0, side * .28, 0),
+                 colour=lambda co, n: mix(cloth, C["flour"], .5 * (co.z > .07)), u=14, vv=6)
+        p.sphere(.025, loc=(side * .02, .01, .105), colour=mul(cloth, .85), u=6, vv=4)   # stalk on top
+    elif kind == "brewer":      # knitted cap in copper brown, ribbed turn-up, a pompom or a slouch
+        wool = mix(C["copper"], C["copper_dark"], j(.2, .6))
+        p.cyl(HAT_R + .022, HAT_R + .022, .055, loc=(0, 0, .015), seg=16, colour=mul(wool, .82))   # turn-up
+        _band(p, HAT_R + .024, .014, .04)
+        p.sphere(HAT_R + .015, loc=(0, .0, .04), scale=(1, 1, j(.85, 1.0)), colour=wool, u=12, vv=7)
+        if v % 2 == 0:  # pompom
+            p.sphere(.045, loc=(0, 0, .04 + (HAT_R + .015) * .9 + .02), colour=mix(wool, C["wool"], .35), u=8, vv=5)
+        else:           # slouching tip toward the back
+            p.limb((0, .03, .13), (0, .14, .1), .06, .03, seg=8, colour=wool)
+    elif kind == "smith":       # short dark leather cap with a turned-up rim
+        lth = mix(C["leather"], C["boots"], j(.45, .75))
+        p.sphere(HAT_R + .02, loc=(0, .0, .0), scale=(1, 1.04, .62), colour=lth, u=12, vv=7)
+        p.cyl(HAT_R + .035, HAT_R + .03, .03, loc=(0, 0, .005), seg=14, colour=mul(lth, .8))
+        _band(p, HAT_R + .022, .022, .03)
+        if v % 2:  # soot smudge stripe over the crown
+            p.limb((-.06, -.08, .075), (.05, .07, .075), .02, .02, seg=5, colour=C["soot"])
     else:
         raise ValueError(kind)
 
@@ -95,13 +127,16 @@ def tool(p, kind, r, v):
         # blade: wide edge toward -y
         p.prism([(-.018, -.04, L - .09), (-.018, -.04, L + .01), (-.018, -.19, L + .06 + .02 * (v % 2)),
                  (-.018, -.19, L - .17 - .02 * (v % 2))], (.036, 0, 0), mix(C["iron"], C["iron_light"], .5))
-    elif kind == "hammer":
-        L = j(.3, .34)
-        p.limb((0, 0, -.06), (0, 0, L), .018, .016, seg=6, colour=wood)
-        if v % 2 == 0:  # iron hammer
-            p.box((.05, .17, .055), loc=(0, -.01, L), colour=C["iron"], bevel=.008, wobble=W)
-        else:           # wooden mallet
-            p.cyl(.05, .05, .16, loc=(0, -.01, L), rot=(math.pi / 2, 0, 0), seg=8, colour=mul(wood, .9))
+    elif kind == "hammer":      # chunky head (about 1.5x the first version) so it reads in the hand
+        L = j(.32, .36)
+        p.limb((0, 0, -.06), (0, 0, L), .02, .018, seg=6, colour=wood)
+        if v % 2 == 0:  # iron hammer with a darker striking face
+            p.box((.075, .25, .08), loc=(0, -.015, L), colour=C["iron"], bevel=.01, wobble=W)
+            p.box((.08, .03, .085), loc=(0, -.14, L), colour=mul(C["iron"], .75), bevel=.008, wobble=W)
+        else:           # wooden mallet with iron hoops
+            p.cyl(.075, .075, .24, loc=(0, -.015, L), rot=(math.pi / 2, 0, 0), seg=10, colour=mul(wood, .9))
+            for yy in (-.11, .08):
+                p.cyl(.079, .079, .025, loc=(0, yy, L), rot=(math.pi / 2, 0, 0), seg=10, colour=C["iron"])
     elif kind == "pick":
         L = j(.6, .66)
         p.limb((0, 0, -.08), (0, 0, L), .02, .018, seg=6, colour=wood)
@@ -117,26 +152,92 @@ def tool(p, kind, r, v):
         p.box((.006, .05, L - .02), loc=(0, -.0, (L + .06) / 2), colour=mix(C["iron"], C["iron_light"], .6), wobble=W)
         if v % 2:   # tensioning cord
             p.limb((0, .06, .1), (0, .06, L - .02), .005, .005, seg=4, colour=C["sack_tie"])
-    elif kind == "scythe":  # snath along +z, the blade at the top end sweeping toward -y
-        L = j(.85, .95)
-        p.limb((0, 0, -.08), (0, 0, L), .018, .016, seg=6, colour=wood)
-        p.limb((0, 0, .32), (-.1, 0, .34), .014, .014, seg=5, colour=wood)                  # second grip
-        # blade: a flat curved plate in the y-z plane, wide at the heel, tapering to the tip
-        top, bot = [], []
-        for i in range(7):
-            t = i / 6
-            z = L - .02 - .06 * math.sin(t * math.pi) + .07 * t * t
-            w = .07 * (1 - .85 * t) + .006
-            top.append((-.008, -t * .5, z))
-            bot.append((-.008, -t * .5, z - w))
-        p.prism(top + bot[::-1], (.016, 0, 0), mix(C["iron"], C["iron_light"], .55))
+    elif kind == "scythe":  # snath through the grip, the blade at the far end BELOW the grip (-z), edge toward -y
+        # Drawn blade-at-+z, then turned half a turn about y: the blade ends up at the far end BELOW the grip
+        # (-z), still facing -y. Tools hang handle-down from the hand at rest, so the settler now carries the
+        # scythe blade-up over the shoulder (the classic silhouette) instead of burying it in the ground,
+        # and in a swing the blade sweeps low like mowing.
+        g = mark(p)
+        L = j(.62, .68)
+        p.limb((0, 0, -.2), (0, 0, L + .02), .02, .018, seg=6, colour=wood)
+        p.limb((0, 0, -.12), (-.12, 0, -.1), .016, .016, seg=5, colour=wood)                # second grip
+        p.cyl(.026, .026, .05, loc=(0, 0, L - .01), seg=6, colour=C["iron"])                 # ferrule
+        # blade: a plate lying ACROSS the snath (its face along the handle axis), so with the snath upright
+        # the camera sees its face, not its edge. Wide at the heel, curving in plan to a point.
+        # A raised spine on the back edge keeps it readable from the side too.
+        steel = mix(C["iron"], C["iron_light"], .6)
+        n = 8
+        edge, back = [], []
+        for i in range(n + 1):
+            t = i / n
+            y = -.02 - t * .58
+            x = .2 * t * t + .02 * (v % 2) * t       # curve in plan view, bending to the left
+            w = .11 * (1 - .9 * t) + .008           # blade width, measured toward +x/+y (the back)
+            edge.append((x - w * .35, y - w * .2, L))
+            back.append((x + w * .65, y + w * .2, L))
+        p.prism(edge + back[::-1], (0, 0, .022), steel)
+        p.prism([(bx - .012, by, L) for bx, by, _ in back[:-1]] + [(bx + .012, by, L) for bx, by, _ in back[-2::-1]],
+                (0, 0, .045), mix(C["iron"], C["iron_light"], .2))                            # spine
+        for x in since(p, g):
+            x.co.x, x.co.z = -x.co.x, -x.co.z
+    elif kind == "spade":   # spade, about 0.6 long: T grip at the hand end, flat blade at the top, face toward -y
+        L = j(.42, .45)
+        p.limb((0, 0, -.1), (0, 0, L), .02, .019, seg=6, colour=wood)
+        p.limb((-.07, 0, -.1), (.07, 0, -.1), .018, .018, seg=5, colour=wood)                 # T grip
+        blade = C["iron"] if v % 2 == 0 else mul(wood, .95)
+        p.cyl(.03, .034, .07, loc=(0, 0, L), seg=6, colour=C["iron"])                         # socket
+        p.prism([(-.1, 0, L + .02), (.1, 0, L + .02), (.09, 0, L + .15), (0, 0, L + .18), (-.09, 0, L + .15)],
+                (0, .028, 0), blade)
+        if v % 2:  # wooden spade shod with an iron edge
+            p.prism([(-.095, -.002, L + .13), (.095, -.002, L + .13), (0, -.002, L + .19)], (0, .032, 0), C["iron"])
+    elif kind == "rake":    # rake, about 0.8 long; the head lies across the handle, teeth toward -y
+        L = j(.74, .78)
+        p.limb((0, 0, -.08), (0, 0, L), .02, .018, seg=6, colour=wood)
+        if v % 2 == 0:  # wooden toothed rake
+            p.box((.4, .045, .045), loc=(0, 0, L), colour=mul(wood, .9), bevel=.008, wobble=W)
+            for i in range(7):
+                x = -.17 + i * .34 / 6
+                p.limb((x, -.01, L), (x, -.11, L - .02), .013, .009, seg=4, colour=C["log_end"])
+        else:           # salt pusher: a flat board on edge
+            p.box((.42, .03, .11), loc=(0, -.02, L), colour=mix(wood, C["salt"], .25), bevel=.01, wobble=W)
+            p.limb((0, 0, L - .15), (.12, 0, L - .02), .012, .012, seg=4, colour=wood)   # brace
+    elif kind == "paddle":  # brewer's mash paddle (even variants) or a peel (odd), about 0.8 long, face -y
+        L = j(.57, .6)
+        p.limb((0, 0, -.08), (0, 0, L), .02, .018, seg=6, colour=wood)
+        pale = mix(C["plank"], C["log_end"], .5)
+        if v % 2 == 0:  # mash paddle: narrow blade with two slots darkened in
+            p.prism([(-.065, 0, L - .03), (.065, 0, L - .03), (.07, 0, L + .17), (0, 0, L + .21), (-.07, 0, L + .17)],
+                    (0, .026, 0), pale)
+            for zz in (L + .04, L + .11):
+                p.box((.07, .03, .025), loc=(0, .013, zz), colour=mul(wood, .55), wobble=W)
+        else:           # peel: a broad square board
+            p.prism([(-.04, 0, L - .02), (.04, 0, L - .02), (.13, 0, L + .05), (.13, 0, L + .2), (-.13, 0, L + .2),
+                     (-.13, 0, L + .05)], (0, .022, 0), pale)
+    elif kind == "tongs":   # smith's tongs: two iron arms crossing at a rivet, jaws toward -y at the top
+        L = j(.46, .52)
+        iron = C["iron"]
+        for sx in (-1, 1):
+            p.limb((sx * .022, 0, -.06), (-sx * .008, 0, L * .7), .02, .017, seg=5, colour=iron)          # reins
+            p.limb((-sx * .008, 0, L * .7), (-sx * .03, -.03, L), .02, .016, seg=5, colour=iron)          # jaw
+            p.limb((-sx * .03, -.03, L), (-sx * .025, -.1, L + .02), .018, .016, seg=5, colour=iron)      # bit
+        p.cyl(.03, .03, .06, loc=(0, 0, L * .7), rot=(0, math.pi / 2, 0), seg=8, colour=C["iron_light"])    # rivet
+        if v % 2:  # gripping a bar of iron
+            p.box((.03, .16, .03), loc=(0, -.12, L + .01), colour=C["iron_bar"], bevel=.006, wobble=W)
     else:
         raise ValueError(kind)
 
 
+def _lift(b):
+    """Stand a tool on the ground for its picture: some hang below their grip origin (the scythe's blade,
+    T grips), which the ground would hide."""
+    import bmesh
+    lo = min(x.co.z for x in b.verts)
+    bmesh.ops.translate(b, vec=(0, 0, -lo), verts=b.verts[:])
+
+
 def side_reference(meta, results, path):
     """build.py reference hook for tools: turn them a quarter so the camera sees the edge in profile
-    (tools are modelled edge toward -y, which is straight at the review camera)."""
+    (tools are modelled edge toward -y, which is straight at the review camera), standing on the ground."""
     import os, math
     import bmesh
     from mathutils import Matrix
@@ -147,5 +248,19 @@ def side_reference(meta, results, path):
         bmesh.ops.rotate(b, cent=(0, 0, 0), matrix=Matrix.Rotation(-math.pi / 2, 3, 'Z'), verts=b.verts[:])
         xs = [x.co.x for x in b.verts]
         bmesh.ops.translate(b, vec=(-(min(xs) + max(xs)) / 2, 0, 0), verts=b.verts[:])   # centre in its cell
+        _lift(b)
         turned.append((v, season, b, socks, build.stats(b)))
     build.render_sheet(meta, turned, os.path.dirname(path))
+
+
+def front_reference(meta, results, path):
+    """build.py reference hook for tools whose working face is the point (spade, rake, paddle):
+    seen face-on, standing on the ground."""
+    import os
+    import build
+    out = []
+    for v, season, bm, socks, s in results:
+        b = bm.copy()
+        _lift(b)
+        out.append((v, season, b, socks, build.stats(b)))
+    build.render_sheet(meta, out, os.path.dirname(path))

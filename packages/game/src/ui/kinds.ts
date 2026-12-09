@@ -71,7 +71,7 @@ export const SPECIAL_KINDS: Readonly<Record<string, BuildKind>> = {
     id: 'trade-house',
     art: 'trade-house',
     name: 'Trade house',
-    hint: "Caravans bring what this network's Keep list lacks from other networks",
+    hint: 'Caravans bring what this network lacks below Min (or Max, for hubs) from other networks',
     siteNote: 'Caravans start once it is built.',
     // A trade house follows the same rules as a production building.
     rule: 'building',

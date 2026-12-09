@@ -31,8 +31,12 @@ const probe = defineModule<
   }),
   commands: {
     'probe/bunks'(_s, d, ctx) {
-      const { site, bunks } = d as { site: number; bunks: number };
-      ctx.emit('workforce/depotBunks', { site, bunks });
+      const { site, bunks, col, row } = d as { site: number; bunks: number; col?: number; row?: number };
+      ctx.emit('workforce/depotBunks', {
+        site,
+        bunks,
+        ...(col !== undefined && row !== undefined ? { col, row } : {}),
+      });
     },
     'probe/hungry'(_s, d, ctx) {
       const { site, hungry } = d as { site: number; hungry: boolean };
@@ -455,6 +459,23 @@ describe('migration', () => {
     expect(t.pool(1).incoming).toBe(0);
   });
 
+  it('walks settlers to an outpost with only a depot, where they fill its bunks', () => {
+    const t = makeSim({
+      networkWidth: 30,
+      population: { start: { settlers: 10, quarters: 10, clothed: true }, migrationTicksPerTile: 1 },
+    });
+    t.run('population/found', { col: 10, row: 0 });
+    const depot = t.site(50, 0);
+    t.run('probe/bunks', { site: depot, bunks: 2, col: 50, row: 0 });
+    t.steps(1);
+    expect(t.pool(1).capacity).toBe(2);
+    t.run('population/migrate', { from: 0, to: 1, count: 5 });
+    expect(t.pool(1).incoming).toBe(2);
+    t.steps(140);
+    expect(t.pool(1).pop).toBe(2);
+    expect(t.pool(1).porters).toBe(2);
+  });
+
   it('is refused when the target has no free homes', () => {
     const t = makeSim({
       networkWidth: 30,
@@ -726,7 +747,7 @@ const movableNetwork = defineModule<{ network: number[] }, object>({
       removeSite: (site) => void (s.network[site] = -1),
       networkOf: (site) => s.network[site] ?? -1,
       stock: () => 0,
-      keep: () => 0,
+      target: () => 0,
       request: () => {},
       offer: () => {},
     } satisfies NetworkService,

@@ -347,13 +347,17 @@
       "tool": "tool-axe"
     },
     "forester": {
-      "hat": "hat-woodcutter"
+      "hat": "hat-woodcutter",
+      "tool": "tool-spade",
+      "work": "work-dig"
     },
     "woodworker": {
-      "tool": "tool-saw"
+      "tool": "tool-hammer",
+      "work": "work-hammer"
     },
     "sawmill": {
-      "tool": "tool-saw"
+      "tool": "tool-saw",
+      "work": "work-saw"
     },
     "prospector": {
       "hat": "hat-miner",
@@ -367,29 +371,40 @@
     },
     "farm": {
       "hat": "hat-farmer",
-      "tool": "tool-scythe"
+      "tool": "tool-scythe",
+      "work": "work-mow"
     },
     "sheep-farm": {
-      "hat": "hat-farmer"
+      "hat": "hat-farmer",
+      "work": "work-tend"
     },
     "pig-farm": {
-      "hat": "hat-farmer"
+      "hat": "hat-farmer",
+      "work": "work-tend"
     },
     "mill": {
-      "hat": "hat-baker"
+      "hat": "hat-miller",
+      "work": "work-carry-sack",
+      "carry": "flour"
     },
     "bakery": {
-      "hat": "hat-baker"
+      "hat": "hat-baker",
+      "work": "work-knead"
     },
     "brewery": {
-      "hat": "hat-baker"
+      "hat": "hat-brewer",
+      "tool": "tool-paddle",
+      "work": "work-stir"
     },
     "smokehouse": {
-      "hat": "hat-baker"
+      "hat": "hat-brewer",
+      "work": "work-carry-sack",
+      "carry": "preserved-food"
     },
     "salt-works": {
-      "hat": "hat-builder",
-      "tool": "tool-pick"
+      "hat": "hat-farmer",
+      "tool": "tool-rake",
+      "work": "work-stir"
     },
     "coal-mine": {
       "hat": "hat-miner",
@@ -403,22 +418,45 @@
     },
     "clay-pit": {
       "hat": "hat-miner",
-      "tool": "tool-pick"
+      "tool": "tool-spade",
+      "work": "work-dig"
     },
     "smelter": {
-      "tool": "tool-hammer",
+      "tool": "tool-tongs",
       "work": "work-hammer"
     },
     "toolsmith": {
+      "hat": "hat-smith",
       "tool": "tool-hammer",
       "work": "work-hammer"
     },
     "weaponsmith": {
+      "hat": "hat-smith",
       "tool": "tool-hammer",
       "work": "work-hammer"
     },
     "kiln": {
-      "hat": "hat-builder"
+      "hat": "hat-builder",
+      "tool": "tool-tongs",
+      "work": "work-stir"
+    },
+    "charcoal-burner": {
+      "work": "work-tend"
+    },
+    "tannery": {
+      "work": "work-stir"
+    },
+    "well": {
+      "work": "work-stir"
+    },
+    "butcher": {
+      "work": "work-knead"
+    },
+    "weaver": {
+      "work": "work-knead"
+    },
+    "fisher": {
+      "work": "work-tend"
     }
   },
   "goods": {

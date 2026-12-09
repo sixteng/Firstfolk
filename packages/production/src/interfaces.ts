@@ -28,8 +28,8 @@ export interface NetworkService {
   networkOf(site: number): number;
   /** Units of a good in a network, including goods in transit. */
   stock(network: number, good: string): number;
-  /** The network's Keep target for a good: production works until the stock reaches it. */
-  keep(network: number, good: string): number;
+  /** The network's Max for a good: production works until the stock reaches it. */
+  target(network: number, good: string): number;
   /**
    * Ask for `amount` more units of a good to be brought to a site. Requests add up.
    * Each unit arrives as a 'network/delivered' event; the network never cancels one
@@ -47,6 +47,12 @@ export interface NetworkService {
    * unit taken away arrives as a 'network/pickedUp' event.
    */
   offer(site: number, good: string, amount: number): void;
+  /**
+   * Optional: a site became a construction site (true) or stopped being one,
+   * finished or removed (false). The network may supply a construction site
+   * differently, e.g. from another network while its own can't.
+   */
+  constructing?(site: number, on: boolean): void;
 }
 
 /** Provided by housing and population. */

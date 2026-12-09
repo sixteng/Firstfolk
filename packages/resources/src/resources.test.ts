@@ -296,7 +296,7 @@ describe('resources', () => {
         {
           world: { generator: 'flat', widthChunks: 1, heightChunks: 1, trees: { reseedPercent: 0 } },
           resources: { sources: [{ name: 'forest', kind: 'trees', reach: 2 }] },
-          instantNetwork: { defaultKeep: 1000 },
+          instantNetwork: { defaultMax: 1000 },
           production: { toolGood: '' },
         },
       ],
@@ -516,7 +516,7 @@ describe('planting (forester)', () => {
               { name: 'planting', kind: 'plant', reach: 2, terrains: ['grass', 'forest'] },
             ],
           },
-          instantNetwork: { defaultKeep: 1000 },
+          instantNetwork: { defaultMax: 1000 },
           production: { toolGood: '' },
         },
       ],

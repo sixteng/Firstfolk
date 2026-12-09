@@ -18,7 +18,7 @@ function playSome(setup: GameSetup, ticks: number) {
     `place woodcutter ${start.col - 3} ${start.row + 2}`,
     `place sawmill ${start.col + 3} ${start.row - 2}`,
     `trade-house ${start.col + 4} ${start.row + 3}`,
-    'keep planks 20',
+    'line planks 20 20',
   ];
   console.step(40);
   for (const line of lines) {

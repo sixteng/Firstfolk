@@ -276,8 +276,9 @@
         { "good": "bread", "amount": 8 },
         { "good": "cloth", "amount": 4 }
       ],
-      "defaultKeep": 20,
-      "keepDefaults": [{ "good": "wheat", "amount": 120 }],
+      "defaultMin": 20,
+      "defaultMax": 20,
+      "lineDefaults": [{ "good": "wheat", "min": 120, "max": 120 }],
       "porterSpeed": 10,
       "crowdPercent": 25,
       "backhaulRadius": 4,

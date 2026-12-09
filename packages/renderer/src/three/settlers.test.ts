@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { drawnLoop, walkPhase } from './settlers';
+import { drawnLoop, walkPhase, workDress } from './settlers';
+
+const FS = 'node:fs';
+const { readFileSync } = (await import(/* @vite-ignore */ FS)) as { readFileSync(path: URL, enc: 'utf8'): string };
+const mod = new URL('../../../../mods/base/', import.meta.url);
+const manifest = JSON.parse(readFileSync(new URL('assets.json', mod), 'utf8')) as {
+  jobs: Record<string, { hat?: string; tool?: string; work?: string; carry?: string }>;
+  goods: Record<string, unknown>;
+};
+const vat = JSON.parse(readFileSync(new URL('art/models/settler/vat.json', mod), 'utf8')) as {
+  clips: { name: string }[];
+};
 
 describe('drawnLoop', () => {
   it('grows the stride with the scale settlers are drawn at', () => {
@@ -30,5 +41,25 @@ describe('walkPhase', () => {
     const slow = walkPhase(0.5 * 4, units);
     const fast = walkPhase(1 * 2, units);
     expect(fast).toBeCloseTo(slow);
+  });
+});
+
+describe('workDress', () => {
+  it('plays the job\'s work clip with its hat, tool and carried good', () => {
+    expect(workDress({ hat: 'hat-baker', work: 'work-carry-sack', carry: 'flour' })).toEqual({
+      clip: 'work-carry-sack',
+      hat: 'hat-baker',
+      good: 'flour',
+    });
+    expect(workDress({ tool: 'tool-axe' })).toEqual({ clip: 'work', tool: 'tool-axe' });
+  });
+
+  it('only names clips the settler bake has and goods the game draws', () => {
+    const clips = new Set(vat.clips.map((c) => c.name));
+    for (const [job, spec] of Object.entries(manifest.jobs)) {
+      const { clip, good } = workDress(spec);
+      expect(clips.has(clip), `${job}: ${clip}`).toBe(true);
+      if (good !== undefined) expect(manifest.goods[good], `${job}: ${good}`).toBeDefined();
+    }
   });
 });

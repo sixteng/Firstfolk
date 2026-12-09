@@ -111,7 +111,7 @@ interface BuildingInfo {
 }
 
 /** Statuses that are fine to sit in: nothing is wrong. */
-const RESTFUL = new Set(['Working', 'KeepMet', 'OutOfSeason']);
+const RESTFUL = new Set(['Working', 'AtMax', 'OutOfSeason']);
 /** Days a building may sit in a bad status before it counts as stalled. */
 const STALL_DAYS = 4;
 /** Days a request may stay open while its network has the goods before it counts as a deadlock. */
@@ -584,7 +584,7 @@ export function settle(bot: ScenarioBot): void {
   // The start's iron tools are all handed out by now: a woodworker makes
   // wooden ones for new workplaces until there is iron. A few in stock is enough.
   bot.build('woodworker', start);
-  bot.act(`keep wooden-tools 4 ${home}`);
+  bot.act(`line wooden-tools 4 4 ${home}`);
   bot.advanceDays(4);
 
   // A fishing outpost: its own network by the nearest water, not touching home.
@@ -632,17 +632,17 @@ export function settle(bot: ScenarioBot): void {
       bot.act(`trade-house ${homeHouse.col} ${homeHouse.row}`);
       bot.act(`trade-house ${outHouse.col} ${outHouse.row}`);
       bot.act('trade-link 0 1');
-      bot.act(`keep fish 16 ${home}`);
-      bot.act(`keep fish 6 ${outpost} available`);
-      bot.act(`keep planks 10 ${outpost}`);
+      bot.act(`line fish 16 16 ${home}`);
+      bot.act(`line fish 0 6 ${outpost} to-max`);
+      bot.act(`line planks 10 10 ${outpost}`);
       // The outpost builds with planks it cannot make yet: home sends what it holds past 6.
-      bot.act(`keep planks 6 ${home}`);
-      bot.act(`keep firewood 12 ${outpost}`);
-      bot.act(`keep tools 3 ${outpost}`);
-      bot.act(`keep wooden-tools 2 ${outpost}`);
-      bot.act(`keep bread 4 ${outpost}`);
-      bot.act(`keep tools 6 ${home} available`);
-      bot.act(`keep wooden-tools 4 ${home} available`);
+      bot.act(`line planks 6 6 ${home}`);
+      bot.act(`line firewood 12 12 ${outpost}`);
+      bot.act(`line tools 3 3 ${outpost}`);
+      bot.act(`line wooden-tools 2 2 ${outpost}`);
+      bot.act(`line bread 4 4 ${outpost}`);
+      bot.act(`line tools 0 6 ${home} to-max`);
+      bot.act(`line wooden-tools 0 4 ${home} to-max`);
     }
   }
 

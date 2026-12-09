@@ -172,7 +172,7 @@ describe('world', () => {
     expect(houses).toMatchObject([{ quarters: true, network: 0, residents: 20 }]);
     expect(sim.query('population', [])).toMatchObject([{ network: 0, pop: 20 }]);
     expect((sim.query('tile', [String(start.col), String(start.row)]) as { tree: number }).tree).toBe(0);
-    expect(sim.query('stock', [])).toContainEqual({ good: 'tools', stock: 16, keep: 20 });
+    expect(sim.query('stock', [])).toContainEqual({ good: 'tools', stock: 16, min: 20, max: 20 });
 
     // The HQ stays: neither its depot nor its quarters can be removed or upgraded.
     for (const [type, data] of [

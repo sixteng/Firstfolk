@@ -4,15 +4,15 @@ import type { NetworkService } from '../interfaces';
 /**
  * A stand-in for logistics: goods move instantly, with no porters or paths.
  * Used to test production on its own, and to prove the Network interface can
- * really be swapped. Offers of a good the network keeps (Keep above 0) are
- * picked up the next tick; a good with Keep 0 stays on the doorstep. Requests
+ * really be swapped. Offers of a good the network wants (Max above 0) are
+ * picked up the next tick; a good with Max 0 stays on the doorstep. Requests
  * are filled from network stock as soon as there is any, in request order.
  */
 export interface InstantNetworkConfig {
   /** Sites are split into networks by column: floor(col / width). 0 = one network for the whole map. */
   networkWidth: number;
-  /** Keep target for every good until a 'network/setKeep' command changes it. */
-  defaultKeep: number;
+  /** Max for every good until a 'network/setLine' command changes it. */
+  defaultMax: number;
   /** Stock network 0 starts with. */
   startStock: { good: string; amount: number }[];
 }
@@ -29,7 +29,8 @@ export interface InstantNetworkState {
   offerAmount: number[];
   /** Key: `${network}|${good}`. */
   stock: Map<string, number>;
-  keep: Map<string, number>;
+  /** Key as for stock: the Max set by a line. */
+  max: Map<string, number>;
 }
 
 const key = (network: number, good: string) => `${network}|${good}`;
@@ -44,7 +45,7 @@ function readGoods(d: unknown): { network: number; good: string; amount: number 
 export const instantNetworkModule = defineModule<InstantNetworkState, InstantNetworkConfig>({
   id: 'instantNetwork',
   provides: ['network'],
-  defaults: { networkWidth: 0, defaultKeep: 0, startStock: [] },
+  defaults: { networkWidth: 0, defaultMax: 0, startStock: [] },
 
   init(ctx) {
     const state: InstantNetworkState = {
@@ -56,7 +57,7 @@ export const instantNetworkModule = defineModule<InstantNetworkState, InstantNet
       offerGood: [],
       offerAmount: [],
       stock: new Map(),
-      keep: new Map(),
+      max: new Map(),
     };
     for (const { good, amount } of ctx.config.startStock) {
       state.stock.set(key(0, good), (state.stock.get(key(0, good)) ?? 0) + amount);
@@ -89,7 +90,7 @@ export const instantNetworkModule = defineModule<InstantNetworkState, InstantNet
       },
       networkOf: (site) => s.siteNetwork[site] ?? -1,
       stock: (network, good) => s.stock.get(key(network, good)) ?? 0,
-      keep: (network, good) => s.keep.get(key(network, good)) ?? ctx.config.defaultKeep,
+      target: (network, good) => s.max.get(key(network, good)) ?? ctx.config.defaultMax,
       request(site, good, amount) {
         s.reqSite.push(site);
         s.reqGood.push(good);
@@ -113,12 +114,12 @@ export const instantNetworkModule = defineModule<InstantNetworkState, InstantNet
   }),
 
   tick(s, ctx) {
-    // Goods only move when a Keep list pulls them: a good with Keep 0 stays on the doorstep.
+    // Goods only move when a stock line pulls them: a good with Max 0 stays on the doorstep.
     for (let i = 0; i < s.offerSite.length; i++) {
       const site = s.offerSite[i]!;
       const network = s.siteNetwork[site]!;
       const good = s.offerGood[i]!;
-      if ((s.keep.get(key(network, good)) ?? ctx.config.defaultKeep) === 0) continue;
+      if ((s.max.get(key(network, good)) ?? ctx.config.defaultMax) === 0) continue;
       const k = key(network, good);
       s.stock.set(k, (s.stock.get(k) ?? 0) + s.offerAmount[i]!);
       ctx.emit('network/pickedUp', { site, good, amount: s.offerAmount[i]! });
@@ -149,10 +150,10 @@ export const instantNetworkModule = defineModule<InstantNetworkState, InstantNet
   },
 
   commands: {
-    /** { network, good, amount } */
-    'network/setKeep'(s, d) {
-      const g = readGoods(d);
-      if (g && g.amount >= 0) s.keep.set(key(g.network, g.good), g.amount);
+    /** { network, good, min, max }: only the Max matters here, where production stops. */
+    'network/setLine'(s, d) {
+      const g = readGoods({ ...(d as object), amount: (d as { max?: unknown } | null)?.max });
+      if (g && g.amount >= 0) s.max.set(key(g.network, g.good), g.amount);
     },
     /** { network, good, amount } — add (or with a negative amount, remove) stock. For tests and cheats. */
     'network/addStock'(s, d) {
@@ -164,16 +165,17 @@ export const instantNetworkModule = defineModule<InstantNetworkState, InstantNet
   },
 
   console: {
-    keep: {
-      help: 'Set the Keep target for a good',
-      usage: '<good> <amount> [network=0]',
-      command: 'network/setKeep',
+    line: {
+      help: 'Set the stock line for a good: production stops at Max',
+      usage: '<good> <min> <max> [network=0]',
+      command: 'network/setLine',
       parse(args) {
-        maxArgs(args, 3);
+        maxArgs(args, 4);
         return {
           good: wordArg(args, 0, 'good'),
-          amount: intArg(args, 1, 'amount'),
-          network: intArg(args, 2, 'network', 0),
+          min: intArg(args, 1, 'min'),
+          max: intArg(args, 2, 'max'),
+          network: intArg(args, 3, 'network', 0),
         };
       },
     },
@@ -194,19 +196,19 @@ export const instantNetworkModule = defineModule<InstantNetworkState, InstantNet
 
   queries: {
     stock: {
-      help: 'Stock and Keep targets per good in a network',
+      help: 'Stock and Max per good in a network',
       usage: '[network=0]',
       run(s, args, ctx) {
         maxArgs(args, 1);
         const network = intArg(args, 0, 'network', 0);
         const goods = new Set<string>();
-        for (const map of [s.stock, s.keep]) {
+        for (const map of [s.stock, s.max]) {
           for (const k of map.keys()) if (k.startsWith(`${network}|`)) goods.add(k.slice(k.indexOf('|') + 1));
         }
         return [...goods].sort().map((good) => ({
           good,
           stock: s.stock.get(key(network, good)) ?? 0,
-          keep: s.keep.get(key(network, good)) ?? ctx.config.defaultKeep,
+          max: s.max.get(key(network, good)) ?? ctx.config.defaultMax,
         }));
       },
     },
@@ -234,7 +236,7 @@ export const instantNetworkModule = defineModule<InstantNetworkState, InstantNet
     for (let i = 0; i < s.offerSite.length; i++) {
       h.u32(s.offerSite[i]!).string(s.offerGood[i]!).i32(s.offerAmount[i]!);
     }
-    for (const map of [s.stock, s.keep]) {
+    for (const map of [s.stock, s.max]) {
       const keys = [...map.keys()].sort();
       h.u32(keys.length);
       for (const k of keys) h.string(k).i32(map.get(k)!);

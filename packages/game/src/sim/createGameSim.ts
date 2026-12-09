@@ -27,7 +27,7 @@ export { baseGameMods, type GameMod } from './gameMods';
  * Map resources come from World's deposits, trees and water bodies through the
  * Resources module, which asks Knowledge what the player has prospected (a
  * prospector's hut searches through it; mines need a known find). Trade comes last: it moves goods between networks with
- * Network, the Keep lists logistics provides, and drivers from Workforce.
+ * Network, the stock lines logistics provides, and drivers from Workforce.
  * Unlocks last: it watches what the player's depots hold (Stores, from
  * logistics) and turns down place commands for buildings not open yet.
  * Outcome after that: it reads the day's stock and settlers (People, from

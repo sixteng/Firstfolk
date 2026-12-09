@@ -152,8 +152,12 @@
   "image": "grass-tuft.jpg"
  },
  "hat-baker": {
-  "meshHash": "05633f90e5f6bf81",
+  "meshHash": "a939d4e861a6aef4",
   "image": "hat-baker.jpg"
+ },
+ "hat-brewer": {
+  "meshHash": "0088aab23096e4fa",
+  "image": "hat-brewer.jpg"
  },
  "hat-builder": {
   "meshHash": "26e2db158c877270",
@@ -167,9 +171,17 @@
   "meshHash": "dd507eb7d67b59a7",
   "image": "hat-farmer.jpg"
  },
+ "hat-miller": {
+  "meshHash": "9b6c4e2cda0bd746",
+  "image": "hat-miller.jpg"
+ },
  "hat-miner": {
   "meshHash": "32fd56a6cf914dfe",
   "image": "hat-miner.jpg"
+ },
+ "hat-smith": {
+  "meshHash": "279fab031860c969",
+  "image": "hat-smith.jpg"
  },
  "hat-stonecutter": {
   "meshHash": "640b8c83414c030c",
@@ -300,11 +312,11 @@
   "image": "searched-dot.jpg"
  },
  "settler": {
-  "meshHash": "964ed4a4809ccc71",
+  "meshHash": "5f66fcdf671f5a4d",
   "image": "settler.jpg"
  },
  "settler-pose": {
-  "meshHash": "834d4a8fe4fe5c6f",
+  "meshHash": "899cc551d5dae2cc",
   "image": "settler-pose.jpg"
  },
  "sheep-farm": {
@@ -388,20 +400,36 @@
   "image": "tool-axe.jpg"
  },
  "tool-hammer": {
-  "meshHash": "0df8e9fb5fc8052e",
+  "meshHash": "5a2608482d0764f6",
   "image": "tool-hammer.jpg"
+ },
+ "tool-paddle": {
+  "meshHash": "a3f1d06ef29da8a0",
+  "image": "tool-paddle.jpg"
  },
  "tool-pick": {
   "meshHash": "09b55008da4c2a85",
   "image": "tool-pick.jpg"
+ },
+ "tool-rake": {
+  "meshHash": "96b1a7bf50ef09fe",
+  "image": "tool-rake.jpg"
  },
  "tool-saw": {
   "meshHash": "3ef5e10d9f4fc065",
   "image": "tool-saw.jpg"
  },
  "tool-scythe": {
-  "meshHash": "cedcfff1166f0324",
+  "meshHash": "39ae28ffbdc40a13",
   "image": "tool-scythe.jpg"
+ },
+ "tool-spade": {
+  "meshHash": "e03722c048e82561",
+  "image": "tool-spade.jpg"
+ },
+ "tool-tongs": {
+  "meshHash": "c563d9007cdbec28",
+  "image": "tool-tongs.jpg"
  },
  "tools": {
   "meshHash": "d0b1fac1963874d5",

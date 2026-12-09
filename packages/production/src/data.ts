@@ -70,7 +70,7 @@ export interface Recipe {
   workTicks: number;
   /** Taken at the start of each cycle: one alternative from every slot. */
   inputs: InputSlot[];
-  /** Placed on the doorstep at the end of each cycle. The first output drives the Keep target. */
+  /** Placed on the doorstep at the end of each cycle. The first output's Max (see Network.target) decides when the building idles. */
   outputs: Amount[];
   /** Also placed on the doorstep, but never a reason to work. */
   byproducts: Amount[];

@@ -4,7 +4,7 @@ import type { NetworkService, WorkforceService } from '@game/production';
 import { defineModule, intArg, isInt, maxArgs, placeArgs, rotationOf, type ModuleContext } from '@game/sim';
 import { hexDistance, offsetSteps, offsetToAxial } from '@game/world';
 import { checkConfig, TRADE_DEFAULTS, type TradeConfig } from './config';
-import type { KeepLine } from './interfaces';
+import type { StockLine } from './interfaces';
 import './interfaces';
 
 /** Caravan states. */
@@ -22,8 +22,9 @@ export const enum Caravan {
  * All trade state, as parallel arrays indexed by id. Nested arrays are per
  * good, by index into `goods`.
  *
- * How goods move: an importer's Keep line falls short, so it orders goods from
- * a trade house in a network with surplus. That supplier asks its own network
+ * How goods move: an importer's stock line falls short of its import target
+ * (Min, or Max for a hub), so it orders goods from a trade house in a network
+ * with stock above its Min. That supplier asks its own network
  * for the goods (porters bring them to its doorstep), then one of its caravans
  * walks them to the importer's trade house and leaves them on the doorstep,
  * where the importer's porters take them into its network.
@@ -153,7 +154,7 @@ function unload(s: TradeState, ctx: Ctx, h: number, g: number, amount: number): 
 /**
  * Units on their way into network `n`: ordered and still being gathered,
  * on a caravan heading there, or left on one of its trade houses' doorsteps.
- * They count toward the Keep target, so an importer never over-orders.
+ * They count toward the import target, so an importer never over-orders.
  */
 function inbound(s: TradeState, ctx: Ctx, n: number, g: number): number {
   let units = 0;
@@ -179,32 +180,33 @@ function outgoing(s: TradeState, ctx: Ctx, n: number, g: number): number {
   return units;
 }
 
-const lineOf = (lines: readonly KeepLine[], good: string) => lines.find((l) => l.good === good);
+/** How far a line imports: its Min, or its Max for a hub. */
+const importTarget = (line: StockLine) => (line.toMax ? line.max : line.min);
 
 /**
  * Units network `m` can export to an importer whose own line for the good is
  * `importer` and that holds `position` units (stock plus inbound).
  *
- * Only surplus leaves: stock above a reserved Keep amount (or the default
- * Keep). An available line lets others take everything it holds, except by
- * another network that also holds the good under an available line: two hubs
- * only even out their fill (stock / Keep), so they never pass goods back and forth.
+ * Only stock above the supplier's Min leaves, so a supplier never falls below
+ * its own import target and never orders the goods back. The one pair that
+ * could pass goods back and forth is two hubs (both import to Max) whose
+ * stock sits between Min and Max: they only even out their fill (stock / Max).
  */
 function exportable(
   s: TradeState,
   ctx: Ctx,
   m: number,
   g: number,
-  importer: KeepLine,
+  importer: StockLine,
   position: number,
 ): number {
   const good = s.goods[g]!;
-  const line = lineOf(ctx.service('keepLists').lines(m), good);
+  const line = ctx.service('stockLines').line(m, good);
   const stock = net(ctx).stock(m, good) - outgoing(s, ctx, m, g);
-  if (!line?.available) return stock - net(ctx).keep(m, good);
-  if (!importer.available || line.amount === 0) return stock;
-  const total = line.amount + importer.amount;
-  return Math.floor((stock * importer.amount - position * line.amount) / total);
+  const above = stock - line.min;
+  if (!line.toMax || !importer.toMax || line.max === 0) return above;
+  const total = line.max + importer.max;
+  return Math.min(above, Math.floor((stock * importer.max - position * line.max) / total));
 }
 
 // --- Planning ------------------------------------------------------------------
@@ -253,7 +255,7 @@ function hire(s: TradeState, h: number): void {
 
 /**
  * Pull, not push: for each network with a trade house, in priority order, every
- * Keep line short of its target orders goods from the nearest allowed trade
+ * stock line short of its import target orders goods from the nearest allowed trade
  * house whose network has some to spare.
  */
 function plan(s: TradeState, ctx: Ctx): void {
@@ -267,13 +269,14 @@ function plan(s: TradeState, ctx: Ctx): void {
   }
   const best = (list: number[]) => Math.max(...list.map((h) => s.hPriority[h]!));
   const importers = [...byNet].sort((a, b) => best(b[1]) - best(a[1]) || a[0] - b[0]);
-  const keepLists = ctx.service('keepLists');
+  const stockLines = ctx.service('stockLines');
   const capacity = ctx.config.caravan.capacity;
 
   for (const [n, own] of importers) {
-    for (const line of keepLists.lines(n)) {
+    for (const line of stockLines.lines(n)) {
       const g = goodId(s, line.good);
-      let deficit = line.amount - net(ctx).stock(n, line.good) - inbound(s, ctx, n, g);
+      const target = importTarget(line);
+      let deficit = target - net(ctx).stock(n, line.good) - inbound(s, ctx, n, g);
       const spare = new Map<number, number>();
       /** Supplier and importer houses with no way between them, this round. */
       const blocked = new Set<number>();
@@ -285,7 +288,7 @@ function plan(s: TradeState, ctx: Ctx): void {
           const m = networkOf(s, ctx, y);
           if (m < 0 || m === n) continue;
           if (!spare.has(m)) {
-            const position = line.amount - deficit;
+            const position = target - deficit;
             spare.set(m, exportable(s, ctx, m, g, line, position));
           }
           if (spare.get(m)! <= 0) continue;
@@ -574,7 +577,7 @@ const STATE_NAMES = ['idle', 'out', 'back'];
 
 export const tradeModule = defineModule<TradeState, TradeConfig>({
   id: 'trade',
-  needs: ['world', 'pathfinding', 'network', 'keepLists', 'workforce'],
+  needs: ['world', 'pathfinding', 'network', 'stockLines', 'workforce'],
   defaults: TRADE_DEFAULTS,
 
   init(ctx) {
@@ -762,7 +765,7 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
 
   console: {
     'trade-house': {
-      help: "Place a trade house in a depot's area: it imports what the network's Keep list lacks, by caravan",
+      help: "Place a trade house in a depot's area: by caravan, it imports what the network's stock lines lack",
       usage: '<col> <row> [rotation 0..5]',
       command: 'trade/placeHouse',
       parse: placeArgs,
@@ -857,31 +860,28 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
       },
     },
     'trade-balance': {
-      help: 'Per Keep line of a network: stock, goods on the way in, promised exports, spare for a reserved importer',
+      help: 'Per stock line of a network: Min, Max, import target, stock, goods on the way in, promised exports, spare above Min',
       usage: '[network=0]',
       run(s, args, ctx) {
         maxArgs(args, 1);
         const n = intArg(args, 0, 'network', 0);
         return ctx
-          .service('keepLists')
+          .service('stockLines')
           .lines(n)
           .map((line) => {
             const g = s.goodIndex.get(line.good) ?? -1;
             const incoming = g < 0 ? 0 : inbound(s, ctx, n, g);
             const promised = g < 0 ? 0 : outgoing(s, ctx, n, g);
             const stock = net(ctx).stock(n, line.good);
-            const reserved = { good: line.good, amount: 0, available: false };
             return {
               good: line.good,
-              keep: line.amount,
-              flag: line.available ? 'available' : 'reserved',
+              min: line.min,
+              max: line.max,
+              importTo: line.toMax ? 'max' : 'min',
               stock,
               inbound: incoming,
               promised,
-              spare:
-                g < 0
-                  ? Math.max(0, line.available ? stock : stock - line.amount)
-                  : exportable(s, ctx, n, g, reserved, 0),
+              spare: Math.max(0, stock - promised - line.min),
             };
           });
       },

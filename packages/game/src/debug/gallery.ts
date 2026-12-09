@@ -37,6 +37,8 @@ interface GalleryApi {
   focus(id: string, zoom?: number): void;
   pause(paused: boolean): void;
   step(ms?: number): void;
+  /** Pause and set the animation clock; at 0 every pacing figure is at its own tile. */
+  setClock(ms: number): void;
   setSeason(season: string | null): void;
   setHour(hour: number | null): void;
   setVariant(variant: number): void;
@@ -434,6 +436,10 @@ async function main(): Promise<void> {
     step(ms = 50) {
       api.pause(true);
       clockMs += ms;
+    },
+    setClock(ms) {
+      api.pause(true);
+      clockMs = ms;
     },
     setSeason(season) {
       renderer.setOverride('season', season);

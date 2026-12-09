@@ -85,13 +85,13 @@ describe('trade', () => {
     ]);
   });
 
-  it('imports what a Keep line lacks from a network with surplus, by caravan, without over-ordering', () => {
+  it('imports what a stock line lacks below Min from a network with surplus, by caravan, without over-ordering', () => {
     const sim = makeSim();
     twoNetworks(sim);
     command(sim, 'network/addStock', { network: B, good: 'iron', amount: 30 });
-    command(sim, 'network/setKeep', { network: A, good: 'iron', amount: 10 });
+    command(sim, 'network/setLine', { network: A, good: 'iron', min: 10, max: 10 });
     run(sim, 40);
-    // Pulled, and the order counts toward the Keep at once.
+    // Pulled, and the order counts toward the Min at once.
     expect(sim.query('trade-orders', [])).toMatchObject([
       { from: 1, to: 0, good: 'iron', amount: 6 },
       { from: 1, to: 0, good: 'iron', amount: 4 },
@@ -107,36 +107,51 @@ describe('trade', () => {
     expect(trade(sim).oFrom).toHaveLength(0);
   });
 
-  it('exports only stock above a reserved Keep line', () => {
+  it("never takes stock below the supplier's Min", () => {
     const sim = makeSim();
     twoNetworks(sim);
     command(sim, 'network/addStock', { network: B, good: 'iron', amount: 30 });
-    command(sim, 'network/setKeep', { network: B, good: 'iron', amount: 25 });
-    command(sim, 'network/setKeep', { network: A, good: 'iron', amount: 10 });
+    command(sim, 'network/setLine', { network: B, good: 'iron', min: 25, max: 25 });
+    command(sim, 'network/setLine', { network: A, good: 'iron', min: 10, max: 10 });
     run(sim, 1500);
     expect(stock(sim, A, 'iron')).toBe(5);
     expect(stock(sim, B, 'iron')).toBe(25);
   });
 
-  it('lets others take stock under an available line', () => {
+  it("exports stock between the supplier's Min and Max, and the supplier makes no order back", () => {
     const sim = makeSim();
     twoNetworks(sim);
-    command(sim, 'network/addStock', { network: B, good: 'iron', amount: 30 });
-    command(sim, 'network/setKeep', { network: B, good: 'iron', amount: 30, flag: 'available' });
-    command(sim, 'network/setKeep', { network: A, good: 'iron', amount: 10 });
+    command(sim, 'network/addStock', { network: B, good: 'iron', amount: 60 });
+    command(sim, 'network/setLine', { network: B, good: 'iron', min: 30, max: 60 });
+    command(sim, 'network/setLine', { network: A, good: 'iron', min: 10, max: 10 });
     run(sim, 1500);
     expect(stock(sim, A, 'iron')).toBe(10);
-    expect(stock(sim, B, 'iron')).toBe(20);
-    // B now lacks 10 too, but A holds it reserved: nothing goes back.
+    expect(stock(sim, B, 'iron')).toBe(50);
+    // B is below its Max but above its Min: it imports nothing, so nothing goes back.
     expect(trade(sim).oFrom).toHaveLength(0);
   });
 
-  it('evens out two available lines instead of passing goods back and forth', () => {
+  it('imports to Min by default, and to Max when the line says so', () => {
+    const sim = makeSim();
+    twoNetworks(sim);
+    command(sim, 'network/addStock', { network: B, good: 'iron', amount: 60 });
+    command(sim, 'network/setLine', { network: A, good: 'iron', min: 6, max: 30 });
+    run(sim, 1500);
+    expect(stock(sim, A, 'iron')).toBe(6);
+    command(sim, 'network/setLine', { network: A, good: 'iron', min: 6, max: 30, toMax: true });
+    run(sim, 2500);
+    expect(stock(sim, A, 'iron')).toBe(30);
+    expect(sim.query('trade-balance', [String(A)])).toMatchObject([
+      { good: 'iron', min: 6, max: 30, importTo: 'max', stock: 30, spare: 24 },
+    ]);
+  });
+
+  it('evens out two hubs instead of passing goods back and forth', () => {
     const sim = makeSim();
     twoNetworks(sim);
     command(sim, 'network/addStock', { network: B, good: 'iron', amount: 20 });
-    command(sim, 'network/setKeep', { network: A, good: 'iron', amount: 20, flag: 'available' });
-    command(sim, 'network/setKeep', { network: B, good: 'iron', amount: 20, flag: 'available' });
+    command(sim, 'network/setLine', { network: A, good: 'iron', min: 0, max: 20, toMax: true });
+    command(sim, 'network/setLine', { network: B, good: 'iron', min: 0, max: 20, toMax: true });
     run(sim, 1500);
     expect(stock(sim, A, 'iron')).toBe(10);
     expect(stock(sim, B, 'iron')).toBe(10);
@@ -148,6 +163,22 @@ describe('trade', () => {
     expect(orders).toBe(0);
   });
 
+  it("replays older saves' Keep commands: available = Min 0, import to Max", () => {
+    const sim = makeSim();
+    twoNetworks(sim);
+    command(sim, 'network/addStock', { network: B, good: 'iron', amount: 30 });
+    command(sim, 'network/setKeep', { network: B, good: 'iron', amount: 30, flag: 'available' });
+    command(sim, 'network/setLine', { network: A, good: 'iron', min: 10, max: 10 });
+    run(sim, 1500);
+    expect(stock(sim, A, 'iron')).toBe(10);
+    expect(stock(sim, B, 'iron')).toBe(20);
+    // B lacks 10 of its Max and imports to Max, but A's line is Min 10 = Max: nothing goes back.
+    expect(trade(sim).oFrom).toHaveLength(0);
+    expect(sim.query('trade-balance', [String(B)])).toMatchObject([
+      { good: 'iron', min: 0, max: 30, importTo: 'max' },
+    ]);
+  });
+
   it('trades only between linked houses once a house has links', () => {
     const sim = makeSim();
     twoNetworks(sim);
@@ -157,7 +188,7 @@ describe('trade', () => {
     run(sim, 1);
     command(sim, 'trade/link', { a: 0, b: 2 });
     command(sim, 'network/addStock', { network: B, good: 'iron', amount: 30 });
-    command(sim, 'network/setKeep', { network: A, good: 'iron', amount: 10 });
+    command(sim, 'network/setLine', { network: A, good: 'iron', min: 10, max: 10 });
     run(sim, 300);
     expect(stock(sim, A, 'iron')).toBe(0);
     expect(trade(sim).oFrom).toHaveLength(0);
@@ -176,8 +207,8 @@ describe('trade', () => {
     run(sim, 1);
     command(sim, 'trade/setPriority', { house: 2, priority: 5 });
     command(sim, 'network/addStock', { network: B, good: 'iron', amount: 6 });
-    command(sim, 'network/setKeep', { network: A, good: 'iron', amount: 6 });
-    command(sim, 'network/setKeep', { network: 2, good: 'iron', amount: 6 });
+    command(sim, 'network/setLine', { network: A, good: 'iron', min: 6, max: 6 });
+    command(sim, 'network/setLine', { network: 2, good: 'iron', min: 6, max: 6 });
     run(sim, 1500);
     expect(stock(sim, 2, 'iron')).toBe(6);
     expect(stock(sim, A, 'iron')).toBe(0);
@@ -187,7 +218,7 @@ describe('trade', () => {
     const sim = makeSim();
     twoNetworks(sim);
     command(sim, 'network/addStock', { network: B, good: 'iron', amount: 60 });
-    command(sim, 'network/setKeep', { network: A, good: 'iron', amount: 60 });
+    command(sim, 'network/setLine', { network: A, good: 'iron', min: 60, max: 60 });
     run(sim, 2500);
     // Halfway between the houses, far outside both depot areas: only caravans walk there.
     const tiles = sim.query('wear', ['35', '30', '3']) as { wear: number }[];
@@ -199,8 +230,8 @@ describe('trade', () => {
     const sim = makeSim();
     twoNetworks(sim);
     command(sim, 'network/addStock', { network: B, good: 'iron', amount: 30 });
-    command(sim, 'network/setKeep', { network: A, good: 'iron', amount: 10 });
-    command(sim, 'network/setKeep', { network: B, good: 'iron', amount: 1 });
+    command(sim, 'network/setLine', { network: A, good: 'iron', min: 10, max: 10 });
+    command(sim, 'network/setLine', { network: B, good: 'iron', min: 1, max: 1 });
     run(sim, 15);
     command(sim, 'trade/removeHouse', { house: 0 });
     run(sim, 1500);
@@ -214,7 +245,7 @@ describe('trade', () => {
       const sim = makeSim({}, 7);
       twoNetworks(sim);
       command(sim, 'network/addStock', { network: B, good: 'iron', amount: 40 });
-      command(sim, 'network/setKeep', { network: A, good: 'iron', amount: 25 });
+      command(sim, 'network/setLine', { network: A, good: 'iron', min: 25, max: 25 });
       run(sim, 800);
       return sim.hash();
     };
