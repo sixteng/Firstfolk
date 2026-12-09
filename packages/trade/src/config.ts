@@ -22,6 +22,11 @@ export interface TradeConfig {
   maxCaravans: number;
   /** Importers look for suppliers every this many ticks. */
   planEvery: number;
+  /**
+   * A placed trade house is a construction site first ('construction/start',
+   * kind "trade-house"): no caravans or links until it is finished.
+   */
+  constructHouses: boolean;
 }
 
 export const TRADE_DEFAULTS: TradeConfig = {
@@ -29,6 +34,7 @@ export const TRADE_DEFAULTS: TradeConfig = {
   caravansPerHouse: 2,
   maxCaravans: 6,
   planEvery: 50,
+  constructHouses: false,
 };
 
 export function checkConfig(c: TradeConfig): void {

@@ -52,6 +52,18 @@ export interface ProductionConfig {
   defaultBuildTicks: number;
   /** Builders a construction site asks for. */
   buildersPerSite: number;
+  /**
+   * What other modules' sites cost to put up, by the kind they name in
+   * 'construction/start' (house, depot, trade-house). A kind not listed uses
+   * the defaults. A list, so mods replace it whole.
+   */
+  siteCosts: SiteCost[];
+}
+
+export interface SiteCost {
+  kind: string;
+  cost: { good: string; amount: number }[];
+  ticks: number;
 }
 
 export interface FallbackTool {
@@ -76,6 +88,7 @@ export const PRODUCTION_DEFAULTS: ProductionConfig = {
   defaultBuildCost: [{ good: 'planks', amount: 2 }],
   defaultBuildTicks: 300,
   buildersPerSite: 1,
+  siteCosts: [],
 };
 
 /** Why a building is or is not working. Shown as an icon in the UI. */
@@ -145,12 +158,25 @@ export interface ProductionState {
   builders: number[];
   /** Per building, per entry of its cost: units still to arrive. Empty once finished. */
   buildNeed: number[][];
+  /**
+   * Other modules' construction sites (houses, depots, trade houses), one
+   * array per field like buildings. `cSite` is -1 once finished or cancelled.
+   */
+  cSite: number[];
+  cKind: string[];
+  cCol: number[];
+  cRow: number[];
+  cBuilt: number[];
+  cBuilders: number[];
+  cNeed: number[][];
   /** Ration cap per network and building type, as a tier index. Key: network * 1024 + type. */
   rationCaps: Map<number, number>;
   /** Blocked inputs. Key: (network * 1024 + type) * 4096 + good index. */
   blocked: Set<number>;
   /** site id → building id. Derived from `site`, not hashed. */
   bySite: Map<number, number>;
+  /** site id → index in the c* arrays, for sites still being built. Derived, not hashed. */
+  bySiteC: Map<number, number>;
 }
 
 export interface BuildingSnapshot {
@@ -176,8 +202,21 @@ export interface BuildingSnapshot {
   materials?: Record<string, { have: number; need: number }>;
 }
 
+/** Another module's site while it is being built. */
+export interface SiteSnapshot {
+  site: number;
+  kind: string;
+  col: number;
+  row: number;
+  construction: number;
+  builders: number;
+  materials: Record<string, { have: number; need: number }>;
+}
+
 export interface ProductionSnapshot {
   buildings: BuildingSnapshot[];
+  /** Houses, depots and trade houses under construction. */
+  sites: SiteSnapshot[];
 }
 
 declare module '@game/sim' {
@@ -443,29 +482,22 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
   function tickSite(s: ProductionState, b: number, network: number, ctx: Ctx): void {
     s.status[b] = Status.UnderConstruction;
     const cost = buildCostOf(s.tables.buildings[s.type[b]!]!, ctx.config);
-    const total = cost.ticks * 100;
-    let units = 0;
-    let missing = 0;
-    cost.goods.forEach((c, i) => {
-      units += c.amount;
-      missing += s.buildNeed[b]![i]!;
-    });
-    // Work goes no further than the goods on site allow.
-    const cap = units === 0 ? total : Math.floor((total * (units - missing)) / units);
-    const workforce = ctx.service('workforce');
-    const want = s.built[b]! < cap ? ctx.config.buildersPerSite : 0;
-    if (network >= 0 && (ctx.tick + b) % ctx.config.refreshTicks === 0 && s.builders[b]! < want)
-      s.builders[b]! += workforce.claim(s.site[b]!, want - s.builders[b]!);
-    if (s.builders[b]! === 0) return;
-    const speed = workforce.efficiency(s.site[b]!, s.col[b]!, s.row[b]!);
-    s.built[b] = Math.min(cap, s.built[b]! + s.builders[b]! * speed);
-    if (s.built[b]! < total) return;
-    workforce.release(s.site[b]!, s.builders[b]!);
-    s.builders[b] = 0;
-    s.built[b] = -1;
-    s.buildNeed[b] = [];
+    const work = { built: s.built, builders: s.builders, need: s.buildNeed };
+    if (!advanceSite(work, b, s.site[b]!, s.col[b]!, s.row[b]!, cost, network, ctx)) return;
     s.status[b] = Status.NoWorkers;
     ctx.emit('production/built', { building: b });
+  }
+
+  /** Another module's site: built like a building, then handed back with 'construction/finished'. */
+  function tickForeignSite(s: ProductionState, c: number, ctx: Ctx): void {
+    const site = s.cSite[c]!;
+    const network = ctx.service('network').networkOf(site);
+    const cost = siteCostOf(s.cKind[c]!, ctx.config);
+    const work = { built: s.cBuilt, builders: s.cBuilders, need: s.cNeed };
+    if (!advanceSite(work, c, site, s.cCol[c]!, s.cRow[c]!, cost, network, ctx)) return;
+    s.cSite[c] = -1;
+    s.bySiteC.delete(site);
+    ctx.emit('construction/finished', { site });
   }
 
   function tickBuilding(s: ProductionState, b: number, ctx: Ctx): void {
@@ -574,6 +606,14 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         built: [],
         builders: [],
         buildNeed: [],
+        cSite: [],
+        cKind: [],
+        cCol: [],
+        cRow: [],
+        cBuilt: [],
+        cBuilders: [],
+        cNeed: [],
+        bySiteC: new Map(),
       };
     },
 
@@ -581,6 +621,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
       for (let b = 0; b < s.type.length; b++) {
         if (s.type[b] !== REMOVED) tickBuilding(s, b, ctx);
       }
+      for (let c = 0; c < s.cSite.length; c++) if (s.cSite[c]! >= 0) tickForeignSite(s, c, ctx);
     },
 
     commands: {
@@ -789,6 +830,15 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
           return out;
         },
       },
+      sites: {
+        help: 'Houses, depots and trade houses under construction: materials, builders, progress',
+        run(s, args, ctx) {
+          maxArgs(args, 0);
+          const out: SiteSnapshot[] = [];
+          for (let c = 0; c < s.cSite.length; c++) if (s.cSite[c]! >= 0) out.push(siteInfo(s, c, ctx.config));
+          return out;
+        },
+      },
       building: {
         help: "One building's full state: buffers, doorstep, food and tools",
         usage: '<id>',
@@ -916,20 +966,46 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     },
 
     on: {
+      'construction/start'(s, { site, kind, col, row }, ctx) {
+        if (!isInt(site) || typeof kind !== 'string' || !isInt(col) || !isInt(row)) return;
+        if (!ctx.config.construction) {
+          ctx.emit('construction/finished', { site });
+          return;
+        }
+        const cost = siteCostOf(kind, ctx.config);
+        s.bySiteC.set(site, s.cSite.length);
+        s.cSite.push(site);
+        s.cKind.push(kind);
+        s.cCol.push(col);
+        s.cRow.push(row);
+        s.cBuilt.push(0);
+        s.cBuilders.push(0);
+        s.cNeed.push(cost.goods.map((c) => c.amount));
+        const net = ctx.service('network');
+        for (const c of cost.goods) net.request(site, c.good, c.amount);
+      },
+
+      'construction/cancel'(s, { site }, ctx) {
+        const c = s.bySiteC.get(site);
+        if (c === undefined) return;
+        ctx.service('workforce').release(site, s.cBuilders[c]!);
+        s.cBuilders[c] = 0;
+        s.cSite[c] = -1;
+        s.bySiteC.delete(site);
+      },
+
       'network/delivered'(s, { site, good, amount }, ctx) {
+        const c = s.bySiteC.get(site);
+        if (c !== undefined) {
+          takeDelivery(s.cNeed[c]!, siteCostOf(s.cKind[c]!, ctx.config).goods, good, amount);
+          return;
+        }
         const b = goodsAt(s, site);
         if (b === undefined) return;
         const def = s.tables.buildings[s.type[b]!]!;
         if (s.built[b]! >= 0) {
           // A construction site: the goods go into the building.
-          const need = s.buildNeed[b]!;
-          let left = amount;
-          buildCostOf(def, ctx.config).goods.forEach((c, i) => {
-            if (c.good !== good || left === 0) return;
-            const n = Math.min(left, need[i]!);
-            need[i]! -= n;
-            left -= n;
-          });
+          takeDelivery(s.buildNeed[b]!, buildCostOf(def, ctx.config).goods, good, amount);
           return;
         }
         const local = def.bufferGoods.indexOf(good);
@@ -1004,15 +1080,100 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
       }
       hashSorted(h, [...s.rationCaps.keys()], (k) => h.i32(k).i32(s.rationCaps.get(k)!));
       hashSorted(h, [...s.blocked], (k) => h.i32(k));
+      for (const list of [s.cSite, s.cCol, s.cRow, s.cBuilt, s.cBuilders]) ints(list);
+      for (let c = 0; c < s.cSite.length; c++) {
+        h.u32(hashString(s.cKind[c]!));
+        ints(s.cNeed[c]!);
+      }
     },
 
     snapshot(s, ctx): ProductionSnapshot {
       const buildings: BuildingSnapshot[] = [];
       for (let b = 0; b < s.type.length; b++)
         if (s.type[b] !== REMOVED) buildings.push(buildingInfo(s, b, ctx.config));
-      return { buildings };
+      const sites: SiteSnapshot[] = [];
+      for (let c = 0; c < s.cSite.length; c++) if (s.cSite[c]! >= 0) sites.push(siteInfo(s, c, ctx.config));
+      return { buildings, sites };
     },
   });
+}
+
+type Cost = { goods: { good: string; amount: number }[]; ticks: number };
+
+/**
+ * One tick of work on a construction site, for buildings and other modules'
+ * sites alike. Returns true when the site is finished (its builders are
+ * released and `built` is -1).
+ */
+function advanceSite(
+  work: { built: number[]; builders: number[]; need: number[][] },
+  i: number,
+  site: number,
+  col: number,
+  row: number,
+  cost: Cost,
+  network: number,
+  ctx: Ctx,
+): boolean {
+  const total = cost.ticks * 100;
+  let units = 0;
+  let missing = 0;
+  cost.goods.forEach((c, k) => {
+    units += c.amount;
+    missing += work.need[i]![k]!;
+  });
+  // Work goes no further than the goods on site allow.
+  const cap = units === 0 ? total : Math.floor((total * (units - missing)) / units);
+  const workforce = ctx.service('workforce');
+  const want = work.built[i]! < cap ? ctx.config.buildersPerSite : 0;
+  if (network >= 0 && (ctx.tick + i) % ctx.config.refreshTicks === 0 && work.builders[i]! < want)
+    work.builders[i]! += workforce.claim(site, want - work.builders[i]!);
+  if (work.builders[i]! === 0) return false;
+  const speed = workforce.efficiency(site, col, row);
+  work.built[i] = Math.min(cap, work.built[i]! + work.builders[i]! * speed);
+  if (work.built[i]! < total) return false;
+  workforce.release(site, work.builders[i]!);
+  work.builders[i] = 0;
+  work.built[i] = -1;
+  work.need[i] = [];
+  return true;
+}
+
+/** Goods delivered to a site: they count off what it still needs, entry by entry. */
+function takeDelivery(need: number[], goods: Cost['goods'], good: string, amount: number): void {
+  let left = amount;
+  goods.forEach((c, i) => {
+    if (c.good !== good || left === 0) return;
+    const n = Math.min(left, need[i]!);
+    need[i]! -= n;
+    left -= n;
+  });
+}
+
+/** What another module's site costs: `siteCosts` for its kind, or the defaults. */
+function siteCostOf(kind: string, config: ProductionConfig): Cost {
+  const own = config.siteCosts.find((c) => c.kind === kind);
+  if (own && own.ticks > 0) return { goods: own.cost, ticks: own.ticks };
+  return { goods: config.defaultBuildCost, ticks: Math.max(1, config.defaultBuildTicks) };
+}
+
+function siteInfo(s: ProductionState, c: number, config: ProductionConfig): SiteSnapshot {
+  const cost = siteCostOf(s.cKind[c]!, config);
+  const materials: Record<string, { have: number; need: number }> = {};
+  cost.goods.forEach((g, i) => {
+    const m = (materials[g.good] ??= { have: 0, need: 0 });
+    m.need += g.amount;
+    m.have += g.amount - s.cNeed[c]![i]!;
+  });
+  return {
+    site: s.cSite[c]!,
+    kind: s.cKind[c]!,
+    col: s.cCol[c]!,
+    row: s.cRow[c]!,
+    construction: Math.min(99, Math.floor(s.cBuilt[c]! / cost.ticks)),
+    builders: s.cBuilders[c]!,
+    materials,
+  };
 }
 
 /** What a building type costs to put up: its data, or the config's defaults when the data gives none. */

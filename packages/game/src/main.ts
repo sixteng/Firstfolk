@@ -84,6 +84,8 @@ const NO_RESOURCE = 6;
 
 /** Ids for trade houses and caravans among buildings and porters, clear of theirs. */
 const TRADE_IDS = 1_000_000;
+/** Frame ids for other modules' construction sites, by site id. */
+const SITE_IDS = 2_000_000;
 
 /** Caravans for the renderer, laid out like porters, their goods by logistics' index. */
 function caravansOf(logistics?: LogisticsSnapshot, trade?: TradeSnapshot): Int32Array | undefined {
@@ -128,6 +130,18 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
         workers: b.workers,
         ...(b.construction !== undefined ? { construction: b.construction, builders: b.builders ?? 0 } : {}),
         ...(b.status === NO_RESOURCE ? { noResource: true } : {}),
+      })) ?? []),
+      // Houses, depots and trade houses under construction draw as sites.
+      ...(production?.sites.map((c) => ({
+        id: SITE_IDS + c.site,
+        type: c.kind,
+        col: c.col,
+        row: c.row,
+        level: 0,
+        working: false,
+        workers: 0,
+        construction: c.construction,
+        builders: c.builders,
       })) ?? []),
       // Trade houses draw as a building type until they have their own art.
       ...(trade?.houses.map((h) => ({

@@ -76,5 +76,16 @@ declare module '@game/sim' {
     'network/delivered': SiteGoods;
     /** Goods were taken from a site's doorstep. */
     'network/pickedUp': SiteGoods;
+    /**
+     * Another module put up a site that must be built first (a house, depot or
+     * trade house). `kind` picks its cost in `production.siteCosts`. Production
+     * asks the network for the goods and a builder from the workforce, and
+     * answers with 'construction/finished'.
+     */
+    'construction/start': { site: number; kind: string; col: number; row: number };
+    /** That site is gone before it was finished: its builder goes home. */
+    'construction/cancel': { site: number };
+    /** The site is built: its owner may start using it. */
+    'construction/finished': { site: number };
   }
 }

@@ -32,6 +32,11 @@ export interface TradeState {
   width: number;
   goods: string[];
 
+  /** Trade houses being built: their site and tile; -1 once finished or removed. */
+  bSite: number[];
+  bCol: number[];
+  bRow: number[];
+
   // Trade houses. hAlive 0 = removed.
   hCol: number[];
   hRow: number[];
@@ -444,19 +449,32 @@ function footprintChanged(s: TradeState, ctx: Ctx, col: number, row: number): vo
 
 // --- Houses ------------------------------------------------------------------------
 
-function placeHouse(s: TradeState, ctx: Ctx, col: number, row: number): number {
+function placeHouse(s: TradeState, ctx: Ctx, col: number, row: number, built = -1): number {
   const world = ctx.service('world');
   if (!world.layers.inBounds(col, row)) return -1;
-  for (const h of liveHouses(s)) if (s.hCol[h] === col && s.hRow[h] === row) return -1;
-  const p = profileOf(ctx);
-  // Walkers must reach it from some side (its door comes later, from World).
-  const walkable = offsetSteps(row).some(([dc, dr]) => pf(ctx).stepCost(p, col + dc, row + dr, col, row) > 0);
-  if (!walkable) return -1;
-  const site = net(ctx).addSite(col, row);
-  // A trade house belongs to a network: it must stand in a depot's area.
-  if (net(ctx).networkOf(site) < 0) {
-    net(ctx).removeSite(site);
-    return -1;
+  let site = built;
+  if (site < 0) {
+    for (const h of liveHouses(s)) if (s.hCol[h] === col && s.hRow[h] === row) return -1;
+    const p = profileOf(ctx);
+    // Walkers must reach it from some side (its door comes later, from World).
+    const walkable = offsetSteps(row).some(
+      ([dc, dr]) => pf(ctx).stepCost(p, col + dc, row + dr, col, row) > 0,
+    );
+    if (!walkable) return -1;
+    site = net(ctx).addSite(col, row);
+    // A trade house belongs to a network: it must stand in a depot's area.
+    if (net(ctx).networkOf(site) < 0) {
+      net(ctx).removeSite(site);
+      return -1;
+    }
+    if (ctx.config.constructHouses) {
+      // A construction site first: it becomes a trade house once 'construction/finished' says so.
+      s.bSite.push(site);
+      s.bCol.push(col);
+      s.bRow.push(row);
+      ctx.emit('construction/start', { site, kind: 'trade-house', col, row });
+      return -1;
+    }
   }
   const h = s.hAlive.length;
   s.hCol.push(col);
@@ -519,6 +537,8 @@ export interface TradeHouseSnapshot {
 
 export interface TradeSnapshot {
   houses: TradeHouseSnapshot[];
+  /** Trade houses being built: col, row. */
+  building?: { col: number; row: number }[];
   goods: string[];
   /** Travelling caravans: col, row, good index (-1 = empty), caravan id, per caravan. */
   caravans: Int32Array;
@@ -557,6 +577,9 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
     return {
       width: ctx.service('world').layers.widthTiles,
       goods: [],
+      bSite: [],
+      bCol: [],
+      bRow: [],
       hCol: [],
       hRow: [],
       hSite: [],
@@ -649,6 +672,12 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
   },
 
   on: {
+    'construction/finished'(s, { site }, ctx) {
+      const b = s.bSite.indexOf(site);
+      if (b < 0) return;
+      s.bSite[b] = -1;
+      placeHouse(s, ctx, s.bCol[b]!, s.bRow[b]!, site);
+    },
     'world/footprint'(s, { col, row, occupied }, ctx) {
       if (occupied) footprintChanged(s, ctx, col, row);
     },
@@ -685,6 +714,9 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
     h.u32(s.goods.length);
     for (const g of s.goods) h.string(g);
     for (const list of [
+      s.bSite,
+      s.bCol,
+      s.bRow,
       s.hCol,
       s.hRow,
       s.hSite,
@@ -871,6 +903,14 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
       if (st !== Caravan.Out && st !== Caravan.Back) continue;
       caravans.push(tileCol(s, s.cTile[c]!), tileRow(s, s.cTile[c]!), s.cGood[c]!, c);
     }
-    return { houses: houseSnapshots(s, ctx), goods: [...s.goods], caravans: Int32Array.from(caravans) };
+    const building: { col: number; row: number }[] = [];
+    for (let b = 0; b < s.bSite.length; b++)
+      if (s.bSite[b]! >= 0) building.push({ col: s.bCol[b]!, row: s.bRow[b]! });
+    return {
+      houses: houseSnapshots(s, ctx),
+      building,
+      goods: [...s.goods],
+      caravans: Int32Array.from(caravans),
+    };
   },
 });

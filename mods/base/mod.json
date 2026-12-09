@@ -240,9 +240,10 @@
         }
       ],
       "startDepot": true,
+      "constructDepots": true,
       "startStock": [
         { "good": "tools", "amount": 16 },
-        { "good": "planks", "amount": 14 },
+        { "good": "planks", "amount": 22 },
         { "good": "stone", "amount": 10 },
         { "good": "logs", "amount": 8 },
         { "good": "firewood", "amount": 12 },
@@ -270,13 +271,15 @@
       }
     },
     "population": {
-      "start": { "settlers": 20, "quarters": 20, "clothed": true, "atStart": true }
+      "start": { "settlers": 20, "quarters": 20, "clothed": true, "atStart": true },
+      "constructHouses": true
     },
     "trade": {
       "caravan": { "profile": "porter", "speed": 10, "capacity": 6, "wearSteps": 3 },
       "caravansPerHouse": 2,
       "maxCaravans": 6,
-      "planEvery": 50
+      "planEvery": 50,
+      "constructHouses": true
     },
     "production": {
       "maxChainSteps": 4,
@@ -289,7 +292,30 @@
       "defaultRationCap": "simple",
       "bufferCycles": 2,
       "doorstepLimit": 6,
-      "construction": true
+      "construction": true,
+      "siteCosts": [
+        {
+          "kind": "house",
+          "cost": [{ "good": "planks", "amount": 2 }],
+          "ticks": 240
+        },
+        {
+          "kind": "depot",
+          "cost": [
+            { "good": "planks", "amount": 3 },
+            { "good": "stone", "amount": 2 }
+          ],
+          "ticks": 360
+        },
+        {
+          "kind": "trade-house",
+          "cost": [
+            { "good": "planks", "amount": 3 },
+            { "good": "stone", "amount": 2 }
+          ],
+          "ticks": 420
+        }
+      ]
     }
   }
 }

@@ -13,10 +13,12 @@ describe('settlement scenario', () => {
     expect(replay.stats['hash']).toBe(a.hash);
   }, 20_000); // three 12-day games: slow when the whole suite runs at once
 
-  it('builds an outpost with trade and finds no porter deadlocks early on', () => {
+  it('starts an outpost and finds no porter deadlocks early on', () => {
     const r = runSettlementScenario({ seed: 1, days: 12 });
     expect(r.samples.length).toBe(12);
-    expect((r.stats['trade-stats'] as { tradeHouses: number }).tradeHouses).toBe(2);
+    // The outpost depot is ordered; it is a construction site that home supplies.
+    // (Trade houses follow once it is built: too late for 12 days at today's balance.)
+    expect(r.replay).toContain('logistics/placeDepot');
     expect(r.findings.filter((f) => f.kind === 'deadlock' || f.kind === 'population')).toEqual([]);
   });
 });

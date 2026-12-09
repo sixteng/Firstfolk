@@ -73,7 +73,16 @@ describe('sim console', () => {
 
 describe('population console', () => {
   it('founds a settlement, places houses and reports per network', () => {
-    const { sim } = createGameSim(5);
+    // Houses stand at once here (construction.test.ts builds them).
+    const { sim } = createGameSim(5, [
+      {
+        id: 'instant-houses',
+        version: '0.0.0',
+        title: 'Houses without construction',
+        dependencies: ['base'],
+        config: { population: { constructHouses: false } },
+      },
+    ]);
     const c = new SimConsole(sim, { seed: 5 });
     // Houses must stand in a depot's area to be in a network: build next to the start depot.
     const [depot] = c.exec('depots').value as { col: number; row: number }[];
@@ -263,7 +272,10 @@ describe('logistics and pathfinding console', () => {
         version: '0.0.0',
         title: 'Small flat test map',
         dependencies: ['base'],
-        config: { world: { widthChunks: 2, heightChunks: 2, generator: 'flat' } },
+        config: {
+          world: { widthChunks: 2, heightChunks: 2, generator: 'flat' },
+          logistics: { constructDepots: false },
+        },
       },
     ]).sim;
     const c = new SimConsole(sim, { seed: 2 });

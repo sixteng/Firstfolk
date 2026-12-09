@@ -60,6 +60,14 @@ export interface LogisticsState {
   dSite: number[];
   /** 1 when paths in the depot's cost field changed since it was computed. */
   dFieldStale: number[];
+  /**
+   * Depots being built: their site and tile. Not depots yet (no id, porters,
+   * stock or area); -1 once finished. Their site is served by the nearest
+   * depot, however far, so the goods and the builder can get there.
+   */
+  bSite: number[];
+  bCol: number[];
+  bRow: number[];
   dStock: number[][];
   /** Units being carried into this depot. They count as network stock and use storage. */
   dIncoming: number[][];
@@ -194,17 +202,41 @@ function markFieldsStale(s: LogisticsState, ctx: Ctx, chunk: number): void {
 }
 
 /** The depot whose area covers a tile: the nearest, ties to the lowest id. */
-function coverDepot(s: LogisticsState, ctx: Ctx, col: number, row: number): number {
+function coverDepot(s: LogisticsState, ctx: Ctx, col: number, row: number, anyDistance = false): number {
   let best = -1;
   let bestDist = Infinity;
   for (const d of liveDepots(s)) {
     const k = dist(col, row, s.dCol[d]!, s.dRow[d]!);
-    if (k <= level(s, ctx, d).radius && k < bestDist) {
+    if ((anyDistance || k <= level(s, ctx, d).radius) && k < bestDist) {
       best = d;
       bestDist = k;
     }
   }
   return best;
+}
+
+/** Is this site a depot being built? */
+const buildingDepot = (s: LogisticsState, site: number): boolean => s.bSite.includes(site);
+
+/**
+ * The depot that serves a site: the nearest whose area covers it; for a depot
+ * being built outside every area, the nearest at all, so its goods and its
+ * builder can still come.
+ */
+function serveDepot(s: LogisticsState, ctx: Ctx, site: number): number {
+  const d = coverDepot(s, ctx, s.sCol[site]!, s.sRow[site]!);
+  if (d >= 0 || !buildingDepot(s, site)) return d;
+  return coverDepot(s, ctx, s.sCol[site]!, s.sRow[site]!, true);
+}
+
+/** The way from depot d to a site: its cost field, or a route when the site lies beyond it. */
+function pathToSite(s: LogisticsState, ctx: Ctx, d: number, site: number): Int32Array | null {
+  const field = s.fields[d];
+  const col = s.sCol[site]!;
+  const row = s.sRow[site]!;
+  if (field && field.costAt(col, row) >= 0) return field.pathFromOrigin(col, row);
+  if (!buildingDepot(s, site)) return null;
+  return pf(ctx).route(profileOf(ctx), s.dCol[d]!, s.dRow[d]!, col, row);
 }
 
 /**
@@ -265,7 +297,7 @@ function recomputeNetworks(s: LogisticsState, ctx: Ctx): void {
 
   s.depotSites = s.dLevel.map(() => []);
   for (let site = 0; site < s.sCol.length; site++) {
-    s.sDepot[site] = s.sAlive[site] ? coverDepot(s, ctx, s.sCol[site]!, s.sRow[site]!) : -1;
+    s.sDepot[site] = s.sAlive[site] ? serveDepot(s, ctx, site) : -1;
     if (s.sDepot[site]! >= 0) s.depotSites[s.sDepot[site]!]!.push(site);
   }
 }
@@ -296,13 +328,7 @@ function emitBunks(s: LogisticsState, ctx: Ctx, d: number): void {
 /** Whether porters can walk onto a tile: a depot must stand on such ground. */
 function walkable(ctx: Ctx, col: number, row: number): boolean {
   const p = profileOf(ctx);
-  for (const [nc, nr] of [
-    [col + 1, row],
-    [col - 1, row],
-  ] as const) {
-    if (pf(ctx).stepCost(p, nc, nr, col, row) > 0) return true;
-  }
-  return false;
+  return offsetSteps(row).some(([dc, dr]) => pf(ctx).stepCost(p, col + dc, row + dr, col, row) > 0);
 }
 
 /** The live site standing on a tile, or -1. Depots, houses and buildings all have one. */
@@ -332,10 +358,10 @@ function addBuildVeto(s: LogisticsState, ctx: Ctx): void {
   });
 }
 
-function placeDepot(s: LogisticsState, ctx: Ctx, col: number, row: number): number {
+function placeDepot(s: LogisticsState, ctx: Ctx, col: number, row: number, site = -1): number {
   const world = ctx.service('world');
   if (!world.layers.inBounds(col, row)) return -1;
-  if (!walkable(ctx, col, row)) return -1;
+  if (site < 0 && !walkable(ctx, col, row)) return -1;
   for (const d of liveDepots(s)) if (s.dCol[d] === col && s.dRow[d] === row) return -1;
 
   const d = s.dLevel.length;
@@ -355,7 +381,7 @@ function placeDepot(s: LogisticsState, ctx: Ctx, col: number, row: number): numb
   s.dSite.push(-1);
   s.dFieldStale.push(0);
   recomputeNetworks(s, ctx);
-  s.dSite[d] = addSite(s, ctx, col, row);
+  s.dSite[d] = site >= 0 ? site : addSite(s, ctx, col, row);
   computeField(s, ctx, d);
   emitBunks(s, ctx, d);
   return d;
@@ -636,20 +662,26 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
     for (const i of openHere[d]!) {
       if (idle[d]!.length === 0) break;
       const site = s.rSite[i]!;
-      if (field.costAt(s.sCol[site]!, s.sRow[site]!) < 0) continue;
+      const far = field.costAt(s.sCol[site]!, s.sRow[site]!) < 0;
+      if (far && !buildingDepot(s, site)) continue;
       const g = s.rGood[i]!;
+      let way: Int32Array | null | undefined;
       while (s.rOpen[i]! > 0 && idle[d]!.length > 0) {
         if (val(s.dStock, d, g) > 0) {
+          way ??= pathToSite(s, ctx, d, site);
+          if (!way) break;
           const p = take(d);
           add(s.dStock, d, g, -1);
           s.pState[p] = Porter.Carry;
           s.pGood[p] = g;
           s.pDestKind[p] = DEST_SITE;
           s.pDest[p] = site;
-          setPath(s, p, field.pathFromOrigin(s.sCol[site]!, s.sRow[site]!)!);
+          setPath(s, p, way.slice());
           s.rOpen[i]!--;
           continue;
         }
+        // A far site gets its goods from the depot's stock only.
+        if (far) break;
         let src = -1;
         let best = Infinity;
         for (const other of s.depotSites[d]!) {
@@ -1013,6 +1045,8 @@ export interface DepotSnapshot {
 
 export interface LogisticsSnapshot {
   depots: DepotSnapshot[];
+  /** Depots being built: col, row. */
+  building?: { col: number; row: number }[];
   /** Walking porters: col, row, good index (-1 = empty hands), porter id, per porter. */
   porters: Int32Array;
   goods: string[];
@@ -1064,6 +1098,9 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       dNetwork: [],
       dSite: [],
       dFieldStale: [],
+      bSite: [],
+      bCol: [],
+      bRow: [],
       dStock: [],
       dIncoming: [],
       dInbound: [],
@@ -1203,8 +1240,24 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
     'logistics/placeDepot'(s, d, ctx) {
       const o = obj(d);
       if (!o || !isInt(o['col']) || !isInt(o['row'])) return;
-      if (ctx.service('world').permitBuild(o['col'], o['row'], 'depot'))
+      if (!ctx.service('world').permitBuild(o['col'], o['row'], 'depot')) return;
+      if (!ctx.config.constructDepots) {
         placeDepot(s, ctx, o['col'], o['row']);
+        return;
+      }
+      if (!walkable(ctx, o['col'], o['row'])) return;
+      // A construction site first: it becomes a depot once 'construction/finished' says so.
+      s.bSite.push(-1);
+      s.bCol.push(o['col']);
+      s.bRow.push(o['row']);
+      const site = addSite(s, ctx, o['col'], o['row']);
+      s.bSite[s.bSite.length - 1] = site;
+      if (s.sDepot[site]! < 0) {
+        // Beyond every area: the nearest depot brings its goods.
+        s.sDepot[site] = serveDepot(s, ctx, site);
+        if (s.sDepot[site]! >= 0) s.depotSites[s.sDepot[site]!]!.push(site);
+      }
+      ctx.emit('construction/start', { site, kind: 'depot', col: o['col'], row: o['row'] });
     },
     /** { depot } */
     'logistics/removeDepot'(s, d, ctx) {
@@ -1275,6 +1328,12 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
   },
 
   on: {
+    'construction/finished'(s, { site }, ctx) {
+      const b = s.bSite.indexOf(site);
+      if (b < 0) return;
+      s.bSite[b] = -1;
+      placeDepot(s, ctx, s.bCol[b]!, s.bRow[b]!, site);
+    },
     'world/footprint'(s, { col, row, occupied }, ctx) {
       footprintChanged(s, ctx, col, row, occupied);
     },
@@ -1323,6 +1382,9 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       s.dNetwork,
       s.dSite,
       s.dFieldStale,
+      s.bSite,
+      s.bCol,
+      s.bRow,
       s.sCol,
       s.sRow,
       s.sAlive,
@@ -1647,6 +1709,15 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
         if (n > 0) piles.push(s.sCol[site]!, s.sRow[site]!, g, n);
       });
     }
-    return { depots, porters: Int32Array.from(walking), goods: [...s.goods], piles: Int32Array.from(piles) };
+    const building: { col: number; row: number }[] = [];
+    for (let b = 0; b < s.bSite.length; b++)
+      if (s.bSite[b]! >= 0) building.push({ col: s.bCol[b]!, row: s.bRow[b]! });
+    return {
+      depots,
+      building,
+      porters: Int32Array.from(walking),
+      goods: [...s.goods],
+      piles: Int32Array.from(piles),
+    };
   },
 });

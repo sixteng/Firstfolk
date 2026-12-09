@@ -226,12 +226,23 @@ export class ScenarioBot {
         return false;
       }
       if (!this.act(`depot ${at.col} ${at.row}`)) return false;
-      {
-        const placed = this.depots().find((d) => d.col === at.col && d.row === at.row);
-        if (placed) this.act(`porters ${placed.id} ${relayPorters}`);
-      }
+      // A new depot is a construction site first: wait until it is built.
+      const placed = this.waitForDepot(at);
+      if (!placed) return false;
+      this.act(`porters ${placed.id} ${relayPorters}`);
     }
     return false;
+  }
+
+  /**
+   * Wait, up to `days`, for a depot placed on a tile to be built: its goods
+   * and builder come from the nearest depot. Null, with a finding, if it isn't.
+   */
+  waitForDepot(at: Tile, days = 20): DepotInfo | null {
+    const built = () => this.depots().find((d) => d.col === at.col && d.row === at.row) ?? null;
+    for (let day = 0; day < days && !built(); day++) this.advanceDays(1);
+    if (!built()) this.finding('build', `the depot at ${at.col},${at.row} is not built after ${days} days`);
+    return built();
   }
 
   /** Place a building near a tile (inside the network's area). Returns its tile. */
@@ -526,8 +537,10 @@ export function settle(bot: ScenarioBot): void {
       const cand = bot.spot('depot', far, 10);
       if (cand && clear(cand)) at = cand;
     }
-    if (at && bot.act(`depot ${at.col} ${at.row}`)) {
-      outpost = bot.depots().find((d) => d.col === at.col && d.row === at.row)!.network;
+    // A new depot is a construction site first: home's porters bring its goods and a builder.
+    const built = at && bot.act(`depot ${at.col} ${at.row}`) ? bot.waitForDepot(at) : null;
+    if (at && built) {
+      outpost = built.network;
       bot.house(at);
       bot.house(at);
       bot.buildFor('fisher', 'water-body', outpost, at, 12);
@@ -537,7 +550,7 @@ export function settle(bot: ScenarioBot): void {
       bot.build('sawmill', at);
       bot.advance(1);
       bot.act(`migrate ${home} ${outpost} 6`);
-    } else {
+    } else if (!at) {
       bot.finding('build', 'no place for a fishing outpost apart from home');
     }
   }

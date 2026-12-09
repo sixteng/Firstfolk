@@ -8,7 +8,12 @@ const flat = {
   version: '0.0.0',
   title: 'Small flat test map',
   dependencies: ['base'],
-  config: { world: { widthChunks: 2, heightChunks: 2, generator: 'flat' } },
+  config: {
+    world: { widthChunks: 2, heightChunks: 2, generator: 'flat' },
+    // Rules only: placed houses and depots stand at once (construction.test.ts builds them).
+    logistics: { constructDepots: false },
+    population: { constructHouses: false },
+  },
 };
 
 /** A game on a small flat map: the start depot is at the centre, the HQ founded beside it. */

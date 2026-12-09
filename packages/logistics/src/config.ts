@@ -40,6 +40,12 @@ export interface LogisticsConfig {
   depotLevels: DepotLevel[];
   /** Place a depot on the first start position when the game begins. */
   startDepot: boolean;
+  /**
+   * A placed depot is a construction site first ('construction/start', kind
+   * "depot"): no porters, storage or area until it is finished. The start
+   * depot is always finished.
+   */
+  constructDepots: boolean;
   /** Goods the start depot holds. */
   startStock: { good: string; amount: number }[];
   /** Keep target for every good until a Keep line is set. */
@@ -64,6 +70,7 @@ export const LOGISTICS_DEFAULTS: LogisticsConfig = {
     { radius: 10, storage: 400, porterSlots: 14 },
   ],
   startDepot: false,
+  constructDepots: false,
   startStock: [],
   defaultKeep: 0,
   porterSpeed: 10,

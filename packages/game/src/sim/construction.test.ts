@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import { SimConsole } from '../console/simConsole';
+import { createGameSim } from './createGameSim';
+
+const flat = {
+  id: 'small-flat',
+  version: '0.0.0',
+  title: 'Small flat test map',
+  dependencies: ['base'],
+  config: { world: { widthChunks: 2, heightChunks: 2, generator: 'flat' } },
+};
+
+type Tile = { col: number; row: number };
+type Site = {
+  kind: string;
+  col: number;
+  row: number;
+  materials: Record<string, { have: number; need: number }>;
+};
+
+function start() {
+  const { sim } = createGameSim(5, [flat]);
+  const c = new SimConsole(sim, { seed: 5 });
+  const [depot] = c.exec('depots').value as (Tile & { radius: number })[];
+  return { c, depot: depot! };
+}
+
+const sites = (c: SimConsole) => c.exec('sites').value as Site[];
+
+/** Step until no site is left, up to `limit` ticks. Returns the ticks it took. */
+function buildAll(c: SimConsole, limit = 6000): number {
+  for (let t = 0; t < limit; t += 100) {
+    if (sites(c).length === 0) return t;
+    expect(c.exec('step 100').ok).toBe(true);
+  }
+  return limit;
+}
+
+describe('construction of houses, depots and trade houses', () => {
+  it('houses only house people once they are built', () => {
+    const { c, depot } = start();
+    const houses = (c.exec('houses').value as unknown[]).length;
+    const capacity = () => (c.exec('population').value as { capacity: number }[])[0]!.capacity;
+    c.exec('step'); // the start depot's porter bunks count from the first tick
+    const before = capacity();
+    const at = c.exec(`build-spot house ${depot.col} ${depot.row} ${depot.radius}`).value as Tile;
+    expect(c.exec(`house ${at.col} ${at.row}; step`).ok).toBe(true);
+
+    expect(c.exec('houses').value).toHaveLength(houses);
+    expect(sites(c)).toMatchObject([{ kind: 'house', col: at.col, row: at.row }]);
+    expect(sites(c)[0]!.materials['planks']!.need).toBeGreaterThan(0);
+    // The tile is taken while it is being built.
+    expect((c.exec(`can-build house ${at.col} ${at.row}`).value as { reason: string }).reason).toBe(
+      'occupied',
+    );
+    expect(capacity()).toBe(before);
+
+    expect(buildAll(c)).toBeLessThan(6000);
+    expect(c.exec('houses').value).toHaveLength(houses + 1);
+    expect(capacity()).toBeGreaterThan(before);
+  });
+
+  it('builds a depot outside every area with goods and a builder from the nearest depot', () => {
+    const { c, depot } = start();
+    const far = { col: depot.col + depot.radius + 10, row: depot.row };
+    expect(c.exec(`depot ${far.col} ${far.row}; step`).ok).toBe(true);
+    // A site, not a depot: no porters, stock or area yet.
+    expect(c.exec('depots').value).toHaveLength(1);
+    expect(sites(c)).toMatchObject([{ kind: 'depot', ...far }]);
+    expect((c.exec(`can-build house ${far.col + 2} ${far.row}`).value as { reason: string }).reason).toBe(
+      'no-depot',
+    );
+
+    expect(buildAll(c)).toBeLessThan(6000);
+    const depots = c.exec('depots').value as (Tile & { network: number })[];
+    expect(depots).toHaveLength(2);
+    expect(depots[1]).toMatchObject(far);
+    expect(
+      (c.exec(`can-build house ${far.col + 2} ${far.row}`).value as { reason: string | null }).reason,
+    ).toBeNull();
+  });
+
+  it('opens a trade house only once it is built', () => {
+    const { c, depot } = start();
+    const tradeHouses = () => (c.exec('trade-stats').value as { tradeHouses: number }).tradeHouses;
+    const at = c.exec(`build-spot building ${depot.col} ${depot.row} ${depot.radius}`).value as Tile;
+    expect(c.exec(`trade-house ${at.col} ${at.row}; step`).ok).toBe(true);
+    expect(tradeHouses()).toBe(0);
+    expect(sites(c)).toMatchObject([{ kind: 'trade-house', col: at.col, row: at.row }]);
+    expect(buildAll(c)).toBeLessThan(6000);
+    expect(tradeHouses()).toBe(1);
+  });
+});

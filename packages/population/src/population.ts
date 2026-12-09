@@ -79,6 +79,11 @@ export interface PopulationConfig {
    */
   porterMinPercent: number;
   porterMaxPercent: number;
+  /**
+   * A placed house is a construction site first ('construction/start', kind
+   * "house"): it houses nobody until it is finished. The HQ is always finished.
+   */
+  constructHouses: boolean;
 }
 
 export const POPULATION_DEFAULTS: PopulationConfig = {
@@ -132,6 +137,7 @@ export const POPULATION_DEFAULTS: PopulationConfig = {
   portersPerDepotMin: 2,
   porterMinPercent: 40,
   porterMaxPercent: 60,
+  constructHouses: false,
 };
 
 /** The pooled population of one depot network. Every field is game state. */
@@ -179,6 +185,10 @@ const REMOVED = -1;
 
 /** One array per field, indexed by house id. Ids are never reused: a removed house keeps its slot with level -1. */
 export interface PopulationState {
+  /** Houses being built: their site and tile; -1 once finished. Not houses yet. */
+  bSite: number[];
+  bCol: number[];
+  bRow: number[];
   houseCol: number[];
   houseRow: number[];
   houseSite: number[];
@@ -248,6 +258,8 @@ export interface NetworkSnapshot {
 export interface PopulationSnapshot {
   networks: NetworkSnapshot[];
   houses: HouseSnapshot[];
+  /** Houses being built: col, row. */
+  building?: { col: number; row: number }[];
 }
 
 declare module '@game/sim' {
@@ -364,9 +376,16 @@ function burnPerDay(s: PopulationState, h: number, p: NetworkPool, ctx: Ctx): nu
   );
 }
 
-function addHouse(s: PopulationState, col: number, row: number, quarters: number, ctx: Ctx): number {
+function addHouse(
+  s: PopulationState,
+  col: number,
+  row: number,
+  quarters: number,
+  ctx: Ctx,
+  built = -1,
+): number {
   const net = ctx.service('network');
-  const site = net.addSite(col, row);
+  const site = built >= 0 ? built : net.addSite(col, row);
   const h = s.houseLevel.length;
   s.houseCol.push(col);
   s.houseRow.push(row);
@@ -734,6 +753,9 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
         throw new Error('penaltySteps must be sorted by days');
     }
     const s: PopulationState = {
+      bSite: [],
+      bCol: [],
+      bRow: [],
       houseCol: [],
       houseRow: [],
       houseSite: [],
@@ -844,6 +866,15 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
     'population/placeHouse'(s, d, ctx) {
       if (!isObj(d) || !isInt(d['col']) || !isInt(d['row'])) return;
       if (!ctx.service('world').permitBuild(d['col'], d['row'], 'house')) return;
+      if (ctx.config.constructHouses) {
+        // A construction site first: it becomes a house once 'construction/finished' says so.
+        const site = ctx.service('network').addSite(d['col'], d['row']);
+        s.bSite.push(site);
+        s.bCol.push(d['col']);
+        s.bRow.push(d['row']);
+        ctx.emit('construction/start', { site, kind: 'house', col: d['col'], row: d['row'] });
+        return;
+      }
       addHouse(s, d['col'], d['row'], 0, ctx);
       recountCapacity(s, ctx);
     },
@@ -966,6 +997,13 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
   },
 
   on: {
+    'construction/finished'(s, { site }, ctx) {
+      const b = s.bSite.indexOf(site);
+      if (b < 0) return;
+      s.bSite[b] = -1;
+      addHouse(s, s.bCol[b]!, s.bRow[b]!, 0, ctx, site);
+      recountCapacity(s, ctx);
+    },
     'network/delivered'(s, { site, good, amount }, ctx) {
       const h = s.bySite.get(site);
       if (h === undefined) return;
@@ -1016,6 +1054,10 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
 
   hash(s, h) {
     h.u32(s.houseLevel.length);
+    for (const list of [s.bSite, s.bCol, s.bRow]) {
+      h.u32(list.length);
+      for (const v of list) h.i32(v);
+    }
     for (const list of [
       s.houseCol,
       s.houseRow,
@@ -1116,6 +1158,9 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
         firewoodHave: (have.get(n) ?? 0) + (n >= 0 ? net.stock(n, ctx.config.firewoodGood) : 0),
       };
     });
-    return { networks, houses };
+    const building: { col: number; row: number }[] = [];
+    for (let b = 0; b < s.bSite.length; b++)
+      if (s.bSite[b]! >= 0) building.push({ col: s.bCol[b]!, row: s.bRow[b]! });
+    return { networks, houses, building };
   },
 });

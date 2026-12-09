@@ -607,7 +607,10 @@ export class Entities {
         sites.set(siteKey(d.col, d.row), { col: d.col, row: d.row, yaw: 0, sockets: spec.sockets?.[v] });
       }
       for (const b of f.buildings ?? []) {
+        // A house or depot site draws as the house or depot it will be.
+        const site0 = b.type === 'house' ? mf.house : b.type === 'depot' ? mf.depot : undefined;
         const spec = mf.buildings[b.type] ??
+          site0 ??
           mf.buildings['*'] ?? { placeholder: { shape: 'house' as const } };
         const v = this.variant(spec, b.col, b.row);
         const model = this.modelFor(spec, season, v);
