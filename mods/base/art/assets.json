@@ -1,0 +1,6878 @@
+{
+ "version": 1,
+ "assets": {
+  "beer": {
+   "id": "beer",
+   "kind": "good",
+   "name": "Beer",
+   "stack": {
+    "cols": 1,
+    "rows": 3,
+    "step": [0.0, 0.13, 0.16],
+    "max": 6,
+    "taper": true
+   },
+   "source": "art/assets/goods/beer.py",
+   "reference": "art/reference/beer.jpg",
+   "meshHash": "e91238f5f3356dc7",
+   "variants": [
+    {
+     "file": "models/beer/v0.glb",
+     "tris": 248,
+     "bounds": {
+      "min": [-0.105, 0.0037, -0.075],
+      "max": [0.105, 0.1463, 0.0975]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "bread": {
+   "id": "bread",
+   "kind": "good",
+   "name": "Bread",
+   "stack": {
+    "cols": 2,
+    "rows": 2,
+    "step": [0.22, 0.075, 0.22],
+    "max": 8
+   },
+   "source": "art/assets/goods/bread.py",
+   "reference": "art/reference/bread.jpg",
+   "meshHash": "37c5d45cba6867ca",
+   "variants": [
+    {
+     "file": "models/bread/v0.glb",
+     "tris": 328,
+     "bounds": {
+      "min": [-0.106, 0.0, -0.106],
+      "max": [0.106, 0.0777, 0.106]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "bricks": {
+   "id": "bricks",
+   "kind": "good",
+   "name": "Bricks",
+   "stack": {
+    "cols": 3,
+    "rows": 2,
+    "step": [0.125, 0.145, 0.125],
+    "max": 18
+   },
+   "source": "art/assets/goods/bricks.py",
+   "reference": "art/reference/bricks.jpg",
+   "meshHash": "0ad323220d1e9576",
+   "variants": [
+    {
+     "file": "models/bricks/v0.glb",
+     "tris": 352,
+     "bounds": {
+      "min": [-0.0585, 0.0, -0.0585],
+      "max": [0.0584, 0.143, 0.0584]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "bush": {
+   "id": "bush",
+   "kind": "nature",
+   "variants": [
+    {
+     "file": "models/bush/v0_summer.glb",
+     "season": "summer",
+     "tris": 448,
+     "bounds": {
+      "min": [-0.2262, -0.0, -0.2412],
+      "max": [0.2211, 0.2541, 0.2145]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/bush/v0_autumn.glb",
+     "season": "autumn",
+     "tris": 328,
+     "bounds": {
+      "min": [-0.2262, -0.0, -0.2308],
+      "max": [0.2211, 0.2541, 0.2145]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/bush/v0_winter.glb",
+     "season": "winter",
+     "tris": 220,
+     "bounds": {
+      "min": [-0.1696, -0.0064, -0.2093],
+      "max": [0.1881, 0.2747, 0.133]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/bush/v1_summer.glb",
+     "season": "summer",
+     "tris": 490,
+     "bounds": {
+      "min": [-0.3559, -0.0, -0.3753],
+      "max": [0.3503, 0.2351, 0.2963]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/bush/v1_autumn.glb",
+     "season": "autumn",
+     "tris": 490,
+     "bounds": {
+      "min": [-0.3559, -0.0, -0.3753],
+      "max": [0.3503, 0.2351, 0.2963]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/bush/v1_winter.glb",
+     "season": "winter",
+     "tris": 220,
+     "bounds": {
+      "min": [-0.1579, -0.0068, -0.2434],
+      "max": [0.2211, 0.3134, 0.1826]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/bush/v2_summer.glb",
+     "season": "summer",
+     "tris": 336,
+     "bounds": {
+      "min": [-0.1929, 0.0, -0.1871],
+      "max": [0.1852, 0.3651, 0.1952]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/bush/v2_autumn.glb",
+     "season": "autumn",
+     "tris": 336,
+     "bounds": {
+      "min": [-0.1929, 0.0, -0.1871],
+      "max": [0.1852, 0.3651, 0.1952]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/bush/v2_winter.glb",
+     "season": "winter",
+     "tris": 220,
+     "bounds": {
+      "min": [-0.1966, -0.0067, -0.1689],
+      "max": [0.1841, 0.3179, 0.245]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/bush/v3_summer.glb",
+     "season": "summer",
+     "tris": 144,
+     "bounds": {
+      "min": [-0.2026, -0.0217, -0.186],
+      "max": [0.1971, 0.5292, 0.1814]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/bush/v3_autumn.glb",
+     "season": "autumn",
+     "tris": 144,
+     "bounds": {
+      "min": [-0.2026, -0.0217, -0.186],
+      "max": [0.1971, 0.5292, 0.1814]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/bush/v3_winter.glb",
+     "season": "winter",
+     "tris": 144,
+     "bounds": {
+      "min": [-0.2026, -0.0217, -0.186],
+      "max": [0.1971, 0.5292, 0.1814]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/bush/v4_summer.glb",
+     "season": "summer",
+     "tris": 478,
+     "bounds": {
+      "min": [-0.2588, 0.0, -0.28],
+      "max": [0.2615, 0.2897, 0.2478]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/bush/v4_autumn.glb",
+     "season": "autumn",
+     "tris": 358,
+     "bounds": {
+      "min": [-0.2588, 0.0, -0.28],
+      "max": [0.2615, 0.2897, 0.2478]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/bush/v4_winter.glb",
+     "season": "winter",
+     "tris": 220,
+     "bounds": {
+      "min": [-0.2196, -0.0071, -0.1424],
+      "max": [0.1984, 0.3022, 0.2176]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/bush/v5_summer.glb",
+     "season": "summer",
+     "tris": 492,
+     "bounds": {
+      "min": [-0.304, -0.0, -0.291],
+      "max": [0.3246, 0.2241, 0.2992]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/bush/v5_autumn.glb",
+     "season": "autumn",
+     "tris": 492,
+     "bounds": {
+      "min": [-0.304, -0.0, -0.291],
+      "max": [0.3246, 0.2241, 0.2992]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/bush/v5_winter.glb",
+     "season": "winter",
+     "tris": 220,
+     "bounds": {
+      "min": [-0.208, -0.0068, -0.2169],
+      "max": [0.2084, 0.3008, 0.197]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Bush",
+   "source": "art/assets/nature/bush.py",
+   "reference": "art/reference/bush.jpg",
+   "meshHash": "a753cf1b04d89dd8"
+  },
+  "charcoal": {
+   "id": "charcoal",
+   "kind": "good",
+   "name": "Charcoal",
+   "stack": {
+    "cols": 2,
+    "rows": 2,
+    "step": [0.22, 0.085, 0.15],
+    "max": 8
+   },
+   "source": "art/assets/goods/charcoal.py",
+   "reference": "art/reference/charcoal.jpg",
+   "meshHash": "8ba16005a9545c78",
+   "variants": [
+    {
+     "file": "models/charcoal/v0.glb",
+     "tris": 172,
+     "bounds": {
+      "min": [-0.1183, -0.0049, -0.0737],
+      "max": [0.1182, 0.09, 0.0781]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "clay": {
+   "id": "clay",
+   "kind": "good",
+   "name": "Clay",
+   "stack": {
+    "cols": 2,
+    "rows": 2,
+    "step": [0.22, 0.085, 0.22],
+    "max": 8
+   },
+   "source": "art/assets/goods/clay.py",
+   "reference": "art/reference/clay.jpg",
+   "meshHash": "7ae65e5e76a695ef",
+   "variants": [
+    {
+     "file": "models/clay/v0.glb",
+     "tris": 176,
+     "bounds": {
+      "min": [-0.1025, 0.0, -0.1025],
+      "max": [0.1025, 0.127, 0.1025]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "cloth": {
+   "id": "cloth",
+   "kind": "good",
+   "name": "Cloth",
+   "stack": {
+    "cols": 1,
+    "rows": 2,
+    "step": [0.0, 0.085, 0.17],
+    "max": 10
+   },
+   "source": "art/assets/goods/cloth.py",
+   "reference": "art/reference/cloth.jpg",
+   "meshHash": "125d7442c43dc8d8",
+   "variants": [
+    {
+     "file": "models/cloth/v0.glb",
+     "tris": 144,
+     "bounds": {
+      "min": [-0.103, -0.0017, -0.0806],
+      "max": [0.1094, 0.0808, 0.0812]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "coal": {
+   "id": "coal",
+   "kind": "good",
+   "name": "Coal",
+   "stack": {
+    "cols": 2,
+    "rows": 2,
+    "step": [0.185, 0.135, 0.185],
+    "max": 8
+   },
+   "source": "art/assets/goods/coal.py",
+   "reference": "art/reference/coal.jpg",
+   "meshHash": "a301299b8759d5cc",
+   "variants": [
+    {
+     "file": "models/coal/v0.glb",
+     "tris": 268,
+     "bounds": {
+      "min": [-0.0869, 0.0, -0.092],
+      "max": [0.0828, 0.1543, 0.0847]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "depot-0": {
+   "id": "depot-0",
+   "kind": "building",
+   "size": "small",
+   "variants": [
+    {
+     "file": "models/depot-0/v0.glb",
+     "tris": 7264,
+     "bounds": {
+      "min": [-1.2522, -0.0081, -1.1109],
+      "max": [1.2505, 1.4784, 0.9341]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.2625, 0.0, 0.2],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.2625, 0.0, 1.0],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.125, 0.175, -0.435],
+       "yaw": 0.0
+      },
+      "socket_out_1": {
+       "pos": [0.26, 0.175, -0.435],
+       "yaw": 0.0
+      },
+      "socket_out_2": {
+       "pos": [0.645, 0.175, -0.435],
+       "yaw": 0.0
+      },
+      "socket_out_3": {
+       "pos": [-0.725, 0.045, 0.5],
+       "yaw": -0.006
+      },
+      "socket_out_4": {
+       "pos": [-0.3, 0.045, 0.5],
+       "yaw": 0.0081
+      },
+      "socket_out_5": {
+       "pos": [0.81, 0.045, 0.5],
+       "yaw": 0.0113
+      }
+     }
+    },
+    {
+     "file": "models/depot-0/v1.glb",
+     "tris": 6776,
+     "bounds": {
+      "min": [-1.1901, -0.0106, -1.1082],
+      "max": [1.272, 1.4598, 0.9797]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.2625, 0.0, 0.2],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.2625, 0.0, 1.0],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [0.125, 0.175, -0.435],
+       "yaw": -0.0
+      },
+      "socket_out_1": {
+       "pos": [-0.26, 0.175, -0.435],
+       "yaw": -0.0
+      },
+      "socket_out_2": {
+       "pos": [-0.645, 0.175, -0.435],
+       "yaw": -0.0
+      },
+      "socket_out_3": {
+       "pos": [0.725, 0.045, 0.5],
+       "yaw": -0.012
+      },
+      "socket_out_4": {
+       "pos": [0.3, 0.045, 0.5],
+       "yaw": -0.0041
+      },
+      "socket_out_5": {
+       "pos": [-0.81, 0.045, 0.5],
+       "yaw": 0.0116
+      }
+     }
+    },
+    {
+     "file": "models/depot-0/v2.glb",
+     "tris": 7392,
+     "bounds": {
+      "min": [-1.2712, -0.0083, -1.1069],
+      "max": [1.2684, 1.4968, 0.9925]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.2625, 0.0, 0.2],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.2625, 0.0, 1.0],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.125, 0.175, -0.435],
+       "yaw": 0.0
+      },
+      "socket_out_1": {
+       "pos": [0.26, 0.175, -0.435],
+       "yaw": 0.0
+      },
+      "socket_out_2": {
+       "pos": [0.645, 0.175, -0.435],
+       "yaw": 0.0
+      },
+      "socket_out_3": {
+       "pos": [-0.725, 0.045, 0.5],
+       "yaw": 0.0328
+      },
+      "socket_out_4": {
+       "pos": [-0.3, 0.045, 0.5],
+       "yaw": -0.0497
+      },
+      "socket_out_5": {
+       "pos": [0.81, 0.045, 0.5],
+       "yaw": 0.0034
+      }
+     }
+    },
+    {
+     "file": "models/depot-0/v3.glb",
+     "tris": 6704,
+     "bounds": {
+      "min": [-1.2214, -0.0059, -1.1085],
+      "max": [1.2499, 1.4615, 0.9386]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.2625, 0.0, 0.2],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.2625, 0.0, 1.0],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [0.125, 0.175, -0.435],
+       "yaw": -0.0
+      },
+      "socket_out_1": {
+       "pos": [-0.26, 0.175, -0.435],
+       "yaw": -0.0
+      },
+      "socket_out_2": {
+       "pos": [-0.645, 0.175, -0.435],
+       "yaw": -0.0
+      },
+      "socket_out_3": {
+       "pos": [0.725, 0.045, 0.5],
+       "yaw": -0.0342
+      },
+      "socket_out_4": {
+       "pos": [0.3, 0.045, 0.5],
+       "yaw": -0.0103
+      },
+      "socket_out_5": {
+       "pos": [-0.81, 0.045, 0.5],
+       "yaw": 0.0093
+      }
+     }
+    },
+    {
+     "file": "models/depot-0/v4.glb",
+     "tris": 7088,
+     "bounds": {
+      "min": [-1.2611, -0.0093, -1.1034],
+      "max": [1.2531, 1.5154, 1.0055]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.2625, 0.0, 0.2],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.2625, 0.0, 1.0],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.125, 0.175, -0.435],
+       "yaw": 0.0
+      },
+      "socket_out_1": {
+       "pos": [0.26, 0.175, -0.435],
+       "yaw": 0.0
+      },
+      "socket_out_2": {
+       "pos": [0.645, 0.175, -0.435],
+       "yaw": 0.0
+      },
+      "socket_out_3": {
+       "pos": [-0.725, 0.045, 0.5],
+       "yaw": -0.016
+      },
+      "socket_out_4": {
+       "pos": [-0.3, 0.045, 0.5],
+       "yaw": 0.0009
+      },
+      "socket_out_5": {
+       "pos": [0.81, 0.045, 0.5],
+       "yaw": 0.0354
+      }
+     }
+    },
+    {
+     "file": "models/depot-0/v5.glb",
+     "tris": 7344,
+     "bounds": {
+      "min": [-1.2382, -0.0064, -1.1125],
+      "max": [1.2458, 1.4882, 0.9385]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.2625, 0.0, 0.2],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.2625, 0.0, 1.0],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [0.125, 0.175, -0.435],
+       "yaw": -0.0
+      },
+      "socket_out_1": {
+       "pos": [-0.26, 0.175, -0.435],
+       "yaw": -0.0
+      },
+      "socket_out_2": {
+       "pos": [-0.645, 0.175, -0.435],
+       "yaw": -0.0
+      },
+      "socket_out_3": {
+       "pos": [0.725, 0.045, 0.5],
+       "yaw": 0.0316
+      },
+      "socket_out_4": {
+       "pos": [0.3, 0.045, 0.5],
+       "yaw": 0.0472
+      },
+      "socket_out_5": {
+       "pos": [-0.81, 0.045, 0.5],
+       "yaw": 0.0268
+      }
+     }
+    }
+   ],
+   "name": "Depot (level 0)",
+   "level": 0,
+   "source": "art/assets/buildings/depot-0.py",
+   "reference": "art/reference/depot-0.jpg",
+   "meshHash": "f25f4eed5e9b798c",
+   "maxStage": 5
+  },
+  "depot-1": {
+   "id": "depot-1",
+   "kind": "building",
+   "size": "medium",
+   "variants": [
+    {
+     "file": "models/depot-1/v0.glb",
+     "tris": 9048,
+     "bounds": {
+      "min": [-1.5395, -0.0072, -1.3071],
+      "max": [1.6175, 1.7022, 1.3317]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.3125, 0.0, 0.15],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.3125, 0.0, 1.35],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.2, 0.215, -0.56],
+       "yaw": 0.0
+      },
+      "socket_out_1": {
+       "pos": [0.31, 0.215, -0.56],
+       "yaw": 0.0
+      },
+      "socket_out_2": {
+       "pos": [0.825, 0.215, -0.56],
+       "yaw": 0.0
+      },
+      "socket_out_3": {
+       "pos": [-1.1, 0.045, 0.4],
+       "yaw": 0.0218
+      },
+      "socket_out_4": {
+       "pos": [-0.675, 0.045, 0.4],
+       "yaw": -0.0315
+      },
+      "socket_out_5": {
+       "pos": [-0.25, 0.045, 0.4],
+       "yaw": -0.0427
+      },
+      "socket_out_6": {
+       "pos": [0.875, 0.045, 0.4],
+       "yaw": 0.0411
+      },
+      "socket_out_7": {
+       "pos": [1.3, 0.045, 0.4],
+       "yaw": -0.0525
+      },
+      "socket_out_8": {
+       "pos": [-1.1, 0.045, 0.875],
+       "yaw": 0.014
+      },
+      "socket_out_9": {
+       "pos": [-0.675, 0.045, 0.875],
+       "yaw": 0.0125
+      }
+     }
+    },
+    {
+     "file": "models/depot-1/v1.glb",
+     "tris": 8580,
+     "bounds": {
+      "min": [-1.6175, -0.0098, -1.307],
+      "max": [1.5424, 1.6879, 1.3043]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.3125, 0.0, 0.15],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.3125, 0.0, 1.35],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [0.2, 0.215, -0.56],
+       "yaw": -0.0
+      },
+      "socket_out_1": {
+       "pos": [-0.31, 0.215, -0.56],
+       "yaw": -0.0
+      },
+      "socket_out_2": {
+       "pos": [-0.825, 0.215, -0.56],
+       "yaw": -0.0
+      },
+      "socket_out_3": {
+       "pos": [1.1, 0.045, 0.4],
+       "yaw": -0.0291
+      },
+      "socket_out_4": {
+       "pos": [0.675, 0.045, 0.4],
+       "yaw": 0.0588
+      },
+      "socket_out_5": {
+       "pos": [0.25, 0.045, 0.4],
+       "yaw": 0.0172
+      },
+      "socket_out_6": {
+       "pos": [-0.875, 0.045, 0.4],
+       "yaw": -0.0462
+      },
+      "socket_out_7": {
+       "pos": [-1.3, 0.045, 0.4],
+       "yaw": 0.0499
+      },
+      "socket_out_8": {
+       "pos": [1.1, 0.045, 0.875],
+       "yaw": 0.0515
+      },
+      "socket_out_9": {
+       "pos": [0.675, 0.045, 0.875],
+       "yaw": -0.0571
+      }
+     }
+    },
+    {
+     "file": "models/depot-1/v2.glb",
+     "tris": 9336,
+     "bounds": {
+      "min": [-1.5747, -0.0105, -1.3038],
+      "max": [1.6175, 1.6827, 1.2823]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.3125, 0.0, 0.15],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.3125, 0.0, 1.35],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.2, 0.215, -0.56],
+       "yaw": 0.0
+      },
+      "socket_out_1": {
+       "pos": [0.31, 0.215, -0.56],
+       "yaw": 0.0
+      },
+      "socket_out_2": {
+       "pos": [0.825, 0.215, -0.56],
+       "yaw": 0.0
+      },
+      "socket_out_3": {
+       "pos": [-1.1, 0.045, 0.4],
+       "yaw": -0.0498
+      },
+      "socket_out_4": {
+       "pos": [-0.675, 0.045, 0.4],
+       "yaw": 0.0051
+      },
+      "socket_out_5": {
+       "pos": [-0.25, 0.045, 0.4],
+       "yaw": 0.0423
+      },
+      "socket_out_6": {
+       "pos": [0.875, 0.045, 0.4],
+       "yaw": 0.044
+      },
+      "socket_out_7": {
+       "pos": [1.3, 0.045, 0.4],
+       "yaw": 0.0135
+      },
+      "socket_out_8": {
+       "pos": [-1.1, 0.045, 0.875],
+       "yaw": 0.0303
+      },
+      "socket_out_9": {
+       "pos": [-0.675, 0.045, 0.875],
+       "yaw": 0.0499
+      }
+     }
+    },
+    {
+     "file": "models/depot-1/v3.glb",
+     "tris": 8416,
+     "bounds": {
+      "min": [-1.6175, -0.0085, -1.3139],
+      "max": [1.5746, 1.6621, 1.2759]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.3125, 0.0, 0.15],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.3125, 0.0, 1.35],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [0.2, 0.215, -0.56],
+       "yaw": -0.0
+      },
+      "socket_out_1": {
+       "pos": [-0.31, 0.215, -0.56],
+       "yaw": -0.0
+      },
+      "socket_out_2": {
+       "pos": [-0.825, 0.215, -0.56],
+       "yaw": -0.0
+      },
+      "socket_out_3": {
+       "pos": [1.1, 0.045, 0.4],
+       "yaw": -0.0579
+      },
+      "socket_out_4": {
+       "pos": [0.675, 0.045, 0.4],
+       "yaw": -0.0164
+      },
+      "socket_out_5": {
+       "pos": [0.25, 0.045, 0.4],
+       "yaw": -0.0423
+      },
+      "socket_out_6": {
+       "pos": [-0.875, 0.045, 0.4],
+       "yaw": -0.0243
+      },
+      "socket_out_7": {
+       "pos": [-1.3, 0.045, 0.4],
+       "yaw": -0.0229
+      },
+      "socket_out_8": {
+       "pos": [1.1, 0.045, 0.875],
+       "yaw": 0.0492
+      },
+      "socket_out_9": {
+       "pos": [0.675, 0.045, 0.875],
+       "yaw": 0.0405
+      }
+     }
+    },
+    {
+     "file": "models/depot-1/v4.glb",
+     "tris": 7968,
+     "bounds": {
+      "min": [-1.564, -0.0102, -1.3073],
+      "max": [1.6175, 1.603, 1.3202]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.3125, 0.0, 0.15],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.3125, 0.0, 1.35],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.2, 0.215, -0.56],
+       "yaw": 0.0
+      },
+      "socket_out_1": {
+       "pos": [0.31, 0.215, -0.56],
+       "yaw": 0.0
+      },
+      "socket_out_2": {
+       "pos": [0.825, 0.215, -0.56],
+       "yaw": 0.0
+      },
+      "socket_out_3": {
+       "pos": [-1.1, 0.045, 0.4],
+       "yaw": 0.025
+      },
+      "socket_out_4": {
+       "pos": [-0.675, 0.045, 0.4],
+       "yaw": 0.0113
+      },
+      "socket_out_5": {
+       "pos": [-0.25, 0.045, 0.4],
+       "yaw": -0.0524
+      },
+      "socket_out_6": {
+       "pos": [0.875, 0.045, 0.4],
+       "yaw": -0.0168
+      },
+      "socket_out_7": {
+       "pos": [1.3, 0.045, 0.4],
+       "yaw": 0.012
+      },
+      "socket_out_8": {
+       "pos": [-1.1, 0.045, 0.875],
+       "yaw": -0.0487
+      },
+      "socket_out_9": {
+       "pos": [-0.675, 0.045, 0.875],
+       "yaw": 0.0054
+      }
+     }
+    },
+    {
+     "file": "models/depot-1/v5.glb",
+     "tris": 9408,
+     "bounds": {
+      "min": [-1.6175, -0.0086, -1.3116],
+      "max": [1.546, 1.6622, 1.3517]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.3125, 0.0, 0.15],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.3125, 0.0, 1.35],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [0.2, 0.215, -0.56],
+       "yaw": -0.0
+      },
+      "socket_out_1": {
+       "pos": [-0.31, 0.215, -0.56],
+       "yaw": -0.0
+      },
+      "socket_out_2": {
+       "pos": [-0.825, 0.215, -0.56],
+       "yaw": -0.0
+      },
+      "socket_out_3": {
+       "pos": [1.1, 0.045, 0.4],
+       "yaw": 0.034
+      },
+      "socket_out_4": {
+       "pos": [0.675, 0.045, 0.4],
+       "yaw": 0.0282
+      },
+      "socket_out_5": {
+       "pos": [0.25, 0.045, 0.4],
+       "yaw": 0.0459
+      },
+      "socket_out_6": {
+       "pos": [-0.875, 0.045, 0.4],
+       "yaw": 0.0229
+      },
+      "socket_out_7": {
+       "pos": [-1.3, 0.045, 0.4],
+       "yaw": -0.0086
+      },
+      "socket_out_8": {
+       "pos": [1.1, 0.045, 0.875],
+       "yaw": -0.0198
+      },
+      "socket_out_9": {
+       "pos": [0.675, 0.045, 0.875],
+       "yaw": -0.0197
+      }
+     }
+    }
+   ],
+   "name": "Depot (level 1)",
+   "level": 1,
+   "source": "art/assets/buildings/depot-1.py",
+   "reference": "art/reference/depot-1.jpg",
+   "meshHash": "a50abc33f5880034",
+   "maxStage": 5
+  },
+  "depot-2": {
+   "id": "depot-2",
+   "kind": "building",
+   "size": "large",
+   "variants": [
+    {
+     "file": "models/depot-2/v0.glb",
+     "tris": 11060,
+     "bounds": {
+      "min": [-1.8541, -0.0079, -1.5546],
+      "max": [1.7449, 2.3883, 1.5777]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.0, 0.0, 0.1],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.0, 0.0, 1.5],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.975, 0.225, -0.71],
+       "yaw": 0.0
+      },
+      "socket_out_1": {
+       "pos": [-0.325, 0.225, -0.71],
+       "yaw": 0.0
+      },
+      "socket_out_10": {
+       "pos": [-0.85, 0.045, 0.85],
+       "yaw": -0.028
+      },
+      "socket_out_11": {
+       "pos": [0.85, 0.045, 0.85],
+       "yaw": -0.0524
+      },
+      "socket_out_12": {
+       "pos": [-1.275, 0.045, 0.85],
+       "yaw": -0.0548
+      },
+      "socket_out_13": {
+       "pos": [1.275, 0.045, 0.85],
+       "yaw": -0.0395
+      },
+      "socket_out_2": {
+       "pos": [0.325, 0.225, -0.71],
+       "yaw": 0.0
+      },
+      "socket_out_3": {
+       "pos": [0.975, 0.225, -0.71],
+       "yaw": 0.0
+      },
+      "socket_out_4": {
+       "pos": [-0.425, 0.045, 0.375],
+       "yaw": 0.0322
+      },
+      "socket_out_5": {
+       "pos": [0.425, 0.045, 0.375],
+       "yaw": 0.0566
+      },
+      "socket_out_6": {
+       "pos": [-0.85, 0.045, 0.375],
+       "yaw": -0.0491
+      },
+      "socket_out_7": {
+       "pos": [0.85, 0.045, 0.375],
+       "yaw": 0.0325
+      },
+      "socket_out_8": {
+       "pos": [-1.275, 0.045, 0.375],
+       "yaw": -0.0344
+      },
+      "socket_out_9": {
+       "pos": [1.275, 0.045, 0.375],
+       "yaw": 0.0279
+      }
+     }
+    },
+    {
+     "file": "models/depot-2/v1.glb",
+     "tris": 10240,
+     "bounds": {
+      "min": [-1.76, -0.0088, -1.5614],
+      "max": [1.8432, 2.4508, 1.5999]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.0, 0.0, 0.1],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.0, 0.0, 1.5],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [0.975, 0.225, -0.71],
+       "yaw": -0.0
+      },
+      "socket_out_1": {
+       "pos": [0.325, 0.225, -0.71],
+       "yaw": -0.0
+      },
+      "socket_out_10": {
+       "pos": [0.85, 0.045, 0.85],
+       "yaw": 0.0152
+      },
+      "socket_out_11": {
+       "pos": [-0.85, 0.045, 0.85],
+       "yaw": 0.0416
+      },
+      "socket_out_12": {
+       "pos": [1.275, 0.045, 0.85],
+       "yaw": 0.0072
+      },
+      "socket_out_13": {
+       "pos": [-1.275, 0.045, 0.85],
+       "yaw": 0.0254
+      },
+      "socket_out_2": {
+       "pos": [-0.325, 0.225, -0.71],
+       "yaw": -0.0
+      },
+      "socket_out_3": {
+       "pos": [-0.975, 0.225, -0.71],
+       "yaw": -0.0
+      },
+      "socket_out_4": {
+       "pos": [0.425, 0.045, 0.375],
+       "yaw": -0.0019
+      },
+      "socket_out_5": {
+       "pos": [-0.425, 0.045, 0.375],
+       "yaw": -0.0593
+      },
+      "socket_out_6": {
+       "pos": [0.85, 0.045, 0.375],
+       "yaw": -0.0421
+      },
+      "socket_out_7": {
+       "pos": [-0.85, 0.045, 0.375],
+       "yaw": 0.0465
+      },
+      "socket_out_8": {
+       "pos": [1.275, 0.045, 0.375],
+       "yaw": 0.0572
+      },
+      "socket_out_9": {
+       "pos": [-1.275, 0.045, 0.375],
+       "yaw": -0.0409
+      }
+     }
+    },
+    {
+     "file": "models/depot-2/v2.glb",
+     "tris": 11084,
+     "bounds": {
+      "min": [-1.8849, -0.0071, -1.495],
+      "max": [1.7735, 2.4624, 1.6136]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.0, 0.0, 0.1],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.0, 0.0, 1.5],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.975, 0.225, -0.71],
+       "yaw": 0.0
+      },
+      "socket_out_1": {
+       "pos": [-0.325, 0.225, -0.71],
+       "yaw": 0.0
+      },
+      "socket_out_10": {
+       "pos": [-0.85, 0.045, 0.85],
+       "yaw": 0.0331
+      },
+      "socket_out_11": {
+       "pos": [0.85, 0.045, 0.85],
+       "yaw": -0.0061
+      },
+      "socket_out_12": {
+       "pos": [-1.275, 0.045, 0.85],
+       "yaw": -0.0058
+      },
+      "socket_out_13": {
+       "pos": [1.275, 0.045, 0.85],
+       "yaw": -0.0532
+      },
+      "socket_out_2": {
+       "pos": [0.325, 0.225, -0.71],
+       "yaw": 0.0
+      },
+      "socket_out_3": {
+       "pos": [0.975, 0.225, -0.71],
+       "yaw": 0.0
+      },
+      "socket_out_4": {
+       "pos": [-0.425, 0.045, 0.375],
+       "yaw": 0.0359
+      },
+      "socket_out_5": {
+       "pos": [0.425, 0.045, 0.375],
+       "yaw": 0.0012
+      },
+      "socket_out_6": {
+       "pos": [-0.85, 0.045, 0.375],
+       "yaw": 0.0
+      },
+      "socket_out_7": {
+       "pos": [0.85, 0.045, 0.375],
+       "yaw": -0.0377
+      },
+      "socket_out_8": {
+       "pos": [-1.275, 0.045, 0.375],
+       "yaw": 0.0581
+      },
+      "socket_out_9": {
+       "pos": [1.275, 0.045, 0.375],
+       "yaw": -0.0272
+      }
+     }
+    },
+    {
+     "file": "models/depot-2/v3.glb",
+     "tris": 10612,
+     "bounds": {
+      "min": [-1.7464, -0.0109, -1.5562],
+      "max": [1.8565, 2.3694, 1.624]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.0, 0.0, 0.1],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.0, 0.0, 1.5],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [0.975, 0.225, -0.71],
+       "yaw": -0.0
+      },
+      "socket_out_1": {
+       "pos": [0.325, 0.225, -0.71],
+       "yaw": -0.0
+      },
+      "socket_out_10": {
+       "pos": [0.85, 0.045, 0.85],
+       "yaw": 0.0505
+      },
+      "socket_out_11": {
+       "pos": [-0.85, 0.045, 0.85],
+       "yaw": 0.0319
+      },
+      "socket_out_12": {
+       "pos": [1.275, 0.045, 0.85],
+       "yaw": 0.034
+      },
+      "socket_out_13": {
+       "pos": [-1.275, 0.045, 0.85],
+       "yaw": -0.0292
+      },
+      "socket_out_2": {
+       "pos": [-0.325, 0.225, -0.71],
+       "yaw": -0.0
+      },
+      "socket_out_3": {
+       "pos": [-0.975, 0.225, -0.71],
+       "yaw": -0.0
+      },
+      "socket_out_4": {
+       "pos": [0.425, 0.045, 0.375],
+       "yaw": 0.0503
+      },
+      "socket_out_5": {
+       "pos": [-0.425, 0.045, 0.375],
+       "yaw": -0.0391
+      },
+      "socket_out_6": {
+       "pos": [0.85, 0.045, 0.375],
+       "yaw": -0.0503
+      },
+      "socket_out_7": {
+       "pos": [-0.85, 0.045, 0.375],
+       "yaw": 0.0422
+      },
+      "socket_out_8": {
+       "pos": [1.275, 0.045, 0.375],
+       "yaw": -0.0569
+      },
+      "socket_out_9": {
+       "pos": [-1.275, 0.045, 0.375],
+       "yaw": 0.0026
+      }
+     }
+    },
+    {
+     "file": "models/depot-2/v4.glb",
+     "tris": 10276,
+     "bounds": {
+      "min": [-1.8445, -0.012, -1.5636],
+      "max": [1.7618, 2.4364, 1.6052]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.0, 0.0, 0.1],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.0, 0.0, 1.5],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.975, 0.225, -0.71],
+       "yaw": 0.0
+      },
+      "socket_out_1": {
+       "pos": [-0.325, 0.225, -0.71],
+       "yaw": 0.0
+      },
+      "socket_out_10": {
+       "pos": [-0.85, 0.045, 0.85],
+       "yaw": -0.0244
+      },
+      "socket_out_11": {
+       "pos": [0.85, 0.045, 0.85],
+       "yaw": -0.0591
+      },
+      "socket_out_12": {
+       "pos": [-1.275, 0.045, 0.85],
+       "yaw": -0.047
+      },
+      "socket_out_13": {
+       "pos": [1.275, 0.045, 0.85],
+       "yaw": 0.0185
+      },
+      "socket_out_2": {
+       "pos": [0.325, 0.225, -0.71],
+       "yaw": 0.0
+      },
+      "socket_out_3": {
+       "pos": [0.975, 0.225, -0.71],
+       "yaw": 0.0
+      },
+      "socket_out_4": {
+       "pos": [-0.425, 0.045, 0.375],
+       "yaw": 0.0573
+      },
+      "socket_out_5": {
+       "pos": [0.425, 0.045, 0.375],
+       "yaw": 0.0305
+      },
+      "socket_out_6": {
+       "pos": [-0.85, 0.045, 0.375],
+       "yaw": -0.0417
+      },
+      "socket_out_7": {
+       "pos": [0.85, 0.045, 0.375],
+       "yaw": 0.05
+      },
+      "socket_out_8": {
+       "pos": [-1.275, 0.045, 0.375],
+       "yaw": 0.0236
+      },
+      "socket_out_9": {
+       "pos": [1.275, 0.045, 0.375],
+       "yaw": 0.0281
+      }
+     }
+    },
+    {
+     "file": "models/depot-2/v5.glb",
+     "tris": 11044,
+     "bounds": {
+      "min": [-1.7684, -0.011, -1.495],
+      "max": [1.8531, 2.3992, 1.6072]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.0, 0.0, 0.1],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.0, 0.0, 1.5],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [0.975, 0.225, -0.71],
+       "yaw": -0.0
+      },
+      "socket_out_1": {
+       "pos": [0.325, 0.225, -0.71],
+       "yaw": -0.0
+      },
+      "socket_out_10": {
+       "pos": [0.85, 0.045, 0.85],
+       "yaw": -0.0197
+      },
+      "socket_out_11": {
+       "pos": [-0.85, 0.045, 0.85],
+       "yaw": -0.0082
+      },
+      "socket_out_12": {
+       "pos": [1.275, 0.045, 0.85],
+       "yaw": -0.015
+      },
+      "socket_out_13": {
+       "pos": [-1.275, 0.045, 0.85],
+       "yaw": -0.0042
+      },
+      "socket_out_2": {
+       "pos": [-0.325, 0.225, -0.71],
+       "yaw": -0.0
+      },
+      "socket_out_3": {
+       "pos": [-0.975, 0.225, -0.71],
+       "yaw": -0.0
+      },
+      "socket_out_4": {
+       "pos": [0.425, 0.045, 0.375],
+       "yaw": 0.0359
+      },
+      "socket_out_5": {
+       "pos": [-0.425, 0.045, 0.375],
+       "yaw": 0.011
+      },
+      "socket_out_6": {
+       "pos": [0.85, 0.045, 0.375],
+       "yaw": 0.0075
+      },
+      "socket_out_7": {
+       "pos": [-0.85, 0.045, 0.375],
+       "yaw": -0.0456
+      },
+      "socket_out_8": {
+       "pos": [1.275, 0.045, 0.375],
+       "yaw": 0.0478
+      },
+      "socket_out_9": {
+       "pos": [-1.275, 0.045, 0.375],
+       "yaw": -0.0466
+      }
+     }
+    }
+   ],
+   "name": "Depot (level 2)",
+   "level": 2,
+   "source": "art/assets/buildings/depot-2.py",
+   "reference": "art/reference/depot-2.jpg",
+   "meshHash": "9ca5081035e058fe",
+   "maxStage": 5
+  },
+  "firewood": {
+   "id": "firewood",
+   "kind": "good",
+   "name": "Firewood",
+   "stack": {
+    "cols": 2,
+    "rows": 2,
+    "step": [0.18, 0.1, 0.18],
+    "max": 12
+   },
+   "source": "art/assets/goods/firewood.py",
+   "reference": "art/reference/firewood.jpg",
+   "meshHash": "19c9a29a85317901",
+   "variants": [
+    {
+     "file": "models/firewood/v0.glb",
+     "tris": 72,
+     "bounds": {
+      "min": [-0.0787, 0.0, -0.0737],
+      "max": [0.0787, 0.1135, 0.0737]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "fish": {
+   "id": "fish",
+   "kind": "good",
+   "name": "Fish",
+   "stack": {
+    "cols": 2,
+    "rows": 2,
+    "step": [0.18, 0.03, 0.11],
+    "max": 12
+   },
+   "source": "art/assets/goods/fish.py",
+   "reference": "art/reference/fish.jpg",
+   "meshHash": "a3d326460abf7553",
+   "variants": [
+    {
+     "file": "models/fish/v0.glb",
+     "tris": 276,
+     "bounds": {
+      "min": [-0.069, 0.0, -0.07],
+      "max": [0.124, 0.04, 0.07]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "flour": {
+   "id": "flour",
+   "kind": "good",
+   "name": "Flour",
+   "stack": {
+    "cols": 2,
+    "rows": 2,
+    "step": [0.17, 0.135, 0.145],
+    "max": 12
+   },
+   "source": "art/assets/goods/flour.py",
+   "reference": "art/reference/flour.jpg",
+   "meshHash": "277f7b65a2931f8e",
+   "variants": [
+    {
+     "file": "models/flour/v0.glb",
+     "tris": 196,
+     "bounds": {
+      "min": [-0.0831, -0.0057, -0.0711],
+      "max": [0.0832, 0.18, 0.0697]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "flowers": {
+   "id": "flowers",
+   "kind": "nature",
+   "variants": [
+    {
+     "file": "models/flowers/v0_summer.glb",
+     "season": "summer",
+     "tris": 216,
+     "bounds": {
+      "min": [-0.1547, 0.0, -0.1813],
+      "max": [0.1556, 0.1415, 0.2132]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/flowers/v0_autumn.glb",
+     "season": "autumn",
+     "tris": 200,
+     "bounds": {
+      "min": [-0.1547, 0.0, -0.1813],
+      "max": [0.1556, 0.143, 0.2037]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/flowers/v0_winter.glb",
+     "season": "winter",
+     "tris": 96,
+     "bounds": {
+      "min": [-0.1217, 0.0, -0.1669],
+      "max": [0.1459, 0.1389, 0.0961]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/flowers/v1_summer.glb",
+     "season": "summer",
+     "tris": 248,
+     "bounds": {
+      "min": [-0.1829, 0.0, -0.1675],
+      "max": [0.123, 0.1461, 0.19]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/flowers/v1_autumn.glb",
+     "season": "autumn",
+     "tris": 240,
+     "bounds": {
+      "min": [-0.1829, 0.0, -0.1675],
+      "max": [0.123, 0.1461, 0.19]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/flowers/v1_winter.glb",
+     "season": "winter",
+     "tris": 144,
+     "bounds": {
+      "min": [-0.1741, 0.0, -0.1531],
+      "max": [0.0868, 0.1476, 0.1804]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/flowers/v2_summer.glb",
+     "season": "summer",
+     "tris": 216,
+     "bounds": {
+      "min": [-0.1831, 0.0, -0.2362],
+      "max": [0.2117, 0.1434, 0.0867]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/flowers/v2_autumn.glb",
+     "season": "autumn",
+     "tris": 216,
+     "bounds": {
+      "min": [-0.1831, 0.0, -0.2362],
+      "max": [0.2117, 0.1434, 0.0867]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/flowers/v2_winter.glb",
+     "season": "winter",
+     "tris": 144,
+     "bounds": {
+      "min": [-0.1816, 0.0, -0.2219],
+      "max": [0.1991, 0.1449, 0.0771]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/flowers/v3_summer.glb",
+     "season": "summer",
+     "tris": 312,
+     "bounds": {
+      "min": [-0.1877, 0.0, -0.1421],
+      "max": [0.1571, 0.1404, 0.1796]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/flowers/v3_autumn.glb",
+     "season": "autumn",
+     "tris": 272,
+     "bounds": {
+      "min": [-0.1877, 0.0, -0.1421],
+      "max": [0.1445, 0.1404, 0.17]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/flowers/v3_winter.glb",
+     "season": "winter",
+     "tris": 120,
+     "bounds": {
+      "min": [-0.1751, 0.0, -0.1115],
+      "max": [0.1122, 0.1419, 0.0743]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/flowers/v4_summer.glb",
+     "season": "summer",
+     "tris": 280,
+     "bounds": {
+      "min": [-0.0861, 0.0, -0.1836],
+      "max": [0.1855, 0.124, 0.2027]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/flowers/v4_autumn.glb",
+     "season": "autumn",
+     "tris": 248,
+     "bounds": {
+      "min": [-0.0861, 0.0, -0.1836],
+      "max": [0.1752, 0.1247, 0.1931]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/flowers/v4_winter.glb",
+     "season": "winter",
+     "tris": 120,
+     "bounds": {
+      "min": [-0.0704, 0.0, -0.1692],
+      "max": [0.1315, 0.1255, 0.0377]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/flowers/v5_summer.glb",
+     "season": "summer",
+     "tris": 216,
+     "bounds": {
+      "min": [-0.1638, 0.0, -0.1479],
+      "max": [0.1678, 0.1464, 0.1761]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/flowers/v5_autumn.glb",
+     "season": "autumn",
+     "tris": 192,
+     "bounds": {
+      "min": [-0.1638, 0.0, -0.1479],
+      "max": [0.1552, 0.1464, 0.1761]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/flowers/v5_winter.glb",
+     "season": "winter",
+     "tris": 96,
+     "bounds": {
+      "min": [-0.1512, 0.0, -0.1336],
+      "max": [0.1552, 0.1479, 0.1665]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Wild flowers",
+   "source": "art/assets/nature/flowers.py",
+   "reference": "art/reference/flowers.jpg",
+   "meshHash": "49159559d8e97157"
+  },
+  "grass-tuft": {
+   "id": "grass-tuft",
+   "kind": "nature",
+   "variants": [
+    {
+     "file": "models/grass-tuft/v0_summer.glb",
+     "season": "summer",
+     "tris": 56,
+     "bounds": {
+      "min": [-0.0809, 0.0, -0.0727],
+      "max": [0.069, 0.1625, 0.0955]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/grass-tuft/v0_autumn.glb",
+     "season": "autumn",
+     "tris": 56,
+     "bounds": {
+      "min": [-0.0809, 0.0, -0.0727],
+      "max": [0.069, 0.1625, 0.0955]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/grass-tuft/v0_winter.glb",
+     "season": "winter",
+     "tris": 56,
+     "bounds": {
+      "min": [-0.1014, 0.0, -0.0932],
+      "max": [0.092, 0.1138, 0.1286]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/grass-tuft/v1_summer.glb",
+     "season": "summer",
+     "tris": 36,
+     "bounds": {
+      "min": [-0.0918, 0.0, -0.088],
+      "max": [0.1127, 0.2665, 0.0841]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/grass-tuft/v1_autumn.glb",
+     "season": "autumn",
+     "tris": 36,
+     "bounds": {
+      "min": [-0.0918, 0.0, -0.088],
+      "max": [0.1127, 0.2665, 0.0841]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/grass-tuft/v1_winter.glb",
+     "season": "winter",
+     "tris": 36,
+     "bounds": {
+      "min": [-0.1244, 0.0, -0.1241],
+      "max": [0.1554, 0.1866, 0.1141]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/grass-tuft/v2_summer.glb",
+     "season": "summer",
+     "tris": 116,
+     "bounds": {
+      "min": [-0.1135, 0.0, -0.1093],
+      "max": [0.1088, 0.2199, 0.076]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/grass-tuft/v2_autumn.glb",
+     "season": "autumn",
+     "tris": 116,
+     "bounds": {
+      "min": [-0.1135, 0.0, -0.1093],
+      "max": [0.1088, 0.2199, 0.076]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/grass-tuft/v2_winter.glb",
+     "season": "winter",
+     "tris": 44,
+     "bounds": {
+      "min": [-0.1318, 0.0, -0.1473],
+      "max": [0.1452, 0.1367, 0.1023]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/grass-tuft/v3_summer.glb",
+     "season": "summer",
+     "tris": 56,
+     "bounds": {
+      "min": [-0.1284, 0.0, -0.0693],
+      "max": [0.0961, 0.1804, 0.0839]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/grass-tuft/v3_autumn.glb",
+     "season": "autumn",
+     "tris": 56,
+     "bounds": {
+      "min": [-0.1284, 0.0, -0.0693],
+      "max": [0.0961, 0.1804, 0.0839]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/grass-tuft/v3_winter.glb",
+     "season": "winter",
+     "tris": 56,
+     "bounds": {
+      "min": [-0.175, 0.0, -0.089],
+      "max": [0.1319, 0.1263, 0.1224]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/grass-tuft/v4_summer.glb",
+     "season": "summer",
+     "tris": 36,
+     "bounds": {
+      "min": [-0.0834, 0.0, -0.1629],
+      "max": [0.1013, 0.2877, 0.1165]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/grass-tuft/v4_autumn.glb",
+     "season": "autumn",
+     "tris": 36,
+     "bounds": {
+      "min": [-0.0834, 0.0, -0.1629],
+      "max": [0.1013, 0.2877, 0.1165]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/grass-tuft/v4_winter.glb",
+     "season": "winter",
+     "tris": 36,
+     "bounds": {
+      "min": [-0.1249, 0.0, -0.2292],
+      "max": [0.155, 0.2014, 0.1735]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/grass-tuft/v5_summer.glb",
+     "season": "summer",
+     "tris": 116,
+     "bounds": {
+      "min": [-0.0914, 0.0, -0.0895],
+      "max": [0.1055, 0.2151, 0.1165]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/grass-tuft/v5_autumn.glb",
+     "season": "autumn",
+     "tris": 116,
+     "bounds": {
+      "min": [-0.0914, 0.0, -0.0895],
+      "max": [0.1055, 0.2151, 0.1165]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/grass-tuft/v5_winter.glb",
+     "season": "winter",
+     "tris": 44,
+     "bounds": {
+      "min": [-0.1253, 0.0, -0.1115],
+      "max": [0.14, 0.1278, 0.1407]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Grass tuft",
+   "source": "art/assets/nature/grass-tuft.py",
+   "reference": "art/reference/grass-tuft.jpg",
+   "meshHash": "786bea5ab59c439b"
+  },
+  "hat-baker": {
+   "id": "hat-baker",
+   "kind": "prop",
+   "variants": [
+    {
+     "file": "models/hat-baker/v0.glb",
+     "tris": 252,
+     "bounds": {
+      "min": [-0.0838, 0.0397, -0.0838],
+      "max": [0.0838, 0.1953, 0.0838]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/hat-baker/v1.glb",
+     "tris": 252,
+     "bounds": {
+      "min": [-0.0838, 0.0346, -0.0838],
+      "max": [0.0838, 0.2004, 0.0838]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Hat (baker)",
+   "attach": "hat",
+   "source": "art/assets/settlers/hats/hat-baker.py",
+   "reference": "art/reference/hat-baker.jpg",
+   "meshHash": "05633f90e5f6bf81"
+  },
+  "hat-builder": {
+   "id": "hat-builder",
+   "kind": "prop",
+   "variants": [
+    {
+     "file": "models/hat-builder/v0.glb",
+     "tris": 276,
+     "bounds": {
+      "min": [-0.086, -0.0037, -0.0855],
+      "max": [0.086, 0.1287, 0.081]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/hat-builder/v1.glb",
+     "tris": 288,
+     "bounds": {
+      "min": [-0.089, -0.0083, -0.0855],
+      "max": [0.086, 0.1333, 0.081]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Hat (builder)",
+   "attach": "hat",
+   "source": "art/assets/settlers/hats/hat-builder.py",
+   "reference": "art/reference/hat-builder.jpg",
+   "meshHash": "26e2db158c877270"
+  },
+  "hat-carrier": {
+   "id": "hat-carrier",
+   "kind": "prop",
+   "variants": [
+    {
+     "file": "models/hat-carrier/v0.glb",
+     "tris": 208,
+     "bounds": {
+      "min": [-0.076, 0.0429, -0.081],
+      "max": [0.076, 0.1271, 0.1081]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/hat-carrier/v1.glb",
+     "tris": 244,
+     "bounds": {
+      "min": [-0.076, 0.0455, -0.081],
+      "max": [0.076, 0.1297, 0.096]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Hat (carrier)",
+   "attach": "hat",
+   "source": "art/assets/settlers/hats/hat-carrier.py",
+   "reference": "art/reference/hat-carrier.jpg",
+   "meshHash": "4b3d623e7d92dc54"
+  },
+  "hat-farmer": {
+   "id": "hat-farmer",
+   "kind": "prop",
+   "variants": [
+    {
+     "file": "models/hat-farmer/v0.glb",
+     "tris": 148,
+     "bounds": {
+      "min": [-0.1424, 0.067, -0.1424],
+      "max": [0.1424, 0.1285, 0.1424]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/hat-farmer/v1.glb",
+     "tris": 148,
+     "bounds": {
+      "min": [-0.1457, 0.067, -0.1457],
+      "max": [0.1457, 0.1264, 0.1457]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Hat (farmer)",
+   "attach": "hat",
+   "source": "art/assets/settlers/hats/hat-farmer.py",
+   "reference": "art/reference/hat-farmer.jpg",
+   "meshHash": "dd507eb7d67b59a7"
+  },
+  "hat-miner": {
+   "id": "hat-miner",
+   "kind": "prop",
+   "variants": [
+    {
+     "file": "models/hat-miner/v0.glb",
+     "tris": 304,
+     "bounds": {
+      "min": [-0.0935, -0.0114, -0.0935],
+      "max": [0.0935, 0.1264, 0.106]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/hat-miner/v1.glb",
+     "tris": 304,
+     "bounds": {
+      "min": [-0.0935, -0.0114, -0.0935],
+      "max": [0.0935, 0.1264, 0.106]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Hat (miner)",
+   "attach": "hat",
+   "source": "art/assets/settlers/hats/hat-miner.py",
+   "reference": "art/reference/hat-miner.jpg",
+   "meshHash": "32fd56a6cf914dfe"
+  },
+  "hat-stonecutter": {
+   "id": "hat-stonecutter",
+   "kind": "prop",
+   "variants": [
+    {
+     "file": "models/hat-stonecutter/v0.glb",
+     "tris": 256,
+     "bounds": {
+      "min": [-0.077, -0.0033, -0.1203],
+      "max": [0.077, 0.1233, 0.077]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/hat-stonecutter/v1.glb",
+     "tris": 256,
+     "bounds": {
+      "min": [-0.077, -0.0127, -0.1203],
+      "max": [0.077, 0.1233, 0.077]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Hat (stonecutter)",
+   "attach": "hat",
+   "source": "art/assets/settlers/hats/hat-stonecutter.py",
+   "reference": "art/reference/hat-stonecutter.jpg",
+   "meshHash": "640b8c83414c030c"
+  },
+  "hat-woodcutter": {
+   "id": "hat-woodcutter",
+   "kind": "prop",
+   "variants": [
+    {
+     "file": "models/hat-woodcutter/v0.glb",
+     "tris": 148,
+     "bounds": {
+      "min": [-0.1131, 0.0556, -0.116],
+      "max": [0.1131, 0.1636, 0.116]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/hat-woodcutter/v1.glb",
+     "tris": 132,
+     "bounds": {
+      "min": [-0.1131, 0.0533, -0.116],
+      "max": [0.1131, 0.1636, 0.116]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Hat (woodcutter)",
+   "attach": "hat",
+   "source": "art/assets/settlers/hats/hat-woodcutter.py",
+   "reference": "art/reference/hat-woodcutter.jpg",
+   "meshHash": "cc99900957e9cffc"
+  },
+  "hides": {
+   "id": "hides",
+   "kind": "good",
+   "name": "Hides",
+   "stack": {
+    "cols": 1,
+    "rows": 2,
+    "step": [0.0, 0.035, 0.21],
+    "max": 10
+   },
+   "source": "art/assets/goods/hides.py",
+   "reference": "art/reference/hides.jpg",
+   "meshHash": "cf2fada1594b8490",
+   "variants": [
+    {
+     "file": "models/hides/v0.glb",
+     "tris": 184,
+     "bounds": {
+      "min": [-0.1835, 0.0, -0.1296],
+      "max": [0.1835, 0.0553, 0.1248]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "house-0": {
+   "id": "house-0",
+   "kind": "building",
+   "size": "small",
+   "variants": [
+    {
+     "file": "models/house-0/v0.glb",
+     "tris": 4960,
+     "bounds": {
+      "min": [-0.7475, -0.0125, -1.391],
+      "max": [1.3205, 1.5596, 1.2577]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.0631, 0.0, 0.6609],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.0631, 0.0, 1.1609],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [1.0525, 0.035, -0.075],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/house-0/v1.glb",
+     "tris": 5748,
+     "bounds": {
+      "min": [-1.2882, -0.0125, -1.3906],
+      "max": [0.7169, 1.5706, 1.2562]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.092, 0.0, 0.6605],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.092, 0.0, 1.1605],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [-1.0219, 0.035, -0.075],
+       "yaw": -1.5708
+      }
+     }
+    },
+    {
+     "file": "models/house-0/v2.glb",
+     "tris": 4960,
+     "bounds": {
+      "min": [-0.7362, -0.0125, -1.36],
+      "max": [1.3082, 1.556, 1.229]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.0922, 0.0, 0.6298],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.0922, 0.0, 1.1298],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [1.0412, 0.035, -0.075],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/house-0/v3.glb",
+     "tris": 5172,
+     "bounds": {
+      "min": [-1.3277, -0.0125, -1.3869],
+      "max": [0.7562, 1.5405, 1.2503]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.1322, 0.0, 0.6568],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.1322, 0.0, 1.1568],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [-1.0612, 0.035, -0.075],
+       "yaw": -1.5708
+      }
+     }
+    },
+    {
+     "file": "models/house-0/v4.glb",
+     "tris": 5692,
+     "bounds": {
+      "min": [-0.7438, -0.0125, -1.3886],
+      "max": [1.3183, 1.5615, 1.2547]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.1533, 0.0, 0.6585],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.1533, 0.0, 1.1585],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [1.0488, 0.035, -0.075],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/house-0/v5.glb",
+     "tris": 5044,
+     "bounds": {
+      "min": [-1.3334, -0.0125, -1.3621],
+      "max": [0.761, 1.5357, 1.2288]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.1753, 0.0, 0.6319],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.1753, 0.0, 1.1319],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [-1.066, 0.035, -0.075],
+       "yaw": -1.5708
+      }
+     }
+    }
+   ],
+   "name": "House (level 0)",
+   "level": 0,
+   "source": "art/assets/buildings/house-0.py",
+   "reference": "art/reference/house-0.jpg",
+   "meshHash": "c6b866a3328734d8",
+   "maxStage": 5
+  },
+  "house-1": {
+   "id": "house-1",
+   "kind": "building",
+   "size": "small",
+   "variants": [
+    {
+     "file": "models/house-1/v0.glb",
+     "tris": 7552,
+     "bounds": {
+      "min": [-1.2319, -0.0125, -1.391],
+      "max": [1.3217, 1.6083, 1.2514]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.0631, 0.0, 0.6609],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.0631, 0.0, 1.1609],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [1.0525, 0.035, -0.075],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/house-1/v1.glb",
+     "tris": 7864,
+     "bounds": {
+      "min": [-1.2895, -0.0125, -1.3906],
+      "max": [1.2007, 1.6531, 1.2534]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.092, 0.0, 0.6605],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.092, 0.0, 1.1605],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [-1.0219, 0.035, -0.075],
+       "yaw": -1.5708
+      }
+     }
+    },
+    {
+     "file": "models/house-1/v2.glb",
+     "tris": 7608,
+     "bounds": {
+      "min": [-1.2171, -0.0125, -1.36],
+      "max": [1.3076, 1.6247, 1.2205]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.0922, 0.0, 0.6298],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.0922, 0.0, 1.1298],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [1.0412, 0.035, -0.075],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/house-1/v3.glb",
+     "tris": 7756,
+     "bounds": {
+      "min": [-1.3219, -0.0125, -1.3869],
+      "max": [1.24, 1.6756, 1.2491]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.1322, 0.0, 0.6568],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.1322, 0.0, 1.1568],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [-1.0612, 0.035, -0.075],
+       "yaw": -1.5708
+      }
+     }
+    },
+    {
+     "file": "models/house-1/v4.glb",
+     "tris": 7908,
+     "bounds": {
+      "min": [-1.229, -0.0125, -1.3886],
+      "max": [1.3207, 1.6477, 1.2488]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.1533, 0.0, 0.6585],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.1533, 0.0, 1.1585],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [1.0488, 0.035, -0.075],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/house-1/v5.glb",
+     "tris": 7496,
+     "bounds": {
+      "min": [-1.3312, -0.0125, -1.3621],
+      "max": [1.246, 1.595, 1.2272]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.1753, 0.0, 0.6319],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.1753, 0.0, 1.1319],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [-1.066, 0.035, -0.075],
+       "yaw": -1.5708
+      }
+     }
+    }
+   ],
+   "name": "House (level 1)",
+   "level": 1,
+   "source": "art/assets/buildings/house-1.py",
+   "reference": "art/reference/house-1.jpg",
+   "meshHash": "38b09898b037fdc3",
+   "maxStage": 5
+  },
+  "house-2": {
+   "id": "house-2",
+   "kind": "building",
+   "size": "medium",
+   "variants": [
+    {
+     "file": "models/house-2/v0.glb",
+     "tris": 9884,
+     "bounds": {
+      "min": [-1.3809, -0.0125, -1.4285],
+      "max": [1.3971, 2.3412, 1.2961]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.0875, 0.0, 0.6984],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.0875, 0.0, 1.1984],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [1.1275, 0.035, -0.075],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/house-2/v1.glb",
+     "tris": 10520,
+     "bounds": {
+      "min": [-1.3595, -0.0125, -1.4281],
+      "max": [1.3507, 2.3197, 1.2899]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.1212, 0.0, 0.698],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.1212, 0.0, 1.198],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [-1.0969, 0.035, -0.075],
+       "yaw": -1.5708
+      }
+     }
+    },
+    {
+     "file": "models/house-2/v2.glb",
+     "tris": 9992,
+     "bounds": {
+      "min": [-1.3679, -0.0125, -1.3975],
+      "max": [1.3842, 2.3094, 1.2575]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.1205, 0.0, 0.6673],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.1205, 0.0, 1.1673],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [1.1162, 0.035, -0.075],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/house-2/v3.glb",
+     "tris": 9664,
+     "bounds": {
+      "min": [-1.4053, -0.0125, -1.4244],
+      "max": [1.3903, 2.3312, 1.2851]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.1642, 0.0, 0.6943],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.1642, 0.0, 1.1943],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [-1.1362, 0.035, -0.075],
+       "yaw": -1.5708
+      }
+     }
+    },
+    {
+     "file": "models/house-2/v4.glb",
+     "tris": 10456,
+     "bounds": {
+      "min": [-1.3752, -0.0125, -1.4261],
+      "max": [1.3927, 2.3155, 1.2872]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.1884, 0.0, 0.696],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.1884, 0.0, 1.196],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [1.1238, 0.035, -0.075],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/house-2/v5.glb",
+     "tris": 9800,
+     "bounds": {
+      "min": [-1.4083, -0.0125, -1.3996],
+      "max": [1.393, 2.3257, 1.2618]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.2119, 0.0, 0.6694],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.2119, 0.0, 1.1694],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [-1.141, 0.035, -0.075],
+       "yaw": -1.5708
+      }
+     }
+    }
+   ],
+   "name": "House (level 2)",
+   "level": 2,
+   "source": "art/assets/buildings/house-2.py",
+   "reference": "art/reference/house-2.jpg",
+   "meshHash": "be9625b5cb25c256",
+   "maxStage": 5
+  },
+  "iron": {
+   "id": "iron",
+   "kind": "good",
+   "name": "Iron",
+   "stack": {
+    "cols": 2,
+    "rows": 2,
+    "step": [0.17, 0.055, 0.17],
+    "max": 12
+   },
+   "source": "art/assets/goods/iron.py",
+   "reference": "art/reference/iron.jpg",
+   "meshHash": "99f038ad953415f1",
+   "variants": [
+    {
+     "file": "models/iron/v0.glb",
+     "tris": 60,
+     "bounds": {
+      "min": [-0.0755, 0.0, -0.0788],
+      "max": [0.0755, 0.05, 0.079]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "iron-ore": {
+   "id": "iron-ore",
+   "kind": "good",
+   "name": "Iron ore",
+   "stack": {
+    "cols": 2,
+    "rows": 2,
+    "step": [0.18, 0.1, 0.16],
+    "max": 10
+   },
+   "source": "art/assets/goods/iron-ore.py",
+   "reference": "art/reference/iron-ore.jpg",
+   "meshHash": "11768c256a8489d0",
+   "variants": [
+    {
+     "file": "models/iron-ore/v0.glb",
+     "tris": 180,
+     "bounds": {
+      "min": [-0.0976, -0.0069, -0.07],
+      "max": [0.108, 0.1283, 0.0504]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "leather": {
+   "id": "leather",
+   "kind": "good",
+   "name": "Leather",
+   "stack": {
+    "cols": 1,
+    "rows": 3,
+    "step": [0.0, 0.085, 0.1],
+    "max": 9,
+    "taper": true
+   },
+   "source": "art/assets/goods/leather.py",
+   "reference": "art/reference/leather.jpg",
+   "meshHash": "b6a4abe02de54b3c",
+   "variants": [
+    {
+     "file": "models/leather/v0.glb",
+     "tris": 104,
+     "bounds": {
+      "min": [-0.115, -0.004, -0.049],
+      "max": [0.115, 0.094, 0.105]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "logs": {
+   "id": "logs",
+   "kind": "good",
+   "variants": [
+    {
+     "file": "models/logs/v0.glb",
+     "tris": 28,
+     "bounds": {
+      "min": [-0.1905, -0.0, -0.0425],
+      "max": [0.1905, 0.085, 0.0425]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/logs/v1.glb",
+     "tris": 44,
+     "bounds": {
+      "min": [-0.172, -0.0, -0.0518],
+      "max": [0.172, 0.1174, 0.0518]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Logs",
+   "stack": {
+    "cols": 1,
+    "rows": 4,
+    "step": [0.0, 0.0775, 0.09],
+    "max": 10,
+    "taper": true
+   },
+   "source": "art/assets/goods/logs.py",
+   "reference": "art/reference/logs.jpg",
+   "meshHash": "9b98b517e06e2800"
+  },
+  "meat": {
+   "id": "meat",
+   "kind": "good",
+   "name": "Meat",
+   "stack": {
+    "cols": 2,
+    "rows": 2,
+    "step": [0.2, 0.085, 0.13],
+    "max": 8
+   },
+   "source": "art/assets/goods/meat.py",
+   "reference": "art/reference/meat.jpg",
+   "meshHash": "e5623ed0aa9bddf9",
+   "variants": [
+    {
+     "file": "models/meat/v0.glb",
+     "tris": 204,
+     "bounds": {
+      "min": [-0.1066, 0.0014, -0.0625],
+      "max": [0.1552, 0.0931, 0.0624]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "offcuts": {
+   "id": "offcuts",
+   "kind": "good",
+   "name": "Offcuts",
+   "stack": {
+    "cols": 2,
+    "rows": 2,
+    "step": [0.21, 0.06, 0.16],
+    "max": 8
+   },
+   "source": "art/assets/goods/offcuts.py",
+   "reference": "art/reference/offcuts.jpg",
+   "meshHash": "86c075c78e6f7d19",
+   "variants": [
+    {
+     "file": "models/offcuts/v0.glb",
+     "tris": 276,
+     "bounds": {
+      "min": [-0.1012, -0.0102, -0.0779],
+      "max": [0.0895, 0.0522, 0.0809]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "pigs": {
+   "id": "pigs",
+   "kind": "good",
+   "name": "Pigs",
+   "stack": {
+    "cols": 3,
+    "rows": 2,
+    "step": [0.3, 0.0, 0.24],
+    "max": 6,
+    "spread": true
+   },
+   "source": "art/assets/goods/pigs.py",
+   "reference": "art/reference/pigs.jpg",
+   "meshHash": "9551f7766248a034",
+   "variants": [
+    {
+     "file": "models/pigs/v0.glb",
+     "tris": 344,
+     "bounds": {
+      "min": [-0.0646, 0.0, -0.1571],
+      "max": [0.0646, 0.1993, 0.175]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "planks": {
+   "id": "planks",
+   "kind": "good",
+   "name": "Planks",
+   "stack": {
+    "cols": 1,
+    "rows": 2,
+    "step": [0.0, 0.0675, 0.11],
+    "max": 10
+   },
+   "source": "art/assets/goods/planks.py",
+   "reference": "art/reference/planks.jpg",
+   "meshHash": "ce21a3fa0bae534b",
+   "variants": [
+    {
+     "file": "models/planks/v0.glb",
+     "tris": 156,
+     "bounds": {
+      "min": [-0.2058, -0.0068, -0.054],
+      "max": [0.1998, 0.0688, 0.0634]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "preserved-food": {
+   "id": "preserved-food",
+   "kind": "good",
+   "name": "Preserved food",
+   "stack": {
+    "cols": 3,
+    "rows": 2,
+    "step": [0.155, 0.0, 0.155],
+    "max": 6
+   },
+   "source": "art/assets/goods/preserved-food.py",
+   "reference": "art/reference/preserved-food.jpg",
+   "meshHash": "4cbad488f66c6952",
+   "variants": [
+    {
+     "file": "models/preserved-food/v0.glb",
+     "tris": 204,
+     "bounds": {
+      "min": [-0.0666, 0.0, -0.07],
+      "max": [0.0666, 0.1626, 0.07]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "quarry": {
+   "id": "quarry",
+   "kind": "building",
+   "size": "small",
+   "variants": [
+    {
+     "file": "models/quarry/v0.glb",
+     "tris": 6972,
+     "bounds": {
+      "min": [-1.2823, -0.0494, -0.9256],
+      "max": [0.9838, 1.299, 0.7329]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.3382, 0.0, 0.2627],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.3382, 0.0, 0.7227],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [0.525, 0.0, 0.275],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.2675, 0.0, 0.65],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/quarry/v1.glb",
+     "tris": 7588,
+     "bounds": {
+      "min": [-0.9128, -0.047, -0.9009],
+      "max": [1.2632, 1.3385, 0.7665]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.3604, 0.0, 0.2372],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.3604, 0.0, 0.6972],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.525, 0.0, 0.275],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.2336, 0.0, 0.65],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/quarry/v2.glb",
+     "tris": 6544,
+     "bounds": {
+      "min": [-1.2625, -0.0492, -0.9077],
+      "max": [0.9447, 1.3875, 0.7024]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.382, 0.0, 0.2419],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.382, 0.0, 0.7019],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [0.525, 0.0, 0.275],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.1892, 0.0, 0.65],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/quarry/v3.glb",
+     "tris": 7088,
+     "bounds": {
+      "min": [-0.9798, -0.048, -0.9114],
+      "max": [1.2875, 1.3658, 0.7591]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.4006, 0.0, 0.2481],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.4006, 0.0, 0.7081],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.525, 0.0, 0.275],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.2746, 0.0, 0.65],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/quarry/v4.glb",
+     "tris": 6796,
+     "bounds": {
+      "min": [-1.2559, -0.0472, -0.9104],
+      "max": [0.9702, 1.3863, 0.7024]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.3761, 0.0, 0.2455],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.3761, 0.0, 0.7055],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [0.525, 0.0, 0.275],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.2404, 0.0, 0.65],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/quarry/v5.glb",
+     "tris": 7540,
+     "bounds": {
+      "min": [-0.9957, -0.0508, -0.9163],
+      "max": [1.2469, 1.3039, 0.7498]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.4397, 0.0, 0.2526],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.4397, 0.0, 0.7126],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.525, 0.0, 0.275],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.2289, 0.0, 0.65],
+       "yaw": 0
+      }
+     }
+    }
+   ],
+   "name": "Quarry",
+   "source": "art/assets/buildings/quarry.py",
+   "reference": "art/reference/quarry.jpg",
+   "meshHash": "21a31aa9ff350ffb",
+   "maxStage": 5
+  },
+  "reeds": {
+   "id": "reeds",
+   "kind": "nature",
+   "variants": [
+    {
+     "file": "models/reeds/v0_summer.glb",
+     "season": "summer",
+     "tris": 160,
+     "bounds": {
+      "min": [-0.2032, 0.0, -0.2044],
+      "max": [0.2223, 0.6228, 0.1473]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/reeds/v0_autumn.glb",
+     "season": "autumn",
+     "tris": 160,
+     "bounds": {
+      "min": [-0.2032, 0.0, -0.2044],
+      "max": [0.2223, 0.6228, 0.1473]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/reeds/v0_winter.glb",
+     "season": "winter",
+     "tris": 148,
+     "bounds": {
+      "min": [-0.2032, 0.0, -0.2488],
+      "max": [0.1982, 0.6228, 0.2336]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/reeds/v1_summer.glb",
+     "season": "summer",
+     "tris": 144,
+     "bounds": {
+      "min": [-0.2014, 0.0, -0.3174],
+      "max": [0.2207, 0.6639, 0.2438]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/reeds/v1_autumn.glb",
+     "season": "autumn",
+     "tris": 144,
+     "bounds": {
+      "min": [-0.2014, 0.0, -0.3174],
+      "max": [0.2207, 0.6639, 0.2438]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/reeds/v1_winter.glb",
+     "season": "winter",
+     "tris": 132,
+     "bounds": {
+      "min": [-0.2014, 0.0, -0.2743],
+      "max": [0.2536, 0.6355, 0.2763]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/reeds/v2_summer.glb",
+     "season": "summer",
+     "tris": 136,
+     "bounds": {
+      "min": [-0.2201, 0.0, -0.2465],
+      "max": [0.1715, 0.6561, 0.1321]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/reeds/v2_autumn.glb",
+     "season": "autumn",
+     "tris": 136,
+     "bounds": {
+      "min": [-0.2201, 0.0, -0.2465],
+      "max": [0.1715, 0.6561, 0.1321]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/reeds/v2_winter.glb",
+     "season": "winter",
+     "tris": 124,
+     "bounds": {
+      "min": [-0.1289, 0.0, -0.1947],
+      "max": [0.146, 0.6561, 0.1321]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/reeds/v3_summer.glb",
+     "season": "summer",
+     "tris": 148,
+     "bounds": {
+      "min": [-0.3235, 0.0, -0.2433],
+      "max": [0.1908, 0.6404, 0.3055]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/reeds/v3_autumn.glb",
+     "season": "autumn",
+     "tris": 148,
+     "bounds": {
+      "min": [-0.3235, 0.0, -0.2433],
+      "max": [0.1908, 0.6404, 0.3055]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/reeds/v3_winter.glb",
+     "season": "winter",
+     "tris": 124,
+     "bounds": {
+      "min": [-0.1787, 0.0, -0.1383],
+      "max": [0.1819, 0.6404, 0.3001]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Reeds",
+   "source": "art/assets/nature/reeds.py",
+   "reference": "art/reference/reeds.jpg",
+   "meshHash": "946bfa968b355b38"
+  },
+  "rock": {
+   "id": "rock",
+   "kind": "nature",
+   "variants": [
+    {
+     "file": "models/rock/v0.glb",
+     "tris": 98,
+     "bounds": {
+      "min": [-0.2228, -0.02, -0.1808],
+      "max": [0.1929, 0.1919, 0.1699]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/rock/v1.glb",
+     "tris": 202,
+     "bounds": {
+      "min": [-0.1933, -0.02, -0.1656],
+      "max": [0.2144, 0.1685, 0.155]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/rock/v2.glb",
+     "tris": 104,
+     "bounds": {
+      "min": [-0.3435, -0.02, -0.187],
+      "max": [0.3502, 0.1023, 0.2004]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/rock/v3.glb",
+     "tris": 196,
+     "bounds": {
+      "min": [-0.1272, -0.02, -0.1051],
+      "max": [0.2034, 0.4058, 0.1475]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/rock/v4.glb",
+     "tris": 302,
+     "bounds": {
+      "min": [-0.1696, -0.02, -0.1825],
+      "max": [0.1521, 0.1151, 0.1354]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/rock/v5.glb",
+     "tris": 104,
+     "bounds": {
+      "min": [-0.2428, -0.02, -0.1526],
+      "max": [0.276, 0.2242, 0.2085]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Rock",
+   "source": "art/assets/nature/rock.py",
+   "reference": "art/reference/rock.jpg",
+   "meshHash": "c1b25097b414159d"
+  },
+  "salt": {
+   "id": "salt",
+   "kind": "good",
+   "name": "Salt",
+   "stack": {
+    "cols": 2,
+    "rows": 2,
+    "step": [0.15, 0.11, 0.13],
+    "max": 12
+   },
+   "source": "art/assets/goods/salt.py",
+   "reference": "art/reference/salt.jpg",
+   "meshHash": "edcaed317b070c34",
+   "variants": [
+    {
+     "file": "models/salt/v0.glb",
+     "tris": 248,
+     "bounds": {
+      "min": [-0.0698, -0.0046, -0.0577],
+      "max": [0.0707, 0.1249, 0.0574]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "sawmill": {
+   "id": "sawmill",
+   "kind": "building",
+   "size": "medium",
+   "variants": [
+    {
+     "file": "models/sawmill/v0.glb",
+     "tris": 8804,
+     "bounds": {
+      "min": [-1.457, -0.0521, -1.0583],
+      "max": [1.5343, 1.3296, 1.058]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.7972, 0.0, 0.3716],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.7972, 0.0, 0.8316],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.972, 0.0, 0.7316],
+       "yaw": 1.5708
+      },
+      "socket_out_0": {
+       "pos": [-0.175, 0.04, -0.35],
+       "yaw": 0
+      },
+      "socket_out_1": {
+       "pos": [0.8809, 0.0, 0.6566],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.025, 0.0, 0.9566],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/sawmill/v1.glb",
+     "tris": 7728,
+     "bounds": {
+      "min": [-1.5558, -0.0565, -1.0335],
+      "max": [1.4734, 1.3329, 1.0332]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.8334, 0.0, 0.3474],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.8334, 0.0, 0.8074],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [0.9946, 0.0, 0.7074],
+       "yaw": -1.5708
+      },
+      "socket_out_0": {
+       "pos": [0.175, 0.04, -0.35],
+       "yaw": 0
+      },
+      "socket_out_1": {
+       "pos": [-0.9, 0.0, 0.6324],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.1026, 0.0, 0.9324],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/sawmill/v2.glb",
+     "tris": 8160,
+     "bounds": {
+      "min": [-1.4519, -0.0521, -1.0406],
+      "max": [1.5588, 1.3502, 1.0414]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.8675, 0.0, 0.3559],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.8675, 0.0, 0.8159],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.9622, 0.0, 0.7159],
+       "yaw": 1.5708
+      },
+      "socket_out_0": {
+       "pos": [-0.175, 0.04, -0.35],
+       "yaw": 0
+      },
+      "socket_out_1": {
+       "pos": [0.8866, 0.0, 0.6409],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.0585, 0.0, 0.9409],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/sawmill/v3.glb",
+     "tris": 7952,
+     "bounds": {
+      "min": [-1.5561, -0.0516, -1.0316],
+      "max": [1.4681, 1.3278, 1.0307]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.8136, 0.0, 0.3441],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.8136, 0.0, 0.8041],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [0.9828, 0.0, 0.7041],
+       "yaw": -1.5708
+      },
+      "socket_out_0": {
+       "pos": [0.175, 0.04, -0.35],
+       "yaw": 0
+      },
+      "socket_out_1": {
+       "pos": [-0.8969, 0.0, 0.6291],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.0146, 0.0, 0.9291],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/sawmill/v4.glb",
+     "tris": 8192,
+     "bounds": {
+      "min": [-1.4417, -0.0566, -1.0596],
+      "max": [1.5725, 1.3246, 1.0566]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.8012, 0.0, 0.3709],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.8012, 0.0, 0.8309],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.9552, 0.0, 0.7309],
+       "yaw": 1.5708
+      },
+      "socket_out_0": {
+       "pos": [-0.175, 0.04, -0.35],
+       "yaw": 0
+      },
+      "socket_out_1": {
+       "pos": [0.8892, 0.0, 0.6559],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.1223, 0.0, 0.9559],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/sawmill/v5.glb",
+     "tris": 8100,
+     "bounds": {
+      "min": [-1.5311, -0.0523, -1.0346],
+      "max": [1.4616, 1.3556, 1.0365]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.8359, 0.0, 0.3501],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.8359, 0.0, 0.8101],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [0.9792, 0.0, 0.7101],
+       "yaw": -1.5708
+      },
+      "socket_out_0": {
+       "pos": [0.175, 0.04, -0.35],
+       "yaw": 0
+      },
+      "socket_out_1": {
+       "pos": [-0.8832, 0.0, 0.6351],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.0465, 0.0, 0.9351],
+       "yaw": 0
+      }
+     }
+    }
+   ],
+   "name": "Sawmill",
+   "source": "art/assets/buildings/sawmill.py",
+   "reference": "art/reference/sawmill.jpg",
+   "meshHash": "d0586578b455e8b8",
+   "maxStage": 5
+  },
+  "settler": {
+   "id": "settler",
+   "kind": "settler",
+   "variants": [
+    {
+     "file": "models/settler/v0.glb",
+     "tris": 1088,
+     "bounds": {
+      "min": [-0.1201, 0.0013, -0.0905],
+      "max": [0.1201, 0.4834, 0.0913]
+     },
+     "sockets": {
+      "socket_carry": {
+       "pos": [0.0, 0.1435, 0.0307],
+       "yaw": -0.0
+      },
+      "socket_hat": {
+       "pos": [0.0, 0.391, -0.0059],
+       "yaw": -0.0
+      },
+      "socket_tool": {
+       "pos": [-0.096, 0.1682, 0.0152],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/settler/v1.glb",
+     "tris": 1204,
+     "bounds": {
+      "min": [-0.1327, 0.0013, -0.1059],
+      "max": [0.1327, 0.4947, 0.1026]
+     },
+     "sockets": {
+      "socket_carry": {
+       "pos": [0.0, 0.1495, 0.0307],
+       "yaw": -0.0
+      },
+      "socket_hat": {
+       "pos": [0.0, 0.4023, -0.006],
+       "yaw": -0.0
+      },
+      "socket_tool": {
+       "pos": [-0.1086, 0.1742, 0.0152],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/settler/v2.glb",
+     "tris": 1088,
+     "bounds": {
+      "min": [-0.1371, 0.0013, -0.1022],
+      "max": [0.1371, 0.5041, 0.1066]
+     },
+     "sockets": {
+      "socket_carry": {
+       "pos": [0.0, 0.1544, 0.0307],
+       "yaw": -0.0
+      },
+      "socket_hat": {
+       "pos": [0.0, 0.4117, -0.0061],
+       "yaw": -0.0
+      },
+      "socket_tool": {
+       "pos": [-0.113, 0.1791, 0.0152],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/settler/v3.glb",
+     "tris": 1124,
+     "bounds": {
+      "min": [-0.1153, 0.0012, -0.0888],
+      "max": [0.1153, 0.4895, 0.0899]
+     },
+     "sockets": {
+      "socket_carry": {
+       "pos": [0.0, 0.1467, 0.0307],
+       "yaw": -0.0
+      },
+      "socket_hat": {
+       "pos": [0.0, 0.397, -0.0059],
+       "yaw": -0.0
+      },
+      "socket_tool": {
+       "pos": [-0.0912, 0.1714, 0.0152],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/settler/v4.glb",
+     "tris": 1124,
+     "bounds": {
+      "min": [-0.1151, 0.0012, -0.0913],
+      "max": [0.1151, 0.494, 0.0898]
+     },
+     "sockets": {
+      "socket_carry": {
+       "pos": [0.0, 0.1491, 0.0307],
+       "yaw": -0.0
+      },
+      "socket_hat": {
+       "pos": [0.0, 0.4016, -0.006],
+       "yaw": -0.0
+      },
+      "socket_tool": {
+       "pos": [-0.091, 0.1738, 0.0152],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/settler/v5.glb",
+     "tris": 1144,
+     "bounds": {
+      "min": [-0.1323, 0.0012, -0.1146],
+      "max": [0.1323, 0.5128, 0.1023]
+     },
+     "sockets": {
+      "socket_carry": {
+       "pos": [0.0, 0.159, 0.0307],
+       "yaw": -0.0
+      },
+      "socket_hat": {
+       "pos": [0.0, 0.4204, -0.0062],
+       "yaw": -0.0
+      },
+      "socket_tool": {
+       "pos": [-0.1082, 0.184, 0.0152],
+       "yaw": -0.0
+      }
+     }
+    }
+   ],
+   "name": "Settler",
+   "vat": {
+    "json": "models/settler/vat.json",
+    "format": "RGBA16F little-endian, width = vertex count, one row per frame"
+   },
+   "professions": {
+    "carrier": {
+     "hat": "hat-carrier",
+     "tool": null
+    },
+    "woodcutter": {
+     "hat": "hat-woodcutter",
+     "tool": "tool-axe"
+    },
+    "builder": {
+     "hat": "hat-builder",
+     "tool": "tool-hammer"
+    },
+    "stonecutter": {
+     "hat": "hat-stonecutter",
+     "tool": "tool-pick"
+    },
+    "farmer": {
+     "hat": "hat-farmer",
+     "tool": "tool-scythe"
+    },
+    "miner": {
+     "hat": "hat-miner",
+     "tool": "tool-pick"
+    },
+    "baker": {
+     "hat": "hat-baker",
+     "tool": null
+    },
+    "sawyer": {
+     "hat": "hat-builder",
+     "tool": "tool-saw"
+    }
+   },
+   "source": "art/assets/settlers/settler.py",
+   "reference": "art/reference/settler.jpg",
+   "meshHash": "964ed4a4809ccc71"
+  },
+  "settler-pose": {
+   "id": "settler-pose",
+   "kind": "settler",
+   "variants": [
+    {
+     "file": "models/settler-pose/v0.glb",
+     "tris": 1296,
+     "bounds": {
+      "min": [-0.1353, 0.0013, -0.1006],
+      "max": [0.1353, 0.5295, 0.1049]
+     },
+     "sockets": {
+      "socket_carry": {
+       "pos": [0.0, 0.1434, 0.0307],
+       "yaw": -0.0
+      },
+      "socket_hat": {
+       "pos": [0.0, 0.3908, -0.0059],
+       "yaw": -0.0
+      },
+      "socket_tool": {
+       "pos": [-0.1112, 0.1681, 0.0152],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/settler-pose/v1.glb",
+     "tris": 1448,
+     "bounds": {
+      "min": [-0.1152, -0.0031, -0.1203],
+      "max": [0.1152, 0.5593, 0.0906]
+     },
+     "sockets": {
+      "socket_carry": {
+       "pos": [0.0, 0.1787, 0.0269],
+       "yaw": -0.0
+      },
+      "socket_hat": {
+       "pos": [0.0, 0.4296, -0.0183],
+       "yaw": -0.0
+      },
+      "socket_tool": {
+       "pos": [-0.0911, 0.2025, 0.01],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/settler-pose/v2.glb",
+     "tris": 1396,
+     "bounds": {
+      "min": [-0.1437, -0.0031, -0.0978],
+      "max": [0.1437, 0.5493, 0.1754]
+     },
+     "sockets": {
+      "socket_carry": {
+       "pos": [0.0, 0.324, 0.111],
+       "yaw": -0.0
+      },
+      "socket_hat": {
+       "pos": [0.0, 0.409, -0.0103],
+       "yaw": -0.0
+      },
+      "socket_tool": {
+       "pos": [-0.075, 0.3485, 0.0953],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/settler-pose/v3.glb",
+     "tris": 1332,
+     "bounds": {
+      "min": [-0.1674, 0.0013, -0.1008],
+      "max": [0.1128, 0.746, 0.1835]
+     },
+     "sockets": {
+      "socket_carry": {
+       "pos": [-0.1203, 0.4571, 0.0331],
+       "yaw": 0.2479
+      },
+      "socket_hat": {
+       "pos": [-0.0019, 0.387, 0.0076],
+       "yaw": 0.2479
+      },
+      "socket_tool": {
+       "pos": [-0.1153, 0.447, 0.0099],
+       "yaw": 0.2479
+      }
+     }
+    },
+    {
+     "file": "models/settler-pose/v4.glb",
+     "tris": 1464,
+     "bounds": {
+      "min": [-0.1354, 0.0013, -0.2051],
+      "max": [0.1021, 0.598, 0.1169]
+     },
+     "sockets": {
+      "socket_carry": {
+       "pos": [-0.0125, 0.3118, 0.0794],
+       "yaw": -0.0
+      },
+      "socket_hat": {
+       "pos": [0.0, 0.3709, -0.0929],
+       "yaw": -0.0
+      },
+      "socket_tool": {
+       "pos": [-0.0834, 0.4292, -0.0139],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/settler-pose/v5.glb",
+     "tris": 1544,
+     "bounds": {
+      "min": [-0.1914, 0.0012, -0.1173],
+      "max": [0.1104, 0.723, 0.3208]
+     },
+     "sockets": {
+      "socket_carry": {
+       "pos": [-0.1188, 0.432, 0.0958],
+       "yaw": 0.1944
+      },
+      "socket_hat": {
+       "pos": [0.0018, 0.3985, -0.0093],
+       "yaw": 0.1944
+      },
+      "socket_tool": {
+       "pos": [-0.1374, 0.4327, 0.0572],
+       "yaw": 0.1944
+      }
+     }
+    },
+    {
+     "file": "models/settler-pose/v6.glb",
+     "tris": 1324,
+     "bounds": {
+      "min": [-0.5673, 0.0012, -0.2186],
+      "max": [0.1809, 0.5111, 0.398]
+     },
+     "sockets": {
+      "socket_carry": {
+       "pos": [-0.0476, 0.2363, 0.0868],
+       "yaw": 0.35
+      },
+      "socket_hat": {
+       "pos": [0.0181, 0.3713, -0.0495],
+       "yaw": 0.35
+      },
+      "socket_tool": {
+       "pos": [-0.1001, 0.2184, 0.0148],
+       "yaw": 2.1536
+      }
+     }
+    },
+    {
+     "file": "models/settler-pose/v7.glb",
+     "tris": 1584,
+     "bounds": {
+      "min": [-0.2646, 0.0013, -0.1921],
+      "max": [0.1075, 0.5194, 0.3182]
+     },
+     "sockets": {
+      "socket_carry": {
+       "pos": [0.03, 0.2068, 0.1542],
+       "yaw": -0.0
+      },
+      "socket_hat": {
+       "pos": [0.0, 0.392, -0.0784],
+       "yaw": -0.0
+      },
+      "socket_tool": {
+       "pos": [-0.0413, 0.2511, 0.0897],
+       "yaw": -1.5409
+      }
+     }
+    },
+    {
+     "file": "models/settler-pose/v8.glb",
+     "tris": 1440,
+     "bounds": {
+      "min": [-0.1467, 0.0013, -0.1719],
+      "max": [0.1172, 0.5672, 0.0898]
+     },
+     "sockets": {
+      "socket_carry": {
+       "pos": [0.0075, 0.1976, 0.0522],
+       "yaw": -0.0
+      },
+      "socket_hat": {
+       "pos": [0.0, 0.4027, -0.006],
+       "yaw": -0.0
+      },
+      "socket_tool": {
+       "pos": [-0.0792, 0.2702, 0.0583],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/settler-pose/v9.glb",
+     "tris": 1376,
+     "bounds": {
+      "min": [-0.1147, 0.0013, -0.0974],
+      "max": [0.1147, 0.5851, 0.0882]
+     },
+     "sockets": {
+      "socket_carry": {
+       "pos": [0.0, 0.1469, 0.031],
+       "yaw": -0.0
+      },
+      "socket_hat": {
+       "pos": [0.0, 0.3897, -0.0076],
+       "yaw": -0.0
+      },
+      "socket_tool": {
+       "pos": [-0.0905, 0.1713, 0.0105],
+       "yaw": -0.0
+      }
+     }
+    }
+   ],
+   "name": "Settler poses (review only)",
+   "review_only": true,
+   "poses": [
+    "idle carrier",
+    "walk carrier",
+    "walk-carry carrier",
+    "chop woodcutter",
+    "hammer builder",
+    "pick miner",
+    "scythe farmer",
+    "saw sawyer",
+    "hold stonecutter",
+    "idle baker"
+   ],
+   "source": "art/assets/settlers/settler-pose.py",
+   "reference": "art/reference/settler-pose.jpg",
+   "meshHash": "8a28f4e69fded75c"
+  },
+  "stone": {
+   "id": "stone",
+   "kind": "good",
+   "variants": [
+    {
+     "file": "models/stone/v0.glb",
+     "tris": 44,
+     "bounds": {
+      "min": [-0.0911, -0.0068, -0.0713],
+      "max": [0.0871, 0.1059, 0.074]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/stone/v1.glb",
+     "tris": 88,
+     "bounds": {
+      "min": [-0.0796, -0.0087, -0.0643],
+      "max": [0.0736, 0.1118, 0.0606]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Stone",
+   "stack": {
+    "cols": 2,
+    "rows": 2,
+    "step": [0.185, 0.1125, 0.15],
+    "max": 12
+   },
+   "source": "art/assets/goods/stone.py",
+   "reference": "art/reference/stone.jpg",
+   "meshHash": "fa12a587d8eafed1"
+  },
+  "stone-outcrop-0": {
+   "id": "stone-outcrop-0",
+   "kind": "nature",
+   "variants": [
+    {
+     "file": "models/stone-outcrop-0/v0.glb",
+     "tris": 656,
+     "bounds": {
+      "min": [-0.6954, -0.02, -0.3825],
+      "max": [0.625, 0.724, 0.6576]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/stone-outcrop-0/v1.glb",
+     "tris": 650,
+     "bounds": {
+      "min": [-0.6459, -0.02, -0.4912],
+      "max": [0.6803, 0.8464, 0.6205]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/stone-outcrop-0/v2.glb",
+     "tris": 652,
+     "bounds": {
+      "min": [-0.558, -0.02, -0.6144],
+      "max": [0.4194, 0.7462, 0.4324]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/stone-outcrop-0/v3.glb",
+     "tris": 668,
+     "bounds": {
+      "min": [-0.5736, -0.02, -0.6161],
+      "max": [0.5839, 0.7349, 0.4352]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Stone outcrop (full)",
+   "depletionStage": 0,
+   "depletionStages": 4,
+   "source": "art/assets/nature/stone-outcrop-0.py",
+   "reference": "art/reference/stone-outcrop-0.jpg",
+   "meshHash": "2976a3606fb5b053"
+  },
+  "stone-outcrop-1": {
+   "id": "stone-outcrop-1",
+   "kind": "nature",
+   "variants": [
+    {
+     "file": "models/stone-outcrop-1/v0.glb",
+     "tris": 806,
+     "bounds": {
+      "min": [-0.6954, -0.02, -0.5896],
+      "max": [0.625, 0.4895, 0.6576]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/stone-outcrop-1/v1.glb",
+     "tris": 798,
+     "bounds": {
+      "min": [-0.6459, -0.02, -0.5652],
+      "max": [0.6803, 0.5654, 0.6205]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/stone-outcrop-1/v2.glb",
+     "tris": 808,
+     "bounds": {
+      "min": [-0.558, -0.02, -0.6144],
+      "max": [0.565, 0.4913, 0.471]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/stone-outcrop-1/v3.glb",
+     "tris": 820,
+     "bounds": {
+      "min": [-0.5736, -0.02, -0.6161],
+      "max": [0.6545, 0.4925, 0.4352]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Stone outcrop (worked)",
+   "depletionStage": 1,
+   "depletionStages": 4,
+   "source": "art/assets/nature/stone-outcrop-1.py",
+   "reference": "art/reference/stone-outcrop-1.jpg",
+   "meshHash": "71024b207605c788"
+  },
+  "stone-outcrop-2": {
+   "id": "stone-outcrop-2",
+   "kind": "nature",
+   "variants": [
+    {
+     "file": "models/stone-outcrop-2/v0.glb",
+     "tris": 902,
+     "bounds": {
+      "min": [-0.6954, -0.02, -0.5896],
+      "max": [0.625, 0.3059, 0.6576]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/stone-outcrop-2/v1.glb",
+     "tris": 870,
+     "bounds": {
+      "min": [-0.6459, -0.02, -0.5652],
+      "max": [0.6803, 0.3534, 0.6205]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/stone-outcrop-2/v2.glb",
+     "tris": 876,
+     "bounds": {
+      "min": [-0.558, -0.02, -0.6144],
+      "max": [0.565, 0.307, 0.4734]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/stone-outcrop-2/v3.glb",
+     "tris": 882,
+     "bounds": {
+      "min": [-0.5736, -0.02, -0.6161],
+      "max": [0.7091, 0.3078, 0.4352]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Stone outcrop (half gone)",
+   "depletionStage": 2,
+   "depletionStages": 4,
+   "source": "art/assets/nature/stone-outcrop-2.py",
+   "reference": "art/reference/stone-outcrop-2.jpg",
+   "meshHash": "0acbd577f4c68ad2"
+  },
+  "stone-outcrop-3": {
+   "id": "stone-outcrop-3",
+   "kind": "nature",
+   "variants": [
+    {
+     "file": "models/stone-outcrop-3/v0.glb",
+     "tris": 910,
+     "bounds": {
+      "min": [-0.6927, -0.02, -0.5896],
+      "max": [0.625, 0.1088, 0.6442]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/stone-outcrop-3/v1.glb",
+     "tris": 946,
+     "bounds": {
+      "min": [-0.6459, -0.02, -0.5652],
+      "max": [0.6803, 0.1256, 0.6205]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/stone-outcrop-3/v2.glb",
+     "tris": 914,
+     "bounds": {
+      "min": [-0.5987, -0.02, -0.6144],
+      "max": [0.6962, 0.1092, 0.5952]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/stone-outcrop-3/v3.glb",
+     "tris": 944,
+     "bounds": {
+      "min": [-0.6331, -0.02, -0.6161],
+      "max": [0.7091, 0.1094, 0.5578]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Stone outcrop (rubble)",
+   "depletionStage": 3,
+   "depletionStages": 4,
+   "source": "art/assets/nature/stone-outcrop-3.py",
+   "reference": "art/reference/stone-outcrop-3.jpg",
+   "meshHash": "8a6430f3890e616f"
+  },
+  "stump": {
+   "id": "stump",
+   "kind": "nature",
+   "variants": [
+    {
+     "file": "models/stump/v0.glb",
+     "tris": 148,
+     "bounds": {
+      "min": [-0.2421, -0.0164, -0.2302],
+      "max": [0.1265, 0.1397, 0.3453]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/stump/v1.glb",
+     "tris": 164,
+     "bounds": {
+      "min": [-0.172, -0.0164, -0.23],
+      "max": [0.2546, 0.1114, 0.2015]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/stump/v2.glb",
+     "tris": 148,
+     "bounds": {
+      "min": [-0.2904, -0.0166, -0.1859],
+      "max": [0.1502, 0.1213, 0.25]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/stump/v3.glb",
+     "tris": 196,
+     "bounds": {
+      "min": [-0.1477, -0.016, -0.0843],
+      "max": [0.1351, 0.1492, 0.1103]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Tree stump",
+   "source": "art/assets/nature/stump.py",
+   "reference": "art/reference/stump.jpg",
+   "meshHash": "1774240f7afbb486"
+  },
+  "tool-axe": {
+   "id": "tool-axe",
+   "kind": "prop",
+   "variants": [
+    {
+     "file": "models/tool-axe/v0.glb",
+     "tris": 76,
+     "bounds": {
+      "min": [-0.009, -0.04, -0.025],
+      "max": [0.009, 0.3138, 0.095]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tool-axe/v1.glb",
+     "tris": 76,
+     "bounds": {
+      "min": [-0.009, -0.04, -0.025],
+      "max": [0.009, 0.3198, 0.095]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Tool (axe)",
+   "attach": "tool",
+   "source": "art/assets/settlers/tools/tool-axe.py",
+   "reference": "art/reference/tool-axe.jpg",
+   "meshHash": "cb5cd4e87ad276d5"
+  },
+  "tool-hammer": {
+   "id": "tool-hammer",
+   "kind": "prop",
+   "variants": [
+    {
+     "file": "models/tool-hammer/v0.glb",
+     "tris": 64,
+     "bounds": {
+      "min": [-0.0125, -0.03, -0.0375],
+      "max": [0.0125, 0.1734, 0.0475]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tool-hammer/v1.glb",
+     "tris": 48,
+     "bounds": {
+      "min": [-0.025, -0.03, -0.035],
+      "max": [0.025, 0.1896, 0.045]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Tool (hammer)",
+   "attach": "tool",
+   "source": "art/assets/settlers/tools/tool-hammer.py",
+   "reference": "art/reference/tool-hammer.jpg",
+   "meshHash": "0df8e9fb5fc8052e"
+  },
+  "tool-pick": {
+   "id": "tool-pick",
+   "kind": "prop",
+   "variants": [
+    {
+     "file": "models/tool-pick/v0.glb",
+     "tris": 96,
+     "bounds": {
+      "min": [-0.0105, -0.04, -0.0986],
+      "max": [0.0105, 0.3241, 0.1114]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tool-pick/v1.glb",
+     "tris": 96,
+     "bounds": {
+      "min": [-0.0105, -0.04, -0.0944],
+      "max": [0.0105, 0.3401, 0.1185]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Tool (pick)",
+   "attach": "tool",
+   "source": "art/assets/settlers/tools/tool-pick.py",
+   "reference": "art/reference/tool-pick.jpg",
+   "meshHash": "09b55008da4c2a85"
+  },
+  "tool-saw": {
+   "id": "tool-saw",
+   "kind": "prop",
+   "variants": [
+    {
+     "file": "models/tool-saw/v0.glb",
+     "tris": 80,
+     "bounds": {
+      "min": [-0.0095, -0.04, -0.0665],
+      "max": [0.0095, 0.2945, 0.0125]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tool-saw/v1.glb",
+     "tris": 92,
+     "bounds": {
+      "min": [-0.0095, -0.04, -0.0665],
+      "max": [0.0095, 0.3067, 0.0125]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Tool (saw)",
+   "attach": "tool",
+   "source": "art/assets/settlers/tools/tool-saw.py",
+   "reference": "art/reference/tool-saw.jpg",
+   "meshHash": "3ef5e10d9f4fc065"
+  },
+  "tool-scythe": {
+   "id": "tool-scythe",
+   "kind": "prop",
+   "variants": [
+    {
+     "file": "models/tool-scythe/v0.glb",
+     "tris": 88,
+     "bounds": {
+      "min": [-0.0511, -0.04, -0.009],
+      "max": [0.0078, 0.4512, 0.25]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tool-scythe/v1.glb",
+     "tris": 88,
+     "bounds": {
+      "min": [-0.0511, -0.04, -0.009],
+      "max": [0.0078, 0.4896, 0.25]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Tool (scythe)",
+   "attach": "tool",
+   "source": "art/assets/settlers/tools/tool-scythe.py",
+   "reference": "art/reference/tool-scythe.jpg",
+   "meshHash": "cedcfff1166f0324"
+  },
+  "tools": {
+   "id": "tools",
+   "kind": "good",
+   "name": "Tools",
+   "stack": {
+    "cols": 2,
+    "rows": 2,
+    "step": [0.22, 0.11, 0.16],
+    "max": 8
+   },
+   "source": "art/assets/goods/tools.py",
+   "reference": "art/reference/tools.jpg",
+   "meshHash": "d0b1fac1963874d5",
+   "variants": [
+    {
+     "file": "models/tools/v0.glb",
+     "tris": 220,
+     "bounds": {
+      "min": [-0.1062, -0.0068, -0.0688],
+      "max": [0.139, 0.1955, 0.0742]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "tree-leafy-0": {
+   "id": "tree-leafy-0",
+   "kind": "nature",
+   "variants": [
+    {
+     "file": "models/tree-leafy-0/v0_summer.glb",
+     "season": "summer",
+     "tris": 176,
+     "bounds": {
+      "min": [-0.0903, -0.0216, -0.1045],
+      "max": [0.1182, 0.3973, 0.1308]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-0/v0_autumn.glb",
+     "season": "autumn",
+     "tris": 176,
+     "bounds": {
+      "min": [-0.0903, -0.0216, -0.1045],
+      "max": [0.1182, 0.3973, 0.1308]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-0/v0_winter.glb",
+     "season": "winter",
+     "tris": 48,
+     "bounds": {
+      "min": [-0.0233, -0.0216, -0.025],
+      "max": [0.0457, 0.341, 0.0713]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-0/v1_summer.glb",
+     "season": "summer",
+     "tris": 176,
+     "bounds": {
+      "min": [-0.092, -0.021, -0.1283],
+      "max": [0.0769, 0.3935, 0.0752]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-0/v1_autumn.glb",
+     "season": "autumn",
+     "tris": 176,
+     "bounds": {
+      "min": [-0.092, -0.021, -0.1283],
+      "max": [0.0769, 0.3935, 0.0752]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-0/v1_winter.glb",
+     "season": "winter",
+     "tris": 48,
+     "bounds": {
+      "min": [-0.0284, -0.021, -0.0683],
+      "max": [0.0247, 0.3626, 0.0223]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-0/v2_summer.glb",
+     "season": "summer",
+     "tris": 176,
+     "bounds": {
+      "min": [-0.1526, -0.021, -0.0818],
+      "max": [0.0906, 0.3693, 0.1054]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-0/v2_autumn.glb",
+     "season": "autumn",
+     "tris": 176,
+     "bounds": {
+      "min": [-0.1526, -0.021, -0.0818],
+      "max": [0.0906, 0.3693, 0.1054]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-0/v2_winter.glb",
+     "season": "winter",
+     "tris": 48,
+     "bounds": {
+      "min": [-0.0885, -0.021, -0.0229],
+      "max": [0.0249, 0.3196, 0.025]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-0/v3_summer.glb",
+     "season": "summer",
+     "tris": 176,
+     "bounds": {
+      "min": [-0.1261, -0.0203, -0.1095],
+      "max": [0.1032, 0.3903, 0.1154]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-0/v3_autumn.glb",
+     "season": "autumn",
+     "tris": 176,
+     "bounds": {
+      "min": [-0.1261, -0.0203, -0.1095],
+      "max": [0.1032, 0.3903, 0.1154]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-0/v3_winter.glb",
+     "season": "winter",
+     "tris": 48,
+     "bounds": {
+      "min": [-0.0696, -0.0203, -0.0319],
+      "max": [0.0213, 0.3487, 0.0243]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-0/v4_summer.glb",
+     "season": "summer",
+     "tris": 176,
+     "bounds": {
+      "min": [-0.0961, -0.021, -0.1246],
+      "max": [0.1722, 0.3878, 0.1005]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-0/v4_autumn.glb",
+     "season": "autumn",
+     "tris": 176,
+     "bounds": {
+      "min": [-0.0961, -0.021, -0.1246],
+      "max": [0.1722, 0.3878, 0.1005]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-0/v4_winter.glb",
+     "season": "winter",
+     "tris": 48,
+     "bounds": {
+      "min": [-0.0203, -0.021, -0.0237],
+      "max": [0.1033, 0.3391, 0.0238]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-0/v5_summer.glb",
+     "season": "summer",
+     "tris": 176,
+     "bounds": {
+      "min": [-0.0831, -0.0217, -0.0679],
+      "max": [0.0843, 0.3514, 0.0985]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-0/v5_autumn.glb",
+     "season": "autumn",
+     "tris": 176,
+     "bounds": {
+      "min": [-0.0831, -0.0217, -0.0679],
+      "max": [0.0843, 0.3514, 0.0985]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-0/v5_winter.glb",
+     "season": "winter",
+     "tris": 48,
+     "bounds": {
+      "min": [-0.0326, -0.0217, -0.0248],
+      "max": [0.023, 0.329, 0.031]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Broadleaf tree (sapling)",
+   "tree": "leafy",
+   "growthStage": 0,
+   "growthStages": 4,
+   "felled": "stump",
+   "source": "art/assets/nature/tree-leafy-0.py",
+   "reference": "art/reference/tree-leafy-0.jpg",
+   "meshHash": "175b621099712384"
+  },
+  "tree-leafy-1": {
+   "id": "tree-leafy-1",
+   "kind": "nature",
+   "variants": [
+    {
+     "file": "models/tree-leafy-1/v0_summer.glb",
+     "season": "summer",
+     "tris": 280,
+     "bounds": {
+      "min": [-0.1686, -0.0236, -0.2212],
+      "max": [0.209, 0.6264, 0.2299]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-1/v0_autumn.glb",
+     "season": "autumn",
+     "tris": 280,
+     "bounds": {
+      "min": [-0.1686, -0.0236, -0.2212],
+      "max": [0.209, 0.6264, 0.2299]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-1/v0_winter.glb",
+     "season": "winter",
+     "tris": 160,
+     "bounds": {
+      "min": [-0.0723, -0.0236, -0.1055],
+      "max": [0.1585, 0.5946, 0.1608]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-1/v1_summer.glb",
+     "season": "summer",
+     "tris": 360,
+     "bounds": {
+      "min": [-0.1678, -0.0223, -0.2317],
+      "max": [0.144, 0.7711, 0.1931]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-1/v1_autumn.glb",
+     "season": "autumn",
+     "tris": 360,
+     "bounds": {
+      "min": [-0.1678, -0.0223, -0.2317],
+      "max": [0.144, 0.7711, 0.1931]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-1/v1_winter.glb",
+     "season": "winter",
+     "tris": 200,
+     "bounds": {
+      "min": [-0.1024, -0.0223, -0.1359],
+      "max": [0.0823, 0.7528, 0.0984]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-1/v2_summer.glb",
+     "season": "summer",
+     "tris": 360,
+     "bounds": {
+      "min": [-0.2755, -0.0223, -0.2476],
+      "max": [0.1848, 0.6113, 0.2672]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-1/v2_autumn.glb",
+     "season": "autumn",
+     "tris": 360,
+     "bounds": {
+      "min": [-0.2755, -0.0223, -0.2476],
+      "max": [0.1848, 0.6113, 0.2672]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-1/v2_winter.glb",
+     "season": "winter",
+     "tris": 200,
+     "bounds": {
+      "min": [-0.1706, -0.0223, -0.1408],
+      "max": [0.1073, 0.563, 0.1593]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-1/v3_summer.glb",
+     "season": "summer",
+     "tris": 280,
+     "bounds": {
+      "min": [-0.2311, -0.0206, -0.1971],
+      "max": [0.2491, 0.6443, 0.2018]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-1/v3_autumn.glb",
+     "season": "autumn",
+     "tris": 280,
+     "bounds": {
+      "min": [-0.2311, -0.0206, -0.1971],
+      "max": [0.2491, 0.6443, 0.2018]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-1/v3_winter.glb",
+     "season": "winter",
+     "tris": 160,
+     "bounds": {
+      "min": [-0.1451, -0.0206, -0.1034],
+      "max": [0.1578, 0.6085, 0.1411]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-1/v4_summer.glb",
+     "season": "summer",
+     "tris": 360,
+     "bounds": {
+      "min": [-0.2082, -0.0225, -0.3131],
+      "max": [0.315, 0.628, 0.2156]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-1/v4_autumn.glb",
+     "season": "autumn",
+     "tris": 360,
+     "bounds": {
+      "min": [-0.2082, -0.0225, -0.3131],
+      "max": [0.315, 0.628, 0.2156]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-1/v4_winter.glb",
+     "season": "winter",
+     "tris": 200,
+     "bounds": {
+      "min": [-0.1308, -0.0225, -0.1867],
+      "max": [0.1878, 0.6132, 0.1312]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-1/v5_summer.glb",
+     "season": "summer",
+     "tris": 360,
+     "bounds": {
+      "min": [-0.1557, -0.0236, -0.1323],
+      "max": [0.1851, 0.6774, 0.1852]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-1/v5_autumn.glb",
+     "season": "autumn",
+     "tris": 360,
+     "bounds": {
+      "min": [-0.1557, -0.0236, -0.1323],
+      "max": [0.1851, 0.6774, 0.1852]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-1/v5_winter.glb",
+     "season": "winter",
+     "tris": 200,
+     "bounds": {
+      "min": [-0.106, -0.0236, -0.0845],
+      "max": [0.1199, 0.683, 0.1264]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Broadleaf tree (young)",
+   "tree": "leafy",
+   "growthStage": 1,
+   "growthStages": 4,
+   "felled": "stump",
+   "source": "art/assets/nature/tree-leafy-1.py",
+   "reference": "art/reference/tree-leafy-1.jpg",
+   "meshHash": "82f58fc699bfe049"
+  },
+  "tree-leafy-2": {
+   "id": "tree-leafy-2",
+   "kind": "nature",
+   "variants": [
+    {
+     "file": "models/tree-leafy-2/v0_summer.glb",
+     "season": "summer",
+     "tris": 632,
+     "bounds": {
+      "min": [-0.2478, -0.0254, -0.2939],
+      "max": [0.3434, 0.9237, 0.3294]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-2/v0_autumn.glb",
+     "season": "autumn",
+     "tris": 632,
+     "bounds": {
+      "min": [-0.2478, -0.0254, -0.2939],
+      "max": [0.3434, 0.9237, 0.3294]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-2/v0_winter.glb",
+     "season": "winter",
+     "tris": 200,
+     "bounds": {
+      "min": [-0.1549, -0.0254, -0.1703],
+      "max": [0.2216, 0.8665, 0.2305]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-2/v1_summer.glb",
+     "season": "summer",
+     "tris": 712,
+     "bounds": {
+      "min": [-0.284, -0.0234, -0.3365],
+      "max": [0.3363, 1.1182, 0.2603]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-2/v1_autumn.glb",
+     "season": "autumn",
+     "tris": 712,
+     "bounds": {
+      "min": [-0.284, -0.0234, -0.3365],
+      "max": [0.3363, 1.1182, 0.2603]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-2/v1_winter.glb",
+     "season": "winter",
+     "tris": 240,
+     "bounds": {
+      "min": [-0.1659, -0.0234, -0.1986],
+      "max": [0.1636, 1.0887, 0.129]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-2/v2_summer.glb",
+     "season": "summer",
+     "tris": 712,
+     "bounds": {
+      "min": [-0.4014, -0.0234, -0.354],
+      "max": [0.3919, 0.8577, 0.3695]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-2/v2_autumn.glb",
+     "season": "autumn",
+     "tris": 712,
+     "bounds": {
+      "min": [-0.4014, -0.0234, -0.354],
+      "max": [0.3919, 0.8577, 0.3695]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-2/v2_winter.glb",
+     "season": "winter",
+     "tris": 240,
+     "bounds": {
+      "min": [-0.2431, -0.0234, -0.2102],
+      "max": [0.2106, 0.8183, 0.236]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-2/v3_summer.glb",
+     "season": "summer",
+     "tris": 632,
+     "bounds": {
+      "min": [-0.3283, -0.0209, -0.3074],
+      "max": [0.3437, 0.9338, 0.3871]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-2/v3_autumn.glb",
+     "season": "autumn",
+     "tris": 632,
+     "bounds": {
+      "min": [-0.3283, -0.0209, -0.3074],
+      "max": [0.3437, 0.9338, 0.3871]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-2/v3_winter.glb",
+     "season": "winter",
+     "tris": 200,
+     "bounds": {
+      "min": [-0.2283, -0.0209, -0.1892],
+      "max": [0.2054, 0.8843, 0.2084]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-2/v4_summer.glb",
+     "season": "summer",
+     "tris": 712,
+     "bounds": {
+      "min": [-0.3476, -0.0238, -0.4242],
+      "max": [0.4612, 0.9273, 0.4473]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-2/v4_autumn.glb",
+     "season": "autumn",
+     "tris": 712,
+     "bounds": {
+      "min": [-0.3476, -0.0238, -0.4242],
+      "max": [0.4612, 0.9273, 0.4473]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-2/v4_winter.glb",
+     "season": "winter",
+     "tris": 240,
+     "bounds": {
+      "min": [-0.2229, -0.0238, -0.2772],
+      "max": [0.2705, 0.8998, 0.2571]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-2/v5_summer.glb",
+     "season": "summer",
+     "tris": 712,
+     "bounds": {
+      "min": [-0.2239, -0.0253, -0.2146],
+      "max": [0.2913, 0.9887, 0.344]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-2/v5_autumn.glb",
+     "season": "autumn",
+     "tris": 712,
+     "bounds": {
+      "min": [-0.2239, -0.0253, -0.2146],
+      "max": [0.2913, 0.9887, 0.344]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-2/v5_winter.glb",
+     "season": "winter",
+     "tris": 240,
+     "bounds": {
+      "min": [-0.1503, -0.0253, -0.1596],
+      "max": [0.1982, 0.9668, 0.1905]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Broadleaf tree (mature)",
+   "tree": "leafy",
+   "growthStage": 2,
+   "growthStages": 4,
+   "felled": "stump",
+   "source": "art/assets/nature/tree-leafy-2.py",
+   "reference": "art/reference/tree-leafy-2.jpg",
+   "meshHash": "bc740bbba8f1ad78"
+  },
+  "tree-leafy-3": {
+   "id": "tree-leafy-3",
+   "kind": "nature",
+   "variants": [
+    {
+     "file": "models/tree-leafy-3/v0_summer.glb",
+     "season": "summer",
+     "tris": 712,
+     "bounds": {
+      "min": [-0.4052, -0.0285, -0.3798],
+      "max": [0.4588, 1.1681, 0.4129]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-3/v0_autumn.glb",
+     "season": "autumn",
+     "tris": 712,
+     "bounds": {
+      "min": [-0.4052, -0.0285, -0.3798],
+      "max": [0.4588, 1.1681, 0.4129]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-3/v0_winter.glb",
+     "season": "winter",
+     "tris": 240,
+     "bounds": {
+      "min": [-0.1936, -0.0285, -0.1927],
+      "max": [0.2586, 1.0857, 0.2625]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-3/v1_summer.glb",
+     "season": "summer",
+     "tris": 792,
+     "bounds": {
+      "min": [-0.4006, -0.0254, -0.4308],
+      "max": [0.3596, 1.3736, 0.3754]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-3/v1_autumn.glb",
+     "season": "autumn",
+     "tris": 792,
+     "bounds": {
+      "min": [-0.4006, -0.0254, -0.4308],
+      "max": [0.3596, 1.3736, 0.3754]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-3/v1_winter.glb",
+     "season": "winter",
+     "tris": 280,
+     "bounds": {
+      "min": [-0.216, -0.0254, -0.2599],
+      "max": [0.2208, 1.3696, 0.202]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-3/v2_summer.glb",
+     "season": "summer",
+     "tris": 792,
+     "bounds": {
+      "min": [-0.5012, -0.0253, -0.4034],
+      "max": [0.4515, 1.0735, 0.4272]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-3/v2_autumn.glb",
+     "season": "autumn",
+     "tris": 792,
+     "bounds": {
+      "min": [-0.5012, -0.0253, -0.4034],
+      "max": [0.4515, 1.0735, 0.4272]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-3/v2_winter.glb",
+     "season": "winter",
+     "tris": 280,
+     "bounds": {
+      "min": [-0.3042, -0.0253, -0.2812],
+      "max": [0.2941, 1.0049, 0.2942]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-3/v3_summer.glb",
+     "season": "summer",
+     "tris": 712,
+     "bounds": {
+      "min": [-0.4146, -0.0214, -0.3582],
+      "max": [0.3892, 1.2117, 0.4753]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-3/v3_autumn.glb",
+     "season": "autumn",
+     "tris": 712,
+     "bounds": {
+      "min": [-0.4146, -0.0214, -0.3582],
+      "max": [0.3892, 1.2117, 0.4753]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-3/v3_winter.glb",
+     "season": "winter",
+     "tris": 240,
+     "bounds": {
+      "min": [-0.2773, -0.0214, -0.2521],
+      "max": [0.2566, 1.1267, 0.2984]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-3/v4_summer.glb",
+     "season": "summer",
+     "tris": 792,
+     "bounds": {
+      "min": [-0.4803, -0.0259, -0.4675],
+      "max": [0.5712, 1.1782, 0.5321]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-3/v4_autumn.glb",
+     "season": "autumn",
+     "tris": 792,
+     "bounds": {
+      "min": [-0.4803, -0.0259, -0.4675],
+      "max": [0.5712, 1.1782, 0.5321]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-3/v4_winter.glb",
+     "season": "winter",
+     "tris": 280,
+     "bounds": {
+      "min": [-0.3059, -0.0259, -0.3399],
+      "max": [0.3511, 1.1155, 0.3236]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-3/v5_summer.glb",
+     "season": "summer",
+     "tris": 792,
+     "bounds": {
+      "min": [-0.2809, -0.0283, -0.2774],
+      "max": [0.378, 1.2408, 0.3921]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-3/v5_autumn.glb",
+     "season": "autumn",
+     "tris": 792,
+     "bounds": {
+      "min": [-0.2809, -0.0283, -0.2774],
+      "max": [0.378, 1.2408, 0.3921]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-leafy-3/v5_winter.glb",
+     "season": "winter",
+     "tris": 280,
+     "bounds": {
+      "min": [-0.2238, -0.0283, -0.1744],
+      "max": [0.2399, 1.1994, 0.2803]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Broadleaf tree (old)",
+   "tree": "leafy",
+   "growthStage": 3,
+   "growthStages": 4,
+   "felled": "stump",
+   "source": "art/assets/nature/tree-leafy-3.py",
+   "reference": "art/reference/tree-leafy-3.jpg",
+   "meshHash": "21179b8de8f951a3"
+  },
+  "tree-pine-0": {
+   "id": "tree-pine-0",
+   "kind": "nature",
+   "variants": [
+    {
+     "file": "models/tree-pine-0/v0_summer.glb",
+     "season": "summer",
+     "tris": 132,
+     "bounds": {
+      "min": [-0.1448, -0.0207, -0.1429],
+      "max": [0.1204, 0.5027, 0.115]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-0/v0_autumn.glb",
+     "season": "autumn",
+     "tris": 132,
+     "bounds": {
+      "min": [-0.1448, -0.0207, -0.1429],
+      "max": [0.1204, 0.5027, 0.115]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-0/v0_winter.glb",
+     "season": "winter",
+     "tris": 132,
+     "bounds": {
+      "min": [-0.1448, -0.0207, -0.1429],
+      "max": [0.1204, 0.5027, 0.115]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-0/v1_summer.glb",
+     "season": "summer",
+     "tris": 132,
+     "bounds": {
+      "min": [-0.1206, -0.0207, -0.1087],
+      "max": [0.1183, 0.5084, 0.1104]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-0/v1_autumn.glb",
+     "season": "autumn",
+     "tris": 132,
+     "bounds": {
+      "min": [-0.1206, -0.0207, -0.1087],
+      "max": [0.1183, 0.5084, 0.1104]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-0/v1_winter.glb",
+     "season": "winter",
+     "tris": 132,
+     "bounds": {
+      "min": [-0.1206, -0.0207, -0.1087],
+      "max": [0.1183, 0.5084, 0.1104]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-0/v2_summer.glb",
+     "season": "summer",
+     "tris": 132,
+     "bounds": {
+      "min": [-0.1391, -0.0206, -0.1633],
+      "max": [0.1588, 0.5224, 0.1515]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-0/v2_autumn.glb",
+     "season": "autumn",
+     "tris": 132,
+     "bounds": {
+      "min": [-0.1391, -0.0206, -0.1633],
+      "max": [0.1588, 0.5224, 0.1515]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-0/v2_winter.glb",
+     "season": "winter",
+     "tris": 132,
+     "bounds": {
+      "min": [-0.1391, -0.0206, -0.1633],
+      "max": [0.1588, 0.5224, 0.1515]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-0/v3_summer.glb",
+     "season": "summer",
+     "tris": 132,
+     "bounds": {
+      "min": [-0.1563, -0.0204, -0.1524],
+      "max": [0.1331, 0.5704, 0.1454]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-0/v3_autumn.glb",
+     "season": "autumn",
+     "tris": 132,
+     "bounds": {
+      "min": [-0.1563, -0.0204, -0.1524],
+      "max": [0.1331, 0.5704, 0.1454]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-0/v3_winter.glb",
+     "season": "winter",
+     "tris": 132,
+     "bounds": {
+      "min": [-0.1563, -0.0204, -0.1524],
+      "max": [0.1331, 0.5704, 0.1454]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-0/v4_summer.glb",
+     "season": "summer",
+     "tris": 132,
+     "bounds": {
+      "min": [-0.1292, -0.0207, -0.1169],
+      "max": [0.1212, 0.5335, 0.1268]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-0/v4_autumn.glb",
+     "season": "autumn",
+     "tris": 132,
+     "bounds": {
+      "min": [-0.1292, -0.0207, -0.1169],
+      "max": [0.1212, 0.5335, 0.1268]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-0/v4_winter.glb",
+     "season": "winter",
+     "tris": 132,
+     "bounds": {
+      "min": [-0.1292, -0.0207, -0.1169],
+      "max": [0.1212, 0.5335, 0.1268]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-0/v5_summer.glb",
+     "season": "summer",
+     "tris": 132,
+     "bounds": {
+      "min": [-0.1593, -0.0206, -0.1471],
+      "max": [0.144, 0.5489, 0.1608]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-0/v5_autumn.glb",
+     "season": "autumn",
+     "tris": 132,
+     "bounds": {
+      "min": [-0.1593, -0.0206, -0.1471],
+      "max": [0.144, 0.5489, 0.1608]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-0/v5_winter.glb",
+     "season": "winter",
+     "tris": 132,
+     "bounds": {
+      "min": [-0.1593, -0.0206, -0.1471],
+      "max": [0.144, 0.5489, 0.1608]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Pine (sapling)",
+   "tree": "pine",
+   "growthStage": 0,
+   "growthStages": 4,
+   "felled": "stump",
+   "source": "art/assets/nature/tree-pine-0.py",
+   "reference": "art/reference/tree-pine-0.jpg",
+   "meshHash": "60a0e2e088e97bc0"
+  },
+  "tree-pine-1": {
+   "id": "tree-pine-1",
+   "kind": "nature",
+   "variants": [
+    {
+     "file": "models/tree-pine-1/v0_summer.glb",
+     "season": "summer",
+     "tris": 208,
+     "bounds": {
+      "min": [-0.2638, -0.021, -0.2744],
+      "max": [0.2449, 0.9216, 0.2204]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-1/v0_autumn.glb",
+     "season": "autumn",
+     "tris": 208,
+     "bounds": {
+      "min": [-0.2638, -0.021, -0.2744],
+      "max": [0.2449, 0.9216, 0.2204]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-1/v0_winter.glb",
+     "season": "winter",
+     "tris": 208,
+     "bounds": {
+      "min": [-0.2638, -0.021, -0.2744],
+      "max": [0.2449, 0.9216, 0.2204]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-1/v1_summer.glb",
+     "season": "summer",
+     "tris": 208,
+     "bounds": {
+      "min": [-0.2292, -0.0212, -0.2109],
+      "max": [0.2046, 0.932, 0.1868]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-1/v1_autumn.glb",
+     "season": "autumn",
+     "tris": 208,
+     "bounds": {
+      "min": [-0.2292, -0.0212, -0.2109],
+      "max": [0.2046, 0.932, 0.1868]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-1/v1_winter.glb",
+     "season": "winter",
+     "tris": 208,
+     "bounds": {
+      "min": [-0.2292, -0.0212, -0.2109],
+      "max": [0.2046, 0.932, 0.1868]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-1/v2_summer.glb",
+     "season": "summer",
+     "tris": 208,
+     "bounds": {
+      "min": [-0.2223, -0.0211, -0.2743],
+      "max": [0.2961, 0.9577, 0.2735]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-1/v2_autumn.glb",
+     "season": "autumn",
+     "tris": 208,
+     "bounds": {
+      "min": [-0.2223, -0.0211, -0.2743],
+      "max": [0.2961, 0.9577, 0.2735]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-1/v2_winter.glb",
+     "season": "winter",
+     "tris": 208,
+     "bounds": {
+      "min": [-0.2223, -0.0211, -0.2743],
+      "max": [0.2961, 0.9577, 0.2735]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-1/v3_summer.glb",
+     "season": "summer",
+     "tris": 208,
+     "bounds": {
+      "min": [-0.2496, -0.0208, -0.2676],
+      "max": [0.2481, 1.0457, 0.2472]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-1/v3_autumn.glb",
+     "season": "autumn",
+     "tris": 208,
+     "bounds": {
+      "min": [-0.2496, -0.0208, -0.2676],
+      "max": [0.2481, 1.0457, 0.2472]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-1/v3_winter.glb",
+     "season": "winter",
+     "tris": 208,
+     "bounds": {
+      "min": [-0.2496, -0.0208, -0.2676],
+      "max": [0.2481, 1.0457, 0.2472]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-1/v4_summer.glb",
+     "season": "summer",
+     "tris": 208,
+     "bounds": {
+      "min": [-0.237, -0.0212, -0.2087],
+      "max": [0.2148, 0.978, 0.231]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-1/v4_autumn.glb",
+     "season": "autumn",
+     "tris": 208,
+     "bounds": {
+      "min": [-0.237, -0.0212, -0.2087],
+      "max": [0.2148, 0.978, 0.231]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-1/v4_winter.glb",
+     "season": "winter",
+     "tris": 208,
+     "bounds": {
+      "min": [-0.237, -0.0212, -0.2087],
+      "max": [0.2148, 0.978, 0.231]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-1/v5_summer.glb",
+     "season": "summer",
+     "tris": 208,
+     "bounds": {
+      "min": [-0.2694, -0.0211, -0.2459],
+      "max": [0.2602, 1.0064, 0.2919]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-1/v5_autumn.glb",
+     "season": "autumn",
+     "tris": 208,
+     "bounds": {
+      "min": [-0.2694, -0.0211, -0.2459],
+      "max": [0.2602, 1.0064, 0.2919]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-1/v5_winter.glb",
+     "season": "winter",
+     "tris": 208,
+     "bounds": {
+      "min": [-0.2694, -0.0211, -0.2459],
+      "max": [0.2602, 1.0064, 0.2919]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Pine (young)",
+   "tree": "pine",
+   "growthStage": 1,
+   "growthStages": 4,
+   "felled": "stump",
+   "source": "art/assets/nature/tree-pine-1.py",
+   "reference": "art/reference/tree-pine-1.jpg",
+   "meshHash": "b53731ae404a196f"
+  },
+  "tree-pine-2": {
+   "id": "tree-pine-2",
+   "kind": "nature",
+   "variants": [
+    {
+     "file": "models/tree-pine-2/v0_summer.glb",
+     "season": "summer",
+     "tris": 264,
+     "bounds": {
+      "min": [-0.3956, -0.0215, -0.397],
+      "max": [0.3393, 1.3405, 0.3177]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-2/v0_autumn.glb",
+     "season": "autumn",
+     "tris": 264,
+     "bounds": {
+      "min": [-0.3956, -0.0215, -0.397],
+      "max": [0.3393, 1.3405, 0.3177]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-2/v0_winter.glb",
+     "season": "winter",
+     "tris": 264,
+     "bounds": {
+      "min": [-0.3956, -0.0215, -0.397],
+      "max": [0.3393, 1.3405, 0.3177]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-2/v1_summer.glb",
+     "season": "summer",
+     "tris": 264,
+     "bounds": {
+      "min": [-0.3323, -0.0218, -0.2884],
+      "max": [0.3057, 1.3556, 0.2965]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-2/v1_autumn.glb",
+     "season": "autumn",
+     "tris": 264,
+     "bounds": {
+      "min": [-0.3323, -0.0218, -0.2884],
+      "max": [0.3057, 1.3556, 0.2965]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-2/v1_winter.glb",
+     "season": "winter",
+     "tris": 264,
+     "bounds": {
+      "min": [-0.3323, -0.0218, -0.2884],
+      "max": [0.3057, 1.3556, 0.2965]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-2/v2_summer.glb",
+     "season": "summer",
+     "tris": 264,
+     "bounds": {
+      "min": [-0.3521, -0.0216, -0.4188],
+      "max": [0.4016, 1.393, 0.3776]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-2/v2_autumn.glb",
+     "season": "autumn",
+     "tris": 264,
+     "bounds": {
+      "min": [-0.3521, -0.0216, -0.4188],
+      "max": [0.4016, 1.393, 0.3776]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-2/v2_winter.glb",
+     "season": "winter",
+     "tris": 264,
+     "bounds": {
+      "min": [-0.3521, -0.0216, -0.4188],
+      "max": [0.4016, 1.393, 0.3776]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-2/v3_summer.glb",
+     "season": "summer",
+     "tris": 208,
+     "bounds": {
+      "min": [-0.363, -0.0212, -0.3893],
+      "max": [0.3609, 1.5209, 0.3596]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-2/v3_autumn.glb",
+     "season": "autumn",
+     "tris": 208,
+     "bounds": {
+      "min": [-0.363, -0.0212, -0.3893],
+      "max": [0.3609, 1.5209, 0.3596]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-2/v3_winter.glb",
+     "season": "winter",
+     "tris": 208,
+     "bounds": {
+      "min": [-0.363, -0.0212, -0.3893],
+      "max": [0.3609, 1.5209, 0.3596]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-2/v4_summer.glb",
+     "season": "summer",
+     "tris": 264,
+     "bounds": {
+      "min": [-0.3635, -0.0218, -0.3241],
+      "max": [0.3605, 1.4225, 0.3806]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-2/v4_autumn.glb",
+     "season": "autumn",
+     "tris": 264,
+     "bounds": {
+      "min": [-0.3635, -0.0218, -0.3241],
+      "max": [0.3605, 1.4225, 0.3806]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-2/v4_winter.glb",
+     "season": "winter",
+     "tris": 264,
+     "bounds": {
+      "min": [-0.3635, -0.0218, -0.3241],
+      "max": [0.3605, 1.4225, 0.3806]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-2/v5_summer.glb",
+     "season": "summer",
+     "tris": 264,
+     "bounds": {
+      "min": [-0.3769, -0.0217, -0.3651],
+      "max": [0.3734, 1.4639, 0.3968]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-2/v5_autumn.glb",
+     "season": "autumn",
+     "tris": 264,
+     "bounds": {
+      "min": [-0.3769, -0.0217, -0.3651],
+      "max": [0.3734, 1.4639, 0.3968]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-2/v5_winter.glb",
+     "season": "winter",
+     "tris": 264,
+     "bounds": {
+      "min": [-0.3769, -0.0217, -0.3651],
+      "max": [0.3734, 1.4639, 0.3968]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Pine (mature)",
+   "tree": "pine",
+   "growthStage": 2,
+   "growthStages": 4,
+   "felled": "stump",
+   "source": "art/assets/nature/tree-pine-2.py",
+   "reference": "art/reference/tree-pine-2.jpg",
+   "meshHash": "e1a7dea90cf66ffe"
+  },
+  "tree-pine-3": {
+   "id": "tree-pine-3",
+   "kind": "nature",
+   "variants": [
+    {
+     "file": "models/tree-pine-3/v0_summer.glb",
+     "season": "summer",
+     "tris": 320,
+     "bounds": {
+      "min": [-0.4974, -0.0219, -0.4693],
+      "max": [0.4094, 1.6756, 0.4126]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-3/v0_autumn.glb",
+     "season": "autumn",
+     "tris": 320,
+     "bounds": {
+      "min": [-0.4974, -0.0219, -0.4693],
+      "max": [0.4094, 1.6756, 0.4126]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-3/v0_winter.glb",
+     "season": "winter",
+     "tris": 320,
+     "bounds": {
+      "min": [-0.4974, -0.0219, -0.4693],
+      "max": [0.4094, 1.6756, 0.4126]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-3/v1_summer.glb",
+     "season": "summer",
+     "tris": 320,
+     "bounds": {
+      "min": [-0.3998, -0.0223, -0.3691],
+      "max": [0.4072, 1.6945, 0.3708]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-3/v1_autumn.glb",
+     "season": "autumn",
+     "tris": 320,
+     "bounds": {
+      "min": [-0.3998, -0.0223, -0.3691],
+      "max": [0.4072, 1.6945, 0.3708]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-3/v1_winter.glb",
+     "season": "winter",
+     "tris": 320,
+     "bounds": {
+      "min": [-0.3998, -0.0223, -0.3691],
+      "max": [0.4072, 1.6945, 0.3708]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-3/v2_summer.glb",
+     "season": "summer",
+     "tris": 320,
+     "bounds": {
+      "min": [-0.4189, -0.022, -0.5383],
+      "max": [0.5431, 1.7413, 0.4617]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-3/v2_autumn.glb",
+     "season": "autumn",
+     "tris": 320,
+     "bounds": {
+      "min": [-0.4189, -0.022, -0.5383],
+      "max": [0.5431, 1.7413, 0.4617]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-3/v2_winter.glb",
+     "season": "winter",
+     "tris": 320,
+     "bounds": {
+      "min": [-0.4189, -0.022, -0.5383],
+      "max": [0.5431, 1.7413, 0.4617]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-3/v3_summer.glb",
+     "season": "summer",
+     "tris": 264,
+     "bounds": {
+      "min": [-0.5329, -0.0215, -0.5266],
+      "max": [0.4803, 1.9012, 0.516]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-3/v3_autumn.glb",
+     "season": "autumn",
+     "tris": 264,
+     "bounds": {
+      "min": [-0.5329, -0.0215, -0.5266],
+      "max": [0.4803, 1.9012, 0.516]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-3/v3_winter.glb",
+     "season": "winter",
+     "tris": 264,
+     "bounds": {
+      "min": [-0.5329, -0.0215, -0.5266],
+      "max": [0.4803, 1.9012, 0.516]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-3/v4_summer.glb",
+     "season": "summer",
+     "tris": 320,
+     "bounds": {
+      "min": [-0.423, -0.0222, -0.3999],
+      "max": [0.381, 1.7782, 0.4076]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-3/v4_autumn.glb",
+     "season": "autumn",
+     "tris": 320,
+     "bounds": {
+      "min": [-0.423, -0.0222, -0.3999],
+      "max": [0.381, 1.7782, 0.4076]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-3/v4_winter.glb",
+     "season": "winter",
+     "tris": 320,
+     "bounds": {
+      "min": [-0.423, -0.0222, -0.3999],
+      "max": [0.381, 1.7782, 0.4076]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-3/v5_summer.glb",
+     "season": "summer",
+     "tris": 320,
+     "bounds": {
+      "min": [-0.5326, -0.0221, -0.497],
+      "max": [0.4843, 1.8298, 0.5356]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-3/v5_autumn.glb",
+     "season": "autumn",
+     "tris": 320,
+     "bounds": {
+      "min": [-0.5326, -0.0221, -0.497],
+      "max": [0.4843, 1.8298, 0.5356]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-pine-3/v5_winter.glb",
+     "season": "winter",
+     "tris": 320,
+     "bounds": {
+      "min": [-0.5326, -0.0221, -0.497],
+      "max": [0.4843, 1.8298, 0.5356]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Pine (old)",
+   "tree": "pine",
+   "growthStage": 3,
+   "growthStages": 4,
+   "felled": "stump",
+   "source": "art/assets/nature/tree-pine-3.py",
+   "reference": "art/reference/tree-pine-3.jpg",
+   "meshHash": "036d66d8adab8c22"
+  },
+  "tree-spruce-0": {
+   "id": "tree-spruce-0",
+   "kind": "nature",
+   "variants": [
+    {
+     "file": "models/tree-spruce-0/v0_summer.glb",
+     "season": "summer",
+     "tris": 164,
+     "bounds": {
+      "min": [-0.0871, -0.0209, -0.0911],
+      "max": [0.0778, 0.6372, 0.0919]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-0/v0_autumn.glb",
+     "season": "autumn",
+     "tris": 164,
+     "bounds": {
+      "min": [-0.0871, -0.0209, -0.0911],
+      "max": [0.0778, 0.6372, 0.0919]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-0/v0_winter.glb",
+     "season": "winter",
+     "tris": 164,
+     "bounds": {
+      "min": [-0.0871, -0.0209, -0.0911],
+      "max": [0.0778, 0.6372, 0.0919]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-0/v1_summer.glb",
+     "season": "summer",
+     "tris": 164,
+     "bounds": {
+      "min": [-0.0963, -0.0207, -0.0732],
+      "max": [0.083, 0.7392, 0.0899]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-0/v1_autumn.glb",
+     "season": "autumn",
+     "tris": 164,
+     "bounds": {
+      "min": [-0.0963, -0.0207, -0.0732],
+      "max": [0.083, 0.7392, 0.0899]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-0/v1_winter.glb",
+     "season": "winter",
+     "tris": 164,
+     "bounds": {
+      "min": [-0.0963, -0.0207, -0.0732],
+      "max": [0.083, 0.7392, 0.0899]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-0/v2_summer.glb",
+     "season": "summer",
+     "tris": 164,
+     "bounds": {
+      "min": [-0.1184, -0.0208, -0.1145],
+      "max": [0.115, 0.6865, 0.1169]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-0/v2_autumn.glb",
+     "season": "autumn",
+     "tris": 164,
+     "bounds": {
+      "min": [-0.1184, -0.0208, -0.1145],
+      "max": [0.115, 0.6865, 0.1169]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-0/v2_winter.glb",
+     "season": "winter",
+     "tris": 164,
+     "bounds": {
+      "min": [-0.1184, -0.0208, -0.1145],
+      "max": [0.115, 0.6865, 0.1169]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-0/v3_summer.glb",
+     "season": "summer",
+     "tris": 164,
+     "bounds": {
+      "min": [-0.1072, -0.0202, -0.1042],
+      "max": [0.0951, 0.5343, 0.1088]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-0/v3_autumn.glb",
+     "season": "autumn",
+     "tris": 164,
+     "bounds": {
+      "min": [-0.1072, -0.0202, -0.1042],
+      "max": [0.0951, 0.5343, 0.1088]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-0/v3_winter.glb",
+     "season": "winter",
+     "tris": 164,
+     "bounds": {
+      "min": [-0.1072, -0.0202, -0.1042],
+      "max": [0.0951, 0.5343, 0.1088]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-0/v4_summer.glb",
+     "season": "summer",
+     "tris": 164,
+     "bounds": {
+      "min": [-0.0793, -0.021, -0.0799],
+      "max": [0.0636, 0.6824, 0.0791]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-0/v4_autumn.glb",
+     "season": "autumn",
+     "tris": 164,
+     "bounds": {
+      "min": [-0.0793, -0.021, -0.0799],
+      "max": [0.0636, 0.6824, 0.0791]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-0/v4_winter.glb",
+     "season": "winter",
+     "tris": 164,
+     "bounds": {
+      "min": [-0.0793, -0.021, -0.0799],
+      "max": [0.0636, 0.6824, 0.0791]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-0/v5_summer.glb",
+     "season": "summer",
+     "tris": 164,
+     "bounds": {
+      "min": [-0.0925, -0.0205, -0.079],
+      "max": [0.0811, 0.5764, 0.0818]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-0/v5_autumn.glb",
+     "season": "autumn",
+     "tris": 164,
+     "bounds": {
+      "min": [-0.0925, -0.0205, -0.079],
+      "max": [0.0811, 0.5764, 0.0818]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-0/v5_winter.glb",
+     "season": "winter",
+     "tris": 164,
+     "bounds": {
+      "min": [-0.0925, -0.0205, -0.079],
+      "max": [0.0811, 0.5764, 0.0818]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Spruce (north) (sapling)",
+   "tree": "spruce",
+   "growthStage": 0,
+   "growthStages": 4,
+   "felled": "stump",
+   "source": "art/assets/nature/tree-spruce-0.py",
+   "reference": "art/reference/tree-spruce-0.jpg",
+   "meshHash": "e4b75e15f8a7c068"
+  },
+  "tree-spruce-1": {
+   "id": "tree-spruce-1",
+   "kind": "nature",
+   "variants": [
+    {
+     "file": "models/tree-spruce-1/v0_summer.glb",
+     "season": "summer",
+     "tris": 232,
+     "bounds": {
+      "min": [-0.1406, -0.0212, -0.1631],
+      "max": [0.1499, 1.1681, 0.1498]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-1/v0_autumn.glb",
+     "season": "autumn",
+     "tris": 232,
+     "bounds": {
+      "min": [-0.1406, -0.0212, -0.1631],
+      "max": [0.1499, 1.1681, 0.1498]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-1/v0_winter.glb",
+     "season": "winter",
+     "tris": 232,
+     "bounds": {
+      "min": [-0.1406, -0.0212, -0.1631],
+      "max": [0.1499, 1.1681, 0.1498]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-1/v1_summer.glb",
+     "season": "summer",
+     "tris": 232,
+     "bounds": {
+      "min": [-0.183, -0.021, -0.1385],
+      "max": [0.1435, 1.3551, 0.1586]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-1/v1_autumn.glb",
+     "season": "autumn",
+     "tris": 232,
+     "bounds": {
+      "min": [-0.183, -0.021, -0.1385],
+      "max": [0.1435, 1.3551, 0.1586]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-1/v1_winter.glb",
+     "season": "winter",
+     "tris": 232,
+     "bounds": {
+      "min": [-0.183, -0.021, -0.1385],
+      "max": [0.1435, 1.3551, 0.1586]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-1/v2_summer.glb",
+     "season": "summer",
+     "tris": 232,
+     "bounds": {
+      "min": [-0.2291, -0.0212, -0.2256],
+      "max": [0.2071, 1.2586, 0.2068]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-1/v2_autumn.glb",
+     "season": "autumn",
+     "tris": 232,
+     "bounds": {
+      "min": [-0.2291, -0.0212, -0.2256],
+      "max": [0.2071, 1.2586, 0.2068]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-1/v2_winter.glb",
+     "season": "winter",
+     "tris": 232,
+     "bounds": {
+      "min": [-0.2291, -0.0212, -0.2256],
+      "max": [0.2071, 1.2586, 0.2068]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-1/v3_summer.glb",
+     "season": "summer",
+     "tris": 232,
+     "bounds": {
+      "min": [-0.1999, -0.0203, -0.2054],
+      "max": [0.1722, 0.9796, 0.1864]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-1/v3_autumn.glb",
+     "season": "autumn",
+     "tris": 232,
+     "bounds": {
+      "min": [-0.1999, -0.0203, -0.2054],
+      "max": [0.1722, 0.9796, 0.1864]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-1/v3_winter.glb",
+     "season": "winter",
+     "tris": 232,
+     "bounds": {
+      "min": [-0.1999, -0.0203, -0.2054],
+      "max": [0.1722, 0.9796, 0.1864]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-1/v4_summer.glb",
+     "season": "summer",
+     "tris": 232,
+     "bounds": {
+      "min": [-0.1313, -0.0213, -0.154],
+      "max": [0.1263, 1.2511, 0.1327]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-1/v4_autumn.glb",
+     "season": "autumn",
+     "tris": 232,
+     "bounds": {
+      "min": [-0.1313, -0.0213, -0.154],
+      "max": [0.1263, 1.2511, 0.1327]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-1/v4_winter.glb",
+     "season": "winter",
+     "tris": 232,
+     "bounds": {
+      "min": [-0.1313, -0.0213, -0.154],
+      "max": [0.1263, 1.2511, 0.1327]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-1/v5_summer.glb",
+     "season": "summer",
+     "tris": 232,
+     "bounds": {
+      "min": [-0.1892, -0.0206, -0.1627],
+      "max": [0.1514, 1.0568, 0.1527]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-1/v5_autumn.glb",
+     "season": "autumn",
+     "tris": 232,
+     "bounds": {
+      "min": [-0.1892, -0.0206, -0.1627],
+      "max": [0.1514, 1.0568, 0.1527]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-1/v5_winter.glb",
+     "season": "winter",
+     "tris": 232,
+     "bounds": {
+      "min": [-0.1892, -0.0206, -0.1627],
+      "max": [0.1514, 1.0568, 0.1527]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Spruce (north) (young)",
+   "tree": "spruce",
+   "growthStage": 1,
+   "growthStages": 4,
+   "felled": "stump",
+   "source": "art/assets/nature/tree-spruce-1.py",
+   "reference": "art/reference/tree-spruce-1.jpg",
+   "meshHash": "592328ced8f1af0a"
+  },
+  "tree-spruce-2": {
+   "id": "tree-spruce-2",
+   "kind": "nature",
+   "variants": [
+    {
+     "file": "models/tree-spruce-2/v0_summer.glb",
+     "season": "summer",
+     "tris": 328,
+     "bounds": {
+      "min": [-0.2219, -0.0217, -0.2504],
+      "max": [0.2385, 1.6991, 0.2159]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-2/v0_autumn.glb",
+     "season": "autumn",
+     "tris": 328,
+     "bounds": {
+      "min": [-0.2219, -0.0217, -0.2504],
+      "max": [0.2385, 1.6991, 0.2159]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-2/v0_winter.glb",
+     "season": "winter",
+     "tris": 328,
+     "bounds": {
+      "min": [-0.2219, -0.0217, -0.2504],
+      "max": [0.2385, 1.6991, 0.2159]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-2/v1_summer.glb",
+     "season": "summer",
+     "tris": 328,
+     "bounds": {
+      "min": [-0.2627, -0.0215, -0.2164],
+      "max": [0.2221, 1.9711, 0.2245]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-2/v1_autumn.glb",
+     "season": "autumn",
+     "tris": 328,
+     "bounds": {
+      "min": [-0.2627, -0.0215, -0.2164],
+      "max": [0.2221, 1.9711, 0.2245]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-2/v1_winter.glb",
+     "season": "winter",
+     "tris": 328,
+     "bounds": {
+      "min": [-0.2627, -0.0215, -0.2164],
+      "max": [0.2221, 1.9711, 0.2245]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-2/v2_summer.glb",
+     "season": "summer",
+     "tris": 328,
+     "bounds": {
+      "min": [-0.2905, -0.0217, -0.2867],
+      "max": [0.3033, 1.8308, 0.3017]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-2/v2_autumn.glb",
+     "season": "autumn",
+     "tris": 328,
+     "bounds": {
+      "min": [-0.2905, -0.0217, -0.2867],
+      "max": [0.3033, 1.8308, 0.3017]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-2/v2_winter.glb",
+     "season": "winter",
+     "tris": 328,
+     "bounds": {
+      "min": [-0.2905, -0.0217, -0.2867],
+      "max": [0.3033, 1.8308, 0.3017]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-2/v3_summer.glb",
+     "season": "summer",
+     "tris": 280,
+     "bounds": {
+      "min": [-0.289, -0.0205, -0.2936],
+      "max": [0.2504, 1.4248, 0.2744]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-2/v3_autumn.glb",
+     "season": "autumn",
+     "tris": 280,
+     "bounds": {
+      "min": [-0.289, -0.0205, -0.2936],
+      "max": [0.2504, 1.4248, 0.2744]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-2/v3_winter.glb",
+     "season": "winter",
+     "tris": 280,
+     "bounds": {
+      "min": [-0.289, -0.0205, -0.2936],
+      "max": [0.2504, 1.4248, 0.2744]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-2/v4_summer.glb",
+     "season": "summer",
+     "tris": 328,
+     "bounds": {
+      "min": [-0.1959, -0.0219, -0.2343],
+      "max": [0.1963, 1.8197, 0.2023]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-2/v4_autumn.glb",
+     "season": "autumn",
+     "tris": 328,
+     "bounds": {
+      "min": [-0.1959, -0.0219, -0.2343],
+      "max": [0.1963, 1.8197, 0.2023]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-2/v4_winter.glb",
+     "season": "winter",
+     "tris": 328,
+     "bounds": {
+      "min": [-0.1959, -0.0219, -0.2343],
+      "max": [0.1963, 1.8197, 0.2023]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-2/v5_summer.glb",
+     "season": "summer",
+     "tris": 328,
+     "bounds": {
+      "min": [-0.2287, -0.021, -0.2187],
+      "max": [0.1996, 1.5371, 0.1803]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-2/v5_autumn.glb",
+     "season": "autumn",
+     "tris": 328,
+     "bounds": {
+      "min": [-0.2287, -0.021, -0.2187],
+      "max": [0.1996, 1.5371, 0.1803]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-2/v5_winter.glb",
+     "season": "winter",
+     "tris": 328,
+     "bounds": {
+      "min": [-0.2287, -0.021, -0.2187],
+      "max": [0.1996, 1.5371, 0.1803]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Spruce (north) (mature)",
+   "tree": "spruce",
+   "growthStage": 2,
+   "growthStages": 4,
+   "felled": "stump",
+   "source": "art/assets/nature/tree-spruce-2.py",
+   "reference": "art/reference/tree-spruce-2.jpg",
+   "meshHash": "de20ae5455474c68"
+  },
+  "tree-spruce-3": {
+   "id": "tree-spruce-3",
+   "kind": "nature",
+   "variants": [
+    {
+     "file": "models/tree-spruce-3/v0_summer.glb",
+     "season": "summer",
+     "tris": 376,
+     "bounds": {
+      "min": [-0.3081, -0.0222, -0.328],
+      "max": [0.282, 2.1239, 0.3082]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-3/v0_autumn.glb",
+     "season": "autumn",
+     "tris": 376,
+     "bounds": {
+      "min": [-0.3081, -0.0222, -0.328],
+      "max": [0.282, 2.1239, 0.3082]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-3/v0_winter.glb",
+     "season": "winter",
+     "tris": 376,
+     "bounds": {
+      "min": [-0.3081, -0.0222, -0.328],
+      "max": [0.282, 2.1239, 0.3082]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-3/v1_summer.glb",
+     "season": "summer",
+     "tris": 376,
+     "bounds": {
+      "min": [-0.3181, -0.0219, -0.2677],
+      "max": [0.2978, 2.4639, 0.3026]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-3/v1_autumn.glb",
+     "season": "autumn",
+     "tris": 376,
+     "bounds": {
+      "min": [-0.3181, -0.0219, -0.2677],
+      "max": [0.2978, 2.4639, 0.3026]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-3/v1_winter.glb",
+     "season": "winter",
+     "tris": 376,
+     "bounds": {
+      "min": [-0.3181, -0.0219, -0.2677],
+      "max": [0.2978, 2.4639, 0.3026]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-3/v2_summer.glb",
+     "season": "summer",
+     "tris": 376,
+     "bounds": {
+      "min": [-0.3955, -0.0222, -0.3717],
+      "max": [0.3679, 2.2884, 0.3791]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-3/v2_autumn.glb",
+     "season": "autumn",
+     "tris": 376,
+     "bounds": {
+      "min": [-0.3955, -0.0222, -0.3717],
+      "max": [0.3679, 2.2884, 0.3791]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-3/v2_winter.glb",
+     "season": "winter",
+     "tris": 376,
+     "bounds": {
+      "min": [-0.3955, -0.0222, -0.3717],
+      "max": [0.3679, 2.2884, 0.3791]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-3/v3_summer.glb",
+     "season": "summer",
+     "tris": 328,
+     "bounds": {
+      "min": [-0.3367, -0.0206, -0.3684],
+      "max": [0.3384, 1.781, 0.3426]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-3/v3_autumn.glb",
+     "season": "autumn",
+     "tris": 328,
+     "bounds": {
+      "min": [-0.3367, -0.0206, -0.3684],
+      "max": [0.3384, 1.781, 0.3426]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-3/v3_winter.glb",
+     "season": "winter",
+     "tris": 328,
+     "bounds": {
+      "min": [-0.3367, -0.0206, -0.3684],
+      "max": [0.3384, 1.781, 0.3426]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-3/v4_summer.glb",
+     "season": "summer",
+     "tris": 376,
+     "bounds": {
+      "min": [-0.2535, -0.0224, -0.2559],
+      "max": [0.2109, 2.2747, 0.2415]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-3/v4_autumn.glb",
+     "season": "autumn",
+     "tris": 376,
+     "bounds": {
+      "min": [-0.2535, -0.0224, -0.2559],
+      "max": [0.2109, 2.2747, 0.2415]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-3/v4_winter.glb",
+     "season": "winter",
+     "tris": 376,
+     "bounds": {
+      "min": [-0.2535, -0.0224, -0.2559],
+      "max": [0.2109, 2.2747, 0.2415]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-3/v5_summer.glb",
+     "season": "summer",
+     "tris": 376,
+     "bounds": {
+      "min": [-0.2938, -0.0212, -0.2603],
+      "max": [0.2885, 1.9214, 0.279]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-3/v5_autumn.glb",
+     "season": "autumn",
+     "tris": 376,
+     "bounds": {
+      "min": [-0.2938, -0.0212, -0.2603],
+      "max": [0.2885, 1.9214, 0.279]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tree-spruce-3/v5_winter.glb",
+     "season": "winter",
+     "tris": 376,
+     "bounds": {
+      "min": [-0.2938, -0.0212, -0.2603],
+      "max": [0.2885, 1.9214, 0.279]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Spruce (north) (old)",
+   "tree": "spruce",
+   "growthStage": 3,
+   "growthStages": 4,
+   "felled": "stump",
+   "source": "art/assets/nature/tree-spruce-3.py",
+   "reference": "art/reference/tree-spruce-3.jpg",
+   "meshHash": "f47da3e27726816a"
+  },
+  "water": {
+   "id": "water",
+   "kind": "good",
+   "name": "Water",
+   "stack": {
+    "cols": 3,
+    "rows": 2,
+    "step": [0.17, 0.0, 0.17],
+    "max": 6
+   },
+   "source": "art/assets/goods/water.py",
+   "reference": "art/reference/water.jpg",
+   "meshHash": "159b73b66841af88",
+   "variants": [
+    {
+     "file": "models/water/v0.glb",
+     "tris": 156,
+     "bounds": {
+      "min": [-0.0802, 0.0, -0.0725],
+      "max": [0.0802, 0.21, 0.0725]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "weapons": {
+   "id": "weapons",
+   "kind": "good",
+   "name": "Weapons",
+   "stack": {
+    "cols": 1,
+    "rows": 2,
+    "step": [0.0, 0.08, 0.21],
+    "max": 6
+   },
+   "source": "art/assets/goods/weapons.py",
+   "reference": "art/reference/weapons.jpg",
+   "meshHash": "4d03e8173ec3fb80",
+   "variants": [
+    {
+     "file": "models/weapons/v0.glb",
+     "tris": 212,
+     "bounds": {
+      "min": [-0.21, 0.0, -0.095],
+      "max": [0.21, 0.0575, 0.095]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "wheat": {
+   "id": "wheat",
+   "kind": "good",
+   "name": "Wheat",
+   "stack": {
+    "cols": 1,
+    "rows": 3,
+    "step": [0.0, 0.085, 0.11],
+    "max": 9
+   },
+   "source": "art/assets/goods/wheat.py",
+   "reference": "art/reference/wheat.jpg",
+   "meshHash": "61cd5d1a80119459",
+   "variants": [
+    {
+     "file": "models/wheat/v0.glb",
+     "tris": 328,
+     "bounds": {
+      "min": [-0.165, -0.0012, -0.0587],
+      "max": [0.1422, 0.0962, 0.0544]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "woodcutter": {
+   "id": "woodcutter",
+   "kind": "building",
+   "size": "small",
+   "variants": [
+    {
+     "file": "models/woodcutter/v0.glb",
+     "tris": 6588,
+     "bounds": {
+      "min": [-1.1455, -0.0077, -0.7615],
+      "max": [1.168, 1.4191, 1.105]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.3225, 0.0, 0.6623],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.3225, 0.0, 1.1373],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [0.9237, 0.03, -0.0],
+       "yaw": 1.5708
+      },
+      "socket_work_0": {
+       "pos": [-0.6091, 0.0, 0.7365],
+       "yaw": -1.5708
+      }
+     }
+    },
+    {
+     "file": "models/woodcutter/v1.glb",
+     "tris": 7492,
+     "bounds": {
+      "min": [-1.036, -0.007, -0.7134],
+      "max": [1.0606, 1.4317, 1.0609]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.3091, 0.0, 0.6139],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.3091, 0.0, 1.0889],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.8118, 0.03, -0.0],
+       "yaw": -1.5708
+      },
+      "socket_work_0": {
+       "pos": [0.6036, 0.0, 0.8189],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/woodcutter/v2.glb",
+     "tris": 6652,
+     "bounds": {
+      "min": [-1.1085, -0.0088, -0.7708],
+      "max": [1.1647, 1.3799, 1.1106]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.3244, 0.0, 0.6686],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.3244, 0.0, 1.1436],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [0.9053, 0.03, -0.0],
+       "yaw": 1.5708
+      },
+      "socket_work_0": {
+       "pos": [-0.6397, 0.0, 0.8225],
+       "yaw": -1.5708
+      }
+     }
+    },
+    {
+     "file": "models/woodcutter/v3.glb",
+     "tris": 6880,
+     "bounds": {
+      "min": [-1.1209, -0.0112, -0.781],
+      "max": [1.0829, 1.3826, 1.1251]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.2283, 0.0, 0.6796],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.2283, 0.0, 1.1546],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.8715, 0.03, -0.0],
+       "yaw": -1.5708
+      },
+      "socket_work_0": {
+       "pos": [0.6903, 0.0, 0.6869],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/woodcutter/v4.glb",
+     "tris": 7540,
+     "bounds": {
+      "min": [-1.0701, -0.0088, -0.7566],
+      "max": [1.1387, 1.3235, 1.0975]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.3026, 0.0, 0.6543],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.3026, 0.0, 1.1293],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [0.8682, 0.03, -0.0],
+       "yaw": 1.5708
+      },
+      "socket_work_0": {
+       "pos": [-0.65, 0.0, 0.755],
+       "yaw": -1.5708
+      }
+     }
+    },
+    {
+     "file": "models/woodcutter/v5.glb",
+     "tris": 6672,
+     "bounds": {
+      "min": [-1.05, -0.0107, -0.7171],
+      "max": [1.055, 1.4348, 1.0595]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.2731, 0.0, 0.6171],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.2731, 0.0, 1.0921],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.8201, 0.03, -0.0],
+       "yaw": -1.5708
+      },
+      "socket_work_0": {
+       "pos": [0.6224, 0.0, 0.6807],
+       "yaw": 1.5708
+      }
+     }
+    }
+   ],
+   "name": "Woodcutter's hut",
+   "source": "art/assets/buildings/woodcutter.py",
+   "reference": "art/reference/woodcutter.jpg",
+   "meshHash": "81f6ba597221a838",
+   "maxStage": 5
+  },
+  "wool": {
+   "id": "wool",
+   "kind": "good",
+   "name": "Wool",
+   "stack": {
+    "cols": 2,
+    "rows": 2,
+    "step": [0.19, 0.11, 0.16],
+    "max": 8
+   },
+   "source": "art/assets/goods/wool.py",
+   "reference": "art/reference/wool.jpg",
+   "meshHash": "18f14a59f25aa308",
+   "variants": [
+    {
+     "file": "models/wool/v0.glb",
+     "tris": 268,
+     "bounds": {
+      "min": [-0.1039, -0.0125, -0.0675],
+      "max": [0.1071, 0.1403, 0.0675]
+     },
+     "sockets": {}
+    }
+   ]
+  }
+ },
+ "units": {
+  "worldPerMetre": 0.5,
+  "up": "+y",
+  "front": "+z"
+ }
+}

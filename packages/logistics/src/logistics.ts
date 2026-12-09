@@ -1,6 +1,8 @@
 import type { CostField, PathfindingService } from '@game/pathfinding';
 // Type-only: the Network interface is declared by its consumer, production.
 import type { NetworkService } from '@game/production';
+// Type-only: declared by trade, which reads the Keep lists (and wears trade routes).
+import type { KeepLine, KeepListService } from '@game/trade';
 import { defineModule, intArg, maxArgs, wordArg, type ModuleContext } from '@game/sim';
 import {
   CHUNK_SHIFT,
@@ -98,6 +100,8 @@ export interface LogisticsState {
 
   /** Keep lists: network → good → target. */
   keep: Map<number, Map<number, number>>;
+  /** Keep lines flagged available (others may take the stock): network → goods. The rest are reserved. */
+  available: Map<number, Set<number>>;
   /** Raw path wear per chunk, only where traffic has been. */
   wear: Map<number, Uint16Array>;
   /** Tiles whose wear band may have changed since the last batch. */
@@ -237,18 +241,24 @@ function recomputeNetworks(s: LogisticsState, ctx: Ctx): void {
   for (let d = 0; d < s.dLevel.length; d++) if (s.dLevel[d]! < 0) s.dNetwork[d] = -1;
 
   const keep = new Map<number, Map<number, number>>();
+  const available = new Map<number, Set<number>>();
   for (const [n, members] of [...s.netDepots].sort((a, b) => a[0] - b[0])) {
     const merged = new Map<number, number>();
+    const flags = new Set<number>();
     for (const m of members) {
       const lines = s.keep.get(old[m] ?? -1);
       if (!lines) continue;
       for (const g of [...lines.keys()].sort((a, b) => a - b)) {
-        if (!merged.has(g)) merged.set(g, lines.get(g)!);
+        if (merged.has(g)) continue;
+        merged.set(g, lines.get(g)!);
+        if (s.available.get(old[m]!)?.has(g)) flags.add(g);
       }
     }
     if (merged.size > 0) keep.set(n, merged);
+    if (flags.size > 0) available.set(n, flags);
   }
   s.keep = keep;
+  s.available = available;
 
   s.depotSites = s.dLevel.map(() => []);
   for (let site = 0; site < s.sCol.length; site++) {
@@ -955,7 +965,7 @@ function depotSnapshots(s: LogisticsState, ctx: Ctx): DepotSnapshot[] {
 export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
   id: 'logistics',
   needs: ['time', 'world', 'pathfinding'],
-  provides: ['network'],
+  provides: ['network', 'keepLists'],
   defaults: LOGISTICS_DEFAULTS,
 
   init(ctx) {
@@ -998,6 +1008,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       pSource: [],
       pFinal: [],
       keep: new Map(),
+      available: new Map(),
       wear: new Map(),
       pending: new Set(),
       muddy: false,
@@ -1053,6 +1064,20 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
         add(s.sPile, site, goodId(s, good), amount);
       },
     } satisfies NetworkService,
+    keepLists: {
+      lines(network) {
+        const lines = s.keep.get(network);
+        if (!lines) return [];
+        const flags = s.available.get(network);
+        return [...lines.keys()]
+          .sort((a, b) => a - b)
+          .map((g): KeepLine => ({
+            good: s.goods[g]!,
+            amount: lines.get(g)!,
+            available: flags?.has(g) ?? false,
+          }));
+      },
+    } satisfies KeepListService,
   }),
 
   tick(s, ctx) {
@@ -1131,17 +1156,32 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       const priority = obj(d)?.['priority'];
       if (id >= 0 && isInt(priority)) s.dPriority[id] = Math.max(-9, Math.min(9, priority));
     },
-    /** { network, good, amount }: the network's Keep line for a good. */
+    /**
+     * { network, good, amount, flag? }: the network's Keep line for a good.
+     * flag 'reserved' (the default for a new line) keeps the stock for the
+     * network; 'available' lets trade houses elsewhere take it. Without a flag
+     * an existing line keeps its own.
+     */
     'network/setKeep'(s, d) {
       const o = obj(d);
       if (!o || !isInt(o['network']) || typeof o['good'] !== 'string' || !isInt(o['amount'])) return;
       if (!s.netDepots.has(o['network']) || o['amount'] < 0) return;
-      let lines = s.keep.get(o['network']);
+      const flag = o['flag'];
+      if (flag !== undefined && flag !== 'reserved' && flag !== 'available') return;
+      const network = o['network'];
+      let lines = s.keep.get(network);
       if (!lines) {
         lines = new Map();
-        s.keep.set(o['network'], lines);
+        s.keep.set(network, lines);
       }
-      lines.set(goodId(s, o['good']), o['amount']);
+      const g = goodId(s, o['good']);
+      lines.set(g, o['amount']);
+      if (flag === 'available') {
+        if (!s.available.has(network)) s.available.set(network, new Set());
+        s.available.get(network)!.add(g);
+      } else if (flag === 'reserved') {
+        s.available.get(network)?.delete(g);
+      }
     },
     /** { network, good, amount }: add (or remove) stock at the network's first depot. For tests and cheats. */
     'network/addStock'(s, d) {
@@ -1164,6 +1204,11 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       if (!isInt(amount) || amount <= 0) return;
       const route = pf(ctx).route(profileOf(ctx), fromCol, fromRow, toCol, toRow);
       if (route) for (const tile of route) addWear(s, ctx, tile, amount);
+    },
+    /** Caravans wear trade routes in, like porters. */
+    'trade/traffic'(s, { tiles, amount }, ctx) {
+      if (!isInt(amount) || amount <= 0) return;
+      for (const tile of tiles) if (isInt(tile) && tile >= 0) addWear(s, ctx, tile, amount);
     },
     'time/dayStarted'(s, _payload, ctx) {
       const muddy = ctx.config.mud.seasons.includes(ctx.service('time').date().seasonName);
@@ -1226,7 +1271,10 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       const lines = s.keep.get(n)!;
       const goods = [...lines.keys()].sort((a, b) => a - b);
       h.i32(n).u32(goods.length);
-      for (const g of goods) h.u32(g).i32(lines.get(g)!);
+      for (const g of goods)
+        h.u32(g)
+          .i32(lines.get(g)!)
+          .bool(s.available.get(n)?.has(g) ?? false);
     }
     const chunks = [...s.wear.keys()].sort((a, b) => a - b);
     h.u32(chunks.length);
@@ -1273,17 +1321,21 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       ),
     },
     keep: {
-      help: 'Set the Keep target for a good',
-      usage: '<good> <amount> [network=0]',
+      help: 'Set the Keep target for a good. reserved: for this network only; available: trade houses elsewhere may take it',
+      usage: '<good> <amount> [network=0] [reserved|available]',
       command: 'network/setKeep',
-      parse: (args) => (
-        maxArgs(args, 3),
-        {
+      parse(args) {
+        maxArgs(args, 4);
+        const flag = args[3];
+        if (flag !== undefined && flag !== 'reserved' && flag !== 'available')
+          throw new Error(`<flag> must be reserved or available, got "${flag}"`);
+        return {
           good: wordArg(args, 0, 'good'),
           amount: intArg(args, 1, 'amount'),
           network: intArg(args, 2, 'network', 0),
-        }
-      ),
+          ...(flag ? { flag } : {}),
+        };
+      },
     },
     'add-stock': {
       help: "Add (or with a negative amount, remove) stock at a network's first depot. A cheat",
@@ -1341,9 +1393,20 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
             }
             const keep: Record<string, number> = {};
             const lines = s.keep.get(network);
-            for (const g of [...(lines?.keys() ?? [])].sort((a, b) => a - b))
+            const available: string[] = [];
+            for (const g of [...(lines?.keys() ?? [])].sort((a, b) => a - b)) {
               keep[s.goods[g]!] = lines!.get(g)!;
-            return { network, depots, stock, keep, defaultKeep: ctx.config.defaultKeep, openRequests: open };
+              if (s.available.get(network)?.has(g)) available.push(s.goods[g]!);
+            }
+            return {
+              network,
+              depots,
+              stock,
+              keep,
+              available,
+              defaultKeep: ctx.config.defaultKeep,
+              openRequests: open,
+            };
           });
       },
     },

@@ -12,6 +12,7 @@
     "@game/production": "*",
     "@game/sim": "*",
     "@game/time": "*",
+    "@game/trade": "*",
     "@game/world": "*"
   }
 }

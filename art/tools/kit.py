@@ -6,6 +6,10 @@ Shading: organic parts smooth, buildings/rocks flat with a small bevel.
 import bmesh, math, random
 from mathutils import Vector, Matrix, noise
 
+# noise_vector() is randomly seeded per process unless a seed is set: without this, every build
+# wobbles the geometry differently and no two exports are the same.
+noise.seed_set(1)
+
 # ---------------------------------------------------------------- palette
 # sRGB hex. One shared file later (palette.json); goods own their hue families,
 # player colours only on banners, roofs trims and hats.
@@ -31,6 +35,14 @@ PAL = {
     # goods (each its own hue family)
     "log_end": "#dcb27a", "sack": "#d8c38f", "sack_tie": "#8a6a3a", "stone_block": "#b9b3a6",
     "grain": "#e3c35a", "moss": "#5d6a2c", "fish": "#8fb1c4", "bread": "#c98a3e",
+    "brick": "#b65a3c", "brick_dark": "#8c4330", "clay": "#b9825a", "clay_wet": "#8f6142",
+    "coal": "#2f2d2c", "charcoal": "#45403a", "ore": "#8a5a4a", "ore_rust": "#a8653f",
+    "iron_bar": "#7b858e", "iron_light": "#a9b2b8", "flour": "#f1e9d6", "wool": "#f3efe4",
+    "cloth": "#5e9a94", "cloth_dark": "#457a75", "hide": "#9b6b45", "meat": "#c0504a", "fat": "#efd9c4",
+    "pig": "#e8a8a0", "salt": "#e6eef2", "crock": "#9a7f5c", "beer": "#d39a2c", "firewood": "#b98a5c",
+    # people (skin and hair ranges for settler variants)
+    "skin_light": "#f2c9a5", "skin_mid": "#c98d62", "skin_dark": "#8d5a3b",
+    "hair_blond": "#d6b36a", "hair_red": "#a4522c", "hair_dark": "#3a2a20", "hair_grey": "#a8a29a",
     # player colours
     "p_blue": "#3b6fc6", "p_red": "#c63b3b", "p_yellow": "#e0b52f", "p_purple": "#7d4cb8",
 }
@@ -54,11 +66,19 @@ def lin(h):
     return tuple(x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c)
 
 C = {k: lin(v) for k, v in PAL.items()}
+PLAYER_COLOURS = {C[k] for k in ("p_blue", "p_red", "p_yellow", "p_purple")}
+
+# Per-variant offset into every noise field, so seeded variants weather differently. Set by build.py.
+NOISE_OFS = Vector((0.0, 0.0, 0.0))
+
+# Custom per-vertex attributes exported to glTF (see art/ASSET_SPEC.md).
+ATTRS = ("_STAGE", "_UNTIL", "_PLAYER", "_EMIT", "_WEAR")
 
 def grime(c, co, n, kind="default"):
     a = WEATHER["amount"]
     if a <= 0:
         return c
+    co = co + NOISE_OFS
     v = noise.noise(co * 2.1 + Vector((11.3, 2.7, 5.1)))
     f = noise.noise(co * 9.0 + Vector((3.1, 7.7, 1.9)))
     h = noise.noise(co * 1.3 + Vector((7.0, 1.0, 3.0)))
@@ -97,15 +117,39 @@ class Piece:
         self.name = name
         self.bm = bmesh.new()
         self.col = self.bm.loops.layers.float_color.new("Col")
-        self.stage = 0.0        # build stage tag for parts added from now on
-        self.max_stage = 99.0   # parts tagged above this are not built (construction progress)
+        self.stage = 0.0        # build stage tag for parts added from now on: they appear at this progress
+        self.until = 99.0       # ... and disappear at this progress (scaffolding, stakes, material piles)
+        self.max_stage = 99.0   # build only what is visible at this progress; 99 = everything (export)
+        self.player = False     # parts added now are tinted with the player colour
+        self.emit = False       # parts added now glow at night (window glass)
+        self.site = False       # include construction-site parts even when max_stage is 99 (export)
+        self._last_player = 0.0
+        self.lay = {k: self.bm.verts.layers.float.new(k) for k in ATTRS}
+
+    def mark(self):
+        """Remember which verts exist now; since() returns the ones added after. (Don't use set(bm.verts):
+        bmesh hands out new Python wrappers as the mesh grows, so old verts look new.)"""
+        g = self.bm.verts.layers.int.get("kit_old") or self.bm.verts.layers.int.new("kit_old")
+        for v in self.bm.verts:
+            v[g] = 1
+
+    def since(self):
+        g = self.bm.verts.layers.int.get("kit_old")
+        return [v for v in self.bm.verts if not v[g]]
 
     def hidden(self):
-        return self.stage > self.max_stage
+        return self.stage > self.max_stage or (self.max_stage < 99 and self.until <= self.max_stage)
 
     # -- painting
     def paint(self, verts, colour, smooth_shade, ao=0.0, zmin=None, zmax=None):
         faces = {f for v in verts for f in v.link_faces}
+        L = self.lay
+        player = 1.0 if (self.player or (not callable(colour) and tuple(colour) in PLAYER_COLOURS)) else 0.0
+        self._last_player = player
+        for v in {v for f in faces for v in f.verts}:
+            v[L["_STAGE"]], v[L["_UNTIL"]] = self.stage, self.until
+            v[L["_PLAYER"]], v[L["_EMIT"]] = player, 1.0 if self.emit else 0.0
+            v[L["_WEAR"]] = 0.0
         if zmin is None:
             zs = [v.co.z for v in verts]
             zmin, zmax = min(zs), max(zs)
@@ -119,34 +163,64 @@ class Piece:
                     t = 0 if zmax == zmin else (l.vert.co.z - zmin) / (zmax - zmin)
                     c = mul(c, 1 - ao * (1 - t))
                 l[self.col] = (*c, 1.0)
+                # exposure to age weathering: grime near the ground, moss on upward faces up high
+                wr = max(smooth(.5, 0.0, l.vert.co.z), .7 * max(0.0, f.normal.z) * smooth(.4, 1.2, l.vert.co.z))
+                l.vert[L["_WEAR"]] = max(l.vert[L["_WEAR"]], wr)
         return faces
 
     def _bevel(self, verts, off):
-        edges = [e for e in {e for v in verts for e in v.link_edges}
-                 if len(e.link_faces) == 2 and e.calc_face_angle(0) > .5]
-        verts = list({x for e in edges for x in e.verts})
-        bmesh.ops.bevel(self.bm, geom=list(verts) + edges, offset=off, segments=1,
-                        affect='EDGES', profile=0.5, clamp_overlap=True)
+        # sorted by index: set order follows memory addresses, which would make builds differ run to run
+        self.bm.verts.index_update()
+        self.bm.edges.index_update()
+        edges = sorted((e for e in {e for v in verts for e in v.link_edges}
+                        if len(e.link_faces) == 2 and e.calc_face_angle(0) > .5), key=lambda e: e.index)
+        verts = sorted({x for e in edges for x in e.verts}, key=lambda v: v.index)
+        res = bmesh.ops.bevel(self.bm, geom=list(verts) + edges, offset=off, segments=1,
+                              affect='EDGES', profile=0.5, clamp_overlap=True)
+        self.stamp(res['verts'])
+
+    def stamp(self, verts):
+        """Give verts made after paint() (e.g. by a bevel) this piece's current attributes."""
+        L = self.lay
+        for v in verts:
+            v[L["_STAGE"]], v[L["_UNTIL"]] = self.stage, self.until
+            v[L["_EMIT"]] = 1.0 if self.emit else 0.0
+            v[L["_PLAYER"]] = self._last_player
+            v[L["_WEAR"]] = smooth(.5, 0.0, v.co.z)
 
     # -- primitives (all return the verts they made)
     def box(self, size, loc=(0, 0, 0), rot=(0, 0, 0), colour=(1, 1, 1), bevel=0.0, ao=0.0, smooth_shade=False,
             wobble=None, sag=0.0):
         if self.hidden():
             return []
-        v = bmesh.ops.create_cube(self.bm, size=1.0, matrix=mat(loc, rot, size))['verts']
         a = WEATHER["amount"]
         wob = WEATHER["wobble"] * a if wobble is None else wobble * a
-        cuts = min(4, int(max(size) / .5))
-        if (wob or sag) and cuts:
-            edges = list({e for x in v for e in x.link_edges})
-            res = bmesh.ops.subdivide_edges(self.bm, edges=edges, cuts=cuts, use_grid_fill=True)
-            v = [x for x in set(v) | {g for g in res['geom'] if isinstance(g, bmesh.types.BMVert)} if x.is_valid]
+        if not (wob or sag):
+            v = bmesh.ops.create_cube(self.bm, size=1.0, matrix=mat(loc, rot, size))['verts']
+        else:
+            # cut long sides only (one cut per half metre, max 4), so thin beams stay cheap.
+            # Done in a scratch bmesh: subdivide_edges with grid fill replaces the cube's verts.
+            tmp = bmesh.new()
+            bmesh.ops.create_cube(tmp, size=1.0, matrix=mat(loc, rot, size))
+            R = mat((0, 0, 0), rot).to_3x3()
+            for i in range(3):
+                cuts = min(4, int(size[i] / .5))
+                if cuts:
+                    axis = R.col[i].normalized()
+                    edges = [e for e in tmp.edges
+                             if abs((e.verts[1].co - e.verts[0].co).normalized().dot(axis)) > .9]
+                    bmesh.ops.subdivide_edges(tmp, edges=edges, cuts=cuts, use_grid_fill=True)
+            mp = {t: self.bm.verts.new(t.co) for t in tmp.verts}
+            for f in tmp.faces:
+                self.bm.faces.new([mp[t] for t in f.verts])
+            tmp.free()
+            v = list(mp.values())
         if wob or sag:
             for x in v:
-                d = noise.noise_vector(x.co * 1.7 + Vector((loc[0] * 3.1, loc[1] * 1.3, 0.5)))
+                d = noise.noise_vector(x.co * 1.7 + Vector((loc[0] * 3.1, loc[1] * 1.3, 0.5)) + NOISE_OFS)
                 x.co += d * wob
                 if sag:
-                    x.co.z += sag * a * noise.noise(x.co * .9 + Vector((4.0, 2.0, 0)))
+                    x.co.z += sag * a * noise.noise(x.co * .9 + Vector((4.0, 2.0, 0)) + NOISE_OFS)
         self.paint(v, colour, smooth_shade, ao)
         if bevel:
             self._bevel(v, bevel)
@@ -341,7 +415,7 @@ def log_pile(p, x, y, yaw=0.0, rows=(4, 3, 2)):
 # ================================================================ settler
 def settler(p, pose="carry", carry="sack", hat=C["p_blue"], tunic=C["shirt"], x=0, y=0, yaw=0.0, step=0.0):
     """Chunky settler ~1.0 tall, facing -Y in local space."""
-    bm_before = set(p.bm.verts)
+    p.mark()
     # legs + boots (step offsets one leg forward)
     for side, st in ((-1, step), (1, -step)):
         lx = side * .075
@@ -391,7 +465,7 @@ def settler(p, pose="carry", carry="sack", hat=C["p_blue"], tunic=C["shirt"], x=
         p.limb((0, -.08, 1.1), (0, .12, 1.48), .022, .022, colour=C["plank_dark"], seg=6)
         p.box((.03, .17, .12), loc=(0, .16, 1.5), rot=(.5, 0, 0), colour=C["iron"], bevel=.01)
     # place
-    new = [v for v in p.bm.verts if v not in bm_before]
+    new = p.since()
     M = mat((x, y, 0), (0, 0, yaw))
     bmesh.ops.transform(p.bm, matrix=M, verts=new)
 
@@ -490,6 +564,32 @@ def timber_walls(p, w, d, hgt, z0, cx=0, cy=0, braces=True):
                   rot=(0, sx * (math.pi / 2 - a), 0), colour=C["beam"], bevel=.01)
 
 
+def plank_walls(p, w, d, hgt, z0, cx=0, cy=0, boards=5):
+    """Clapboard walls: corner posts (stage 2), then overlapping horizontal boards (stage 3)."""
+    s0 = p.stage
+    b = .1
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            p.box((b, b, hgt + .02), loc=(cx + sx * w / 2, cy + sy * d / 2, z0 + hgt / 2), colour=C["beam"], bevel=.015)
+    p.stage = max(s0, 3)
+    p.box((w - .04, d - .04, hgt), loc=(cx, cy, z0 + hgt / 2), colour=C["plank_dark"])
+    bh = hgt / boards
+    for i in range(boards):
+        z = z0 + bh * (i + .5)
+        c = mix(C["plank_dark"], C["plank"], .35 + .65 * ((i * 7) % 5) / 4)
+        for sy in (-1, 1):
+            p.box((w, .04, bh * 1.08), loc=(cx, cy + sy * (d / 2 + .01), z), rot=(sy * .06, 0, 0), colour=c, bevel=.008)
+        for sx in (-1, 1):
+            p.box((.04, d, bh * 1.08), loc=(cx + sx * (w / 2 + .01), cy, z), rot=(0, -sx * .06, 0), colour=c, bevel=.008)
+    p.stage = s0
+
+
+def stone_socle(p, w, d, h, z0, cx=0, cy=0):
+    """A rough stone lower wall wrapped around the walls (fieldstone look)."""
+    p.box((w + .1, d + .1, h), loc=(cx, cy, z0 + h / 2), bevel=.04,
+          colour=lambda co, n: mix(C["stone_dark"], C["stone"], .45 + .55 * noise.noise(co * 4 + NOISE_OFS) + .3 * max(0, n.z)))
+
+
 def window(p, wnd, x, y, z, facing="front", lit=False):
     """Window glass goes into a separate piece (wnd) so it can glow at night."""
     if facing == "front":
@@ -507,8 +607,10 @@ def banner(p, x, y, z0, colour, h=1.4):
     p.cyl(.035, .03, h, loc=(x, y, z0 + h / 2), seg=6, colour=C["plank_dark"])
     p.sphere(.05, loc=(x, y, z0 + h + .02), colour=C["log_end"], u=6, vv=4)
     # flag: slight wave via two boxes
+    keep, p.player = p.player, True
     p.box((.32, .03, .26), loc=(x + .18, y, z0 + h - .18), rot=(0, 0, .15), colour=colour, bevel=.01)
     p.box((.12, .03, .26), loc=(x + .38, y - .03, z0 + h - .2), rot=(0, 0, -.25), colour=mul(colour, .85))
+    p.player = keep
 
 
 def woodcutter_hut(p, wnd, season="summer", player=C["p_blue"]):
@@ -546,47 +648,55 @@ def woodcutter_hut(p, wnd, season="summer", player=C["p_blue"]):
     # chopping block + sign
     p.cyl(.2, .2, .3, loc=(-1.6, -1.6, .15), seg=8, colour=lambda co, n: C["log_end"] if n.z > .9 else C["bark"])
     banner(p, -1.55, .95, 0, player)
-    if p.max_stage < 5:
-        construction_site(p, w, d, z0, hgt, p.max_stage)
+    if p.max_stage < 5 or p.site:
+        construction_site(p, w, d, z0, hgt)
 
 
-def construction_site(p, w, d, z0, hgt, stage):
-    """Construction-only parts: stakes and string, scaffolding, shrinking material piles."""
-    keep = p.max_stage
-    p.max_stage, p.stage = 99, 0
+def construction_site(p, w, d, z0, hgt, stage=None):
+    """Construction-only parts: stakes and string, scaffolding, shrinking material piles.
+
+    Every part carries its visible range [stage, until), so one exported mesh covers the whole build;
+    the shader hides what is outside the current progress. `stage` is ignored (kept for old callers).
+    """
+    keep = (p.stage, p.until)
+
+    def tag(a, b):
+        p.stage, p.until = a, b
     # stakes with string marking the footprint
+    tag(0, 5)
     for sx in (-1, 1):
         for sy in (-1, 1):
             p.box((.05, .05, .4), loc=(sx * (w / 2 + .45), sy * (d / 2 + .45), .2), colour=C["plank"], wobble=0)
-    if stage < 2:
-        for sy in (-1, 1):
-            p.box((w + .9, .015, .015), loc=(0, sy * (d / 2 + .45), .33), colour=C["snow"], wobble=0)
-        for sx in (-1, 1):
-            p.box((.015, d + .9, .015), loc=(sx * (w / 2 + .45), 0, .33), colour=C["snow"], wobble=0)
+    tag(0, 2)
+    for sy in (-1, 1):
+        p.box((w + .9, .015, .015), loc=(0, sy * (d / 2 + .45), .33), colour=C["snow"], wobble=0)
+    for sx in (-1, 1):
+        p.box((.015, d + .9, .015), loc=(sx * (w / 2 + .45), 0, .33), colour=C["snow"], wobble=0)
     # scaffolding while the frame, walls and roof go up
-    if 2 <= stage < 5:
+    tag(2, 5)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            p.cyl(.04, .035, 2.3, loc=(sx * (w / 2 + .35), sy * (d / 2 + .35), 1.15), seg=6, colour=C["bark"])
+    for z in (.9, 1.7):  # walkways on the back and sides only, so the front stays readable
+        p.box((w + .8, .28, .04), loc=(0, d / 2 + .35, z), colour=C["plank"], bevel=.01)
         for sx in (-1, 1):
-            for sy in (-1, 1):
-                p.cyl(.04, .035, 2.3, loc=(sx * (w / 2 + .35), sy * (d / 2 + .35), 1.15), seg=6, colour=C["bark"])
-        for z in (.9, 1.7):  # walkways on the back and sides only, so the front stays readable
-            p.box((w + .8, .28, .04), loc=(0, d / 2 + .35, z), colour=C["plank"], bevel=.01)
-            for sx in (-1, 1):
-                p.box((.28, d + .8, .04), loc=(sx * (w / 2 + .35), 0, z), colour=C["plank"], bevel=.01)
-        for sx in (-1, 1):  # cross brace
-            p.limb((sx * (w / 2 + .35), d / 2 + .35, .1), (sx * (w / 2 + .35), -d / 2 - .35, 1.7), .025, .025,
-                   seg=5, colour=C["bark"])
-    # materials waiting on site: fewer as the building grows
-    left = max(0.0, 1 - stage / 5)
-    n_planks = int(round(10 * left))
-    for i in range(n_planks):
-        p.box((1.1, .22, .05), loc=(-w / 2 - .1 + (i % 2) * .25, -d / 2 - 1.2 + (i % 2) * .05, .03 + (i // 2) * .055),
+            p.box((.28, d + .8, .04), loc=(sx * (w / 2 + .35), 0, z), colour=C["plank"], bevel=.01)
+    for sx in (-1, 1):  # cross brace
+        p.limb((sx * (w / 2 + .35), d / 2 + .35, .1), (sx * (w / 2 + .35), -d / 2 - .35, 1.7), .025, .025,
+               seg=5, colour=C["bark"])
+    # materials waiting on site: the top of each pile goes first as the building grows
+    n = 10
+    for i in range(n):
+        tag(0, 5 * (1 - i / n))
+        p.box((.22, 1.1, .05), loc=(-w / 2 - .75 + (i % 2) * .05, -d / 2 + .35 + (i % 2) * .2, .03 + (i // 2) * .055),
               rot=(0, 0, .1 + (i % 2) * .05), colour=C["plank"] if i % 2 else C["plank_dark"], bevel=.01)
-    n_st = int(round(8 * left))
-    for i in range(n_st):
+    n = 8
+    for i in range(n):
+        tag(0, 5 * (1 - i / n))
         lvl = 0 if i < 5 else 1
         j = i if lvl == 0 else i - 5
-        stone_block(p, (w / 2 - .3 + (j % 3) * .36 + lvl * .18, -d / 2 - 1.1 - (j // 3) * .3 + lvl * .12, lvl * .22))
-    p.max_stage = keep
+        stone_block(p, (w / 2 - .2 + (j % 3) * .36 + lvl * .18, -d / 2 - .75 - (j // 3) * .3 + lvl * .12, lvl * .22))
+    p.stage, p.until = keep
 
 
 def depot(p, wnd, season="summer", player=C["p_blue"]):
@@ -614,3 +724,17 @@ def depot(p, wnd, season="summer", player=C["p_blue"]):
     # sign board with player colour
     p.box((.9, .06, .35), loc=(0, -d / 2 - .05, 2.0), colour=player, bevel=.02)
     banner(p, w / 2 + .5, -d / 2 - .3, 0, player, h=1.8)
+
+
+def write_palette_json(path):
+    """palette.json is generated from PAL and WEATHER here: edit kit.py, then run `python kit.py PATH`."""
+    import json
+    with open(path, "w") as f:
+        json.dump({"note": "Generated from art/tools/kit.py (PAL, WEATHER). sRGB hex. Do not edit by hand.",
+                   "colours": PAL, "weathering": WEATHER}, f, indent=1)
+        f.write("\n")
+
+
+if __name__ == "__main__":
+    import sys
+    write_palette_json(sys.argv[1])
