@@ -9245,10 +9245,10 @@
     },
     {
      "file": "models/settler-pose/v4.glb",
-     "tris": 1464,
+     "tris": 1508,
      "bounds": {
       "min": [-0.1354, 0.0013, -0.0873],
-      "max": [0.1021, 0.4938, 0.3336]
+      "max": [0.1021, 0.5064, 0.3642]
      },
      "sockets": {
       "socket_carry": {
@@ -9289,10 +9289,10 @@
     },
     {
      "file": "models/settler-pose/v6.glb",
-     "tris": 1324,
+     "tris": 1420,
      "bounds": {
-      "min": [-0.6391, 0.0012, -0.0987],
-      "max": [0.1079, 0.5026, 0.2259]
+      "min": [-0.2017, 0.0012, -0.4029],
+      "max": [0.1653, 0.5026, 0.2068]
      },
      "sockets": {
       "socket_carry": {
@@ -9355,10 +9355,10 @@
     },
     {
      "file": "models/settler-pose/v9.glb",
-     "tris": 1376,
+     "tris": 1464,
      "bounds": {
       "min": [-0.1147, 0.0013, -0.0813],
-      "max": [0.1147, 0.5851, 0.1037]
+      "max": [0.1147, 0.597, 0.1084]
      },
      "sockets": {
       "socket_carry": {
@@ -9399,32 +9399,32 @@
     },
     {
      "file": "models/settler-pose/v11.glb",
-     "tris": 1276,
+     "tris": 1356,
      "bounds": {
-      "min": [-0.1183, 0.0013, -0.098],
-      "max": [0.1131, 0.4997, 0.2115]
+      "min": [-0.1065, 0.0012, -0.0971],
+      "max": [0.1261, 0.5451, 0.3062]
      },
      "sockets": {
       "socket_carry": {
-       "pos": [-0.0329, 0.1195, 0.1298],
-       "yaw": -0.0
+       "pos": [-0.0201, 0.229, 0.1022],
+       "yaw": -0.15
       },
       "socket_hat": {
-       "pos": [0.0, 0.3532, 0.0775],
-       "yaw": -0.0
+       "pos": [0.0075, 0.3877, 0.0494],
+       "yaw": -0.15
       },
       "socket_tool": {
-       "pos": [-0.035, 0.1907, 0.095],
-       "yaw": 0.0309
+       "pos": [-0.03, 0.2857, 0.05],
+       "yaw": 0.3608
       }
      }
     },
     {
      "file": "models/settler-pose/v12.glb",
-     "tris": 1340,
+     "tris": 1460,
      "bounds": {
-      "min": [-0.1157, 0.0012, -0.0989],
-      "max": [0.1119, 0.5513, 0.2131]
+      "min": [-0.1157, -0.0569, -0.0989],
+      "max": [0.1119, 0.527, 0.2977]
      },
      "sockets": {
       "socket_carry": {
@@ -9443,10 +9443,10 @@
     },
     {
      "file": "models/settler-pose/v13.glb",
-     "tris": 1456,
+     "tris": 1544,
      "bounds": {
       "min": [-0.1004, 0.0013, -0.0864],
-      "max": [0.1004, 0.5571, 0.2469]
+      "max": [0.1007, 0.5824, 0.271]
      },
      "sockets": {
       "socket_carry": {
@@ -9465,10 +9465,10 @@
     },
     {
      "file": "models/settler-pose/v14.glb",
-     "tris": 1440,
+     "tris": 1408,
      "bounds": {
-      "min": [-0.206, 0.0013, -0.107],
-      "max": [0.0981, 0.6061, 0.0894]
+      "min": [-0.206, 0.0013, -0.1173],
+      "max": [0.0981, 0.5425, 0.0894]
      },
      "sockets": {
       "socket_carry": {
@@ -9509,10 +9509,10 @@
     },
     {
      "file": "models/settler-pose/v16.glb",
-     "tris": 1360,
+     "tris": 1456,
      "bounds": {
-      "min": [-0.4459, 0.0013, -0.0881],
-      "max": [0.1477, 0.5192, 0.4631]
+      "min": [-0.2828, 0.0013, -0.2724],
+      "max": [0.1477, 0.5192, 0.2103]
      },
      "sockets": {
       "socket_carry": {
@@ -9553,7 +9553,7 @@
    ],
    "source": "art/assets/settlers/settler-pose.py",
    "reference": "art/reference/settler-pose.jpg",
-   "meshHash": "05b0c0cb7418ea95"
+   "meshHash": "899cc551d5dae2cc"
   },
   "sheep-farm": {
    "id": "sheep-farm",
