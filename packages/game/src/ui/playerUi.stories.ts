@@ -163,6 +163,51 @@ const buildMenu = stories(
         }),
       { notes: 'When a building type opens up, a green toast names it and its card turns live.' },
     ),
+    ui(
+      'Warnings: supplies running low',
+      (d) =>
+        d.push((m) => {
+          m.outcome = {
+            ...m.outcome,
+            hqEmptyDays: 2,
+            supplies: [
+              { id: 'tools', name: 'Tools', stock: 3, daysLeft: 2, alert: true, ranOutDay: null },
+              { id: 'firewood', name: 'Firewood', stock: 14, daysLeft: 5, alert: true, ranOutDay: null },
+              { id: 'food', name: 'Food', stock: 0, daysLeft: 0, alert: true, ranOutDay: 12 },
+            ],
+          };
+        }),
+      { notes: 'Red chips in the top bar, most urgent first; hover one for the why.' },
+    ),
+    ui(
+      'Settlers leaving',
+      (d) =>
+        d.push((m) => {
+          m.outcome = { ...m.outcome, left: { total: 3, cold: 3, hungry: 0 } };
+        }),
+      { notes: 'A toast when settlers give up over cold homes or no food at work.' },
+    ),
+    ui(
+      'Defeat screen',
+      (d) =>
+        d.push((m) => {
+          m.outcome = {
+            ...m.outcome,
+            left: { total: 14, cold: 9, hungry: 5 },
+            defeat: {
+              day: 37,
+              reason: 'population',
+              ranOut: [
+                { id: 'firewood', name: 'Firewood', day: 26 },
+                { id: 'food', name: 'Food', day: 31 },
+              ],
+            },
+          };
+        }),
+      {
+        notes: 'Once, when the settlement falls: why, what ran out first, who left. The world stays visible.',
+      },
+    ),
     ui('Narrow screen', openTab('Production'), { width: 800 }),
     ui('Phone-sized', openTab('Production'), { width: 600, height: 700 }),
   ],

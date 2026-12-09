@@ -6,6 +6,7 @@ import type { Highlight } from '@game/renderer';
 import type { Snapshot } from '@game/sim';
 import type { TimeSnapshot } from '@game/time';
 import type { TradeHouseSnapshot, TradeSnapshot } from '@game/trade';
+import type { OutcomeSnapshot } from '@game/outcome';
 import type { UnlocksSnapshot } from '@game/unlocks';
 import { hexDistance, offsetToAxial } from '@game/world';
 import { kindOf, NEW_DEPOT_RADIUS, SPECIAL_KINDS, type BuildKind } from './kinds';
@@ -40,6 +41,7 @@ export interface Blueprint {
 /** The parts of a snapshot the UI reads, by module id. */
 export interface UiSnapshot {
   unlocks?: UnlocksSnapshot;
+  outcome?: OutcomeSnapshot;
   time?: TimeSnapshot;
   production?: ProductionSnapshot;
   population?: PopulationSnapshot;
@@ -53,6 +55,7 @@ export function uiSnapshot(snapshot: Snapshot): UiSnapshot {
   const m = snapshot.modules;
   return {
     unlocks: m['unlocks'] as UnlocksSnapshot | undefined,
+    outcome: m['outcome'] as OutcomeSnapshot | undefined,
     time: m['time'] as TimeSnapshot | undefined,
     production: m['production'] as ProductionSnapshot | undefined,
     population: m['population'] as PopulationSnapshot | undefined,

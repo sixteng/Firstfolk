@@ -36,7 +36,16 @@ export interface World {
 }
 
 /** Modules the player UI reads; the rest (map layers) are big and not needed. */
-const UI_MODULES = ['time', 'population', 'logistics', 'trade', 'production', 'knowledge', 'unlocks'];
+const UI_MODULES = [
+  'time',
+  'population',
+  'logistics',
+  'trade',
+  'production',
+  'knowledge',
+  'unlocks',
+  'outcome',
+];
 /** Console names that only read, besides modules' queries. */
 const READ_ONLY = new Set(['help', 'tick', 'hash', 'history', 'stats']);
 

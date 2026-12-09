@@ -6,6 +6,7 @@
  * Stories reach states the way a player would: clicking tiles, buttons, tabs.
  */
 import type { LogisticsSnapshot } from '@game/logistics';
+import type { OutcomeSnapshot } from '@game/outcome';
 import type { PopulationSnapshot } from '@game/population';
 import type { ProductionSnapshot } from '@game/production';
 import type { Highlight, Renderer } from '@game/renderer';
@@ -31,6 +32,7 @@ export interface UiModules {
   production: ProductionSnapshot;
   knowledge: KnowledgeSnapshot;
   unlocks: UnlocksSnapshot;
+  outcome: OutcomeSnapshot;
   world: { rejections: BuildRejection[] };
 }
 

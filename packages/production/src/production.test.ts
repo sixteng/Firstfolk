@@ -1,4 +1,4 @@
-import { Simulation, type ConfigLayer } from '@game/sim';
+import { defineModule, Simulation, type ConfigLayer } from '@game/sim';
 import { timeModule } from '@game/time';
 import { worldModule } from '@game/world';
 import { describe, expect, it } from 'vitest';
@@ -443,6 +443,59 @@ describe('production', () => {
       run(sim, 100);
       expect(building(sim).status).toBe(Status.WaitingForFood);
       expect(stock(sim, 'ore')).toBe(0);
+    });
+
+    it('says when its workers go hungry and when they eat again, and loses workers who leave', () => {
+      const seen: { site: number; hungry: boolean }[] = [];
+      const recorder = defineModule<object, object>({
+        id: 'recorder',
+        defaults: {},
+        init: () => ({}),
+        on: {
+          'production/hungry'(_s, d) {
+            seen.push(d);
+          },
+        },
+        commands: {
+          'recorder/leave'(_s, d, ctx) {
+            ctx.emit('workforce/leave', d as { site: number; count: number });
+          },
+        },
+        hash: () => {},
+      });
+      const sim = new Simulation({
+        seed: 1,
+        modules: [
+          timeModule,
+          worldModule,
+          terrainResourcesModule,
+          fixedWorkforceModule,
+          instantNetworkModule,
+          createProductionModule(DATA),
+          recorder,
+        ],
+        config: [
+          {
+            time: { ticksPerDay: TICKS_PER_DAY, daysPerSeason: 10 },
+            world: { widthChunks: 1, heightChunks: 1, generator: 'flat' },
+            terrainResources: { everywhere: ['anywhere'] },
+            instantNetwork: { defaultKeep: 1000, startStock: [g('tools', 5)] },
+            production: { toolLifeTicks: 100_000, mealTicks: 1000 },
+          },
+        ],
+      });
+      place(sim, 'mine');
+      run(sim, 100);
+      expect(building(sim).status).toBe(Status.WaitingForFood);
+      const site = sim.stateOf<ProductionState>('production').site[0]!;
+      expect(seen).toEqual([{ site, hungry: true }]);
+      command(sim, 'network/addStock', { network: 0, good: 'bread', amount: 10 });
+      run(sim, 50);
+      expect(seen[seen.length - 1]).toEqual({ site, hungry: false });
+
+      command(sim, 'recorder/leave', { site, count: 1 });
+      sim.step();
+      expect(sim.stateOf<ProductionState>('production').workers[0]).toBe(0);
     });
 
     it('lets one building override its network cap', () => {

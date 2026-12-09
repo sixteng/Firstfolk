@@ -1,0 +1,14 @@
+{
+  "name": "@game/outcome",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Outcome module: days-left warnings for the goods a settlement lives on (tools, firewood, food) and defeat when too few settlers are left or the HQ stands empty. Every number is config, and defeat can be switched off (sandbox).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@game/production": "*",
+    "@game/sim": "*"
+  }
+}

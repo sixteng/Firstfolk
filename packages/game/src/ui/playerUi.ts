@@ -1,11 +1,8 @@
-import type { KnowledgeSnapshot, ProspectArea } from '@game/knowledge';
-import type { LogisticsSnapshot } from '@game/logistics';
-import type { PopulationSnapshot } from '@game/population';
-import { Status, type ProductionSnapshot } from '@game/production';
+import type { ProspectArea } from '@game/knowledge';
+import { Status } from '@game/production';
 import type { Highlight, Renderer } from '@game/renderer';
 import type { Snapshot } from '@game/sim';
-import type { TimeSnapshot } from '@game/time';
-import type { TradeHouseSnapshot, TradeSnapshot } from '@game/trade';
+import type { TradeHouseSnapshot } from '@game/trade';
 import type { UnlocksSnapshot } from '@game/unlocks';
 import { gameCatalog, statusText, type Catalog } from '../catalog';
 import type { ConsoleResult } from '../console/format';
@@ -26,6 +23,7 @@ import {
   type ResourceInfo,
 } from './minerals';
 import { needsText } from './unlockText';
+import { defeatReasonText, leftText, outcomeAlerts, ranOutLines } from './outcomeText';
 import type { BuildRejection, WorldSnapshot } from '@game/world';
 import {
   blueprintRadius,
@@ -43,6 +41,7 @@ import {
   uiSnapshot,
   type Blueprint,
   type Thing,
+  type UiSnapshot,
 } from './placement';
 
 export interface PlayerUiHost {
@@ -59,6 +58,8 @@ export interface PlayerUiHost {
   isKey(action: 'build' | 'network' | 'stock' | 'minerals', e: KeyboardEvent): boolean;
   /** Goods, buildings and the build menu of the loaded mods. Default: the base game's. */
   catalog?: Catalog;
+  /** Open the game menu (load, new game, quit), for the defeat screen. */
+  openMenu?: () => void;
 }
 
 export interface PlayerUi {
@@ -115,15 +116,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
 
   // ---- State ------------------------------------------------------------
   let index = new MapIndex({});
-  let snap: {
-    unlocks?: UnlocksSnapshot;
-    time?: TimeSnapshot;
-    production?: ProductionSnapshot;
-    population?: PopulationSnapshot;
-    logistics?: LogisticsSnapshot;
-    trade?: TradeSnapshot;
-    knowledge?: KnowledgeSnapshot;
-  } = {};
+  let snap: UiSnapshot = {};
   let placing: Blueprint | null = null;
   /** A marker stake (a mineral find) the player clicked: its panel shows when nothing else is selected. */
   let marker: FindAt | null = null;
@@ -164,6 +157,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   let lastRejection = -1;
   /** The last unlock the player was told about; -1 before the first snapshot. */
   let lastUnlock = -1;
+  /** Settlers who had left when the player was last told; -1 before the first snapshot. */
+  let lastLeft = -1;
+  /** The defeat screen was shown (and maybe closed): it comes once. */
+  let defeatShown = false;
 
   // ---- Elements ---------------------------------------------------------
   // Everything sits in one root with the "village workshop" style (ui/theme.css).
@@ -175,6 +172,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   const netPanel = el('div', { id: 'ui-network', class: 'ui-panel ff-panel', hidden: true });
   const tip = el('div', { id: 'ui-tip', class: 'ff-tip', hidden: true });
   const toast = el('div', { id: 'ui-toast', class: 'ff-toast bad', hidden: true });
+  const defeatScreen = el('div', { id: 'ui-defeat', hidden: true });
   /** The building panel's tab: Storage for depots, Statistics for producers. */
   let infoTab: PanelTab = 'general';
   const stock = createStockWindow(
@@ -191,7 +189,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     () => snap.logistics?.goods ?? [],
     catalog,
   );
-  uiRoot.append(topbar, palette, buildBar, info, stock.element, netPanel, tip, toast);
+  uiRoot.append(topbar, palette, buildBar, info, stock.element, netPanel, tip, toast, defeatScreen);
   root.append(uiRoot);
   // Panels open below the top bar, which wraps onto more lines on a narrow screen.
   const topSpace = () => {
@@ -432,7 +430,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     parts.push(`Settlers ${pop} / ${capacity}`, `Idle ${freeSettlers}`, `Porters ${porters}`);
     const cold = nets.reduce((sum, n) => sum + n.coldHouses, 0);
     if (cold > 0) parts.push(`${cold} cold homes`);
-    const text = parts.join('|');
+    const alerts = snap.outcome ? outcomeAlerts(snap.outcome) : [];
+    const text = [...parts, ...alerts.map((a) => `!${a.text}`)].join('|');
     if (text === lastTop) return;
     lastTop = text;
     // A chip per figure; the dot's colour says what kind of figure it is.
@@ -444,6 +443,15 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           { class: 'ff-chip' },
           el('i', { style: `--good: ${i < dots.length ? dots[i] : 'var(--ff-tile)'}` }),
           part,
+        ),
+      ),
+      // Warnings: a supply running low, an empty HQ. Red, with the why on hover.
+      ...alerts.map((a) =>
+        el(
+          'span',
+          { class: 'ff-chip alert', title: a.title },
+          el('i', { style: '--good: var(--ff-tile)' }),
+          a.text,
         ),
       ),
     );
@@ -1482,6 +1490,60 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     say(`Unlocked: ${fresh.map((r) => buildingName(r.building)).join(', ')}`, 'good');
   }
 
+  /** Say when settlers give up and leave, once per change. */
+  function tellLeaving(): void {
+    const left = snap.outcome?.left;
+    if (!left) return;
+    const quiet = lastLeft < 0;
+    const before = lastLeft;
+    lastLeft = left.total;
+    if (quiet || left.total <= before) return;
+    // Why, roughly: whichever reasons have grown since the game began.
+    say(leftText(left.total - before, left.cold, left.hungry));
+  }
+
+  /** The defeat screen, once, when the settlement falls. */
+  function showDefeat(): void {
+    const o = snap.outcome;
+    if (!o?.defeat || defeatShown) return;
+    defeatShown = true;
+    if (placing) stopPlacing();
+    const lines = ranOutLines(o, (day) => `day ${day + 1}`);
+    const close = el('button', { class: 'ff-btn' }, 'Keep watching');
+    close.onclick = () => (defeatScreen.hidden = true);
+    const actions = el('div', { class: 'actions' }, close);
+    if (host.openMenu) {
+      const menu = el('button', { class: 'ff-btn primary' }, 'Main menu');
+      menu.onclick = () => {
+        defeatScreen.hidden = true;
+        host.openMenu!();
+      };
+      actions.append(menu);
+    }
+    const left = o.left.total;
+    defeatScreen.replaceChildren(
+      el(
+        'div',
+        { class: 'ff-panel card', role: 'dialog', 'aria-label': 'Settlement fallen' },
+        el('h2', { class: 'ff-title' }, 'The settlement has fallen'),
+        el('p', { class: 'reason' }, `${defeatReasonText(o.defeat.reason)} Day ${o.defeat.day + 1}.`),
+        el('h3', {}, 'What ran out'),
+        lines.length > 0
+          ? el('ul', {}, ...lines.map((line) => el('li', {}, line)))
+          : el('p', { class: 'none' }, 'Nothing the settlement lived on ran out.'),
+        el(
+          'p',
+          { class: 'left' },
+          left > 0
+            ? `${left} settlers gave up and left: ${o.left.cold} over cold homes, ${o.left.hungry} over no food at work.`
+            : 'Nobody left over shortages.',
+        ),
+        actions,
+      ),
+    );
+    defeatScreen.hidden = false;
+  }
+
   /** Say why a place command did nothing, once per rejection. */
   function tellRejections(rejections: readonly BuildRejection[]): void {
     const newest = rejections.at(-1)?.seq ?? 0;
@@ -1524,6 +1586,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       }
       tellRejections((m['world'] as WorldSnapshot | undefined)?.rejections ?? []);
       tellUnlocks(snap.unlocks?.recent ?? []);
+      tellLeaving();
+      showDefeat();
       if (selected) {
         selected = index.same(selected) ?? null;
         if (!selected) detail = null;

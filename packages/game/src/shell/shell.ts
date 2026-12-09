@@ -2,6 +2,7 @@
 /// settings. It never touches the simulation: it hands the host a game to start
 /// and asks the host to save.
 import { el } from '../ui/dom';
+import { DIFFICULTIES, type Difficulty } from '../sim/difficulty';
 import {
   encodeMapCode,
   MAP_OPTIONS,
@@ -260,11 +261,26 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
       ruleBoxes.set(option.key, box);
       ruleGrid.append(el('label', { title: option.help }, option.label), box);
     }
+    let difficulty: Difficulty = 'normal';
+    const level = el('select', {});
+    for (const d of DIFFICULTIES) level.append(el('option', { value: d.id, title: d.help }, d.label));
+    level.value = difficulty;
+    const levelLabel = el('label', {}, 'Difficulty');
+    const levelHelp = () => {
+      level.title = DIFFICULTIES.find((d) => d.id === difficulty)!.help;
+      levelLabel.title = level.title;
+    };
+    levelHelp();
+    level.onchange = () => {
+      difficulty = level.value as Difficulty;
+      levelHelp();
+    };
+    ruleGrid.prepend(levelLabel, level);
     const start = button(
       'Start',
       () => {
         if (code.classList.contains('bad')) return notify('Fix the seed code first', true);
-        host.launch({ kind: 'new', setup: { seed, map, rules: { ...rules } } });
+        host.launch({ kind: 'new', setup: { seed, map, rules: { ...rules }, difficulty } });
       },
       { class: 'primary' },
     );
