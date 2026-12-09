@@ -39,3 +39,9 @@ Each asset follows `art/ASSET_SPEC.md`. Ids match `mods/base/production.json` wh
 ## Later
 
 Military / supply-warfare buildings and units, path-wear ground decals, UI icons for buildings, map-zoom building icons, compressed exports, LODs.
+
+## Polish follow-ups
+
+- `coal-mine`: make the black seam bands stronger so they read at game zoom.
+- `coal-mine`, `iron-mine`: the seam and rust slabs float on bare rock at construction stages 0-1; tie them to the finished rock or show them only from stage 2.
+- `iron-mine`: the ore stamp reads as a slatted crate from above; give it a visible stamp beam or cam.
