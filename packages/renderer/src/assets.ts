@@ -29,8 +29,8 @@ export interface AssetManifest {
   buildings: Record<string, ModelSpec>;
   depot: ModelSpec;
   house: ModelSpec;
-  /** The HQ's quarters. */
-  quarters: ModelSpec;
+  /** The headquarters: the first depot, with the first settlers' quarters. */
+  hq: ModelSpec;
   porter: ModelSpec;
   /** A worker standing by a building that is working. */
   worker: ModelSpec;
@@ -282,7 +282,7 @@ export const EMPTY_MANIFEST: AssetManifest = {
   buildings: { '*': { placeholder: { shape: 'house' } } },
   depot: { placeholder: { shape: 'house', size: [3, 1.6, 2.4] } },
   house: { placeholder: { shape: 'house' } },
-  quarters: { placeholder: { shape: 'house', size: [3.2, 1.8, 2.6] } },
+  hq: { placeholder: { shape: 'house', size: [3.2, 1.8, 2.6] } },
   porter: { placeholder: { shape: 'figure' } },
   worker: { placeholder: { shape: 'figure' } },
   goods: { '*': { shape: 'sack', colour: '#d8c38f' } },

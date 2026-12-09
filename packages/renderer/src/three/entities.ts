@@ -587,18 +587,31 @@ export class Entities {
       const yawAt = (col: number, row: number) => ((tileHash(col, row) & 255) / 255 - 0.5) * 0.16;
 
       const houses: Site[] = [];
+      for (const d of f.depots ?? []) {
+        if (!d.hq) continue;
+        // The HQ: one model for the depot and the quarters; its settlers come and go from it.
+        const v = this.variant(mf.hq, d.col, d.row);
+        this.models
+          .pool(`hq:${v}`, this.modelFor(mf.hq, season, v))
+          .add(this.place(d.col, d.row), progressOf(undefined), 1);
+        const site = { col: d.col, row: d.row, yaw: 0, sockets: mf.hq.sockets?.[v] };
+        sites.set(siteKey(d.col, d.row), site);
+        houses.push(site);
+      }
       for (const h of f.houses ?? []) {
-        const spec = h.quarters ? mf.quarters : (mf.buildings[`house-${h.level}`] ?? mf.house);
+        if (h.quarters) continue;
+        const spec = mf.buildings[`house-${h.level}`] ?? mf.house;
         const v = this.variant(spec, h.col, h.row);
         const yaw = yawAt(h.col, h.row);
         this.models
-          .pool(h.quarters ? 'quarters' : `house-${h.level}:${v}`, this.modelFor(spec, season, v))
+          .pool(`house-${h.level}:${v}`, this.modelFor(spec, season, v))
           .add(this.place(h.col, h.row, 0, 0, yaw), progressOf(undefined), h.residents > 0 ? 1 : 0);
         const site = { col: h.col, row: h.row, yaw, sockets: spec.sockets?.[v] };
         sites.set(siteKey(h.col, h.row), site);
         houses.push(site);
       }
       for (const d of f.depots ?? []) {
+        if (d.hq) continue;
         const spec = mf.buildings[`depot-${d.level}`] ?? mf.depot;
         const v = this.variant(spec, d.col, d.row);
         this.models

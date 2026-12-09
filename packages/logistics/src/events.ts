@@ -7,6 +7,8 @@ declare module '@game/sim' {
   interface SimEvents {
     /** Logistics → population: a depot (by its site id) houses this many porters; 0 = removed. */
     'workforce/depotBunks': { site: number; bunks: number };
+    /** Logistics → population: the HQ stands (its site, a finished depot); the first settlers move in. */
+    'settlement/founded': { site: number; col: number; row: number };
     /** Population → logistics: how many porters a depot now has. */
     'workforce/porters': { site: number; porters: number };
     /** Population → logistics: people walking between two tiles, e.g. a daily commute. Wears paths. */

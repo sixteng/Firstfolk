@@ -11,7 +11,7 @@ import {
 import baseMod from '@game/mod-base/mod.json';
 import baseProduction from '@game/mod-base/production.json';
 import { parseProduction } from '@game/production';
-import { createGameSim } from './createGameSim';
+import { createGameSim, FOUND_AT_START } from './createGameSim';
 
 function hashAfter(seed: number, ticks: number): number {
   const { sim } = createGameSim(seed);
@@ -137,22 +137,35 @@ describe('world', () => {
     expect(state.trees.get(other.col, other.row)).toBe(0);
   });
 
-  it('starts with the HQ and stock next to the start depot, and no trees under them', () => {
+  it('waits for the player to found the HQ: one depot with the stock and the first settlers, no trees under it', () => {
     const { sim } = createGameSim(5);
-    const houses = sim.query('houses', []) as {
-      quarters: boolean;
-      network: number;
-      col: number;
-      row: number;
-    }[];
-    const depots = sim.query('depots', []) as { col: number; row: number }[];
-    expect(houses.filter((h) => h.quarters)).toMatchObject([{ network: 0 }]);
+    expect(sim.query('depots', [])).toEqual([]);
+    const start = (sim.query('map', []) as { starts: { col: number; row: number }[] }).starts[0]!;
+    const found = (col: number, row: number) =>
+      sim.enqueue({ tick: sim.tick, player: 0, type: 'logistics/found', data: { col, row } });
+    found(start.col, start.row);
+    sim.step();
+    found(start.col + 4, start.row); // one per game
+    sim.step();
+    const houses = sim.query('houses', []) as { id: number; quarters: boolean; network: number }[];
+    const depots = sim.query('depots', []) as { id: number; col: number; row: number; hq: boolean; storage: number }[];
+    expect(depots).toMatchObject([{ col: start.col, row: start.row, hq: true, storage: 400 }]);
+    expect(houses).toMatchObject([{ quarters: true, network: 0 }]);
     expect(sim.query('population', [])).toMatchObject([{ network: 0, pop: 20 }]);
-    expect(depots).toHaveLength(1);
-    for (const t of [...houses, ...depots]) {
-      expect((sim.query('tile', [String(t.col), String(t.row)]) as { tree: number }).tree).toBe(0);
-    }
+    expect((sim.query('tile', [String(start.col), String(start.row)]) as { tree: number }).tree).toBe(0);
     expect(sim.query('stock', [])).toContainEqual({ good: 'tools', stock: 16, keep: 20 });
+
+    // The HQ stays: neither its depot nor its quarters can be removed or upgraded.
+    for (const [type, data] of [
+      ['logistics/removeDepot', { depot: depots[0]!.id }],
+      ['logistics/upgradeDepot', { depot: depots[0]!.id }],
+      ['population/removeHouse', { id: houses[0]!.id }],
+    ] as const) {
+      sim.enqueue({ tick: sim.tick, player: 0, type, data });
+    }
+    sim.step();
+    expect(sim.query('depots', [])).toMatchObject([{ hq: true, level: 0 }]);
+    expect(sim.query('houses', [])).toMatchObject([{ quarters: true }]);
   });
 
   it('mines deposits down to nothing', () => {
@@ -189,7 +202,7 @@ describe('world', () => {
 });
 
 describe('logistics in the game', () => {
-  it('porters from the first settlers carry a woodcutter’s logs into the start depot', async () => {
+  it('porters from the first settlers carry a woodcutter’s logs into the HQ', async () => {
     const { logisticsModule } = await import('@game/logistics');
     type L = import('@game/logistics').LogisticsState;
     const small = {
@@ -199,13 +212,13 @@ describe('logistics in the game', () => {
       dependencies: ['base'],
       config: { world: { widthChunks: 2, heightChunks: 2, generator: 'flat' } },
     };
-    const { sim } = createGameSim(5, [small]);
+    const { sim } = createGameSim(5, [small], [FOUND_AT_START]);
     expect(logisticsModule.id).toBe('logistics');
     const s = sim.stateOf<L>('logistics');
     expect(s.dLevel).toEqual([0]);
+    expect(s.hq).toBe(0);
     const col = s.dCol[0]!;
     const row = s.dRow[0]!;
-    sim.enqueue({ tick: 0, player: 0, type: 'population/found', data: { col: col + 2, row } });
     sim.enqueue({
       tick: 0,
       player: 0,
@@ -219,7 +232,7 @@ describe('logistics in the game', () => {
       data: { network: 0, good: 'tools', amount: 5 },
     });
     for (let i = 0; i < 6000; i++) sim.step();
-    expect(s.dStaff[0]).toBe(4);
+    expect(s.dStaff[0]).toBe(8);
     const logs = s.goods.indexOf('logs');
     expect(logs).toBeGreaterThanOrEqual(0);
     expect(s.dStock[0]![logs]).toBeGreaterThan(0);

@@ -1,7 +1,7 @@
 import { defineModule, intArg, maxArgs, type ModuleContext } from '@game/sim';
 import type { NetworkService, WorkforceService } from '@game/production';
 import type {} from '@game/time';
-import { hexDistance, neighbor, offsetToAxial } from '@game/world';
+import { hexDistance, offsetToAxial } from '@game/world';
 
 /** One level of the single house type. Houses start at level 0 and upgrade in place. */
 export interface HouseLevel {
@@ -23,11 +23,11 @@ export interface PenaltyStep {
 export interface PopulationConfig {
   levels: HouseLevel[];
   /**
-   * What founding sets up: the HQ's quarters and the first settlers. With
-   * `atStart`, the game founds it by itself next to the map's first start
-   * position (where the start depot stands); otherwise 'population/found' does.
+   * What founding sets up: the HQ's quarters and the first settlers. The
+   * network founds the HQ and says so ('settlement/founded'); without one,
+   * 'population/found' puts down quarters of their own.
    */
-  start: { settlers: number; quarters: number; clothed: boolean; atStart: boolean };
+  start: { settlers: number; quarters: number; clothed: boolean };
   /** New arrivals bring basic clothes. */
   arrivalsClothed: boolean;
   /** Growth per network per day, in thousandths of a settler: a flat part plus a part per settler. */
@@ -106,7 +106,7 @@ export const POPULATION_DEFAULTS: PopulationConfig = {
       ],
     },
   ],
-  start: { settlers: 20, quarters: 20, clothed: true, atStart: false },
+  start: { settlers: 20, quarters: 20, clothed: true },
   arrivalsClothed: false,
   growthFlatPermille: 500,
   growthPerSettlerPermille: 10,
@@ -269,6 +269,8 @@ declare module '@game/sim' {
      * Porters live there and are recruited from the network's pool.
      */
     'workforce/depotBunks': { site: number; bunks: number };
+    /** The network founded the HQ: a finished depot at `site`. Its quarters and the first settlers move in. */
+    'settlement/founded': { site: number; col: number; row: number };
     /** Population: how many porters now live at a depot. Sent whenever the number changes. */
     'workforce/porters': { site: number; porters: number };
     /**
@@ -691,10 +693,10 @@ function firstHouse(s: PopulationState, network: number): number {
   return -1;
 }
 
-/** The HQ: quarters for the first settlers, who arrive with it. */
-function found(s: PopulationState, col: number, row: number, ctx: Ctx): void {
+/** The HQ: quarters for the first settlers, who arrive with it. `site`: the HQ's own, if it has one. */
+function found(s: PopulationState, col: number, row: number, ctx: Ctx, site = -1): void {
   const { settlers, quarters, clothed } = ctx.config.start;
-  const h = addHouse(s, col, row, Math.max(1, quarters), ctx);
+  const h = addHouse(s, col, row, Math.max(1, quarters), ctx, site);
   const p = pool(s, s.houseNetwork[h]!);
   p.pop += settlers;
   if (clothed) p.clothed += settlers;
@@ -704,29 +706,6 @@ function found(s: PopulationState, col: number, row: number, ctx: Ctx): void {
 /** True while an HQ stands. */
 const founded = (s: PopulationState): boolean =>
   s.houseQuarters.some((q, h) => q > 0 && s.houseLevel[h] !== REMOVED);
-
-/**
- * Where the game founds the HQ by itself: the first tile near the start the
- * build rules allow. The start depot's walls take its neighbours, so this is
- * usually two steps out.
- */
-function startQuartersTile(ctx: Ctx): { col: number; row: number } | null {
-  const world = ctx.service('world');
-  const start = world.starts[0];
-  if (!start) return null;
-  for (let dir = 0; dir < 6; dir++) {
-    const n = neighbor(start.col, start.row, dir);
-    if (world.canBuild(n.col, n.row, 'hq') === null) return n;
-  }
-  for (let dir = 0; dir < 6; dir++) {
-    const n = neighbor(start.col, start.row, dir);
-    for (const step of [dir, (dir + 1) % 6]) {
-      const m = neighbor(n.col, n.row, step);
-      if (world.canBuild(m.col, m.row, 'hq') === null) return m;
-    }
-  }
-  return null;
-}
 
 export const populationModule = defineModule<PopulationState, PopulationConfig>({
   id: 'population',
@@ -785,10 +764,6 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       priority: 200,
       check: (_col, _row, kind) => (kind === 'hq' && founded(s) ? 'already-founded' : null),
     });
-    if (cfg.start.atStart) {
-      const tile = startQuartersTile(ctx);
-      if (tile) found(s, tile.col, tile.row, ctx);
-    }
     return s;
   },
 
@@ -895,9 +870,9 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       for (const c of cost) net.request(s.houseSite[h]!, c.good, c.amount);
     },
 
-    /** { id } — residents without another home leave at the next day; goods in the house are lost. */
+    /** { id } — residents without another home leave at the next day; goods in the house are lost. The HQ's quarters stay. */
     'population/removeHouse'(s, d, ctx) {
-      if (!isObj(d) || !alive(s, d['id'])) return;
+      if (!isObj(d) || !alive(s, d['id']) || s.houseQuarters[d['id']]! > 0) return;
       const h = d['id'];
       ctx.service('network').removeSite(s.houseSite[h]!);
       s.bySite.delete(s.houseSite[h]!);
@@ -943,12 +918,6 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
   },
 
   console: {
-    found: {
-      help: 'Found the settlement: the HQ, with quarters for the first settlers',
-      usage: '<col> <row>',
-      command: 'population/found',
-      parse: (args) => (maxArgs(args, 2), { col: intArg(args, 0, 'col'), row: intArg(args, 1, 'row') }),
-    },
     house: {
       help: 'Place a finished level-0 house',
       usage: '<col> <row>',
@@ -997,6 +966,9 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
   },
 
   on: {
+    'settlement/founded'(s, { site, col, row }, ctx) {
+      if (!founded(s)) found(s, col, row, ctx, site);
+    },
     'construction/finished'(s, { site }, ctx) {
       const b = s.bSite.indexOf(site);
       if (b < 0) return;

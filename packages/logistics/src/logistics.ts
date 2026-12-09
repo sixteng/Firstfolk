@@ -44,6 +44,8 @@ export interface LogisticsState {
 
   // Depots. Level -1 = removed.
   dLevel: number[];
+  /** The headquarters' depot id, or -1 before the settlement is founded. */
+  hq: number;
   dCol: number[];
   dRow: number[];
   /** Porters the player wants: the bunks the depot offers population. */
@@ -151,8 +153,9 @@ function goodId(s: LogisticsState, good: string): number {
   return g;
 }
 
-const level = (s: LogisticsState, ctx: Ctx, d: number) => ctx.config.depotLevels[s.dLevel[d]!]!;
-const maxRadius = (ctx: Ctx) => Math.max(...ctx.config.depotLevels.map((l) => l.radius));
+const level = (s: LogisticsState, ctx: Ctx, d: number) =>
+  d === s.hq ? ctx.config.hq : ctx.config.depotLevels[s.dLevel[d]!]!;
+const maxRadius = (ctx: Ctx) => Math.max(ctx.config.hq.radius, ...ctx.config.depotLevels.map((l) => l.radius));
 const dist = (c1: number, r1: number, c2: number, r2: number) =>
   hexDistance(offsetToAxial(c1, r1), offsetToAxial(c2, r2));
 const tileCol = (s: LogisticsState, t: number) => t % s.width;
@@ -341,8 +344,7 @@ function siteAt(s: LogisticsState, col: number, row: number): number {
 
 /**
  * Logistics' build rules: one thing per tile; houses and buildings inside a
- * depot area; depots on walkable ground. The HQ may go anywhere: its settlers
- * join a network once a depot reaches it.
+ * depot area; depots and the HQ on walkable ground; one HQ.
  */
 function addBuildVeto(s: LogisticsState, ctx: Ctx): void {
   ctx.service('world').addBuildVeto({
@@ -350,7 +352,8 @@ function addBuildVeto(s: LogisticsState, ctx: Ctx): void {
     priority: 100,
     check(col, row, kind) {
       if (siteAt(s, col, row) >= 0) return 'occupied';
-      if (kind === 'depot') return walkable(ctx, col, row) ? null : 'not-walkable';
+      if (kind === 'hq' && s.hq >= 0) return 'already-founded';
+      if (kind === 'depot' || kind === 'hq') return walkable(ctx, col, row) ? null : 'not-walkable';
       if (kind === 'house' || kind === 'building')
         return coverDepot(s, ctx, col, row) >= 0 ? null : 'no-depot';
       return null;
@@ -358,17 +361,25 @@ function addBuildVeto(s: LogisticsState, ctx: Ctx): void {
   });
 }
 
-function placeDepot(s: LogisticsState, ctx: Ctx, col: number, row: number, site = -1): number {
+function placeDepot(
+  s: LogisticsState,
+  ctx: Ctx,
+  col: number,
+  row: number,
+  site = -1,
+  hq = false,
+): number {
   const world = ctx.service('world');
   if (!world.layers.inBounds(col, row)) return -1;
   if (site < 0 && !walkable(ctx, col, row)) return -1;
   for (const d of liveDepots(s)) if (s.dCol[d] === col && s.dRow[d] === row) return -1;
 
   const d = s.dLevel.length;
+  if (hq) s.hq = d;
   s.dLevel.push(0);
   s.dCol.push(col);
   s.dRow.push(row);
-  s.dWanted.push(ctx.config.depotLevels[0]!.porterSlots);
+  s.dWanted.push(level(s, ctx, d).porterSlots);
   s.dGranted.push(0);
   s.dStaff.push(0);
   s.dPriority.push(0);
@@ -519,8 +530,19 @@ function removeSite(s: LogisticsState, ctx: Ctx, site: number): void {
   }
 }
 
+/**
+ * Found the settlement: the HQ, finished at once, with the start stock. Its
+ * site gets the first settlers' quarters ('settlement/founded').
+ */
+function found(s: LogisticsState, ctx: Ctx, col: number, row: number): void {
+  const d = placeDepot(s, ctx, col, row, -1, true);
+  if (d < 0) return;
+  for (const { good, amount } of ctx.config.startStock) add(s.dStock, d, goodId(s, good), amount);
+  ctx.emit('settlement/founded', { site: s.dSite[d]!, col, row });
+}
+
 function removeDepot(s: LogisticsState, ctx: Ctx, d: number): void {
-  if (s.dLevel[d] === undefined || s.dLevel[d]! < 0) return;
+  if (s.dLevel[d] === undefined || s.dLevel[d]! < 0 || d === s.hq) return;
   for (let p = 0; p < s.pState.length; p++) {
     if (s.pState[p] === Porter.Gone) continue;
     if (s.pDepot[p] === d) {
@@ -654,12 +676,22 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
   const openHere: number[][] = s.dLevel.map(() => []);
   for (let i = 0; i < s.rSite.length; i++) {
     const d = s.sDepot[s.rSite[i]!]!;
-    if (s.rOpen[i] !== 0 && d >= 0 && idle[d]!.length > 0) openHere[d]!.push(i);
+    if (s.rOpen[i] !== 0 && d >= 0 && (idle[d]!.length > 0 || s.rSite[i] === s.dSite[d])) openHere[d]!.push(i);
   }
   for (const d of order) {
     const field = s.fields[d];
     if (!field) continue;
     for (const i of openHere[d]!) {
+      // The depot's own site (the HQ's quarters): handed over from stock, no walk.
+      if (s.rSite[i] === s.dSite[d]) {
+        const g = s.rGood[i]!;
+        while (s.rOpen[i]! > 0 && val(s.dStock, d, g) > 0) {
+          add(s.dStock, d, g, -1);
+          s.rOpen[i]!--;
+          ctx.emit('network/delivered', { site: s.dSite[d]!, good: s.goods[g]!, amount: 1 });
+        }
+        continue;
+      }
       if (idle[d]!.length === 0) break;
       const site = s.rSite[i]!;
       const far = field.costAt(s.sCol[site]!, s.sRow[site]!) < 0;
@@ -1034,7 +1066,11 @@ export interface DepotSnapshot {
   col: number;
   row: number;
   level: number;
+  /** The headquarters: never removed or upgraded. */
+  hq: boolean;
   radius: number;
+  /** Goods it can hold. */
+  storage: number;
   network: number;
   staff: number;
   granted: number;
@@ -1065,7 +1101,9 @@ function depotSnapshots(s: LogisticsState, ctx: Ctx): DepotSnapshot[] {
       col: s.dCol[d]!,
       row: s.dRow[d]!,
       level: s.dLevel[d]!,
+      hq: d === s.hq,
       radius: level(s, ctx, d).radius,
+      storage: level(s, ctx, d).storage,
       network: s.dNetwork[d]!,
       staff: s.dStaff[d]!,
       granted: s.dGranted[d]!,
@@ -1089,6 +1127,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       width: world.layers.widthTiles,
       goods: [],
       dLevel: [],
+      hq: -1,
       dCol: [],
       dRow: [],
       dWanted: [],
@@ -1140,11 +1179,9 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
     };
     profileOf(ctx); // fail early on an unknown profile
     addBuildVeto(s, ctx);
-    if (ctx.config.startDepot && world.starts.length > 0) {
+    if (ctx.config.foundAtStart && world.starts.length > 0) {
       const { col, row } = world.starts[0]!;
-      const d = placeDepot(s, ctx, col, row);
-      if (d >= 0)
-        for (const { good, amount } of ctx.config.startStock) add(s.dStock, d, goodId(s, good), amount);
+      found(s, ctx, col, row);
     }
     return s;
   },
@@ -1259,7 +1296,14 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       }
       ctx.emit('construction/start', { site, kind: 'depot', col: o['col'], row: o['row'] });
     },
-    /** { depot } */
+    /** { col, row }: found the settlement with the HQ. Once per game. */
+    'logistics/found'(s, d, ctx) {
+      const o = obj(d);
+      if (!o || !isInt(o['col']) || !isInt(o['row'])) return;
+      if (!ctx.service('world').permitBuild(o['col'], o['row'], 'hq')) return;
+      found(s, ctx, o['col'], o['row']);
+    },
+    /** { depot } — the HQ stays. */
     'logistics/removeDepot'(s, d, ctx) {
       const id = depotArg(s, d);
       if (id >= 0) removeDepot(s, ctx, id);
@@ -1275,7 +1319,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
     /** { depot }: next size: more storage, more porter slots, a larger area. */
     'logistics/upgradeDepot'(s, d, ctx) {
       const id = depotArg(s, d);
-      if (id < 0 || s.dLevel[id]! + 1 >= ctx.config.depotLevels.length) return;
+      if (id < 0 || id === s.hq || s.dLevel[id]! + 1 >= ctx.config.depotLevels.length) return;
       const before = level(s, ctx, id).porterSlots;
       s.dLevel[id]!++;
       if (s.dWanted[id] === before) s.dWanted[id] = level(s, ctx, id).porterSlots;
@@ -1371,6 +1415,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
     };
     h.u32(s.goods.length);
     for (const g of s.goods) h.string(g);
+    h.i32(s.hq);
     for (const list of [
       s.dLevel,
       s.dCol,
@@ -1433,6 +1478,12 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       help: 'Place a depot: a porter station and store; depots whose areas touch form a network',
       usage: '<col> <row>',
       command: 'logistics/placeDepot',
+      parse: (args) => (maxArgs(args, 2), { col: intArg(args, 0, 'col'), row: intArg(args, 1, 'row') }),
+    },
+    found: {
+      help: 'Found the settlement: the headquarters, with the start stock and the first settlers',
+      usage: '<col> <row>',
+      command: 'logistics/found',
       parse: (args) => (maxArgs(args, 2), { col: intArg(args, 0, 'col'), row: intArg(args, 1, 'row') }),
     },
     'remove-depot': {

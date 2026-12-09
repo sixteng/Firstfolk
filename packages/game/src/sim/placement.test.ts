@@ -1,7 +1,7 @@
 import type { BuildRejection } from '@game/world';
 import { describe, expect, it } from 'vitest';
 import { SimConsole } from '../console/simConsole';
-import { createGameSim } from './createGameSim';
+import { createGameSim, FOUND_AT_START } from './createGameSim';
 
 const flat = {
   id: 'small-flat',
@@ -16,9 +16,9 @@ const flat = {
   },
 };
 
-/** A game on a small flat map: the start depot is at the centre, the HQ founded beside it. */
+/** A game on a small flat map, founded: the HQ is at the centre. */
 function start() {
-  const { sim } = createGameSim(5, [flat]);
+  const { sim } = createGameSim(5, [flat], [FOUND_AT_START]);
   const c = new SimConsole(sim, { seed: 5 });
   const [depot] = c.exec('depots').value as { col: number; row: number; radius: number }[];
   return { c, depot: depot! };
@@ -71,18 +71,22 @@ describe('placement rules in the simulation', () => {
     } | null;
     expect(water).not.toBeNull();
     expect(canBuild(c, 'depot', water!.col, water!.row)).toBe('water');
-    c.exec(`depot ${water!.col} ${water!.row}; step`);
-    expect(c.exec('depots').value).toHaveLength(1);
+    expect(canBuild(c, 'hq', water!.col, water!.row)).toBe('water');
+    c.exec(`depot ${water!.col} ${water!.row}; found ${water!.col} ${water!.row}; step`);
+    expect(c.exec('depots').value).toHaveLength(0);
   });
 
   it('founds the HQ on a tile the rules allow', () => {
     for (const seed of [1, 2, 3, 4]) {
       const { sim } = createGameSim(seed);
       const c = new SimConsole(sim, { seed });
-      const [hq] = c.exec('houses').value as { col: number; row: number }[];
-      expect(hq, `seed ${seed}`).toBeDefined();
-      // The tile now holds the HQ; before, only the ground and slope could have refused it.
+      const [home] = (c.exec('map').value as { starts: { col: number; row: number }[] }).starts;
+      expect(canBuild(c, 'hq', home!.col, home!.row), `seed ${seed}`).toBeNull();
+      c.exec(`found ${home!.col} ${home!.row}; step`);
+      const [hq] = c.exec('depots').value as { col: number; row: number; hq: boolean }[];
+      expect(hq, `seed ${seed}`).toMatchObject({ col: home!.col, row: home!.row, hq: true });
       expect(canBuild(c, 'house', hq!.col, hq!.row)).toBe('occupied');
+      expect(canBuild(c, 'hq', home!.col + 8, home!.row)).toBe('already-founded');
     }
   });
 });

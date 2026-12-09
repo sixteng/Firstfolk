@@ -40,7 +40,7 @@ export interface FrameHouse {
   col: number;
   row: number;
   level: number;
-  /** The HQ's quarters for the first settlers. */
+  /** The HQ's quarters for the first settlers: drawn as part of the HQ, not as a house. */
   quarters: boolean;
   residents: number;
 }
@@ -53,6 +53,8 @@ export interface FrameDepot {
   /** Area radius in tiles. */
   radius: number;
   network: number;
+  /** The headquarters: drawn with its own model. */
+  hq?: boolean;
 }
 
 /** How a highlighted tile is drawn. */

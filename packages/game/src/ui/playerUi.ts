@@ -198,16 +198,19 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       return;
     }
     buildBar.hidden = false;
+    // A new game starts with one thing to do: place the headquarters.
+    if (!index.founded) {
+      palette.hidden = true;
+      buildBar.replaceChildren(
+        tool(
+          'Headquarters',
+          { kind: 'found' },
+          'Place your headquarters: your first settlers live here, and it holds your first stores',
+        ),
+      );
+      return;
+    }
     buildBar.replaceChildren(
-      ...(index.founded
-        ? []
-        : [
-            tool(
-              'Found settlement',
-              { kind: 'found' },
-              'Place your headquarters: the first settlers live here',
-            ),
-          ]),
       tool('Depot', { kind: 'depot' }, 'Porters and storage. Depots whose areas touch form a network'),
       tool('House', { kind: 'house' }, 'Homes for settlers'),
       tool(
@@ -312,7 +315,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     }
     if (selected) list.push({ col: selected.col, row: selected.row, style: 'selected' });
     if (placing && hover) {
-      if (placing.kind === 'depot') {
+      if (placing.kind === 'depot' || placing.kind === 'found') {
         for (const tile of tilesAround(hover.col, hover.row, 6)) list.push({ ...tile, style: 'area' });
       } else {
         for (const d of index.depots)
@@ -649,10 +652,18 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       body.push(...tradeHouseInfo(t.info, close));
     } else {
       const d = t.info;
+      const q = t.quarters;
+      const stored = Object.values(d.stock).reduce((a, b) => a + b, 0);
       body.push(
-        el('div', { class: 'ff-title' }, 'Depot', close),
-        row('Level', String(d.level + 1)),
-        row('Network', String(d.network)),
+        el('div', { class: 'ff-title' }, d.hq ? 'Headquarters' : 'Depot', close),
+        ...(d.hq
+          ? [
+              el('div', { class: 'dim' }, 'Your first settlers live here. It holds the settlement’s first stores.'),
+              ...(q
+                ? [row('Residents', `${q.residents} / ${q.capacity}`), row('Firewood', String(q.firewood))]
+                : []),
+            ]
+          : [row('Level', String(d.level + 1)), row('Network', String(d.network))]),
         row(
           'Porters',
           stepper(
@@ -671,17 +682,22 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           ),
         ),
         row('Area', `${d.radius} tiles`),
+        row('Storage', `${stored} / ${d.storage}`),
         row('Stock', goodsList(d.stock)),
       );
+      if (q?.cold) body.push(el('div', { class: 'warn' }, 'Cold: short of firewood'));
       const actions = el('div', { class: 'actions' });
-      actions.append(button('Upgrade', `upgrade-depot ${d.id}`, 'More storage, porters and a larger area'));
+      if (!d.hq)
+        actions.append(button('Upgrade', `upgrade-depot ${d.id}`, 'More storage, porters and a larger area'));
       const net = el('button', {}, 'Network…');
       net.onclick = () => {
         network = d.network;
         if (!networkOpen) toggleNetwork();
         else void pollNetwork();
       };
-      actions.append(net, removeButton(`remove-depot ${d.id}`, 'Its stock is lost'));
+      actions.append(net);
+      // The HQ stays for the whole game.
+      if (!d.hq) actions.append(removeButton(`remove-depot ${d.id}`, 'Its stock is lost'));
       body.push(actions);
     }
     info.replaceChildren(...body);
@@ -1016,7 +1032,11 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         logistics: snap.logistics,
         trade: snap.trade,
       });
-      if (wasFounded !== index.founded) renderBuildBar();
+      if (wasFounded !== index.founded) {
+        renderBuildBar();
+        // A new game: the HQ tool is in hand from the start.
+        if (wasFounded === null && !index.founded) startPlacing({ kind: 'found' });
+      }
       // Something was built or removed: the rules may answer differently now.
       const signature = [...index.things.keys()].sort().join(';');
       if (signature !== thingsSignature) {

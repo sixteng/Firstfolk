@@ -60,6 +60,13 @@ export interface GameSim {
 }
 
 /**
+ * Settings that found the settlement on the map's start position as the game
+ * begins. A player's game waits for them to place the headquarters; headless
+ * runs and tests that skip that step use this.
+ */
+export const FOUND_AT_START: ConfigLayer = { logistics: { foundAtStart: true } };
+
+/**
  * A new game from a seed. The base game loads as a mod, like any other.
  * `settings` are config layers put over the mods, such as the map settings a
  * player picked: they are part of the game, so a save stores them too.

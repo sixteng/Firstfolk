@@ -12,6 +12,7 @@ function playSome(setup: GameSetup, ticks: number) {
   const { game, console } = startGame(setup);
   const start = (game.sim.snapshot().modules['world'] as WorldSnapshot).starts![0]!;
   const lines = [
+    `found ${start.col} ${start.row}`,
     `depot ${start.col + 6} ${start.row}`,
     `house ${start.col + 2} ${start.row + 3}`,
     `place woodcutter ${start.col - 3} ${start.row + 2}`,

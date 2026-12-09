@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { runHeadless } from '../headless/runHeadless';
-import { createGameSim } from '../sim/createGameSim';
+import { createGameSim, FOUND_AT_START, type GameMod } from '../sim/createGameSim';
 import { SimConsole } from './simConsole';
 import { parseStatements } from './words';
 
@@ -8,6 +8,14 @@ import { parseStatements } from './words';
 const spot = (c: SimConsole, kind = 'building') => {
   const t = c.exec(`build-spot ${kind}`).value as { col: number; row: number };
   return `${t.col} ${t.row}`;
+};
+
+/** A console on a new game whose player has founded the HQ on the start, as the first command. */
+const founded = (seed: number, mods: GameMod[] = []) => {
+  const c = new SimConsole(createGameSim(seed, mods).sim, { seed });
+  const [home] = (c.exec('map').value as { starts: { col: number; row: number }[] }).starts;
+  c.exec(`found ${home!.col} ${home!.row}; step`);
+  return c;
 };
 
 describe('console parsing', () => {
@@ -26,10 +34,7 @@ describe('console parsing', () => {
 });
 
 describe('sim console', () => {
-  const start = (seed = 7) => {
-    const { sim } = createGameSim(seed);
-    return new SimConsole(sim, { seed });
-  };
+  const start = (seed = 7) => founded(seed);
 
   it('sends module commands through the command stream', () => {
     const c = start();
@@ -39,7 +44,7 @@ describe('sim console', () => {
     c.exec('step');
     const [b] = c.exec('buildings').value as { type: string; col: number }[];
     expect(b).toMatchObject({ type: 'woodcutter', col: Number(at.split(' ')[0]) });
-    // Base game: the start depot holds 16 tools; every good has a Keep target of 20
+    // Base game: the HQ holds 16 tools; every good has a Keep target of 20
     // until a Keep line says otherwise.
     expect(c.exec('stock').value).toContainEqual({ good: 'tools', stock: 21, keep: 20 });
   });
@@ -53,7 +58,7 @@ describe('sim console', () => {
     expect(c.exec('hash').text).toBe(hash);
     // A run stops at the first error.
     expect(c.exec('nonsense; step 5').ok).toBe(false);
-    expect(c.sim.tick).toBe(0);
+    expect(c.sim.tick).toBe(1);
   });
 
   it('replays its history headlessly to the same state hash', () => {
@@ -84,13 +89,13 @@ describe('population console', () => {
       },
     ]);
     const c = new SimConsole(sim, { seed: 5 });
-    // Houses must stand in a depot's area to be in a network: build next to the start depot.
-    const [depot] = c.exec('depots').value as { col: number; row: number }[];
-    const { col, row } = depot!;
-    expect(c.exec(`found ${col + 2} ${row}; house ${col + 4} ${row}; step`).ok).toBe(true);
+    expect(c.exec('population').value).toEqual([]);
+    const [home] = (c.exec('map').value as { starts: { col: number; row: number }[] }).starts;
+    const { col, row } = home!;
+    expect(c.exec(`found ${col} ${row}; step; house ${col + 4} ${row}; step`).ok).toBe(true);
     const [net] = c.exec('population').value as { network: number; pop: number; capacity: number }[];
-    // 20 quarters, a 6-bed house and the start depot's 4 porter bunks.
-    expect(net).toMatchObject({ network: 0, pop: 20, capacity: 30 });
+    // 20 quarters in the HQ, its 8 porter bunks and a 6-bed house.
+    expect(net).toMatchObject({ network: 0, pop: 20, capacity: 34 });
     expect((c.exec('houses').value as unknown[]).length).toBe(2);
     // Only one network, so a migration has nowhere to go and changes nothing.
     expect(c.exec('migrate 0 1 5; step').ok).toBe(true);
@@ -175,8 +180,7 @@ describe('world console', () => {
 
 describe('resources console', () => {
   it('finds, inspects and drains a resource, and replays the cheats', () => {
-    const { sim } = createGameSim(5);
-    const c = new SimConsole(sim, { seed: 5 });
+    const c = founded(5);
     const [start] = (c.exec('map').value as { starts: { col: number; row: number }[] }).starts;
     const { col, row } = start!;
     expect((c.exec('resources').value as { name: string }[]).map((r) => r.name)).toContain('forest');
@@ -203,7 +207,7 @@ describe('resources console', () => {
 });
 
 describe('production console', () => {
-  const start = () => new SimConsole(createGameSim(9).sim, { seed: 9 });
+  const start = () => founded(9);
 
   it('sets ration caps and blocked inputs per network, and shows them', () => {
     const c = start();
@@ -249,11 +253,12 @@ describe('production console', () => {
 
 describe('headless runner', () => {
   it('runs a script and reports stats', () => {
-    const at = createGameSim(3).sim.query('build-spot', ['building']) as { col: number; row: number };
-    const script = `add-stock tools 2\nplace quarry ${at.col} ${at.row}`;
+    const c = founded(3);
+    const at = c.exec('build-spot building').value as { col: number; row: number };
+    const script = `${c.exec('history').text}\nadd-stock tools 2\nplace quarry ${at.col} ${at.row}`;
     const report = runHeadless({ seed: 3, script, ticks: 50 });
     expect(report).toMatchObject({ ok: true, seed: 3, mods: [{ id: 'base' }] });
-    expect(report.stats).toMatchObject({ tick: 50, 'production-stats': { buildings: 1 } });
+    expect(report.stats).toMatchObject({ tick: 51, 'production-stats': { buildings: 1 } });
   });
 
   it('stops at the first failing command', () => {
@@ -277,7 +282,7 @@ describe('logistics and pathfinding console', () => {
           logistics: { constructDepots: false },
         },
       },
-    ]).sim;
+    ], [FOUND_AT_START]).sim;
     const c = new SimConsole(sim, { seed: 2 });
     expect(c.exec('depot 52 64; step').ok).toBe(true);
     const depots = c.exec('depots').value as { id: number; network: number }[];

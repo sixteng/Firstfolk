@@ -239,7 +239,8 @@
           "porterSlots": 14
         }
       ],
-      "startDepot": true,
+      "foundAtStart": false,
+      "hq": { "radius": 6, "storage": 400, "porterSlots": 8 },
       "constructDepots": true,
       "startStock": [
         { "good": "tools", "amount": 16 },
@@ -271,7 +272,7 @@
       }
     },
     "population": {
-      "start": { "settlers": 20, "quarters": 20, "clothed": true, "atStart": true },
+      "start": { "settlers": 20, "quarters": 20, "clothed": true },
       "constructHouses": true
     },
     "trade": {

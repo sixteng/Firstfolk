@@ -8,6 +8,8 @@ const depot = (col: number, row: number, radius = 6): DepotSnapshot => ({
   col,
   row,
   level: 0,
+  hq: false,
+  storage: 80,
   radius,
   network: 0,
   staff: 0,

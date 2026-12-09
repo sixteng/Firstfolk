@@ -263,7 +263,7 @@ export class ModelLibrary {
       ...Object.values(m.buildings),
       m.depot,
       m.house,
-      m.quarters,
+      m.hq,
       m.porter,
       m.worker,
     ];

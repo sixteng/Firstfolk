@@ -168,6 +168,7 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
       level: d.level,
       radius: d.radius,
       network: d.network,
+      hq: d.hq,
     })),
     goods: logistics?.goods,
     porters: logistics?.porters,

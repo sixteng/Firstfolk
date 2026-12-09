@@ -482,10 +482,11 @@ class StopScenario extends Error {}
 
 export function settle(bot: ScenarioBot): void {
   const start = (bot.q('map') as { starts: Tile[] }).starts[0]!;
+  // The player's first move: the headquarters on the start.
+  bot.act(`found ${start.col} ${start.row}`);
   const home = bot.nearestDepot(0, start)!.network;
 
-  // Day 0: homes, wood and water around the start depot, which becomes the hub.
-  bot.act(`upgrade-depot ${bot.nearestDepot(home, start)!.id}`);
+  // Day 0: homes, wood and water around the HQ, which becomes the hub.
   bot.house(start);
   bot.house(start);
   const cutter = bot.buildFor('woodcutter', 'forest', home, start, 12);

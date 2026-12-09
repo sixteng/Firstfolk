@@ -38,15 +38,22 @@ export interface LogisticsConfig {
   /** Travel profile porters walk with (see the pathfinding config). */
   profile: string;
   depotLevels: DepotLevel[];
-  /** Place a depot on the first start position when the game begins. */
-  startDepot: boolean;
+  /**
+   * The headquarters: the settlement's first depot, founded by
+   * 'logistics/found' (the player's first action). One per game, never
+   * removed or upgraded. It holds the start stock, and its founding
+   * ('settlement/founded') brings the first settlers' quarters.
+   */
+  hq: DepotLevel;
+  /** Found the HQ on the map's first start position when the game begins, instead of waiting for the player. */
+  foundAtStart: boolean;
   /**
    * A placed depot is a construction site first ('construction/start', kind
    * "depot"): no porters, storage or area until it is finished. The start
-   * depot is always finished.
+   * HQ is always finished.
    */
   constructDepots: boolean;
-  /** Goods the start depot holds. */
+  /** Goods the HQ holds when it is founded. */
   startStock: { good: string; amount: number }[];
   /** Keep target for every good until a Keep line is set. */
   defaultKeep: number;
@@ -69,7 +76,8 @@ export const LOGISTICS_DEFAULTS: LogisticsConfig = {
     { radius: 8, storage: 200, porterSlots: 8 },
     { radius: 10, storage: 400, porterSlots: 14 },
   ],
-  startDepot: false,
+  hq: { radius: 6, storage: 400, porterSlots: 8 },
+  foundAtStart: false,
   constructDepots: false,
   startStock: [],
   defaultKeep: 0,
@@ -93,7 +101,7 @@ export function checkConfig(c: LogisticsConfig): void {
   const posInt = (v: number) => Number.isInteger(v) && v >= 1;
   const natural = (v: number) => Number.isInteger(v) && v >= 0;
   if (c.depotLevels.length === 0) throw new Error('logistics: at least one depot level');
-  for (const l of c.depotLevels) {
+  for (const l of [...c.depotLevels, c.hq]) {
     if (!natural(l.radius) || !natural(l.storage) || !natural(l.porterSlots)) {
       throw new Error('logistics: depot level values must be non-negative integers');
     }

@@ -8,7 +8,15 @@ import { hexDistance, offsetToAxial } from '@game/world';
 export type Thing =
   | { kind: 'building'; id: number; col: number; row: number; info: BuildingSnapshot }
   | { kind: 'house'; id: number; col: number; row: number; info: HouseSnapshot }
-  | { kind: 'depot'; id: number; col: number; row: number; info: DepotSnapshot }
+  | {
+      kind: 'depot';
+      id: number;
+      col: number;
+      row: number;
+      info: DepotSnapshot;
+      /** The HQ's quarters, on the same tile. */
+      quarters?: HouseSnapshot;
+    }
   | { kind: 'tradeHouse'; id: number; col: number; row: number; info: TradeHouseSnapshot };
 
 /** What the build menu can place. `building` is a production building type id. */
@@ -33,7 +41,7 @@ const key = (col: number, row: number) => `${col},${row}`;
 export class MapIndex {
   readonly things = new Map<string, Thing>();
   readonly depots: DepotSnapshot[] = [];
-  /** True once someone founded the settlement (there are quarters). */
+  /** True once someone founded the settlement (the HQ stands). */
   founded = false;
 
   constructor(snapshot: UiSnapshot) {
@@ -45,8 +53,19 @@ export class MapIndex {
       if (h.quarters) this.founded = true;
     }
     for (const d of snapshot.logistics?.depots ?? []) {
-      this.things.set(key(d.col, d.row), { kind: 'depot', id: d.id, col: d.col, row: d.row, info: d });
+      // The HQ is one building: its depot, with the quarters on the same tile.
+      const under = this.things.get(key(d.col, d.row));
+      const quarters = under?.kind === 'house' && under.info.quarters ? under.info : undefined;
+      this.things.set(key(d.col, d.row), {
+        kind: 'depot',
+        id: d.id,
+        col: d.col,
+        row: d.row,
+        info: d,
+        ...(quarters ? { quarters } : {}),
+      });
       this.depots.push(d);
+      if (d.hq) this.founded = true;
     }
     for (const h of snapshot.trade?.houses ?? []) {
       this.things.set(key(h.col, h.row), { kind: 'tradeHouse', id: h.id, col: h.col, row: h.row, info: h });
@@ -85,6 +104,9 @@ const REASONS: Record<string, string> = {
   'not-walkable': 'Porters could not reach a depot here',
   'no-depot': 'No depot reaches here: place a depot nearby first',
   'already-founded': 'The settlement is founded already',
+  doorway: "Would block another building's door",
+  'no-door': 'No room for a door here',
+  'seals-in': 'Would wall a building in',
 };
 export const reasonText = (code: string): string => REASONS[code] ?? code;
 

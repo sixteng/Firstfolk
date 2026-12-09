@@ -503,6 +503,67 @@ function inYard(state: WorldState, col: number, row: number): boolean {
   return false;
 }
 
+/** Open tiles a doorstep must reach for its building to count as reachable. */
+const OPEN_REACH = 40;
+
+/**
+ * Whether a building on (col, row) would shut some doorstep nearby, its own
+ * included, into a pocket of fewer than OPEN_REACH open tiles. The doorstep
+ * rule alone keeps a door from opening onto a wall, but a ring of walls a step
+ * further out can still close a few tiles in.
+ */
+function sealsPocket(state: WorldState, water: ReadonlySet<number>, col: number, row: number, door: number): boolean {
+  const { layers } = state;
+  const w = layers.widthTiles;
+  const steps = offsetSteps(row);
+  const blocked = new Set<number>([row * w + col]);
+  for (let d = 0; d < 6; d++) if (d !== door) blocked.add((row + steps[d]![1]) * w + col + steps[d]![0]);
+  const open = (c: number, r: number) =>
+    layers.inBounds(c, r) &&
+    !blocked.has(r * w + c) &&
+    state.footprint.get(c, r) === 0 &&
+    !water.has(state.terrain.get(c, r));
+  const reaches = (c: number, r: number): boolean => {
+    if (!open(c, r)) return false;
+    const seen = new Set<number>([r * w + c]);
+    const queue = [c, r];
+    for (let i = 0; i < queue.length && seen.size < OPEN_REACH; i += 2) {
+      const qc = queue[i]!;
+      const qr = queue[i + 1]!;
+      const around = offsetSteps(qr);
+      for (let d = 0; d < 6; d++) {
+        const nc = qc + around[d]![0];
+        const nr = qr + around[d]![1];
+        if (seen.has(nr * w + nc) || !open(nc, nr)) continue;
+        seen.add(nr * w + nc);
+        queue.push(nc, nr);
+      }
+    }
+    return seen.size >= OPEN_REACH;
+  };
+  const doorstep = (c: number, r: number, dir: number): [number, number] => {
+    const s1 = offsetSteps(r)[dir]!;
+    const dc = c + s1[0];
+    const dr = r + s1[1];
+    const s2 = offsetSteps(dr)[dir]!;
+    return [dc + s2[0], dr + s2[1]];
+  };
+  const [oc, or] = doorstep(col, row, door);
+  if (!reaches(oc, or)) return true;
+  // Buildings whose walls could meet the new ones: centres up to four steps away.
+  const here = offsetToAxial(col, row);
+  for (let r = row - 4; r <= row + 4; r++) {
+    for (let c = col - 5; c <= col + 5; c++) {
+      if (!layers.inBounds(c, r) || (c === col && r === row)) continue;
+      const v = state.footprint.get(c, r);
+      if (!isCentre(v) || hexDistance(here, offsetToAxial(c, r)) > 4) continue;
+      const [fc, fr] = doorstep(c, r, v - 1);
+      if (!reaches(fc, fr)) return true;
+    }
+  }
+  return false;
+}
+
 /** World's footprint rule: settlers must still get in and out of every building. */
 function footprintVeto(state: WorldState, water: ReadonlySet<number>): BuildVeto {
   return {
@@ -520,7 +581,9 @@ function footprintVeto(state: WorldState, water: ReadonlySet<number>): BuildVeto
         if (!state.layers.inBounds(nc, nr)) continue;
         if (isDoor(state, nc, nr) || isFront(state, nc, nr)) return 'doorway';
       }
-      if (doorFor(state, water, col, row) < 0) return 'no-door';
+      const door = doorFor(state, water, col, row);
+      if (door < 0) return 'no-door';
+      if (sealsPocket(state, water, col, row, door)) return 'seals-in';
       return null;
     },
   };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SimConsole } from '../console/simConsole';
-import { createGameSim } from './createGameSim';
+import { createGameSim, FOUND_AT_START } from './createGameSim';
 
 const flat = {
   id: 'small-flat',
@@ -19,7 +19,7 @@ type Site = {
 };
 
 function start() {
-  const { sim } = createGameSim(5, [flat]);
+  const { sim } = createGameSim(5, [flat], [FOUND_AT_START]);
   const c = new SimConsole(sim, { seed: 5 });
   const [depot] = c.exec('depots').value as (Tile & { radius: number })[];
   return { c, depot: depot! };
