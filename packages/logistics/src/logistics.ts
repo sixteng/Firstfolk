@@ -1507,14 +1507,29 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
         rules[g] = rule;
       }
     },
-    /** { network, good, amount }: add (or remove) stock at the network's first depot. For tests and cheats. */
-    'network/addStock'(s, d) {
+    /**
+     * { network, good, amount }: add stock to the network's depots in order, each
+     * up to its room (what fits nowhere is dropped), or with a negative amount
+     * remove it from the first depot. For tests and cheats.
+     */
+    'network/addStock'(s, d, ctx) {
       const o = obj(d);
       if (!o || !isInt(o['network']) || typeof o['good'] !== 'string' || !isInt(o['amount'])) return;
-      const depot = s.netDepots.get(o['network'])?.[0];
-      if (depot === undefined) return;
+      const members = s.netDepots.get(o['network']);
+      if (!members || members.length === 0) return;
       const g = goodId(s, o['good']);
-      add(s.dStock, depot, g, Math.max(-val(s.dStock, depot, g), o['amount']));
+      let left = o['amount'];
+      if (left < 0) {
+        add(s.dStock, members[0]!, g, Math.max(-val(s.dStock, members[0]!, g), left));
+        return;
+      }
+      for (const e of members) {
+        if (left === 0) break;
+        const room = level(s, ctx, e).storage - sum(s.dStock[e]) - sum(s.dIncoming[e]);
+        const n = Math.min(left, Math.max(0, room));
+        add(s.dStock, e, g, n);
+        left -= n;
+      }
     },
   },
 
@@ -1709,7 +1724,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       },
     },
     'add-stock': {
-      help: "Add (or with a negative amount, remove) stock at a network's first depot. A cheat",
+      help: "Add stock to a network's depots, as much as they have room for (a negative amount removes it from the first). A cheat",
       usage: '<good> <amount> [network=0]',
       command: 'network/addStock',
       parse: (args) => (

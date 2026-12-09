@@ -144,6 +144,24 @@ describe('logistics', () => {
     expect(s.dInbound.flat().every((n) => n === 0)).toBe(true);
   });
 
+  it('adds cheat stock only as far as the depots have room, first depot first', () => {
+    const sim = makeSim({ logistics: { startStock: [] } });
+    command(sim, 'logistics/placeDepot', { col: 20, row: 30 });
+    command(sim, 'logistics/placeDepot', { col: 33, row: 30 });
+    run(sim, 1);
+    command(sim, 'network/addStock', { network: 0, good: 'stone', amount: 70 });
+    command(sim, 'network/addStock', { network: 0, good: 'planks', amount: 100 });
+    run(sim, 1);
+    const s = log(sim);
+    const total = (d: number) => (s.dStock[d] ?? []).reduce((a, b) => a + b, 0);
+    // Storage 80 each: 70 stone + 10 planks fill the first, 80 planks the second, 10 are dropped.
+    expect([total(0), total(1)]).toEqual([80, 80]);
+    expect(p(sim).net.stock(0, 'planks')).toBe(90);
+    command(sim, 'network/addStock', { network: 0, good: 'stone', amount: -100 });
+    run(sim, 1);
+    expect(p(sim).net.stock(0, 'stone')).toBe(0);
+  });
+
   it('relays every good even when a busy flow keeps a one-porter depot occupied', () => {
     // Regression (headless playtest): ore streamed home through a chain of
     // one-porter depots. The depot next to the mine had bread, but its porter
