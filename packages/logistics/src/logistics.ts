@@ -205,7 +205,7 @@ const fieldRadius = (s: LogisticsState, ctx: Ctx, d: number) => level(s, ctx, d)
 function computeField(s: LogisticsState, ctx: Ctx, d: number): void {
   s.fields[d] = pf(ctx).field(profileOf(ctx), s.dCol[d]!, s.dRow[d]!, fieldRadius(s, ctx, d));
   s.dFieldStale[d] = 0;
-  towardsCaches.delete(s);
+  linksChanged(s, ctx, d);
 }
 
 /** Mark the fields that overlap a chunk whose path bands changed. */
@@ -678,14 +678,14 @@ interface Towards {
  */
 interface TowardsCache {
   /** Link costs between a network's members, by its member list. */
-  graphs: WeakMap<number[], Int32Array>;
+  graphs: Map<number[], Int32Array>;
   paths: Map<number, Towards>;
 }
 const towardsCaches = new WeakMap<LogisticsState, TowardsCache>();
 
 function towardsCached(s: LogisticsState, ctx: Ctx, members: number[], target: number): Towards {
   let cache = towardsCaches.get(s);
-  if (!cache) towardsCaches.set(s, (cache = { graphs: new WeakMap(), paths: new Map() }));
+  if (!cache) towardsCaches.set(s, (cache = { graphs: new Map(), paths: new Map() }));
   let paths = cache.paths.get(target);
   if (!paths) {
     let graph = cache.graphs.get(members);
@@ -704,15 +704,40 @@ function linkGraph(s: LogisticsState, ctx: Ctx, members: number[]): Int32Array {
   const n = members.length;
   const w = new Int32Array(n * n).fill(-1);
   for (let i = 0; i < n; i++) {
-    const u = members[i]!;
-    for (let j = i + 1; j < n; j++) {
-      const v = members[j]!;
-      const reach = level(s, ctx, u).radius + level(s, ctx, v).radius + 1;
-      if (dist(s.dCol[u]!, s.dRow[u]!, s.dCol[v]!, s.dRow[v]!) > reach) continue;
-      w[i * n + j] = w[j * n + i] = linkCost(s, u, v);
-    }
+    for (let j = i + 1; j < n; j++) w[i * n + j] = w[j * n + i] = link(s, ctx, members[i]!, members[j]!);
   }
   return w;
+}
+
+/** The link between two depots of a network: -1 where their areas can't touch. */
+function link(s: LogisticsState, ctx: Ctx, u: number, v: number): number {
+  const reach = level(s, ctx, u).radius + level(s, ctx, v).radius + 1;
+  if (dist(s.dCol[u]!, s.dRow[u]!, s.dCol[v]!, s.dRow[v]!) > reach) return -1;
+  return linkCost(s, u, v);
+}
+
+/**
+ * Depot d's cost field was made again: update its links in the cached graphs,
+ * and drop the cached paths only if a link really changed (worn paths remake
+ * fields often, and most remakes change no link between depots).
+ */
+function linksChanged(s: LogisticsState, ctx: Ctx, d: number): void {
+  const cache = towardsCaches.get(s);
+  if (!cache) return;
+  let changed = false;
+  for (const [members, w] of cache.graphs) {
+    const i = members.indexOf(d);
+    if (i < 0) continue;
+    const n = members.length;
+    for (let j = 0; j < n; j++) {
+      if (j === i) continue;
+      const c = link(s, ctx, d, members[j]!);
+      if (c === w[i * n + j]) continue;
+      w[i * n + j] = w[j * n + i] = c;
+      changed = true;
+    }
+  }
+  if (changed) cache.paths.clear();
 }
 
 /** Dijkstra over the members' graph toward `target`. Ties go to the earlier member. */
