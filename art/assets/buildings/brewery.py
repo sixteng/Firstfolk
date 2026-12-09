@@ -11,6 +11,7 @@ from kit import C, mix, smooth
 from parts import food as fd
 from parts import settlement as st
 from parts import producers as pr
+from parts import yards as Y
 
 META = {
     "id": "brewery",
@@ -100,6 +101,7 @@ def build(a):
     a.socket("in_1", (cx - w / 2 - .55, cy - d / 2 - .75, 0), yaw=0)          # water by the casks
     a.socket("out_0", (dx + dw / 2 + .75, fy - .85, 0), yaw=0)                # beer kegs by the door
     a.socket("work_0", (kx - .65, ky - .45, 0), yaw=math.pi / 2)              # stirring at the kettle
+    Y.ridge_pennant(p, cx + w / 2 - .02, cy, z0 + hgt + pitch - .08, C["p_blue"], h=.6)   # batch 6: colour from every side
     st.pennant(p, cx - w / 2 + .05, cy, z0 + hgt + pitch * .2, C["p_blue"], h=.8) if v % 2 else \
         kit.banner(p, cx + w / 2 + .15, cy - d / 2 - .45, 0, C["p_blue"], h=r.uniform(1.4, 1.7))
     if r.random() < .6:

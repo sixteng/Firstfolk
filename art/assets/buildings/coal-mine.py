@@ -6,6 +6,7 @@ spoil tip, and a tall headframe with a sheave wheel over a shaft beside it (the 
 silhouette the iron mine and the quarry don't have). Front = -y.
 """
 import math
+import random
 import kit
 from kit import C
 from parts import mining as mn
@@ -31,7 +32,17 @@ def build(a):
 
     ax, face = -.2, .35
     p.stage = 0      # the mountain is there before anyone digs
-    mn.mountain(p, 0, 1.15, r.uniform(3.2, 3.4), 1.9, r.uniform(1.65, 1.85), seed=v * 13 + 1, seam="coal", face_y=face)
+    mw, mh = r.uniform(3.2, 3.4), r.uniform(1.65, 1.85)
+    mn.mountain(p, 0, 1.15, mw, 1.9, mh, seed=v * 13 + 1, seam="coal", face_y=face)
+
+    # every side counts: the back of the mound is a second front (seam bands, a vent shaft with a
+    # ladder up the slope to it); its own random stream so the front stays as it was
+    rb = random.Random(v * 31 + 7)
+    mn.back_seams(p, 0, 1.15, mw, 1.9, mh, "coal", seed=v * 5 + 2)
+    vang = .6 + rb.uniform(-.15, .15)
+    (vx, vy, vz), nrm = mn.vent(p, 0, 1.15, mw, 1.9, mh, vang, .7, wood, roof if roof != "none" else "plank")
+    (fx, fy, _), _n = mn._on_mound(0, 1.15, mw, 1.9, mh, vang + .25, 1.08, sink=1.0)
+    mn.back_ladder(p, (fx, fy, 0), (vx + nrm[0] * .3, vy + nrm[1] * .3, vz + .2), wood)
 
     p.stage = 2      # the coal seam lumps show once the face is dug (they floated on bare rock at 0-1)
     for k, zz in enumerate((r.uniform(.45, .55), r.uniform(.85, .95))):

@@ -142,13 +142,16 @@ export interface ModelSpec {
 
 /**
  * How a life-effect socket behaves (art/ASSET_SPEC.md, "Life effects").
- * smoke_<n>: kind and rate. glow_<n>: radius. hub_<n>: motion, speed, amount, axis, phase.
+ * smoke_<n>: kind and rate. glow_<n>: radius. hub_<n>: motion, speed, amount, axis, phase, windward.
  */
 export interface LifeEffect {
   kind?: 'hearth' | 'soot' | 'steam';
   rate?: number;
   radius?: number;
-  motion?: 'spin' | 'pump';
+  /** windward: the part turns to face the wind whatever the building's turn (a mill's cap). */
+  motion?: 'spin' | 'pump' | 'windward';
+  /** A spin that also faces the wind: it spins in the windward cap's frame (a mill's sails). */
+  windward?: boolean;
   /** Turns (spin) or cycles (pump) per second. */
   speed?: number;
   /** Pump travel in model units. */

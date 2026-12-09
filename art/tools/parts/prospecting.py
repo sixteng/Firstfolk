@@ -21,6 +21,7 @@ from parts import life
 from parts import smithy as sm
 from parts import producers as pr
 from parts import goods as gd
+from parts import yards as Y
 
 TAU = 2 * math.pi
 
@@ -296,6 +297,33 @@ def pennant(p, x, y, h, colour):
     p.player = keep
 
 
+def sieve(p, x, y, yaw=0.0, seed=0):
+    """A riddle (gravel sieve) propped at a slant on two legs, with a little cone of sifted grit under it."""
+    ca, sa = math.cos(yaw), math.sin(yaw)
+
+    def at(u, v, z):
+        return (x + u * ca - v * sa, y + u * sa + v * ca, z)
+    tilt = .75
+    zc = .42
+    for u in (-.3, .3):                                         # side frame boards
+        p.box((.05, .62, .09), loc=at(u, 0, zc), rot=(tilt, 0, yaw), colour=C["plank_dark"], wobble=0)
+    for v in (-.29, .29):
+        p.box((.62, .05, .09), loc=at(0, v * math.cos(tilt), zc + v * math.sin(tilt)), rot=(tilt, 0, yaw),
+              colour=C["plank_dark"], wobble=0)
+    p.box((.56, .56, .015), loc=at(0, 0, zc), rot=(tilt, 0, yaw), colour=mix(C["thatch_dark"], C["stone_dark"], .5),
+          wobble=0)                                                                                       # the wire mesh
+    for k in (-.14, .14):                                       # cross wires and a few stones caught on it
+        p.box((.56, .02, .025), loc=at(0, k * math.cos(tilt), zc + .015 + k * math.sin(tilt)), rot=(tilt, 0, yaw),
+              colour=C["iron_light"], wobble=0)
+        p.box((.02, .56, .025), loc=at(k, 0, zc + .015), rot=(tilt, 0, yaw), colour=C["iron_light"], wobble=0)
+    for i, (u, v) in enumerate(((-.12, .05), (.1, -.08), (.02, .15))):
+        pr.rough_stone(p, at(u, v * math.cos(tilt), zc + .05 + v * math.sin(tilt)), (.06, .05, .04), seed=seed + i)
+    for u in (-.28, .28):                                       # the prop legs behind
+        p.limb(at(u, .18, zc + .22), at(u, .5, 0), .022, .02, seg=4, colour=C["beam"])
+    p.sphere(1.0, loc=at(0, -.3, .05), scale=(.3, .22, .12), ico=1, jitter=.15, seed=seed, smooth_shade=True,
+             colour=lambda co, n: mix(C["paved"], C["stone_dark"], .3 + .4 * noise.noise(co * 6)))
+
+
 def shack(a):
     """The prospector's shack: cheap, temporary, at a mountain foot (see the module docstring)."""
     p, r, v = a.p, a.rng, a.variant
@@ -419,6 +447,30 @@ def shack(a):
     if v % 2 == 0:
         sm.crate(p, cx + w / 2 + .12, cy + d / 2 - .2, s=.3, yaw=r.uniform(-.3, .3), dark=True)
     pennant(p, cx + w / 2 + .05, fy - .05, r.uniform(1.75, 1.95), C["p_blue"])
+
+    # ---- back (batch 6, every side counts): a gravel sieve with its grit cone and a pile of sample sacks
+    # behind the shack, a shovel by the sieve; a canvas roof is tied down front and back with ropes over it
+    rr = Y.rng(a, 101)
+    by = cy + d / 2
+    sieve(p, cx + .25, by + .55, yaw=math.pi + rr.uniform(-.2, .2), seed=v)
+    p.limb((cx + .75, by + .3, .0), (cx + .7, by + .1, 1.0), .022, .02, seg=4, colour=C["plank"])           # shovel
+    p.box((.17, .05, .2), loc=(cx + .755, by + .3, .1), rot=(.2, 0, 0), colour=C["iron_light"], wobble=0)
+    for i, (dx, dy, dz) in enumerate(((-.25, 0, 0), (.08, .05, 0), (-.09, .02, .24))):
+        gd.sack(p, cx - w / 2 + .35 + dx * 1.6, by + .45 + dy, dz * 1.7, .85 + .08 * (i % 2), mix(C["sack"], C["sack_tie"], .25 + .1 * i),
+                C["sack_tie"], squash=.8, seed=v + i)
+    Y.ridge_pennant(p, cx - w / 2 + .05, by - .02, hb + .02, C["p_blue"], h=.5)                               # colour at the back
+    if roof == "canvas":
+        ang = math.atan2(hf - hb, d)
+        for sx in (-1, 1):   # guy ropes to pegs at the back corners
+            p.limb((cx + sx * (w / 2 + .2), by + .2, hb - .02), (cx + sx * (w / 2 + .42), by + .45, .0), .008, .008, seg=4,
+                   colour=C["sack_tie"])
+            p.box((.04, .04, .14), loc=(cx + sx * (w / 2 + .42), by + .45, .05), colour=C["plank"], wobble=0)
+        for k in (-.28, .28):   # tie ropes over the canvas, front to back
+            x = cx + k * w
+            z_f, z_b = hf + .1, hb + .1
+            p.limb((x, fy - .22, z_f), (x, by + .22, z_b), .012, .012, seg=4, colour=C["sack_tie"])
+            for yy, zz in ((fy - .22, z_f), (by + .22, z_b)):
+                p.limb((x, yy, zz), (x, yy + (-.05 if yy < cy else .05), zz - .3), .01, .01, seg=3, colour=C["sack_tie"])
 
     a.socket("door", (door_x, fy - .28, 0))
     a.socket("entry", (door_x, fy - 1.15, 0))

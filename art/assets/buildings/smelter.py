@@ -12,6 +12,7 @@ import kit
 from kit import C, mix, smooth
 from parts import mining as mn
 from parts import producers as pr
+from parts import yards as Y
 
 META = {
     "id": "smelter",             # = building id in mods/base/production.json
@@ -136,6 +137,7 @@ def build(a):
             t = (k + .5) / 7
             p.limb((lx + .35 - .45 * t, fy - .2, (fh + .2) * t), (lx + .35 - .45 * t, fy + .2, (fh + .2) * t),
                    .018, .018, seg=4, colour=C["plank"])
+    Y.ridge_pennant(p, cx + w / 2 - .02, cy, z0 + hgt + pitch - .08, C["p_blue"], h=.6)   # batch 6: colour from every side
     kit.banner(p, cx - w / 2 - .15, cy - d / 2 + .05, 0, C["p_blue"], h=r.uniform(1.4, 1.6))
 
     a.socket("work_0", (fx + .55, ty - .4, 0), yaw=math.pi * 1.25)   # beside the tap hole, facing it, not in front of the fire

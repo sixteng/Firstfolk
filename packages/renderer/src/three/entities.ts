@@ -10,8 +10,9 @@ import {
   type Socket,
 } from '../assets';
 import type { FrameBuilding, FrameFigure, FrameSnapshot, GhostBuilding, ViewOverrides } from '../renderer';
-import { BUILDING_WORKING, type SharedUniforms } from './materials';
+import type { SharedUniforms } from './materials';
 import { drape, subdivideGround, type DrapeItem } from './drape';
+import { buildingInstZ } from './life';
 import { footing, FOOTPRINT_SHARE } from './footing';
 import type { Model, ModelLibrary } from './models';
 import type { LifeEffects } from './lifeEffects';
@@ -912,7 +913,7 @@ export class Entities {
             this.place(standing.col, standing.row, 0, 0, yaw, 1, base),
             progress,
             lit ? 1 : 0,
-            working ? BUILDING_WORKING + yaw : 0,
+            buildingInstZ(yaw, working),
           );
         const site = {
           col: standing.col,

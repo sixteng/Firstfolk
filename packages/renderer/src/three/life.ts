@@ -95,7 +95,34 @@ export interface HubMotion {
   amount: number;
   /** 0..1 offset into the cycle. */
   phase: number;
+  /**
+   * The part also turns about the model's vertical axis to undo the building's
+   * yaw, so it faces the wind (WIND_YAW) whatever way the building is turned.
+   * Spins only: a spin of speed 0 is a part that only faces the wind.
+   */
+  windward: boolean;
 }
+
+/**
+ * Where windward parts face, as a model yaw: 0 is the way the art faces at
+ * turn 0 (towards the camera's side), so a mill reads as its art was drawn.
+ */
+export const WIND_YAW = 0;
+
+/** What windward parts turn by, about the model's vertical axis, in a building turned by `yaw`. */
+export const windwardTurn = (yaw: number) => WIND_YAW - yaw;
+
+/**
+ * A building's `inst.z` (see materials.ts): its yaw in [0, 2pi), plus `working`
+ * (BUILDING_WORKING) while it works. Moving parts read the yaw back out of it.
+ */
+export function buildingInstZ(yaw: number, working: boolean): number {
+  const turn = ((yaw % TAU) + TAU) % TAU;
+  return (working ? BUILDING_WORKING : 0) + turn;
+}
+
+/** A working building's `inst.z`: this plus the building's yaw. An idle one's is its yaw alone. */
+export const BUILDING_WORKING = 10;
 
 /**
  * Moving parts of a variant by `_MOVE` value: `_MOVE = n` moves with socket
@@ -111,16 +138,23 @@ export function hubMotions(
   for (const name of Object.keys(sockets).sort()) {
     const m = /^hub_(\d+)$/.exec(name);
     const e = effects[name];
-    if (!m || !e || (e.motion !== 'spin' && e.motion !== 'pump')) continue;
+    if (!m || !e || (e.motion !== 'spin' && e.motion !== 'pump' && e.motion !== 'windward')) continue;
     const s = sockets[name]!;
+    const pos: [number, number, number] = [s.pos[0] * scale, s.pos[1] * scale, s.pos[2] * scale];
+    // A windward hub only faces the wind: a spin that never turns.
+    if (e.motion === 'windward') {
+      out.set(Number(m[1]) + 1, { pos, motion: 'spin', yaw: s.yaw, up: false, speed: 0, amount: 0, phase: 0, windward: true });
+      continue;
+    }
     out.set(Number(m[1]) + 1, {
-      pos: [s.pos[0] * scale, s.pos[1] * scale, s.pos[2] * scale],
+      pos,
       motion: e.motion,
       yaw: s.yaw,
       up: e.axis === 'up',
       speed: e.speed ?? (e.motion === 'spin' ? 0.3 : 1),
       amount: (e.amount ?? 0.1) * scale,
       phase: e.phase ?? 0,
+      windward: e.motion === 'spin' && e.windward === true,
     });
   }
   return out;
@@ -131,8 +165,8 @@ export function hubMotions(
  * moving parts cost no vertex memory beyond what the mill's sails already used.
  * An integer below 2^24, exact in a float32:
  *   bits 0-6 axis yaw in 128ths of a turn, 7 axis up, 8 pump (else spin),
- *   9-14 speed in steps of SPEED_STEP, 15-20 pump travel in steps of AMOUNT_STEP,
- *   21-23 phase in eighths. Stored plus one.
+ *   9-14 speed in steps of SPEED_STEP, 15-20 pump travel in steps of AMOUNT_STEP
+ *   (a spin has no travel: bit 15 marks it windward), 21-23 phase in eighths. Stored plus one.
  */
 export const SPEED_STEP = 0.04;
 export const AMOUNT_STEP = 0.01;
@@ -141,8 +175,9 @@ const TAU = Math.PI * 2;
 const q = (v: number, step: number, max: number) => Math.min(max, Math.max(0, Math.round(v / step)));
 
 export function packMotion(
-  h: Pick<HubMotion, 'motion' | 'yaw' | 'up' | 'speed' | 'amount' | 'phase'>,
+  h: Pick<HubMotion, 'motion' | 'yaw' | 'up' | 'speed' | 'amount' | 'phase'> & { windward?: boolean },
 ): number {
+  const travel = h.motion === 'pump' ? q(h.amount, AMOUNT_STEP, 63) : h.windward ? 1 : 0;
   const yaw = Math.round((((h.yaw % TAU) + TAU) % TAU) / (TAU / 128)) % 128;
   const phase = Math.round((((h.phase % 1) + 1) % 1) * 8) % 8;
   const code =
@@ -150,7 +185,7 @@ export function packMotion(
     (h.up ? 1 : 0) * 128 +
     (h.motion === 'pump' ? 1 : 0) * 256 +
     q(h.speed, SPEED_STEP, 63) * 512 +
-    q(h.amount, AMOUNT_STEP, 63) * 32768 +
+    travel * 32768 +
     phase * 2097152;
   return code + 1;
 }
@@ -165,8 +200,9 @@ export function unpackMotion(w: number): Omit<HubMotion, 'pos'> | null {
     up: bits(7, 1) === 1,
     motion: bits(8, 1) === 1 ? 'pump' : 'spin',
     speed: bits(9, 6) * SPEED_STEP,
-    amount: bits(15, 6) * AMOUNT_STEP,
+    amount: bits(8, 1) === 1 ? bits(15, 6) * AMOUNT_STEP : 0,
     phase: bits(21, 3) / 8,
+    windward: bits(8, 1) === 0 && bits(15, 1) === 1,
   };
 }
 

@@ -111,7 +111,7 @@ A working building should look worked. The asset carries only markers; the rende
 - **Moving parts** (`_MOVE` + `hub_<n>`): water wheels and sails turn, bellows and stamps pump.
 - Each module sets `effects` in its `META` (written to `assets.json`), e.g.
   `{"smoke_0": {"kind": "hearth", "rate": 1.0}, "glow_0": {"radius": 1.2}, "hub_0": {"motion": "spin", "speed": 0.4}}`.
-  Smoke kinds: `hearth` (light grey, thin), `soot` (dark, thick: smelter, charcoal, kiln), `steam` (white, quick to fade: brewery, salt works, dye vats). Motions: `spin` (turns about the hub axis, speed in turns per second), `pump` (moves along the hub axis and back, `amount` in kit metres, `speed` in cycles per second). Optional `"axis": "up"` makes the axis vertical (sockets only carry yaw, so without it the axis is the socket facing), and optional `"phase"` (0..1) offsets the cycle, e.g. stamps that fall in turn.
+  Smoke kinds: `hearth` (light grey, thin), `soot` (dark, thick: smelter, charcoal, kiln), `steam` (white, quick to fade: brewery, salt works, dye vats). Motions: `spin` (turns about the hub axis, speed in turns per second), `pump` (moves along the hub axis and back, `amount` in kit metres, `speed` in cycles per second). `windward` (a mill's cap: the part turns about the model's vertical axis through the origin so it always faces the same world wind direction, the way it faces at turn 0, whatever the building's turn; put its hub on that axis). A spin can carry `"windward": true` too: it spins in the windward part's frame (a mill's sails). The turns picture shows windward parts as the game does. Optional `"axis": "up"` makes the axis vertical (sockets only carry yaw, so without it the axis is the socket facing), and optional `"phase"` (0..1) offsets the cycle, e.g. stamps that fall in turn.
 - Keep it subtle: one chimney smokes, not three. Effects never hide the job prop or the door.
 - Reference: build.py adds `art/reference/extra/<id>-alive.jpg`, a night render of variant 0 with fires lit and markers where smoke, sparks and hubs are.
 
@@ -134,3 +134,13 @@ The art director reviews the reference image against this spec before anything i
 - Settler animation format (skinned glTF vs vertex animation textures) is decided with the renderer.
 - LODs: none yet; at map zoom buildings become icons.
 - Keep fires clear of work spots: a `work_<n>` must not stand between the camera and a `_FIRE` face (the worker hides the fire). Put the worker beside the fire, facing it.
+
+## Every side counts (buildings turn on their hex)
+
+Buildings turn in 60-degree steps and the camera never turns, so every side of a building is seen in the game.
+
+- The building must be recognisable from all six turns: the job prop or yard must show from at least five of them (it may wrap around a corner, sit on a gable end, or poke above the roof line).
+- No blank walls: every wall face has a window, a door, a lean-to, a stack, a rack or a prop.
+- The player colour shows from every side (a ridge pennant or a banner on a gable).
+- The back is a second front: a back door, a woodpile, a water butt, a rear yard that fits the job. Two buildings must not have the same back.
+- Reference: build.py renders `art/reference/extra/<id>-turns.jpg`, variant 0 finished at 0, 60 .. 300 degrees. Check it like the main sheet.

@@ -588,3 +588,120 @@ def anvil_stump(p, x, y):
     p.limb((x + .1, y + .02, .64), (x + .5, y - .18, .64), .015, .015, seg=4, colour=C["iron"])
     p.limb((x - .3, y - .1, 0), (x - .25, y - .05, .7), .022, .022, seg=4, colour=C["plank_dark"])  # sledge
     p.box((.1, .1, .2), loc=(x - .3, y - .1, .08), colour=C["iron"], bevel=.01)
+
+
+# ---------------------------------------------------------------- the mountain's back (batch 6)
+def _on_mound(cx, cy, w, d, h, ang, out, sink=.97):
+    """A point on the mound drawn by mountain(): ang = angle round from the back (+y, 0) towards +x,
+    out = 0 (summit) .. 1 (foot) across its ground footprint. Returns the point (a little sunk in,
+    `sink` of the radius) and the outward horizontal normal (unit x, y)."""
+    a, b = w / 2, d / 2
+    z = h * math.sqrt(max(0.0, 1 - out * out))
+    x, y = cx + a * out * sink * math.sin(ang), cy + b * out * sink * math.cos(ang)
+    nx, ny = math.sin(ang) / a, math.cos(ang) / b
+    ln = math.hypot(nx, ny)
+    return (x, y, z * sink), (nx / ln, ny / ln)
+
+
+def _pressed(p, loc, normal, draw):
+    """Draw something long in x and thin in y at loc, then turn it so its thin side lies along the
+    horizontal `normal`: a lump pressed flat into the rock."""
+    p.mark()
+    draw()
+    phi = math.atan2(-normal[0], normal[1])
+    c, s = math.cos(phi), math.sin(phi)
+    for v in p.since():
+        dx, dy = v.co.x - loc[0], v.co.y - loc[1]
+        v.co.x, v.co.y = loc[0] + dx * c - dy * s, loc[1] + dx * s + dy * c
+
+
+def back_seams(p, cx, cy, w, d, h, kind, seed):
+    """The seam shows round the back and sides of the mound too, not only in the cut face: black coal
+    bands (two rows of flattened lumps), or iron's rust streaks running down the rock. Stage 2."""
+    r = random.Random(seed)
+    s0 = p.stage
+    p.stage = 2
+    if kind == "coal":
+        col = lambda co, nn: mix(C["coal"], C["soot"], .3 + .3 * max(0, nn.z))
+        for out, n in ((.82, 9), (.58, 7)):        # a lower and an upper band, as in the face
+            for i in range(n):
+                ang = -1.95 + 3.9 * (i + r.uniform(.2, .8)) / n
+                loc, nrm = _on_mound(cx, cy, w, d, h, ang, out + r.uniform(-.04, .04))
+                sz = r.uniform(.15, .2)
+                _pressed(p, loc, nrm, lambda: nature.blob(p, loc, sz, col, scale=(1.6, .5, .6), ico=1, jitter=.2,
+                                                          seed=r.randrange(1000), smooth_shade=False))
+    else:
+        col = lambda co, nn: mix(C["ore_rust"], C["ore"], .35 + .5 * max(0, nn.z))
+        for i in range(9):                          # rust streaks: long lumps running down the slope, sunk in
+            ang = -1.95 + 3.9 * (i + r.uniform(.2, .8)) / 9
+            out = r.uniform(.8, .9)
+            loc, nrm = _on_mound(cx, cy, w, d, h, ang, out, sink=.9)
+            sz = r.uniform(.17, .21)
+            _pressed(p, loc, nrm, lambda: nature.blob(p, loc, sz, col, scale=(.75, .4, 1.7), ico=1, jitter=.15,
+                                                      seed=r.randrange(1000), smooth_shade=False))
+    p.stage = s0
+
+
+def vent(p, cx, cy, w, d, h, ang, out, wood, roof="plank"):
+    """A ventilation shaft coming out of the back slope: a timber box with four posts and a little
+    pitched roof over the opening. Frame stage 2, roof 4. Returns its foot on the slope (x, y, z) and
+    the outward normal."""
+    s0 = p.stage
+    tw = timber(wood)
+    (x, y, z), nrm = _on_mound(cx, cy, w, d, h, ang, out, sink=1.0)
+    p.stage = 2
+    zb, top = z - .35, z + .26
+    p.box((.5, .5, top - zb), loc=(x, y, (zb + top) / 2), rot=(0, 0, ang), colour=tw, bevel=.02)
+    p.box((.4, .4, .05), loc=(x, y, top + .005), rot=(0, 0, ang), colour=C["coal"], wobble=0)       # the dark hole
+    for k in range(4):
+        a = ang + math.pi / 4 + k * math.pi / 2
+        px, py = x + math.cos(a) * .3, y + math.sin(a) * .3
+        p.box((.06, .06, .26), loc=(px, py, top + .13), colour=tw, bevel=.01)
+    p.stage = 4
+    rc = {"plank": C["plank_dark"], "thatch": C["thatch"], "tile": C["roof_tile"]}.get(roof, C["plank_dark"])
+    ca, sa = math.cos(ang), math.sin(ang)
+    zr = top + .26
+    for k in (-1, 1):   # two roof slopes, ridge along the shaft's local x
+        ox, oy = -sa * k * .2, ca * k * .2
+        p.box((.66, .44, .05), loc=(x + ox, y + oy, zr + .1), rot=(-k * .5, 0, ang), colour=rc, bevel=.01)
+    p.stage = s0
+    return (x, y, z), nrm
+
+
+def back_ladder(p, foot, top, wood, rungs=7):
+    """A ladder leaning up the slope from foot to top (x, y, z each). Stage 5."""
+    s0 = p.stage
+    p.stage = 5
+    tw = timber(wood)
+    dx, dy = top[0] - foot[0], top[1] - foot[1]
+    L = math.hypot(dx, dy) or 1
+    sx, sy = -dy / L * .2, dx / L * .2
+    for k in (-1, 1):
+        p.limb((foot[0] + k * sx, foot[1] + k * sy, foot[2]), (top[0] + k * sx, top[1] + k * sy, top[2]), .03, .03,
+               seg=5, colour=tw)
+    for i in range(rungs):
+        t = (i + .6) / (rungs + .2)
+        x, y, z = (foot[j] + (top[j] - foot[j]) * t for j in range(3))
+        p.limb((x - sx, y - sy, z), (x + sx, y + sy, z), .018, .018, seg=4, colour=C["plank"])
+    p.stage = s0
+
+
+def spoil_chute(p, top, foot, wood):
+    """A plank trough from the vent down the slope, spilling waste onto the ground at foot. Stage 5."""
+    s0 = p.stage
+    p.stage = 5
+    tw = timber(wood)
+    dx, dy, dz = foot[0] - top[0], foot[1] - top[1], foot[2] - top[2]
+    L = math.sqrt(dx * dx + dy * dy + dz * dz)
+    yaw = math.atan2(dy, dx)
+    tilt = math.atan2(-dz, math.hypot(dx, dy))
+    mx, my, mz = (top[0] + foot[0]) / 2, (top[1] + foot[1]) / 2, (top[2] + foot[2]) / 2 + .08
+    p.box((L, .3, .04), loc=(mx, my, mz), rot=(0, tilt, yaw), colour=C["plank_dark"], bevel=.008)
+    for k in (-1, 1):   # side boards
+        ox, oy = -math.sin(yaw) * k * .15, math.cos(yaw) * k * .15
+        p.box((L, .04, .12), loc=(mx + ox, my + oy, mz + .05), rot=(0, tilt, yaw), colour=tw, bevel=.008)
+    for t in (.3, .7):  # trestle legs to the slope
+        x, y = top[0] + dx * t, top[1] + dy * t
+        z = top[2] + dz * t
+        p.limb((x, y, z + .05), (x, y, max(0.0, z - .55)), .03, .03, seg=4, colour=tw)
+    p.stage = s0
