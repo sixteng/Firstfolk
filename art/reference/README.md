@@ -97,6 +97,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![toolsmith](toolsmith.jpg)
 
+### Trade house (`trade-house`)
+
+![trade-house](trade-house.jpg)
+
 ### Weaponsmith (`weaponsmith`)
 
 ![weaponsmith](weaponsmith.jpg)

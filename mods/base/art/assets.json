@@ -7468,6 +7468,342 @@
    "meshHash": "c659d68dc220bcd3",
    "maxStage": 5
   },
+  "trade-house": {
+   "id": "trade-house",
+   "kind": "building",
+   "size": "medium",
+   "variants": [
+    {
+     "file": "models/trade-house/v0.glb",
+     "tris": 10090,
+     "bounds": {
+      "min": [-1.9657, -0.0096, -1.0086],
+      "max": [1.6324, 1.6641, 1.8273]
+     },
+     "sockets": {
+      "socket_caravan": {
+       "pos": [-0.6057, 0.0, 1.5173],
+       "yaw": 1.5708
+      },
+      "socket_door": {
+       "pos": [-0.175, 0.0, 1.0923],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.175, 0.0, 1.4923],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-1.3307, 0.045, 0.05],
+       "yaw": 0
+      },
+      "socket_in_1": {
+       "pos": [-1.7807, 0.045, 0.05],
+       "yaw": 0
+      },
+      "socket_in_2": {
+       "pos": [-1.3307, 0.045, -0.425],
+       "yaw": 0
+      },
+      "socket_in_3": {
+       "pos": [-1.7807, 0.045, -0.425],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [0.225, 0.045, 1.2173],
+       "yaw": 0
+      },
+      "socket_out_1": {
+       "pos": [0.65, 0.045, 1.2173],
+       "yaw": 0
+      },
+      "socket_out_2": {
+       "pos": [0.225, 0.045, 1.6423],
+       "yaw": 0
+      },
+      "socket_out_3": {
+       "pos": [0.65, 0.045, 1.6423],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/trade-house/v1.glb",
+     "tris": 10738,
+     "bounds": {
+      "min": [-1.6256, -0.0095, -1.0019],
+      "max": [1.9594, 1.6338, 1.8337]
+     },
+     "sockets": {
+      "socket_caravan": {
+       "pos": [0.5994, 0.0, 1.5237],
+       "yaw": -1.5708
+      },
+      "socket_door": {
+       "pos": [0.175, 0.0, 1.0987],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.175, 0.0, 1.4987],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [1.3244, 0.045, 0.05],
+       "yaw": 0
+      },
+      "socket_in_1": {
+       "pos": [1.7744, 0.045, 0.05],
+       "yaw": 0
+      },
+      "socket_in_2": {
+       "pos": [1.3244, 0.045, -0.425],
+       "yaw": 0
+      },
+      "socket_in_3": {
+       "pos": [1.7744, 0.045, -0.425],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [-0.225, 0.045, 1.2237],
+       "yaw": 0
+      },
+      "socket_out_1": {
+       "pos": [-0.65, 0.045, 1.2237],
+       "yaw": 0
+      },
+      "socket_out_2": {
+       "pos": [-0.225, 0.045, 1.6487],
+       "yaw": 0
+      },
+      "socket_out_3": {
+       "pos": [-0.65, 0.045, 1.6487],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/trade-house/v2.glb",
+     "tris": 11338,
+     "bounds": {
+      "min": [-1.9181, -0.008, -0.998],
+      "max": [1.5697, 1.686, 1.8178]
+     },
+     "sockets": {
+      "socket_caravan": {
+       "pos": [-0.5581, 0.0, 1.5078],
+       "yaw": 1.5708
+      },
+      "socket_door": {
+       "pos": [-0.175, 0.0, 1.0828],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.175, 0.0, 1.4828],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-1.2831, 0.045, 0.05],
+       "yaw": 0
+      },
+      "socket_in_1": {
+       "pos": [-1.7331, 0.045, 0.05],
+       "yaw": 0
+      },
+      "socket_in_2": {
+       "pos": [-1.2831, 0.045, -0.425],
+       "yaw": 0
+      },
+      "socket_in_3": {
+       "pos": [-1.7331, 0.045, -0.425],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [0.225, 0.045, 1.2078],
+       "yaw": 0
+      },
+      "socket_out_1": {
+       "pos": [0.65, 0.045, 1.2078],
+       "yaw": 0
+      },
+      "socket_out_2": {
+       "pos": [0.225, 0.045, 1.6328],
+       "yaw": 0
+      },
+      "socket_out_3": {
+       "pos": [0.65, 0.045, 1.6328],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/trade-house/v3.glb",
+     "tris": 9762,
+     "bounds": {
+      "min": [-1.6039, -0.0079, -1.0118],
+      "max": [1.9607, 1.6768, 1.8288]
+     },
+     "sockets": {
+      "socket_caravan": {
+       "pos": [0.6007, 0.0, 1.5188],
+       "yaw": -1.5708
+      },
+      "socket_door": {
+       "pos": [0.175, 0.0, 1.0938],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.175, 0.0, 1.4938],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [1.3257, 0.045, 0.05],
+       "yaw": 0
+      },
+      "socket_in_1": {
+       "pos": [1.7757, 0.045, 0.05],
+       "yaw": 0
+      },
+      "socket_in_2": {
+       "pos": [1.3257, 0.045, -0.425],
+       "yaw": 0
+      },
+      "socket_in_3": {
+       "pos": [1.7757, 0.045, -0.425],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [-0.225, 0.045, 1.2188],
+       "yaw": 0
+      },
+      "socket_out_1": {
+       "pos": [-0.65, 0.045, 1.2188],
+       "yaw": 0
+      },
+      "socket_out_2": {
+       "pos": [-0.225, 0.045, 1.6438],
+       "yaw": 0
+      },
+      "socket_out_3": {
+       "pos": [-0.65, 0.045, 1.6438],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/trade-house/v4.glb",
+     "tris": 11042,
+     "bounds": {
+      "min": [-1.9152, -0.0087, -0.985],
+      "max": [1.561, 1.6771, 1.779]
+     },
+     "sockets": {
+      "socket_caravan": {
+       "pos": [-0.5552, 0.0, 1.469],
+       "yaw": 1.5708
+      },
+      "socket_door": {
+       "pos": [-0.175, 0.0, 1.044],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.175, 0.0, 1.444],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-1.2802, 0.045, 0.05],
+       "yaw": 0
+      },
+      "socket_in_1": {
+       "pos": [-1.7302, 0.045, 0.05],
+       "yaw": 0
+      },
+      "socket_in_2": {
+       "pos": [-1.2802, 0.045, -0.425],
+       "yaw": 0
+      },
+      "socket_in_3": {
+       "pos": [-1.7302, 0.045, -0.425],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [0.225, 0.045, 1.169],
+       "yaw": 0
+      },
+      "socket_out_1": {
+       "pos": [0.65, 0.045, 1.169],
+       "yaw": 0
+      },
+      "socket_out_2": {
+       "pos": [0.225, 0.045, 1.594],
+       "yaw": 0
+      },
+      "socket_out_3": {
+       "pos": [0.65, 0.045, 1.594],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/trade-house/v5.glb",
+     "tris": 11262,
+     "bounds": {
+      "min": [-1.6413, -0.0122, -0.9899],
+      "max": [1.9487, 1.6745, 1.8201]
+     },
+     "sockets": {
+      "socket_caravan": {
+       "pos": [0.5887, 0.0, 1.5101],
+       "yaw": -1.5708
+      },
+      "socket_door": {
+       "pos": [0.175, 0.0, 1.0851],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.175, 0.0, 1.4851],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [1.3137, 0.045, 0.05],
+       "yaw": 0
+      },
+      "socket_in_1": {
+       "pos": [1.7637, 0.045, 0.05],
+       "yaw": 0
+      },
+      "socket_in_2": {
+       "pos": [1.3137, 0.045, -0.425],
+       "yaw": 0
+      },
+      "socket_in_3": {
+       "pos": [1.7637, 0.045, -0.425],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [-0.225, 0.045, 1.2101],
+       "yaw": 0
+      },
+      "socket_out_1": {
+       "pos": [-0.65, 0.045, 1.2101],
+       "yaw": 0
+      },
+      "socket_out_2": {
+       "pos": [-0.225, 0.045, 1.6351],
+       "yaw": 0
+      },
+      "socket_out_3": {
+       "pos": [-0.65, 0.045, 1.6351],
+       "yaw": 0
+      }
+     }
+    }
+   ],
+   "name": "Trade house",
+   "source": "art/assets/buildings/trade-house.py",
+   "reference": "art/reference/trade-house.jpg",
+   "meshHash": "2f9f6b42051be739",
+   "maxStage": 5
+  },
   "tree-leafy-0": {
    "id": "tree-leafy-0",
    "kind": "nature",

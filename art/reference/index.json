@@ -299,6 +299,10 @@
   "meshHash": "c659d68dc220bcd3",
   "image": "toolsmith.jpg"
  },
+ "trade-house": {
+  "meshHash": "2f9f6b42051be739",
+  "image": "trade-house.jpg"
+ },
  "tree-leafy-0": {
   "meshHash": "846d2ac106a64db6",
   "image": "tree-leafy-0.jpg"
