@@ -13,6 +13,7 @@ import type { FrameBuilding, FrameFigure, FrameSnapshot, ViewOverrides } from '.
 import { BUILDING_WORKING, type SharedUniforms } from './materials';
 import { footing, FOOTPRINT_SHARE } from './footing';
 import type { Model, ModelLibrary } from './models';
+import type { LifeEffects } from './lifeEffects';
 import { PoolSet } from './pool';
 import { Settlers, walkPhase } from './settlers';
 import { FINISHED } from './soup';
@@ -207,6 +208,8 @@ export class Entities {
     private readonly paths: TilePaths,
     uniforms: SharedUniforms,
     url: (file: string) => string | null,
+    /** Smoke, light pools and sparks of working buildings. */
+    private readonly life: LifeEffects | null = null,
   ) {
     this.models = new PoolSet(scene, material);
     this.goods = new PoolSet(scene, material, true);
@@ -506,6 +509,13 @@ export class Entities {
     }
   }
 
+  /** Hand a placed site to the life effects (smoke, light pools, sparks). */
+  private lifeAt(spec: ModelSpec, variant: number, site: Site, active: boolean, house: boolean): void {
+    if (!this.life || !active) return;
+    const p = offsetToWorld(site.col, site.row);
+    this.life.site(spec, variant, p.x, p.y, site.yaw, site.base, active, house);
+  }
+
   /** A site's socket in world space: x, z and facing. Falls back to [x, z, yaw] from the centre. */
   private socketAt(
     site: Site,
@@ -646,10 +656,12 @@ export class Entities {
         const v = this.variant(hqSpec, d.col, d.row, d.variant);
         const model = this.modelFor(hqSpec, season, v);
         const base = this.stand(model, d.col, d.row, 0);
+        // The settlement's hearth: always lit and smoking.
         this.models
           .pool(`hq:${v}`, model)
-          .add(this.place(d.col, d.row, 0, 0, 0, 1, base), progressOf(undefined), 1);
+          .add(this.place(d.col, d.row, 0, 0, 0, 1, base), progressOf(undefined), 1, BUILDING_WORKING);
         const site = { col: d.col, row: d.row, yaw: 0, base, sockets: hqSpec.sockets?.[v] };
+        this.lifeAt(hqSpec, v, site, true, true);
         sites.set(siteKey(d.col, d.row), site);
         houses.push(site);
       }
@@ -660,10 +672,18 @@ export class Entities {
         const yaw = yawAt(h.col, h.row);
         const model = this.modelFor(spec, season, v);
         const base = this.stand(model, h.col, h.row, yaw);
+        // Someone home: windows lit, the hearth burning and the chimney smoking.
+        const home = h.residents > 0;
         this.models
           .pool(`house-${h.level}:${v}`, model)
-          .add(this.place(h.col, h.row, 0, 0, yaw, 1, base), progressOf(undefined), h.residents > 0 ? 1 : 0);
+          .add(
+            this.place(h.col, h.row, 0, 0, yaw, 1, base),
+            progressOf(undefined),
+            home ? 1 : 0,
+            home ? BUILDING_WORKING + yaw : 0,
+          );
         const site = { col: h.col, row: h.row, yaw, base, sockets: spec.sockets?.[v] };
+        this.lifeAt(spec, v, site, home, true);
         sites.set(siteKey(h.col, h.row), site);
         houses.push(site);
       }
@@ -676,7 +696,13 @@ export class Entities {
         this.models
           .pool(`depot-${d.level}:${v}`, model)
           .add(this.place(d.col, d.row, 0, 0, 0, 1, base), progressOf(undefined), 1);
-        sites.set(siteKey(d.col, d.row), { col: d.col, row: d.row, yaw: 0, base, sockets: spec.sockets?.[v] });
+        sites.set(siteKey(d.col, d.row), {
+          col: d.col,
+          row: d.row,
+          yaw: 0,
+          base,
+          sockets: spec.sockets?.[v],
+        });
       }
       for (const b of f.buildings ?? []) {
         // A house or depot site draws as the house or depot it will be.
@@ -704,6 +730,7 @@ export class Entities {
           );
         const site = { col: b.col, row: b.row, yaw, base, sockets: spec.sockets?.[v] };
         sites.set(siteKey(b.col, b.row), site);
+        this.lifeAt(spec, v, site, b.working && progress >= FINISHED, b.type === 'house');
         if (progress >= FINISHED) this.drawWorker(b, site, houses, now, clock);
         else this.drawBuilder(b, site, houses, now);
       }

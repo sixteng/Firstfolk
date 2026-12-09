@@ -133,6 +133,27 @@ export interface ModelSpec {
   scale?: number;
   /** Sockets of each variant, by name without the `socket_` prefix (door, entry, work_0, out_0…). */
   sockets?: Record<string, Socket>[];
+  /** Life effects by socket name (smoke_0, glow_0, hub_0�), from the art catalog. */
+  effects?: Record<string, LifeEffect>;
+}
+
+/**
+ * How a life-effect socket behaves (art/ASSET_SPEC.md, "Life effects").
+ * smoke_<n>: kind and rate. glow_<n>: radius. hub_<n>: motion, speed, amount, axis, phase.
+ */
+export interface LifeEffect {
+  kind?: 'hearth' | 'soot' | 'steam';
+  rate?: number;
+  radius?: number;
+  motion?: 'spin' | 'pump';
+  /** Turns (spin) or cycles (pump) per second. */
+  speed?: number;
+  /** Pump travel in model units. */
+  amount?: number;
+  /** "up": the motion axis is straight up instead of the hub socket's facing. */
+  axis?: 'up';
+  /** 0..1 offset into the cycle, so several parts don't move in step. */
+  phase?: number;
 }
 
 export interface PlaceholderSpec {
@@ -177,6 +198,7 @@ interface CatalogAsset {
   tree?: string;
   growthStage?: number;
   stack?: StackSpec;
+  effects?: Record<string, LifeEffect>;
 }
 
 /** Variant files with the season part turned into `{season}`, each once, in order. */
@@ -226,6 +248,7 @@ export function withArtCatalog(
           hexUnits: true,
           placeholder: before?.placeholder ?? (id === 'hq' ? manifest.hq : manifest.house).placeholder,
           sockets: asset.variants.map(socketsOf),
+          ...(asset.effects ? { effects: asset.effects } : {}),
         };
         break;
       }

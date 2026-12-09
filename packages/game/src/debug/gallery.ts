@@ -10,7 +10,15 @@ import baseProduction from '@game/mod-base/production.json';
 import { createThreeRenderer, type Highlight, type Renderer } from '@game/renderer';
 import { GENERATED_TERRAINS, offsetSteps } from '@game/world';
 import { MANIFEST, modelUrl } from '../art';
-import { BASE_HEIGHT, flatEdit, Gallery, PRESETS, type GalleryItem, type TerrainEdit } from './galleryLayout';
+import {
+  BASE_HEIGHT,
+  flatEdit,
+  Gallery,
+  PRESETS,
+  withStandInLife,
+  type GalleryItem,
+  type TerrainEdit,
+} from './galleryLayout';
 
 declare global {
   interface Window {
@@ -35,6 +43,20 @@ interface GalleryApi {
   labels(on: boolean): void;
   /** Resolves once no chunk or model is still loading. */
   ready(): Promise<void>;
+  /** Life effects (fire, smoke, light pools, sparks, moving parts) on or off. */
+  life(on: boolean): void;
+  /**
+   * Frame cost with life effects on and off, here and now: mean frame interval and
+   * CPU time of render() over `frames` frames, and the time per synchronous capture
+   * (draw plus a GPU readback, so GPU work is counted too) over `captures`.
+   */
+  bench(frames?: number, captures?: number): Promise<Record<'on' | 'off', BenchResult>>;
+}
+
+interface BenchResult {
+  frameMs: number;
+  renderCpuMs: number;
+  captureMs: number;
 }
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
@@ -73,8 +95,13 @@ async function main(): Promise<void> {
     lastReal = now;
   };
 
+  // ?stress=500 adds a town of that many working buildings for measuring frame time;
+  // &standin=1 gives buildings whose art has no life markers yet stand-in smoke, pools and sparks.
+  const params = new URLSearchParams(location.search);
+  const stress = Number(params.get('stress') ?? 0) || 0;
+  const manifest = params.get('standin') === '1' ? withStandInLife(MANIFEST) : MANIFEST;
   const renderer = await createThreeRenderer(canvas, {
-    assets: MANIFEST,
+    assets: manifest,
     assetUrl: modelUrl,
     clock: () => clockMs,
   });
@@ -85,7 +112,7 @@ async function main(): Promise<void> {
   const buildingTypes = baseProduction.buildings.map((b) => b.id);
   const goods = baseProduction.goods.map((g) => g.id);
   let variant = 0;
-  let gallery = new Gallery({ manifest: MANIFEST, buildingTypes, goods, variant });
+  let gallery = new Gallery({ manifest, buildingTypes, goods, variant, stress });
   let selected: GalleryItem | null = null;
   let showLabels = true;
 
@@ -281,6 +308,8 @@ async function main(): Promise<void> {
   variantSel.addEventListener('change', () => api.setVariant(Number(variantSel.value)));
   const labelsBox = el('input', { type: 'checkbox', checked: true });
   labelsBox.addEventListener('change', () => api.labels(labelsBox.checked));
+  const lifeBox = el('input', { type: 'checkbox', checked: true });
+  lifeBox.addEventListener('change', () => api.life(lifeBox.checked));
   const gridBox = el('input', { type: 'checkbox' });
   gridBox.addEventListener('change', () => renderer.setOverlay('grid', gridBox.checked));
   const jump = el(
@@ -305,6 +334,7 @@ async function main(): Promise<void> {
     variantSel,
     el('label', {}, [labelsBox, ' labels']),
     el('label', {}, [gridBox, ' hex grid']),
+    el('label', { title: 'fire flicker, smoke, light pools, sparks, moving parts' }, [lifeBox, ' life']),
     jump,
     resetAll,
     el('span', {
@@ -391,7 +421,7 @@ async function main(): Promise<void> {
       variantSel.value = String(v);
       // Same layout and tiles except the states section; keep the ground edits that still have their item.
       const edits = [...gallery.edits];
-      gallery = new Gallery({ manifest: MANIFEST, buildingTypes, goods, variant });
+      gallery = new Gallery({ manifest, buildingTypes, goods, variant, stress });
       for (const [id, e] of edits) if (gallery.item(id)) gallery.edits.set(id, e);
       gallery.edit('', null);
       selected = selected ? (gallery.item(selected.id) ?? null) : null;
@@ -406,6 +436,41 @@ async function main(): Promise<void> {
       showLabels = on;
       labelsBox.checked = on;
     },
+    life(on) {
+      renderer.setOverlay('life', on);
+      lifeBox.checked = on;
+    },
+    async bench(frames = 120, captures = 20) {
+      const waitFrames = (n: number) =>
+        new Promise<void>((resolve) => {
+          const until = frameCount + n;
+          const check = () => (frameCount >= until ? resolve() : requestAnimationFrame(check));
+          check();
+        });
+      const run = async (): Promise<BenchResult> => {
+        await waitFrames(30);
+        const start = timings.length;
+        await waitFrames(frames);
+        const got = timings.slice(start);
+        const mean = (k: 0 | 1) => got.reduce((a, t) => a + t[k], 0) / Math.max(1, got.length);
+        renderer.capture();
+        const t0 = performance.now();
+        for (let i = 0; i < captures; i++) renderer.capture();
+        const captureMs = (performance.now() - t0) / captures;
+        return { frameMs: mean(0), renderCpuMs: mean(1), captureMs };
+      };
+      const was = renderer.overlays()['life'] ?? true;
+      api.life(true);
+      const on = await run();
+      api.life(false);
+      const off = await run();
+      api.life(was);
+      const round = (r: BenchResult) =>
+        Object.fromEntries(
+          Object.entries(r).map(([k, v]) => [k, Math.round(v * 100) / 100]),
+        ) as unknown as BenchResult;
+      return { on: round(on), off: round(off) };
+    },
     ready: () =>
       new Promise<void>((resolve) => {
         const check = () => {
@@ -419,7 +484,13 @@ async function main(): Promise<void> {
 
   // ---- Frame loop -------------------------------------------------------------------
   let lastWalk = 0;
+  /** Per frame: interval since the last frame and CPU time in render(), in ms (for bench). */
+  const timings: [number, number][] = [];
+  let frameCount = 0;
+  let lastFrame = performance.now();
   const frame = () => {
+    const begin = performance.now();
+    frameCount++;
     tickClock();
     const wanted = renderer.wantedChunks(6);
     if (wanted.length > 0) renderer.loadChunks(wanted.map((i) => gallery.chunk(i)));
@@ -428,7 +499,10 @@ async function main(): Promise<void> {
       lastWalk = clockMs;
       renderer.update(gallery.stepWalkers());
     }
+    const r0 = performance.now();
     renderer.render(1);
+    if (timings.length < 100_000) timings.push([begin - lastFrame, performance.now() - r0]);
+    lastFrame = begin;
     placeLabels();
     const cam = renderer.camera();
     const assets = renderer.assetStatus();

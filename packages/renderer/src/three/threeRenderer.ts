@@ -14,6 +14,7 @@ import type { FrameSnapshot, Highlight, Renderer, RendererOptions, ViewOverrides
 import { TilePaths } from './tilePaths';
 import { Entities, tileHash } from './entities';
 import { Lighting, skyAt } from './lighting';
+import { LifeEffects } from './lifeEffects';
 import { LogisticsMap } from './logisticsMap';
 import {
   FLAG_LAND,
@@ -218,6 +219,8 @@ export async function createThreeRenderer(
     deposits: options.showDeposits ?? false,
     areas: false,
     grid: false,
+    /** Life effects: fire flicker, moving parts, smoke, light pools, sparks. Off for comparisons. */
+    life: true,
   };
   const overrides: ViewOverrides = { construction: null, hour: null, season: null };
   const matrix = new THREE.Matrix4();
@@ -777,6 +780,7 @@ export async function createThreeRenderer(
       return t?.data.layers?.[FOOTPRINT_LAYER]?.[t.i] ?? 0;
     },
   );
+  const life = new LifeEffects(scene, uniforms, manifest);
   const entities = new Entities(
     scene,
     objectMaterial,
@@ -789,6 +793,7 @@ export async function createThreeRenderer(
     paths,
     uniforms,
     options.assetUrl ?? (() => null),
+    life,
   );
   const logisticsMap = new LogisticsMap(scene);
   const highlights = createHighlights(scene, HEX_RADIUS, (x, z) => groundAt(x, z) ?? 0);
@@ -920,7 +925,20 @@ export async function createThreeRenderer(
             ticksPerDay: time.ticksPerDay,
           }
         : null;
+      const halfH = VIEW_HEIGHT / 2 / camera.zoom;
+      uniforms.life.value = overlays['life'] ? 1 : 0;
+      life.begin(
+        {
+          cx: target.x,
+          cz: target.z,
+          hx: halfH * aspect,
+          hz: halfH / depthForeshortening,
+          zoom: camera.zoom,
+        },
+        overlays['life']! && !map,
+      );
       entities.draw(now, artSeason, overrides, map, clock);
+      life.end();
       const pixel = VIEW_HEIGHT / camera.zoom / Math.max(1, canvas.clientHeight);
       const goods = frame?.goods ?? [];
       logisticsMap.draw(
@@ -1024,6 +1042,7 @@ export async function createThreeRenderer(
         (overview.material as THREE.Material).dispose();
       }
       entities.dispose();
+      life.dispose();
       logisticsMap.dispose();
       lighting.dispose();
       library.dispose();
