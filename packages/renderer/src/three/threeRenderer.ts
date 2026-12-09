@@ -53,6 +53,10 @@ const TERRAIN_COLORS: Record<string, number> = {
 };
 const MISSING_COLOR = 0xff00ff;
 const SNOW_COLOR = 0xf2f2f2;
+/** Ground over a visible deposit with no model of its own (clay): tinted towards this. */
+const DEPOSIT_GROUND: Record<string, number> = { clay: 0xb0683f };
+/** How far the deposit tint goes over the terrain's colour, 0..1. */
+const DEPOSIT_TINT = 0.75;
 const SEABED_SHALLOW = 0xbfae7c;
 const SEABED_DEEP = 0x5f6f62;
 /** Tiles at or above this height are drawn snow-capped. */
@@ -306,6 +310,21 @@ export async function createThreeRenderer(
   let heightChunks = 0;
   let terrainColors: number[] = [];
   let terrainNames: string[] = [];
+  /** Deposit kind names, by kind index (from the world's first snapshot). */
+  let depositNames: string[] = [];
+  /** Per chunk: visible deposit kind by local tile index. */
+  const depositTiles = new WeakMap<WorldChunkData, Map<number, number>>();
+  const depositsOf = (data: WorldChunkData): Map<number, number> => {
+    let m = depositTiles.get(data);
+    if (!m) {
+      m = new Map();
+      const oc = data.outcrops ?? new Int32Array(0);
+      for (let k = 0; k + 2 < oc.length; k += 3) m.set(oc[k]!, oc[k + 1]!);
+      depositTiles.set(data, m);
+    }
+    return m;
+  };
+  const tintColor = new THREE.Color();
   let terrainFlags: number[] = [];
   /** Per terrain: how far below the water surface its ground lies (0 for land). */
   let waterDepth: number[] = [];
@@ -541,10 +560,15 @@ export async function createThreeRenderer(
       const model = path ? nature(path) : null;
       return path && model ? { path, model } : null;
     };
-    // Stone outcrops, by local tile index: their depletion stage.
-    const outcrops = new Map<number, number>();
+    // Visible deposits, by local tile index: their model id by depletion stage.
+    // Stone has outcrop models; another kind uses "<kind>-outcrop-<stage>" if
+    // the art has one, else only its ground tint shows it (see DEPOSIT_GROUND).
+    const outcrops = new Map<number, string>();
     const oc = chunk.outcrops ?? new Int32Array(0);
-    for (let k = 0; k + 2 < oc.length; k += 3) outcrops.set(oc[k]!, oc[k + 2]!);
+    for (let k = 0; k + 2 < oc.length; k += 3) {
+      const name = depositNames[oc[k + 1]!] ?? 'stone';
+      outcrops.set(oc[k]!, `${name}-outcrop-${oc[k + 2]!}`);
+    }
     const stumps = chunk.layers?.[STUMP_LAYER];
     for (let i = 0; i < CHUNK_TILES; i++) {
       const col = baseCol + (i & (CHUNK_SIZE - 1));
@@ -577,7 +601,7 @@ export async function createThreeRenderer(
       }
       const outcrop = outcrops.get(i);
       if (outcrop !== undefined) {
-        const found = natureModel(`stone-outcrop-${outcrop}`, hash >>> 12);
+        const found = natureModel(outcrop, hash >>> 12);
         if (found) {
           add(`o:${found.path}`, found.model, p.x + jx * 0.5, p.y + jz * 0.5, yaw, OUTCROP_SCALE);
           continue;
@@ -697,6 +721,9 @@ export async function createThreeRenderer(
         const t = find(col, row);
         if (!t) return false;
         out.setHex(tileColor(t.data.terrain?.[t.i] ?? 0, t.data.height?.[t.i] ?? 0));
+        const kind = depositsOf(t.data).get(t.i);
+        const tint = kind === undefined ? undefined : DEPOSIT_GROUND[depositNames[kind] ?? ''];
+        if (tint !== undefined) out.lerp(tintColor.setHex(tint), DEPOSIT_TINT);
         return true;
       },
     };
@@ -950,6 +977,7 @@ export async function createThreeRenderer(
       widthChunks = world.widthChunks;
       heightChunks = world.heightChunks;
       uniforms.mapDepth.value = heightChunks * CHUNK_SIZE * 1.5 * HEX_RADIUS;
+      if (world.depositKinds) depositNames = world.depositKinds;
       if (world.terrains) {
         terrainNames = world.terrains;
         terrainColors = world.terrains.map((name) =>

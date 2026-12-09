@@ -73,7 +73,7 @@ export interface WorldService {
   readonly hiddenDeposits: readonly boolean[];
   /** The hidden deposit at a tile, or null. */
   deposit(col: number, row: number): DepositInfo | null;
-  /** Whether deposits of a kind show above ground (config `visible`), so anyone nearby sees them. */
+  /** Whether deposits of a kind can be seen without prospecting: they show above ground (config `visible`) or the game doesn't hide them. */
   depositVisible(kind: number): boolean;
   /** Take up to `amount` from the deposit at a tile. Returns how much was taken. */
   mine(col: number, row: number, amount: number): number;

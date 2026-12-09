@@ -948,7 +948,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
           const col = intArg(args, 1, 'col');
           const row = intArg(args, 2, 'row');
           const reason =
-            ctx.service('world').canBuild(col, row, 'building') ??
+            ctx.service('world').canBuild(col, row, 'building', id) ??
             resourceVeto(s.tables.buildings[type]!, col, row, ctx.service('resources'));
           return { building: id, col, row, ok: reason === null, reason };
         },

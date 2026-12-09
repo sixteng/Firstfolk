@@ -137,6 +137,32 @@ const buildMenu = stories(
       },
       { notes: 'The chosen card is marked and the Build button names the tool.' },
     ),
+    ui('Locked buildings', openTab('Production'), {
+      notes:
+        'Locked cards are greyed with a dashed edge and say what they need; the tooltip adds how to get it. A click tells the player instead of picking the tool.',
+    }),
+    ui(
+      'Clicking a locked card',
+      async (d) => {
+        await openTab('Gathering')(d);
+        await d.settle();
+        d.click('[data-id="iron-mine"]');
+      },
+      { notes: 'The toast says what the building still needs.' },
+    ),
+    ui(
+      'Unlock toast',
+      (d) =>
+        d.push((m) => {
+          const last = m.unlocks.recent.at(-1)?.seq ?? 0;
+          m.unlocks = {
+            ...m.unlocks,
+            locked: m.unlocks.locked.filter((l) => l.building !== 'iron-mine'),
+            recent: [...m.unlocks.recent, { seq: last + 1, tick: 0, building: 'iron-mine' }],
+          };
+        }),
+      { notes: 'When a building type opens up, a green toast names it and its card turns live.' },
+    ),
     ui('Narrow screen', openTab('Production'), { width: 800 }),
     ui('Phone-sized', openTab('Production'), { width: 600, height: 700 }),
   ],
@@ -309,6 +335,20 @@ const buildingPanel = stories(
       )(d);
       await open(d, site(d));
     }),
+    ui(
+      'Upgrading: waiting for goods',
+      async (d) => {
+        patchBuilding(
+          (x) => producer(x).id,
+          (b) => (b.upgrading = { planks: { have: 2, need: 2 }, bricks: { have: 1, need: 3 } }),
+        )(d);
+        await open(d, producer(d));
+      },
+      {
+        notes:
+          'An upgrade costs goods (bricks for level 2, iron for level 3): the panel shows what has come and the Upgrade button waits. Its tooltip names the cost.',
+      },
+    ),
     ui(
       'Workers at most',
       async (d) => {
