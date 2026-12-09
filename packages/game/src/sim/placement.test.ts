@@ -1,0 +1,81 @@
+import type { BuildRejection } from '@game/world';
+import { describe, expect, it } from 'vitest';
+import { SimConsole } from '../console/simConsole';
+import { createGameSim } from './createGameSim';
+
+const flat = {
+  id: 'small-flat',
+  version: '0.0.0',
+  title: 'Small flat test map',
+  dependencies: ['base'],
+  config: { world: { widthChunks: 2, heightChunks: 2, generator: 'flat' } },
+};
+
+/** A game on a small flat map: the start depot is at the centre, the HQ founded beside it. */
+function start() {
+  const { sim } = createGameSim(5, [flat]);
+  const c = new SimConsole(sim, { seed: 5 });
+  const [depot] = c.exec('depots').value as { col: number; row: number; radius: number }[];
+  return { c, depot: depot! };
+}
+
+const canBuild = (c: SimConsole, kind: string, col: number, row: number) =>
+  (c.exec(`can-build ${kind} ${col} ${row}`).value as { reason: string | null }).reason;
+
+describe('placement rules in the simulation', () => {
+  it('checks every place command the same way the preview does', () => {
+    const { c, depot } = start();
+    const { col, row, radius } = depot;
+    const far = col + radius + 10;
+
+    expect(canBuild(c, 'house', col, row)).toBe('occupied');
+    expect(canBuild(c, 'building', far, row)).toBe('no-depot');
+    expect(canBuild(c, 'house', far, row)).toBe('no-depot');
+    expect(canBuild(c, 'depot', far, row)).toBeNull();
+    expect(canBuild(c, 'hq', far, row)).toBe('already-founded');
+    expect(canBuild(c, 'building', col + 2, row + 1)).toBeNull();
+
+    c.exec(`house ${far} ${row}; place woodcutter ${col} ${row}; found ${far} ${row}; step`);
+    expect(c.exec('houses').value).toHaveLength(1);
+    expect(c.exec('buildings').value).toEqual([]);
+    const rejected = c.exec('rejections').value as BuildRejection[];
+    expect(rejected.map((r) => [r.kind, r.reason])).toEqual([
+      ['house', 'no-depot'],
+      ['building', 'occupied'],
+      ['hq', 'already-founded'],
+    ]);
+
+    c.exec(`place woodcutter ${col + 2} ${row + 1}; depot ${far} ${row}; step`);
+    expect(c.exec('buildings').value).toHaveLength(1);
+    expect(c.exec('depots').value).toHaveLength(2);
+    // Now the tile is taken, and the new depot's area takes houses.
+    expect(canBuild(c, 'building', col + 2, row + 1)).toBe('occupied');
+    expect(canBuild(c, 'house', far + 1, row)).toBeNull();
+    expect(c.exec('rejections').value).toHaveLength(3);
+  });
+
+  it('refuses water on the real map', () => {
+    const { sim } = createGameSim(3);
+    const c = new SimConsole(sim, { seed: 3 });
+    const [home] = (c.exec('map').value as { starts: { col: number; row: number }[] }).starts;
+    const water = c.exec(`find water ${home!.col} ${home!.row} 128`).value as {
+      col: number;
+      row: number;
+    } | null;
+    expect(water).not.toBeNull();
+    expect(canBuild(c, 'depot', water!.col, water!.row)).toBe('water');
+    c.exec(`depot ${water!.col} ${water!.row}; step`);
+    expect(c.exec('depots').value).toHaveLength(1);
+  });
+
+  it('founds the HQ on a tile the rules allow', () => {
+    for (const seed of [1, 2, 3, 4]) {
+      const { sim } = createGameSim(seed);
+      const c = new SimConsole(sim, { seed });
+      const [hq] = c.exec('houses').value as { col: number; row: number }[];
+      expect(hq, `seed ${seed}`).toBeDefined();
+      // The tile now holds the HQ; before, only the ground and slope could have refused it.
+      expect(canBuild(c, 'house', hq!.col, hq!.row)).toBe('occupied');
+    }
+  });
+});

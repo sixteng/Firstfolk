@@ -275,11 +275,11 @@ describe('winter', () => {
 describe('migration', () => {
   it('walks free settlers to a network with free homes, taking time', () => {
     const t = makeSim({
-      networkWidth: 100,
+      networkWidth: 30,
       population: { start: { settlers: 10, quarters: 10, clothed: true }, migrationTicksPerTile: 1 },
     });
     t.run('population/found', { col: 10, row: 0 });
-    t.run('population/placeHouse', { col: 150, row: 0 });
+    t.run('population/placeHouse', { col: 50, row: 0 });
     t.run('population/migrate', { from: 0, to: 1, count: 20 });
     expect(t.pool(0).pop).toBe(4);
     expect(t.pool(1).incoming).toBe(6);
@@ -291,11 +291,11 @@ describe('migration', () => {
 
   it('is refused when the target has no free homes', () => {
     const t = makeSim({
-      networkWidth: 100,
+      networkWidth: 30,
       population: { start: { settlers: 10, quarters: 10, clothed: true } },
     });
     t.run('population/found', { col: 10, row: 0 });
-    t.run('population/found', { col: 150, row: 0 });
+    t.run('population/found', { col: 50, row: 0 });
     t.run('population/migrate', { from: 0, to: 1, count: 5 });
     expect(t.pool(0).pop).toBe(10);
   });

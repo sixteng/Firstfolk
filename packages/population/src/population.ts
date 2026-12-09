@@ -603,16 +603,18 @@ function found(s: PopulationState, col: number, row: number, ctx: Ctx): void {
   recountCapacity(s, ctx);
 }
 
-/** Where the game founds the HQ by itself: the first dry, flat-enough neighbour of the start. */
+/** True while an HQ stands. */
+const founded = (s: PopulationState): boolean =>
+  s.houseQuarters.some((q, h) => q > 0 && s.houseLevel[h] !== REMOVED);
+
+/** Where the game founds the HQ by itself: the first neighbour of the start the build rules allow. */
 function startQuartersTile(ctx: Ctx): { col: number; row: number } | null {
   const world = ctx.service('world');
   const start = world.starts[0];
   if (!start) return null;
-  const terrain = world.layers.denseLayer('terrain');
-  const unfit = new Set(['deep-water', 'shallow-water', 'mountain'].map((t) => world.terrainId(t)));
   for (let dir = 0; dir < 6; dir++) {
     const n = neighbor(start.col, start.row, dir);
-    if (world.layers.inBounds(n.col, n.row) && !unfit.has(terrain.get(n.col, n.row))) return n;
+    if (world.canBuild(n.col, n.row, 'hq') === null) return n;
   }
   return null;
 }
@@ -666,6 +668,11 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       bySite: new Map(),
       commute: new Map(),
     };
+    ctx.service('world').addBuildVeto({
+      id: 'population/hq',
+      priority: 200,
+      check: (_col, _row, kind) => (kind === 'hq' && founded(s) ? 'already-founded' : null),
+    });
     if (cfg.start.atStart) {
       const tile = startQuartersTile(ctx);
       if (tile) found(s, tile.col, tile.row, ctx);
@@ -732,13 +739,14 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
     /** { col, row } — the HQ: quarters for the first settlers, who arrive with it. */
     'population/found'(s, d, ctx) {
       if (!isObj(d) || !isInt(d['col']) || !isInt(d['row'])) return;
-      if (s.houseQuarters.some((q, h) => q > 0 && s.houseLevel[h] !== REMOVED)) return;
+      if (!ctx.service('world').permitBuild(d['col'], d['row'], 'hq')) return;
       found(s, d['col'], d['row'], ctx);
     },
 
     /** { col, row } — a finished level-0 house. */
     'population/placeHouse'(s, d, ctx) {
       if (!isObj(d) || !isInt(d['col']) || !isInt(d['row'])) return;
+      if (!ctx.service('world').permitBuild(d['col'], d['row'], 'house')) return;
       addHouse(s, d['col'], d['row'], 0, ctx);
       recountCapacity(s, ctx);
     },

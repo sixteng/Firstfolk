@@ -86,7 +86,7 @@ function makeSim(config: ConfigLayer = {}, data = DATA, seed = 1): Simulation {
     config: [
       {
         time: { ticksPerDay: TICKS_PER_DAY, daysPerSeason: 10 },
-        world: { widthChunks: 1, heightChunks: 1 },
+        world: { widthChunks: 1, heightChunks: 1, generator: 'flat' },
         terrainResources: { everywhere: ['anywhere'] },
         instantNetwork: { defaultKeep: 1000, startStock: [g('tools', 20)] },
         production: { toolLifeTicks: 100_000, mealTicks: 1000 },

@@ -7,7 +7,17 @@ import type { Snapshot } from '@game/sim';
 import type { TimeSnapshot } from '@game/time';
 import type { ConsoleResult } from '../console/format';
 import { el, UI_CSS } from './dom';
-import { checkPlacement, MapIndex, placeCommand, tilesAround, type Blueprint, type Thing } from './placement';
+import type { BuildRejection, WorldSnapshot } from '@game/world';
+import {
+  canBuildQuery,
+  MapIndex,
+  placeCommand,
+  placementVerdict,
+  reasonText,
+  tilesAround,
+  type Blueprint,
+  type Thing,
+} from './placement';
 
 export interface PlayerUiHost {
   renderer: Renderer;
@@ -81,9 +91,15 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   let started = false;
   let network = 0;
   let buildingTypes: { id: string; maxWorkers: number; upgradeLevels: number }[] = [];
-  /** Terrain names by tile, from `tile` queries. Terrain doesn't change. */
-  const terrain = new Map<string, string | null>();
-  const terrainAsked = new Map<string, Promise<void>>();
+  /**
+   * The simulation's build rules' answers (a reason code, or null for yes), by
+   * `can-build` query. Forgotten whenever something is built or removed.
+   */
+  const verdicts = new Map<string, string | null>();
+  const verdictsAsked = new Map<string, Promise<void>>();
+  let thingsSignature = '';
+  /** The last build-rule rejection the player was told about; -1 before the first snapshot. */
+  let lastRejection = -1;
 
   // ---- Elements ---------------------------------------------------------
   const topbar = el('div', { id: 'ui-top' });
@@ -242,34 +258,40 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     renderer.setHighlights(list);
   }
 
-  const tileKey = (col: number, row: number) => `${col},${row}`;
-  /** Ask the simulation for a tile's terrain once; resolves when the answer is in. */
-  function askTerrain(col: number, row: number): Promise<void> {
-    const k = tileKey(col, row);
-    let asked = terrainAsked.get(k);
+  /** Ask the simulation's build rules about a tile once; resolves when the answer is in. */
+  function askRules(blueprint: Blueprint, col: number, row: number): Promise<void> {
+    const k = canBuildQuery(blueprint, col, row);
+    let asked = verdictsAsked.get(k);
     if (!asked) {
-      asked = query<{ terrain: string | null }>(`tile ${col} ${row}`).then((t) => {
-        terrain.set(k, t ? t.terrain : null);
-        if (hover && tileKey(hover.col, hover.row) === k) onHover();
+      asked = query<{ reason: string | null }>(k).then((v) => {
+        // An answer for a map that changed meanwhile is stale: ask again next time.
+        if (verdictsAsked.get(k) !== asked) return;
+        verdicts.set(k, v ? v.reason : 'off-map');
+        if (placing && hover && canBuildQuery(placing, hover.col, hover.row) === k) onHover();
       });
-      terrainAsked.set(k, asked);
+      verdictsAsked.set(k, asked);
     }
     return asked;
   }
   function placementAt(col: number, row: number) {
-    const k = tileKey(col, row);
-    if (!terrain.has(k)) void askTerrain(col, row);
-    return checkPlacement(placing!, col, row, terrain.get(k), index);
+    const k = canBuildQuery(placing!, col, row);
+    if (!verdicts.has(k)) void askRules(placing!, col, row);
+    return placementVerdict(verdicts.get(k));
   }
 
-  /** Place the current blueprint on a tile, waiting for the ground check if it is still on its way. */
+  /**
+   * Place the current blueprint on a tile, waiting for the rules' answer if it
+   * is still on its way. The simulation checks the command again when it runs.
+   */
   async function placeAt(col: number, row: number, keepTool: boolean): Promise<void> {
     const blueprint = placing;
     if (!blueprint) return;
-    if (!terrain.has(tileKey(col, row))) await askTerrain(col, row);
+    const k = canBuildQuery(blueprint, col, row);
+    // An answer can go stale on its way if the map changes; then ask again.
+    for (let tries = 0; tries < 3 && !verdicts.has(k); tries++) await askRules(blueprint, col, row);
     // The player may have picked another tool meanwhile.
     if (placing !== blueprint) return;
-    const check = checkPlacement(blueprint, col, row, terrain.get(tileKey(col, row)), index);
+    const check = placementVerdict(verdicts.get(k));
     if (!check.ok) {
       say(check.reason);
       return;
@@ -681,6 +703,18 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     renderBuildBar();
   });
 
+  /** Say why a place command did nothing, once per rejection. */
+  function tellRejections(rejections: readonly BuildRejection[]): void {
+    const newest = rejections.at(-1)?.seq ?? 0;
+    // The first snapshot may carry old rejections from before this page loaded.
+    const quiet = lastRejection < 0;
+    if (newest <= lastRejection) return;
+    lastRejection = newest;
+    if (quiet) return;
+    const r = rejections.at(-1)!;
+    say(`Not built at ${r.col}, ${r.row}: ${reasonText(r.reason)}`);
+  }
+
   return {
     update(snapshot: Snapshot) {
       const m = snapshot.modules;
@@ -697,6 +731,14 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         logistics: snap.logistics,
       });
       if (wasFounded !== index.founded) renderBuildBar();
+      // Something was built or removed: the rules may answer differently now.
+      const signature = [...index.things.keys()].sort().join(';');
+      if (signature !== thingsSignature) {
+        thingsSignature = signature;
+        verdicts.clear();
+        verdictsAsked.clear();
+      }
+      tellRejections((m['world'] as WorldSnapshot | undefined)?.rejections ?? []);
       if (selected) {
         selected = index.same(selected) ?? null;
         if (!selected) detail = null;

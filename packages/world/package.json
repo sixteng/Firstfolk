@@ -9,5 +9,8 @@
   },
   "dependencies": {
     "@game/sim": "*"
+  },
+  "devDependencies": {
+    "@game/time": "*"
   }
 }

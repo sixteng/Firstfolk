@@ -47,21 +47,6 @@ export class MapIndex {
     return this.things.get(key(col, row));
   }
 
-  /** The depot whose area covers a tile, nearest first, or undefined. */
-  coveringDepot(col: number, row: number): DepotSnapshot | undefined {
-    const a = offsetToAxial(col, row);
-    let best: DepotSnapshot | undefined;
-    let bestDistance = Infinity;
-    for (const d of this.depots) {
-      const k = hexDistance(a, offsetToAxial(d.col, d.row));
-      if (k <= d.radius && k < bestDistance) {
-        best = d;
-        bestDistance = k;
-      }
-    }
-    return best;
-  }
-
   /** Find a selected thing again in a newer index. */
   same(thing: Thing): Thing | undefined {
     for (const t of this.things.values()) if (t.kind === thing.kind && t.id === thing.id) return t;
@@ -69,32 +54,36 @@ export class MapIndex {
   }
 }
 
-const WATER = new Set(['deep-water', 'shallow-water']);
+/** The simulation's name for what a blueprint puts down (see `can-build`). */
+export function buildKind(blueprint: Blueprint): 'hq' | 'house' | 'depot' | 'building' {
+  return blueprint.kind === 'found' ? 'hq' : blueprint.kind;
+}
+
+/** The query that asks the simulation's build rules about a tile. */
+export function canBuildQuery(blueprint: Blueprint, col: number, row: number): string {
+  return `can-build ${buildKind(blueprint)} ${col} ${row}`;
+}
+
+/** Words for the build rules' reason codes. A code a mod adds shows as itself. */
+const REASONS: Record<string, string> = {
+  'off-map': 'Off the map',
+  water: "Can't build on water",
+  'bad-ground': "Can't build on this ground",
+  'too-steep': 'Too steep to build on',
+  occupied: 'Something already stands here',
+  'not-walkable': 'Porters could not reach a depot here',
+  'no-depot': 'No depot reaches here: place a depot nearby first',
+  'already-founded': 'The settlement is founded already',
+};
+export const reasonText = (code: string): string => REASONS[code] ?? code;
 
 /**
- * Whether a blueprint can go on a tile, and why not. `terrain` is the tile's
- * terrain name, or undefined while the answer is on its way from the simulation.
+ * Whether a blueprint can go on a tile, from the simulation's answer: a reason
+ * code, null if it can, or undefined while the answer is on its way.
  */
-export function checkPlacement(
-  blueprint: Blueprint,
-  col: number,
-  row: number,
-  terrain: string | null | undefined,
-  index: MapIndex,
-): { ok: boolean; reason: string } {
-  if (terrain === undefined) return { ok: false, reason: 'Checking the ground…' };
-  if (terrain === null) return { ok: false, reason: 'Off the map' };
-  if (WATER.has(terrain)) return { ok: false, reason: "Can't build on water" };
-  if (index.at(col, row)) return { ok: false, reason: 'Something already stands here' };
-  if (blueprint.kind === 'found' && index.founded) {
-    return { ok: false, reason: 'The settlement is founded already' };
-  }
-  // The HQ may go anywhere: its settlers join a network once a depot reaches it.
-  if (blueprint.kind === 'depot' || blueprint.kind === 'found') return { ok: true, reason: '' };
-  if (!index.coveringDepot(col, row)) {
-    return { ok: false, reason: 'No depot reaches here: place a depot nearby first' };
-  }
-  return { ok: true, reason: '' };
+export function placementVerdict(reason: string | null | undefined): { ok: boolean; reason: string } {
+  if (reason === undefined) return { ok: false, reason: 'Checking the ground�' };
+  return reason === null ? { ok: true, reason: '' } : { ok: false, reason: reasonText(reason) };
 }
 
 /** The console line that places a blueprint: the same sim command the dev console sends. */

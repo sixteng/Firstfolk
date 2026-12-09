@@ -91,6 +91,10 @@
         "stockPerTile": 2,
         "maxStockPerBody": 20000,
         "recoverPercentPerDay": 5
+      },
+      "build": {
+        "unbuildableTerrains": ["deep-water", "shallow-water"],
+        "maxSlope": 3
       }
     },
     "resources": {
