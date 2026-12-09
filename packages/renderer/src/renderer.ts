@@ -86,14 +86,25 @@ export interface FrameFigure {
 
 /** How a highlighted tile is drawn. */
 export type HighlightStyle =
-  'hover' | 'valid' | 'invalid' | 'selected' | 'area' | 'planned' | 'ghost' | 'unserved' | 'site' | 'find';
+  | 'zone'
+  | 'hover'
+  | 'valid'
+  | 'invalid'
+  | 'selected'
+  | 'area'
+  | 'planned'
+  | 'ghost'
+  | 'unserved'
+  | 'site'
+  | 'find';
 
 /**
  * A tile the UI wants marked, for hover, placement previews and selection.
- * Area styles (`area`, `planned`, `ghost`) also draw a rim around each area
+ * Area styles (`zone`, `area`, `planned`, `ghost`) also draw a rim around each area
  * their tiles make up. A tile may be listed more than once: overlapping areas
  * show darker there. `unserved` marks tiles inside an area that its porters
- * can't reach (below a cliff, across water).
+ * can't reach (below a cliff, across water). `zone` is the start zone the
+ * headquarters must go in.
  */
 export interface Highlight {
   col: number;

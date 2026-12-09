@@ -178,6 +178,7 @@ const REASONS: Record<string, string> = {
   'not-walkable': 'Porters could not reach a depot here',
   'no-depot': 'No depot reaches here: place a depot nearby first',
   'already-founded': 'The settlement is founded already',
+  'outside-start-zone': 'Outside your start area: place the headquarters inside the marked zone',
   doorway: "Would block another building's door",
   'no-door': 'No room for a door here',
   'seals-in': 'Would wall a building in',
@@ -210,6 +211,27 @@ export function tilesAround(col: number, row: number, radius: number): { col: nu
     }
   }
   return out;
+}
+
+/**
+ * The start zone as highlights: every tile within `radius` of a start, once
+ * (zones of several starts may overlap). Shown while placing the headquarters.
+ */
+export function startZoneHighlights(zone: {
+  radius: number;
+  starts: readonly { col: number; row: number }[];
+}): Highlight[] {
+  const seen = new Set<string>();
+  const list: Highlight[] = [];
+  for (const s of zone.starts) {
+    for (const t of tilesAround(s.col, s.row, zone.radius)) {
+      const k = key(t.col, t.row);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      list.push({ ...t, style: 'zone' });
+    }
+  }
+  return list;
 }
 
 /** Area radius of what a blueprint puts down, if it is a depot (or the HQ). */

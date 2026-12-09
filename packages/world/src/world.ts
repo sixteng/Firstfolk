@@ -257,6 +257,8 @@ export interface WorldSnapshot {
   terrains?: string[];
   overview?: WorldOverview | null;
   starts?: Offset[];
+  /** Where the HQ may go: within `radius` tiles of a start. Left out when it may go anywhere. */
+  startZone?: { radius: number; starts: Offset[] };
   depositKinds?: string[];
   matureTreeStage?: number;
   /** Chunks changed by the game since the previous snapshot. */
@@ -309,6 +311,10 @@ function checkConfig(config: WorldConfig): void {
   for (const t of mountain.terrains) terrainId(config, t);
   if (!Number.isInteger(mountain.maxSlope) || mountain.maxSlope < 0) {
     throw new Error('build.mountain.maxSlope must be a non-negative integer');
+  }
+  const zone = config.build.startZoneRadius;
+  if (zone !== undefined && !(Number.isInteger(zone) && zone >= 0)) {
+    throw new Error('build.startZoneRadius must be a non-negative integer');
   }
   if (!Number.isInteger(config.cliffStep) || config.cliffStep < 1) {
     throw new Error('cliffStep must be a positive integer');
@@ -542,6 +548,31 @@ function groundVeto(state: WorldState, config: WorldConfig): BuildVeto {
       return null;
     },
   };
+}
+
+/**
+ * The start zone: the HQ goes within `startZoneRadius` tiles of a start
+ * position, so the fair start the map made (clay, iron, salt in reach) is the
+ * one the player gets. Runs after the other rules, so "already founded" and
+ * bad ground win.
+ */
+function startZoneVeto(state: WorldState, radius: number): BuildVeto {
+  return {
+    id: 'world/start-zone',
+    priority: 300,
+    check(col, row, kind) {
+      if (kind !== 'hq' || radius <= 0 || state.starts.length === 0) return null;
+      return startZoneDistance(state.starts, col, row) <= radius ? null : 'outside-start-zone';
+    },
+  };
+}
+
+/** Steps from a tile to the nearest start position. */
+function startZoneDistance(starts: readonly Offset[], col: number, row: number): number {
+  const here = offsetToAxial(col, row);
+  let best = Infinity;
+  for (const s of starts) best = Math.min(best, hexDistance(here, offsetToAxial(s.col, s.row)));
+  return best;
 }
 
 /** A building's kind word in console queries: "building" or "building:<type>". */
@@ -786,6 +817,7 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
       footprint: layers.registerDense({ id: FOOTPRINT_LAYER, type: 'u8', owner: 'world', shown: true }),
     };
     state.build.add(groundVeto(state, config));
+    state.build.add(startZoneVeto(state, config.build.startZoneRadius ?? 0));
     state.build.add(
       footprintVeto(
         state,
@@ -1207,6 +1239,10 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
       chunks: state.layers.takeDirtyChunks().map((index) => chunkData(state, index)),
       rejections: state.build.rejections.map((r) => ({ ...r })),
     };
+    const zone = ctx.config.build.startZoneRadius ?? 0;
+    if (zone > 0 && state.starts.length > 0) {
+      snapshot.startZone = { radius: zone, starts: state.starts.map((s) => ({ ...s })) };
+    }
     if (!overviewSent.has(state)) {
       overviewSent.add(state);
       snapshot.terrains = [...ctx.config.terrains];

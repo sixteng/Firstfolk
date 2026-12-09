@@ -30,6 +30,7 @@ import {
   canBuildQuery,
   areaHighlights,
   depotAreaHighlights,
+  startZoneHighlights,
   depotReachQuery,
   MapIndex,
   networkNote,
@@ -120,6 +121,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   let index = new MapIndex({});
   let snap: UiSnapshot = {};
   let placing: Blueprint | null = null;
+  /** Where the headquarters may go (from the world snapshot); null: anywhere. */
+  let startZone: WorldSnapshot['startZone'] | null = null;
   /** A marker stake (a mineral find) the player clicked: its panel shows when nothing else is selected. */
   let marker: FindAt | null = null;
   /** The map resources buildings work (the `resources` query), for work areas and mine rules. */
@@ -492,6 +495,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       const best = marker.survey?.best;
       if (best) list.push({ ...best, style: 'valid' });
     }
+    // The headquarters goes inside the start zone: mark it while placing one.
+    if (placing?.id === 'headquarters' && startZone && !index.founded)
+      list.push(...startZoneHighlights(startZone));
     if (placing && hover) {
       // Every depot's area in its network's colour, depots being built, and a new depot's own area.
       const radius = blueprintRadius(placing);
@@ -1608,7 +1614,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         verdictsAsked.clear();
         reaches.clear();
       }
-      tellRejections((m['world'] as WorldSnapshot | undefined)?.rejections ?? []);
+      const world = m['world'] as WorldSnapshot | undefined;
+      startZone = world?.startZone ?? null;
+      tellRejections(world?.rejections ?? []);
       tellUnlocks(snap.unlocks?.recent ?? []);
       tellLeaving();
       showDefeat();

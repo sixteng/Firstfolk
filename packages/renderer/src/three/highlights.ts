@@ -7,6 +7,8 @@ const SQRT3 = 1.7320508075688772;
 
 /** Colour and opacity per highlight style. */
 const STYLES: Record<HighlightStyle, { color: number; opacity: number; lift: number; rim?: number }> = {
+  /** The start zone the HQ must go in, while placing it. Drawn first, under everything. */
+  zone: { color: 0xffd98a, opacity: 0.16, lift: 0.025, rim: 1 },
   area: { color: 0x7fc4ff, opacity: 0.3, lift: 0.03, rim: 1 },
   planned: { color: 0xf4ead2, opacity: 0.12, lift: 0.035, rim: 0.4 },
   ghost: { color: 0xfff6dc, opacity: 0.32, lift: 0.04, rim: 1 },

@@ -105,7 +105,8 @@
           "terrains": ["mountain"],
           "buildings": ["quarry", "coal-mine", "iron-mine", "salt-works", "prospector"],
           "maxSlope": 4
-        }
+        },
+        "startZoneRadius": 8
       },
       "surfaceHintPercent": 33,
       "cliffStep": 4

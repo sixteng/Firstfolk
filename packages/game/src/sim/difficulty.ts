@@ -36,8 +36,8 @@ export const DIFFICULTIES: readonly DifficultyOption[] = [
   {
     id: 'sandbox',
     label: 'Sandbox',
-    help: 'Normal rules, but the settlement never falls: no defeat.',
-    layer: { outcome: { defeat: false } },
+    help: 'Normal rules, but the settlement never falls: no defeat. The headquarters may go anywhere on the map.',
+    layer: { outcome: { defeat: false }, world: { build: { startZoneRadius: 0 } } },
   },
 ];
 

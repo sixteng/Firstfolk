@@ -2,6 +2,7 @@ import type { BuildRejection } from '@game/world';
 import { describe, expect, it } from 'vitest';
 import { SimConsole } from '../console/simConsole';
 import { createGameSim, FOUND_AT_START } from './createGameSim';
+import { difficultyConfig } from './difficulty';
 
 const flat = {
   id: 'small-flat',
@@ -88,5 +89,33 @@ describe('placement rules in the simulation', () => {
       expect(canBuild(c, 'house', hq!.col, hq!.row)).toBe('occupied');
       expect(canBuild(c, 'hq', home!.col + 8, home!.row)).toBe('already-founded');
     }
+  });
+
+  it('keeps the HQ inside the start zone around the start position', () => {
+    const { sim } = createGameSim(5, [flat]);
+    const c = new SimConsole(sim, { seed: 5 });
+    const [home] = (c.exec('map').value as { starts: { col: number; row: number }[] }).starts;
+    const { col, row } = home!;
+    // The base game's zone: 8 tiles around the start.
+    expect(canBuild(c, 'hq', col + 8, row)).toBeNull();
+    expect(canBuild(c, 'hq', col - 8, row)).toBeNull();
+    expect(canBuild(c, 'hq', col + 9, row)).toBe('outside-start-zone');
+    expect(canBuild(c, 'hq', col, row - 12)).toBe('outside-start-zone');
+    // Only the HQ: depots and the rest follow their own rules.
+    expect(canBuild(c, 'depot', col + 9, row)).toBeNull();
+
+    c.exec(`found ${col + 9} ${row}; step`);
+    expect(c.exec('depots').value).toHaveLength(0);
+    const rejected = c.exec('rejections').value as BuildRejection[];
+    expect(rejected.map((r) => [r.kind, r.reason])).toEqual([['hq', 'outside-start-zone']]);
+    c.exec(`found ${col + 8} ${row}; step`);
+    expect(c.exec('depots').value).toMatchObject([{ col: col + 8, row, hq: true }]);
+  });
+
+  it('lets the HQ go anywhere in a sandbox game', () => {
+    const { sim } = createGameSim(5, [flat], [difficultyConfig('sandbox')]);
+    const c = new SimConsole(sim, { seed: 5 });
+    const [home] = (c.exec('map').value as { starts: { col: number; row: number }[] }).starts;
+    expect(canBuild(c, 'hq', home!.col + 20, home!.row)).toBeNull();
   });
 });

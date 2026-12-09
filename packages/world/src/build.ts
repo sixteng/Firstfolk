@@ -40,6 +40,11 @@ export interface BuildConfig {
     /** Steepest height step to a neighbour there (instead of maxSlope). */
     maxSlope: number;
   };
+  /**
+   * The HQ must stand within this many tiles of a start position: the area
+   * the map's fair start was made for. 0 or left out: anywhere (sandbox).
+   */
+  startZoneRadius?: number;
 }
 
 /** A place command the rules turned down, for the player's HUD. */
