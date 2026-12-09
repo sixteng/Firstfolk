@@ -102,7 +102,7 @@ describe('placement', () => {
   });
 
   it('checks trade houses with the building rules and indexes them for selection', () => {
-    expect(canBuildQuery({ id: 'trade-house' }, 3, 4)).toBe('can-build building 3 4');
+    expect(canBuildQuery({ id: 'trade-house' }, 3, 4)).toBe('can-build building 3 4 trade-house');
     const withTrade = new MapIndex({
       trade: {
         houses: [{ id: 3, col: 9, row: 12, network: 0, priority: 0, caravans: 2, wanted: 2, links: [] }],

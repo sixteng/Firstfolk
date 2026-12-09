@@ -12,6 +12,7 @@ import type { Highlight, Renderer } from '@game/renderer';
 import type { Snapshot } from '@game/sim';
 import type { TimeSnapshot } from '@game/time';
 import type { TradeSnapshot } from '@game/trade';
+import type { UnlocksSnapshot } from '@game/unlocks';
 import type { BuildRejection } from '@game/world';
 import { fail, ok, type ConsoleResult } from '../console/format';
 import { DEFAULT_PREFS, isKey } from '../shell/prefs';
@@ -29,6 +30,7 @@ export interface UiModules {
   trade: TradeSnapshot;
   production: ProductionSnapshot;
   knowledge: KnowledgeSnapshot;
+  unlocks: UnlocksSnapshot;
   world: { rejections: BuildRejection[] };
 }
 
