@@ -293,7 +293,7 @@ export function createStockWindow(host: StockWindowHost, goodsSeen: () => string
         'aria-label': 'What happens to what is here already',
         disabled: rule === 'allow',
       },
-      el('option', { value: 'deny' }, 'Keep what is here'),
+      el('option', { value: 'deny' }, 'Keep it'),
       el('option', { value: 'clear' }, 'Clear it out'),
     );
     what.value = rule === 'clear' ? 'clear' : 'deny';
