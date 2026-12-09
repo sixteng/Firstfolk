@@ -1,4 +1,28 @@
 {
+ "depot-0": {
+  "meshHash": "f25f4eed5e9b798c",
+  "image": "depot-0.jpg"
+ },
+ "depot-1": {
+  "meshHash": "a50abc33f5880034",
+  "image": "depot-1.jpg"
+ },
+ "depot-2": {
+  "meshHash": "9ca5081035e058fe",
+  "image": "depot-2.jpg"
+ },
+ "house-0": {
+  "meshHash": "c6b866a3328734d8",
+  "image": "house-0.jpg"
+ },
+ "house-1": {
+  "meshHash": "38b09898b037fdc3",
+  "image": "house-1.jpg"
+ },
+ "house-2": {
+  "meshHash": "be9625b5cb25c256",
+  "image": "house-2.jpg"
+ },
  "quarry": {
   "meshHash": "21a31aa9ff350ffb",
   "image": "quarry.jpg"

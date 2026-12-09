@@ -5,6 +5,30 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ## building
 
+### Depot (level 0) (`depot-0`)
+
+![depot-0](depot-0.jpg)
+
+### Depot (level 1) (`depot-1`)
+
+![depot-1](depot-1.jpg)
+
+### Depot (level 2) (`depot-2`)
+
+![depot-2](depot-2.jpg)
+
+### House (level 0) (`house-0`)
+
+![house-0](house-0.jpg)
+
+### House (level 1) (`house-1`)
+
+![house-1](house-1.jpg)
+
+### House (level 2) (`house-2`)
+
+![house-2](house-2.jpg)
+
 ### Quarry (`quarry`)
 
 ![quarry](quarry.jpg)
