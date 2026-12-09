@@ -499,6 +499,19 @@ def render_alive(meta, results, path, samples=64):
     return path
 
 
+def render_turns(meta, results, out_dir):
+    """Buildings turn in 60-degree steps on their hex and the camera never turns, so backs and sides
+    show in the game: variant 0, finished, at 0, 60 .. 300 degrees -> extra/<id>-turns.jpg."""
+    b0 = filtered([r for r in results if r[1] in (None, "summer")][0][2], 5)
+    turned = []
+    for k in range(6):
+        b = b0.copy()
+        bmesh.ops.rotate(b, cent=(0, 0, 0), matrix=Matrix.Rotation(math.radians(60 * k), 3, 'Z'), verts=b.verts[:])
+        turned.append((k, None, b, {}, stats(b)))
+    m = {**meta, "id": f"{meta['id']}-turns", "kind": "turns"}
+    return render_sheet(m, turned, out_dir)
+
+
 # ---------------------------------------------------------------- main
 def main(argv):
     args = [a for a in argv if not a.startswith("--")]
@@ -539,6 +552,11 @@ def main(argv):
                 custom(meta, results, ref_img)
             else:
                 render_sheet(meta, results, REF_DIR)
+            if meta["kind"] == "building":   # backs and sides: buildings turn on their hex
+                turns = render_turns(meta, results, os.path.join(REF_DIR, "extra"))
+                if os.path.isdir(SHARED_REVIEW):
+                    import shutil
+                    shutil.copy(turns, os.path.join(SHARED_REVIEW, os.path.basename(turns)))
             if has_life(meta, results) and not custom:   # ASSET_SPEC "Life effects": night picture with the markers
                                                          # (a custom reference hook renders its own)
                 alive = render_alive(meta, results, os.path.join(REF_DIR, "extra", f"{aid}-alive.jpg"))
@@ -558,6 +576,8 @@ def main(argv):
                 hook(meta, results, ref_img)
             else:
                 render_sheet(meta, results, REF_DIR)
+            if meta["kind"] == "building":
+                render_turns(meta, results, os.path.join(REF_DIR, "extra"))
             if has_life(meta, results) and not getattr(meta["_mod"], "reference", None):
                 render_alive(meta, results, os.path.join(REF_DIR, "extra", f"{aid}-alive.jpg"))
         tris = [r[4]["tris"] for r in results]

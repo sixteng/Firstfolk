@@ -134,3 +134,13 @@ The art director reviews the reference image against this spec before anything i
 - Settler animation format (skinned glTF vs vertex animation textures) is decided with the renderer.
 - LODs: none yet; at map zoom buildings become icons.
 - Keep fires clear of work spots: a `work_<n>` must not stand between the camera and a `_FIRE` face (the worker hides the fire). Put the worker beside the fire, facing it.
+
+## Every side counts (buildings turn on their hex)
+
+Buildings turn in 60-degree steps and the camera never turns, so every side of a building is seen in the game.
+
+- The building must be recognisable from all six turns: the job prop or yard must show from at least five of them (it may wrap around a corner, sit on a gable end, or poke above the roof line).
+- No blank walls: every wall face has a window, a door, a lean-to, a stack, a rack or a prop.
+- The player colour shows from every side (a ridge pennant or a banner on a gable).
+- The back is a second front: a back door, a woodpile, a water butt, a rear yard that fits the job. Two buildings must not have the same back.
+- Reference: build.py renders `art/reference/extra/<id>-turns.jpg`, variant 0 finished at 0, 60 .. 300 degrees. Check it like the main sheet.
