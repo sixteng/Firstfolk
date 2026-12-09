@@ -61,6 +61,7 @@ export const UI_CSS = `
 #ui-palette .ff-card .cost { display: flex; gap: 6px; justify-content: center; font-size: 12px; color: var(--ff-ink-soft); }
 #ui-palette .ff-card .free { font-style: italic; }
 #ui-palette .ff-card .makes { display: flex; gap: 2px; align-items: center; font-size: 11px; color: var(--ff-ink-soft); }
+#ui-palette .ff-card .makes img.ff-icon { width: 28px; height: 28px; }
 #ui-palette .ff-tabs > button { font-size: 13px; }
 /* a good's picture beside an amount or a name */
 .ff .ff-good { display: inline-flex; align-items: center; gap: 1px; font-variant-numeric: tabular-nums; font-weight: 700; }
@@ -68,7 +69,7 @@ export const UI_CSS = `
 .ff img.ff-icon, .ff i.ff-icon { width: 22px; height: 22px; object-fit: contain; vertical-align: middle; }
 .ff i.ff-icon.missing { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--ff-plank); margin: 0 4px; }
 .ff .ff-chip img.ff-icon { width: 18px; height: 18px; margin: -2px 0; }
-.ui-panel .goods { display: inline-flex; flex-wrap: wrap; gap: 4px 8px; justify-content: flex-end; white-space: normal; }
+.ui-panel .goods { display: inline-flex; flex-wrap: wrap; gap: 4px 8px; justify-content: flex-end; white-space: normal; padding-right: 4px; }
 .ui-panel .info-pic { display: flex; justify-content: center; margin: -6px 0 4px; }
 .ui-panel .ff-info-pic { width: 120px; height: 120px; object-fit: contain; filter: drop-shadow(0 3px 2px rgb(60 35 15 / 0.35)); }
 #ui-palette[hidden], .ui-panel[hidden], #ui-tip[hidden], #ui-toast[hidden] { display: none; }

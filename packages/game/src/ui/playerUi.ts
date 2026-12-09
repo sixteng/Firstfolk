@@ -239,7 +239,12 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       .join(' · ');
     const button = el(
       'button',
-      { class: `ff-card${isPlacing(b) ? ' active' : ''}`, title: hint, 'data-id': item.id },
+      {
+        class: `ff-card${isPlacing(b) ? ' active' : ''}`,
+        title: hint,
+        'aria-label': `${buildingName(item.id)}. ${hint}`,
+        'data-id': item.id,
+      },
       el('span', { class: 'pic' }, icon(item.id, buildingName(item.id), 'ff-card-pic')),
       el('span', { class: 'name' }, buildingName(item.id)),
       el(
