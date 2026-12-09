@@ -11,6 +11,10 @@
   "meshHash": "0ad323220d1e9576",
   "image": "bricks.jpg"
  },
+ "bush": {
+  "meshHash": "a753cf1b04d89dd8",
+  "image": "bush.jpg"
+ },
  "charcoal": {
   "meshHash": "8ba16005a9545c78",
   "image": "charcoal.jpg"
@@ -50,6 +54,14 @@
  "flour": {
   "meshHash": "277f7b65a2931f8e",
   "image": "flour.jpg"
+ },
+ "flowers": {
+  "meshHash": "49159559d8e97157",
+  "image": "flowers.jpg"
+ },
+ "grass-tuft": {
+  "meshHash": "786bea5ab59c439b",
+  "image": "grass-tuft.jpg"
  },
  "hat-baker": {
   "meshHash": "05633f90e5f6bf81",
@@ -135,6 +147,14 @@
   "meshHash": "21a31aa9ff350ffb",
   "image": "quarry.jpg"
  },
+ "reeds": {
+  "meshHash": "946bfa968b355b38",
+  "image": "reeds.jpg"
+ },
+ "rock": {
+  "meshHash": "c1b25097b414159d",
+  "image": "rock.jpg"
+ },
  "salt": {
   "meshHash": "edcaed317b070c34",
   "image": "salt.jpg"
@@ -154,6 +174,26 @@
  "stone": {
   "meshHash": "fa12a587d8eafed1",
   "image": "stone.jpg"
+ },
+ "stone-outcrop-0": {
+  "meshHash": "2976a3606fb5b053",
+  "image": "stone-outcrop-0.jpg"
+ },
+ "stone-outcrop-1": {
+  "meshHash": "71024b207605c788",
+  "image": "stone-outcrop-1.jpg"
+ },
+ "stone-outcrop-2": {
+  "meshHash": "0acbd577f4c68ad2",
+  "image": "stone-outcrop-2.jpg"
+ },
+ "stone-outcrop-3": {
+  "meshHash": "8a6430f3890e616f",
+  "image": "stone-outcrop-3.jpg"
+ },
+ "stump": {
+  "meshHash": "1774240f7afbb486",
+  "image": "stump.jpg"
  },
  "tool-axe": {
   "meshHash": "cb5cd4e87ad276d5",
@@ -178,6 +218,54 @@
  "tools": {
   "meshHash": "d0b1fac1963874d5",
   "image": "tools.jpg"
+ },
+ "tree-leafy-0": {
+  "meshHash": "175b621099712384",
+  "image": "tree-leafy-0.jpg"
+ },
+ "tree-leafy-1": {
+  "meshHash": "82f58fc699bfe049",
+  "image": "tree-leafy-1.jpg"
+ },
+ "tree-leafy-2": {
+  "meshHash": "bc740bbba8f1ad78",
+  "image": "tree-leafy-2.jpg"
+ },
+ "tree-leafy-3": {
+  "meshHash": "21179b8de8f951a3",
+  "image": "tree-leafy-3.jpg"
+ },
+ "tree-pine-0": {
+  "meshHash": "60a0e2e088e97bc0",
+  "image": "tree-pine-0.jpg"
+ },
+ "tree-pine-1": {
+  "meshHash": "b53731ae404a196f",
+  "image": "tree-pine-1.jpg"
+ },
+ "tree-pine-2": {
+  "meshHash": "e1a7dea90cf66ffe",
+  "image": "tree-pine-2.jpg"
+ },
+ "tree-pine-3": {
+  "meshHash": "036d66d8adab8c22",
+  "image": "tree-pine-3.jpg"
+ },
+ "tree-spruce-0": {
+  "meshHash": "e4b75e15f8a7c068",
+  "image": "tree-spruce-0.jpg"
+ },
+ "tree-spruce-1": {
+  "meshHash": "592328ced8f1af0a",
+  "image": "tree-spruce-1.jpg"
+ },
+ "tree-spruce-2": {
+  "meshHash": "de20ae5455474c68",
+  "image": "tree-spruce-2.jpg"
+ },
+ "tree-spruce-3": {
+  "meshHash": "f47da3e27726816a",
+  "image": "tree-spruce-3.jpg"
  },
  "water": {
   "meshHash": "159b73b66841af88",

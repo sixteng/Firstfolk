@@ -151,6 +151,96 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![wool](wool.jpg)
 
+## nature
+
+### Bush (`bush`)
+
+![bush](bush.jpg)
+
+### Wild flowers (`flowers`)
+
+![flowers](flowers.jpg)
+
+### Grass tuft (`grass-tuft`)
+
+![grass-tuft](grass-tuft.jpg)
+
+### Reeds (`reeds`)
+
+![reeds](reeds.jpg)
+
+### Rock (`rock`)
+
+![rock](rock.jpg)
+
+### Stone outcrop (full) (`stone-outcrop-0`)
+
+![stone-outcrop-0](stone-outcrop-0.jpg)
+
+### Stone outcrop (worked) (`stone-outcrop-1`)
+
+![stone-outcrop-1](stone-outcrop-1.jpg)
+
+### Stone outcrop (half gone) (`stone-outcrop-2`)
+
+![stone-outcrop-2](stone-outcrop-2.jpg)
+
+### Stone outcrop (rubble) (`stone-outcrop-3`)
+
+![stone-outcrop-3](stone-outcrop-3.jpg)
+
+### Tree stump (`stump`)
+
+![stump](stump.jpg)
+
+### Broadleaf tree (sapling) (`tree-leafy-0`)
+
+![tree-leafy-0](tree-leafy-0.jpg)
+
+### Broadleaf tree (young) (`tree-leafy-1`)
+
+![tree-leafy-1](tree-leafy-1.jpg)
+
+### Broadleaf tree (mature) (`tree-leafy-2`)
+
+![tree-leafy-2](tree-leafy-2.jpg)
+
+### Broadleaf tree (old) (`tree-leafy-3`)
+
+![tree-leafy-3](tree-leafy-3.jpg)
+
+### Pine (sapling) (`tree-pine-0`)
+
+![tree-pine-0](tree-pine-0.jpg)
+
+### Pine (young) (`tree-pine-1`)
+
+![tree-pine-1](tree-pine-1.jpg)
+
+### Pine (mature) (`tree-pine-2`)
+
+![tree-pine-2](tree-pine-2.jpg)
+
+### Pine (old) (`tree-pine-3`)
+
+![tree-pine-3](tree-pine-3.jpg)
+
+### Spruce (north) (sapling) (`tree-spruce-0`)
+
+![tree-spruce-0](tree-spruce-0.jpg)
+
+### Spruce (north) (young) (`tree-spruce-1`)
+
+![tree-spruce-1](tree-spruce-1.jpg)
+
+### Spruce (north) (mature) (`tree-spruce-2`)
+
+![tree-spruce-2](tree-spruce-2.jpg)
+
+### Spruce (north) (old) (`tree-spruce-3`)
+
+![tree-spruce-3](tree-spruce-3.jpg)
+
 ## prop
 
 ### Hat (baker) (`hat-baker`)
