@@ -18,6 +18,8 @@ META = {
     "size": "small",
     "variants": 6,
     "name": "Bakery",
+    # life effects (ASSET_SPEC): hearth smoke from the cottage chimney, light from the oven mouth
+    "effects": {"smoke_0": {"kind": "hearth", "rate": 1.0}, "glow_0": {"radius": 1.0}},
 }
 
 
@@ -59,6 +61,8 @@ def build(a):
     kit.gable_roof(p, w, d, pitch, z0 + hgt, oh=r.uniform(.26, .32), kind=roof, cx=cx)
     p.stage = 4.5
     st.chimney(p, cx + w / 2 - .35, .3, z0 + hgt + .25, 1.05)
+    a.socket("smoke_0", (cx + w / 2 - .35, .3, z0 + hgt + .25 + 1.05 - .25 + .07))
+    a.socket("glow_0", (ox, my - .45, 0))
 
     p.stage = 5
     if canopy:   # a low plank lean-to behind the oven, over the fuel pile

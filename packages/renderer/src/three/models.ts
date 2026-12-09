@@ -9,6 +9,7 @@ import {
   type PlaceholderSpec,
 } from '../assets';
 import { parseGlb, type GlbPrimitive } from './glb';
+import { hubMotions } from './life';
 import { NEVER, SoupBuilder, soupFromGlb, soupFromStages, type Soup } from './soup';
 
 /** A drawable model: geometry with `stage` and `glow` attributes, shared by every mesh that draws it. */
@@ -274,14 +275,7 @@ export class ModelLibrary {
   /** Start loading every model in the manifest for every season. */
   preload(): void {
     const m = this.manifest;
-    const specs: ModelSpec[] = [
-      ...Object.values(m.buildings),
-      m.depot,
-      m.house,
-      m.hq,
-      m.porter,
-      m.worker,
-    ];
+    const specs: ModelSpec[] = [...Object.values(m.buildings), m.depot, m.house, m.hq, m.porter, m.worker];
     for (const season of artSeasons(m)) {
       for (const spec of specs) {
         this.spec(spec, season);
@@ -344,11 +338,16 @@ export class ModelLibrary {
       const path = modelPath(m, spec.variants[variant]!, season);
       const file = this.file(path);
       if (file) {
-        // A mill's sails turn about the hub the catalog names for this variant.
-        const hub = spec.sockets?.[variant]?.['sail_hub'];
+        // Moving parts turn or pump about the hubs the catalog names for this variant;
+        // a mill whose art has no _MOVE yet turns its sails about `sail_hub`.
+        const sockets = spec.sockets?.[variant];
         const model = this.cached(
-          `model:${path}:${scale}${hub ? ':spin' : ''}`,
-          () => soupFromGlb(file, scale, hub),
+          `model:${path}:${scale}:life`,
+          () =>
+            soupFromGlb(file, scale, {
+              hubs: hubMotions(sockets, spec.effects, scale),
+              sail: sockets?.['sail_hub'],
+            }),
           true,
         );
         if (model) return model;

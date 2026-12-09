@@ -97,6 +97,48 @@ export function galleryBuildingTypes(productionTypes: readonly string[], manifes
   return [...new Set([...productionTypes, ...GAME_BUILDINGS, ...fromArt])].sort();
 }
 
+/**
+ * The manifest with stand-in life effects on every building whose art has
+ * none yet: a chimney's smoke (kinds in turn), a light pool at the entry and
+ * sparks by the door. For the stress town only, so it measures the worst
+ * case; the art's own markers are left as they are.
+ */
+export function withStandInLife(manifest: AssetManifest): AssetManifest {
+  const kinds = ['hearth', 'soot', 'steam'] as const;
+  const buildings: AssetManifest['buildings'] = {};
+  Object.keys(manifest.buildings)
+    .sort()
+    .forEach((id, k) => {
+      const spec = manifest.buildings[id]!;
+      if (spec.effects || !spec.sockets) {
+        buildings[id] = spec;
+        return;
+      }
+      const house = /^(house-\d+|hq)$/.test(id);
+      buildings[id] = {
+        ...spec,
+        sockets: spec.sockets.map((s) => {
+          const entry = s['entry']?.pos ?? [0, 0, 0.9];
+          return {
+            ...s,
+            smoke_0: { pos: [0.1, 1.4, -0.1], yaw: 0 },
+            ...(house
+              ? {}
+              : {
+                  glow_0: { pos: [entry[0], 0, entry[2] - 0.2], yaw: 0 },
+                  spark_0: { pos: [entry[0] + 0.3, 0.4, entry[2] - 0.3], yaw: 0 },
+                }),
+          };
+        }),
+        effects: {
+          smoke_0: { kind: house ? 'hearth' : kinds[k % 3]!, rate: 1 },
+          ...(house ? {} : { glow_0: { radius: 0.8 } }),
+        },
+      };
+    });
+  return { ...manifest, buildings };
+}
+
 /** Ready-made shapes for the terrain panel. */
 export const PRESETS: Record<string, (e: TerrainEdit) => TerrainEdit> = {
   flat: () => flatEdit(),
@@ -130,7 +172,18 @@ export interface GalleryOptions {
   goods: readonly string[];
   /** Building variant to show in the states section. */
   variant: number;
+  /**
+   * A stress town after the gallery: this many working buildings (every type
+   * in turn, every variant) and half as many lived-in houses, packed close,
+   * for measuring frame time. 0 or absent: none.
+   */
+  stress?: number;
 }
+
+/** Stress town spacing: columns and rows between buildings, and buildings per row. */
+const STRESS_GAP_COL = 3;
+const STRESS_GAP_ROW = 3;
+const STRESS_PER_ROW = 38;
 
 /** The gallery's layout and map. Change terrain with `edit`; read chunks with `chunk`. */
 export class Gallery {
@@ -341,6 +394,44 @@ export class Gallery {
       });
     });
     row += Math.ceil(o.goods.length / perRow) * GAP_ROW + 6;
+
+    // Stress town: many working buildings and lived-in houses, close together.
+    const stress = o.stress ?? 0;
+    if (stress > 0) {
+      row += 4;
+      this.headings.push({ label: `Stress town (${stress} working)`, col: statesCol, row: row - 3 });
+      add('stress', 'stress', 'stress town', statesCol, row);
+      const workshops = types.filter((t) => !GAME_BUILDINGS.includes(t));
+      const homes = Math.floor(stress / 2);
+      for (let k = 0; k < stress + homes; k++) {
+        const c = statesCol + (k % STRESS_PER_ROW) * STRESS_GAP_COL;
+        const r = row + Math.floor(k / STRESS_PER_ROW) * STRESS_GAP_ROW;
+        if (k < stress) {
+          const type = workshops[k % workshops.length]!;
+          const variant = Math.floor(k / workshops.length) % variantsOf(type);
+          buildings.push({
+            id: nextId++,
+            type,
+            col: c,
+            row: r,
+            level: 0,
+            working: true,
+            workers: 1,
+            variant,
+          });
+        } else
+          houses.push({
+            id: nextId++,
+            col: c,
+            row: r,
+            level: k % 3,
+            quarters: false,
+            residents: 3,
+            variant: k,
+          });
+      }
+      row += Math.ceil((stress + homes) / STRESS_PER_ROW) * STRESS_GAP_ROW + 4;
+    }
 
     this.heightChunks = Math.ceil(row / CHUNK_SIZE);
     this.cols = WIDTH_CHUNKS * CHUNK_SIZE;

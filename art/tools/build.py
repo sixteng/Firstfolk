@@ -64,6 +64,30 @@ class Emit:
             setattr(self.p, k, v)
 
 
+class Fire(Emit):
+    """Whatever is drawn through it is live fire (_FIRE = strength) and also glows at night."""
+    def __init__(self, p, strength=1.0):
+        Emit.__init__(self, p)
+        object.__setattr__(self, "strength", strength)
+
+    def __call__(self, strength):
+        return Fire(self.p, strength)
+
+    def __getattr__(self, k):
+        a = getattr(self.p, k)
+        if not callable(a):
+            return a
+
+        def f(*args, **kw):
+            old = self.p.emit, self.p.fire
+            self.p.emit, self.p.fire = True, self.strength
+            try:
+                return a(*args, **kw)
+            finally:
+                self.p.emit, self.p.fire = old
+        return f
+
+
 class Ctx:
     def __init__(self, meta, variant, season):
         self.meta, self.variant, self.season = meta, variant, season
@@ -72,6 +96,7 @@ class Ctx:
         self.p = Piece(f"{meta['id']}_v{variant}")
         self.p.site = True
         self.wnd = Emit(self.p)
+        self.fire = Fire(self.p)    # a.fire.box(...), or a.fire(0.5).box(...) for a dimmer fire
         self.sockets = {}
         self.mirror = False
 
@@ -131,8 +156,13 @@ def mesh_hash(results):
         h.update(f"{v}:{season}:".encode())
         col = bm.loops.layers.float_color.get("Col")
         S, U = bm.verts.layers.float.get("_STAGE"), bm.verts.layers.float.get("_UNTIL")
+        F, M = bm.verts.layers.float.get("_FIRE"), bm.verts.layers.float.get("_MOVE")
+
+        def life(v):   # only when set, so assets without life effects keep their old hashes
+            f_, m_ = (v[F] if F else 0.0), (v[M] if M else 0.0)
+            return f",{f_:.2f},{m_:.0f}" if f_ or m_ else ""
         rows = sorted(f"{l.vert.co.x:.3f},{l.vert.co.y:.3f},{l.vert.co.z:.3f},{l[col][0]:.2f},{l[col][1]:.2f},"
-                      f"{l[col][2]:.2f},{l.vert[S]:.2f},{l.vert[U]:.2f}" for f in bm.faces for l in f.loops)
+                      f"{l[col][2]:.2f},{l.vert[S]:.2f},{l.vert[U]:.2f}{life(l.vert)}" for f in bm.faces for l in f.loops)
         h.update(";".join(rows).encode())
         for k_, (loc, yaw) in sorted(socks.items()):
             h.update(f"{k_}{loc.x:.3f}{loc.y:.3f}{loc.z:.3f}{yaw:.3f}".encode())
@@ -171,6 +201,8 @@ def stats(bm):
         "stages": stages, "untils": untils,
         "player": sum(1 for v in bm.verts if v[L["_PLAYER"]] > .5),
         "emit": sum(1 for v in bm.verts if v[L["_EMIT"]] > .5),
+        "fire": sum(1 for v in bm.verts if L["_FIRE"] and v[L["_FIRE"]] > 0),
+        "moves": sorted({int(round(v[L["_MOVE"]])) for v in bm.verts if L["_MOVE"] and v[L["_MOVE"]] > .5}),
         "never": sum(1 for v in bm.verts if v[L["_UNTIL"]] <= v[L["_STAGE"]]),
         "geo_hash": hashlib.sha1(b"".join(f"{c.x:.3f},{c.y:.3f},{c.z:.3f};".encode() for c in xs[:4000])).hexdigest(),
     }
@@ -190,6 +222,12 @@ def check(meta, results):
     if n_var < need:
         E.append(f"{kind} needs at least {need} variants, has {n_var}")
     hashes = {}
+    effects = meta.get("effects", {})
+    for k, e in effects.items():
+        if k.startswith("smoke_") and e.get("kind") not in ("hearth", "soot", "steam"):
+            E.append(f"effects {k}: kind must be hearth, soot or steam")
+        if k.startswith("hub_") and e.get("motion") not in ("spin", "pump"):
+            E.append(f"effects {k}: motion must be spin or pump")
     for v, season, bm, socks, s in results:
         tag = f"v{v}" + (f"/{season}" if season else "")
         if budget and s["tris"] > budget:
@@ -216,6 +254,17 @@ def check(meta, results):
                     E.append(f"{tag}: missing {k}")
             if not any(k.startswith(("socket_in_", "socket_out_")) for k in socks) and not meta.get("no_stock"):
                 E.append(f"{tag}: needs at least one socket_in_<n> or socket_out_<n> for goods piles")
+        # life effects (ASSET_SPEC "Life effects")
+        if s["fire"] and not any(k.startswith("socket_glow_") for k in socks):
+            E.append(f"{tag}: has _FIRE faces but no socket_glow_<n> for the light pool")
+        for n in s["moves"]:
+            if f"socket_hub_{n - 1}" not in socks:
+                E.append(f"{tag}: parts with _MOVE={n} need socket_hub_{n - 1}")
+            elif f"hub_{n - 1}" not in effects:
+                E.append(f"{tag}: META effects needs hub_{n - 1} with a motion (spin or pump)")
+        for k in effects:
+            if f"socket_{k}" not in socks:
+                E.append(f"{tag}: META effects names {k}, but there is no socket_{k}")
         if kind == "settler" and "socket_carry" not in socks:
             E.append(f"{tag}: settler needs socket_carry")
     for season, hs in hashes.items():
@@ -337,6 +386,115 @@ def render_sheet(meta, results, out_dir, samples=48):
     return scene.render.filepath
 
 
+def alive_material(name="Alive"):
+    """Night look for the alive picture: windows glow warm, _FIRE faces burn orange."""
+    m = sheet_material(); m.name = name
+    nt = m.node_tree
+    bsdf = nt.nodes.get("Principled BSDF")
+    ca = [n for n in nt.nodes if n.bl_idname == "ShaderNodeVertexColor"][0]
+    em = nt.nodes.new("ShaderNodeAttribute"); em.attribute_name = "_EMIT"
+    fi = nt.nodes.new("ShaderNodeAttribute"); fi.attribute_name = "_FIRE"
+    a = nt.nodes.new("ShaderNodeMath"); a.operation = 'MULTIPLY_ADD'
+    nt.links.new(fi.outputs["Fac"], a.inputs[0]); a.inputs[1].default_value = 4.0
+    nt.links.new(em.outputs["Fac"], a.inputs[2])
+    tint = nt.nodes.new("ShaderNodeMix"); tint.data_type = 'RGBA'; tint.inputs["Factor"].default_value = 1
+    nt.links.new(fi.outputs["Fac"], tint.inputs["Factor"])
+    nt.links.new(ca.outputs["Color"], tint.inputs[6]); tint.inputs[7].default_value = (*kit.lin("#ff8a2a"), 1)
+    nt.links.new(tint.outputs[2], bsdf.inputs["Emission Color"])
+    nt.links.new(a.outputs[0], bsdf.inputs["Emission Strength"])
+    return m
+
+
+def _marker_mat(name, hexcol, strength, alpha=1.0):
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    b = m.node_tree.nodes.get("Principled BSDF")
+    b.inputs["Base Color"].default_value = (*kit.lin(hexcol), 1)
+    b.inputs["Emission Color"].default_value = (*kit.lin(hexcol), 1)
+    b.inputs["Emission Strength"].default_value = strength
+    b.inputs["Alpha"].default_value = alpha
+    return m
+
+
+def has_life(meta, results):
+    return any(k.startswith(("socket_smoke_", "socket_glow_", "socket_spark_", "socket_hub_"))
+               for r in results for k in r[3]) or any(r[4].get("fire") for r in results)
+
+
+def render_alive(meta, results, path, samples=64):
+    """Night close-up of variants 0 and 1 with fires lit and markers: grey puffs where smoke rises,
+    a warm light at each glow socket, yellow specks for sparks, a cyan ring on each moving hub."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    mat = alive_material()
+    smoke = _marker_mat("smoke", "#b9b4aa", .4, .6)
+    spark = _marker_mat("spark", "#ffd27a", 30.0)
+    hubm = _marker_mat("hub", "#4fd8ff", 6.0)
+    effects = meta.get("effects", {})
+    picks = [r for r in results if r[1] in (None, "summer")][:2]
+    span = max(max(r[4]["hi"].x - r[4]["lo"].x, r[4]["hi"].y - r[4]["lo"].y) for r in picks)
+    tall = max(r[4]["hi"].z for r in picks)
+    gap = span * 1.15
+    for i, (v, _, bm, socks, _s) in enumerate(picks):
+        ox = (i - (len(picks) - 1) / 2) * gap
+        ob = to_object(filtered(bm, 5), f"v{v}"); ob.data.materials.append(mat); ob.location = (ox, 0, 0)
+        for k, (loc, yaw) in sorted(socks.items()):
+            name = k[len("socket_"):]
+            w = Vector((loc.x + ox, loc.y, loc.z))
+            e = effects.get(name, {})
+            if name.startswith("smoke_"):
+                kinds = {"hearth": 1.0, "soot": 1.4, "steam": .8}
+                sz = .06 * kinds.get(e.get("kind"), 1.0)
+                for j in range(5):
+                    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=sz * (1 + .45 * j),
+                                                          location=w + Vector((.05 * j, .04 * j, .12 + .16 * j)))
+                    bpy.context.object.data.materials.append(smoke)
+            elif name.startswith("glow_"):
+                ld = bpy.data.lights.new(k, "POINT"); ld.energy = 25 * e.get("radius", 1.0); ld.color = kit.lin("#ff9a40")
+                ld.shadow_soft_size = .1
+                lo = bpy.data.objects.new(k, ld); lo.location = w + Vector((0, 0, .12)); scene.collection.objects.link(lo)
+            elif name.startswith("spark_"):
+                for j in range(6):
+                    a_ = j * 1.05
+                    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=.008,
+                        location=w + Vector((math.cos(a_) * .05, math.sin(a_) * .05, .04 + .03 * (j % 3))))
+                    bpy.context.object.data.materials.append(spark)
+            elif name.startswith("hub_"):
+                bpy.ops.mesh.primitive_torus_add(major_radius=.12, minor_radius=.008, location=w)
+                t = bpy.context.object
+                # torus axis is z; the hub axis is the socket's facing (front = -y after yaw)
+                d = Vector((math.sin(yaw), -math.cos(yaw), 0))
+                t.rotation_mode = 'QUATERNION'; t.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(d)
+                t.data.materials.append(hubm)
+    g = Piece("ground")
+    bmesh.ops.create_grid(g.bm, x_segments=2, y_segments=2, size=1, matrix=Matrix.Diagonal((gap * 3, span * 4, 1, 1)))
+    for f in g.bm.faces:
+        for l in f.loops:
+            l[g.col] = (*C["grass"], 1)
+    gob = to_object(g.bm, "ground"); gob.data.materials.append(mat); gob.location = (0, 0, -0.002)
+    world = bpy.data.worlds.new("W"); scene.world = world; world.use_nodes = True
+    bg = world.node_tree.nodes["Background"]; bg.inputs[0].default_value = (*kit.lin("#3a4a6e"), 1); bg.inputs[1].default_value = .7
+    sd = bpy.data.lights.new("Moon", "SUN"); sd.energy = 1.4; sd.color = kit.lin("#a8bce6")
+    moon = bpy.data.objects.new("Moon", sd); moon.rotation_euler = (math.radians(55), 0, math.radians(30))
+    scene.collection.objects.link(moon)
+    cd = bpy.data.cameras.new("cam"); cd.type = 'ORTHO'
+    el = math.radians(38)
+    cam = bpy.data.objects.new("cam", cd); scene.collection.objects.link(cam); scene.camera = cam
+    vis_w = gap * len(picks)
+    vis_h = span * math.sin(el) + (tall + .5) * math.cos(el) + span * .3
+    cam.location = Vector((0, 0, tall * .5)) + Vector((0, -math.cos(el) * 60, math.sin(el) * 60))
+    cam.rotation_euler = (math.pi / 2 - el, 0, 0)
+    scene.render.resolution_x = 1400; scene.render.resolution_y = int(1400 * vis_h / vis_w)
+    cd.ortho_scale = max(vis_w, vis_h)
+    scene.render.engine = 'CYCLES'; scene.cycles.device = 'CPU'; scene.cycles.samples = samples
+    scene.cycles.use_denoising = True
+    scene.view_settings.view_transform = 'AgX'; scene.view_settings.look = 'AgX - Punchy'
+    scene.render.image_settings.file_format = 'JPEG'; scene.render.image_settings.quality = 88
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    scene.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+    return path
+
+
 # ---------------------------------------------------------------- main
 def main(argv):
     args = [a for a in argv if not a.startswith("--")]
@@ -377,6 +535,11 @@ def main(argv):
                 custom(meta, results, ref_img)
             else:
                 render_sheet(meta, results, REF_DIR)
+            if has_life(meta, results):   # ASSET_SPEC "Life effects": night picture with the markers
+                alive = render_alive(meta, results, os.path.join(REF_DIR, "extra", f"{aid}-alive.jpg"))
+                if os.path.isdir(SHARED_REVIEW):
+                    import shutil
+                    shutil.copy(alive, os.path.join(SHARED_REVIEW, f"{aid}-alive.jpg"))
             ref_index[aid] = {"meshHash": mh, "image": f"{aid}.jpg"}
             if os.path.isdir(SHARED_REVIEW):
                 import shutil
@@ -386,6 +549,8 @@ def main(argv):
             E.append("reference image is out of date: build again without --no-render")
         if "--force-render" in argv and not stale and not E and render_refs:
             render_sheet(meta, results, REF_DIR)
+            if has_life(meta, results):
+                render_alive(meta, results, os.path.join(REF_DIR, "extra", f"{aid}-alive.jpg"))
         tris = [r[4]["tris"] for r in results]
         print(f"== {aid}: {len(results)} meshes, tris {min(tris)}..{max(tris)}")
         for w in W:

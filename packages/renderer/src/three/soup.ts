@@ -1,4 +1,5 @@
 import type { GlbPrimitive } from './glb';
+import { packMotion, SAIL_TURNS_PER_SECOND, type HubMotion } from './life';
 
 /** Parts with this disappear stage never go away. */
 export const NEVER = 99;
@@ -16,26 +17,39 @@ export interface Soup {
   normals: Float32Array;
   colours: Float32Array;
   stage: Float32Array;
-  /** 1 on windows that light up at night. */
+  /**
+   * 1 on windows that light up at night; 1 + strength (up to 2) on live fire
+   * (_FIRE), which flickers while the building works. See FIRE_GLOW.
+   */
   glow: Float32Array;
   /** Model height in world units. */
   height: number;
   /**
-   * Parts that turn (mill sails), per vertex: the hub (x, y, z) and the facing
-   * yaw plus SPIN_FLAG; all zero for parts that stay still. Absent when nothing turns.
+   * Moving parts, per vertex: the hub (x, y, z) and the motion packed by
+   * `packMotion` (0 for parts that stay still). Absent when nothing moves.
    */
   spin?: Float32Array;
 }
 
-/** Added to a spinning vertex's facing yaw in `Soup.spin`, so 0 means "doesn't spin". */
-export const SPIN_FLAG = 10;
-/** The art spec draws parts that turn (mill sails) at this stage. */
+/** `glow` above this is live fire: glow - 1 is its strength. Windows are 0..1. */
+export const FIRE_GLOW = 1.001;
+/** Before the mill's art carried `_MOVE`, its sails were drawn at this stage. */
 const SPIN_STAGE = 4.9;
 
 /** Where a model's turning part turns: its hub and facing, in model units. */
 export interface SpinHub {
   pos: readonly [number, number, number];
   yaw: number;
+}
+
+/**
+ * What moves in a model: parts tagged `_MOVE = n` move as `hubs.get(n)`; a
+ * model whose art has no `_MOVE` but names a `sail` hub turns its stage-4.9
+ * parts about it (the mill before its art was migrated).
+ */
+export interface ModelMotion {
+  hubs: Map<number, HubMotion>;
+  sail?: SpinHub | undefined;
 }
 
 /** Collects triangles, then finishes them into a `Soup`. */
@@ -174,7 +188,8 @@ function eachTriangle(
       const n: number[] | null = prim.normals ? [] : null;
       const c: number[] = [];
       const first = prim.indices ? prim.indices[t]! : t;
-      const glow = prim.emit ? prim.emit[first]! : nodeGlow;
+      const fire = prim.fire ? prim.fire[first]! : 0;
+      const glow = fire > 0 ? 1 + Math.min(1, fire) : prim.emit ? prim.emit[first]! : nodeGlow;
       for (let k = 0; k < 3; k++) {
         const v = prim.indices ? prim.indices[t + k]! : t + k;
         p.push(
@@ -199,37 +214,63 @@ const SPEC_STAGE_OFFSET = 1;
  * spec's _STAGE/_UNTIL attributes: then a part shows while _STAGE <= progress
  * < _UNTIL, with no rise (the spec's fine stage steps are smooth already).
  */
-export function soupFromGlb(prims: readonly GlbPrimitive[], scale: number, hub?: SpinHub): Soup {
+export function soupFromGlb(prims: readonly GlbPrimitive[], scale: number, motion?: ModelMotion): Soup {
   const b = new SoupBuilder();
   const tagged: number[] = [];
+  /** Per triangle: its `_MOVE` value. */
+  const moves: number[] = [];
+  let anyMove = false;
   eachTriangle(prims, scale, (p, n, c, glow, prim, first) => {
+    const move = prim.move ? Math.round(prim.move[first]!) : 0;
+    if (move > 0) anyMove = true;
     if (prim.stage) {
       const appear = prim.stage[first]! + SPEC_STAGE_OFFSET - 1e-3;
       const until = prim.until ? prim.until[first]! : NEVER;
       b.tri(p, n, c, appear, until >= NEVER - 1 ? NEVER : until + SPEC_STAGE_OFFSET - 1e-3, glow);
       tagged.push(b.triangles - 1);
     } else b.tri(p, n, c, 0, NEVER, glow);
+    moves.push(move);
   });
   const soup = b.finish();
   // No rise for tagged parts: a rise height below 0 is never clipped.
   for (const t of tagged) for (let k = 0; k < 3; k++) soup.stage[(t * 3 + k) * 3 + 2] = -1;
-  if (hub) {
-    const spin = new Float32Array((soup.positions.length / 3) * 4);
-    let any = false;
+  if (!motion) return soup;
+  const spin = new Float32Array((soup.positions.length / 3) * 4);
+  let any = false;
+  const mark = (t: number, pos: readonly number[], packed: number) => {
+    any = true;
+    for (let k = 0; k < 3; k++) {
+      const o = (t * 3 + k) * 4;
+      spin[o] = pos[0]!;
+      spin[o + 1] = pos[1]!;
+      spin[o + 2] = pos[2]!;
+      spin[o + 3] = packed;
+    }
+  };
+  if (anyMove) {
+    const packed = new Map<number, number>();
+    for (const [n, h] of motion.hubs) packed.set(n, packMotion(h));
+    moves.forEach((n, t) => {
+      const h = n > 0 ? motion.hubs.get(n) : undefined;
+      if (h) mark(t, h.pos, packed.get(n)!);
+    });
+  } else if (motion.sail) {
+    const hub = motion.sail;
+    const pos = [hub.pos[0] * scale, hub.pos[1] * scale, hub.pos[2] * scale];
+    const packed = packMotion({
+      motion: 'spin',
+      yaw: hub.yaw,
+      up: false,
+      speed: SAIL_TURNS_PER_SECOND,
+      amount: 0,
+      phase: 0,
+    });
     for (const t of tagged) {
       const stage = soup.stage[t * 9]! + 1e-3 - SPEC_STAGE_OFFSET;
-      if (Math.abs(stage - SPIN_STAGE) > 0.04) continue;
-      any = true;
-      for (let k = 0; k < 3; k++) {
-        const o = (t * 3 + k) * 4;
-        spin[o] = hub.pos[0] * scale;
-        spin[o + 1] = hub.pos[1] * scale;
-        spin[o + 2] = hub.pos[2] * scale;
-        spin[o + 3] = hub.yaw + SPIN_FLAG;
-      }
+      if (Math.abs(stage - SPIN_STAGE) <= 0.04) mark(t, pos, packed);
     }
-    if (any) soup.spin = spin;
   }
+  if (any) soup.spin = spin;
   return soup;
 }
 
