@@ -13,11 +13,17 @@ import {
 } from './index';
 
 /** Reaches the services the way the resources module would. */
-const probe = defineModule<{ world: WorldService; knowledge: KnowledgeService }, object>({
+interface Probe {
+  world: WorldService;
+  knowledge: KnowledgeService;
+  found: { kind: string; col: number; row: number }[];
+}
+const probe = defineModule<Probe, object>({
   id: 'probe',
   needs: ['world', 'knowledge'],
   defaults: {},
-  init: (ctx) => ({ world: ctx.service('world'), knowledge: ctx.service('knowledge') }),
+  init: (ctx) => ({ world: ctx.service('world'), knowledge: ctx.service('knowledge'), found: [] }),
+  on: { 'deposit/found': (s, e) => void s.found.push(e) },
   hash: () => {},
 });
 
@@ -35,8 +41,8 @@ function makeSim(config: ConfigLayer = {}) {
       config,
     ],
   });
-  const { world, knowledge } = sim.stateOf<{ world: WorldService; knowledge: KnowledgeService }>('probe');
-  return { sim, world, knowledge, layer: world.layers.denseLayer(KNOWLEDGE_LAYER) };
+  const { world, knowledge, found } = sim.stateOf<Probe>('probe');
+  return { sim, world, knowledge, found, layer: world.layers.denseLayer(KNOWLEDGE_LAYER) };
 }
 
 /** A mountain tile with a hidden deposit, and the kind there: the first one on the map, row by row. */
@@ -56,6 +62,20 @@ function hiddenDeposit(world: WorldService): { col: number; row: number; kind: n
 const kindMask = (world: WorldService, kind: number) => world.depositKinds.map((_, k) => k === kind);
 
 describe('knowledge', () => {
+  it("tells other modules about each find, by the deposit's name", () => {
+    const { sim, world, found } = makeSim();
+    const at = hiddenDeposit(world);
+    sim.enqueue({
+      tick: sim.tick,
+      player: 0,
+      type: 'knowledge/reveal',
+      data: { col: at.col, row: at.row, radius: 0 },
+    });
+    sim.step();
+    expect(found).toContainEqual({ kind: world.depositKinds[at.kind], col: at.col, row: at.row });
+    expect(found.every((f) => world.hiddenDeposits[world.depositKinds.indexOf(f.kind)])).toBe(true);
+  });
+
   it('hides coal, iron ore and salt but not stone or clay', () => {
     const { world } = makeSim();
     const hidden = world.depositKinds.filter((_, k) => world.hiddenDeposits[k]);

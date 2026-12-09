@@ -1,3 +1,4 @@
+import './events';
 import { defineModule, intArg, maxArgs, wordArg, type ModuleContext } from '@game/sim';
 import {
   CHUNK_SHIFT,
@@ -267,11 +268,13 @@ function reveal(s: KnowledgeState, ctx: Ctx, player: number, col: number, row: n
     const near = decodeFind(layer.get(nc, nr));
     if (near && near.kind === d.kind) {
       layer.set(col, row, encodeFind(d.kind, near.band, false));
+      ctx.emit('deposit/found', { kind: world.depositKinds[d.kind]!, col, row });
       return;
     }
   }
   const total = depositTiles(world, col, row).reduce((n, t) => n + t.amount, 0);
   layer.set(col, row, encodeFind(d.kind, bandOf(ctx.config, total), false));
+  ctx.emit('deposit/found', { kind: world.depositKinds[d.kind]!, col, row });
 }
 
 /**
