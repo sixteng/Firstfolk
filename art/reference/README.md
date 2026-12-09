@@ -17,6 +17,14 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![butcher](butcher.jpg)
 
+### Charcoal burner (`charcoal-burner`)
+
+![charcoal-burner](charcoal-burner.jpg)
+
+### Clay pit (`clay-pit`)
+
+![clay-pit](clay-pit.jpg)
+
 ### Depot (level 0) (`depot-0`)
 
 ![depot-0](depot-0.jpg)
@@ -48,6 +56,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 ### House (level 2) (`house-2`)
 
 ![house-2](house-2.jpg)
+
+### Kiln (`kiln`)
+
+![kiln](kiln.jpg)
 
 ### Mill (`mill`)
 

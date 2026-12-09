@@ -31,9 +31,17 @@
   "meshHash": "8ba16005a9545c78",
   "image": "charcoal.jpg"
  },
+ "charcoal-burner": {
+  "meshHash": "1f52017a555e8696",
+  "image": "charcoal-burner.jpg"
+ },
  "clay": {
   "meshHash": "7ae65e5e76a695ef",
   "image": "clay.jpg"
+ },
+ "clay-pit": {
+  "meshHash": "7129f1459253a33b",
+  "image": "clay-pit.jpg"
  },
  "cloth": {
   "meshHash": "125d7442c43dc8d8",
@@ -154,6 +162,10 @@
  "iron-ore": {
   "meshHash": "11768c256a8489d0",
   "image": "iron-ore.jpg"
+ },
+ "kiln": {
+  "meshHash": "1d996188358dff9c",
+  "image": "kiln.jpg"
  },
  "leather": {
   "meshHash": "b6a4abe02de54b3c",
