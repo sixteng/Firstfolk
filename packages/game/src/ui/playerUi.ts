@@ -706,13 +706,22 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     materials: Record<string, { have: number; need: number }> | undefined,
     builders: number | undefined,
   ): Node[] => {
-    const goods = Object.entries(materials ?? {}).map(([good, m]) => goodAmount(good, `${m.have}/${m.need}`));
+    const list = Object.entries(materials ?? {});
+    const goods = list.map(([good, m]) => goodAmount(good, `${m.have}/${m.need}`));
+    // Builders work only as far as the goods on site allow (the share delivered).
+    const need = list.reduce((a, [, m]) => a + m.need, 0);
+    const have = list.reduce((a, [, m]) => a + m.have, 0);
+    const stalled = need > 0 && have < need && construction >= Math.floor((100 * have) / need);
     return [
       row('Building', el('progress', { max: 100, value: construction }), ` ${construction}%`),
       row('Materials', goods.length > 0 ? el('span', { class: 'goods' }, ...goods) : 'none needed'),
       row(
         'Builder',
-        builders ? 'at work' : el('span', { class: 'warn' }, 'waiting for a free settler or goods'),
+        !builders
+          ? el('span', { class: 'warn' }, 'waiting for a free settler or goods')
+          : stalled
+            ? el('span', { class: 'warn' }, 'waiting for goods')
+            : 'at work',
       ),
     ];
   };

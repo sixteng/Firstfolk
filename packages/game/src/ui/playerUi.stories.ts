@@ -509,7 +509,9 @@ const sitePanel = stories(
       .flatMap((k) => [
         siteStory(k.id, `${k.name}, just staked out`, 0, { planks: [0, 3], stone: [0, 2] }),
         siteStory(k.id, `${k.name}, half built`, 50, { planks: [2, 2] }),
-        siteStory(k.id, `${k.name}, waiting for stone`, 20, { planks: [3, 3], stone: [1, 2] }),
+        // Builders go as far as the goods delivered allow (4 of 5 here: 80%), then wait.
+        siteStory(k.id, `${k.name}, built with part of the stone`, 20, { planks: [3, 3], stone: [1, 2] }),
+        siteStory(k.id, `${k.name}, waiting for stone`, 80, { planks: [3, 3], stone: [1, 2] }),
       ]),
   ],
 );
