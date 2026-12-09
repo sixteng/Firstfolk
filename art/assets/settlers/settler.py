@@ -3,7 +3,9 @@
 - 6 looks: skin, hair colour and style, beard, tunic, body height/width (sizes from the seeded rng).
 - Professions swap a hat (hat-<profession>) on the `hat` socket and a tool (tool-<name>) on `tool`.
 - The exported mesh is the rest pose (idle, frame 0). Motion comes from vertex animation textures
-  baked by art/tools/vat.py from the same procedural body (see META["vat"]).
+  baked by art/tools/vat.py from the same procedural body (see META["vat"]); build.py runs the bake
+  through after_export whenever it exports the settler. After changing only poses or clips (the rest
+  mesh unchanged, so build.py skips the export), run `python art/tools/vat.py` or build with --force-export.
 - Sockets: `carry` (bottom of a good held in both hands in front), `hat` (top of the head),
   `tool` (right-hand grip). Their per-frame positions and rotations are in the VAT json.
 """
@@ -35,3 +37,10 @@ def build(a, pose=None):
         a.socket(k, pos, S.yaw_of(rot))
     S.mark_vids(a.p)
     return socks
+
+
+def after_export(meta, out_dir):
+    """build.py hook: bake the VAT clips from the glbs just exported, and the motion check sheet."""
+    import os
+    import vat
+    vat.run(meta, out_dir, os.path.join(vat.build.ROOT, "art", "reference", "extra"))

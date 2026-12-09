@@ -3,7 +3,8 @@
 usage:
   python art/tools/vat.py [--out DIR] [--sheet DIR | --no-sheet]
 
-Run build.py for `settler` first: the bake reads each exported variant (models/settler/v<k>.glb), maps
+`build.py settler` runs this automatically after it exports the settler (settler.after_export).
+Run it by hand only after changing poses or clips without changing the rest mesh. The bake reads each exported variant (models/settler/v<k>.glb), maps
 its vertices back to the procedural body through the `_VID` attribute, then redraws the body once per
 frame (parts/settler.py: same parts, same order, so the same topology) and writes, per variant:
 
@@ -176,9 +177,8 @@ def _st(b):
             "hi": Vector((max(c.x for c in xs), max(c.y for c in xs), max(c.z for c in xs)))}
 
 
-def main(argv):
-    out = os.path.join(build.ROOT, argv[argv.index("--out") + 1] if "--out" in argv else os.path.join("mods", "base", "art"))
-    meta = build.load_assets()["settler"]
+def run(meta, out, sheet_dir=None):
+    """Bake every settler variant from the exported glbs in out; render the check sheet into sheet_dir."""
     js = {"version": 1, "asset": "settler",
           "format": {"type": "RGBA16F", "endian": "little", "layout": "row = frame, column = glTF vertex index",
                      "pos": "object-space position, glTF axes, world units; A = 1",
@@ -191,12 +191,18 @@ def main(argv):
         clips, var = bake(meta, v, out)
         js["clips"] = clips
         js["variants"].append(var)
-        print(f"== settler v{v}: {var['vertexCount']} verts x {var['rows']} rows")
+        print(f"   vat v{v}: {var['vertexCount']} verts x {var['rows']} rows")
     with open(os.path.join(out, "models", "settler", "vat.json"), "w") as f:
         json.dump(js, f, separators=(",", ":"))
-    if "--no-sheet" not in argv:
-        sheet(meta, out, os.path.join(build.ROOT, argv[argv.index("--sheet") + 1] if "--sheet" in argv
-                                      else os.path.join("art", "reference", "extra")))
+    if sheet_dir:
+        sheet(meta, out, sheet_dir)
+
+
+def main(argv):
+    out = os.path.join(build.ROOT, argv[argv.index("--out") + 1] if "--out" in argv else os.path.join("mods", "base", "art"))
+    sheet_dir = None if "--no-sheet" in argv else os.path.join(
+        build.ROOT, argv[argv.index("--sheet") + 1] if "--sheet" in argv else os.path.join("art", "reference", "extra"))
+    run(build.load_assets()["settler"], out, sheet_dir)
     return 0
 
 
