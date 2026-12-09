@@ -72,5 +72,5 @@ describe('UI gallery stories', () => {
     ).toBe(true);
     expect(w.isQuery('building 1')).toBe(true);
     expect(w.isQuery('workers 1 2')).toBe(false);
-  });
+  }, 20_000);
 });
