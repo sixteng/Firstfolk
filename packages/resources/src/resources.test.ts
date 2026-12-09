@@ -449,7 +449,8 @@ describe('planting (forester)', () => {
     const farm = { col: CENTRE.col + 2, row: CENTRE.row };
     resources.claim!('field', farm.col, farm.row, true);
     plantAll(resources);
-    const near = (t: Tile) => hexDistance(offsetToAxial(t.col, t.row), offsetToAxial(farm.col, farm.row)) <= 2;
+    const near = (t: Tile) =>
+      hexDistance(offsetToAxial(t.col, t.row), offsetToAxial(farm.col, farm.row)) <= 2;
     for (const t of tiles) {
       const planted = state.trees.get(t.col, t.row) > 0;
       // Field land in the farm's reach stays free; everything else is planted.

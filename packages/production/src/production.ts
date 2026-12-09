@@ -832,7 +832,13 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
           }
           network.abandon(s.site[b]!);
         } else network.removeSite(s.site[b]!);
-        claimResources(s.tables.buildings[s.type[b]!]!, s.col[b]!, s.row[b]!, false, ctx.service('resources'));
+        claimResources(
+          s.tables.buildings[s.type[b]!]!,
+          s.col[b]!,
+          s.row[b]!,
+          false,
+          ctx.service('resources'),
+        );
         s.bySite.delete(s.site[b]!);
         s.type[b] = REMOVED;
         s.workers[b] = 0;

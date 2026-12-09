@@ -203,7 +203,8 @@ function makeFinder(world: WorldService, time: TimeService, claims: () => Claims
     if (trees.get(col, row) !== 0 || treeGrowth.get(col, row) !== undefined) return false;
     if (source.terrains[terrain.get(col, row)] !== true) return false;
     if (pathBandAt(col, row) > source.maxPathBand) return false;
-    for (const other of source.avoid) if (claimed(other, col, row) && workable(other, col, row, '')) return false;
+    for (const other of source.avoid)
+      if (claimed(other, col, row) && workable(other, col, row, '')) return false;
     return world.canBuild(col, row, 'depot') === null;
   }
 
