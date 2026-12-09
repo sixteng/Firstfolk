@@ -455,6 +455,18 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![caravan](caravan.jpg)
 
+### Terrace capstones (`foundation-cap`)
+
+![foundation-cap](foundation-cap.jpg)
+
+### Terrace course (`foundation-course`)
+
+![foundation-course](foundation-course.jpg)
+
+### Terrace steps (`foundation-steps`)
+
+![foundation-steps](foundation-steps.jpg)
+
 ### Hat (baker) (`hat-baker`)
 
 ![hat-baker](hat-baker.jpg)

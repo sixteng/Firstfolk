@@ -286,6 +286,9 @@ export class ModelLibrary {
       if (m.trees.pine) this.file(modelPath(m, m.trees.pine, season));
       for (const good of Object.values(m.goods)) if (good.pile) this.file(modelPath(m, good.pile, season));
     }
+    // The terrace pieces under buildings on slopes, so no foundation pops from box to stone.
+    for (const id of ['foundation-cap', 'foundation-course', 'foundation-steps'])
+      for (const file of m.props?.[id] ?? []) this.file(file);
   }
 
   /** Parsed file, or undefined while loading (and null if it failed). Starts loading on first ask. */

@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { footing } from './footing';
+import {
+  BATTER,
+  COURSE_HEIGHT,
+  courseCount,
+  courseScale,
+  footing,
+  MAX_BATTER,
+  TREAD,
+  terraceSteps,
+} from './footing';
 import { surfaceHeight } from './terrain';
 
 describe('footing', () => {
@@ -38,5 +47,52 @@ describe('footing', () => {
         // the floor may be below the surface only by a sliver between samples.
         expect(ground(x, z)).toBeLessThanOrEqual(base + 0.05);
       }
+  });
+});
+
+describe('terrace', () => {
+  it('stacks enough courses to reach the sink below the lowest ground', () => {
+    expect(courseCount(0.25, 0.06)).toBe(3); // 0.31 / 0.15 = 2.07
+    expect(courseCount(0.24, 0.06)).toBe(2); // exactly 0.30
+    expect(courseCount(2.9, 0.06)).toBe(20);
+    // Course k's bottom is (k + 1) courses below the floor: the last one is at or under the sink.
+    const n = courseCount(0.7, 0.06);
+    expect(n * COURSE_HEIGHT).toBeGreaterThanOrEqual(0.76 - 1e-9);
+    expect((n - 1) * COURSE_HEIGHT).toBeLessThan(0.76);
+  });
+
+  it('widens each lower course by the batter, up to the most it may spread', () => {
+    expect(courseScale(0)).toBe(1);
+    expect(courseScale(1)).toBeCloseTo(1 + BATTER);
+    expect(courseScale(3)).toBeCloseTo(1 + 3 * BATTER);
+    for (let k = 1; k < 30; k++) expect(courseScale(k)).toBeGreaterThanOrEqual(courseScale(k - 1));
+    expect(courseScale(40)).toBeCloseTo(1 + MAX_BATTER);
+  });
+
+  it('steps down from a door facing downhill until the ground is reached', () => {
+    // Floor at 0.6; the ground falls 0.5 per unit to +z (the front).
+    const ground = (_: number, z: number) => 0.6 - Math.max(0, z + 0.8) * 0.5;
+    const blocks = terraceSteps(ground, 0, 0, 0, 0.3, 0.8, 0.6, 0.06);
+    const steps = [...new Set(blocks.map((b) => b.step))];
+    expect(steps.length).toBeGreaterThan(1);
+    for (const k of steps) {
+      const column = blocks.filter((b) => b.step === k);
+      // One tread further out per step, at the door's x.
+      expect(column[0]!.lz).toBeCloseTo(0.8 * (1 + BATTER) + k * TREAD);
+      expect(column.every((b) => b.lx === 0.3)).toBe(true);
+      // Its top is one course lower per step, and the column reaches into the ground.
+      const top = Math.max(...column.map((b) => b.y)) + COURSE_HEIGHT;
+      expect(top).toBeCloseTo(0.6 - (k + 1) * COURSE_HEIGHT);
+      const bottom = Math.min(...column.map((b) => b.y));
+      expect(bottom).toBeLessThanOrEqual(ground(0, column[0]!.lz + TREAD / 2) + 1e-9);
+    }
+  });
+
+  it('turns the stair with the building, and gives a door facing uphill none', () => {
+    // Falls to the world's +x; a building turned a quarter has its front (+z) there.
+    const ground = (x: number) => 0.6 - Math.max(0, x) * 0.6;
+    const turned = terraceSteps(ground, 0, 0, Math.PI / 2, 0, 0.6, 0.6, 0.06);
+    expect(turned.length).toBeGreaterThan(0);
+    expect(terraceSteps(ground, 0, 0, -Math.PI / 2, 0, 0.6, 0.6, 0.06)).toEqual([]);
   });
 });

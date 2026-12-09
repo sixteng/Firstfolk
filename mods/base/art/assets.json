@@ -4706,6 +4706,108 @@
    "meshHash": "1ebd4f41ba15b91f",
    "maxStage": 5
   },
+  "foundation-cap": {
+   "id": "foundation-cap",
+   "kind": "prop",
+   "variants": [
+    {
+     "file": "models/foundation-cap/v0.glb",
+     "tris": 296,
+     "bounds": {
+      "min": [-0.5379, 0.0, -0.5254],
+      "max": [0.5261, 0.1923, 0.5253]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/foundation-cap/v1.glb",
+     "tris": 290,
+     "bounds": {
+      "min": [-0.5255, 0.0, -0.5254],
+      "max": [0.5303, 0.1908, 0.5254]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Terrace capstones",
+   "source": "art/assets/props/foundation_cap.py",
+   "reference": "art/reference/foundation-cap.jpg",
+   "meshHash": "ef96a191e31f01be"
+  },
+  "foundation-course": {
+   "id": "foundation-course",
+   "kind": "prop",
+   "variants": [
+    {
+     "file": "models/foundation-course/v0.glb",
+     "tris": 162,
+     "bounds": {
+      "min": [-0.5074, 0.0, -0.513],
+      "max": [0.5149, 0.15, 0.5106]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/foundation-course/v1.glb",
+     "tris": 274,
+     "bounds": {
+      "min": [-0.5127, 0.0, -0.5139],
+      "max": [0.5148, 0.15, 0.5139]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/foundation-course/v2.glb",
+     "tris": 186,
+     "bounds": {
+      "min": [-0.5139, 0.0, -0.5142],
+      "max": [0.5146, 0.15, 0.5099]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/foundation-course/v3.glb",
+     "tris": 282,
+     "bounds": {
+      "min": [-0.5122, 0.0, -0.5136],
+      "max": [0.5095, 0.15, 0.5147]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Terrace course",
+   "source": "art/assets/props/foundation_course.py",
+   "reference": "art/reference/foundation-course.jpg",
+   "meshHash": "31a5938515e1068a"
+  },
+  "foundation-steps": {
+   "id": "foundation-steps",
+   "kind": "prop",
+   "variants": [
+    {
+     "file": "models/foundation-steps/v0.glb",
+     "tris": 60,
+     "bounds": {
+      "min": [-0.1601, 0.0025, -0.0033],
+      "max": [0.1549, 0.15, 0.1533]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/foundation-steps/v1.glb",
+     "tris": 68,
+     "bounds": {
+      "min": [-0.1587, 0.0025, -0.0025],
+      "max": [0.1556, 0.15, 0.1525]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Terrace steps",
+   "source": "art/assets/props/foundation_steps.py",
+   "reference": "art/reference/foundation-steps.jpg",
+   "meshHash": "3f93fd208a4cdf7e"
+  },
   "grass-tuft": {
    "id": "grass-tuft",
    "kind": "nature",

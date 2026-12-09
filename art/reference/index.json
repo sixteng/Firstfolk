@@ -147,6 +147,18 @@
   "meshHash": "1ebd4f41ba15b91f",
   "image": "forester.jpg"
  },
+ "foundation-cap": {
+  "meshHash": "ef96a191e31f01be",
+  "image": "foundation-cap.jpg"
+ },
+ "foundation-course": {
+  "meshHash": "31a5938515e1068a",
+  "image": "foundation-course.jpg"
+ },
+ "foundation-steps": {
+  "meshHash": "3f93fd208a4cdf7e",
+  "image": "foundation-steps.jpg"
+ },
  "grass-tuft": {
   "meshHash": "786bea5ab59c439b",
   "image": "grass-tuft.jpg"
