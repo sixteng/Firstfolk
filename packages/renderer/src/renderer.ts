@@ -73,6 +73,8 @@ export interface FrameSnapshot {
   goods?: string[];
   /** Walking porters: col, row, good index (-1 = empty hands), porter id, per porter. */
   porters?: Int32Array;
+  /** Trade caravans on the road, laid out like porters (good index into `goods`, -1 = unladen). */
+  caravans?: Int32Array;
   /** Doorstep piles: col, row, good index, amount. */
   piles?: Int32Array;
 }

@@ -31,6 +31,11 @@ export function tileHash(col: number, row: number): number {
   return (h ^ (h >>> 15)) >>> 0;
 }
 
+/** A caravan donkey carries at most this many loads, one per carry socket. */
+const CARAVAN_LOADS = 6;
+/** Goods on a donkey are drawn smaller than in a porter's arms, so six fit on its back. */
+const CARAVAN_GOOD_SCALE = 0.7;
+
 /** Building types that work fields around them. */
 const FIELD_BUILDINGS = new Set(['farm']);
 /** Fields per farm, on the free tiles within this many steps. */
@@ -92,6 +97,8 @@ interface Walker {
   travelled: number;
   lastX: number;
   lastZ: number;
+  /** A trade caravan: a leader with a pack donkey, not a porter. */
+  caravan: boolean;
 }
 
 /** A building, house or depot as placed this frame: where it stands and its model's sockets. */
@@ -118,6 +125,7 @@ export class Entities {
   private serial = 0;
   private readonly m = new THREE.Matrix4();
   private readonly m2 = new THREE.Matrix4();
+  private readonly pack = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
   private readonly v = new THREE.Vector3();
   private readonly s = new THREE.Vector3(1, 1, 1);
@@ -178,12 +186,96 @@ export class Entities {
         .add(m, FINISHED, 0, 0, 0, this.goodColour(good));
   }
 
+  /**
+   * A trade caravan: a pack donkey with its goods at the carry sockets, led by
+   * a settler walking at its head. The donkey's model has one walking pose, so
+   * it bobs a little while on the move. Without the donkey's model the leader
+   * walks alone, carrying the good like a porter.
+   */
+  private drawCaravan(
+    id: number,
+    w: Walker,
+    x: number,
+    z: number,
+    walking: boolean,
+    good: string | undefined,
+    now: number,
+  ): void {
+    const files = this.manifest.props?.['caravan'];
+    const look = Math.imul(id + 1, 2654435761) >>> 8;
+    const variant = files && files.length > 0 ? (look >> 3) % files.length : 0;
+    const file = files?.[variant];
+    const donkey = file ? this.lib.plain(file, 1) : null;
+    const size = this.manifest.settlerScale ?? 1;
+    const job = this.job('caravan');
+    const clip = walking ? 'walk' : 'idle';
+    const loop = this.settlers.loop(clip);
+    const phase = loop.units > 0 ? w.travelled / loop.units : now / 1000 / loop.seconds + (id % 97) * 0.37;
+    if (!donkey) {
+      const carry = walking ? 'walk-carry' : 'idle';
+      const l = this.settlers.loop(carry);
+      this.settlers.add({
+        x,
+        y: this.groundAt(x, z),
+        z,
+        yaw: w.yaw,
+        clip: carry,
+        phase: l.units > 0 ? w.travelled / l.units : phase,
+        look,
+        role: 'porter',
+        good,
+        hat: job.hat,
+        tool: job.tool,
+      });
+      return;
+    }
+    const sockets = this.manifest.propSockets?.['caravan']?.[variant] ?? {};
+    const bob = walking ? Math.abs(Math.sin(phase * Math.PI * 2)) * 0.025 * size : 0;
+    this.q.setFromAxisAngle(this.up, w.yaw);
+    this.s.setScalar(size);
+    const body = this.m2.compose(this.v.set(x, this.groundAt(x, z) + bob, z), this.q, this.s);
+    this.models.pool(`caravan:${file}`, donkey).add(body, FINISHED);
+    if (good !== undefined) {
+      for (let k = 0; k < CARAVAN_LOADS; k++) {
+        const socket = sockets[`carry_${k}`];
+        if (!socket) break;
+        this.pack.makeRotationY(socket.yaw).setPosition(socket.pos[0], socket.pos[1], socket.pos[2]);
+        this.pack.scale(this.s.setScalar(CARAVAN_GOOD_SCALE));
+        this.drawGood(this.pack.premultiply(body), good, k);
+      }
+    }
+    // The leader walks a step ahead of the donkey's head, on the rope.
+    const lead = sockets['lead'];
+    const ahead = ((lead?.pos[2] ?? 0.42) + 0.16) * size;
+    const side = (lead?.pos[0] ?? 0) * size;
+    const lx = x + Math.sin(w.yaw) * ahead + Math.cos(w.yaw) * side;
+    const lz = z + Math.cos(w.yaw) * ahead - Math.sin(w.yaw) * side;
+    this.settlers.add({
+      x: lx,
+      y: this.groundAt(lx, lz),
+      z: lz,
+      yaw: w.yaw,
+      clip,
+      phase,
+      look,
+      role: 'porter',
+      hat: job.hat,
+      tool: job.tool,
+    });
+  }
+
   /** New snapshot: remember it and move porters towards their new tiles. */
   update(frame: FrameSnapshot, now: number): void {
     this.frame = frame;
-    const porters = frame.porters;
-    if (!porters) return;
     this.serial++;
+    this.track(frame.porters, false, now);
+    this.track(frame.caravans, true, now);
+    for (const [id, w] of this.walkers) if (w.seen !== this.serial) this.walkers.delete(id);
+  }
+
+  /** Move walkers (porters or caravans) towards the tiles a snapshot gives them. */
+  private track(porters: Int32Array | undefined, caravan: boolean, now: number): void {
+    if (!porters) return;
     for (let i = 0; i + 3 < porters.length; i += 4) {
       const col = porters[i]!;
       const row = porters[i + 1]!;
@@ -208,6 +300,7 @@ export class Entities {
           travelled: 0,
           lastX: p.x,
           lastZ: p.y,
+          caravan,
         };
         this.walkers.set(id, w);
       } else if (w.col !== col || w.row !== row) {
@@ -226,7 +319,6 @@ export class Entities {
       w.good = good;
       w.seen = this.serial;
     }
-    for (const [id, w] of this.walkers) if (w.seen !== this.serial) this.walkers.delete(id);
   }
 
   private place(col: number, row: number, dx = 0, dz = 0, yaw = 0, scale = 1): THREE.Matrix4 {
@@ -416,6 +508,10 @@ export class Entities {
         w.lastZ = z;
         const walking = t < 1 || now - w.lastChange < w.duration * 1.2;
         const good = w.good >= 0 ? goods[w.good] : undefined;
+        if (w.caravan) {
+          this.drawCaravan(id, w, x, z, walking, good, now);
+          continue;
+        }
         const clip = walking ? (good !== undefined ? 'walk-carry' : 'walk') : 'idle';
         const loop = this.settlers.loop(clip);
         this.settlers.add({

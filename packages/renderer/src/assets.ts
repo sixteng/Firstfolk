@@ -40,6 +40,8 @@ export interface AssetManifest {
   settlerScale?: number;
   /** Things settlers wear or hold, by id (hat-*, tool-*): variant files. */
   props?: Record<string, string[]>;
+  /** Sockets of a prop's variants, where it has any (the caravan's carry_* and lead). */
+  propSockets?: Record<string, Record<string, Socket>[]>;
   /** What settlers of a job wear, hold and do: by building type, `porter` for porters, `*` otherwise. */
   jobs?: Record<string, JobSpec>;
   /** By good id; `*` for goods with no entry. */
@@ -209,6 +211,7 @@ export function withArtCatalog(
   const buildings = { ...manifest.buildings };
   const goods = { ...manifest.goods };
   const props: Record<string, string[]> = { ...manifest.props };
+  const propSockets: Record<string, Record<string, Socket>[]> = { ...manifest.propSockets };
   const nature: Record<string, string[]> = { ...manifest.nature };
   const treeModels: Record<string, string[][]> = {};
   let settler = manifest.settler;
@@ -235,6 +238,8 @@ export function withArtCatalog(
         break;
       case 'prop':
         props[id] = asset.variants.map((v) => CATALOG_PREFIX + v.file);
+        if (asset.variants.some((v) => v.sockets && Object.keys(v.sockets).length > 0))
+          propSockets[id] = asset.variants.map(socketsOf);
         break;
       case 'settler':
         // The animated settler; its vertex animation bake sits next to its models.
@@ -253,7 +258,16 @@ export function withArtCatalog(
   }
   const trees =
     Object.keys(treeModels).length > 0 ? { ...manifest.trees, models: treeModels } : manifest.trees;
-  return { ...manifest, buildings, goods, props, nature, trees, ...(settler ? { settler } : {}) };
+  return {
+    ...manifest,
+    buildings,
+    goods,
+    props,
+    propSockets,
+    nature,
+    trees,
+    ...(settler ? { settler } : {}),
+  };
 }
 
 /** Everything a placeholder: used when no manifest is given. */

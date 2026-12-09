@@ -312,6 +312,9 @@
     "porter": {
       "hat": "hat-carrier"
     },
+    "caravan": {
+      "hat": "hat-carrier"
+    },
     "woodcutter": {
       "hat": "hat-woodcutter",
       "tool": "tool-axe"

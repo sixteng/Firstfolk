@@ -83,18 +83,16 @@ const WORKING = 0;
 /** Ids for trade houses and caravans among buildings and porters, clear of theirs. */
 const TRADE_IDS = 1_000_000;
 
-/** Caravans walk like porters for now: appended to the porter list, their goods by logistics' index. */
-function withCaravans(logistics?: LogisticsSnapshot, trade?: TradeSnapshot): Int32Array | undefined {
-  if (!logistics || !trade || trade.caravans.length === 0) return logistics?.porters;
-  const out = new Int32Array(logistics.porters.length + trade.caravans.length);
-  out.set(logistics.porters);
+/** Caravans for the renderer, laid out like porters, their goods by logistics' index. */
+function caravansOf(logistics?: LogisticsSnapshot, trade?: TradeSnapshot): Int32Array | undefined {
+  if (!logistics || !trade || trade.caravans.length === 0) return undefined;
+  const out = new Int32Array(trade.caravans.length);
   for (let i = 0; i + 3 < trade.caravans.length; i += 4) {
-    const k = logistics.porters.length + i;
     const good = trade.caravans[i + 2]!;
-    out[k] = trade.caravans[i]!;
-    out[k + 1] = trade.caravans[i + 1]!;
-    out[k + 2] = good < 0 ? -1 : logistics.goods.indexOf(trade.goods[good]!);
-    out[k + 3] = TRADE_IDS + trade.caravans[i + 3]!;
+    out[i] = trade.caravans[i]!;
+    out[i + 1] = trade.caravans[i + 1]!;
+    out[i + 2] = good < 0 ? -1 : logistics.goods.indexOf(trade.goods[good]!);
+    out[i + 3] = TRADE_IDS + trade.caravans[i + 3]!;
   }
   return out;
 }
@@ -154,7 +152,8 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
       network: d.network,
     })),
     goods: logistics?.goods,
-    porters: withCaravans(logistics, trade),
+    porters: logistics?.porters,
+    caravans: caravansOf(logistics, trade),
     piles: logistics?.piles,
   };
 }
