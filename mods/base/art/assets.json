@@ -939,6 +939,169 @@
    "meshHash": "07280a5edad0bca2",
    "maxStage": 5
   },
+  "caravan": {
+   "id": "caravan",
+   "kind": "prop",
+   "variants": [
+    {
+     "file": "models/caravan/v0.glb",
+     "tris": 1036,
+     "bounds": {
+      "min": [-0.2175, 0.0, -0.2681],
+      "max": [0.2175, 0.5461, 0.4193]
+     },
+     "sockets": {
+      "socket_carry_0": {
+       "pos": [-0.1637, 0.3081, 0.0545],
+       "yaw": 0
+      },
+      "socket_carry_1": {
+       "pos": [-0.1637, 0.3081, -0.0745],
+       "yaw": 0
+      },
+      "socket_carry_2": {
+       "pos": [0.1637, 0.3081, 0.0545],
+       "yaw": 0
+      },
+      "socket_carry_3": {
+       "pos": [0.1637, 0.3081, -0.0745],
+       "yaw": 0
+      },
+      "socket_carry_4": {
+       "pos": [0.0, 0.4172, 0.0495],
+       "yaw": 0
+      },
+      "socket_carry_5": {
+       "pos": [0.0, 0.4172, -0.0795],
+       "yaw": 0
+      },
+      "socket_lead": {
+       "pos": [0.0, 0.387, 0.4168],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/caravan/v1.glb",
+     "tris": 1040,
+     "bounds": {
+      "min": [-0.2207, 0.0, -0.271],
+      "max": [0.2207, 0.5526, 0.4242]
+     },
+     "sockets": {
+      "socket_carry_0": {
+       "pos": [0.1657, 0.311, 0.0553],
+       "yaw": 0
+      },
+      "socket_carry_1": {
+       "pos": [0.1657, 0.311, -0.0753],
+       "yaw": 0
+      },
+      "socket_carry_2": {
+       "pos": [-0.1657, 0.311, 0.0553],
+       "yaw": 0
+      },
+      "socket_carry_3": {
+       "pos": [-0.1657, 0.311, -0.0753],
+       "yaw": 0
+      },
+      "socket_carry_4": {
+       "pos": [-0.0, 0.4215, 0.0502],
+       "yaw": 0
+      },
+      "socket_carry_5": {
+       "pos": [-0.0, 0.4215, -0.0803],
+       "yaw": 0
+      },
+      "socket_lead": {
+       "pos": [-0.0, 0.3916, 0.4217],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/caravan/v2.glb",
+     "tris": 1052,
+     "bounds": {
+      "min": [-0.2232, 0.0, -0.2768],
+      "max": [0.2251, 0.5652, 0.4337]
+     },
+     "sockets": {
+      "socket_carry_0": {
+       "pos": [-0.1695, 0.3168, 0.0568],
+       "yaw": 0
+      },
+      "socket_carry_1": {
+       "pos": [-0.1695, 0.3168, -0.0768],
+       "yaw": 0
+      },
+      "socket_carry_2": {
+       "pos": [0.1695, 0.3168, 0.0568],
+       "yaw": 0
+      },
+      "socket_carry_3": {
+       "pos": [0.1695, 0.3168, -0.0768],
+       "yaw": 0
+      },
+      "socket_carry_4": {
+       "pos": [0.0, 0.4298, 0.0516],
+       "yaw": 0
+      },
+      "socket_carry_5": {
+       "pos": [0.0, 0.4298, -0.0819],
+       "yaw": 0
+      },
+      "socket_lead": {
+       "pos": [0.0, 0.4006, 0.4314],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/caravan/v3.glb",
+     "tris": 1040,
+     "bounds": {
+      "min": [-0.2233, 0.0, -0.2746],
+      "max": [0.2231, 0.5605, 0.4301]
+     },
+     "sockets": {
+      "socket_carry_0": {
+       "pos": [0.1681, 0.3146, 0.0562],
+       "yaw": 0
+      },
+      "socket_carry_1": {
+       "pos": [0.1681, 0.3146, -0.0762],
+       "yaw": 0
+      },
+      "socket_carry_2": {
+       "pos": [-0.1681, 0.3146, 0.0562],
+       "yaw": 0
+      },
+      "socket_carry_3": {
+       "pos": [-0.1681, 0.3146, -0.0762],
+       "yaw": 0
+      },
+      "socket_carry_4": {
+       "pos": [-0.0, 0.4267, 0.0511],
+       "yaw": 0
+      },
+      "socket_carry_5": {
+       "pos": [-0.0, 0.4267, -0.0813],
+       "yaw": 0
+      },
+      "socket_lead": {
+       "pos": [-0.0, 0.3972, 0.4278],
+       "yaw": 0
+      }
+     }
+    }
+   ],
+   "name": "Caravan (pack donkey)",
+   "carry": 6,
+   "source": "art/assets/props/caravan.py",
+   "reference": "art/reference/caravan.jpg",
+   "meshHash": "369b1f908173847b"
+  },
   "charcoal": {
    "id": "charcoal",
    "kind": "good",
@@ -7804,6 +7967,558 @@
     }
    ]
   },
+  "toolsmith": {
+   "id": "toolsmith",
+   "kind": "building",
+   "size": "small",
+   "variants": [
+    {
+     "file": "models/toolsmith/v0.glb",
+     "tris": 7484,
+     "bounds": {
+      "min": [-1.2739, -0.0097, -0.7317],
+      "max": [1.0406, 1.4152, 1.0642]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.5231, 0.0, 0.6217],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.5231, 0.0, 1.0717],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-1.0618, 0.0, -0.175],
+       "yaw": 1.5708
+      },
+      "socket_in_1": {
+       "pos": [-0.3888, 0.0, -0.7467],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [0.9118, 0.0, 0.6967],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.002, 0.0, 0.7717],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/toolsmith/v1.glb",
+     "tris": 7828,
+     "bounds": {
+      "min": [-1.0549, -0.047, -0.7251],
+      "max": [1.2825, 1.4223, 1.0596]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.546, 0.0, 0.6151],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.546, 0.0, 1.0651],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [1.0717, 0.0, -0.175],
+       "yaw": -1.5708
+      },
+      "socket_in_1": {
+       "pos": [0.407, 0.0, -0.7401],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [-0.9217, 0.0, 0.6901],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.0103, 0.0, 0.7651],
+       "yaw": -1.5708
+      }
+     }
+    },
+    {
+     "file": "models/toolsmith/v2.glb",
+     "tris": 7876,
+     "bounds": {
+      "min": [-1.3171, -0.0473, -0.7086],
+      "max": [1.0911, 1.4467, 1.0399]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.5574, 0.0, 0.5986],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.5574, 0.0, 1.0486],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-1.1078, 0.0, -0.175],
+       "yaw": 1.5708
+      },
+      "socket_in_1": {
+       "pos": [-0.4128, 0.0, -0.7236],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [0.9578, 0.0, 0.6736],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.02, 0.0, 0.7486],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/toolsmith/v3.glb",
+     "tris": 7700,
+     "bounds": {
+      "min": [-1.0449, -0.0464, -0.6913],
+      "max": [1.2659, 1.4456, 1.0358]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.5582, 0.0, 0.5907],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.5582, 0.0, 1.0407],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [1.0583, 0.0, -0.175],
+       "yaw": -1.5708
+      },
+      "socket_in_1": {
+       "pos": [0.3911, 0.0, -0.7157],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [-0.9083, 0.0, 0.6657],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.0078, 0.0, 0.7407],
+       "yaw": -1.5708
+      }
+     }
+    },
+    {
+     "file": "models/toolsmith/v4.glb",
+     "tris": 7272,
+     "bounds": {
+      "min": [-1.2934, -0.0071, -0.7339],
+      "max": [1.0673, 1.4205, 1.0661]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.5643, 0.0, 0.6239],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.5643, 0.0, 1.0739],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-1.0816, 0.0, -0.175],
+       "yaw": 1.5708
+      },
+      "socket_in_1": {
+       "pos": [-0.4151, 0.0, -0.7489],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [0.9316, 0.0, 0.6989],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [-0.0085, 0.0, 0.7739],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/toolsmith/v5.glb",
+     "tris": 7372,
+     "bounds": {
+      "min": [-1.0777, -0.0077, -0.6986],
+      "max": [1.2981, 1.4044, 1.0293]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.5654, 0.0, 0.5886],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.5654, 0.0, 1.0386],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [1.0904, 0.0, -0.175],
+       "yaw": -1.5708
+      },
+      "socket_in_1": {
+       "pos": [0.4222, 0.0, -0.7136],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [-0.9404, 0.0, 0.6636],
+       "yaw": 0
+      },
+      "socket_work_0": {
+       "pos": [0.0068, 0.0, 0.7386],
+       "yaw": -1.5708
+      }
+     }
+    }
+   ],
+   "name": "Toolsmith",
+   "source": "art/assets/buildings/toolsmith.py",
+   "reference": "art/reference/toolsmith.jpg",
+   "meshHash": "c659d68dc220bcd3",
+   "maxStage": 5
+  },
+  "trade-house": {
+   "id": "trade-house",
+   "kind": "building",
+   "size": "medium",
+   "variants": [
+    {
+     "file": "models/trade-house/v0.glb",
+     "tris": 10090,
+     "bounds": {
+      "min": [-1.9657, -0.0096, -1.0086],
+      "max": [1.6324, 1.6641, 1.8273]
+     },
+     "sockets": {
+      "socket_caravan": {
+       "pos": [-0.6057, 0.0, 1.5173],
+       "yaw": 1.5708
+      },
+      "socket_door": {
+       "pos": [-0.175, 0.0, 1.0923],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.175, 0.0, 1.4923],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-1.3307, 0.045, 0.05],
+       "yaw": 0
+      },
+      "socket_in_1": {
+       "pos": [-1.7807, 0.045, 0.05],
+       "yaw": 0
+      },
+      "socket_in_2": {
+       "pos": [-1.3307, 0.045, -0.425],
+       "yaw": 0
+      },
+      "socket_in_3": {
+       "pos": [-1.7807, 0.045, -0.425],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [0.225, 0.045, 1.2173],
+       "yaw": 0
+      },
+      "socket_out_1": {
+       "pos": [0.65, 0.045, 1.2173],
+       "yaw": 0
+      },
+      "socket_out_2": {
+       "pos": [0.225, 0.045, 1.6423],
+       "yaw": 0
+      },
+      "socket_out_3": {
+       "pos": [0.65, 0.045, 1.6423],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/trade-house/v1.glb",
+     "tris": 10738,
+     "bounds": {
+      "min": [-1.6256, -0.0095, -1.0019],
+      "max": [1.9594, 1.6338, 1.8337]
+     },
+     "sockets": {
+      "socket_caravan": {
+       "pos": [0.5994, 0.0, 1.5237],
+       "yaw": -1.5708
+      },
+      "socket_door": {
+       "pos": [0.175, 0.0, 1.0987],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.175, 0.0, 1.4987],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [1.3244, 0.045, 0.05],
+       "yaw": 0
+      },
+      "socket_in_1": {
+       "pos": [1.7744, 0.045, 0.05],
+       "yaw": 0
+      },
+      "socket_in_2": {
+       "pos": [1.3244, 0.045, -0.425],
+       "yaw": 0
+      },
+      "socket_in_3": {
+       "pos": [1.7744, 0.045, -0.425],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [-0.225, 0.045, 1.2237],
+       "yaw": 0
+      },
+      "socket_out_1": {
+       "pos": [-0.65, 0.045, 1.2237],
+       "yaw": 0
+      },
+      "socket_out_2": {
+       "pos": [-0.225, 0.045, 1.6487],
+       "yaw": 0
+      },
+      "socket_out_3": {
+       "pos": [-0.65, 0.045, 1.6487],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/trade-house/v2.glb",
+     "tris": 11338,
+     "bounds": {
+      "min": [-1.9181, -0.008, -0.998],
+      "max": [1.5697, 1.686, 1.8178]
+     },
+     "sockets": {
+      "socket_caravan": {
+       "pos": [-0.5581, 0.0, 1.5078],
+       "yaw": 1.5708
+      },
+      "socket_door": {
+       "pos": [-0.175, 0.0, 1.0828],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.175, 0.0, 1.4828],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-1.2831, 0.045, 0.05],
+       "yaw": 0
+      },
+      "socket_in_1": {
+       "pos": [-1.7331, 0.045, 0.05],
+       "yaw": 0
+      },
+      "socket_in_2": {
+       "pos": [-1.2831, 0.045, -0.425],
+       "yaw": 0
+      },
+      "socket_in_3": {
+       "pos": [-1.7331, 0.045, -0.425],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [0.225, 0.045, 1.2078],
+       "yaw": 0
+      },
+      "socket_out_1": {
+       "pos": [0.65, 0.045, 1.2078],
+       "yaw": 0
+      },
+      "socket_out_2": {
+       "pos": [0.225, 0.045, 1.6328],
+       "yaw": 0
+      },
+      "socket_out_3": {
+       "pos": [0.65, 0.045, 1.6328],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/trade-house/v3.glb",
+     "tris": 9762,
+     "bounds": {
+      "min": [-1.6039, -0.0079, -1.0118],
+      "max": [1.9607, 1.6768, 1.8288]
+     },
+     "sockets": {
+      "socket_caravan": {
+       "pos": [0.6007, 0.0, 1.5188],
+       "yaw": -1.5708
+      },
+      "socket_door": {
+       "pos": [0.175, 0.0, 1.0938],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.175, 0.0, 1.4938],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [1.3257, 0.045, 0.05],
+       "yaw": 0
+      },
+      "socket_in_1": {
+       "pos": [1.7757, 0.045, 0.05],
+       "yaw": 0
+      },
+      "socket_in_2": {
+       "pos": [1.3257, 0.045, -0.425],
+       "yaw": 0
+      },
+      "socket_in_3": {
+       "pos": [1.7757, 0.045, -0.425],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [-0.225, 0.045, 1.2188],
+       "yaw": 0
+      },
+      "socket_out_1": {
+       "pos": [-0.65, 0.045, 1.2188],
+       "yaw": 0
+      },
+      "socket_out_2": {
+       "pos": [-0.225, 0.045, 1.6438],
+       "yaw": 0
+      },
+      "socket_out_3": {
+       "pos": [-0.65, 0.045, 1.6438],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/trade-house/v4.glb",
+     "tris": 11042,
+     "bounds": {
+      "min": [-1.9152, -0.0087, -0.985],
+      "max": [1.561, 1.6771, 1.779]
+     },
+     "sockets": {
+      "socket_caravan": {
+       "pos": [-0.5552, 0.0, 1.469],
+       "yaw": 1.5708
+      },
+      "socket_door": {
+       "pos": [-0.175, 0.0, 1.044],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.175, 0.0, 1.444],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-1.2802, 0.045, 0.05],
+       "yaw": 0
+      },
+      "socket_in_1": {
+       "pos": [-1.7302, 0.045, 0.05],
+       "yaw": 0
+      },
+      "socket_in_2": {
+       "pos": [-1.2802, 0.045, -0.425],
+       "yaw": 0
+      },
+      "socket_in_3": {
+       "pos": [-1.7302, 0.045, -0.425],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [0.225, 0.045, 1.169],
+       "yaw": 0
+      },
+      "socket_out_1": {
+       "pos": [0.65, 0.045, 1.169],
+       "yaw": 0
+      },
+      "socket_out_2": {
+       "pos": [0.225, 0.045, 1.594],
+       "yaw": 0
+      },
+      "socket_out_3": {
+       "pos": [0.65, 0.045, 1.594],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/trade-house/v5.glb",
+     "tris": 11262,
+     "bounds": {
+      "min": [-1.6413, -0.0122, -0.9899],
+      "max": [1.9487, 1.6745, 1.8201]
+     },
+     "sockets": {
+      "socket_caravan": {
+       "pos": [0.5887, 0.0, 1.5101],
+       "yaw": -1.5708
+      },
+      "socket_door": {
+       "pos": [0.175, 0.0, 1.0851],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.175, 0.0, 1.4851],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [1.3137, 0.045, 0.05],
+       "yaw": 0
+      },
+      "socket_in_1": {
+       "pos": [1.7637, 0.045, 0.05],
+       "yaw": 0
+      },
+      "socket_in_2": {
+       "pos": [1.3137, 0.045, -0.425],
+       "yaw": 0
+      },
+      "socket_in_3": {
+       "pos": [1.7637, 0.045, -0.425],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [-0.225, 0.045, 1.2101],
+       "yaw": 0
+      },
+      "socket_out_1": {
+       "pos": [-0.65, 0.045, 1.2101],
+       "yaw": 0
+      },
+      "socket_out_2": {
+       "pos": [-0.225, 0.045, 1.6351],
+       "yaw": 0
+      },
+      "socket_out_3": {
+       "pos": [-0.65, 0.045, 1.6351],
+       "yaw": 0
+      }
+     }
+    }
+   ],
+   "name": "Trade house",
+   "source": "art/assets/buildings/trade-house.py",
+   "reference": "art/reference/trade-house.jpg",
+   "meshHash": "2f9f6b42051be739",
+   "maxStage": 5
+  },
   "tree-leafy-0": {
    "id": "tree-leafy-0",
    "kind": "nature",
@@ -10181,6 +10896,198 @@
      "sockets": {}
     }
    ]
+  },
+  "weaponsmith": {
+   "id": "weaponsmith",
+   "kind": "building",
+   "size": "small",
+   "variants": [
+    {
+     "file": "models/weaponsmith/v0.glb",
+     "tris": 7414,
+     "bounds": {
+      "min": [-1.1107, -0.0093, -0.8332],
+      "max": [0.8256, 1.9667, 1.1795]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.36, 0.0, 0.7318],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.36, 0.0, 1.2318],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.9324, 0.0, -0.175],
+       "yaw": 1.5708
+      },
+      "socket_in_1": {
+       "pos": [0.6324, 0.0, -0.8068],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [0.075, 0.0, 0.9568],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/weaponsmith/v1.glb",
+     "tris": 7334,
+     "bounds": {
+      "min": [-0.8124, -0.0094, -0.8544],
+      "max": [1.1042, 2.0056, 1.2025]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.36, 0.0, 0.753],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.36, 0.0, 1.253],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [0.9222, 0.0, -0.175],
+       "yaw": -1.5708
+      },
+      "socket_in_1": {
+       "pos": [-0.6222, 0.0, -0.828],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [-0.075, 0.0, 0.978],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/weaponsmith/v2.glb",
+     "tris": 7342,
+     "bounds": {
+      "min": [-1.1071, -0.0089, -0.8746],
+      "max": [0.8871, 2.0163, 1.2214]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.36, 0.0, 0.773],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.36, 0.0, 1.273],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.9221, 0.0, -0.175],
+       "yaw": 1.5708
+      },
+      "socket_in_1": {
+       "pos": [0.6221, 0.0, -0.848],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [0.075, 0.0, 0.998],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/weaponsmith/v3.glb",
+     "tris": 7110,
+     "bounds": {
+      "min": [-0.8064, -0.008, -0.8405],
+      "max": [1.1085, 1.9333, 1.1869]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.36, 0.0, 0.7379],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.36, 0.0, 1.2379],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [0.9214, 0.0, -0.175],
+       "yaw": -1.5708
+      },
+      "socket_in_1": {
+       "pos": [-0.6214, 0.0, -0.8129],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [-0.075, 0.0, 0.9629],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/weaponsmith/v4.glb",
+     "tris": 6974,
+     "bounds": {
+      "min": [-1.1026, -0.0113, -0.8626],
+      "max": [0.7821, 1.9452, 1.2924]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.36, 0.0, 0.7645],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.36, 0.0, 1.2645],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.9223, 0.0, -0.175],
+       "yaw": 1.5708
+      },
+      "socket_in_1": {
+       "pos": [0.6223, 0.0, -0.8395],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [0.075, 0.0, 0.9895],
+       "yaw": 0
+      }
+     }
+    },
+    {
+     "file": "models/weaponsmith/v5.glb",
+     "tris": 7238,
+     "bounds": {
+      "min": [-0.8909, -0.0081, -0.832],
+      "max": [1.1166, 1.9354, 1.2607]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.36, 0.0, 0.7328],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.36, 0.0, 1.2328],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [0.9259, 0.0, -0.175],
+       "yaw": -1.5708
+      },
+      "socket_in_1": {
+       "pos": [-0.6259, 0.0, -0.8078],
+       "yaw": 0
+      },
+      "socket_out_0": {
+       "pos": [-0.075, 0.0, 0.9578],
+       "yaw": 0
+      }
+     }
+    }
+   ],
+   "name": "Weaponsmith",
+   "source": "art/assets/buildings/weaponsmith.py",
+   "reference": "art/reference/weaponsmith.jpg",
+   "meshHash": "0e32c21db7ded906",
+   "maxStage": 5
   },
   "weaver": {
    "id": "weaver",

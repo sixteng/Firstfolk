@@ -105,6 +105,18 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![tannery](tannery.jpg)
 
+### Toolsmith (`toolsmith`)
+
+![toolsmith](toolsmith.jpg)
+
+### Trade house (`trade-house`)
+
+![trade-house](trade-house.jpg)
+
+### Weaponsmith (`weaponsmith`)
+
+![weaponsmith](weaponsmith.jpg)
+
 ### Weaver (`weaver`)
 
 ![weaver](weaver.jpg)
@@ -338,6 +350,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 ![tree-spruce-3](tree-spruce-3.jpg)
 
 ## prop
+
+### Caravan (pack donkey) (`caravan`)
+
+![caravan](caravan.jpg)
 
 ### Hat (baker) (`hat-baker`)
 
