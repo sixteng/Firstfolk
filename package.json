@@ -9,7 +9,7 @@
     "mods/*"
   ],
   "scripts": {
-    "dev": "npm run dev -w @game/game",
+    "dev": "npm run dev -w @game/game --",
     "tool": "npm run dev -w @game/chain-tool",
     "headless": "node packages/game/headless.mjs",
     "bench": "node packages/game/bench.mjs",
