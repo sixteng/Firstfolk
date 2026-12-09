@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { catalogOfMods, gameCatalog, STATUS_NAMES, statusText } from './catalog';
+import { MANIFEST } from './art';
+import { galleryBuildingTypes } from './debug/galleryLayout';
 import { createGameSim } from './sim/createGameSim';
 import { baseGameMods, type GameMod } from './sim/gameMods';
 import { buildMenu } from './ui/buildMenu';
@@ -55,6 +57,13 @@ describe('game catalog', () => {
     const { sim } = createGameSim(1, [AMBER]);
     const types = sim.query('building-types', []) as { id: string }[];
     expect(types.map((t) => t.id)).toEqual(c.buildings.map((b) => b.id));
+    // The graphics gallery (debug.html) lays out every building type the game loads.
+    expect(
+      galleryBuildingTypes(
+        types.map((t) => t.id),
+        MANIFEST,
+      ),
+    ).toContain('amber-digger');
   });
 
   it('has words for every building status and a statistics group for every finished one', () => {
