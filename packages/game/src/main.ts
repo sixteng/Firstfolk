@@ -1,6 +1,6 @@
 import type { LogisticsSnapshot } from '@game/logistics';
 import type { PopulationSnapshot } from '@game/population';
-import type { ProductionSnapshot } from '@game/production';
+import { Status, type ProductionSnapshot } from '@game/production';
 import { createThreeRenderer, type FrameSnapshot, type Renderer } from '@game/renderer';
 import { TICKS_PER_SECOND, type Snapshot } from '@game/sim';
 import type { TimeSnapshot } from '@game/time';
@@ -33,11 +33,6 @@ const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const hud = document.querySelector<HTMLElement>('#hud')!;
 /** Map chunks asked for per request. */
 const VIEW_BATCH = 4;
-
-/** Status value of a production building that is working (see @game/production). */
-const WORKING = 0;
-/** Status of a building that finds nothing to work in reach (a farm with no field land). */
-const NO_RESOURCE = 6;
 
 /** Ids for trade houses and caravans among buildings and porters, clear of theirs. */
 const TRADE_IDS = 1_000_000;
@@ -83,10 +78,10 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
         col: b.col,
         row: b.row,
         level: b.level,
-        working: b.status === WORKING && b.workers > 0,
+        working: b.status === Status.Working && b.workers > 0,
         workers: b.workers,
         ...(b.construction !== undefined ? { construction: b.construction, builders: b.builders ?? 0 } : {}),
-        ...(b.status === NO_RESOURCE ? { noResource: true } : {}),
+        ...(b.status === Status.NoResource ? { noResource: true } : {}),
       })) ?? []),
       // Houses, depots and trade houses under construction draw as sites.
       ...(production?.sites.map((c) => ({
@@ -108,6 +103,8 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
         row: h.row,
         level: 0,
         working: h.caravans > 0,
+        // Caravans, not a worker, are what makes it busy.
+        workers: 0,
       })) ?? []),
     ],
     houses: population?.houses.map((h) => ({

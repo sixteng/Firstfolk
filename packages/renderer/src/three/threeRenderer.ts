@@ -10,7 +10,14 @@ import {
 } from '@game/world';
 import * as THREE from 'three/webgpu';
 import { colourOf, EMPTY_MANIFEST, modelPath, type AssetManifest } from '../assets';
-import type { FrameSnapshot, Highlight, Renderer, RendererOptions, ViewOverrides } from '../renderer';
+import type {
+  FrameSnapshot,
+  FrameStats,
+  Highlight,
+  Renderer,
+  RendererOptions,
+  ViewOverrides,
+} from '../renderer';
 import { TilePaths } from './tilePaths';
 import { Entities, tileHash } from './entities';
 import { Lighting, skyAt } from './lighting';
@@ -351,9 +358,12 @@ export async function createThreeRenderer(
     view.trees = [];
   };
 
+  /** Counts changes to the ground (chunks loaded, dropped or rebuilt): buildings stand anew when it moves. */
+  let groundVersion = 0;
   const removeChunk = (index: number) => {
     const view = chunks.get(index);
     if (!view) return;
+    groundVersion++;
     scene.remove(view.terrain);
     view.terrain.geometry.dispose();
     if (view.water) {
@@ -606,6 +616,7 @@ export async function createThreeRenderer(
   };
 
   const applyChunk = (chunk: WorldChunkData) => {
+    groundVersion++;
     const old = chunks.get(chunk.index);
     // The game reshaped ground near the chunk's edge (a building's pad): the neighbours
     // share those corners, so their terrain and trees are rebuilt too.
@@ -668,6 +679,7 @@ export async function createThreeRenderer(
 
   /** Rebuild a chunk's terrain mesh in place, keeping its trees (a reshape clears treeKey to rebuild them). */
   const rebuildTerrain = (view: ChunkView) => {
+    groundVersion++;
     const base = {
       col: (view.data.index % widthChunks) * CHUNK_SIZE,
       row: Math.floor(view.data.index / widthChunks) * CHUNK_SIZE,
@@ -796,10 +808,17 @@ export async function createThreeRenderer(
     uniforms,
     options.assetUrl ?? (() => null),
     life,
+    () => groundVersion,
   );
   const logisticsMap = new LogisticsMap(scene);
   const highlights = createHighlights(scene, HEX_RADIUS, (x, z) => groundAt(x, z) ?? 0);
 
+  let stats: FrameStats = {
+    cpu: { terrain: 0, buildings: 0, settlers: 0, effects: 0, overlays: 0, submit: 0 },
+    drawCalls: 0,
+    triangles: 0,
+    counts: { buildings: 0, walkers: 0, chunks: 0 },
+  };
   const backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL2';
 
   const api: Renderer = {
@@ -878,6 +897,7 @@ export async function createThreeRenderer(
     },
 
     render(alpha: number) {
+      const tStart = performance.now();
       const now = animClock();
       uniforms.seconds.value = now / 1000;
       const detail = camera.zoom >= DETAIL_ZOOM;
@@ -916,6 +936,7 @@ export async function createThreeRenderer(
         for (const t of view.trees) t.visible = detail;
         if (view.deposits) view.deposits.visible = detail && overlays['deposits']!;
       }
+      const tTerrain = performance.now();
       const time = frame?.time;
       const clock = time
         ? {
@@ -929,19 +950,19 @@ export async function createThreeRenderer(
         : null;
       const halfH = VIEW_HEIGHT / 2 / camera.zoom;
       uniforms.life.value = overlays['life'] ? 1 : 0;
-      life.begin(
-        {
-          cx: target.x,
-          cz: target.z,
-          hx: halfH * aspect,
-          hz: halfH / depthForeshortening,
-          zoom: camera.zoom,
-        },
-        overlays['life']! && !map,
-        overlays['lanterns']!,
-      );
-      entities.draw(now, artSeason, overrides, map, clock);
+      const view = {
+        cx: target.x,
+        cz: target.z,
+        hx: halfH * aspect,
+        hz: halfH / depthForeshortening,
+        zoom: camera.zoom,
+      };
+      life.begin(view, overlays['life']! && !map, overlays['lanterns']!);
+      const tLife = performance.now();
+      entities.draw(now, artSeason, overrides, map, clock, view);
+      const tEntities = performance.now();
       life.end();
+      const tEffects = performance.now();
       const pixel = VIEW_HEIGHT / camera.zoom / Math.max(1, canvas.clientHeight);
       const goods = frame?.goods ?? [];
       logisticsMap.draw(
@@ -953,8 +974,27 @@ export async function createThreeRenderer(
         tileTop,
         (good) => entities.goodColour(goods[good]),
       );
+      const tOverlays = performance.now();
       renderer.render(scene, camera);
+      const tEnd = performance.now();
+      const info = (renderer as unknown as { info?: { render?: { drawCalls?: number; triangles?: number } } })
+        .info?.render;
+      stats = {
+        cpu: {
+          terrain: tTerrain - tStart,
+          buildings: entities.timing.buildings,
+          settlers: entities.timing.settlers,
+          effects: tLife - tTerrain + entities.timing.effects + (tEffects - tEntities),
+          overlays: tOverlays - tEffects,
+          submit: tEnd - tOverlays,
+        },
+        drawCalls: info?.drawCalls ?? 0,
+        triangles: info?.triangles ?? 0,
+        counts: { ...entities.counts, chunks: chunks.size },
+      };
     },
+
+    frameStats: () => stats,
 
     resize(width: number, height: number) {
       renderer.setSize(width, height, false);

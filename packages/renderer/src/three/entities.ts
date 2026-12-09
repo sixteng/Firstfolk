@@ -17,6 +17,7 @@ import type { LifeEffects } from './lifeEffects';
 import { PoolSet } from './pool';
 import { Settlers, walkPhase } from './settlers';
 import { FINISHED } from './soup';
+import { buildingSpec, lookOf, standingOf, type KindLook, type Standing } from './standing';
 import type { TilePaths } from './tilePaths';
 
 const SQRT3 = 1.7320508075688772;
@@ -60,6 +61,44 @@ function alongWalk(w: Walk, d: number): { x: number; z: number; yaw: number } {
   const t = Math.min(1, Math.max(0, (d - w.at[k - 1]!) / seg));
   return { x: ax + (bx - ax) * t, z: az + (bz - az) * t, yaw: Math.atan2(bx - ax, bz - az) };
 }
+
+const siteKey = (col: number, row: number) => row * 65536 + col;
+
+/**
+ * Buildings this far outside the view (world units) are still drawn: tall
+ * models and their shadows reach in from beyond the edge.
+ */
+const VIEW_MARGIN = 8;
+/** The view's edges are rounded out to this grid, so panning lays buildings out again only now and then. */
+const VIEW_STEP = 8;
+
+/** The part of the ground on screen: centre and half extents in world units. */
+export interface GroundView {
+  cx: number;
+  cz: number;
+  hx: number;
+  hz: number;
+}
+
+/** A view rounded out to the VIEW_STEP grid, with the margin: what a refill draws. */
+interface DrawRect {
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+}
+
+function drawRectOf(v: GroundView): DrawRect {
+  const out = (a: number) => Math.floor(a / VIEW_STEP) * VIEW_STEP;
+  return {
+    x0: out(v.cx - v.hx - VIEW_MARGIN),
+    x1: out(v.cx + v.hx + VIEW_MARGIN) + VIEW_STEP,
+    z0: out(v.cz - v.hz - VIEW_MARGIN),
+    z1: out(v.cz + v.hz + VIEW_MARGIN) + VIEW_STEP,
+  };
+}
+/** A little turn per tile, so a street of houses isn't regimented. */
+const yawAt = (col: number, row: number) => ((tileHash(col, row) & 255) / 255 - 0.5) * 0.16;
 
 /** Small stable number per tile, for variety that never changes between frames or machines. */
 export function tileHash(col: number, row: number): number {
@@ -154,7 +193,7 @@ interface Walker {
   walk: Walk | null;
 }
 
-/** A building, house or depot as placed this frame: where it stands and its model's sockets. */
+/** A building, house or depot as placed: where it stands and its model's sockets. */
 interface Site {
   col: number;
   row: number;
@@ -162,6 +201,18 @@ interface Site {
   /** Floor height: the highest ground under the footprint (see Entities.stand). */
   base: number;
   sockets: Record<string, Socket> | undefined;
+}
+
+/** A building as laid out by the last refill, for the per-frame part (life, workers, builders). */
+interface Placed {
+  standing: Standing;
+  look: KindLook;
+  spec: ModelSpec;
+  variant: number;
+  site: Site;
+  finished: boolean;
+  lit: boolean;
+  working: boolean;
 }
 
 /**
@@ -172,8 +223,25 @@ interface Site {
  * the nearest house in the morning and back in the evening.
  */
 export class Entities {
+  /** Per-frame instances: settlers' tools and props, carried goods, caravans. */
   private readonly models: PoolSet;
   private readonly goods: PoolSet;
+  /** Instances that change only on a refill (see `draw`): buildings, foundations, fields, piles. */
+  private readonly fixed: PoolSet;
+  private readonly fixedGoods: PoolSet;
+  /** What the fixed instances were laid out for; a refill happens when it changes. */
+  private fixedKey = '';
+  private placed: Placed[] = [];
+  /** Where settlers live (the HQ and houses), for commuters and builders. */
+  private homes: Site[] = [];
+  /** Each staffed building's way from home, found once per refill. By building id. */
+  private readonly routes = new Map<number, { home: Site; walk: Walk | null } | null>();
+  /** Floor height and foundation of each building model on its tile, while the ground and models stay. */
+  private readonly stands = new Map<string, { base: number; plinth: THREE.Matrix4 | null }>();
+  private standGround = -1;
+  private standModels = -1;
+  /** Milliseconds the last `draw` spent laying out buildings (0 when nothing changed) and on settlers. */
+  readonly timing = { buildings: 0, effects: 0, settlers: 0 };
   private readonly settlers: Settlers;
   private readonly walkers = new Map<number, Walker>();
   private frame: FrameSnapshot | null = null;
@@ -210,9 +278,13 @@ export class Entities {
     url: (file: string) => string | null,
     /** Smoke, light pools and sparks of working buildings. */
     private readonly life: LifeEffects | null = null,
+    /** Changes whenever the ground changes (chunks loaded or rebuilt). */
+    private readonly groundVersion: () => number = () => 0,
   ) {
     this.models = new PoolSet(scene, material);
     this.goods = new PoolSet(scene, material, true);
+    this.fixed = new PoolSet(scene, material);
+    this.fixedGoods = new PoolSet(scene, material, true);
     this.settlers = new Settlers(
       scene,
       lib,
@@ -243,13 +315,13 @@ export class Entities {
   }
 
   /** One unit of a good with its bottom centre at `m`: the catalog model, or the shape in the good's colour. */
-  private drawGood(m: THREE.Matrix4, good: string, variant = 0): void {
+  private drawGood(m: THREE.Matrix4, good: string, variant = 0, fixed = false): void {
     const spec = this.goodSpec(good);
     const file = spec.models?.[variant % spec.models.length];
     const model = file ? this.lib.plain(file, 1) : null;
-    if (model) this.models.pool(`gm:${file}`, model).add(m, FINISHED);
+    if (model) (fixed ? this.fixed : this.models).pool(`gm:${file}`, model).add(m, FINISHED);
     else
-      this.goods
+      (fixed ? this.fixedGoods : this.goods)
         .pool(`g:${spec.shape}`, this.lib.good(spec.shape))
         .add(m, FINISHED, 0, 0, 0, this.goodColour(good));
   }
@@ -451,18 +523,25 @@ export class Entities {
    * under its footprint, so no corner sinks into a slope. Where the ground
    * falls away below that, a stone foundation reaches down to it.
    */
-  private stand(model: Model, col: number, row: number, yaw: number): number {
-    const p = offsetToWorld(col, row);
-    const { hx, hz } = this.footprintOf(model);
-    const { base, low } = footing(this.groundAt, p.x, p.y, yaw, hx, hz);
-    const depth = base - low;
-    if (depth > PLINTH_MIN) {
-      this.q.setFromAxisAngle(this.up, yaw);
-      this.s.set(hx * 2, depth + PLINTH_SINK, hz * 2);
-      this.m2.compose(this.v.set(p.x, base - 0.01, p.y), this.q, this.s);
-      this.models.pool('plinth', this.lib.plinth()).add(this.m2, FINISHED);
+  private stand(model: Model, art: string, variant: number, col: number, row: number, yaw: number): number {
+    const key = `${art}:${variant}:${col}:${row}:${yaw}`;
+    let s = this.stands.get(key);
+    if (!s) {
+      const p = offsetToWorld(col, row);
+      const { hx, hz } = this.footprintOf(model);
+      const { base, low } = footing(this.groundAt, p.x, p.y, yaw, hx, hz);
+      const depth = base - low;
+      let plinth: THREE.Matrix4 | null = null;
+      if (depth > PLINTH_MIN) {
+        this.q.setFromAxisAngle(this.up, yaw);
+        this.s.set(hx * 2, depth + PLINTH_SINK, hz * 2);
+        plinth = new THREE.Matrix4().compose(this.v.set(p.x, base - 0.01, p.y), this.q, this.s);
+      }
+      s = { base, plinth };
+      this.stands.set(key, s);
     }
-    return base;
+    if (s.plinth) this.fixed.pool('plinth', this.lib.plinth()).add(s.plinth, FINISHED);
+    return s.base;
   }
 
   /**
@@ -470,13 +549,7 @@ export class Entities {
    * Looks only: the game has no fields as such (a farm works the land in reach),
    * so the stage follows the calendar, and the tiles are the free ones nearest the farm.
    */
-  private drawFields(
-    farm: FrameBuilding,
-    sites: Map<number, Site>,
-    siteKey: (col: number, row: number) => number,
-    season: string,
-    stage: string,
-  ): void {
+  private drawFields(farm: FrameBuilding, sites: Map<number, Site>, season: string, stage: string): void {
     const variants = this.manifest.nature?.[`field-wheat-${stage}`];
     if (!variants || variants.length === 0) return;
     const centre = offsetToWorld(farm.col, farm.row);
@@ -511,7 +584,7 @@ export class Entities {
       if (!model) continue;
       // Turned by whole sixths so neighbouring fields line up their furrows.
       const yaw = ((hash >>> 9) % 6) * (Math.PI / 3);
-      this.models.pool(`field:${file}`, model).add(this.place(c, r, 0, 0, yaw), FINISHED);
+      this.fixed.pool(`field:${file}`, model).add(this.place(c, r, 0, 0, yaw), FINISHED);
       placed++;
     }
   }
@@ -575,8 +648,8 @@ export class Entities {
     return walkOf(points);
   }
 
-  /** The house nearest to a site, or null. */
-  private nearestHouse(site: Site, houses: Site[]): Site | null {
+  /** The home nearest to a site, or null. */
+  private nearestHouse(site: Site, houses: readonly Site[] = this.homes): Site | null {
     const door = this.socketAt(site, 'entry', [0, 0.95, 0]);
     let home: Site | null = null;
     let best = Infinity;
@@ -596,15 +669,14 @@ export class Entities {
    * when first sent, then hammering in front of it. Looks only: the game
    * counts a builder as a worker of the site.
    */
-  private drawBuilder(b: FrameBuilding, site: Site, houses: Site[], now: number): void {
+  private drawBuilder(b: FrameBuilding, site: Site, now: number): void {
     if ((b.builders ?? 0) === 0) return;
     const job = this.job('builder');
     const look = tileHash(b.col + 11, b.row + 5) >>> 4;
     const spot = this.socketAt(site, 'entry', [0, 0.95, 0]);
     const since = this.builderSince.get(b.id) ?? now;
-    const home = this.nearestHouse(site, houses);
-    const walk = home ? this.walkBetween(home, site) : null;
     const walked = ((now - since) / 1000) * BUILDER_UNITS_PER_SECOND;
+    const walk = this.commute(b.id, site)?.walk ?? null;
     if (walk && walked < walk.length) {
       const p = alongWalk(walk, walked);
       const loop = this.settlers.loop('walk');
@@ -642,186 +714,191 @@ export class Entities {
   }
 
   /**
-   * Refill every instance for this frame.
+   * Draw this frame. Buildings, foundations, fields and doorstep piles change
+   * only with the snapshot, the ground, loaded models, the season or the view
+   * overrides: they are refilled then and left alone (no upload) otherwise.
+   * Settlers move every frame.
    * `map`: in the logistics map, models give way to marks (drawn elsewhere).
    */
-  draw(now: number, season: string, overrides: ViewOverrides, map: boolean, clock: ViewClock | null): void {
+  draw(
+    now: number,
+    season: string,
+    overrides: ViewOverrides,
+    map: boolean,
+    clock: ViewClock | null,
+    view: GroundView | null = null,
+  ): void {
     const f = this.frame;
-    const mf = this.manifest;
+    const fieldStage = fieldStageAt(overrides.season ?? f?.time?.season ?? 'summer', f?.time, overrides);
+    const ground = this.groundVersion();
+    // Only what is on screen (and a margin) is drawn; the rect moves in steps, so most frames reuse it.
+    const rect = view ? drawRectOf(view) : null;
+    const key =
+      `${this.serial}|${ground}|${this.lib.version}|${season}|${overrides.construction}|${map}|${fieldStage}` +
+      (rect ? `|${rect.x0},${rect.x1},${rect.z0},${rect.z1}` : '');
+    const t0 = performance.now();
+    if (key !== this.fixedKey) {
+      if (ground !== this.standGround || this.lib.version !== this.standModels) {
+        this.stands.clear();
+        this.standGround = ground;
+        this.standModels = this.lib.version;
+      }
+      this.fixedKey = key;
+      this.refill(f && !map ? f : null, season, overrides, fieldStage, rect);
+    }
+    const t1 = performance.now();
+    if (f && !map)
+      for (const p of this.placed)
+        if (p.lit || p.working) this.lifeAt(p.spec, p.variant, p.site, p.lit, p.working, p.look.home);
+    const t2 = performance.now();
     this.models.begin();
     this.goods.begin();
     this.settlers.begin();
     if (f && !map) {
-      const progressOf = (construction: number | undefined) => {
-        const pct = overrides.construction ?? construction;
-        return pct === undefined || pct === null
-          ? FINISHED
-          : 0.02 + (Math.min(100, Math.max(0, pct)) / 100) * 5.98;
-      };
+      for (const p of this.placed) {
+        if (p.finished) this.drawWorker(p.standing.building, p.site, now, clock);
+        else this.drawBuilder(p.standing.building, p.site, now);
+      }
+      this.drawWalkers(f.goods ?? [], now);
+      for (const [k, fig] of (f.figures ?? []).entries()) this.drawFigure(fig, k, now);
+    }
+    this.models.end();
+    this.goods.end();
+    this.settlers.end();
+    this.timing.buildings = t1 - t0;
+    this.timing.effects = t2 - t1;
+    this.timing.settlers = performance.now() - t2;
+  }
+
+  /** Buildings laid out by the last refill, and walkers tracked. */
+  get counts(): { buildings: number; walkers: number } {
+    return { buildings: this.placed.length, walkers: this.walkers.size };
+  }
+
+  /** Lay out every building, foundation, field and doorstep pile of a snapshot (null: none). */
+  private refill(
+    f: FrameSnapshot | null,
+    season: string,
+    overrides: ViewOverrides,
+    fieldStage: string,
+    rect: DrawRect | null,
+  ): void {
+    this.fixed.begin();
+    this.fixedGoods.begin();
+    this.placed = [];
+    this.homes = [];
+    this.routes.clear();
+    if (f) {
       const sites = new Map<number, Site>();
-      const siteKey = (col: number, row: number) => row * 65536 + col;
-      const yawAt = (col: number, row: number) => ((tileHash(col, row) & 255) / 255 - 0.5) * 0.16;
-
-      const houses: Site[] = [];
-      for (const d of f.depots ?? []) {
-        if (!d.hq) continue;
-        const hqSpec = mf.buildings['hq'] ?? mf.hq;
-        // The HQ: one model for the depot and the quarters; its settlers come and go from it.
-        const v = this.variant(hqSpec, d.col, d.row, d.variant);
-        const model = this.modelFor(hqSpec, season, v);
-        const base = this.stand(model, d.col, d.row, 0);
-        // The settlement's hearth: always lit and smoking.
-        this.models
-          .pool(`hq:${v}`, model)
-          .add(this.place(d.col, d.row, 0, 0, 0, 1, base), progressOf(undefined), 1, BUILDING_WORKING);
-        const site = { col: d.col, row: d.row, yaw: 0, base, sockets: hqSpec.sockets?.[v] };
-        this.lifeAt(hqSpec, v, site, true, true, true);
-        sites.set(siteKey(d.col, d.row), site);
-        houses.push(site);
-      }
-      for (const h of f.houses ?? []) {
-        if (h.quarters) continue;
-        const spec = mf.buildings[`house-${h.level}`] ?? mf.house;
-        const v = this.variant(spec, h.col, h.row, h.variant);
-        const yaw = yawAt(h.col, h.row);
-        const model = this.modelFor(spec, season, v);
-        const base = this.stand(model, h.col, h.row, yaw);
-        // Someone home: windows lit, the hearth burning and the chimney smoking.
-        const home = h.residents > 0;
-        this.models
-          .pool(`house-${h.level}:${v}`, model)
-          .add(
-            this.place(h.col, h.row, 0, 0, yaw, 1, base),
-            progressOf(undefined),
-            home ? 1 : 0,
-            home ? BUILDING_WORKING + yaw : 0,
-          );
-        const site = { col: h.col, row: h.row, yaw, base, sockets: spec.sockets?.[v] };
-        this.lifeAt(spec, v, site, home, home, true);
-        sites.set(siteKey(h.col, h.row), site);
-        houses.push(site);
-      }
-      for (const d of f.depots ?? []) {
-        if (d.hq) continue;
-        const spec = mf.buildings[`depot-${d.level}`] ?? mf.depot;
-        const v = this.variant(spec, d.col, d.row, d.variant);
-        const model = this.modelFor(spec, season, v);
-        const base = this.stand(model, d.col, d.row, 0);
-        this.models
-          .pool(`depot-${d.level}:${v}`, model)
-          .add(this.place(d.col, d.row, 0, 0, 0, 1, base), progressOf(undefined), 1);
-        const site = { col: d.col, row: d.row, yaw: 0, base, sockets: spec.sockets?.[v] };
-        sites.set(siteKey(d.col, d.row), site);
-        // Porters live and work here: its lanterns and hearth are always lit.
-        this.lifeAt(spec, v, site, true, false, true);
-      }
-      for (const b of f.buildings ?? []) {
-        // A house or depot site draws as the house or depot it will be.
-        const site0 =
-          b.type === 'house'
-            ? (mf.buildings['house-0'] ?? mf.house)
-            : b.type === 'depot'
-              ? (mf.buildings['depot-0'] ?? mf.depot)
-              : undefined;
-        const spec = mf.buildings[b.type] ??
-          site0 ??
-          mf.buildings['*'] ?? { placeholder: { shape: 'house' as const } };
-        const v = this.variant(spec, b.col, b.row, b.variant);
-        const model = this.modelFor(spec, season, v);
-        const yaw = yawAt(b.col, b.row);
-        const progress = progressOf(b.construction);
-        const base = this.stand(model, b.col, b.row, yaw);
-        this.models
-          .pool(`b:${b.type}:${v}`, model)
-          .add(
-            this.place(b.col, b.row, 0, 0, yaw, 1, base),
-            progress,
-            b.working ? 1 : 0,
-            b.working ? BUILDING_WORKING + yaw : 0,
-          );
-        const site = { col: b.col, row: b.row, yaw, base, sockets: spec.sockets?.[v] };
-        sites.set(siteKey(b.col, b.row), site);
-        const working = b.working && progress >= FINISHED;
-        this.lifeAt(spec, v, site, working, working, false);
-        if (progress >= FINISHED) this.drawWorker(b, site, houses, now, clock);
-        else this.drawBuilder(b, site, houses, now);
-      }
-      const fieldStage = fieldStageAt(overrides.season ?? f.time?.season ?? 'summer', f.time, overrides);
-      for (const b of f.buildings ?? []) {
-        // No fields where the farm finds no field land: the game wouldn't farm there.
-        if (FIELD_BUILDINGS.has(b.type) && !b.noResource && progressOf(b.construction) >= FINISHED)
-          this.drawFields(b, sites, siteKey, season, fieldStage);
-      }
-
-      // Porters, smoothly between tiles, on the ground, carrying their good.
-      const goods = f.goods ?? [];
-      const porterJob = this.job('porter');
-      for (const [id, w] of this.walkers) {
-        const t = Math.min(1, (now - w.start) / w.duration);
-        const { x, z } = this.walkerAt(w, t);
-        const ahead = w.walk ? this.walkerAt(w, Math.min(1, t + 0.05)) : null;
-        const dx = ahead ? ahead.x - x : w.toX - w.fromX;
-        const dz = ahead ? ahead.z - z : w.toZ - w.fromZ;
-        if (dx * dx + dz * dz > 1e-4) {
-          const target = Math.atan2(dx, dz);
-          let d = target - w.yaw;
-          while (d > Math.PI) d -= Math.PI * 2;
-          while (d < -Math.PI) d += Math.PI * 2;
-          w.yaw += d * 0.25;
-        }
-        w.travelled += Math.hypot(x - w.lastX, z - w.lastZ);
-        w.lastX = x;
-        w.lastZ = z;
-        const walking = t < 1 || now - w.lastChange < w.duration * 1.2;
-        const good = w.good >= 0 ? goods[w.good] : undefined;
-        if (w.caravan) {
-          this.drawCaravan(id, w, x, z, walking, good, now);
+      for (const standing of standingOf(f)) {
+        const look = lookOf(standing.type);
+        const at = offsetToWorld(standing.col, standing.row);
+        const shown = !rect || (at.x >= rect.x0 && at.x <= rect.x1 && at.y >= rect.z0 && at.y <= rect.z1);
+        // Homes off screen still send their commuters into view.
+        if (!shown) {
+          if (look.residents && standing.construction === undefined && overrides.construction === null)
+            this.homes.push({ col: standing.col, row: standing.row, yaw: 0, base: 0, sockets: undefined });
           continue;
         }
-        const clip = walking ? (good !== undefined ? 'walk-carry' : 'walk') : 'idle';
-        const loop = this.settlers.loop(clip);
-        this.settlers.add({
-          x,
-          y: this.groundAt(x, z),
-          z,
-          yaw: w.yaw,
-          clip,
-          phase: loop.units > 0 ? w.travelled / loop.units : now / 1000 / loop.seconds + (id % 97) * 0.37,
-          look: Math.imul(id + 1, 2654435761) >>> 8,
-          role: 'porter',
-          good,
-          hat: porterJob.hat,
-          tool: porterJob.tool,
-        });
+        const spec = buildingSpec(this.manifest, standing.art);
+        const v = this.variant(spec, standing.col, standing.row, standing.variant);
+        const model = this.modelFor(spec, season, v);
+        const yaw = look.turned ? yawAt(standing.col, standing.row) : 0;
+        const pct = overrides.construction ?? standing.construction;
+        const progress =
+          pct === undefined || pct === null
+            ? FINISHED
+            : 0.02 + (Math.min(100, Math.max(0, pct)) / 100) * 5.98;
+        const finished = progress >= FINISHED;
+        const lit = finished && (look.lit === 'always' || standing.active);
+        const working =
+          finished && (look.works === 'always' || (look.works === 'working' && standing.active));
+        const base = this.stand(model, standing.art, v, standing.col, standing.row, yaw);
+        this.fixed
+          .pool(`${standing.art}:${v}`, model)
+          .add(
+            this.place(standing.col, standing.row, 0, 0, yaw, 1, base),
+            progress,
+            lit ? 1 : 0,
+            working ? BUILDING_WORKING + yaw : 0,
+          );
+        const site = { col: standing.col, row: standing.row, yaw, base, sockets: spec.sockets?.[v] };
+        sites.set(siteKey(standing.col, standing.row), site);
+        this.placed.push({ standing, look, spec, variant: v, site, finished, lit, working });
+        if (look.residents && finished) this.homes.push(site);
       }
-
-      for (const [k, fig] of (f.figures ?? []).entries()) this.drawFigure(fig, k, now);
-
+      for (const p of this.placed) {
+        const b = p.standing.building;
+        // No fields where the farm finds no field land: the game wouldn't farm there.
+        if (FIELD_BUILDINGS.has(b.type) && !b.noResource && p.finished)
+          this.drawFields(b, sites, season, fieldStage);
+      }
       // Doorstep piles: real goods stacked by the art's rules at the site's out sockets.
       const piles = f.piles;
+      const goods = f.goods ?? [];
       if (piles) {
         const slots = new Map<number, number>();
         for (let i = 0; i + 3 < piles.length; i += 4) {
           const col = piles[i]!;
           const row = piles[i + 1]!;
-          const gid = goods[piles[i + 2]!];
-          const amount = piles[i + 3]!;
-          const key = siteKey(col, row);
-          const slot = slots.get(key) ?? 0;
-          slots.set(key, slot + 1);
+          const k = siteKey(col, row);
+          const slot = slots.get(k) ?? 0;
+          slots.set(k, slot + 1);
           this.drawPile(
-            sites.get(key) ?? { col, row, yaw: 0, base: this.tileTop(col, row), sockets: undefined },
+            sites.get(k) ?? { col, row, yaw: 0, base: this.tileTop(col, row), sockets: undefined },
             slot,
-            gid,
-            amount,
+            goods[piles[i + 2]!],
+            piles[i + 3]!,
             season,
           );
         }
       }
     }
-    this.models.end();
-    this.goods.end();
-    this.settlers.end();
+    this.fixed.end();
+    this.fixedGoods.end();
+  }
+
+  /** Porters and caravans, smoothly between tiles, on the ground, carrying their good. */
+  private drawWalkers(goods: readonly string[], now: number): void {
+    const porterJob = this.job('porter');
+    for (const [id, w] of this.walkers) {
+      const t = Math.min(1, (now - w.start) / w.duration);
+      const { x, z } = this.walkerAt(w, t);
+      const ahead = w.walk ? this.walkerAt(w, Math.min(1, t + 0.05)) : null;
+      const dx = ahead ? ahead.x - x : w.toX - w.fromX;
+      const dz = ahead ? ahead.z - z : w.toZ - w.fromZ;
+      if (dx * dx + dz * dz > 1e-4) {
+        const target = Math.atan2(dx, dz);
+        let d = target - w.yaw;
+        while (d > Math.PI) d -= Math.PI * 2;
+        while (d < -Math.PI) d += Math.PI * 2;
+        w.yaw += d * 0.25;
+      }
+      w.travelled += Math.hypot(x - w.lastX, z - w.lastZ);
+      w.lastX = x;
+      w.lastZ = z;
+      const walking = t < 1 || now - w.lastChange < w.duration * 1.2;
+      const good = w.good >= 0 ? goods[w.good] : undefined;
+      if (w.caravan) {
+        this.drawCaravan(id, w, x, z, walking, good, now);
+        continue;
+      }
+      const clip = walking ? (good !== undefined ? 'walk-carry' : 'walk') : 'idle';
+      const loop = this.settlers.loop(clip);
+      this.settlers.add({
+        x,
+        y: this.groundAt(x, z),
+        z,
+        yaw: w.yaw,
+        clip,
+        phase: loop.units > 0 ? w.travelled / loop.units : now / 1000 / loop.seconds + (id % 97) * 0.37,
+        look: Math.imul(id + 1, 2654435761) >>> 8,
+        role: 'porter',
+        good,
+        hat: porterJob.hat,
+        tool: porterJob.tool,
+      });
+    }
   }
 
   /** A settler placed by hand (debug views): its job's hat and tool, the clip asked for, pacing if asked. */
@@ -860,14 +937,19 @@ export class Entities {
     });
   }
 
+  /** The way from the nearest home to a building, found once per refill (null: no home). */
+  private commute(id: number, site: Site): { home: Site; walk: Walk | null } | null {
+    let c = this.routes.get(id);
+    if (c === undefined) {
+      const home = this.nearestHouse(site);
+      c = home ? { home, walk: this.walkBetween(home, site) } : null;
+      this.routes.set(id, c);
+    }
+    return c;
+  }
+
   /** The worker of a building: at work by day, walking from or to home at the day's ends. */
-  private drawWorker(
-    b: FrameBuilding,
-    site: Site,
-    houses: Site[],
-    now: number,
-    clock: ViewClock | null,
-  ): void {
+  private drawWorker(b: FrameBuilding, site: Site, now: number, clock: ViewClock | null): void {
     const staffed = (b.workers ?? (b.working ? 1 : 0)) > 0;
     if (!staffed) return;
     const job = this.job(b.type);
@@ -889,11 +971,10 @@ export class Entities {
         tool: job.tool,
       });
     };
-    if (!clock || houses.length === 0) return atWork();
+    if (!clock) return atWork();
 
     // Home: the nearest house. The walk goes round the buildings in between.
-    const home = this.nearestHouse(site, houses)!;
-    const route = this.walkBetween(home, site);
+    const route = this.commute(b.id, site)?.walk;
     if (!route) return atWork();
     const dist = route.length;
     const tpd = clock.ticksPerDay;
@@ -937,7 +1018,7 @@ export class Entities {
     const out = this.socketAt(site, `out_${slot}`, [-0.95 + slot * 0.55, 0.95, 0.3]);
     const y = site.base + (socket?.pos[1] ?? 0);
     this.q.setFromAxisAngle(this.up, out.yaw);
-    const base = new THREE.Matrix4().compose(this.v.set(out.x, y, out.z), this.q, this.s.setScalar(1));
+    const base = this.pack.compose(this.v.set(out.x, y, out.z), this.q, this.s.setScalar(1));
 
     const stack = spec.stack;
     if (spec.models && stack && gid !== undefined) {
@@ -952,7 +1033,7 @@ export class Entities {
             const lz = (r - (rows - 1) / 2) * stack.step[2];
             const ly = stack.spread ? 0 : layer * stack.step[1];
             this.m2.makeTranslation(lx, ly, lz).premultiply(base);
-            this.drawGood(this.m2, gid, k);
+            this.drawGood(this.m2, gid, k, true);
           }
         }
         // Spread goods (animals) never stack: one layer only.
@@ -963,10 +1044,10 @@ export class Entities {
     const pileModel = spec.pile ? this.lib.plain(modelPath(mf, spec.pile, season), mf.scale) : null;
     if (pileModel) {
       const scale = 0.55 + Math.min(1, amount / 8) * 0.6;
-      this.models.pool(`pile:${spec.pile}`, pileModel).add(base.scale(this.s.setScalar(scale)));
+      this.fixed.pool(`pile:${spec.pile}`, pileModel).add(base.scale(this.s.setScalar(scale)));
       return;
     }
-    const gp = this.goods.pool(`g:${spec.shape}`, this.lib.good(spec.shape));
+    const gp = this.fixedGoods.pool(`g:${spec.shape}`, this.lib.good(spec.shape));
     const n = Math.min(amount, 12);
     for (let k = 0; k < n; k++) {
       const layer = Math.floor(k / 4);
@@ -1002,6 +1083,8 @@ export class Entities {
   dispose(): void {
     this.models.dispose();
     this.goods.dispose();
+    this.fixed.dispose();
+    this.fixedGoods.dispose();
     this.settlers.dispose();
   }
 }

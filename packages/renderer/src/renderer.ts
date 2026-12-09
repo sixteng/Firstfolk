@@ -136,6 +136,29 @@ export interface ViewOverrides {
 }
 
 /**
+ * Where the last frame's CPU time went and how much was drawn, for the
+ * performance overlay. Times are milliseconds of the last `render`, by part:
+ * terrain (chunks, trees, joins), buildings (laid out again only when
+ * something changed), settlers, effects (smoke, lights, lanterns), overlays
+ * (logistics map, highlights) and submit (handing the frame to the GPU).
+ */
+export interface FrameStats {
+  cpu: {
+    terrain: number;
+    buildings: number;
+    settlers: number;
+    effects: number;
+    overlays: number;
+    submit: number;
+  };
+  /** Draw calls and triangles of the last frame, shadow passes included. */
+  drawCalls: number;
+  triangles: number;
+  /** Things drawn: buildings, walking porters and caravans, loaded map chunks. */
+  counts: { buildings: number; walkers: number; chunks: number };
+}
+
+/**
  * Draws the game. Reads snapshots only, never changes game state: anything the
  * player does goes to the simulation as a command. Any implementation (three.js
  * now, something custom or native later) can replace another without touching game code.
@@ -180,6 +203,8 @@ export interface Renderer {
   tileToScreen(col: number, row: number): { x: number; y: number } | null;
   /** Replace the highlighted tiles. The UI decides what is marked; the renderer only draws it. */
   setHighlights(list: readonly Highlight[]): void;
+  /** Where the last frame's time went, for the performance overlay. */
+  frameStats(): FrameStats;
   /** Draw a frame now and return it as a PNG data URL. Only the 3D view, no HTML on top. */
   capture(): string;
   dispose(): void;

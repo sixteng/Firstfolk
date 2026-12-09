@@ -6,9 +6,9 @@
  * page hands the renderer snapshots and chunks the way the game does.
  */
 import baseMod from '@game/mod-base/mod.json';
-import baseProduction from '@game/mod-base/production.json';
 import { createThreeRenderer, type Highlight, type Renderer } from '@game/renderer';
 import { GENERATED_TERRAINS, offsetSteps } from '@game/world';
+import { gameCatalog } from '../catalog';
 import { MANIFEST, modelUrl } from '../art';
 import {
   BASE_HEIGHT,
@@ -112,8 +112,10 @@ async function main(): Promise<void> {
   new ResizeObserver(resize).observe(canvas);
   resize();
 
-  const buildingTypes = baseProduction.buildings.map((b) => b.id);
-  const goods = baseProduction.goods.map((g) => g.id);
+  // Everything the loaded mods define: a mod's new building or good shows up by itself.
+  const catalog = gameCatalog();
+  const buildingTypes = catalog.buildings.map((b) => b.id);
+  const goods = catalog.goods.map((g) => g.id);
   let variant = 0;
   let gallery = new Gallery({ manifest, buildingTypes, goods, variant, stress, walkers });
   let selected: GalleryItem | null = null;

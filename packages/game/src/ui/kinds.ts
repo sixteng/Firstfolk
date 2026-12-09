@@ -10,6 +10,8 @@ import { LOGISTICS_DEFAULTS } from '@game/logistics';
 export interface BuildKind {
   /** Id the build menu, names and pictures use: headquarters, house, depot, trade-house, or a building type. */
   id: string;
+  /** The building type the renderer and the art know it by (hq for the headquarters). */
+  art: string;
   name: string;
   /** What it is for, on its build card. */
   hint: string;
@@ -34,6 +36,7 @@ export const HQ_RADIUS = LOGISTICS_DEFAULTS.hq.radius;
 export const SPECIAL_KINDS: Readonly<Record<string, BuildKind>> = {
   headquarters: {
     id: 'headquarters',
+    art: 'hq',
     name: 'Headquarters',
     hint: 'Place your headquarters: the first settlers live here',
     siteNote: '',
@@ -45,6 +48,7 @@ export const SPECIAL_KINDS: Readonly<Record<string, BuildKind>> = {
   },
   house: {
     id: 'house',
+    art: 'house',
     name: 'House',
     hint: 'Homes for settlers. Houses belong to the depot network that reaches them',
     siteNote: 'Settlers move in once it is built.',
@@ -54,6 +58,7 @@ export const SPECIAL_KINDS: Readonly<Record<string, BuildKind>> = {
   },
   depot: {
     id: 'depot',
+    art: 'depot',
     name: 'Depot',
     hint: 'Porters and storage. Depots whose areas touch form a network',
     siteNote: 'Its area, porters and storage start once it is built. Until then it is no part of a network.',
@@ -64,6 +69,7 @@ export const SPECIAL_KINDS: Readonly<Record<string, BuildKind>> = {
   },
   'trade-house': {
     id: 'trade-house',
+    art: 'trade-house',
     name: 'Trade house',
     hint: "Caravans bring what this network's Keep list lacks from other networks",
     siteNote: 'Caravans start once it is built.',
@@ -79,6 +85,7 @@ export function kindOf(id: string, name: (id: string) => string = (x) => x): Bui
   return (
     SPECIAL_KINDS[id] ?? {
       id,
+      art: id,
       name: name(id),
       hint: '',
       siteNote: 'It starts working once it is built.',

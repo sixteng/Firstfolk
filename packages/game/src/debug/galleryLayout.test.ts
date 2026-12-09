@@ -1,6 +1,8 @@
 import baseProduction from '@game/mod-base/production.json';
 import { describe, expect, it } from 'vitest';
+import { typeOfArt } from '@game/renderer';
 import { MANIFEST } from '../art';
+import { SPECIAL_KINDS } from '../ui/kinds';
 import { BASE_HEIGHT, Gallery, galleryBuildingTypes, STATES, withStandInLife } from './galleryLayout';
 
 const make = () =>
@@ -27,11 +29,8 @@ describe('graphics gallery layout', () => {
       ...baseProduction.buildings.map((b) => b.id),
       ...Object.keys(MANIFEST.buildings)
         .filter((id) => id !== '*')
-        .map((id) => id.replace(/^(house|depot)-\d+$/, '$1')),
-      'hq',
-      'house',
-      'depot',
-      'trade-house',
+        .map(typeOfArt),
+      ...Object.values(SPECIAL_KINDS).map((k) => k.art),
     ];
     for (const id of ids) {
       for (let k = 0; k < STATES.length; k++)
