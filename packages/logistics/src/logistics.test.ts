@@ -144,6 +144,44 @@ describe('logistics', () => {
     expect(s.dInbound.flat().every((n) => n === 0)).toBe(true);
   });
 
+  it('relays every good even when a busy flow keeps a one-porter depot occupied', () => {
+    // Regression (headless playtest): ore streamed home through a chain of
+    // one-porter depots. The depot next to the mine had bread, but its porter
+    // always took ore first, so bread was pulled from ever farther depots and
+    // piled up mid-chain. The mine waited for food for weeks.
+    const sim = makeSim({ logistics: { startStock: [] } });
+    command(sim, 'logistics/placeDepot', { col: 20, row: 30 });
+    command(sim, 'logistics/placeDepot', { col: 33, row: 30 });
+    command(sim, 'logistics/placeDepot', { col: 46, row: 30 });
+    run(sim, 1);
+    for (const depot of [0, 1, 2]) command(sim, 'logistics/setPorters', { depot, count: 1 });
+    run(sim, 1);
+    const s = log(sim);
+    const { net } = p(sim);
+    // Bread and ore both start in the middle depot; plenty of ore further out.
+    command(sim, 'network/addStock', { network: 0, good: 'bread', amount: 0 });
+    command(sim, 'network/addStock', { network: 0, good: 'ore', amount: 0 });
+    run(sim, 1);
+    const bread = s.goods.indexOf('bread');
+    const oreG = s.goods.indexOf('ore');
+    expect(oreG).toBeGreaterThanOrEqual(0);
+    for (const d of [0, 1, 2]) for (const g of [bread, oreG]) s.dStock[d]![g] ??= 0;
+    s.dStock[1]![bread] = 3;
+    s.dStock[1]![oreG] = 40;
+    s.dStock[2]![oreG] = 40;
+    s.dStock[0]![bread] = 10;
+    const home = net.addSite(19, 31);
+    const mine = net.addSite(51, 31);
+    net.request(home, 'ore', 200);
+    net.request(mine, 'bread', 3);
+    run(sim, 3000);
+    expect(units(p(sim).delivered, mine, 'bread')).toBe(3);
+    expect(units(p(sim).delivered, home, 'ore')).toBeGreaterThan(10);
+    // Nothing was hoarded on the way: the bread left in depot 0 never moved.
+    expect(s.dStock[0]![bread]).toBe(10);
+    expect(s.dInbound.flat().every((n) => n >= 0)).toBe(true);
+  });
+
   it("merges Keep lists when networks join, keeping the lowest depot's lines", () => {
     const sim = makeSim();
     command(sim, 'logistics/placeDepot', { col: 10, row: 10 });

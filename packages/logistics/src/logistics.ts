@@ -118,6 +118,9 @@ export interface LogisticsState {
   occupancy: Map<number, number>;
   /** Open request units per network and good this tick: network * 4096 + good. */
   openByNet: Map<number, number>;
+  /** Bumped whenever a cost field or the depot graph changes; `towards` results are kept until then. */
+  graphVersion: number;
+  towardsCache: Map<number, { version: number; paths: Towards }>;
   band: DenseLayerWriter;
 }
 
@@ -175,6 +178,7 @@ const fieldRadius = (s: LogisticsState, ctx: Ctx, d: number) => level(s, ctx, d)
 function computeField(s: LogisticsState, ctx: Ctx, d: number): void {
   s.fields[d] = pf(ctx).field(profileOf(ctx), s.dCol[d]!, s.dRow[d]!, fieldRadius(s, ctx, d));
   s.dFieldStale[d] = 0;
+  s.graphVersion++;
 }
 
 /** Mark the fields that overlap a chunk whose path bands changed. */
@@ -212,6 +216,7 @@ function coverDepot(s: LogisticsState, ctx: Ctx, col: number, row: number): numb
  * from the others; a split copies the list to each part.
  */
 function recomputeNetworks(s: LogisticsState, ctx: Ctx): void {
+  s.graphVersion++;
   const live = liveDepots(s);
   const root = new Map<number, number>(live.map((d) => [d, d]));
   const find = (d: number): number => {
@@ -559,7 +564,21 @@ function linkCost(s: LogisticsState, a: number, b: number): number {
  * Shortest paths over a network's depot graph toward `target`. For each depot,
  * `next` is the neighbour to hand a unit to on the way to the target.
  */
-function towards(s: LogisticsState, ctx: Ctx, members: number[], target: number) {
+interface Towards {
+  cost: Map<number, number>;
+  next: Map<number, number>;
+}
+
+/** `towards`, remembered until a field or the depot graph changes. Same answer, much cheaper. */
+function towardsCached(s: LogisticsState, ctx: Ctx, members: number[], target: number): Towards {
+  const hit = s.towardsCache.get(target);
+  if (hit && hit.version === s.graphVersion) return hit.paths;
+  const paths = towards(s, ctx, members, target);
+  s.towardsCache.set(target, { version: s.graphVersion, paths });
+  return paths;
+}
+
+function towards(s: LogisticsState, ctx: Ctx, members: number[], target: number): Towards {
   const cost = new Map<number, number>([[target, 0]]);
   const next = new Map<number, number>();
   const done = new Set<number>();
@@ -598,12 +617,17 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
   const order = depotOrder(s);
 
   // 1. Requests in each depot's own area: from depot stock, or straight from a doorstep nearby.
+  const openHere: number[][] = s.dLevel.map(() => []);
+  for (let i = 0; i < s.rSite.length; i++) {
+    const d = s.sDepot[s.rSite[i]!]!;
+    if (s.rOpen[i] !== 0 && d >= 0 && idle[d]!.length > 0) openHere[d]!.push(i);
+  }
   for (const d of order) {
     const field = s.fields[d];
     if (!field) continue;
-    for (let i = 0; i < s.rSite.length && idle[d]!.length > 0; i++) {
+    for (const i of openHere[d]!) {
+      if (idle[d]!.length === 0) break;
       const site = s.rSite[i]!;
-      if (s.rOpen[i] === 0 || s.sDepot[site] !== d) continue;
       if (field.costAt(s.sCol[site]!, s.sRow[site]!) < 0) continue;
       const g = s.rGood[i]!;
       while (s.rOpen[i]! > 0 && idle[d]!.length > 0) {
@@ -651,21 +675,34 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
   // 2. Relays: move units one hop at a time toward depots whose areas ask for them.
   for (const [, members] of [...s.netDepots].sort((a, b) => a[0] - b[0])) {
     if (members.length < 2) continue;
-    const byPriority = [...members].sort((a, b) => s.dPriority[b]! - s.dPriority[a]! || a - b);
+    // Within a priority, the depot served first takes turns tick by tick, so one
+    // busy flow can't keep a shared porter forever (other goods would starve).
+    const turn = ctx.tick % members.length;
+    const rank = (d: number) => (members.indexOf(d) - turn + members.length) % members.length;
+    const byPriority = [...members].sort((a, b) => s.dPriority[b]! - s.dPriority[a]! || rank(a) - rank(b));
     for (const x of byPriority) {
       const goods = openAt[x]!;
-      let paths: ReturnType<typeof towards> | null = null;
+      let paths: Towards | null = null;
       for (let g = 0; g < goods.length; g++) {
         let deficit = (goods[g] ?? 0) - val(s.dStock, x, g) - val(s.dInbound, x, g);
+        // Nothing to do unless some depot with spare stock has a porter in.
+        if (
+          deficit > 0 &&
+          !members.some((e) => e !== x && idle[e]!.length > 0 && val(s.dStock, e, g) - val(openAt, e, g) > 0)
+        )
+          continue;
         while (deficit > 0) {
-          paths ??= towards(s, ctx, members, x);
+          paths ??= towardsCached(s, ctx, members, x);
           let src = -1;
           for (const e of members) {
-            if (e === x || !paths.next.has(e) || idle[e]!.length === 0) continue;
+            if (e === x || !paths.next.has(e)) continue;
             if (val(s.dStock, e, g) - val(openAt, e, g) <= 0) continue;
             if (src < 0 || paths.cost.get(e)! < paths.cost.get(src)!) src = e;
           }
-          if (src < 0) break;
+          // Only ever from the nearest stock. If its porters are busy, wait for
+          // them: pulling from farther away instead leaves units mid-chain, they
+          // stop counting as inbound and the deficit pulls yet more.
+          if (src < 0 || idle[src]!.length === 0) break;
           const hop = paths.next.get(src)!;
           const p = take(src);
           add(s.dStock, src, g, -1);
@@ -1019,6 +1056,8 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       depotSites: [],
       occupancy: new Map(),
       openByNet: new Map(),
+      graphVersion: 0,
+      towardsCache: new Map(),
       band: world.layers.registerDense({ id: 'path-band', owner: 'logistics', type: 'u8', shown: true }),
     };
     profileOf(ctx); // fail early on an unknown profile

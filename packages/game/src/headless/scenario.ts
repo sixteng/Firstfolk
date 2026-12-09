@@ -1,0 +1,668 @@
+import { hexDistance, offsetToAxial } from '@game/world';
+import { hashHex, SimConsole } from '../console/simConsole';
+import { createGameSim, type GameMod } from '../sim/createGameSim';
+
+/**
+ * A scripted playtest: a reasonable build order played by a bot that reads the
+ * map through console queries, so it works on any seed. While it runs, a
+ * watcher samples the game once a day and flags stalls, porter deadlocks,
+ * population collapse, trade ping-pong and slow ticks.
+ *
+ * Everything the bot does goes through the console's command stream, so the
+ * run's `history` replays headlessly to the same state hash: that is the
+ * determinism check.
+ */
+
+export interface Tile {
+  col: number;
+  row: number;
+}
+
+export interface ScenarioOptions {
+  seed: number;
+  /** Game years to play (a year is four seasons). Default 2. */
+  years?: number;
+  /** Days to play instead of whole years, for looking at one moment. */
+  days?: number;
+  /** Console lines to run at the end, their output logged. */
+  inspect?: readonly string[];
+  mods?: readonly GameMod[];
+  /** Wall clock in ms, for tick timing. */
+  clock?: () => number;
+  /** What the bot does, as it does it. */
+  log?: (line: string) => void;
+}
+
+export interface Finding {
+  /** stall, deadlock, population, cold, trade, slow-tick, build, … */
+  kind: string;
+  /** Game day it was first seen. */
+  day: number;
+  text: string;
+}
+
+/** One day's sample. */
+export interface DaySample {
+  day: number;
+  tick: number;
+  season: string;
+  pop: {
+    network: number;
+    pop: number;
+    capacity: number;
+    free: number;
+    porters: number;
+    coldHouses: number;
+    penalty: number;
+  }[];
+  /** Building counts by status. */
+  status: Record<string, number>;
+  stock: Record<number, Record<string, number>>;
+  openRequests: number;
+  /** Open requests (site:good) whose good the network has in stock. */
+  servable: string[];
+  pileUnits: number;
+  busyPorters: number;
+  porters: number;
+  caravans: number;
+  unitsOnRoad: number;
+  /** Slowest tick of the day, in ms. */
+  maxMs: number;
+  msPerTick: number;
+}
+
+export interface ScenarioReport {
+  seed: number;
+  ticks: number;
+  hash: string;
+  /** Console script that replays the run to the same hash. */
+  replay: string;
+  findings: Finding[];
+  samples: DaySample[];
+  /** Final stats, as the headless runner reports them. */
+  stats: Record<string, unknown>;
+}
+
+interface DepotInfo {
+  id: number;
+  col: number;
+  row: number;
+  network: number;
+  radius: number;
+}
+interface BuildingInfo {
+  id: number;
+  type: string;
+  col: number;
+  row: number;
+  status: string;
+}
+
+/** Statuses that are fine to sit in: nothing is wrong. */
+const RESTFUL = new Set(['Working', 'KeepMet', 'OutOfSeason']);
+/** Days a building may sit in a bad status before it counts as stalled. */
+const STALL_DAYS = 4;
+/** Days a request may stay open while its network has the goods before it counts as a deadlock. */
+const DEADLOCK_DAYS = 3;
+
+const dist = (a: Tile, b: Tile) => hexDistance(offsetToAxial(a.col, a.row), offsetToAxial(b.col, b.row));
+
+export class ScenarioBot {
+  readonly con: SimConsole;
+  readonly findings: Finding[] = [];
+  readonly samples: DaySample[] = [];
+  readonly ticksPerDay: number;
+  readonly daysPerSeason: number;
+  readonly log: (line: string) => void;
+  private readonly servableSince = new Map<string, number>();
+  private readonly badSince = new Map<number, { status: string; day: number; reported: boolean }>();
+  private dayPerf = { ms: 0, ticks: 0, maxMs: 0 };
+  private readonly clock: (() => number) | undefined;
+  /** The run ends when this day starts, wherever the build order is. */
+  stopDay = Infinity;
+
+  constructor(readonly options: ScenarioOptions) {
+    const game = createGameSim(options.seed, options.mods ?? []);
+    this.clock = options.clock;
+    this.con = new SimConsole(game.sim, {
+      seed: options.seed,
+      ...(options.clock ? { clock: options.clock } : {}),
+    });
+    this.log = options.log ?? (() => {});
+    const time = this.con.sim.snapshot().modules['time'] as { ticksPerDay: number; daysPerSeason: number };
+    this.ticksPerDay = time.ticksPerDay;
+    this.daysPerSeason = time.daysPerSeason;
+  }
+
+  /** Run a query or command; throw if it fails. */
+  q(line: string): unknown {
+    const r = this.con.exec(line);
+    if (!r.ok) throw new Error(`${line}: ${r.text}`);
+    return r.value;
+  }
+
+  /** Send a command and step one tick so it takes effect. Returns false if the build rules refused it. */
+  act(line: string): boolean {
+    this.log(`[day ${this.day()}] ${line}`);
+    const before = (this.q('rejections') as unknown[]).length;
+    this.q(line);
+    this.advance(1);
+    const rejections = this.q('rejections') as { reason: string }[];
+    if (rejections.length > before) {
+      this.finding('build', `refused: ${line} (${rejections[rejections.length - 1]!.reason})`);
+      return false;
+    }
+    return true;
+  }
+
+  day(): number {
+    return Math.floor(this.con.sim.tick / this.ticksPerDay);
+  }
+
+  finding(kind: string, text: string): void {
+    this.findings.push({ kind, day: this.day(), text });
+    this.log(`  !! ${kind}: ${text}`);
+  }
+
+  // ---- map helpers ------------------------------------------------------------------
+
+  depots(): DepotInfo[] {
+    return this.q('depots') as DepotInfo[];
+  }
+
+  buildings(): BuildingInfo[] {
+    return this.q('buildings') as BuildingInfo[];
+  }
+
+  spot(kind: string, near: Tile, radius = 8): Tile | null {
+    return this.q(`build-spot ${kind} ${near.col} ${near.row} ${radius}`) as Tile | null;
+  }
+
+  findResource(resource: string, near: Tile, radius: number): Tile | null {
+    return this.q(`find-resource ${resource} ${near.col} ${near.row} ${radius}`) as Tile | null;
+  }
+
+  /** The nearest deposit of a kind out to 128 tiles, as a tile a building can work for `resource`. */
+  findDeposit(deposit: string, resource: string, near: Tile): Tile | null {
+    const at = this.q(`find ${deposit} ${near.col} ${near.row} 128`) as Tile | null;
+    return at && this.findResource(resource, at, 8);
+  }
+
+  /** Depots of a network, nearest to a tile first. */
+  nearestDepot(network: number, to: Tile): DepotInfo | null {
+    const list = this.depots()
+      .filter((d) => d.network === network)
+      .sort((a, b) => dist(a, to) - dist(b, to) || a.id - b.id);
+    return list[0] ?? null;
+  }
+
+  /**
+   * Make sure a network's area covers a tile: place depots in a chain from the
+   * network's nearest depot toward it, each close enough that the areas touch.
+   */
+  reach(network: number, target: Tile, step = 10, relayPorters = 2): boolean {
+    for (let guard = 0; guard < 20; guard++) {
+      const from = this.nearestDepot(network, target);
+      if (!from) return false;
+      if (dist(from, target) <= from.radius - 2) return true;
+      const d = dist(from, target);
+      const t = Math.min(1, step / d);
+      const aim = {
+        col: Math.round(from.col + (target.col - from.col) * t),
+        row: Math.round(from.row + (target.row - from.row) * t),
+      };
+      const at = this.spot('depot', aim, 3);
+      // Never join another network by accident: its area must stay clear.
+      const others = this.depots().filter((o) => o.network !== network);
+      if (at && others.some((o) => dist(o, at) <= o.radius + 6 + 1)) {
+        this.finding('build', `reaching ${target.col},${target.row} would join another network`);
+        return false;
+      }
+      if (!at || dist(at, from) > from.radius * 2) {
+        this.finding(
+          'build',
+          `no depot spot between ${from.col},${from.row} and ${target.col},${target.row}`,
+        );
+        return false;
+      }
+      if (!this.act(`depot ${at.col} ${at.row}`)) return false;
+      {
+        const placed = this.depots().find((d) => d.col === at.col && d.row === at.row);
+        if (placed) this.act(`porters ${placed.id} ${relayPorters}`);
+      }
+    }
+    return false;
+  }
+
+  /** Place a building near a tile (inside the network's area). Returns its tile. */
+  build(type: string, near: Tile, radius = 6): Tile | null {
+    const at = this.spot('building', near, radius);
+    if (!at) {
+      this.finding('build', `no spot for ${type} near ${near.col},${near.row}`);
+      return null;
+    }
+    return this.act(`place ${type} ${at.col} ${at.row}`) ? at : null;
+  }
+
+  house(near: Tile): void {
+    const at = this.spot('house', near, 8);
+    if (at) this.act(`house ${at.col} ${at.row}`);
+    else this.finding('build', `no spot for a house near ${near.col},${near.row}`);
+  }
+
+  /** Build a resource building where it can work, reaching out with depots if needed. */
+  buildFor(
+    type: string,
+    resource: string,
+    network: number,
+    near: Tile,
+    radius = 40,
+    relayPorters = 2,
+  ): Tile | null {
+    const res = this.findResource(resource, near, radius);
+    if (!res) {
+      this.finding('build', `no ${resource} within ${radius} of ${near.col},${near.row} for ${type}`);
+      return null;
+    }
+    if (!this.reach(network, res, 10, relayPorters)) return null;
+    // The nearest buildable tile from which the building can work the resource.
+    const tiles: Tile[] = [];
+    for (let dr = -5; dr <= 5; dr++)
+      for (let dc = -5; dc <= 5; dc++) tiles.push({ col: res.col + dc, row: res.row + dr });
+    tiles.sort((a, b) => dist(a, res) - dist(b, res) || a.row - b.row || a.col - b.col);
+    for (const t of tiles) {
+      if (!(this.q(`can-build building ${t.col} ${t.row}`) as { ok: boolean }).ok) continue;
+      if (!(this.q(`resource ${resource} ${t.col} ${t.row}`) as { canWork: boolean }).canWork) continue;
+      return this.act(`place ${type} ${t.col} ${t.row}`) ? t : null;
+    }
+    this.finding('build', `no tile near ${res.col},${res.row} where a ${type} can work ${resource}`);
+    return null;
+  }
+
+  // ---- running and watching ---------------------------------------------------------
+
+  /** Step the game, sampling once per day. */
+  advance(ticks: number): void {
+    for (let i = 0; i < ticks; i++) {
+      const start = this.clock?.() ?? 0;
+      this.con.step(1);
+      if (this.clock) {
+        const ms = this.clock() - start;
+        this.dayPerf.ms += ms;
+        this.dayPerf.ticks++;
+        if (ms > this.dayPerf.maxMs) this.dayPerf.maxMs = ms;
+      }
+      if (this.con.sim.tick % this.ticksPerDay === 0) {
+        this.sample();
+        if (this.day() >= this.stopDay) throw new StopScenario();
+      }
+    }
+  }
+
+  advanceDays(days: number): void {
+    this.advance(days * this.ticksPerDay - (this.con.sim.tick % this.ticksPerDay));
+  }
+
+  private sample(): void {
+    const day = this.day();
+    const date = this.q('date') as { seasonName: string };
+    const pop = (
+      this.q('population') as {
+        network: number;
+        pop: number;
+        capacity: number;
+        free: number;
+        porters: number;
+        coldHouses: number;
+        penaltyPercent: number;
+      }[]
+    ).map((p) => ({
+      network: p.network,
+      pop: p.pop,
+      capacity: p.capacity,
+      free: p.free,
+      porters: p.porters,
+      coldHouses: p.coldHouses,
+      penalty: p.penaltyPercent,
+    }));
+    const net = this.q('network-stats') as {
+      porters: number;
+      busyPorters: number;
+      pileUnits: number;
+      openRequests: number;
+    };
+    const trade = this.q('trade-stats') as { caravans: number; unitsOnRoad: number };
+    const networks = this.q('networks') as { network: number; stock: Record<string, number> }[];
+    const stock: Record<number, Record<string, number>> = {};
+    for (const n of networks) stock[n.network] = n.stock;
+    const depotNet = new Map(this.depots().map((d) => [d.id, d.network]));
+    const servable = (this.q('requests') as { site: number; depot: number; good: string; units: number }[])
+      .filter((r) => (stock[depotNet.get(r.depot) ?? -1]?.[r.good] ?? 0) >= r.units)
+      .map((r) => `${r.site}:${r.good}`)
+      .sort();
+    const buildings = this.buildings();
+    const status: Record<string, number> = {};
+    for (const b of buildings) status[b.status] = (status[b.status] ?? 0) + 1;
+    const perf = this.dayPerf;
+    const s: DaySample = {
+      day,
+      tick: this.con.sim.tick,
+      season: date.seasonName,
+      pop,
+      status,
+      stock,
+      openRequests: net.openRequests,
+      servable,
+      pileUnits: net.pileUnits,
+      busyPorters: net.busyPorters,
+      porters: net.porters,
+      caravans: trade.caravans,
+      unitsOnRoad: trade.unitsOnRoad,
+      maxMs: Math.round(perf.maxMs * 100) / 100,
+      msPerTick: perf.ticks ? Math.round((perf.ms / perf.ticks) * 1000) / 1000 : 0,
+    };
+    this.dayPerf = { ms: 0, ticks: 0, maxMs: 0 };
+    this.samples.push(s);
+    this.watch(s, buildings);
+  }
+
+  private watch(s: DaySample, buildings: BuildingInfo[]): void {
+    // Stalls: a building stuck in the same bad status for days.
+    for (const b of buildings) {
+      if (RESTFUL.has(b.status)) {
+        this.badSince.delete(b.id);
+        continue;
+      }
+      const prev = this.badSince.get(b.id);
+      if (!prev || prev.status !== b.status) {
+        this.badSince.set(b.id, { status: b.status, day: s.day, reported: false });
+      } else if (!prev.reported && s.day - prev.day >= STALL_DAYS) {
+        prev.reported = true;
+        this.finding('stall', `${b.type} #${b.id} ${b.status} since day ${prev.day}`);
+      }
+    }
+    // Porter deadlock: a request the network could serve from stock stays open for days.
+    for (const k of [...this.servableSince.keys()]) if (!s.servable.includes(k)) this.servableSince.delete(k);
+    const stuck: string[] = [];
+    for (const k of s.servable) {
+      const since = this.servableSince.get(k);
+      if (since === undefined) this.servableSince.set(k, s.day);
+      else if (s.day - since === DEADLOCK_DAYS) stuck.push(k);
+    }
+    if (stuck.length > 0) {
+      this.finding(
+        'deadlock',
+        `requests open ${DEADLOCK_DAYS} days with the goods in stock: ${stuck.join(' ')} (porters busy ${s.busyPorters}/${s.porters})`,
+      );
+    }
+    // Population collapse: a network lost a quarter of its people since the best day.
+    const total = (x: DaySample) => x.pop.reduce((n, p) => n + p.pop, 0);
+    const prev = this.samples[this.samples.length - 2];
+    for (const p of s.pop) {
+      // A network that merged into another has no homes of its own any more: not a collapse.
+      if (p.capacity === 0 && prev && total(s) >= total(prev)) continue;
+      const best = Math.max(...this.samples.map((x) => x.pop.find((y) => y.network === p.network)?.pop ?? 0));
+      if (best >= 8 && p.pop * 4 < best * 3) {
+        const key = `population-${p.network}-${Math.floor(p.pop / 4)}`;
+        if (!this.findings.some((f) => f.text.startsWith(key))) {
+          this.finding('population', `${key}: network ${p.network} fell to ${p.pop} from ${best}`);
+        }
+      }
+    }
+    if (this.clock && s.maxMs > 100) this.finding('slow-tick', `slowest tick of the day took ${s.maxMs} ms`);
+  }
+
+  /** Trade ping-pong: the same good on the road both ways between two houses. */
+  checkTrade(): void {
+    const caravans = this.q('trade-caravans') as {
+      house: number;
+      target: number;
+      good: string | null;
+      amount: number;
+    }[];
+    const legs = new Set<string>();
+    for (const c of caravans) if (c.good && c.amount > 0) legs.add(`${c.house}>${c.target}:${c.good}`);
+    for (const leg of legs) {
+      const [pair, good] = leg.split(':') as [string, string];
+      const [a, b] = pair.split('>');
+      if (legs.has(`${b}>${a}:${good}`))
+        this.finding('trade', `${good} travelling both ways between houses ${a} and ${b}`);
+    }
+  }
+
+  /** Run a console line and log what it prints. */
+  inspect(line: string): void {
+    this.log(`> ${line}`);
+    this.log(this.con.exec(line).text);
+  }
+
+  report(): ScenarioReport {
+    return {
+      seed: this.options.seed,
+      ticks: this.con.sim.tick,
+      hash: hashHex(this.con.sim.hash()),
+      replay: this.con.replayScript(),
+      findings: this.findings,
+      samples: this.samples,
+      stats: this.con.stats(),
+    };
+  }
+}
+
+/**
+ * The standard settlement: a home network that grows from wood to food and
+ * clothing, a fishing outpost of its own, and a trade house link that sends
+ * fish home and planks out. About two years of play by default.
+ */
+export function runSettlementScenario(options: ScenarioOptions): ScenarioReport {
+  const bot = new ScenarioBot(options);
+  bot.stopDay = options.days ?? (options.years ?? 2) * 4 * bot.daysPerSeason;
+  try {
+    settle(bot);
+  } catch (error) {
+    if (!(error instanceof StopScenario)) throw error;
+  }
+  for (const line of options.inspect ?? []) bot.inspect(line);
+  return bot.report();
+}
+
+class StopScenario extends Error {}
+
+export function settle(bot: ScenarioBot): void {
+  const start = (bot.q('map') as { starts: Tile[] }).starts[0]!;
+  const home = bot.nearestDepot(0, start)!.network;
+
+  // Day 0: homes, wood and water around the start depot, which becomes the hub.
+  bot.act(`upgrade-depot ${bot.nearestDepot(home, start)!.id}`);
+  bot.house(start);
+  bot.house(start);
+  bot.buildFor('woodcutter', 'forest', home, start, 12);
+  bot.buildFor('woodcutter', 'forest', home, start, 12);
+  bot.build('sawmill', start);
+  bot.build('well', start);
+  bot.advanceDays(2);
+
+  // Food: grain, flour, bread. Farms need fertile grass, maybe a few depots away.
+  const farm = bot.buildFor('farm', 'field', home, start);
+  if (farm) {
+    bot.buildFor('farm', 'field', home, farm, 8);
+    bot.build('mill', farm, 8);
+    bot.build('bakery', farm, 8);
+    bot.build('well', farm, 8);
+    bot.house(farm);
+  }
+  bot.advanceDays(2);
+
+  // Clothing: sheep, wool, cloth.
+  const sheep = bot.buildFor('sheep-farm', 'pasture', home, farm ?? start);
+  if (sheep) bot.build('weaver', sheep, 8);
+  bot.house(start);
+  bot.advanceDays(4);
+
+  // A fishing outpost: its own network by the nearest water, not touching home.
+  const water = bot.findResource('water-body', start, 64);
+  let outpost: number | null = null;
+  if (water) {
+    const homeDepots = bot.depots().filter((d) => d.network === home);
+    const clear = (t: Tile) => homeDepots.every((d) => dist(d, t) > d.radius + 10 + 2);
+    // Walk from the water away from home until the outpost's area can't touch it.
+    let at: Tile | null = null;
+    for (let r = 0; r <= 20 && !at; r += 2) {
+      const cand = bot.spot('depot', water, r + 2);
+      if (cand && clear(cand)) at = cand;
+    }
+    if (!at) {
+      // Water too close to home: put the outpost past it, on the far side.
+      const far = { col: water.col + (water.col - start.col), row: water.row + (water.row - start.row) };
+      const cand = bot.spot('depot', far, 10);
+      if (cand && clear(cand)) at = cand;
+    }
+    if (at && bot.act(`depot ${at.col} ${at.row}`)) {
+      outpost = bot.depots().find((d) => d.col === at.col && d.row === at.row)!.network;
+      bot.house(at);
+      bot.house(at);
+      bot.buildFor('fisher', 'water-body', outpost, at, 12);
+      bot.buildFor('fisher', 'water-body', outpost, at, 12);
+      bot.buildFor('woodcutter', 'forest', outpost, at, 12);
+      bot.build('sawmill', at);
+      bot.advance(1);
+      bot.act(`migrate ${home} ${outpost} 6`);
+    } else {
+      bot.finding('build', 'no place for a fishing outpost apart from home');
+    }
+  }
+  bot.advanceDays(2);
+
+  // Trade: home imports fish, the outpost imports planks and firewood.
+  if (outpost !== null) {
+    const homeHouse = bot.spot('building', start, 8);
+    const outHouse = bot.spot('building', bot.nearestDepot(outpost, start)!, 8);
+    if (homeHouse && outHouse) {
+      bot.act(`trade-house ${homeHouse.col} ${homeHouse.row}`);
+      bot.act(`trade-house ${outHouse.col} ${outHouse.row}`);
+      bot.act('trade-link 0 1');
+      bot.act(`keep fish 16 ${home}`);
+      bot.act(`keep fish 6 ${outpost} available`);
+      bot.act(`keep planks 10 ${outpost}`);
+      bot.act(`keep firewood 12 ${outpost}`);
+      bot.act(`keep tools 3 ${outpost}`);
+      bot.act(`keep bread 4 ${outpost}`);
+      bot.act(`keep tools 6 ${home} available`);
+    }
+  }
+
+  // Grow: more homes and a second sawmill before the first winter.
+  bot.advanceDays(10);
+  bot.house(start);
+  bot.house(farm ?? start);
+  bot.build('sawmill', start, 10);
+  bot.buildFor('woodcutter', 'forest', home, start, 16);
+
+  let lastDay = bot.day();
+  let iron = false;
+  for (;;) {
+    bot.advanceDays(1);
+    // Tools wear out: once there are people to spare, reach the nearest iron
+    // with a chain of one-porter depots, smelt with firewood, make tools at home.
+    const now = bot.samples[bot.samples.length - 1]!.pop.find((x) => x.network === home);
+    if (!iron && now && now.pop >= 45) {
+      iron = true;
+      const ore = bot.findDeposit('iron-ore', 'ore-seam', start);
+      const mine = ore && bot.buildFor('iron-mine', 'ore-seam', home, ore, 6, 1);
+      if (mine) {
+        bot.log(`iron mine ${dist(mine, start)} tiles from the start`);
+        bot.house(mine);
+        bot.build('smelter', start, 10);
+        bot.build('toolsmith', start, 10);
+      } else if (!ore) bot.finding('build', 'no iron ore within 128 tiles of the start');
+    }
+    if (bot.day() % 8 === 0) bot.checkTrade();
+    // A woodcutter that has felled everything in reach moves to standing forest.
+    if (bot.day() % 4 === 0) {
+      for (const b of bot.buildings()) {
+        if (b.type !== 'woodcutter' || b.status !== 'NoResource') continue;
+        const network =
+          bot.nearestDepot(home, b) && dist(bot.nearestDepot(home, b)!, b) <= 8 ? home : outpost;
+        if (network === null) continue;
+        bot.act(`remove ${b.id}`);
+        bot.buildFor('woodcutter', 'forest', network, b, 30);
+      }
+    }
+    // Keep building homes while people keep coming and there is room to grow.
+    if (bot.day() - lastDay >= 8) {
+      lastDay = bot.day();
+      const p = bot.samples[bot.samples.length - 1]!.pop.find((x) => x.network === home);
+      if (p && p.pop >= p.capacity - 2) bot.house(start);
+    }
+  }
+}
+
+/** One line per four days: date, people, key stock, building statuses, porters and tick time. */
+export function summarizeDays(samples: readonly DaySample[], every = 4): string[] {
+  const key = [
+    'logs',
+    'planks',
+    'firewood',
+    'fish',
+    'bread',
+    'wheat',
+    'flour',
+    'water',
+    'wool',
+    'cloth',
+    'tools',
+  ];
+  return samples
+    .filter((s) => s.day % every === 0)
+    .map((s) => {
+      const pop = s.pop
+        .map((p) => `n${p.network} ${p.pop}/${p.capacity} free ${p.free} cold ${p.coldHouses} -${p.penalty}%`)
+        .join(' | ');
+      const stock = Object.entries(s.stock)
+        .map(
+          ([n, st]) =>
+            `n${n}[${key
+              .filter((g) => st[g])
+              .map((g) => `${g} ${st[g]}`)
+              .join(', ')}]`,
+        )
+        .join(' ');
+      const status = Object.entries(s.status)
+        .map(([k, v]) => `${k} ${v}`)
+        .join(', ');
+      return `d${s.day} ${s.season}: ${pop} :: ${stock} :: ${status} :: req ${s.openRequests} piles ${s.pileUnits} porters ${s.busyPorters}/${s.porters} road ${s.unitsOnRoad} :: ${s.msPerTick}ms max ${s.maxMs}`;
+    });
+}
+
+/**
+ * A large, busy settlement for timing: a 7×7 grid of depots around the start,
+ * each area with homes, wood, water, food and a sawmill, and a season of play.
+ * Play it with a mod that starts with many settlers to see the cost at scale.
+ */
+export function runStressScenario(options: ScenarioOptions): ScenarioReport {
+  const bot = new ScenarioBot(options);
+  bot.stopDay = options.days ?? bot.daysPerSeason * 2;
+  try {
+    const start = (bot.q('map') as { starts: Tile[] }).starts[0]!;
+    const home = bot.nearestDepot(0, start)!.network;
+    for (let gy = -3; gy <= 3; gy++) {
+      for (let gx = -3; gx <= 3; gx++) {
+        const aim = { col: start.col + gx * 10, row: start.row + gy * 10 };
+        if (gx !== 0 || gy !== 0) {
+          const at = bot.spot('depot', aim, 3);
+          if (!at || !bot.act(`depot ${at.col} ${at.row}`)) continue;
+        }
+        bot.house(aim);
+        bot.house(aim);
+        for (const type of ['woodcutter', 'sawmill', 'well', 'farm', 'mill', 'bakery'])
+          bot.build(type, aim, 5);
+      }
+    }
+    bot.act(`add-stock tools 200 ${home}`);
+    for (;;) bot.advanceDays(1);
+  } catch (error) {
+    if (!(error instanceof StopScenario)) throw error;
+  }
+  for (const line of options.inspect ?? []) bot.inspect(line);
+  return bot.report();
+}

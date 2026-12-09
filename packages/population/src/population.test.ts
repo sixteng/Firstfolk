@@ -319,6 +319,20 @@ describe('porters', () => {
     expect(probe.porters.get(depot)).toBe(0);
     expect(t.pool().porters).toBe(0);
   });
+
+  it('come before workplaces: settlers empty bunks wait for are not hired out', () => {
+    // Regression: a new depot placed next to new workplaces got no porters,
+    // because the workplaces hired everyone first. Goods relayed to it sat there.
+    const t = makeSim({ population: { start: { settlers: 5, quarters: 5, clothed: true } } });
+    t.run('population/found', { col: 1, row: 1 });
+    const depot = t.site(2, 2);
+    t.run('probe/bunks', { site: depot, bunks: 3 });
+    // Same tick as the depot, before population refreshes its porters.
+    expect(t.workforce.claim(t.site(3, 3), 10)).toBe(2);
+    t.steps(1);
+    const probe = t.sim.stateOf<{ porters: Map<number, number> }>('probe');
+    expect(probe.porters.get(depot)).toBe(3);
+  });
 });
 
 describe('determinism', () => {

@@ -688,7 +688,12 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
         syncSite(s, site, rec, net);
         if (rec.network < 0 || count <= 0) return 0;
         const p = pool(s, rec.network);
-        const given = Math.min(count, free(p));
+        // Porters first: settlers that empty depot bunks are waiting for are not
+        // for hire. A depot without porters cuts its whole area off.
+        let unstaffed = 0;
+        for (const d of s.depots.values())
+          if (d.network === rec.network) unstaffed += Math.max(0, d.bunks - d.porters);
+        const given = Math.max(0, Math.min(count, free(p) - unstaffed));
         rec.workers += given;
         p.employed += given;
         return given;
