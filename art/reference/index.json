@@ -1,6 +1,6 @@
 {
  "bakery": {
-  "meshHash": "d9cb0948f01e9f21",
+  "meshHash": "5193c62ea865deb0",
   "image": "bakery.jpg"
  },
  "beer": {
@@ -12,7 +12,7 @@
   "image": "bread.jpg"
  },
  "brewery": {
-  "meshHash": "ae66653fd9d9fc74",
+  "meshHash": "ebb58d3a6483ac70",
   "image": "brewery.jpg"
  },
  "bricks": {
@@ -20,7 +20,7 @@
   "image": "bricks.jpg"
  },
  "bush": {
-  "meshHash": "a753cf1b04d89dd8",
+  "meshHash": "5bcf7d8d444f86ab",
   "image": "bush.jpg"
  },
  "butcher": {
@@ -208,7 +208,7 @@
   "image": "salt.jpg"
  },
  "salt-works": {
-  "meshHash": "70b9b1f7e7d29875",
+  "meshHash": "8a43da7322affcbc",
   "image": "salt-works.jpg"
  },
  "sawmill": {
@@ -228,7 +228,7 @@
   "image": "sheep-farm.jpg"
  },
  "smokehouse": {
-  "meshHash": "58ab0d9ec67451ab",
+  "meshHash": "ac38dd9c228cc36a",
   "image": "smokehouse.jpg"
  },
  "stone": {
@@ -284,51 +284,51 @@
   "image": "tools.jpg"
  },
  "tree-leafy-0": {
-  "meshHash": "175b621099712384",
+  "meshHash": "846d2ac106a64db6",
   "image": "tree-leafy-0.jpg"
  },
  "tree-leafy-1": {
-  "meshHash": "82f58fc699bfe049",
+  "meshHash": "25938e764338034f",
   "image": "tree-leafy-1.jpg"
  },
  "tree-leafy-2": {
-  "meshHash": "bc740bbba8f1ad78",
+  "meshHash": "b027d26bc19420b9",
   "image": "tree-leafy-2.jpg"
  },
  "tree-leafy-3": {
-  "meshHash": "21179b8de8f951a3",
+  "meshHash": "1f5bcd1144cc40b7",
   "image": "tree-leafy-3.jpg"
  },
  "tree-pine-0": {
-  "meshHash": "60a0e2e088e97bc0",
+  "meshHash": "86703d5b9dd0132c",
   "image": "tree-pine-0.jpg"
  },
  "tree-pine-1": {
-  "meshHash": "b53731ae404a196f",
+  "meshHash": "53d99549fe2bea04",
   "image": "tree-pine-1.jpg"
  },
  "tree-pine-2": {
-  "meshHash": "e1a7dea90cf66ffe",
+  "meshHash": "c76bff6a3a98d52d",
   "image": "tree-pine-2.jpg"
  },
  "tree-pine-3": {
-  "meshHash": "036d66d8adab8c22",
+  "meshHash": "fa5f5bf0b90e448d",
   "image": "tree-pine-3.jpg"
  },
  "tree-spruce-0": {
-  "meshHash": "e4b75e15f8a7c068",
+  "meshHash": "6a45fb2003ddf2d5",
   "image": "tree-spruce-0.jpg"
  },
  "tree-spruce-1": {
-  "meshHash": "592328ced8f1af0a",
+  "meshHash": "1e6aab6055cbb5dc",
   "image": "tree-spruce-1.jpg"
  },
  "tree-spruce-2": {
-  "meshHash": "de20ae5455474c68",
+  "meshHash": "3f501417b75d1126",
   "image": "tree-spruce-2.jpg"
  },
  "tree-spruce-3": {
-  "meshHash": "f47da3e27726816a",
+  "meshHash": "ba05888bac394d1e",
   "image": "tree-spruce-3.jpg"
  },
  "water": {
