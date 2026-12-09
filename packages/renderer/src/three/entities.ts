@@ -11,6 +11,7 @@ import {
 } from '../assets';
 import type { FrameBuilding, FrameFigure, FrameSnapshot, GhostBuilding, ViewOverrides } from '../renderer';
 import { BUILDING_WORKING, type SharedUniforms } from './materials';
+import { drape, subdivideGround, type DrapeItem } from './drape';
 import { footing, FOOTPRINT_SHARE } from './footing';
 import type { Model, ModelLibrary } from './models';
 import type { LifeEffects } from './lifeEffects';
@@ -128,6 +129,8 @@ const FIELD_BUILDINGS = new Set(['farm']);
 /** Fields per farm, on the free tiles within this many steps. */
 const FIELDS_PER_FARM = 6;
 const FIELD_RINGS = 2;
+/** Refills a farm's draped fields are kept for after they were last drawn. */
+const DRAPED_KEEP_REFILLS = 600;
 
 /**
  * The wheat stage the calendar shows: ploughed in early spring, shoots, tall
@@ -262,6 +265,11 @@ export class Entities {
   private goodColours = new Map<string, THREE.Color>();
   /** When each construction site's builder was first seen, for the walk there. By building id. */
   private readonly builderSince = new Map<number, number>();
+  /** Field models cut small enough to follow the ground, by source geometry. */
+  private readonly fineFields = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+  /** Each farm's fields draped over the ground as one model, by layout; `used` is the last refill that drew it. */
+  private readonly draped = new Map<string, { model: Model; used: number }>();
+  private refills = 0;
   /** Footprint half sizes by model geometry (see footprintOf). */
   private readonly footprints = new WeakMap<THREE.BufferGeometry, { hx: number; hz: number }>();
 
@@ -583,9 +591,10 @@ export class Entities {
       }
       ring = next;
     }
-    let placed = 0;
+    const items: DrapeItem[] = [];
+    const layout: string[] = [];
     for (const [c, r] of candidates) {
-      if (placed >= FIELDS_PER_FARM) break;
+      if (items.length >= FIELDS_PER_FARM) break;
       const p = offsetToWorld(c, r);
       // Keep the farm's front clear: its door and yard, in the model's own +z (south unless turned).
       const dx = p.x - centre.x;
@@ -593,14 +602,44 @@ export class Entities {
       if (dx * sin + dz * cos > 0 && Math.abs(dx * cos - dz * sin) < 1.3) continue;
       if (sites.has(siteKey(c, r)) || !this.fieldable(c, r)) continue;
       const hash = tileHash(c, r);
-      const file = variants[hash % variants.length]!;
-      const model = this.lib.plain(modelPath(this.manifest, file, season), 1);
+      const file = modelPath(this.manifest, variants[hash % variants.length]!, season);
+      const model = this.lib.plain(file, 1);
       if (!model) continue;
+      let fine = this.fineFields.get(model.geometry);
+      if (!fine) {
+        fine = subdivideGround(model.geometry);
+        this.fineFields.set(model.geometry, fine);
+      }
       // Turned by whole sixths so neighbouring fields line up their furrows.
       const yaw = ((hash >>> 9) % 6) * (Math.PI / 3);
-      this.fixed.pool(`field:${file}`, model).add(this.place(c, r, 0, 0, yaw), FINISHED);
-      placed++;
+      items.push({ geometry: fine, x: p.x, z: p.y, yaw });
+      layout.push(`${c},${r},${file}`);
     }
+    if (items.length === 0) return;
+    // One model per farm, following the ground under every vertex, so slopes and hilltops don't cover it.
+    const key = `${farm.col},${farm.row}|${this.standGround}|${this.lib.version}|${layout.join(';')}`;
+    let d = this.draped.get(key);
+    if (!d) {
+      const origin = { x: centre.x, y: this.tileTop(farm.col, farm.row), z: centre.y };
+      const geometry = drape(items, this.groundAt, origin);
+      d = { model: { geometry, height: 0, final: true }, used: 0 };
+      d.model.geometry.userData.origin = origin;
+      this.draped.set(key, d);
+    }
+    d.used = this.refills;
+    const o = d.model.geometry.userData.origin as { x: number; y: number; z: number };
+    this.fixed
+      .pool(`fields:${farm.col},${farm.row}`, d.model)
+      .add(this.m.makeTranslation(o.x, o.y, o.z), FINISHED);
+  }
+
+  /** Free draped fields no refill has drawn for a while (off screen, or the stage moved on). */
+  private pruneDraped(): void {
+    for (const [key, d] of this.draped)
+      if (this.refills - d.used > DRAPED_KEEP_REFILLS) {
+        d.model.geometry.dispose();
+        this.draped.delete(key);
+      }
   }
 
   /** Hand a placed site to the life effects (smoke, light pools, sparks). */
@@ -825,6 +864,7 @@ export class Entities {
     fieldStage: string,
     rect: DrawRect | null,
   ): void {
+    this.refills++;
     this.fixed.begin();
     this.fixedGoods.begin();
     this.placed = [];
@@ -922,6 +962,7 @@ export class Entities {
       }
     }
     this.fixed.end();
+    this.pruneDraped();
     this.fixedGoods.end();
   }
 
@@ -1098,7 +1139,8 @@ export class Entities {
     const spec = this.goodSpec(gid);
     const socket = site.sockets?.[`out_${slot}`];
     const out = this.socketAt(site, `out_${slot}`, [-0.95 + slot * 0.55, 0.95, 0.3]);
-    const y = site.base + (socket?.pos[1] ?? 0);
+    // A loose pile (no building: hx 0) lies on the ground where it is, not at its tile centre's height.
+    const y = site.hx === 0 ? this.groundAt(out.x, out.z) : site.base + (socket?.pos[1] ?? 0);
     this.q.setFromAxisAngle(this.up, out.yaw);
     const base = this.pack.compose(this.v.set(out.x, y, out.z), this.q, this.s.setScalar(1));
 
