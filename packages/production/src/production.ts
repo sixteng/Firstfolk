@@ -116,7 +116,8 @@ export const Status = {
   NoWorkers: 1,
   NoTools: 2,
   NoNetwork: 3,
-  KeepMet: 4,
+  /** The network holds its Max of the first output. */
+  AtMax: 4,
   OutOfSeason: 5,
   NoResource: 6,
   WaitingForInputs: 7,
@@ -405,7 +406,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     return false;
   }
 
-  function keepMet(
+  function atMax(
     s: ProductionState,
     b: number,
     net: NetworkService,
@@ -413,7 +414,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     good: LocalAmount,
   ): boolean {
     const waiting = s.doorstep[b]![good.local]!;
-    return net.stock(network, good.good) + waiting >= net.keep(network, good.good);
+    return net.stock(network, good.good) + waiting >= net.target(network, good.good);
   }
 
   /** Try to start a cycle. Returns the status to show. */
@@ -425,22 +426,21 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     for (const n of s.doorstep[b]!) total += n;
     if (total >= ctx.config.doorstepLimit) return Status.DoorstepFull;
 
-    let reason: Status = Status.KeepMet;
+    let reason: Status = Status.AtMax;
     for (let r = 0; r < type.recipes.length; r++) {
       const recipe = type.recipes[r]!;
       let why: Status | null = null;
       if (recipe.season && recipe.season !== season) why = Status.OutOfSeason;
-      else if (recipe.outputs.length > 0 && keepMet(s, b, net, network, recipe.outputs[0]!))
-        why = Status.KeepMet;
+      else if (recipe.outputs.length > 0 && atMax(s, b, net, network, recipe.outputs[0]!)) why = Status.AtMax;
       else if (recipe.resource && !ctx.service('resources').canWork(recipe.resource, s.col[b]!, s.row[b]!))
         why = Status.NoResource;
       if (why !== null) {
-        if (reason === Status.KeepMet) reason = why;
+        if (reason === Status.AtMax) reason = why;
         continue;
       }
       const picked = pickAll(s, b, recipe.slots, network);
       if (!picked) {
-        if (reason === Status.KeepMet) reason = Status.WaitingForInputs;
+        if (reason === Status.AtMax) reason = Status.WaitingForInputs;
         continue;
       }
       if (type.rations && s.fedTicks[b]! <= 0 && !eat(s, b, network, ctx)) return Status.WaitingForFood;
@@ -529,7 +529,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
 
     for (const recipe of type.recipes) {
       if (recipe.season && recipe.season !== season) continue;
-      if (recipe.outputs.length > 0 && keepMet(s, b, net, network, recipe.outputs[0]!)) continue;
+      if (recipe.outputs.length > 0 && atMax(s, b, net, network, recipe.outputs[0]!)) continue;
       for (const slot of recipe.slots) want(slot, ctx.config.bufferCycles * workers);
     }
     if (type.rations && type.meals.length > 0) {

@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Trade module (logistics layer 3): trade houses that move goods between depot networks by caravan, pulled by each network's Keep list.",
+  "description": "Trade module (logistics layer 3): trade houses that move goods between depot networks by caravan, pulled by each network's stock lines (Min / Max).",
   "exports": {
     ".": "./src/index.ts"
   },

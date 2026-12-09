@@ -88,10 +88,19 @@ export interface PlayerUi {
 /** One row of the `trade-balance` query. */
 interface TradeLine {
   good: string;
-  keep: number;
-  flag: string;
+  min: number;
+  max: number;
+  /** How far trade houses import: 'min' or 'max'. */
+  importTo: string;
   stock: number;
   inbound: number;
+}
+
+/** A network's stock line for a good, from the `networks` query. */
+interface LineData {
+  min: number;
+  max: number;
+  toMax: boolean;
 }
 
 type PanelTab = 'general' | 'storage' | 'stats';
@@ -403,7 +412,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     toggle.onclick = togglePalette;
     const net = el(
       'button',
-      { class: networkOpen ? 'active' : '', title: 'Stock, Keep targets, rations (N)' },
+      { class: networkOpen ? 'active' : '', title: 'Stock, Min / Max lines, rations (N)' },
       'Network',
     );
     net.onclick = () => toggleNetwork();
@@ -545,7 +554,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       return {
         ...a,
         detail: a.title,
-        actionLabel: 'Open the network panel: stock and Keep lines',
+        actionLabel: 'Open the network panel: stock and stock lines',
         action: () => {
           const hq = hqThing();
           openNetwork(hq?.kind === 'depot' && hq.info.network >= 0 ? hq.info.network : network);
@@ -1472,14 +1481,22 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     const lines = el(
       'table',
       {},
-      el('tr', {}, el('th', {}, 'Keep'), el('th', {}, 'Stock'), el('th', {}, 'Coming')),
+      el(
+        'tr',
+        {},
+        el('th', {}, 'Good'),
+        el('th', { title: 'Min: kept for this network. Max: workshops stop here' }, 'Min–Max'),
+        el('th', {}, 'Stock'),
+        el('th', {}, 'Coming'),
+      ),
     );
     for (const l of balance) {
       lines.append(
         el(
           'tr',
           {},
-          el('td', {}, flagChip(l.good, l.flag), ` ${l.keep}`),
+          el('td', {}, importChip(l.good, l.importTo === 'max')),
+          el('td', {}, l.min === l.max ? String(l.min) : `${l.min}–${l.max}`),
           el('td', {}, String(l.stock)),
           el('td', {}, l.inbound > 0 ? `+${l.inbound}` : '—'),
         ),
@@ -1488,11 +1505,15 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     const actions = el('div', { class: 'actions' });
     const link = el('button', { title: 'Then click another trade house' }, 'Link…');
     link.onclick = () => startLinking(h.id);
-    const keep = el('button', { title: "This network's Keep list" }, 'Keep list…');
-    keep.onclick = () => openNetwork(h.network);
+    const lineList = el(
+      'button',
+      { title: "This network's stock lines: Min and Max per good" },
+      'Stock lines…',
+    );
+    lineList.onclick = () => openNetwork(h.network);
     actions.append(
       link,
-      keep,
+      lineList,
       removeButton(`remove-trade-house ${h.id}`, 'Its caravans and their loads are lost'),
     );
     return [
@@ -1518,24 +1539,47 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       row('Doorstep', goodsList(detail?.['doorstep'] as Record<string, number> | undefined)),
       el('h3', {}, 'Links'),
       links,
-      el('h3', { title: 'This network imports up to these targets' }, 'Keep lines'),
+      el(
+        'h3',
+        {
+          title:
+            'This network imports up to Min (or Max, for lines marked ↑ Max); stock above Min may go to others',
+        },
+        'Stock lines',
+      ),
       balance.length > 0
         ? lines
-        : el('div', { class: 'dim' }, 'No Keep lines yet: set some in the Keep list to import'),
+        : el('div', { class: 'dim' }, 'No stock lines yet: set a Min in the stock lines to import'),
       actions,
     ];
   }
 
-  /** A good with its Keep flag: reserved stays here, available may be taken by other networks. */
-  const flagChip = (good: string, flag: string) =>
+  /** Import to Min (the network's own need) or to Max (stock up for others, a hub). */
+  function importSelect(toMax: boolean): HTMLSelectElement {
+    const select = el(
+      'select',
+      {
+        class: 'flag',
+        title: 'Min: import what this network needs. Max: also stock up for other networks (a hub)',
+      },
+      el('option', { value: 'to-min' }, 'Min'),
+      el('option', { value: 'to-max' }, 'Max'),
+    );
+    select.value = toMax ? 'to-max' : 'to-min';
+    return select;
+  }
+
+  /** A good, marked when its line imports up to Max (a hub) instead of Min. */
+  const importChip = (good: string, toMax: boolean) =>
     el(
       'span',
       {
-        class: `ff-chip flag ${flag}`,
-        title: flag === 'available' ? 'Others may take it' : 'For this network only',
+        class: `ff-chip flag${toMax ? ' available' : ''}`,
+        title: toMax ? 'Imports up to Max, to stock up for other networks' : 'Imports up to Min',
       },
       icon(good, goodName(good)),
       goodName(good),
+      toMax ? ' ↑ Max' : '',
     );
 
   function rationSelect(id: number, override: string | null): HTMLSelectElement {
@@ -1552,10 +1596,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
 
   // ---- Network panel ----------------------------------------------------
   let netData: {
-    stock: { good: string; stock: number; keep: number }[];
+    stock: { good: string; stock: number; min: number; max: number }[];
     settings: { rationCaps: Record<string, string> } | null;
-    /** The network's own Keep lines (the rest use the default) and which are available. */
-    lines: { keep: Record<string, number>; available: string[] } | null;
+    /** The network's own stock lines (the rest use the default). */
+    lines: { lines: Record<string, LineData> } | null;
     /** Goods coming in by caravan, per good. */
     coming: Record<string, number>;
   } | null = null;
@@ -1581,9 +1625,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     if (!networkOpen) return;
     const n = network;
     const [stock, settings, networks, balance] = await Promise.all([
-      query<{ good: string; stock: number; keep: number }[]>(`stock ${n}`),
+      query<{ good: string; stock: number; min: number; max: number }[]>(`stock ${n}`),
       query<{ rationCaps: Record<string, string> }>(`production-settings ${n}`),
-      query<{ network: number; keep: Record<string, number>; available: string[] }[]>('networks'),
+      query<{ network: number; lines: Record<string, LineData> }[]>('networks'),
       query<TradeLine[]>(`trade-balance ${n}`),
     ]);
     if (n !== network) return;
@@ -1597,10 +1641,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   let editingNet = false;
   netPanel.addEventListener('focusin', () => (editingNet = true));
   netPanel.addEventListener('focusout', () => (editingNet = false));
-  // A control that commits on change (network picker, Keep amount, Trade flag,
+  // A control that commits on change (network picker, Min, Max, Import to,
   // ration cap) lets go of focus at once, so the answer shows without a click
   // elsewhere. Capture phase: focus is released before the control's own
-  // handler asks for fresh data. The "Add a Keep line" draft keeps focus until Set.
+  // handler asks for fresh data. The "Add a stock line" draft keeps focus until Set.
   netPanel.addEventListener(
     'change',
     (e) => {
@@ -1642,13 +1686,11 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       );
     }
 
-    // Stock and Keep targets: Keep is how much the network holds back before
-    // producers stop and consumers may draw it down.
-    // A trade house imports up to the network's own Keep lines; a line's flag
-    // says whether other networks' trade houses may take its stock.
+    // Stock lines: below Min the stock is this network's own; between Min and
+    // Max other networks' trade houses may order it; workshops stop at Max.
+    // Trade houses here import up to Min, or up to Max for a hub line.
     const trading = (snap.trade?.houses ?? []).some((h) => h.network === network);
-    const own = netData?.lines?.keep ?? {};
-    const available = new Set(netData?.lines?.available ?? []);
+    const own = netData?.lines?.lines ?? {};
     const table = el(
       'table',
       {},
@@ -1657,51 +1699,62 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         {},
         el('th', {}, 'Good'),
         el('th', {}, 'Stock'),
-        el('th', {}, 'Keep'),
-        el('th', { title: 'Reserved: for this network. Available: other networks may take it' }, 'Trade'),
+        el('th', { title: 'Kept for this network: trade never takes stock below Min' }, 'Min'),
+        el('th', { title: 'Workshops stop here. Stock above Min is free for other networks' }, 'Max'),
+        el(
+          'th',
+          { title: 'Trade houses here import up to Min, or up to Max to stock up for others' },
+          'Import to',
+        ),
       ),
     );
-    const flagSelect = (good: string, amount: () => number, value: string) => {
-      const select = el(
-        'select',
-        { class: 'flag', title: 'Reserved: for this network only. Available: other networks may take it' },
-        el('option', { value: 'reserved' }, 'Reserved'),
-        el('option', { value: 'available' }, 'Available'),
-      );
-      select.value = value;
-      select.onchange = () =>
-        void send(`keep ${good} ${amount()} ${network} ${select.value}`).then(pollNetwork);
-      return select;
-    };
     const shown = new Set((netData?.stock ?? []).map((l) => l.good));
     const rows = [...(netData?.stock ?? [])];
     // Lines set for goods the network doesn't hold yet.
     for (const good of Object.keys(own)) {
-      if (!shown.has(good)) rows.push({ good, stock: 0, keep: own[good]! });
+      if (!shown.has(good)) rows.push({ good, stock: 0, min: own[good]!.min, max: own[good]!.max });
     }
     for (const line of rows) {
-      const input = el('input', { type: 'number', min: 0, value: line.keep });
-      const amount = () => Math.max(0, Math.floor(Number(input.value)));
-      input.onchange = () => void send(`keep ${line.good} ${amount()} ${network}`).then(pollNetwork);
+      const mine = own[line.good];
+      const min = el('input', {
+        type: 'number',
+        min: 0,
+        value: line.min,
+        'aria-label': `Min ${goodName(line.good)}`,
+      });
+      const max = el('input', {
+        type: 'number',
+        min: 0,
+        value: line.max,
+        'aria-label': `Max ${goodName(line.good)}`,
+      });
+      const to = importSelect(mine?.toMax ?? false);
+      const commit = (moved: 'min' | 'max' | 'to') => {
+        let lo = Math.max(0, Math.floor(Number(min.value)));
+        let hi = Math.max(0, Math.floor(Number(max.value)));
+        // Keep Min <= Max by moving the other one along.
+        if (lo > hi) {
+          if (moved === 'max') lo = hi;
+          else hi = lo;
+        }
+        void send(`line ${line.good} ${lo} ${hi} ${network} ${to.value}`).then(pollNetwork);
+      };
+      min.onchange = () => commit('min');
+      max.onchange = () => commit('max');
+      to.onchange = () => commit('to');
       const coming = netData?.coming[line.good] ?? 0;
       table.append(
         el(
           'tr',
-          {},
+          {
+            class: mine ? '' : 'default-line',
+            title: mine ? '' : 'Default line: set Min or Max to make it your own',
+          },
           el('td', {}, goodLabel(line.good)),
           el('td', {}, String(line.stock), coming > 0 ? el('span', { class: 'good' }, ` +${coming}`) : ''),
-          el('td', {}, input),
-          el(
-            'td',
-            {},
-            line.good in own
-              ? flagSelect(line.good, amount, available.has(line.good) ? 'available' : 'reserved')
-              : el(
-                  'span',
-                  { class: 'dim', title: 'Default Keep: not imported, surplus above it exported' },
-                  '—',
-                ),
-          ),
+          el('td', {}, min),
+          el('td', {}, max),
+          el('td', {}, to),
         ),
       );
       shown.add(line.good);
@@ -1712,36 +1765,33 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       const add = el(
         'select',
         {},
-        el('option', { value: '' }, 'Add a Keep line…'),
+        el('option', { value: '' }, 'Add a stock line…'),
         ...goods.map((g) => el('option', { value: g }, goodName(g))),
       );
-      const amount = el('input', { type: 'number', min: 0, value: 10 });
-      const flag = el(
-        'select',
-        { class: 'flag' },
-        el('option', { value: 'reserved' }, 'Reserved'),
-        el('option', { value: 'available' }, 'Available'),
-      );
+      const min = el('input', { type: 'number', min: 0, value: 10, title: 'Min', 'aria-label': 'Min' });
+      const max = el('input', { type: 'number', min: 0, value: 10, title: 'Max', 'aria-label': 'Max' });
+      const to = importSelect(false);
       const ok = el('button', {}, 'Set');
       ok.onclick = () => {
         if (!add.value) return;
         ok.blur();
-        const n = Math.max(0, Math.floor(Number(amount.value)));
-        void send(`keep ${add.value} ${n} ${network} ${flag.value}`).then(pollNetwork);
+        const lo = Math.max(0, Math.floor(Number(min.value)));
+        const hi = Math.max(lo, Math.floor(Number(max.value)));
+        void send(`line ${add.value} ${lo} ${hi} ${network} ${to.value}`).then(pollNetwork);
       };
       // A line of its own under the table: in a row of it, its wide controls would widen every column.
-      addLine = el('div', { class: 'add-line' }, add, amount, flag, ok);
+      addLine = el('div', { class: 'add-line' }, add, min, max, to, ok);
     }
-    body.push(el('h3', {}, 'Stock and Keep'), table, ...(addLine ? [addLine] : []));
-    if (trading) {
-      body.push(
-        el(
-          'div',
-          { class: 'dim' },
-          'Trade houses import up to the Keep lines set here. Reserved stock stays; available stock may go to other networks.',
-        ),
-      );
-    }
+    body.push(el('h3', {}, 'Stock lines'), table, ...(addLine ? [addLine] : []));
+    body.push(
+      el(
+        'div',
+        { class: 'dim' },
+        trading
+          ? 'Below Min stays here. Stock between Min and Max may go to other networks. Workshops stop at Max. Trade houses import up to Min, or up to Max for a hub.'
+          : 'Below Min stays here; stock between Min and Max may go to other networks by trade. Workshops stop at Max.',
+      ),
+    );
 
     // Ration caps: the best meal each building type may eat in this network.
     const caps = netData?.settings?.rationCaps ?? {};

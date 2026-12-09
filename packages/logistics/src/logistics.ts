@@ -1,8 +1,8 @@
 import type { CostField, PathfindingService } from '@game/pathfinding';
 // Type-only: the Network interface is declared by its consumer, production.
 import type { NetworkService } from '@game/production';
-// Type-only: declared by trade, which reads the Keep lists (and wears trade routes).
-import type { KeepLine, KeepListService } from '@game/trade';
+// Type-only: declared by trade, which reads the stock lines (and wears trade routes).
+import type { StockLine, StockLineService } from '@game/trade';
 // Type-only: declared by unlocks, which watches what the player holds.
 import type { StoresService } from '@game/unlocks';
 import {
@@ -143,10 +143,22 @@ export interface LogisticsState {
   /** For a relay: the depot the unit is finally for, -1 = none. */
   pFinal: number[];
 
-  /** Keep lists: network → good → target. */
+  /**
+   * Stock lines: network → good → Max. (Named after the single Keep amount
+   * lines had before Min / Max, so older saves load as they are.)
+   */
   keep: Map<number, Map<number, number>>;
-  /** Keep lines flagged available (others may take the stock): network → goods. The rest are reserved. */
+  /**
+   * Lines whose trade houses import up to Max instead of Min: network → goods.
+   * (Named after the older "available" flag, which did the same.)
+   */
   available: Map<number, Set<number>>;
+  /**
+   * Stock lines' Min: network → good → Min. A line without one comes from an
+   * older save: its Min is its Max, or 0 if it imports to Max (was "available").
+   * Absent in older saves.
+   */
+  min?: Map<number, Map<number, number>>;
   /** Raw path wear per chunk, only where traffic has been. */
   wear: Map<number, Uint16Array>;
   /** Tiles whose wear band may have changed since the last batch. */
@@ -330,7 +342,7 @@ function pathToSite(s: LogisticsState, ctx: Ctx, d: number, site: number): Int32
 
 /**
  * Depots whose areas overlap or touch form one network, named after its
- * lowest depot id. Keep lists follow their depots: a merged network keeps the
+ * lowest depot id. Stock lines follow their depots: a merged network keeps the
  * lines of the network its lowest depot came from and adds lines it lacked
  * from the others; a split copies the list to each part.
  */
@@ -366,9 +378,11 @@ function recomputeNetworks(s: LogisticsState, ctx: Ctx): void {
 
   const keep = new Map<number, Map<number, number>>();
   const available = new Map<number, Set<number>>();
+  const min = new Map<number, Map<number, number>>();
   for (const [n, members] of [...s.netDepots].sort((a, b) => a[0] - b[0])) {
     const merged = new Map<number, number>();
     const flags = new Set<number>();
+    const mins = new Map<number, number>();
     for (const m of members) {
       const lines = s.keep.get(old[m] ?? -1);
       if (!lines) continue;
@@ -376,13 +390,17 @@ function recomputeNetworks(s: LogisticsState, ctx: Ctx): void {
         if (merged.has(g)) continue;
         merged.set(g, lines.get(g)!);
         if (s.available.get(old[m]!)?.has(g)) flags.add(g);
+        const low = s.min?.get(old[m]!)?.get(g);
+        if (low !== undefined) mins.set(g, low);
       }
     }
     if (merged.size > 0) keep.set(n, merged);
     if (flags.size > 0) available.set(n, flags);
+    if (mins.size > 0) min.set(n, mins);
   }
   s.keep = keep;
   s.available = available;
+  s.min = min;
 
   s.depotSites = s.dLevel.map(() => []);
   for (let site = 0; site < s.sCol.length; site++) {
@@ -748,19 +766,41 @@ function removeDepot(s: LogisticsState, ctx: Ctx, d: number): void {
   recomputeNetworks(s, ctx);
 }
 
-function keepOf(s: LogisticsState, ctx: Ctx, network: number, g: number): number {
-  return s.keep.get(network)?.get(g) ?? defaultKeepOf(ctx, s.goods[g]!);
+function setMax(s: LogisticsState, network: number, g: number, max: number): void {
+  if (!s.keep.has(network)) s.keep.set(network, new Map());
+  s.keep.get(network)!.set(g, max);
 }
 
-/** The Keep target a good has until a Keep line is set. */
-function defaultKeepOf(ctx: Ctx, good: string): number {
-  for (const k of ctx.config.keepDefaults) if (k.good === good) return k.amount;
-  return ctx.config.defaultKeep;
+function setToMax(s: LogisticsState, network: number, g: number, on: boolean): void {
+  if (on) {
+    if (!s.available.has(network)) s.available.set(network, new Set());
+    s.available.get(network)!.add(g);
+  } else s.available.get(network)?.delete(g);
 }
 
-/** Goods move only when pulled: by a Keep target or an open request somewhere in the network. */
+/** A good's stock line in a network: the player's, or the default one. */
+function lineOf(s: LogisticsState, ctx: Ctx, network: number, g: number): StockLine {
+  const good = s.goods[g]!;
+  const max = s.keep.get(network)?.get(g);
+  if (max === undefined) return defaultLineOf(ctx, good);
+  const toMax = s.available.get(network)?.has(g) ?? false;
+  return { good, min: s.min?.get(network)?.get(g) ?? (toMax ? 0 : max), max, toMax };
+}
+
+/** The stock line a good has until the player sets one: it imports to Min. */
+function defaultLineOf(ctx: Ctx, good: string): StockLine {
+  for (const k of ctx.config.lineDefaults)
+    if (k.good === good) return { good, min: k.min, max: k.max, toMax: false };
+  return { good, min: ctx.config.defaultMin, max: ctx.config.defaultMax, toMax: false };
+}
+
+/** The network's Max for a good: where production stops. */
+const maxOf = (s: LogisticsState, ctx: Ctx, network: number, g: number): number =>
+  lineOf(s, ctx, network, g).max;
+
+/** Goods move only when pulled: by a Max above 0 or an open request somewhere in the network. */
 function wanted(s: LogisticsState, ctx: Ctx, network: number, g: number): boolean {
-  return keepOf(s, ctx, network, g) > 0 || (s.openByNet.get(network * 4096 + g) ?? 0) > 0;
+  return maxOf(s, ctx, network, g) > 0 || (s.openByNet.get(network * 4096 + g) ?? 0) > 0;
 }
 
 function hasRoom(s: LogisticsState, ctx: Ctx, d: number): boolean {
@@ -1477,7 +1517,7 @@ function unservedIn(ctx: Ctx, field: CostField, radius: number): number[] {
 export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
   id: 'logistics',
   needs: ['time', 'world', 'pathfinding'],
-  provides: ['network', 'keepLists', 'stores'],
+  provides: ['network', 'stockLines', 'stores'],
   defaults: LOGISTICS_DEFAULTS,
 
   init(ctx) {
@@ -1527,6 +1567,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       pFinal: [],
       keep: new Map(),
       available: new Map(),
+      min: new Map(),
       wear: new Map(),
       pending: new Set(),
       muddy: false,
@@ -1568,9 +1609,9 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
         for (const d of s.netDepots.get(network) ?? []) n += val(s.dStock, d, g) + val(s.dIncoming, d, g);
         return n;
       },
-      keep(network, good) {
+      target(network, good) {
         const g = s.goodIndex.get(good);
-        return g === undefined ? defaultKeepOf(ctx, good) : keepOf(s, ctx, network, g);
+        return g === undefined ? defaultLineOf(ctx, good).max : maxOf(s, ctx, network, g);
       },
       request(site, good, amount) {
         if (!s.sAlive[site] || !isInt(amount) || amount <= 0) return;
@@ -1595,20 +1636,17 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       },
       constructing: (site, on) => constructing(s, ctx, site, on),
     } satisfies NetworkService,
-    keepLists: {
+    stockLines: {
       lines(network) {
         const lines = s.keep.get(network);
         if (!lines) return [];
-        const flags = s.available.get(network);
-        return [...lines.keys()]
-          .sort((a, b) => a - b)
-          .map((g): KeepLine => ({
-            good: s.goods[g]!,
-            amount: lines.get(g)!,
-            available: flags?.has(g) ?? false,
-          }));
+        return [...lines.keys()].sort((a, b) => a - b).map((g) => lineOf(s, ctx, network, g));
       },
-    } satisfies KeepListService,
+      line(network, good) {
+        const g = s.goodIndex.get(good);
+        return g === undefined ? defaultLineOf(ctx, good) : lineOf(s, ctx, network, g);
+      },
+    } satisfies StockLineService,
     stores: {
       goodsHeld() {
         const held: string[] = [];
@@ -1742,10 +1780,33 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       if (id >= 0 && isInt(priority)) s.dPriority[id] = Math.max(-9, Math.min(9, priority));
     },
     /**
-     * { network, good, amount, flag? }: the network's Keep line for a good.
-     * flag 'reserved' (the default for a new line) keeps the stock for the
-     * network; 'available' lets trade houses elsewhere take it. Without a flag
-     * an existing line keeps its own.
+     * { network, good, min, max, toMax? }: the network's stock line for a good.
+     * Trade never takes stock below Min; stock between Min and Max is free for
+     * other networks to order; workshops stop at Max. toMax: trade houses
+     * import up to Max instead of Min (a hub). Without it an existing line
+     * keeps its own; a new one imports to Min.
+     */
+    'network/setLine'(s, d) {
+      const o = obj(d);
+      if (!o || !isInt(o['network']) || typeof o['good'] !== 'string') return;
+      const { min, max, toMax } = o;
+      if (!isInt(min) || !isInt(max) || min < 0 || max < min) return;
+      if (toMax !== undefined && typeof toMax !== 'boolean') return;
+      const network = o['network'];
+      if (!s.netDepots.has(network)) return;
+      const g = goodId(s, o['good']);
+      const flag = toMax ?? s.available.get(network)?.has(g) ?? false;
+      setMax(s, network, g, max);
+      setToMax(s, network, g, flag);
+      if (!s.min) s.min = new Map();
+      if (!s.min.has(network)) s.min.set(network, new Map());
+      s.min.get(network)!.set(g, min);
+    },
+    /**
+     * Older saves' command, kept so they replay: { network, good, amount, flag? }
+     * set a single Keep amount. Now a line with Max = amount and, for
+     * 'reserved' (the default), Min = amount; for 'available', Min 0 and import
+     * to Max. Without a flag an existing line keeps its own.
      */
     'network/setKeep'(s, d) {
       const o = obj(d);
@@ -1754,19 +1815,11 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       const flag = o['flag'];
       if (flag !== undefined && flag !== 'reserved' && flag !== 'available') return;
       const network = o['network'];
-      let lines = s.keep.get(network);
-      if (!lines) {
-        lines = new Map();
-        s.keep.set(network, lines);
-      }
       const g = goodId(s, o['good']);
-      lines.set(g, o['amount']);
-      if (flag === 'available') {
-        if (!s.available.has(network)) s.available.set(network, new Set());
-        s.available.get(network)!.add(g);
-      } else if (flag === 'reserved') {
-        s.available.get(network)?.delete(g);
-      }
+      setMax(s, network, g, o['amount']);
+      if (flag !== undefined) setToMax(s, network, g, flag === 'available');
+      // Back to the older rule: Min follows Max and the flag.
+      s.min?.get(network)?.delete(g);
     },
     /**
      * { depot, good, rule, network? }: whether porters may store a good at a
@@ -1937,6 +1990,20 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       h.string('afar');
       ints(afar);
     }
+    // Likewise only Mins that differ from the older rule (Min = Max, or 0 when
+    // importing to Max), so games and saves from before Min / Max keep their hashes.
+    const mins: number[] = [];
+    for (const n of networks) {
+      for (const [g, low] of [...(s.min?.get(n) ?? [])].sort((a, b) => a[0] - b[0])) {
+        const max = s.keep.get(n)?.get(g);
+        if (max === undefined) continue;
+        if (low !== (s.available.get(n)?.has(g) ? 0 : max)) mins.push(n, g, low);
+      }
+    }
+    if (mins.length > 0) {
+      h.string('min');
+      ints(mins);
+    }
   },
 
   console: {
@@ -1993,20 +2060,24 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
         { depot: intArg(args, 0, 'depot'), priority: intArg(args, 1, 'priority') }
       ),
     },
-    keep: {
-      help: 'Set the Keep target for a good. reserved: for this network only; available: trade houses elsewhere may take it',
-      usage: '<good> <amount> [network=0] [reserved|available]',
-      command: 'network/setKeep',
+    line: {
+      help: 'Set the stock line for a good. Below Min stays in the network; Min to Max is free for other networks; workshops stop at Max. Trade houses import to min (default) or max',
+      usage: '<good> <min> <max> [network=0] [to-min|to-max]',
+      command: 'network/setLine',
       parse(args) {
-        maxArgs(args, 4);
-        const flag = args[3];
-        if (flag !== undefined && flag !== 'reserved' && flag !== 'available')
-          throw new Error(`<flag> must be reserved or available, got "${flag}"`);
+        maxArgs(args, 5);
+        const to = args[4];
+        if (to !== undefined && to !== 'to-min' && to !== 'to-max')
+          throw new Error(`the last word must be to-min or to-max, got "${to}"`);
+        const min = intArg(args, 1, 'min');
+        const max = intArg(args, 2, 'max');
+        if (min < 0 || max < min) throw new Error('<min> and <max> need 0 <= min <= max');
         return {
           good: wordArg(args, 0, 'good'),
-          amount: intArg(args, 1, 'amount'),
-          network: intArg(args, 2, 'network', 0),
-          ...(flag ? { flag } : {}),
+          min,
+          max,
+          network: intArg(args, 3, 'network', 0),
+          ...(to ? { toMax: to === 'to-max' } : {}),
         };
       },
     },
@@ -2067,25 +2138,26 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       run: (s, args, ctx): DepotSnapshot[] => (maxArgs(args, 0), depotSnapshots(s, ctx)),
     },
     stock: {
-      help: 'Stock (with goods on their way into depots) and Keep targets per good in a network',
+      help: 'Stock (with goods on their way into depots), Min and Max per good in a network',
       usage: '[network=0]',
       run(s, args, ctx) {
         maxArgs(args, 1);
         const network = intArg(args, 0, 'network', 0);
         const members = s.netDepots.get(network) ?? [];
         const lines = s.keep.get(network);
-        const out: { good: string; stock: number; keep: number }[] = [];
+        const out: { good: string; stock: number; min: number; max: number }[] = [];
         for (let g = 0; g < s.goods.length; g++) {
           let stock = 0;
           for (const d of members) stock += val(s.dStock, d, g) + val(s.dIncoming, d, g);
           if (stock === 0 && !lines?.has(g)) continue;
-          out.push({ good: s.goods[g]!, stock, keep: keepOf(s, ctx, network, g) });
+          const line = lineOf(s, ctx, network, g);
+          out.push({ good: s.goods[g]!, stock, min: line.min, max: line.max });
         }
         return out.sort((a, b) => (a.good < b.good ? -1 : a.good > b.good ? 1 : 0));
       },
     },
     networks: {
-      help: 'List networks: depots, stock with goods on the way in, Keep lines, open requests',
+      help: 'List networks: depots, stock with goods on the way in, stock lines, open requests',
       run(s, args, ctx) {
         maxArgs(args, 0);
         return [...s.netDepots]
@@ -2100,21 +2172,20 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
               const o = s.openByNet.get(network * 4096 + g) ?? 0;
               if (o > 0) open[s.goods[g]!] = o;
             }
-            const keep: Record<string, number> = {};
-            const lines = s.keep.get(network);
-            const available: string[] = [];
-            for (const g of [...(lines?.keys() ?? [])].sort((a, b) => a - b)) {
-              keep[s.goods[g]!] = lines!.get(g)!;
-              if (s.available.get(network)?.has(g)) available.push(s.goods[g]!);
+            const lines: Record<string, { min: number; max: number; toMax: boolean }> = {};
+            for (const g of [...(s.keep.get(network)?.keys() ?? [])].sort((a, b) => a - b)) {
+              const { min, max, toMax } = lineOf(s, ctx, network, g);
+              lines[s.goods[g]!] = { min, max, toMax };
             }
             return {
               network,
               depots,
               stock,
-              keep,
-              available,
-              defaultKeep: ctx.config.defaultKeep,
-              keepDefaults: Object.fromEntries(ctx.config.keepDefaults.map((k) => [k.good, k.amount])),
+              lines,
+              defaultLine: { min: ctx.config.defaultMin, max: ctx.config.defaultMax },
+              lineDefaults: Object.fromEntries(
+                ctx.config.lineDefaults.map((k) => [k.good, { min: k.min, max: k.max }]),
+              ),
               openRequests: open,
             };
           });

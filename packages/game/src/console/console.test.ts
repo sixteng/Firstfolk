@@ -47,9 +47,9 @@ describe('sim console', () => {
     c.exec('step');
     const [b] = c.exec('buildings').value as { type: string; col: number }[];
     expect(b).toMatchObject({ type: 'woodcutter', col: Number(at.split(' ')[0]) });
-    // Base game: the HQ holds 16 tools; every good has a Keep target of 20
-    // until a Keep line says otherwise.
-    expect(c.exec('stock').value).toContainEqual({ good: 'tools', stock: 21, keep: 20 });
+    // Base game: the HQ holds 16 tools; every good has a line of Min 20 = Max 20
+    // until the player sets one.
+    expect(c.exec('stock').value).toContainEqual({ good: 'tools', stock: 21, min: 20, max: 20 });
   });
 
   it('reports bad input without touching the game', () => {
@@ -66,7 +66,7 @@ describe('sim console', () => {
 
   it('replays its history headlessly to the same state hash', () => {
     const c = start(11);
-    c.exec(`add-stock tools 5; place woodcutter ${spot(c)}; keep logs 10; step 40`);
+    c.exec(`add-stock tools 5; place woodcutter ${spot(c)}; line logs 10 10; step 40`);
     c.exec(`place well ${spot(c)}; step 300`);
     expect((c.exec('buildings').value as unknown[]).length).toBe(2);
     // A UI command, scheduled ahead like the worker does.
@@ -298,9 +298,12 @@ describe('logistics and pathfinding console', () => {
     expect(c.exec('depot 52 64; step').ok).toBe(true);
     const depots = c.exec('depots').value as { id: number; network: number }[];
     expect(depots.map((d) => d.network)).toEqual([0, 0]);
-    expect(c.exec('keep logs 5; porters 1 2; priority 1 3; upgrade-depot 1; step').ok).toBe(true);
-    const [net] = c.exec('networks').value as { depots: number[]; keep: Record<string, number> }[];
-    expect(net).toMatchObject({ depots: [0, 1], keep: { logs: 5 } });
+    expect(c.exec('line logs 5 5; porters 1 2; priority 1 3; upgrade-depot 1; step').ok).toBe(true);
+    const [net] = c.exec('networks').value as {
+      depots: number[];
+      lines: Record<string, { min: number; max: number }>;
+    }[];
+    expect(net).toMatchObject({ depots: [0, 1], lines: { logs: { min: 5, max: 5 } } });
     for (const q of [
       'piles',
       'requests',

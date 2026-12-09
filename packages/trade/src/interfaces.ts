@@ -4,22 +4,29 @@
  * and only as wide as trade needs today.
  */
 
-/** One line of a network's Keep list. */
-export interface KeepLine {
+/**
+ * One stock line of a network, for the whole network:
+ * - below `min` the stock is the network's own; trade never takes it.
+ * - between `min` and `max` it is free for other networks to order.
+ * - at `max` workshops stop (production reads that through Network).
+ */
+export interface StockLine {
   good: string;
-  /** Target stock for the whole network. */
-  amount: number;
+  min: number;
+  max: number;
   /**
-   * Reserved (false): the stock is for this network's own use and never
-   * exported. Available (true): the network holds it, but others may take it.
+   * How far trade houses import: false (the default) up to `min`, what the
+   * network needs for itself; true up to `max`, to stock up for others (a hub).
    */
-  available: boolean;
+  toMax: boolean;
 }
 
-/** Provided by logistics, which owns the Keep lists. */
-export interface KeepListService {
-  /** The Keep lines the player set for a network (no default lines), in a fixed order. */
-  lines(network: number): readonly KeepLine[];
+/** Provided by logistics, which owns the stock lines. */
+export interface StockLineService {
+  /** The stock lines the player set for a network (no default lines), in a fixed order. */
+  lines(network: number): readonly StockLine[];
+  /** A good's line in a network: the player's, or the default one. */
+  line(network: number, good: string): StockLine;
 }
 
 /** Caravans walked these tiles (row * mapWidth + col) this tick; each step wears like `amount` footsteps. */
@@ -30,7 +37,7 @@ export interface TradeTraffic {
 
 declare module '@game/sim' {
   interface Services {
-    keepLists: KeepListService;
+    stockLines: StockLineService;
   }
   interface SimEvents {
     /** Trade → logistics: caravan footsteps, so trade routes wear in like porter paths. */

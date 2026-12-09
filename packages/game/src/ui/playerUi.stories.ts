@@ -786,7 +786,7 @@ const tradePanel = stories(
   [PLAYER_UI],
   [
     ui('Unlinked', (d) => open(d, tradeHouse(d)), {
-      notes: 'Trades with any unlinked house; Keep lines from the network.',
+      notes: 'Trades with any unlinked house; stock lines from the network.',
     }),
     ui(
       'Linked',
@@ -807,7 +807,7 @@ const tradePanel = stories(
       },
       { notes: 'A made-up partner house in the far network.' },
     ),
-    ui('No Keep lines', (d) => open(d, tradeHouse(d)), { answers: { 'trade-balance': [] } }),
+    ui('No stock lines', (d) => open(d, tradeHouse(d)), { answers: { 'trade-balance': [] } }),
     ui('No network', async (d) => {
       d.push((m) => (m.trade.houses[0]!.network = -1));
       await open(d, tradeHouse(d));
@@ -836,7 +836,7 @@ const networkPanel = stories(
   [PLAYER_UI],
   [
     ui('Home network', openNetwork(), {
-      notes: 'Settlers, firewood, Stock and Keep with trade flags, ration caps.',
+      notes: 'Settlers, firewood, stock lines with Min, Max and Import to, ration caps.',
     }),
     ui(
       'Far network',

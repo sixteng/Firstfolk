@@ -55,13 +55,17 @@ export interface LogisticsConfig {
   constructDepots: boolean;
   /** Goods the HQ holds when it is founded. */
   startStock: { good: string; amount: number }[];
-  /** Keep target for every good until a Keep line is set. */
-  defaultKeep: number;
   /**
-   * Keep targets for single goods until a Keep line is set, over `defaultKeep`:
+   * Stock line for every good until the player sets one: trade never takes
+   * stock below Min, workshops stop at Max. Default lines import to Min.
+   */
+  defaultMin: number;
+  defaultMax: number;
+  /**
+   * Stock lines for single goods until the player sets one, over the default:
    * e.g. wheat, which farms only grow in summer and must last the year. A list, so mods replace it whole.
    */
-  keepDefaults: { good: string; amount: number }[];
+  lineDefaults: { good: string; min: number; max: number }[];
   /** Walking progress per tick. A step costs the tile's move cost, so grass at 60 and speed 10 is 6 ticks a tile. */
   porterSpeed: number;
   /** Crowding: a step costs this many percent more per (porters already on the tile)². */
@@ -85,8 +89,9 @@ export const LOGISTICS_DEFAULTS: LogisticsConfig = {
   foundAtStart: false,
   constructDepots: false,
   startStock: [],
-  defaultKeep: 0,
-  keepDefaults: [],
+  defaultMin: 0,
+  defaultMax: 0,
+  lineDefaults: [],
   porterSpeed: 10,
   crowdPercent: 25,
   backhaulRadius: 4,
@@ -136,9 +141,12 @@ export function checkConfig(c: LogisticsConfig): void {
     }
   }
   if (!natural(c.mud.fromBand)) throw new Error('logistics: mud.fromBand must be a non-negative integer');
-  for (const k of c.keepDefaults) {
-    if (typeof k.good !== 'string' || !natural(k.amount)) {
-      throw new Error('logistics: keepDefaults entries need a good and a non-negative integer amount');
+  const line = (min: number, max: number) => natural(min) && natural(max) && min <= max;
+  if (!line(c.defaultMin, c.defaultMax))
+    throw new Error('logistics: need 0 <= defaultMin <= defaultMax, integers');
+  for (const k of c.lineDefaults) {
+    if (typeof k.good !== 'string' || !line(k.min, k.max)) {
+      throw new Error('logistics: lineDefaults entries need a good and integers 0 <= min <= max');
     }
   }
 }

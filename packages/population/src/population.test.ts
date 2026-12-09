@@ -747,7 +747,7 @@ const movableNetwork = defineModule<{ network: number[] }, object>({
       removeSite: (site) => void (s.network[site] = -1),
       networkOf: (site) => s.network[site] ?? -1,
       stock: () => 0,
-      keep: () => 0,
+      target: () => 0,
       request: () => {},
       offer: () => {},
     } satisfies NetworkService,

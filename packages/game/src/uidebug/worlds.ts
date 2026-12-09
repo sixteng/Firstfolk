@@ -14,7 +14,7 @@ import { NORMAL_MAP } from '../sim/mapSettings';
  * - `new`: a fresh map, nothing founded: the headquarters tool is in hand.
  * - `settled`: about three weeks in (the headless settlement scenario): homes,
  *   producers in all sorts of states, a far depot that is its own network
- *   with sites waiting for builders, a trade house, Keep lines and store rules.
+ *   with sites waiting for builders, a trade house, stock lines and store rules.
  */
 export type WorldName = 'new' | 'settled';
 
@@ -87,7 +87,7 @@ export function buildWorld(name: WorldName): World {
       if (!(error instanceof StopScenario)) throw error;
     }
     bot.stopDay = Infinity;
-    // What the scenario hasn't done by then: a trade house, Keep lines, store rules.
+    // What the scenario hasn't done by then: a trade house, stock lines, store rules.
     // The `depots` query also says which is the HQ.
     const depots = bot.depots() as (ReturnType<ScenarioBot['depots']>[number] & { hq: boolean })[];
     const home = depots.find((d) => d.hq)!;
@@ -98,8 +98,8 @@ export function buildWorld(name: WorldName): World {
       bot.q(`add-stock bricks 2 ${home.network}`);
       bot.act(`trade-house ${at.col} ${at.row}`);
     }
-    bot.act(`keep fish 16 ${home.network}`);
-    bot.act(`keep tools 6 ${home.network} available`);
+    bot.act(`line fish 16 16 ${home.network}`);
+    bot.act(`line tools 0 6 ${home.network} to-max`);
     const depot = depots.find((d) => !d.hq && d.network === home.network);
     if (depot) {
       bot.act(`store ${depot.id} stone deny`);

@@ -96,7 +96,7 @@ function makeSim(config: ConfigLayer = {}, data = DATA, seed = 1): Simulation {
         time: { ticksPerDay: TICKS_PER_DAY, daysPerSeason: 10 },
         world: { widthChunks: 1, heightChunks: 1, generator: 'flat' },
         terrainResources: { everywhere: ['anywhere'] },
-        instantNetwork: { defaultKeep: 1000, startStock: [g('tools', 20)] },
+        instantNetwork: { defaultMax: 1000, startStock: [g('tools', 20)] },
         production: { toolLifeTicks: 100_000, mealTicks: 1000 },
       },
       config,
@@ -126,13 +126,13 @@ function place(sim: Simulation, type: string, col = 5, row = 5): void {
 }
 
 describe('production', () => {
-  it('works until the network holds its Keep amount, then idles', () => {
+  it('works until the network holds its Max, then idles', () => {
     const sim = makeSim();
-    command(sim, 'network/setKeep', { network: 0, good: 'logs', amount: 5 });
+    command(sim, 'network/setLine', { network: 0, good: 'logs', min: 5, max: 5 });
     place(sim, 'woodcutter');
     run(sim, 300);
     expect(stock(sim, 'logs')).toBe(5);
-    expect(building(sim).status).toBe(Status.KeepMet);
+    expect(building(sim).status).toBe(Status.AtMax);
   });
 
   it('scales output in a straight line with active workers', () => {
@@ -200,7 +200,7 @@ describe('production', () => {
 
   it('piles an unused byproduct on the doorstep until the building stops', () => {
     const sim = makeSim();
-    command(sim, 'network/setKeep', { network: 0, good: 'offcuts', amount: 0 });
+    command(sim, 'network/setLine', { network: 0, good: 'offcuts', min: 0, max: 0 });
     command(sim, 'network/addStock', { network: 0, good: 'logs', amount: 100 });
     place(sim, 'sawmill');
     run(sim, 300);
@@ -210,8 +210,8 @@ describe('production', () => {
     run(sim, 100);
     expect(stock(sim, 'planks')).toBe(planks);
 
-    // Once a Keep list pulls offcuts, they are taken away and work resumes.
-    command(sim, 'network/setKeep', { network: 0, good: 'offcuts', amount: 50 });
+    // Once a stock line pulls offcuts, they are taken away and work resumes.
+    command(sim, 'network/setLine', { network: 0, good: 'offcuts', min: 50, max: 50 });
     run(sim, 100);
     expect(stock(sim, 'planks')).toBeGreaterThan(planks);
   });
@@ -221,7 +221,7 @@ describe('production', () => {
     command(sim, 'network/addStock', { network: 0, good: 'flour', amount: 100 });
     command(sim, 'network/addStock', { network: 0, good: 'coal', amount: 10 });
     command(sim, 'network/addStock', { network: 0, good: 'firewood', amount: 100 });
-    command(sim, 'network/setKeep', { network: 0, good: 'bread', amount: 8 });
+    command(sim, 'network/setLine', { network: 0, good: 'bread', min: 8, max: 8 });
     place(sim, 'bakery');
     run(sim, 200);
     expect(stock(sim, 'bread')).toBe(8);
@@ -229,7 +229,7 @@ describe('production', () => {
     expect(stock(sim, 'firewood')).toBe(100);
 
     command(sim, 'production/blockInput', { network: 0, building: 'bakery', good: 'coal', blocked: true });
-    command(sim, 'network/setKeep', { network: 0, good: 'bread', amount: 1000 });
+    command(sim, 'network/setLine', { network: 0, good: 'bread', min: 1000, max: 1000 });
     run(sim, 200);
     expect(stock(sim, 'firewood')).toBeLessThan(100);
     // Coal left in the buffer stays there: blocked goods are not used.
@@ -251,7 +251,7 @@ describe('production', () => {
     expect(100 - stock(sim, 'firewood')).toBe(2 * (stock(sim, 'bread') - 3) + firewoodInBuffer(sim));
   });
 
-  it('a sawmill makes firewood from logs while planks are at their Keep', () => {
+  it('a sawmill makes firewood from logs while planks are at their Max', () => {
     // As in the base game: firewood is the sawmill's own recipe (offcuts, else logs),
     // so a full plank store never stops it.
     const data: ProductionData = {
@@ -259,22 +259,22 @@ describe('production', () => {
       recipes: DATA.recipes.map((r) => (r.id === 'firewood' ? { ...r, building: 'sawmill' } : r)),
     };
     const sim = makeSim({}, data);
-    command(sim, 'network/setKeep', { network: 0, good: 'planks', amount: 10 });
-    command(sim, 'network/setKeep', { network: 0, good: 'firewood', amount: 20 });
+    command(sim, 'network/setLine', { network: 0, good: 'planks', min: 10, max: 10 });
+    command(sim, 'network/setLine', { network: 0, good: 'firewood', min: 20, max: 20 });
     command(sim, 'network/addStock', { network: 0, good: 'planks', amount: 10 });
     command(sim, 'network/addStock', { network: 0, good: 'logs', amount: 100 });
     place(sim, 'sawmill');
     run(sim, 300);
     expect(stock(sim, 'planks')).toBe(10);
     expect(stock(sim, 'firewood')).toBe(20);
-    expect(building(sim).status).toBe(Status.KeepMet);
+    expect(building(sim).status).toBe(Status.AtMax);
   });
 
   it('falls back when a leftover of the preferred input is too little for a cycle', () => {
     // Regression: a sawmill holding 1 offcut (it needs 2) kept asking for offcuts
     // nobody had, and never took the logs in stock. No firewood all winter.
     const sim = makeSim();
-    command(sim, 'network/setKeep', { network: 0, good: 'offcuts', amount: 0 });
+    command(sim, 'network/setLine', { network: 0, good: 'offcuts', min: 0, max: 0 });
     command(sim, 'network/addStock', { network: 0, good: 'offcuts', amount: 3 });
     command(sim, 'network/addStock', { network: 0, good: 'logs', amount: 100 });
     place(sim, 'woodshed');
@@ -498,7 +498,7 @@ describe('production', () => {
             time: { ticksPerDay: TICKS_PER_DAY, daysPerSeason: 10 },
             world: { widthChunks: 1, heightChunks: 1, generator: 'flat' },
             terrainResources: { everywhere: ['anywhere'] },
-            instantNetwork: { defaultKeep: 1000, startStock: [g('tools', 5)] },
+            instantNetwork: { defaultMax: 1000, startStock: [g('tools', 5)] },
             production: { toolLifeTicks: 100_000, mealTicks: 1000 },
           },
         ],
@@ -559,7 +559,7 @@ describe('production', () => {
 
   it('keeps settings per network', () => {
     const sim = makeSim({ instantNetwork: { networkWidth: 10 } });
-    command(sim, 'network/setKeep', { network: 1, good: 'logs', amount: 3 });
+    command(sim, 'network/setLine', { network: 1, good: 'logs', min: 3, max: 3 });
     place(sim, 'woodcutter', 2, 2);
     place(sim, 'woodcutter', 12, 2);
     command(sim, 'network/addStock', { network: 1, good: 'tools', amount: 5 });
@@ -591,7 +591,7 @@ describe('production', () => {
     const sim = makeSim({
       fixedWorkforce: { pool: 10 },
       production: { upgradeCosts: [[g('planks', 3)]] },
-      instantNetwork: { defaultKeep: 1000, startStock: [g('tools', 20), g('planks', 1)] },
+      instantNetwork: { defaultMax: 1000, startStock: [g('tools', 20), g('planks', 1)] },
     });
     place(sim, 'bakery');
     command(sim, 'production/upgrade', { id: 0 });

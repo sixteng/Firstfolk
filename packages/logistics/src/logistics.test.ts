@@ -111,12 +111,12 @@ describe('logistics', () => {
     run(sim, 400);
     expect(units(p(sim).delivered, sawmill, 'logs')).toBe(2);
     expect(units(p(sim).pickedUp, woodcutter, 'logs')).toBe(2);
-    // Nothing pulls the third log: Keep is 0 and nobody asked.
+    // Nothing pulls the third log: Max is 0 and nobody asked.
     expect(log(sim).sPile[woodcutter]![0]).toBe(1);
     expect(net.stock(0, 'logs')).toBe(0);
   });
 
-  it('only stores goods a Keep line pulls, and counts goods on the way in', () => {
+  it('only stores goods a stock line pulls, and counts goods on the way in', () => {
     const sim = makeSim();
     command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
     run(sim, 1);
@@ -126,8 +126,8 @@ describe('logistics', () => {
     run(sim, 100);
     expect(units(p(sim).pickedUp, site, 'planks')).toBe(0);
 
-    command(sim, 'network/setKeep', { network: 0, good: 'planks', amount: 10 });
-    expect(net.keep(0, 'planks')).toBe(0);
+    command(sim, 'network/setLine', { network: 0, good: 'planks', min: 10, max: 10 });
+    expect(net.target(0, 'planks')).toBe(0);
     let sawInTransit = false;
     for (let t = 0; t < 600; t++) {
       sim.step();
@@ -137,7 +137,7 @@ describe('logistics', () => {
         expect(net.stock(0, 'planks')).toBe((s.dStock[0]![0] ?? 0) + s.dIncoming[0]![0]!);
       }
     }
-    expect(net.keep(0, 'planks')).toBe(10);
+    expect(net.target(0, 'planks')).toBe(10);
     expect(sawInTransit).toBe(true);
     expect(net.stock(0, 'planks')).toBe(5);
     expect(log(sim).dStock[0]![0]).toBe(5);
@@ -148,7 +148,7 @@ describe('logistics', () => {
     command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
     run(sim, 1);
     command(sim, 'network/addStock', { network: 0, good: 'stone', amount: 78 });
-    command(sim, 'network/setKeep', { network: 0, good: 'planks', amount: 50 });
+    command(sim, 'network/setLine', { network: 0, good: 'planks', min: 50, max: 50 });
     const { net } = p(sim);
     const site = net.addSite(35, 30);
     net.offer(site, 'planks', 10);
@@ -169,7 +169,7 @@ describe('logistics', () => {
     command(sim, 'logistics/placeDepot', { col: 33, row: 30 });
     run(sim, 1);
     command(sim, 'network/addStock', { network: 0, good: 'stone', amount: 80 });
-    command(sim, 'network/setKeep', { network: 0, good: 'planks', amount: 50 });
+    command(sim, 'network/setLine', { network: 0, good: 'planks', min: 50, max: 50 });
     const { net } = p(sim);
     const site = net.addSite(23, 30);
     expect(log(sim).sDepot[site]).toBe(0);
@@ -259,28 +259,68 @@ describe('logistics', () => {
     expect(s.dInbound.flat().every((n) => n >= 0)).toBe(true);
   });
 
-  it("merges Keep lists when networks join, keeping the lowest depot's lines", () => {
+  it('sets stock lines with Min and Max, and hashes old-style lines as older games did', () => {
+    const play = (lines: [string, object][]) => {
+      const sim = makeSim();
+      command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+      run(sim, 1);
+      for (const [type, data] of lines) command(sim, type, { network: 0, ...data });
+      run(sim, 1);
+      return sim;
+    };
+    // Min = Max (was reserved) and Min 0 + import to Max (was available) hash like the older Keep lines.
+    const legacy = play([
+      ['network/setKeep', { good: 'coal', amount: 30 }],
+      ['network/setKeep', { good: 'iron', amount: 20, flag: 'available' }],
+    ]);
+    const now = play([
+      ['network/setLine', { good: 'coal', min: 30, max: 30 }],
+      ['network/setLine', { good: 'iron', min: 0, max: 20, toMax: true }],
+    ]);
+    expect(now.hash()).toBe(legacy.hash());
+    expect(now.query('networks', [])).toMatchObject([
+      { lines: { coal: { min: 30, max: 30, toMax: false }, iron: { min: 0, max: 20, toMax: true } } },
+    ]);
+
+    // A real gap between Min and Max is new state; Min above Max is refused.
+    const gap = play([
+      ['network/setLine', { good: 'coal', min: 10, max: 30 }],
+      ['network/setLine', { good: 'iron', min: 0, max: 20, toMax: true }],
+      ['network/setLine', { good: 'tools', min: 5, max: 4 }],
+    ]);
+    expect(gap.hash()).not.toBe(legacy.hash());
+    expect(gap.query('stock', [])).toContainEqual({ good: 'coal', stock: 0, min: 10, max: 30 });
+    expect(p(gap).net.target(0, 'coal')).toBe(30);
+    expect((gap.query('stock', []) as { good: string }[]).some((l) => l.good === 'tools')).toBe(false);
+
+    // Without a toMax flag an existing line keeps its own.
+    command(gap, 'network/setLine', { network: 0, good: 'iron', min: 2, max: 20 });
+    run(gap, 1);
+    expect(gap.query('networks', [])).toMatchObject([{ lines: { iron: { min: 2, toMax: true } } }]);
+  });
+
+  it("merges stock lines when networks join, keeping the lowest depot's lines", () => {
     const sim = makeSim();
     command(sim, 'logistics/placeDepot', { col: 10, row: 10 });
     command(sim, 'logistics/placeDepot', { col: 36, row: 10 });
     run(sim, 1);
-    command(sim, 'network/setKeep', { network: 0, good: 'coal', amount: 100 });
-    command(sim, 'network/setKeep', { network: 1, good: 'coal', amount: 7 });
-    command(sim, 'network/setKeep', { network: 1, good: 'iron', amount: 150 });
+    command(sim, 'network/setLine', { network: 0, good: 'coal', min: 100, max: 100 });
+    command(sim, 'network/setLine', { network: 1, good: 'coal', min: 7, max: 7 });
+    command(sim, 'network/setLine', { network: 1, good: 'iron', min: 150, max: 150 });
     run(sim, 1);
     const { net } = p(sim);
-    expect(net.keep(1, 'coal')).toBe(7);
+    expect(net.target(1, 'coal')).toBe(7);
     command(sim, 'logistics/placeDepot', { col: 23, row: 10 });
     run(sim, 1);
     expect(log(sim).dNetwork).toEqual([0, 0, 0]);
-    expect(net.keep(0, 'coal')).toBe(100);
-    expect(net.keep(0, 'iron')).toBe(150);
+    expect(net.target(0, 'coal')).toBe(100);
+    expect(net.target(0, 'iron')).toBe(150);
 
     // Removing the bridge splits them again; each part keeps a copy.
     command(sim, 'logistics/removeDepot', { depot: 2 });
     run(sim, 1);
     expect(log(sim).dNetwork).toEqual([0, 1, -1]);
-    expect(net.keep(1, 'coal')).toBe(100);
+    expect(net.target(1, 'coal')).toBe(100);
   });
 
   it('wears paths where porters walk, and lets them grow back', () => {
@@ -291,7 +331,7 @@ describe('logistics', () => {
     const band = world.layers.denseLayer('path-band');
     const from = net.addSite(24, 30);
     const to = net.addSite(36, 30);
-    command(sim, 'network/setKeep', { network: 0, good: 'stone', amount: 1000 });
+    command(sim, 'network/setLine', { network: 0, good: 'stone', min: 1000, max: 1000 });
     for (let i = 0; i < 40; i++) {
       net.offer(from, 'stone', 2);
       net.request(to, 'stone', 2);
@@ -405,7 +445,7 @@ describe('logistics', () => {
     command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
     command(sim, 'logistics/placeDepot', { col: 43, row: 30 });
     run(sim, 1);
-    command(sim, 'network/setKeep', { network: 0, good: 'planks', amount: 50 });
+    command(sim, 'network/setLine', { network: 0, good: 'planks', min: 50, max: 50 });
     command(sim, 'logistics/setStoreRule', { depot: 0, good: 'planks', rule: 'deny' });
     run(sim, 1);
     const { net } = p(sim);
@@ -413,7 +453,7 @@ describe('logistics', () => {
     expect(log(sim).sDepot[sawmill]).toBe(0);
     net.offer(sawmill, 'planks', 4);
     net.offer(sawmill, 'logs', 2);
-    command(sim, 'network/setKeep', { network: 0, good: 'logs', amount: 50 });
+    command(sim, 'network/setLine', { network: 0, good: 'logs', min: 50, max: 50 });
     run(sim, 1500);
     const s = log(sim);
     const planks = s.goods.indexOf('planks');
@@ -432,7 +472,7 @@ describe('logistics', () => {
     command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
     command(sim, 'logistics/placeDepot', { col: 43, row: 30 });
     run(sim, 1);
-    command(sim, 'network/setKeep', { network: 0, good: 'planks', amount: 50 });
+    command(sim, 'network/setLine', { network: 0, good: 'planks', min: 50, max: 50 });
     command(sim, 'logistics/setStoreRule', { depot: 0, good: 'planks', rule: 'deny', network: true });
     run(sim, 1);
     const { net } = p(sim);
@@ -494,7 +534,7 @@ describe('logistics', () => {
       const { net } = p(sim);
       const a = net.addSite(26, 27);
       const b = net.addSite(47, 36);
-      command(sim, 'network/setKeep', { network: 0, good: 'logs', amount: 50 });
+      command(sim, 'network/setLine', { network: 0, good: 'logs', min: 50, max: 50 });
       for (let i = 0; i < 20; i++) {
         net.offer(a, 'logs', 3);
         net.request(b, 'logs', 2);

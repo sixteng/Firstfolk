@@ -8,14 +8,14 @@ const TOOLS: AlertItem = {
   text: 'Tools: 2 days left',
   detail: "4 in stock. At the last few days' rate it lasts 2 days.",
   severity: 'danger',
-  actionLabel: 'Open the network panel: stock and Keep lines',
+  actionLabel: 'Open the network panel: stock and stock lines',
 };
 const FOOD: AlertItem = {
   id: 'supply:food',
   text: 'Food: 6 days left',
   detail: "31 in stock. At the last few days' rate it lasts 6 days.",
   severity: 'warn',
-  actionLabel: 'Open the network panel: stock and Keep lines',
+  actionLabel: 'Open the network panel: stock and stock lines',
 };
 const HQ: AlertItem = {
   id: 'hq-empty',

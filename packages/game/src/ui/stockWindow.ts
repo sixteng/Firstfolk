@@ -8,7 +8,7 @@ import { depotName } from './kinds';
 /**
  * The depot panel's Storage tab: it takes the panel's place, wider. It lists every good
  * the depot holds in a two-column ledger, and an inspector for one good: the
- * depot's store rule for it (allow, deny, clear out), the network's Keep line,
+ * depot's store rule for it (allow, deny, clear out), the network's stock line (Min / Max),
  * and where in the network the good sits. Like the rest of the player UI it
  * only reads snapshots and queries and sends console commands.
  */
@@ -26,18 +26,24 @@ export interface StockWindow {
   readonly element: HTMLElement;
   /** Draw for a depot and its network's depots; null hides the window. */
   render(depot: DepotSnapshot | null, depots: DepotSnapshot[]): void;
-  /** Ask the simulation for the network's Keep lines. */
+  /** Ask the simulation for the network's stock lines. */
   poll(): Promise<void>;
 }
 
-/** One network's Keep lines, from the `networks` query. */
+interface Line {
+  min: number;
+  max: number;
+  /** Trade houses import up to Max instead of Min (a hub). */
+  toMax?: boolean;
+}
+
+/** One network's stock lines, from the `networks` query. */
 interface Lines {
   network: number;
-  keep: Record<string, number>;
-  available: string[];
-  defaultKeep: number;
-  /** Per-good defaults over `defaultKeep`. */
-  keepDefaults?: Record<string, number>;
+  lines: Record<string, Line>;
+  defaultLine: Line;
+  /** Per-good defaults over `defaultLine`. */
+  lineDefaults?: Record<string, Line>;
 }
 
 const BADGE: Record<RuleName, { text: string; title: string }> = {
@@ -83,7 +89,7 @@ export function createStockWindow(
   let last = '';
   let editing = false;
   let pressing = false;
-  // Don't redraw under a Keep amount being typed.
+  // Don't redraw under a Min or Max being typed.
   inspector.addEventListener('focusin', (e) => (editing = e.target instanceof HTMLInputElement));
   inspector.addEventListener('focusout', () => (editing = false));
   element.addEventListener('pointerdown', () => (pressing = true));
@@ -108,8 +114,9 @@ export function createStockWindow(
 
   const ruleOf = (d: DepotSnapshot, good: string): RuleName => d.rules[good] ?? 'allow';
   const held = (d: DepotSnapshot, good: string) => (d.stock[good] ?? 0) + (d.incoming[good] ?? 0);
-  const keepOf = (good: string) =>
-    lines?.keep[good] ?? lines?.keepDefaults?.[good] ?? lines?.defaultKeep ?? 0;
+  const lineOf = (good: string): Line =>
+    lines?.lines[good] ?? lines?.lineDefaults?.[good] ?? lines?.defaultLine ?? { min: 0, max: 0 };
+  const range = (l: Line) => (l.min === l.max ? String(l.min) : `${l.min}–${l.max}`);
   const send = (line: string) => void host.send(line).then(() => poll());
 
   async function poll(): Promise<void> {
@@ -204,7 +211,11 @@ export function createStockWindow(
         byName,
         byHere,
         el('th', { title: 'In the whole network' }, 'Net'),
-        el('th', { title: "The network's Keep target" }, 'Keep'),
+        el(
+          'th',
+          { title: "The network's Min–Max: below Min stays in the network, workshops stop at Max" },
+          'Min–Max',
+        ),
         el('th', { class: 'r', title: 'Store rule here' }, ''),
       );
     };
@@ -214,15 +225,15 @@ export function createStockWindow(
       const cols = el(
         'colgroup',
         {},
-        ...[26, 0, 56, 34, 38, 28].map((w) => el('col', w ? { style: `width: ${w}px` } : {})),
+        ...[26, 0, 56, 34, 60, 28].map((w) => el('col', w ? { style: `width: ${w}px` } : {})),
       );
       const t = el('table', {}, cols, el('thead', {}, head()));
       const body = el('tbody');
       for (const g of part) {
         const here = d.stock[g] ?? 0;
         const coming = d.incoming[g] ?? 0;
-        const own = lines !== null && g in lines.keep;
-        const keep = keepOf(g);
+        const own = lines !== null && g in lines.lines;
+        const line = lineOf(g);
         const total = net(g);
         const tr = el(
           'tr',
@@ -238,14 +249,12 @@ export function createStockWindow(
             coming > 0 ? el('small', { class: 'good', title: `${coming} on the way in` }, `+${coming} `) : '',
             el('b', {}, String(here)),
           ),
-          el('td', { class: `num${own && total < keep ? ' warn' : ''}` }, String(total)),
+          el('td', { class: `num${own && total < line.min ? ' warn' : ''}` }, String(total)),
           el(
             'td',
-            { class: `num${own ? '' : ' dim keepdef'}`, title: own ? '' : 'Default Keep' },
-            lines ? String(keep) : '…',
-            lines?.available.includes(g)
-              ? el('span', { class: 'avail', title: 'Available to trade' }, '↗')
-              : '',
+            { class: `num${own ? '' : ' dim keepdef'}`, title: own ? '' : 'Default line' },
+            lines ? range(line) : '…',
+            line.toMax ? el('span', { class: 'avail', title: 'Trade houses import up to Max' }, '↑') : '',
           ),
           el('td', { class: 'r' }, badge(ruleOf(d, g))),
         );
@@ -309,25 +318,43 @@ export function createStockWindow(
     );
     everywhere.onclick = () => send(`store ${d.id} ${g} ${rule} network`);
 
-    const own = lines !== null && g in lines.keep;
-    const amount = el('input', {
+    const own = lines !== null && g in lines.lines;
+    const line = lineOf(g);
+    const minIn = el('input', {
       type: 'number',
       min: 0,
-      value: keepOf(g),
+      value: line.min,
       class: 'keepin',
-      'aria-label': `Network ${d.network} Keep for ${goodName(g)}`,
+      title: 'Min: kept for this network; trade never takes stock below it',
+      'aria-label': `Network ${d.network} Min for ${goodName(g)}`,
     });
-    const flag = el(
+    const maxIn = el('input', {
+      type: 'number',
+      min: 0,
+      value: line.max,
+      class: 'keepin',
+      title: 'Max: workshops stop here; stock above Min is free for other networks',
+      'aria-label': `Network ${d.network} Max for ${goodName(g)}`,
+    });
+    const to = el(
       'select',
-      { title: 'Reserved: for this network only. Available: other networks may take it' },
-      el('option', { value: 'reserved' }, 'Reserved'),
-      el('option', { value: 'available' }, 'Available to trade'),
+      { title: 'How far trade houses in this network import' },
+      el('option', { value: 'to-min' }, 'Import to Min'),
+      el('option', { value: 'to-max' }, 'Import to Max (hub)'),
     );
-    flag.value = lines?.available.includes(g) ? 'available' : 'reserved';
-    const setKeep = () =>
-      send(`keep ${g} ${Math.max(0, Math.floor(Number(amount.value)))} ${d.network} ${flag.value}`);
-    amount.onchange = setKeep;
-    flag.onchange = setKeep;
+    to.value = line.toMax ? 'to-max' : 'to-min';
+    const setLine = (moved: 'min' | 'max' | 'to') => {
+      let lo = Math.max(0, Math.floor(Number(minIn.value)));
+      let hi = Math.max(0, Math.floor(Number(maxIn.value)));
+      if (lo > hi) {
+        if (moved === 'max') lo = hi;
+        else hi = lo;
+      }
+      send(`line ${g} ${lo} ${hi} ${d.network} ${to.value}`);
+    };
+    minIn.onchange = () => setLine('min');
+    maxIn.onchange = () => setLine('max');
+    to.onchange = () => setLine('to');
 
     const where = members.map((x) => {
       const name = el(
@@ -378,9 +405,17 @@ export function createStockWindow(
           : '',
       ),
       el('div', { class: 'ctl' }, everywhere),
-      el('h3', {}, `Network ${d.network} Keep`),
-      el('div', { class: 'ctl' }, amount, flag),
-      el('div', { class: 'note' }, own ? '' : 'Default Keep. ', 'Shared by every depot in the network.'),
+      el('h3', {}, `Network ${d.network} stock line`),
+      el('div', { class: 'ctl' }, el('span', {}, 'Min'), minIn, el('span', {}, 'Max'), maxIn, to),
+      el(
+        'div',
+        { class: 'note' },
+        own ? '' : 'Default line. ',
+        line.max > line.min
+          ? `Up to ${line.max - line.min} above Min may go to other networks. `
+          : 'Min = Max: none of it goes to other networks. ',
+        'Shared by every depot in the network.',
+      ),
       el('h3', {}, `Where it is · ${net(g)} in network`),
       ...where,
     );
