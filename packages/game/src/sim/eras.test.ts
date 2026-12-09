@@ -69,8 +69,11 @@ describe('eras mod (optional)', () => {
     const c = start(true);
     c.exec('step 10');
     const level = () =>
-      (c.sim.snapshot().modules['population'] as { houses: { quarters: boolean; level: number; nextNeeds?: string }[] })
-        .houses;
+      (
+        c.sim.snapshot().modules['population'] as {
+          houses: { quarters: boolean; level: number; nextNeeds?: string }[];
+        }
+      ).houses;
     // Put down a finished house next to the HQ's quarters, then try to upgrade it.
     const [depot] = c.exec('depots').value as { col: number; row: number }[];
     let placed = false;
@@ -84,9 +87,9 @@ describe('eras mod (optional)', () => {
     expect(placed).toBe(true);
     const house = () => level().find((h) => !h.quarters)!;
     expect(house().nextNeeds).toBe('rank-hamlet');
-    const id = (c.sim.snapshot().modules['population'] as { houses: { id: number; quarters: boolean }[] }).houses.find(
-      (h) => !h.quarters,
-    )!.id;
+    const id = (
+      c.sim.snapshot().modules['population'] as { houses: { id: number; quarters: boolean }[] }
+    ).houses.find((h) => !h.quarters)!.id;
     c.exec(`upgrade-house ${id}`);
     c.exec('step 1');
     expect(level().find((h) => !h.quarters)!).toMatchObject({ level: 0 });

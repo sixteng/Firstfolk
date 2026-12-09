@@ -12,6 +12,7 @@ import { createDevConsole, type GameConsoleApi } from './console/devConsole';
 import type { ConsoleResult } from './console/format';
 import type { FromWorker, ToWorker } from './sim/protocol';
 import { encodeMapCode, NORMAL_MAP, parseMapCode } from './sim/mapSettings';
+import { optionalGameMods } from './sim/gameMods';
 import type { GameSetup, SaveGame } from './sim/saveGame';
 import { isKey, keyName, loadPrefs, pixelRatioFor, savePrefs, type Prefs } from './shell/prefs';
 import { getSave, type SaveRecord } from './shell/saveStore';
@@ -179,14 +180,20 @@ function takePendingLaunch(): PendingLaunch | null {
   }
 }
 
-/** `?seed=123` or `?code=1K2M4-9XFA3` starts that world straight away, skipping the start screen. */
+/**
+ * `?seed=123` or `?code=1K2M4-9XFA3` starts that world straight away, skipping
+ * the start screen. `&mods=eras` ticks optional mods (comma-separated ids).
+ */
 function launchFromUrl(params: URLSearchParams): Launch | null {
+  const known = optionalGameMods().map((m) => m.id);
+  const ids = (params.get('mods') ?? '').split(',').filter((id) => known.includes(id));
+  const extra = ids.length > 0 ? { optionalMods: ids } : {};
   const code = params.get('code');
   const parsed = code !== null ? parseMapCode(code) : null;
-  if (parsed) return { kind: 'new', setup: parsed };
+  if (parsed) return { kind: 'new', setup: { ...parsed, ...extra } };
   const seed = params.get('seed');
   const n = seed === null ? NaN : Number(seed);
-  if (Number.isInteger(n)) return { kind: 'new', setup: { seed: n >>> 0, map: { ...NORMAL_MAP } } };
+  if (Number.isInteger(n)) return { kind: 'new', setup: { seed: n >>> 0, map: { ...NORMAL_MAP }, ...extra } };
   return null;
 }
 

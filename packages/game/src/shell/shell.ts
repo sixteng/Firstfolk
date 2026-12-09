@@ -3,6 +3,7 @@
 /// and asks the host to save.
 import { el } from '../ui/dom';
 import { DIFFICULTIES, type Difficulty } from '../sim/difficulty';
+import { optionalGameMods } from '../sim/gameMods';
 import {
   encodeMapCode,
   MAP_OPTIONS,
@@ -261,6 +262,18 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
       ruleBoxes.set(option.key, box);
       ruleGrid.append(el('label', { title: option.help }, option.label), box);
     }
+    // Optional mods (experimental rule sets), one tick box each. Off unless ticked.
+    let optional: string[] = [];
+    const modBoxes: HTMLInputElement[] = [];
+    for (const mod of optionalGameMods()) {
+      const help = mod.description ?? '';
+      const box = el('input', { type: 'checkbox', title: help });
+      box.dataset['mod'] = mod.id;
+      box.onchange = () =>
+        (optional = box.checked ? [...optional, mod.id].sort() : optional.filter((id) => id !== mod.id));
+      modBoxes.push(box);
+      ruleGrid.append(el('label', { title: help }, mod.title ?? mod.id), box);
+    }
     let difficulty: Difficulty = 'normal';
     const level = el('select', {});
     for (const d of DIFFICULTIES) level.append(el('option', { value: d.id, title: d.help }, d.label));
@@ -280,7 +293,16 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
       'Start',
       () => {
         if (code.classList.contains('bad')) return notify('Fix the seed code first', true);
-        host.launch({ kind: 'new', setup: { seed, map, rules: { ...rules }, difficulty } });
+        host.launch({
+          kind: 'new',
+          setup: {
+            seed,
+            map,
+            rules: { ...rules },
+            difficulty,
+            ...(optional.length > 0 ? { optionalMods: [...optional] } : {}),
+          },
+        });
       },
       { class: 'primary' },
     );
@@ -302,6 +324,8 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
             map = { ...NORMAL_MAP };
             rules = { ...NORMAL_RULES };
             for (const [key, box] of ruleBoxes) box.checked = rules[key];
+            optional = [];
+            for (const box of modBoxes) box.checked = false;
             sync();
           },
           { class: 'quiet' },

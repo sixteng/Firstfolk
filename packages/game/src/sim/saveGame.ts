@@ -84,11 +84,11 @@ export function startGame(
   options: Omit<SimConsoleOptions, 'seed' | 'code'> = {},
   mods: readonly GameMod[] = [],
 ): { game: GameSim; console: SimConsole } {
-  const game = createGameSim(setup.seed, [...optionalModsById(setup.optionalMods ?? []), ...mods], [
-    mapConfig(setup.map),
-    rulesConfig(setup.rules),
-    difficultyConfig(setup.difficulty),
-  ]);
+  const game = createGameSim(
+    setup.seed,
+    [...optionalModsById(setup.optionalMods ?? []), ...mods],
+    [mapConfig(setup.map), rulesConfig(setup.rules), difficultyConfig(setup.difficulty)],
+  );
   const code = encodeMapCode(setup.seed, setup.map);
   return { game, console: new SimConsole(game.sim, { ...options, seed: setup.seed, code }) };
 }

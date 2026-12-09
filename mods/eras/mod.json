@@ -13,7 +13,13 @@
           "milestones": [
             { "id": "camp-people", "name": "40 settlers", "kind": "people", "min": 40 },
             { "id": "camp-winter", "name": "Live through a winter", "kind": "winters", "min": 1 },
-            { "id": "camp-bread", "name": "Bake the first bread", "kind": "made", "recipe": "bread", "min": 1 }
+            {
+              "id": "camp-bread",
+              "name": "Bake the first bread",
+              "kind": "made",
+              "recipe": "bread",
+              "min": 1
+            }
           ]
         },
         {
@@ -36,7 +42,13 @@
           "id": "village",
           "name": "Village",
           "milestones": [
-            { "id": "village-homes", "name": "Half the homes at level 2", "kind": "homes", "level": 1, "percent": 50 },
+            {
+              "id": "village-homes",
+              "name": "Half the homes at level 2",
+              "kind": "homes",
+              "level": 1,
+              "percent": 50
+            },
             {
               "id": "village-food",
               "name": "Good food at every workplace of one network (3 or more)",

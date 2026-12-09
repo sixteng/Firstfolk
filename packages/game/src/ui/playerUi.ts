@@ -4,6 +4,8 @@ import type { Highlight, Renderer } from '@game/renderer';
 import type { Snapshot } from '@game/sim';
 import type { TradeHouseSnapshot } from '@game/trade';
 import type { UnlocksSnapshot } from '@game/unlocks';
+import type { ErasSnapshot } from '@game/eras';
+import { createGoalsPanel, eraName, GOALS_CSS } from './goalsPanel';
 import { gameCatalog, statusText, type Catalog } from '../catalog';
 import type { ConsoleResult } from '../console/format';
 import { buildMenu, type MenuItem } from './buildMenu';
@@ -115,7 +117,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   /** A good's picture before its name. */
   const goodLabel = (good: string) =>
     el('span', { class: 'ff-good named' }, icon(good, goodName(good)), goodName(good));
-  document.head.append(el('style', {}, UI_CSS + STOCK_CSS + STATS_CSS));
+  document.head.append(el('style', {}, UI_CSS + STOCK_CSS + STATS_CSS + GOALS_CSS));
 
   // ---- State ------------------------------------------------------------
   let index = new MapIndex({});
@@ -196,7 +198,23 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     () => snap.logistics?.goods ?? [],
     catalog,
   );
-  uiRoot.append(topbar, palette, buildBar, info, stock.element, netPanel, tip, toast, defeatScreen);
+  /** The eras mod's goals (experimental); hidden without the mod. */
+  const goals = createGoalsPanel();
+  let eras: ErasSnapshot | undefined;
+  /** The last rank-up the player was told about; -1 before the first snapshot. */
+  let lastRank = -1;
+  uiRoot.append(
+    topbar,
+    palette,
+    buildBar,
+    info,
+    stock.element,
+    netPanel,
+    goals.element,
+    tip,
+    toast,
+    defeatScreen,
+  );
   root.append(uiRoot);
   // Panels open below the top bar, which wraps onto more lines on a narrow screen.
   const topSpace = () => {
@@ -1044,8 +1062,11 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       );
       if (h.cold) body.push(el('div', { class: 'warn' }, 'Cold: short of firewood'));
       if (h.upgrading) body.push(el('div', { class: 'dim' }, 'Upgrading: waiting for goods'));
+      const waits = h.nextNeeds ? (eraName(eras, h.nextNeeds) ?? h.nextNeeds) : null;
+      if (waits && !h.upgrading)
+        body.push(el('div', { class: 'dim' }, `Level ${h.level + 2} needs the ${waits} era`));
       const actions = el('div', { class: 'actions' });
-      if (!h.upgrading) actions.append(button('Upgrade', `upgrade-house ${h.id}`));
+      if (!h.upgrading && !waits) actions.append(button('Upgrade', `upgrade-house ${h.id}`));
       actions.append(removeButton(`remove-house ${h.id}`, 'Residents without a home leave'));
       body.push(actions);
     } else if (t.kind === 'tradeHouse') {
@@ -1519,6 +1540,18 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     say(`Unlocked: ${fresh.map((r) => buildingName(r.building)).join(', ')}`, 'good');
   }
 
+  /** Say when the settlement reaches a new era (eras mod), once per rank-up. */
+  function tellRank(): void {
+    if (!eras) return;
+    const newest = eras.ranks.at(-1)?.seq ?? 0;
+    const quiet = lastRank < 0;
+    if (newest <= lastRank) return;
+    lastRank = newest;
+    if (quiet || newest === 0) return;
+    const reached = eras.eras[eras.ranks.at(-1)!.era];
+    say(reached ? `Your settlement is now a ${reached.name}!` : 'Every era reached!', 'good');
+  }
+
   /** Say when settlers give up and leave, once per change. */
   function tellLeaving(): void {
     const left = snap.outcome?.left;
@@ -1618,6 +1651,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       startZone = world?.startZone ?? null;
       tellRejections(world?.rejections ?? []);
       tellUnlocks(snap.unlocks?.recent ?? []);
+      eras = m['eras'] as ErasSnapshot | undefined;
+      goals.update(eras);
+      tellRank();
       tellLeaving();
       showDefeat();
       if (selected) {

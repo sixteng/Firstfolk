@@ -1,6 +1,6 @@
 import { defineModule, isObj, maxArgs, wordArg, type Hasher, type ModuleContext } from '@game/sim';
-import type { PeopleService } from '@game/outcome';
-import type { StoresService } from '@game/unlocks';
+import type {} from '@game/outcome';
+import type {} from '@game/unlocks';
 import type {} from '@game/time';
 
 /**
@@ -224,7 +224,8 @@ function validate(cfg: ErasConfig): void {
   if (!(cfg.checkTicks >= 1)) throw new Error('eras.checkTicks must be 1 or more');
   const ids = new Set<string>();
   for (const era of cfg.eras) {
-    if (!/^[a-z][a-z0-9-]*$/.test(era.id)) throw new Error(`eras: era id "${era.id}" must be lowercase words`);
+    if (!/^[a-z][a-z0-9-]*$/.test(era.id))
+      throw new Error(`eras: era id "${era.id}" must be lowercase words`);
     for (const m of era.milestones) {
       const at = `eras: milestone "${m.id}"`;
       if (ids.has(m.id)) throw new Error(`${at} is listed twice`);
