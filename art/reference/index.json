@@ -295,6 +295,10 @@
   "meshHash": "ce21a3fa0bae534b",
   "image": "planks.jpg"
  },
+ "porter-lodge": {
+  "meshHash": "8751334d2ef35f71",
+  "image": "porter-lodge.jpg"
+ },
  "preserved-food": {
   "meshHash": "4cbad488f66c6952",
   "image": "preserved-food.jpg"
@@ -510,6 +514,10 @@
  "tree-spruce-3": {
   "meshHash": "ba05888bac394d1e",
   "image": "tree-spruce-3.jpg"
+ },
+ "warehouse": {
+  "meshHash": "9a2fbc9986413971",
+  "image": "warehouse.jpg"
  },
  "water": {
   "meshHash": "159b73b66841af88",
