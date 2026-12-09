@@ -34,6 +34,7 @@ const GOOD_NAMES = new Map(GOODS.map((g) => [g.id, g.name]));
 const GROUPS = new Map(GOODS.map((g) => [g.id, g.group]));
 const goodName = (id: string) => GOOD_NAMES.get(id) ?? id;
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const depotName = (d: DepotSnapshot) => (d.hq ? 'Headquarters' : `Depot ${d.id}`);
 
 /** One network's Keep lines, from the `networks` query. */
 interface Lines {
@@ -153,7 +154,7 @@ export function createStockWindow(host: StockWindowHost, goodsSeen: () => string
         'span',
         { class: 'nav' },
         step(-1, '◀', 'Previous depot in this network'),
-        `Depot ${d.id}`,
+        depotName(d),
         el('span', { class: 'sub' }, `${at + 1} of ${members.length} in network ${d.network}`),
         step(1, '▶', 'Next depot in this network'),
       ),
@@ -330,7 +331,7 @@ export function createStockWindow(host: StockWindowHost, goodsSeen: () => string
       const name = el(
         'button',
         { class: 'link', title: 'Show this depot' },
-        `${x.id === d.id ? '▸ ' : ''}Depot ${x.id}`,
+        `${x.id === d.id ? '▸ ' : ''}${depotName(x)}`,
       );
       name.onclick = () => host.selectDepot(x.id);
       return el(
