@@ -212,3 +212,8 @@ def post_body(a, cap, bw, bd, bh, z0, lx0, ly):
     p.limb((0, bd / 2, z0 + .1), (0, bd / 2 + 1.35, .2), .06, .05, seg=6, colour=C["beam"])
     a._door = (lx0 + .75, ly)   # people go in up the ladder; the doorstep is the ladder foot
     return hub
+
+
+# batch 9: extension sockets ext_0..ext_3 (art/tools/parts/extensions.py)
+from parts import extensions as _ext  # noqa: E402
+build = _ext.with_sockets(build, META["id"])

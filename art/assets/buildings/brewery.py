@@ -110,3 +110,8 @@ def build(a):
     a.socket("door", (dx + .5, fy - .25, 0))
     a.socket("entry", (dx + .75, fy - 1.3, 0))
     pr.construction_site_at(p, cx, w, d, z0, hgt, cy=cy)
+
+
+# batch 9: extension sockets ext_0..ext_3 (art/tools/parts/extensions.py)
+from parts import extensions as _ext  # noqa: E402
+build = _ext.with_sockets(build, META["id"])

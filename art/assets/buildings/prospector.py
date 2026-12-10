@@ -22,3 +22,8 @@ META = {
 
 def build(a):
     pp.shack(a)
+
+
+# batch 9: extension sockets ext_0..ext_3 (art/tools/parts/extensions.py)
+from parts import extensions as _ext  # noqa: E402
+build = _ext.with_sockets(build, META["id"])

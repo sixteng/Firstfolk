@@ -114,3 +114,8 @@ def build(a):
     a.socket("door", (door_x, -d / 2 - .3, 0))
     a.socket("entry", (door_x, -d / 2 - 1.25, 0))   # where the worn path meets the hut
     kit.construction_site(p, w, d, z0, hgt)
+
+
+# batch 9: extension sockets ext_0..ext_3 (art/tools/parts/extensions.py)
+from parts import extensions as _ext  # noqa: E402
+build = _ext.with_sockets(build, META["id"])
