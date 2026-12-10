@@ -7592,6 +7592,147 @@
    "meshHash": "ce97945642e6d305",
    "maxStage": 5
   },
+  "mill.better-gear": {
+   "id": "mill.better-gear",
+   "kind": "building",
+   "size": "extension",
+   "variants": [
+    {
+     "file": "models/mill.better-gear/v0.glb",
+     "tris": 2396,
+     "bounds": {
+      "min": [-0.4119, -0.0046, -0.3733],
+      "max": [0.4117, 0.6217, 0.3004]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/mill.better-gear/v1.glb",
+     "tris": 1912,
+     "bounds": {
+      "min": [-0.4151, -0.006, -0.3827],
+      "max": [0.4182, 0.6233, 0.3002]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/mill.better-gear/v2.glb",
+     "tris": 2212,
+     "bounds": {
+      "min": [-0.4163, -0.0099, -0.3776],
+      "max": [0.4086, 0.6191, 0.301]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/mill.better-gear/v3.glb",
+     "tris": 2096,
+     "bounds": {
+      "min": [-0.4125, -0.0072, -0.3746],
+      "max": [0.4125, 0.6148, 0.3024]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Dressed stones",
+   "no_windows": true,
+   "source": "art/assets/extensions/mill.better-gear.py",
+   "reference": "art/reference/mill.better-gear.jpg",
+   "meshHash": "fac80d48dd7dbcab",
+   "maxStage": 5
+  },
+  "mill.extra-workplace": {
+   "id": "mill.extra-workplace",
+   "kind": "building",
+   "size": "extension",
+   "variants": [
+    {
+     "file": "models/mill.extra-workplace/v0.glb",
+     "tris": 1720,
+     "bounds": {
+      "min": [-0.4094, -0.0136, -0.407],
+      "max": [0.4153, 0.6415, 0.4109]
+     },
+     "sockets": {
+      "socket_hub_0": {
+       "pos": [-0.0571, 0.245, 0.06],
+       "yaw": 0.0
+      },
+      "socket_work_0": {
+       "pos": [0.1679, 0.0, 0.235],
+       "yaw": 2.5133
+      }
+     }
+    },
+    {
+     "file": "models/mill.extra-workplace/v1.glb",
+     "tris": 1904,
+     "bounds": {
+      "min": [-0.4126, -0.0136, -0.3999],
+      "max": [0.4132, 0.6358, 0.4151]
+     },
+     "sockets": {
+      "socket_hub_0": {
+       "pos": [0.0518, 0.245, 0.06],
+       "yaw": -0.0
+      },
+      "socket_work_0": {
+       "pos": [-0.1732, 0.0, 0.235],
+       "yaw": -2.5133
+      }
+     }
+    },
+    {
+     "file": "models/mill.extra-workplace/v2.glb",
+     "tris": 1584,
+     "bounds": {
+      "min": [-0.4155, -0.0104, -0.4103],
+      "max": [0.4197, 0.6449, 0.4171]
+     },
+     "sockets": {
+      "socket_hub_0": {
+       "pos": [-0.0399, 0.245, 0.06],
+       "yaw": 0.0
+      },
+      "socket_work_0": {
+       "pos": [0.1851, 0.0, 0.235],
+       "yaw": 2.5133
+      }
+     }
+    },
+    {
+     "file": "models/mill.extra-workplace/v3.glb",
+     "tris": 1720,
+     "bounds": {
+      "min": [-0.4156, -0.0136, -0.4116],
+      "max": [0.4139, 0.6407, 0.4088]
+     },
+     "sockets": {
+      "socket_hub_0": {
+       "pos": [0.0453, 0.245, 0.06],
+       "yaw": -0.0
+      },
+      "socket_work_0": {
+       "pos": [-0.1797, 0.0, 0.235],
+       "yaw": -2.5133
+      }
+     }
+    }
+   ],
+   "name": "Second millstone",
+   "no_windows": true,
+   "effects": {
+    "hub_0": {
+     "motion": "spin",
+     "axis": "up",
+     "speed": 0.35
+    }
+   },
+   "source": "art/assets/extensions/mill.extra-workplace.py",
+   "reference": "art/reference/mill.extra-workplace.jpg",
+   "meshHash": "05f4201a73726c2b",
+   "maxStage": 5
+  },
   "mountain-depot-0": {
    "id": "mountain-depot-0",
    "kind": "building",
@@ -9827,6 +9968,176 @@
    "source": "art/assets/buildings/sawmill.py",
    "reference": "art/reference/sawmill.jpg",
    "meshHash": "3830ac9b8cf587c7",
+   "maxStage": 5
+  },
+  "sawmill.better-gear": {
+   "id": "sawmill.better-gear",
+   "kind": "building",
+   "size": "extension",
+   "variants": [
+    {
+     "file": "models/sawmill.better-gear/v0.glb",
+     "tris": 1992,
+     "bounds": {
+      "min": [-0.3522, -0.0268, -0.326],
+      "max": [0.3508, 0.6493, 0.3259]
+     },
+     "sockets": {
+      "socket_hub_0": {
+       "pos": [0.0, 0.24, -0.0],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/sawmill.better-gear/v1.glb",
+     "tris": 1940,
+     "bounds": {
+      "min": [-0.3508, -0.0268, -0.3244],
+      "max": [0.3517, 0.6648, 0.3259]
+     },
+     "sockets": {
+      "socket_hub_0": {
+       "pos": [-0.0, 0.24, -0.0],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/sawmill.better-gear/v2.glb",
+     "tris": 1840,
+     "bounds": {
+      "min": [-0.3507, -0.0268, -0.3254],
+      "max": [0.3527, 0.6596, 0.3247]
+     },
+     "sockets": {
+      "socket_hub_0": {
+       "pos": [0.0, 0.24, -0.0],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/sawmill.better-gear/v3.glb",
+     "tris": 1940,
+     "bounds": {
+      "min": [-0.3517, -0.0268, -0.3272],
+      "max": [0.3507, 0.6641, 0.3267]
+     },
+     "sockets": {
+      "socket_hub_0": {
+       "pos": [-0.0, 0.24, -0.0],
+       "yaw": -0.0
+      }
+     }
+    }
+   ],
+   "name": "Frame saw",
+   "no_windows": true,
+   "effects": {
+    "hub_0": {
+     "motion": "pump",
+     "axis": "up",
+     "speed": 0.9,
+     "amount": 0.1
+    }
+   },
+   "source": "art/assets/extensions/sawmill.better-gear.py",
+   "reference": "art/reference/sawmill.better-gear.jpg",
+   "meshHash": "c36c548f31da7c4d",
+   "maxStage": 5
+  },
+  "sawmill.extra-workplace": {
+   "id": "sawmill.extra-workplace",
+   "kind": "building",
+   "size": "extension",
+   "variants": [
+    {
+     "file": "models/sawmill.extra-workplace/v0.glb",
+     "tris": 2032,
+     "bounds": {
+      "min": [-0.4003, -0.0201, -0.3846],
+      "max": [0.4081, 0.5874, 0.3215]
+     },
+     "sockets": {
+      "socket_hub_0": {
+       "pos": [-0.0294, 0.165, 0.105],
+       "yaw": 0.0
+      },
+      "socket_work_0": {
+       "pos": [0.0956, 0.0, 0.35],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/sawmill.extra-workplace/v1.glb",
+     "tris": 2156,
+     "bounds": {
+      "min": [-0.4128, -0.0201, -0.3868],
+      "max": [0.4122, 0.5854, 0.3137]
+     },
+     "sockets": {
+      "socket_hub_0": {
+       "pos": [0.0129, 0.165, 0.105],
+       "yaw": -0.0
+      },
+      "socket_work_0": {
+       "pos": [-0.1121, 0.0, 0.35],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/sawmill.extra-workplace/v2.glb",
+     "tris": 1916,
+     "bounds": {
+      "min": [-0.4168, -0.0201, -0.3953],
+      "max": [0.4131, 0.5842, 0.3234]
+     },
+     "sockets": {
+      "socket_hub_0": {
+       "pos": [-0.0324, 0.165, 0.105],
+       "yaw": 0.0
+      },
+      "socket_work_0": {
+       "pos": [0.0926, 0.0, 0.35],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/sawmill.extra-workplace/v3.glb",
+     "tris": 2088,
+     "bounds": {
+      "min": [-0.4033, -0.0201, -0.3898],
+      "max": [0.4058, 0.5924, 0.3133]
+     },
+     "sockets": {
+      "socket_hub_0": {
+       "pos": [0.0066, 0.165, 0.105],
+       "yaw": -0.0
+      },
+      "socket_work_0": {
+       "pos": [-0.1184, 0.0, 0.35],
+       "yaw": -0.0
+      }
+     }
+    }
+   ],
+   "name": "Second saw pit",
+   "no_windows": true,
+   "effects": {
+    "hub_0": {
+     "motion": "pump",
+     "axis": "up",
+     "speed": 0.7,
+     "amount": 0.14
+    }
+   },
+   "source": "art/assets/extensions/sawmill.extra-workplace.py",
+   "reference": "art/reference/sawmill.extra-workplace.jpg",
+   "meshHash": "e554492189d92f5f",
    "maxStage": 5
   },
   "searched-dot": {
@@ -12248,6 +12559,189 @@
    "source": "art/assets/buildings/tannery.py",
    "reference": "art/reference/tannery.jpg",
    "meshHash": "f463294c51670fbf",
+   "maxStage": 5
+  },
+  "tannery.better-gear": {
+   "id": "tannery.better-gear",
+   "kind": "building",
+   "size": "extension",
+   "variants": [
+    {
+     "file": "models/tannery.better-gear/v0.glb",
+     "tris": 1152,
+     "bounds": {
+      "min": [-0.3534, -0.0497, -0.3138],
+      "max": [0.3625, 0.6, 0.314]
+     },
+     "sockets": {
+      "socket_hub_0": {
+       "pos": [0.05, 0.21, 0.01],
+       "yaw": 0.0
+      },
+      "socket_work_0": {
+       "pos": [0.15, 0.0, 0.36],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/tannery.better-gear/v1.glb",
+     "tris": 940,
+     "bounds": {
+      "min": [-0.3625, -0.0504, -0.3152],
+      "max": [0.3798, 0.6, 0.313]
+     },
+     "sockets": {
+      "socket_hub_0": {
+       "pos": [-0.05, 0.21, 0.01],
+       "yaw": -0.0
+      },
+      "socket_work_0": {
+       "pos": [-0.15, 0.0, 0.36],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/tannery.better-gear/v2.glb",
+     "tris": 1152,
+     "bounds": {
+      "min": [-0.3586, -0.0485, -0.3132],
+      "max": [0.3625, 0.6, 0.3142]
+     },
+     "sockets": {
+      "socket_hub_0": {
+       "pos": [0.05, 0.21, 0.01],
+       "yaw": 0.0
+      },
+      "socket_work_0": {
+       "pos": [0.15, 0.0, 0.36],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/tannery.better-gear/v3.glb",
+     "tris": 940,
+     "bounds": {
+      "min": [-0.3625, -0.0455, -0.3124],
+      "max": [0.3764, 0.6, 0.3164]
+     },
+     "sockets": {
+      "socket_hub_0": {
+       "pos": [-0.05, 0.21, 0.01],
+       "yaw": -0.0
+      },
+      "socket_work_0": {
+       "pos": [-0.15, 0.0, 0.36],
+       "yaw": -0.0
+      }
+     }
+    }
+   ],
+   "name": "Bark mill",
+   "no_windows": true,
+   "effects": {
+    "hub_0": {
+     "motion": "spin",
+     "axis": "up",
+     "speed": 0.2
+    }
+   },
+   "source": "art/assets/extensions/tannery.better-gear.py",
+   "reference": "art/reference/tannery.better-gear.jpg",
+   "meshHash": "8911bb373f6839f7",
+   "maxStage": 5
+  },
+  "tannery.extra-workplace": {
+   "id": "tannery.extra-workplace",
+   "kind": "building",
+   "size": "extension",
+   "variants": [
+    {
+     "file": "models/tannery.extra-workplace/v0.glb",
+     "tris": 1648,
+     "bounds": {
+      "min": [-0.4095, -0.033, -0.3918],
+      "max": [0.4169, 0.5733, 0.3333]
+     },
+     "sockets": {
+      "socket_smoke_0": {
+       "pos": [-0.15, 0.1, 0.1],
+       "yaw": 0.0
+      },
+      "socket_work_0": {
+       "pos": [-0.25, 0.0, 0.375],
+       "yaw": 3.1416
+      }
+     }
+    },
+    {
+     "file": "models/tannery.extra-workplace/v1.glb",
+     "tris": 1744,
+     "bounds": {
+      "min": [-0.4121, -0.0382, -0.3824],
+      "max": [0.4109, 0.5591, 0.3397]
+     },
+     "sockets": {
+      "socket_smoke_0": {
+       "pos": [0.15, 0.1, 0.1],
+       "yaw": -0.0
+      },
+      "socket_work_0": {
+       "pos": [0.25, 0.0, 0.375],
+       "yaw": -3.1416
+      }
+     }
+    },
+    {
+     "file": "models/tannery.extra-workplace/v2.glb",
+     "tris": 1648,
+     "bounds": {
+      "min": [-0.4159, -0.0373, -0.3885],
+      "max": [0.4138, 0.5737, 0.3287]
+     },
+     "sockets": {
+      "socket_smoke_0": {
+       "pos": [-0.15, 0.1, 0.1],
+       "yaw": 0.0
+      },
+      "socket_work_0": {
+       "pos": [-0.25, 0.0, 0.375],
+       "yaw": 3.1416
+      }
+     }
+    },
+    {
+     "file": "models/tannery.extra-workplace/v3.glb",
+     "tris": 1832,
+     "bounds": {
+      "min": [-0.4126, -0.0381, -0.3822],
+      "max": [0.4127, 0.5591, 0.3285]
+     },
+     "sockets": {
+      "socket_smoke_0": {
+       "pos": [0.15, 0.1, 0.1],
+       "yaw": -0.0
+      },
+      "socket_work_0": {
+       "pos": [0.25, 0.0, 0.375],
+       "yaw": -3.1416
+      }
+     }
+    }
+   ],
+   "name": "Second tanning pit",
+   "no_windows": true,
+   "effects": {
+    "smoke_0": {
+     "kind": "steam",
+     "rate": 0.4
+    }
+   },
+   "source": "art/assets/extensions/tannery.extra-workplace.py",
+   "reference": "art/reference/tannery.extra-workplace.jpg",
+   "meshHash": "e0199d663583d927",
    "maxStage": 5
   },
   "tool-axe": {
@@ -16448,6 +16942,190 @@
    "source": "art/assets/buildings/weaver.py",
    "reference": "art/reference/weaver.jpg",
    "meshHash": "5edd45e1c49352a5",
+   "maxStage": 5
+  },
+  "weaver.better-gear": {
+   "id": "weaver.better-gear",
+   "kind": "building",
+   "size": "extension",
+   "variants": [
+    {
+     "file": "models/weaver.better-gear/v0.glb",
+     "tris": 1604,
+     "bounds": {
+      "min": [-0.4083, -0.0069, -0.3798],
+      "max": [0.4093, 0.636, 0.3671]
+     },
+     "sockets": {
+      "socket_hub_0": {
+       "pos": [0.0062, 0.215, 0.16],
+       "yaw": 1.5708
+      },
+      "socket_work_0": {
+       "pos": [0.0, 0.0, 0.385],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/weaver.better-gear/v1.glb",
+     "tris": 1788,
+     "bounds": {
+      "min": [-0.4064, -0.0076, -0.3792],
+      "max": [0.4059, 0.637, 0.3025]
+     },
+     "sockets": {
+      "socket_hub_0": {
+       "pos": [0.0246, 0.215, 0.16],
+       "yaw": -1.5708
+      },
+      "socket_work_0": {
+       "pos": [-0.0, 0.0, 0.385],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/weaver.better-gear/v2.glb",
+     "tris": 1720,
+     "bounds": {
+      "min": [-0.3947, -0.0056, -0.3787],
+      "max": [0.3992, 0.6371, 0.3671]
+     },
+     "sockets": {
+      "socket_hub_0": {
+       "pos": [0.0004, 0.215, 0.16],
+       "yaw": 1.5708
+      },
+      "socket_work_0": {
+       "pos": [0.0, 0.0, 0.385],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/weaver.better-gear/v3.glb",
+     "tris": 1788,
+     "bounds": {
+      "min": [-0.4063, -0.0088, -0.3768],
+      "max": [0.4058, 0.6296, 0.302]
+     },
+     "sockets": {
+      "socket_hub_0": {
+       "pos": [0.031, 0.215, 0.16],
+       "yaw": -1.5708
+      },
+      "socket_work_0": {
+       "pos": [-0.0, 0.0, 0.385],
+       "yaw": -0.0
+      }
+     }
+    }
+   ],
+   "name": "Flying shuttle",
+   "no_windows": true,
+   "effects": {
+    "hub_0": {
+     "motion": "pump",
+     "speed": 1.2,
+     "amount": 0.24
+    }
+   },
+   "source": "art/assets/extensions/weaver.better-gear.py",
+   "reference": "art/reference/weaver.better-gear.jpg",
+   "meshHash": "c2b87cebb6e3ae66",
+   "maxStage": 5
+  },
+  "weaver.extra-workplace": {
+   "id": "weaver.extra-workplace",
+   "kind": "building",
+   "size": "extension",
+   "variants": [
+    {
+     "file": "models/weaver.extra-workplace/v0.glb",
+     "tris": 1948,
+     "bounds": {
+      "min": [-0.4064, -0.0073, -0.3906],
+      "max": [0.4039, 0.6675, 0.3037]
+     },
+     "sockets": {
+      "socket_hub_0": {
+       "pos": [-0.0418, 0.4, -0.02],
+       "yaw": 0.0
+      },
+      "socket_work_0": {
+       "pos": [-0.0418, 0.03, 0.25],
+       "yaw": 3.1416
+      }
+     }
+    },
+    {
+     "file": "models/weaver.extra-workplace/v1.glb",
+     "tris": 1692,
+     "bounds": {
+      "min": [-0.4149, -0.0069, -0.4049],
+      "max": [0.4158, 0.6623, 0.3034]
+     },
+     "sockets": {
+      "socket_hub_0": {
+       "pos": [0.0343, 0.4, -0.02],
+       "yaw": -0.0
+      },
+      "socket_work_0": {
+       "pos": [0.0343, 0.03, 0.25],
+       "yaw": -3.1416
+      }
+     }
+    },
+    {
+     "file": "models/weaver.extra-workplace/v2.glb",
+     "tris": 1948,
+     "bounds": {
+      "min": [-0.4114, -0.0027, -0.3963],
+      "max": [0.4112, 0.6659, 0.3019]
+     },
+     "sockets": {
+      "socket_hub_0": {
+       "pos": [-0.053, 0.4, -0.02],
+       "yaw": 0.0
+      },
+      "socket_work_0": {
+       "pos": [-0.053, 0.03, 0.25],
+       "yaw": 3.1416
+      }
+     }
+    },
+    {
+     "file": "models/weaver.extra-workplace/v3.glb",
+     "tris": 1692,
+     "bounds": {
+      "min": [-0.4172, -0.0072, -0.4052],
+      "max": [0.4196, 0.6609, 0.3038]
+     },
+     "sockets": {
+      "socket_hub_0": {
+       "pos": [0.0421, 0.4, -0.02],
+       "yaw": -0.0
+      },
+      "socket_work_0": {
+       "pos": [0.0421, 0.03, 0.25],
+       "yaw": -3.1416
+      }
+     }
+    }
+   ],
+   "name": "Second loom",
+   "no_windows": true,
+   "effects": {
+    "hub_0": {
+     "motion": "pump",
+     "speed": 0.8,
+     "amount": 0.06
+    }
+   },
+   "source": "art/assets/extensions/weaver.extra-workplace.py",
+   "reference": "art/reference/weaver.extra-workplace.jpg",
+   "meshHash": "c81ff3715ed29405",
    "maxStage": 5
   },
   "well": {

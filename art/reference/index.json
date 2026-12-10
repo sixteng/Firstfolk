@@ -271,6 +271,14 @@
   "meshHash": "ce97945642e6d305",
   "image": "mill.jpg"
  },
+ "mill.better-gear": {
+  "meshHash": "fac80d48dd7dbcab",
+  "image": "mill.better-gear.jpg"
+ },
+ "mill.extra-workplace": {
+  "meshHash": "05f4201a73726c2b",
+  "image": "mill.extra-workplace.jpg"
+ },
  "mountain-depot-0": {
   "meshHash": "a38405480115f696",
   "image": "mountain-depot-0.jpg"
@@ -330,6 +338,14 @@
  "sawmill": {
   "meshHash": "3830ac9b8cf587c7",
   "image": "sawmill.jpg"
+ },
+ "sawmill.better-gear": {
+  "meshHash": "c36c548f31da7c4d",
+  "image": "sawmill.better-gear.jpg"
+ },
+ "sawmill.extra-workplace": {
+  "meshHash": "e554492189d92f5f",
+  "image": "sawmill.extra-workplace.jpg"
  },
  "searched-dot": {
   "meshHash": "b9b93e8610bbab37",
@@ -418,6 +434,14 @@
  "tannery": {
   "meshHash": "f463294c51670fbf",
   "image": "tannery.jpg"
+ },
+ "tannery.better-gear": {
+  "meshHash": "8911bb373f6839f7",
+  "image": "tannery.better-gear.jpg"
+ },
+ "tannery.extra-workplace": {
+  "meshHash": "e0199d663583d927",
+  "image": "tannery.extra-workplace.jpg"
  },
  "tool-axe": {
   "meshHash": "cb5cd4e87ad276d5",
@@ -534,6 +558,14 @@
  "weaver": {
   "meshHash": "5edd45e1c49352a5",
   "image": "weaver.jpg"
+ },
+ "weaver.better-gear": {
+  "meshHash": "c2b87cebb6e3ae66",
+  "image": "weaver.better-gear.jpg"
+ },
+ "weaver.extra-workplace": {
+  "meshHash": "c81ff3715ed29405",
+  "image": "weaver.extra-workplace.jpg"
  },
  "well": {
   "meshHash": "235fdc32f0eb45ee",
