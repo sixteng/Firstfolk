@@ -137,6 +137,14 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![mill](mill.jpg)
 
+### Dressed stones (`mill.better-gear`)
+
+![mill.better-gear](mill.better-gear.jpg)
+
+### Second millstone (`mill.extra-workplace`)
+
+![mill.extra-workplace](mill.extra-workplace.jpg)
+
 ### Mountain depot (level 0) (`mountain-depot-0`)
 
 ![mountain-depot-0](mountain-depot-0.jpg)
@@ -169,6 +177,14 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![sawmill](sawmill.jpg)
 
+### Frame saw (`sawmill.better-gear`)
+
+![sawmill.better-gear](sawmill.better-gear.jpg)
+
+### Second saw pit (`sawmill.extra-workplace`)
+
+![sawmill.extra-workplace](sawmill.extra-workplace.jpg)
+
 ### Sheep farm (`sheep-farm`)
 
 ![sheep-farm](sheep-farm.jpg)
@@ -196,6 +212,14 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 ### Tannery (`tannery`)
 
 ![tannery](tannery.jpg)
+
+### Bark mill (`tannery.better-gear`)
+
+![tannery.better-gear](tannery.better-gear.jpg)
+
+### Second tanning pit (`tannery.extra-workplace`)
+
+![tannery.extra-workplace](tannery.extra-workplace.jpg)
 
 ### Toolsmith (`toolsmith`)
 
@@ -232,6 +256,14 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 ### Weaver (`weaver`)
 
 ![weaver](weaver.jpg)
+
+### Flying shuttle (`weaver.better-gear`)
+
+![weaver.better-gear](weaver.better-gear.jpg)
+
+### Second loom (`weaver.extra-workplace`)
+
+![weaver.extra-workplace](weaver.extra-workplace.jpg)
 
 ### Well (`well`)
 
