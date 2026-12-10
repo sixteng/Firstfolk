@@ -17,6 +17,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![butcher](butcher.jpg)
 
+### Second block (`butcher.extra-workplace`)
+
+![butcher.extra-workplace](butcher.extra-workplace.jpg)
+
 ### Charcoal burner (`charcoal-burner`)
 
 ![charcoal-burner](charcoal-burner.jpg)
@@ -40,6 +44,22 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 ### Depot (level 2) (`depot-2`)
 
 ![depot-2](depot-2.jpg)
+
+### Better gear (`ext.better-gear`)
+
+![ext.better-gear](ext.better-gear.jpg)
+
+### Extra workplace (`ext.extra-workplace`)
+
+![ext.extra-workplace](ext.extra-workplace.jpg)
+
+### Porter station (`ext.porter-station`)
+
+![ext.porter-station](ext.porter-station.jpg)
+
+### Storage shed (`ext.storage-shed`)
+
+![ext.storage-shed](ext.storage-shed.jpg)
 
 ### Farm (`farm`)
 
@@ -160,6 +180,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 ### Woodworker's workshop (`woodworker`)
 
 ![woodworker](woodworker.jpg)
+
+### Second bench (`woodworker.extra-workplace`)
+
+![woodworker.extra-workplace](woodworker.extra-workplace.jpg)
 
 ## good
 

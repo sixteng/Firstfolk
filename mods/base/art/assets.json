@@ -22,6 +22,22 @@
        "pos": [-0.5268, 0.0, 1.0307],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.8, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.55, 0.0, -0.3],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.4, 0.0, -1.25],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.5, 0.0, -1.4],
+       "yaw": 0.0
+      },
       "socket_glow_0": {
        "pos": [0.6764, 0.0, 0.5459],
        "yaw": 0.0
@@ -66,6 +82,22 @@
       },
       "socket_entry": {
        "pos": [0.5122, 0.0, 1.0325],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.8, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.55, 0.0, -0.3],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.4, 0.0, -1.25],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.5, 0.0, -1.4],
        "yaw": -0.0
       },
       "socket_glow_0": {
@@ -114,6 +146,22 @@
        "pos": [-0.5017, 0.0, 1.0599],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.8, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.55, 0.0, -0.3],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.4, 0.0, -1.25],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.5, 0.0, -1.4],
+       "yaw": 0.0
+      },
       "socket_glow_0": {
        "pos": [0.6941, 0.0, 0.5763],
        "yaw": 0.0
@@ -158,6 +206,22 @@
       },
       "socket_entry": {
        "pos": [0.5213, 0.0, 1.0384],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.8, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.55, 0.0, -0.3],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.4, 0.0, -1.25],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.5, 0.0, -1.4],
        "yaw": -0.0
       },
       "socket_glow_0": {
@@ -206,6 +270,22 @@
        "pos": [-0.4856, 0.0, 1.0281],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.8, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.55, 0.0, -0.3],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.4, 0.0, -1.25],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.5, 0.0, -1.4],
+       "yaw": 0.0
+      },
       "socket_glow_0": {
        "pos": [0.6894, 0.0, 0.5143],
        "yaw": 0.0
@@ -252,6 +332,22 @@
        "pos": [0.4839, 0.0, 1.027],
        "yaw": -0.0
       },
+      "socket_ext_0": {
+       "pos": [1.8, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.55, 0.0, -0.3],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.4, 0.0, -1.25],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.5, 0.0, -1.4],
+       "yaw": -0.0
+      },
       "socket_glow_0": {
        "pos": [-0.6788, 0.0, 0.527],
        "yaw": -0.0
@@ -295,7 +391,7 @@
    },
    "source": "art/assets/buildings/bakery.py",
    "reference": "art/reference/bakery.jpg",
-   "meshHash": "c17ec0bea5fbd434",
+   "meshHash": "7e3b97d9fb5097be",
    "maxStage": 5
   },
   "beer": {
@@ -370,6 +466,22 @@
        "pos": [0.1967, 0.0, 1.0549],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.7, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.65, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.1, 0.0, -1.25],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.7, 0.0, -1.3],
+       "yaw": 0.0
+      },
       "socket_glow_0": {
        "pos": [-0.1783, 0.0, 1.1899],
        "yaw": 0.0
@@ -410,6 +522,22 @@
       },
       "socket_entry": {
        "pos": [-0.2624, 0.0, 1.0407],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.7, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.65, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.1, 0.0, -1.25],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.7, 0.0, -1.3],
        "yaw": -0.0
       },
       "socket_glow_0": {
@@ -454,6 +582,22 @@
        "pos": [0.223, 0.0, 1.0392],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.7, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.65, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.1, 0.0, -1.25],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.7, 0.0, -1.3],
+       "yaw": 0.0
+      },
       "socket_glow_0": {
        "pos": [-0.152, 0.0, 1.1742],
        "yaw": 0.0
@@ -494,6 +638,22 @@
       },
       "socket_entry": {
        "pos": [-0.143, 0.0, 1.0357],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.7, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.65, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.1, 0.0, -1.25],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.7, 0.0, -1.3],
        "yaw": -0.0
       },
       "socket_glow_0": {
@@ -538,6 +698,22 @@
        "pos": [0.2222, 0.0, 1.0622],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.7, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.65, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.1, 0.0, -1.25],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.7, 0.0, -1.3],
+       "yaw": 0.0
+      },
       "socket_glow_0": {
        "pos": [-0.1528, 0.0, 1.1972],
        "yaw": 0.0
@@ -580,6 +756,22 @@
        "pos": [-0.1511, 0.0, 1.0525],
        "yaw": -0.0
       },
+      "socket_ext_0": {
+       "pos": [1.7, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.65, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.1, 0.0, -1.25],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.7, 0.0, -1.3],
+       "yaw": -0.0
+      },
       "socket_glow_0": {
        "pos": [0.2239, 0.0, 1.1875],
        "yaw": -0.0
@@ -619,7 +811,7 @@
    },
    "source": "art/assets/buildings/brewery.py",
    "reference": "art/reference/brewery.jpg",
-   "meshHash": "17fb24687ee9c444",
+   "meshHash": "f7acfd8dd6030670",
    "maxStage": 5
   },
   "bricks": {
@@ -858,6 +1050,22 @@
        "pos": [-0.3839, 0.0, 0.6823],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.4, 0.0, 0.25],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.2, 0.0, 0.05],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.95, 0.0, -1.3],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.5, 0.0, -1.4],
+       "yaw": 0.0
+      },
       "socket_in_0": {
        "pos": [-0.9014, 0.0, -0.4662],
        "yaw": 0
@@ -894,6 +1102,22 @@
       },
       "socket_entry": {
        "pos": [0.3584, 0.0, 0.6561],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.4, 0.0, 0.25],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.2, 0.0, 0.05],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.95, 0.0, -1.3],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.5, 0.0, -1.4],
        "yaw": -0.0
       },
       "socket_in_0": {
@@ -934,6 +1158,22 @@
        "pos": [-0.3855, 0.0, 0.66],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.4, 0.0, 0.25],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.2, 0.0, 0.05],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.95, 0.0, -1.3],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.5, 0.0, -1.4],
+       "yaw": 0.0
+      },
       "socket_in_0": {
        "pos": [-0.903, 0.0, -0.455],
        "yaw": 0
@@ -970,6 +1210,22 @@
       },
       "socket_entry": {
        "pos": [0.3485, 0.0, 0.6539],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.4, 0.0, 0.25],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.2, 0.0, 0.05],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.95, 0.0, -1.3],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.5, 0.0, -1.4],
        "yaw": -0.0
       },
       "socket_in_0": {
@@ -1010,6 +1266,22 @@
        "pos": [-0.361, 0.0, 0.6573],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.4, 0.0, 0.25],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.2, 0.0, 0.05],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.95, 0.0, -1.3],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.5, 0.0, -1.4],
+       "yaw": 0.0
+      },
       "socket_in_0": {
        "pos": [-0.8785, 0.0, -0.4537],
        "yaw": 0
@@ -1048,6 +1320,22 @@
        "pos": [0.3384, 0.0, 0.6508],
        "yaw": -0.0
       },
+      "socket_ext_0": {
+       "pos": [1.4, 0.0, 0.25],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.2, 0.0, 0.05],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.95, 0.0, -1.3],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.5, 0.0, -1.4],
+       "yaw": -0.0
+      },
       "socket_in_0": {
        "pos": [0.8559, 0.0, -0.4504],
        "yaw": 0
@@ -1080,7 +1368,56 @@
    },
    "source": "art/assets/buildings/butcher.py",
    "reference": "art/reference/butcher.jpg",
-   "meshHash": "250845412ae8f229",
+   "meshHash": "2fdab248cab66f94",
+   "maxStage": 5
+  },
+  "butcher.extra-workplace": {
+   "id": "butcher.extra-workplace",
+   "kind": "building",
+   "size": "extension",
+   "variants": [
+    {
+     "file": "models/butcher.extra-workplace/v0.glb",
+     "tris": 1992,
+     "bounds": {
+      "min": [-0.3788, -0.0055, -0.3169],
+      "max": [0.3808, 0.6031, 0.3144]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/butcher.extra-workplace/v1.glb",
+     "tris": 1764,
+     "bounds": {
+      "min": [-0.3839, -0.0102, -0.329],
+      "max": [0.3835, 0.6247, 0.3361]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/butcher.extra-workplace/v2.glb",
+     "tris": 1992,
+     "bounds": {
+      "min": [-0.3828, -0.0067, -0.3189],
+      "max": [0.3836, 0.628, 0.3181]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/butcher.extra-workplace/v3.glb",
+     "tris": 1808,
+     "bounds": {
+      "min": [-0.3816, -0.0068, -0.3293],
+      "max": [0.3816, 0.6099, 0.3277]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Second block",
+   "no_windows": true,
+   "source": "art/assets/extensions/butcher.extra-workplace.py",
+   "reference": "art/reference/butcher.extra-workplace.jpg",
+   "meshHash": "05f6ed2e763b19c3",
    "maxStage": 5
   },
   "caravan": {
@@ -1292,6 +1629,22 @@
        "pos": [-0.725, 0.0, 0.6323],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.5, 0.0, 0.1],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.15, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.0, 0.0, -0.95],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.75, 0.0, -0.9],
+       "yaw": 0.0
+      },
       "socket_glow_0": {
        "pos": [0.175, 0.0, 0.4845],
        "yaw": 0.0
@@ -1332,6 +1685,22 @@
       },
       "socket_entry": {
        "pos": [0.725, 0.0, 0.6349],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.5, 0.0, 0.1],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.15, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.0, 0.0, -0.95],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.75, 0.0, -0.9],
        "yaw": -0.0
       },
       "socket_glow_0": {
@@ -1376,6 +1745,22 @@
        "pos": [-0.725, 0.0, 0.6278],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.5, 0.0, 0.1],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.15, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.0, 0.0, -0.95],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.75, 0.0, -0.9],
+       "yaw": 0.0
+      },
       "socket_glow_0": {
        "pos": [0.175, 0.0, 0.4655],
        "yaw": 0.0
@@ -1416,6 +1801,22 @@
       },
       "socket_entry": {
        "pos": [0.725, 0.0, 0.6248],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.5, 0.0, 0.1],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.15, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.0, 0.0, -0.95],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.75, 0.0, -0.9],
        "yaw": -0.0
       },
       "socket_glow_0": {
@@ -1460,6 +1861,22 @@
        "pos": [-0.725, 0.0, 0.64],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.5, 0.0, 0.1],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.15, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.0, 0.0, -0.95],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.75, 0.0, -0.9],
+       "yaw": 0.0
+      },
       "socket_glow_0": {
        "pos": [0.175, 0.0, 0.4646],
        "yaw": 0.0
@@ -1500,6 +1917,22 @@
       },
       "socket_entry": {
        "pos": [0.725, 0.0, 0.6318],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.5, 0.0, 0.1],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.15, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.0, 0.0, -0.95],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.75, 0.0, -0.9],
        "yaw": -0.0
       },
       "socket_glow_0": {
@@ -1546,7 +1979,7 @@
    },
    "source": "art/assets/buildings/charcoal-burner.py",
    "reference": "art/reference/charcoal-burner.jpg",
-   "meshHash": "1c0f10619cbb92e9",
+   "meshHash": "65fd3e3e38d8dd3e",
    "maxStage": 5
   },
   "clay": {
@@ -1787,6 +2220,22 @@
        "pos": [-0.687, 0.0, 0.6737],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.5, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.4, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.35, 0.0, -1.15],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.45, 0.0, -1.15],
+       "yaw": 0.0
+      },
       "socket_out_0": {
        "pos": [0.275, 0.0, 0.875],
        "yaw": 0
@@ -1811,6 +2260,22 @@
       },
       "socket_entry": {
        "pos": [0.6892, 0.0, 0.6694],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.5, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.4, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.35, 0.0, -1.15],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.45, 0.0, -1.15],
        "yaw": -0.0
       },
       "socket_out_0": {
@@ -1839,6 +2304,22 @@
        "pos": [-0.7551, 0.0, 0.6686],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.5, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.4, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.35, 0.0, -1.15],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.45, 0.0, -1.15],
+       "yaw": 0.0
+      },
       "socket_out_0": {
        "pos": [0.275, 0.0, 0.875],
        "yaw": 0
@@ -1863,6 +2344,22 @@
       },
       "socket_entry": {
        "pos": [0.7319, 0.0, 0.6541],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.5, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.4, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.35, 0.0, -1.15],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.45, 0.0, -1.15],
        "yaw": -0.0
       },
       "socket_out_0": {
@@ -1891,6 +2388,22 @@
        "pos": [-0.7393, 0.0, 0.6629],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.5, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.4, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.35, 0.0, -1.15],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.45, 0.0, -1.15],
+       "yaw": 0.0
+      },
       "socket_out_0": {
        "pos": [0.275, 0.0, 0.875],
        "yaw": 0
@@ -1917,6 +2430,22 @@
        "pos": [0.7167, 0.0, 0.6503],
        "yaw": -0.0
       },
+      "socket_ext_0": {
+       "pos": [1.5, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.4, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.35, 0.0, -1.15],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.45, 0.0, -1.15],
+       "yaw": -0.0
+      },
       "socket_out_0": {
        "pos": [-0.275, 0.0, 0.875],
        "yaw": 0
@@ -1932,7 +2461,7 @@
    "no_windows": true,
    "source": "art/assets/buildings/clay-pit.py",
    "reference": "art/reference/clay-pit.jpg",
-   "meshHash": "5f355909302fd44f",
+   "meshHash": "eda9378779c761c8",
    "maxStage": 5
   },
   "cloth": {
@@ -2006,6 +2535,22 @@
        "pos": [-0.1, 0.0, 0.5],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.3, 0.0, 0.05],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.3, 0.0, 0.05],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.7, 0.0, -1.3],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.55, 0.0, -1.45],
+       "yaw": 0.0
+      },
       "socket_glow_0": {
        "pos": [0.04, 0.0, -0.005],
        "yaw": 0.0
@@ -2042,6 +2587,22 @@
       },
       "socket_entry": {
        "pos": [0.1, 0.0, 0.5],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.3, 0.0, 0.05],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.3, 0.0, 0.05],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.7, 0.0, -1.3],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.55, 0.0, -1.45],
        "yaw": -0.0
       },
       "socket_glow_0": {
@@ -2082,6 +2643,22 @@
        "pos": [-0.1, 0.0, 0.5],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.3, 0.0, 0.05],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.3, 0.0, 0.05],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.7, 0.0, -1.3],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.55, 0.0, -1.45],
+       "yaw": 0.0
+      },
       "socket_glow_0": {
        "pos": [0.04, 0.0, -0.005],
        "yaw": 0.0
@@ -2118,6 +2695,22 @@
       },
       "socket_entry": {
        "pos": [0.1, 0.0, 0.5],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.3, 0.0, 0.05],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.3, 0.0, 0.05],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.7, 0.0, -1.3],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.55, 0.0, -1.45],
        "yaw": -0.0
       },
       "socket_glow_0": {
@@ -2158,6 +2751,22 @@
        "pos": [-0.1, 0.0, 0.5],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.3, 0.0, 0.05],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.3, 0.0, 0.05],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.7, 0.0, -1.3],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.55, 0.0, -1.45],
+       "yaw": 0.0
+      },
       "socket_glow_0": {
        "pos": [0.04, 0.0, -0.005],
        "yaw": 0.0
@@ -2194,6 +2803,22 @@
       },
       "socket_entry": {
        "pos": [0.1, 0.0, 0.5],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.3, 0.0, 0.05],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.3, 0.0, 0.05],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.7, 0.0, -1.3],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.55, 0.0, -1.45],
        "yaw": -0.0
       },
       "socket_glow_0": {
@@ -2235,7 +2860,7 @@
    },
    "source": "art/assets/buildings/coal-mine.py",
    "reference": "art/reference/coal-mine.jpg",
-   "meshHash": "c06b20cef0c4e1d5",
+   "meshHash": "7b17fa04a569564d",
    "maxStage": 5
   },
   "depot-0": {
@@ -3492,6 +4117,227 @@
    "meshHash": "236bb5727cd6533c",
    "maxStage": 5
   },
+  "ext.better-gear": {
+   "id": "ext.better-gear",
+   "kind": "building",
+   "size": "extension",
+   "variants": [
+    {
+     "file": "models/ext.better-gear/v0.glb",
+     "tris": 1748,
+     "bounds": {
+      "min": [-0.3777, -0.0079, -0.4187],
+      "max": [0.3771, 0.6306, 0.2893]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/ext.better-gear/v1.glb",
+     "tris": 2000,
+     "bounds": {
+      "min": [-0.3718, -0.0086, -0.397],
+      "max": [0.3703, 0.6259, 0.2991]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/ext.better-gear/v2.glb",
+     "tris": 2024,
+     "bounds": {
+      "min": [-0.3632, -0.0089, -0.4187],
+      "max": [0.3653, 0.6269, 0.2934]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/ext.better-gear/v3.glb",
+     "tris": 1880,
+     "bounds": {
+      "min": [-0.3727, -0.0081, -0.397],
+      "max": [0.3756, 0.6282, 0.2882]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Better gear",
+   "no_windows": true,
+   "source": "art/assets/extensions/ext.better-gear.py",
+   "reference": "art/reference/ext.better-gear.jpg",
+   "meshHash": "82db86760cb6a71e",
+   "maxStage": 5
+  },
+  "ext.extra-workplace": {
+   "id": "ext.extra-workplace",
+   "kind": "building",
+   "size": "extension",
+   "variants": [
+    {
+     "file": "models/ext.extra-workplace/v0.glb",
+     "tris": 2128,
+     "bounds": {
+      "min": [-0.3906, -0.0064, -0.3313],
+      "max": [0.3893, 0.5989, 0.3314]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/ext.extra-workplace/v1.glb",
+     "tris": 2104,
+     "bounds": {
+      "min": [-0.3784, -0.0079, -0.3685],
+      "max": [0.3792, 0.6055, 0.3299]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/ext.extra-workplace/v2.glb",
+     "tris": 1920,
+     "bounds": {
+      "min": [-0.3823, -0.0094, -0.3408],
+      "max": [0.384, 0.6181, 0.3355]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/ext.extra-workplace/v3.glb",
+     "tris": 2324,
+     "bounds": {
+      "min": [-0.3861, -0.0099, -0.3841],
+      "max": [0.3849, 0.6022, 0.3253]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Extra workplace",
+   "no_windows": true,
+   "source": "art/assets/extensions/ext.extra-workplace.py",
+   "reference": "art/reference/ext.extra-workplace.jpg",
+   "meshHash": "a3258647d0bebdab",
+   "maxStage": 5
+  },
+  "ext.porter-station": {
+   "id": "ext.porter-station",
+   "kind": "building",
+   "size": "extension",
+   "variants": [
+    {
+     "file": "models/ext.porter-station/v0.glb",
+     "tris": 2208,
+     "bounds": {
+      "min": [-0.3713, -0.0118, -0.3822],
+      "max": [0.373, 0.5909, 0.2996]
+     },
+     "sockets": {
+      "socket_glow_0": {
+       "pos": [0.16, 0.0, 0.25],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/ext.porter-station/v1.glb",
+     "tris": 2072,
+     "bounds": {
+      "min": [-0.3898, -0.0118, -0.3927],
+      "max": [0.3879, 0.5938, 0.3054]
+     },
+     "sockets": {
+      "socket_glow_0": {
+       "pos": [-0.16, 0.0, 0.25],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/ext.porter-station/v2.glb",
+     "tris": 2212,
+     "bounds": {
+      "min": [-0.3767, -0.0118, -0.3831],
+      "max": [0.3764, 0.5852, 0.3044]
+     },
+     "sockets": {
+      "socket_glow_0": {
+       "pos": [0.16, 0.0, 0.25],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/ext.porter-station/v3.glb",
+     "tris": 2208,
+     "bounds": {
+      "min": [-0.3771, -0.0118, -0.3825],
+      "max": [0.372, 0.608, 0.3034]
+     },
+     "sockets": {
+      "socket_glow_0": {
+       "pos": [-0.16, 0.0, 0.25],
+       "yaw": -0.0
+      }
+     }
+    }
+   ],
+   "name": "Porter station",
+   "no_windows": true,
+   "effects": {
+    "glow_0": {
+     "radius": 0.5
+    }
+   },
+   "source": "art/assets/extensions/ext.porter-station.py",
+   "reference": "art/reference/ext.porter-station.jpg",
+   "meshHash": "0eae2eeb53dcac60",
+   "maxStage": 5
+  },
+  "ext.storage-shed": {
+   "id": "ext.storage-shed",
+   "kind": "building",
+   "size": "extension",
+   "variants": [
+    {
+     "file": "models/ext.storage-shed/v0.glb",
+     "tris": 2196,
+     "bounds": {
+      "min": [-0.3729, -0.0133, -0.3473],
+      "max": [0.3709, 0.604, 0.3205]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/ext.storage-shed/v1.glb",
+     "tris": 1784,
+     "bounds": {
+      "min": [-0.3864, -0.0133, -0.3582],
+      "max": [0.3855, 0.5937, 0.328]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/ext.storage-shed/v2.glb",
+     "tris": 2172,
+     "bounds": {
+      "min": [-0.3789, -0.0133, -0.3447],
+      "max": [0.3786, 0.5866, 0.3245]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/ext.storage-shed/v3.glb",
+     "tris": 2064,
+     "bounds": {
+      "min": [-0.3743, -0.0133, -0.3596],
+      "max": [0.3743, 0.5881, 0.3188]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Storage shed",
+   "no_windows": true,
+   "source": "art/assets/extensions/ext.storage-shed.py",
+   "reference": "art/reference/ext.storage-shed.jpg",
+   "meshHash": "18add42a9f81dcbd",
+   "maxStage": 5
+  },
   "farm": {
    "id": "farm",
    "kind": "building",
@@ -3511,6 +4357,22 @@
       },
       "socket_entry": {
        "pos": [-0.6464, 0.0, 0.8733],
+       "yaw": 0.0
+      },
+      "socket_ext_0": {
+       "pos": [-1.9, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.8, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.8, 0.0, -1.25],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.55, 0.0, -1.5],
        "yaw": 0.0
       },
       "socket_out_0": {
@@ -3543,6 +4405,22 @@
        "pos": [0.6247, 0.0, 0.8695],
        "yaw": -0.0
       },
+      "socket_ext_0": {
+       "pos": [1.9, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.8, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.8, 0.0, -1.25],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.55, 0.0, -1.5],
+       "yaw": -0.0
+      },
       "socket_out_0": {
        "pos": [-0.525, 0.03, 0.5246],
        "yaw": 0
@@ -3571,6 +4449,22 @@
       },
       "socket_entry": {
        "pos": [-0.5274, 0.0, 0.8813],
+       "yaw": 0.0
+      },
+      "socket_ext_0": {
+       "pos": [-1.9, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.8, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.8, 0.0, -1.25],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.55, 0.0, -1.5],
        "yaw": 0.0
       },
       "socket_out_0": {
@@ -3603,6 +4497,22 @@
        "pos": [0.5298, 0.0, 0.885],
        "yaw": -0.0
       },
+      "socket_ext_0": {
+       "pos": [1.9, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.8, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.8, 0.0, -1.25],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.55, 0.0, -1.5],
+       "yaw": -0.0
+      },
       "socket_out_0": {
        "pos": [-0.525, 0.03, 0.4757],
        "yaw": 0
@@ -3631,6 +4541,22 @@
       },
       "socket_entry": {
        "pos": [-0.6411, 0.0, 0.8846],
+       "yaw": 0.0
+      },
+      "socket_ext_0": {
+       "pos": [-1.9, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.8, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.8, 0.0, -1.25],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.55, 0.0, -1.5],
        "yaw": 0.0
       },
       "socket_out_0": {
@@ -3663,6 +4589,22 @@
        "pos": [0.6326, 0.0, 0.8768],
        "yaw": -0.0
       },
+      "socket_ext_0": {
+       "pos": [1.9, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.8, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.8, 0.0, -1.25],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.55, 0.0, -1.5],
+       "yaw": -0.0
+      },
       "socket_out_0": {
        "pos": [-0.525, 0.03, 0.4811],
        "yaw": 0
@@ -3687,7 +4629,7 @@
    },
    "source": "art/assets/buildings/farm.py",
    "reference": "art/reference/farm.jpg",
-   "meshHash": "2e8d48b71ef91c30",
+   "meshHash": "f22f2e2c1f71f451",
    "maxStage": 5
   },
   "field-wheat-0": {
@@ -4139,6 +5081,22 @@
        "pos": [0.0652, 0.0, 0.9724],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-0.9, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.35, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.95, 0.0, -0.9],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.55, 0.0, -1.45],
+       "yaw": 0.0
+      },
       "socket_out_0": {
        "pos": [0.4, 0.0, 0.375],
        "yaw": 0
@@ -4167,6 +5125,22 @@
       },
       "socket_entry": {
        "pos": [-0.0658, 0.0, 0.9535],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [0.9, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.35, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.95, 0.0, -0.9],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.55, 0.0, -1.45],
        "yaw": -0.0
       },
       "socket_out_0": {
@@ -4199,6 +5173,22 @@
        "pos": [0.1264, 0.0, 0.943],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-0.9, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.35, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.95, 0.0, -0.9],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.55, 0.0, -1.45],
+       "yaw": 0.0
+      },
       "socket_out_0": {
        "pos": [0.4, 0.0, 0.375],
        "yaw": 0
@@ -4227,6 +5217,22 @@
       },
       "socket_entry": {
        "pos": [-0.0991, 0.0, 0.9561],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [0.9, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.35, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.95, 0.0, -0.9],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.55, 0.0, -1.45],
        "yaw": -0.0
       },
       "socket_out_0": {
@@ -4259,6 +5265,22 @@
        "pos": [0.0842, 0.0, 0.9377],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-0.9, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.35, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.95, 0.0, -0.9],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.55, 0.0, -1.45],
+       "yaw": 0.0
+      },
       "socket_out_0": {
        "pos": [0.4, 0.0, 0.375],
        "yaw": 0
@@ -4289,6 +5311,22 @@
        "pos": [-0.1403, 0.0, 0.9454],
        "yaw": -0.0
       },
+      "socket_ext_0": {
+       "pos": [0.9, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.35, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.95, 0.0, -0.9],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.55, 0.0, -1.45],
+       "yaw": -0.0
+      },
       "socket_out_0": {
        "pos": [-0.4, 0.0, 0.375],
        "yaw": 0
@@ -4313,7 +5351,7 @@
    },
    "source": "art/assets/buildings/fisher.py",
    "reference": "art/reference/fisher.jpg",
-   "meshHash": "7938500cf0d62693",
+   "meshHash": "3ecff1ca9df08eb5",
    "maxStage": 5
   },
   "flour": {
@@ -4552,6 +5590,22 @@
        "pos": [-0.5473, 0.0, 0.9526],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.35, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.5, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.35, 0.0, -1.15],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.65, 0.0, -0.8],
+       "yaw": 0.0
+      },
       "socket_smoke_0": {
        "pos": [-0.6694, 1.1313, -0.125],
        "yaw": 0.0
@@ -4576,6 +5630,22 @@
       },
       "socket_entry": {
        "pos": [0.5371, 0.0, 0.9724],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.35, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.5, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.35, 0.0, -1.15],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.65, 0.0, -0.8],
        "yaw": -0.0
       },
       "socket_smoke_0": {
@@ -4604,6 +5674,22 @@
        "pos": [-0.4941, 0.0, 0.9829],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.35, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.5, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.35, 0.0, -1.15],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.65, 0.0, -0.8],
+       "yaw": 0.0
+      },
       "socket_smoke_0": {
        "pos": [-0.6258, 1.1714, -0.125],
        "yaw": 0.0
@@ -4628,6 +5714,22 @@
       },
       "socket_entry": {
        "pos": [0.5025, 0.0, 0.9872],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.35, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.5, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.35, 0.0, -1.15],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.65, 0.0, -0.8],
        "yaw": -0.0
       },
       "socket_smoke_0": {
@@ -4656,6 +5758,22 @@
        "pos": [-0.4536, 0.0, 0.9637],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.35, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.5, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.35, 0.0, -1.15],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.65, 0.0, -0.8],
+       "yaw": 0.0
+      },
       "socket_smoke_0": {
        "pos": [-0.6664, 1.1432, -0.125],
        "yaw": 0.0
@@ -4682,6 +5800,22 @@
        "pos": [0.4938, 0.0, 0.9743],
        "yaw": -0.0
       },
+      "socket_ext_0": {
+       "pos": [1.35, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.5, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.35, 0.0, -1.15],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.65, 0.0, -0.8],
+       "yaw": -0.0
+      },
       "socket_smoke_0": {
        "pos": [0.6333, 1.1642, -0.125],
        "yaw": -0.0
@@ -4703,7 +5837,7 @@
    },
    "source": "art/assets/buildings/forester.py",
    "reference": "art/reference/forester.jpg",
-   "meshHash": "62f346bf84be49ef",
+   "meshHash": "e6c22f29b4ea2adb",
    "maxStage": 5
   },
   "foundation-cap": {
@@ -6589,6 +7723,22 @@
        "pos": [0.15, 0.0, 0.5],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.25, 0.0, 0.15],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.35, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.5, 0.0, -1.4],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.7, 0.0, -1.3],
+       "yaw": 0.0
+      },
       "socket_glow_0": {
        "pos": [0.29, 0.0, -0.005],
        "yaw": 0.0
@@ -6637,6 +7787,22 @@
       },
       "socket_entry": {
        "pos": [-0.15, 0.0, 0.5],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.25, 0.0, 0.15],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.35, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.5, 0.0, -1.4],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.7, 0.0, -1.3],
        "yaw": -0.0
       },
       "socket_glow_0": {
@@ -6689,6 +7855,22 @@
        "pos": [0.15, 0.0, 0.5],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.25, 0.0, 0.15],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.35, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.5, 0.0, -1.4],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.7, 0.0, -1.3],
+       "yaw": 0.0
+      },
       "socket_glow_0": {
        "pos": [0.29, 0.0, -0.005],
        "yaw": 0.0
@@ -6737,6 +7919,22 @@
       },
       "socket_entry": {
        "pos": [-0.15, 0.0, 0.5],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.25, 0.0, 0.15],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.35, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.5, 0.0, -1.4],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.7, 0.0, -1.3],
        "yaw": -0.0
       },
       "socket_glow_0": {
@@ -6789,6 +7987,22 @@
        "pos": [0.15, 0.0, 0.5],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.25, 0.0, 0.15],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.35, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.5, 0.0, -1.4],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.7, 0.0, -1.3],
+       "yaw": 0.0
+      },
       "socket_glow_0": {
        "pos": [0.29, 0.0, -0.005],
        "yaw": 0.0
@@ -6837,6 +8051,22 @@
       },
       "socket_entry": {
        "pos": [-0.15, 0.0, 0.5],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.25, 0.0, 0.15],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.35, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.5, 0.0, -1.4],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.7, 0.0, -1.3],
        "yaw": -0.0
       },
       "socket_glow_0": {
@@ -6911,7 +8141,7 @@
    },
    "source": "art/assets/buildings/iron-mine.py",
    "reference": "art/reference/iron-mine.jpg",
-   "meshHash": "e571edf6e5432135",
+   "meshHash": "21574910449ab751",
    "maxStage": 5
   },
   "iron-ore": {
@@ -6960,6 +8190,22 @@
        "pos": [-0.952, 0.0, 0.6685],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.7, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.55, 0.0, 0.35],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.4, 0.0, -1.05],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.4, 0.0, -1.2],
+       "yaw": 0.0
+      },
       "socket_glow_0": {
        "pos": [0.275, 0.0, 0.6071],
        "yaw": 0.0
@@ -7000,6 +8246,22 @@
       },
       "socket_entry": {
        "pos": [0.9451, 0.0, 0.6428],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.7, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.55, 0.0, 0.35],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.4, 0.0, -1.05],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.4, 0.0, -1.2],
        "yaw": -0.0
       },
       "socket_glow_0": {
@@ -7044,6 +8306,22 @@
        "pos": [-0.9386, 0.0, 0.6527],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.7, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.55, 0.0, 0.35],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.4, 0.0, -1.05],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.4, 0.0, -1.2],
+       "yaw": 0.0
+      },
       "socket_glow_0": {
        "pos": [0.275, 0.0, 0.5782],
        "yaw": 0.0
@@ -7084,6 +8362,22 @@
       },
       "socket_entry": {
        "pos": [0.9326, 0.0, 0.6478],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.7, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.55, 0.0, 0.35],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.4, 0.0, -1.05],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.4, 0.0, -1.2],
        "yaw": -0.0
       },
       "socket_glow_0": {
@@ -7128,6 +8422,22 @@
        "pos": [-0.9833, 0.0, 0.6706],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.7, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.55, 0.0, 0.35],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.4, 0.0, -1.05],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.4, 0.0, -1.2],
+       "yaw": 0.0
+      },
       "socket_glow_0": {
        "pos": [0.275, 0.0, 0.6231],
        "yaw": 0.0
@@ -7170,6 +8480,22 @@
        "pos": [0.9446, 0.0, 0.6432],
        "yaw": -0.0
       },
+      "socket_ext_0": {
+       "pos": [1.7, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.55, 0.0, 0.35],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.4, 0.0, -1.05],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.4, 0.0, -1.2],
+       "yaw": -0.0
+      },
       "socket_glow_0": {
        "pos": [-0.275, 0.0, 0.6239],
        "yaw": -0.0
@@ -7209,7 +8535,7 @@
    },
    "source": "art/assets/buildings/kiln.py",
    "reference": "art/reference/kiln.jpg",
-   "meshHash": "1b5cccf9e29527a6",
+   "meshHash": "54ffada42af20fa7",
    "maxStage": 5
   },
   "lantern": {
@@ -7363,6 +8689,22 @@
        "pos": [0.0, 0.0, 1.282],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.15, 0.0, -0.4],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.7, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.7, 0.0, -1.35],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.4, 0.0, -1.05],
+       "yaw": 0.0
+      },
       "socket_hub_0": {
        "pos": [0.0, 2.4066, 0.7139],
        "yaw": 0.0
@@ -7399,6 +8741,22 @@
       },
       "socket_entry": {
        "pos": [-1.05, 0.0, 0.7],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.15, 0.0, -0.4],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.7, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.7, 0.0, -1.35],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.4, 0.0, -1.05],
        "yaw": -0.0
       },
       "socket_hub_0": {
@@ -7439,6 +8797,22 @@
        "pos": [0.0, 0.0, 1.2915],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.15, 0.0, -0.4],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.7, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.7, 0.0, -1.35],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.4, 0.0, -1.05],
+       "yaw": 0.0
+      },
       "socket_hub_0": {
        "pos": [0.0, 2.4159, 0.7042],
        "yaw": 0.0
@@ -7475,6 +8849,22 @@
       },
       "socket_entry": {
        "pos": [-0.0, 0.0, 1.2782],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.15, 0.0, -0.4],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.7, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.7, 0.0, -1.35],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.4, 0.0, -1.05],
        "yaw": -0.0
       },
       "socket_hub_0": {
@@ -7515,6 +8905,22 @@
        "pos": [1.05, 0.0, 0.7],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.15, 0.0, -0.4],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.7, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.7, 0.0, -1.35],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.4, 0.0, -1.05],
+       "yaw": 0.0
+      },
       "socket_hub_0": {
        "pos": [0.0, 1.7484, 0.7913],
        "yaw": 0.0
@@ -7553,6 +8959,22 @@
        "pos": [-0.0, 0.0, 1.2855],
        "yaw": -0.0
       },
+      "socket_ext_0": {
+       "pos": [1.15, 0.0, -0.4],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.7, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.7, 0.0, -1.35],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.4, 0.0, -1.05],
+       "yaw": -0.0
+      },
       "socket_hub_0": {
        "pos": [-0.0, 2.4362, 0.6898],
        "yaw": -0.0
@@ -7589,7 +9011,7 @@
    },
    "source": "art/assets/buildings/mill.py",
    "reference": "art/reference/mill.jpg",
-   "meshHash": "ce97945642e6d305",
+   "meshHash": "5a6e8340951a9ca4",
    "maxStage": 5
   },
   "mountain-depot-0": {
@@ -8234,6 +9656,22 @@
        "pos": [-0.4844, 0.0, 0.5703],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.8, 0.0, 0.05],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [0.5, 0.0, -0.7],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.8, 0.0, -1.9],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.5, 0.0, -1.35],
+       "yaw": 0.0
+      },
       "socket_in_0": {
        "pos": [-0.975, 0.0, 0.4453],
        "yaw": 0
@@ -8266,6 +9704,22 @@
       },
       "socket_entry": {
        "pos": [0.4925, 0.0, 0.5393],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.8, 0.0, 0.05],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-0.5, 0.0, -0.7],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.8, 0.0, -1.9],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.5, 0.0, -1.35],
        "yaw": -0.0
       },
       "socket_in_0": {
@@ -8302,6 +9756,22 @@
        "pos": [-0.4501, 0.0, 0.5407],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.8, 0.0, 0.05],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [0.5, 0.0, -0.7],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.8, 0.0, -1.9],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.5, 0.0, -1.35],
+       "yaw": 0.0
+      },
       "socket_in_0": {
        "pos": [-0.975, 0.0, 0.4157],
        "yaw": 0
@@ -8334,6 +9804,22 @@
       },
       "socket_entry": {
        "pos": [0.465, 0.0, 0.5568],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.8, 0.0, 0.05],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-0.5, 0.0, -0.7],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.8, 0.0, -1.9],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.5, 0.0, -1.35],
        "yaw": -0.0
       },
       "socket_in_0": {
@@ -8370,6 +9856,22 @@
        "pos": [-0.4275, 0.0, 0.5682],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.8, 0.0, 0.05],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [0.5, 0.0, -0.7],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.8, 0.0, -1.9],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.5, 0.0, -1.35],
+       "yaw": 0.0
+      },
       "socket_in_0": {
        "pos": [-0.975, 0.0, 0.4432],
        "yaw": 0
@@ -8404,6 +9906,22 @@
        "pos": [0.4958, 0.0, 0.5651],
        "yaw": -0.0
       },
+      "socket_ext_0": {
+       "pos": [1.8, 0.0, 0.05],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-0.5, 0.0, -0.7],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.8, 0.0, -1.9],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.5, 0.0, -1.35],
+       "yaw": -0.0
+      },
       "socket_in_0": {
        "pos": [0.975, 0.0, 0.4401],
        "yaw": 0
@@ -8426,7 +9944,7 @@
    "name": "Pig farm",
    "source": "art/assets/buildings/pig-farm.py",
    "reference": "art/reference/pig-farm.jpg",
-   "meshHash": "b5ebf18890f4a32d",
+   "meshHash": "9169b0f2244af059",
    "maxStage": 5
   },
   "pigs": {
@@ -8704,6 +10222,22 @@
        "pos": [-0.2824, 0.0, 0.7465],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.25, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.1, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.65, 0.0, -1.15],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.45, 0.0, -1.05],
+       "yaw": 0.0
+      },
       "socket_glow_0": {
        "pos": [-0.0824, 0.0, 0.2815],
        "yaw": 0.0
@@ -8736,6 +10270,22 @@
       },
       "socket_entry": {
        "pos": [0.2341, 0.0, 0.7424],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.25, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.1, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.65, 0.0, -1.15],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.45, 0.0, -1.05],
        "yaw": -0.0
       },
       "socket_glow_0": {
@@ -8772,6 +10322,22 @@
        "pos": [-0.3018, 0.0, 0.7351],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.25, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.1, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.65, 0.0, -1.15],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.45, 0.0, -1.05],
+       "yaw": 0.0
+      },
       "socket_glow_0": {
        "pos": [-0.1018, 0.0, 0.2701],
        "yaw": 0.0
@@ -8804,6 +10370,22 @@
       },
       "socket_entry": {
        "pos": [0.2112, 0.0, 0.7333],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.25, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.1, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.65, 0.0, -1.15],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.45, 0.0, -1.05],
        "yaw": -0.0
       },
       "socket_glow_0": {
@@ -8840,6 +10422,22 @@
        "pos": [-0.2713, 0.0, 0.7302],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.25, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.1, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.65, 0.0, -1.15],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.45, 0.0, -1.05],
+       "yaw": 0.0
+      },
       "socket_glow_0": {
        "pos": [-0.0713, 0.0, 0.2652],
        "yaw": 0.0
@@ -8872,6 +10470,22 @@
       },
       "socket_entry": {
        "pos": [0.2145, 0.0, 0.7495],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.25, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.1, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.65, 0.0, -1.15],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.45, 0.0, -1.05],
        "yaw": -0.0
       },
       "socket_glow_0": {
@@ -8909,7 +10523,7 @@
    },
    "source": "art/assets/buildings/prospector.py",
    "reference": "art/reference/prospector.jpg",
-   "meshHash": "5d950c61590bb5aa",
+   "meshHash": "675e1b5fef2c6934",
    "maxStage": 5
   },
   "quarry": {
@@ -8931,6 +10545,22 @@
       },
       "socket_entry": {
        "pos": [-0.3382, 0.0, 0.7227],
+       "yaw": 0.0
+      },
+      "socket_ext_0": {
+       "pos": [-1.3, 0.0, -0.05],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.35, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.55, 0.0, -1.5],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.7, 0.0, -0.95],
        "yaw": 0.0
       },
       "socket_out_0": {
@@ -8959,6 +10589,22 @@
        "pos": [0.3604, 0.0, 0.6972],
        "yaw": -0.0
       },
+      "socket_ext_0": {
+       "pos": [1.3, 0.0, -0.05],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.35, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.55, 0.0, -1.5],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.7, 0.0, -0.95],
+       "yaw": -0.0
+      },
       "socket_out_0": {
        "pos": [-0.525, 0.0, 0.275],
        "yaw": 0
@@ -8983,6 +10629,22 @@
       },
       "socket_entry": {
        "pos": [-0.382, 0.0, 0.7019],
+       "yaw": 0.0
+      },
+      "socket_ext_0": {
+       "pos": [-1.3, 0.0, -0.05],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.35, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.55, 0.0, -1.5],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.7, 0.0, -0.95],
        "yaw": 0.0
       },
       "socket_out_0": {
@@ -9011,6 +10673,22 @@
        "pos": [0.4006, 0.0, 0.7081],
        "yaw": -0.0
       },
+      "socket_ext_0": {
+       "pos": [1.3, 0.0, -0.05],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.35, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.55, 0.0, -1.5],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.7, 0.0, -0.95],
+       "yaw": -0.0
+      },
       "socket_out_0": {
        "pos": [-0.525, 0.0, 0.275],
        "yaw": 0
@@ -9035,6 +10713,22 @@
       },
       "socket_entry": {
        "pos": [-0.3761, 0.0, 0.7055],
+       "yaw": 0.0
+      },
+      "socket_ext_0": {
+       "pos": [-1.3, 0.0, -0.05],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.35, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.55, 0.0, -1.5],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.7, 0.0, -0.95],
        "yaw": 0.0
       },
       "socket_out_0": {
@@ -9063,6 +10757,22 @@
        "pos": [0.4397, 0.0, 0.7126],
        "yaw": -0.0
       },
+      "socket_ext_0": {
+       "pos": [1.3, 0.0, -0.05],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.35, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.55, 0.0, -1.5],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.7, 0.0, -0.95],
+       "yaw": -0.0
+      },
       "socket_out_0": {
        "pos": [-0.525, 0.0, 0.275],
        "yaw": 0
@@ -9077,7 +10787,7 @@
    "name": "Quarry",
    "source": "art/assets/buildings/quarry.py",
    "reference": "art/reference/quarry.jpg",
-   "meshHash": "031fd22a2905e500",
+   "meshHash": "ac97a6ee79c709d0",
    "maxStage": 5
   },
   "reeds": {
@@ -9320,6 +11030,22 @@
        "pos": [0.1, 0.0, 0.9112],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.2, 0.0, -0.05],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.35, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.3, 0.0, -1.0],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.5, 0.0, -1.0],
+       "yaw": 0.0
+      },
       "socket_glow_0": {
        "pos": [-0.175, 0.0, 0.5612],
        "yaw": 0.0
@@ -9356,6 +11082,22 @@
       },
       "socket_entry": {
        "pos": [-0.1, 0.0, 0.8883],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.2, 0.0, -0.05],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.35, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.3, 0.0, -1.0],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.5, 0.0, -1.0],
        "yaw": -0.0
       },
       "socket_glow_0": {
@@ -9396,6 +11138,22 @@
        "pos": [0.1, 0.0, 0.8797],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.2, 0.0, -0.05],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.35, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.3, 0.0, -1.0],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.5, 0.0, -1.0],
+       "yaw": 0.0
+      },
       "socket_glow_0": {
        "pos": [-0.175, 0.0, 0.5297],
        "yaw": 0.0
@@ -9432,6 +11190,22 @@
       },
       "socket_entry": {
        "pos": [-0.1, 0.0, 0.8982],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.2, 0.0, -0.05],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.35, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.3, 0.0, -1.0],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.5, 0.0, -1.0],
        "yaw": -0.0
       },
       "socket_glow_0": {
@@ -9472,6 +11246,22 @@
        "pos": [0.1, 0.0, 0.8884],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.2, 0.0, -0.05],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.35, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.3, 0.0, -1.0],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.5, 0.0, -1.0],
+       "yaw": 0.0
+      },
       "socket_glow_0": {
        "pos": [-0.175, 0.0, 0.5384],
        "yaw": 0.0
@@ -9508,6 +11298,22 @@
       },
       "socket_entry": {
        "pos": [-0.1, 0.0, 0.9108],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.2, 0.0, -0.05],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.35, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.3, 0.0, -1.0],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.5, 0.0, -1.0],
        "yaw": -0.0
       },
       "socket_glow_0": {
@@ -9550,7 +11356,7 @@
    },
    "source": "art/assets/buildings/salt-works.py",
    "reference": "art/reference/salt-works.jpg",
-   "meshHash": "a6f5968fb9ba9823",
+   "meshHash": "6c3356c618018fba",
    "maxStage": 5
   },
   "sawmill": {
@@ -9572,6 +11378,22 @@
       },
       "socket_entry": {
        "pos": [0.7972, 0.0, 0.8316],
+       "yaw": 0.0
+      },
+      "socket_ext_0": {
+       "pos": [-1.55, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.7, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.4, 0.0, -1.25],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.4, 0.0, -1.25],
        "yaw": 0.0
       },
       "socket_hub_0": {
@@ -9616,6 +11438,22 @@
        "pos": [-0.8334, 0.0, 0.8074],
        "yaw": -0.0
       },
+      "socket_ext_0": {
+       "pos": [1.55, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.7, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.4, 0.0, -1.25],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.4, 0.0, -1.25],
+       "yaw": -0.0
+      },
       "socket_hub_0": {
        "pos": [0.2514, 0.525, 0.6674],
        "yaw": -0.0
@@ -9656,6 +11494,22 @@
       },
       "socket_entry": {
        "pos": [0.8675, 0.0, 0.8159],
+       "yaw": 0.0
+      },
+      "socket_ext_0": {
+       "pos": [-1.55, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.7, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.4, 0.0, -1.25],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.4, 0.0, -1.25],
        "yaw": 0.0
       },
       "socket_hub_0": {
@@ -9700,6 +11554,22 @@
        "pos": [-0.8136, 0.0, 0.8041],
        "yaw": -0.0
       },
+      "socket_ext_0": {
+       "pos": [1.55, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.7, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.4, 0.0, -1.25],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.4, 0.0, -1.25],
+       "yaw": -0.0
+      },
       "socket_hub_0": {
        "pos": [0.1635, 0.525, 0.6641],
        "yaw": -0.0
@@ -9740,6 +11610,22 @@
       },
       "socket_entry": {
        "pos": [0.8012, 0.0, 0.8309],
+       "yaw": 0.0
+      },
+      "socket_ext_0": {
+       "pos": [-1.55, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.7, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.4, 0.0, -1.25],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.4, 0.0, -1.25],
        "yaw": 0.0
       },
       "socket_hub_0": {
@@ -9784,6 +11670,22 @@
        "pos": [-0.8359, 0.0, 0.8101],
        "yaw": -0.0
       },
+      "socket_ext_0": {
+       "pos": [1.55, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.7, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.4, 0.0, -1.25],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.4, 0.0, -1.25],
+       "yaw": -0.0
+      },
       "socket_hub_0": {
        "pos": [0.1936, 0.525, 0.6701],
        "yaw": -0.0
@@ -9826,7 +11728,7 @@
    },
    "source": "art/assets/buildings/sawmill.py",
    "reference": "art/reference/sawmill.jpg",
-   "meshHash": "3830ac9b8cf587c7",
+   "meshHash": "06c7bd425aa68dd2",
    "maxStage": 5
   },
   "searched-dot": {
@@ -10480,6 +12382,22 @@
        "pos": [0.7087, 0.0, 0.3072],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.75, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.5, 0.0, -0.2],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.55, 0.0, -1.65],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.55, 0.0, -1.65],
+       "yaw": 0.0
+      },
       "socket_out_0": {
        "pos": [1.2286, 0.0, 1.075],
        "yaw": 0
@@ -10508,6 +12426,22 @@
       },
       "socket_entry": {
        "pos": [-0.7461, 0.0, 0.3158],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.75, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.5, 0.0, -0.2],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.55, 0.0, -1.65],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.55, 0.0, -1.65],
        "yaw": -0.0
       },
       "socket_out_0": {
@@ -10540,6 +12474,22 @@
        "pos": [0.6757, 0.0, 0.3219],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.75, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.5, 0.0, -0.2],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.55, 0.0, -1.65],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.55, 0.0, -1.65],
+       "yaw": 0.0
+      },
       "socket_out_0": {
        "pos": [1.2603, 0.0, 1.075],
        "yaw": 0
@@ -10568,6 +12518,22 @@
       },
       "socket_entry": {
        "pos": [-0.6723, 0.0, 0.3178],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.75, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.5, 0.0, -0.2],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.55, 0.0, -1.65],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.55, 0.0, -1.65],
        "yaw": -0.0
       },
       "socket_out_0": {
@@ -10600,6 +12566,22 @@
        "pos": [0.7061, 0.0, 0.3064],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.75, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.5, 0.0, -0.2],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.55, 0.0, -1.65],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.55, 0.0, -1.65],
+       "yaw": 0.0
+      },
       "socket_out_0": {
        "pos": [1.2593, 0.0, 1.075],
        "yaw": 0
@@ -10630,6 +12612,22 @@
        "pos": [-0.6606, 0.0, 0.3019],
        "yaw": -0.0
       },
+      "socket_ext_0": {
+       "pos": [1.75, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.5, 0.0, -0.2],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.55, 0.0, -1.65],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.55, 0.0, -1.65],
+       "yaw": -0.0
+      },
       "socket_out_0": {
        "pos": [-1.2582, 0.0, 1.075],
        "yaw": 0
@@ -10648,7 +12646,7 @@
    "name": "Sheep farm",
    "source": "art/assets/buildings/sheep-farm.py",
    "reference": "art/reference/sheep-farm.jpg",
-   "meshHash": "c6f45f7f6c934b17",
+   "meshHash": "92aa07ae6345fa2e",
    "maxStage": 5
   },
   "smelter": {
@@ -10670,6 +12668,22 @@
       },
       "socket_entry": {
        "pos": [0.8668, 0.0, 0.2965],
+       "yaw": 0.0
+      },
+      "socket_ext_0": {
+       "pos": [-1.65, 0.0, 0.15],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.9, 0.0, -0.25],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.4, 0.0, -1.2],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.55, 0.0, -1.45],
        "yaw": 0.0
       },
       "socket_glow_0": {
@@ -10730,6 +12744,22 @@
        "pos": [-0.8901, 0.0, 0.2851],
        "yaw": -0.0
       },
+      "socket_ext_0": {
+       "pos": [1.65, 0.0, 0.15],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.9, 0.0, -0.25],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.4, 0.0, -1.2],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.55, 0.0, -1.45],
+       "yaw": -0.0
+      },
       "socket_glow_0": {
        "pos": [-0.075, 0.0, 0.4179],
        "yaw": -0.0
@@ -10786,6 +12816,22 @@
       },
       "socket_entry": {
        "pos": [0.881, 0.0, 0.2791],
+       "yaw": 0.0
+      },
+      "socket_ext_0": {
+       "pos": [-1.65, 0.0, 0.15],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.9, 0.0, -0.25],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.4, 0.0, -1.2],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.55, 0.0, -1.45],
        "yaw": 0.0
       },
       "socket_glow_0": {
@@ -10846,6 +12892,22 @@
        "pos": [-0.8899, 0.0, 0.2893],
        "yaw": -0.0
       },
+      "socket_ext_0": {
+       "pos": [1.65, 0.0, 0.15],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.9, 0.0, -0.25],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.4, 0.0, -1.2],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.55, 0.0, -1.45],
+       "yaw": -0.0
+      },
       "socket_glow_0": {
        "pos": [-0.075, 0.0, 0.3646],
        "yaw": -0.0
@@ -10904,6 +12966,22 @@
        "pos": [0.8961, 0.0, 0.282],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.65, 0.0, 0.15],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.9, 0.0, -0.25],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.4, 0.0, -1.2],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.55, 0.0, -1.45],
+       "yaw": 0.0
+      },
       "socket_glow_0": {
        "pos": [0.075, 0.0, 0.4169],
        "yaw": 0.0
@@ -10960,6 +13038,22 @@
       },
       "socket_entry": {
        "pos": [-0.866, 0.0, 0.2759],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.65, 0.0, 0.15],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.9, 0.0, -0.25],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.4, 0.0, -1.2],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.55, 0.0, -1.45],
        "yaw": -0.0
       },
       "socket_glow_0": {
@@ -11033,7 +13127,7 @@
    },
    "source": "art/assets/buildings/smelter.py",
    "reference": "art/reference/smelter.jpg",
-   "meshHash": "092224cb502b6fef",
+   "meshHash": "ec2d53860d633b98",
    "maxStage": 5
   },
   "smokehouse": {
@@ -11055,6 +13149,22 @@
       },
       "socket_entry": {
        "pos": [-0.2, 0.0, 0.7909],
+       "yaw": 0.0
+      },
+      "socket_ext_0": {
+       "pos": [-1.5, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.3, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.3, 0.0, -1.05],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.5, 0.0, -1.05],
        "yaw": 0.0
       },
       "socket_in_0": {
@@ -11099,6 +13209,22 @@
        "pos": [0.2, 0.0, 0.8174],
        "yaw": -0.0
       },
+      "socket_ext_0": {
+       "pos": [1.5, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.3, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.3, 0.0, -1.05],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.5, 0.0, -1.05],
+       "yaw": -0.0
+      },
       "socket_in_0": {
        "pos": [-0.5577, 0.0, -0.1],
        "yaw": -1.5708
@@ -11139,6 +13265,22 @@
       },
       "socket_entry": {
        "pos": [-0.2, 0.0, 0.8024],
+       "yaw": 0.0
+      },
+      "socket_ext_0": {
+       "pos": [-1.5, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.3, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.3, 0.0, -1.05],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.5, 0.0, -1.05],
        "yaw": 0.0
       },
       "socket_in_0": {
@@ -11183,6 +13325,22 @@
        "pos": [0.2, 0.0, 0.7958],
        "yaw": -0.0
       },
+      "socket_ext_0": {
+       "pos": [1.5, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.3, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.3, 0.0, -1.05],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.5, 0.0, -1.05],
+       "yaw": -0.0
+      },
       "socket_in_0": {
        "pos": [-0.5648, 0.0, -0.1],
        "yaw": -1.5708
@@ -11225,6 +13383,22 @@
        "pos": [-0.2, 0.0, 0.8011],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.5, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.3, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.3, 0.0, -1.05],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.5, 0.0, -1.05],
+       "yaw": 0.0
+      },
       "socket_in_0": {
        "pos": [0.5799, 0.0, -0.1],
        "yaw": 1.5708
@@ -11265,6 +13439,22 @@
       },
       "socket_entry": {
        "pos": [0.2, 0.0, 0.8079],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.5, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.3, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.3, 0.0, -1.05],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.5, 0.0, -1.05],
        "yaw": -0.0
       },
       "socket_in_0": {
@@ -11311,7 +13501,7 @@
    },
    "source": "art/assets/buildings/smokehouse.py",
    "reference": "art/reference/smokehouse.jpg",
-   "meshHash": "0888ecb1962921db",
+   "meshHash": "eb1839232862ba31",
    "maxStage": 5
   },
   "stake-coal-1": {
@@ -12021,6 +14211,22 @@
        "pos": [-0.1202, 0.0, 0.6122],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.45, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.4, 0.0, -0.05],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.95, 0.0, -0.9],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.45, 0.0, -1.35],
+       "yaw": 0.0
+      },
       "socket_in_0": {
        "pos": [1.0222, 0.0, -0.75],
        "yaw": 1.5708
@@ -12057,6 +14263,22 @@
       },
       "socket_entry": {
        "pos": [0.1314, 0.0, 0.6138],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.45, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.4, 0.0, -0.05],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.95, 0.0, -0.9],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.45, 0.0, -1.35],
        "yaw": -0.0
       },
       "socket_in_0": {
@@ -12097,6 +14319,22 @@
        "pos": [-0.1026, 0.0, 0.6163],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.45, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.4, 0.0, -0.05],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.95, 0.0, -0.9],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.45, 0.0, -1.35],
+       "yaw": 0.0
+      },
       "socket_in_0": {
        "pos": [0.9914, 0.0, -0.75],
        "yaw": 1.5708
@@ -12133,6 +14371,22 @@
       },
       "socket_entry": {
        "pos": [0.1284, 0.0, 0.6224],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.45, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.4, 0.0, -0.05],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.95, 0.0, -0.9],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.45, 0.0, -1.35],
        "yaw": -0.0
       },
       "socket_in_0": {
@@ -12173,6 +14427,22 @@
        "pos": [-0.0648, 0.0, 0.6095],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.45, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.4, 0.0, -0.05],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.95, 0.0, -0.9],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.45, 0.0, -1.35],
+       "yaw": 0.0
+      },
       "socket_in_0": {
        "pos": [0.9761, 0.0, -0.75],
        "yaw": 1.5708
@@ -12211,6 +14481,22 @@
        "pos": [0.0698, 0.0, 0.614],
        "yaw": -0.0
       },
+      "socket_ext_0": {
+       "pos": [1.45, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.4, 0.0, -0.05],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.95, 0.0, -0.9],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.45, 0.0, -1.35],
+       "yaw": -0.0
+      },
       "socket_in_0": {
        "pos": [-1.0005, 0.0, -0.75],
        "yaw": -1.5708
@@ -12247,7 +14533,7 @@
    },
    "source": "art/assets/buildings/tannery.py",
    "reference": "art/reference/tannery.jpg",
-   "meshHash": "f463294c51670fbf",
+   "meshHash": "a417113207b1e1db",
    "maxStage": 5
   },
   "tool-axe": {
@@ -12557,6 +14843,22 @@
        "pos": [-0.5231, 0.0, 1.0717],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.8, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.4, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.5, 0.0, -1.4],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.35, 0.0, -1.15],
+       "yaw": 0.0
+      },
       "socket_glow_0": {
        "pos": [0.298, 0.0, 0.4967],
        "yaw": 0.0
@@ -12605,6 +14907,22 @@
       },
       "socket_entry": {
        "pos": [0.546, 0.0, 1.0651],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.8, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.4, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.5, 0.0, -1.4],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.35, 0.0, -1.15],
        "yaw": -0.0
       },
       "socket_glow_0": {
@@ -12657,6 +14975,22 @@
        "pos": [-0.5574, 0.0, 1.0486],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.8, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.4, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.5, 0.0, -1.4],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.35, 0.0, -1.15],
+       "yaw": 0.0
+      },
       "socket_glow_0": {
        "pos": [0.32, 0.0, 0.4736],
        "yaw": 0.0
@@ -12705,6 +15039,22 @@
       },
       "socket_entry": {
        "pos": [0.5582, 0.0, 1.0407],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.8, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.4, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.5, 0.0, -1.4],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.35, 0.0, -1.15],
        "yaw": -0.0
       },
       "socket_glow_0": {
@@ -12757,6 +15107,22 @@
        "pos": [-0.5643, 0.0, 1.0739],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.8, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.4, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.5, 0.0, -1.4],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.35, 0.0, -1.15],
+       "yaw": 0.0
+      },
       "socket_glow_0": {
        "pos": [0.2915, 0.0, 0.4989],
        "yaw": 0.0
@@ -12805,6 +15171,22 @@
       },
       "socket_entry": {
        "pos": [0.5654, 0.0, 1.0386],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.8, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.4, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.5, 0.0, -1.4],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.35, 0.0, -1.15],
        "yaw": -0.0
       },
       "socket_glow_0": {
@@ -12863,7 +15245,7 @@
    },
    "source": "art/assets/buildings/toolsmith.py",
    "reference": "art/reference/toolsmith.jpg",
-   "meshHash": "ba343429a2af6dfc",
+   "meshHash": "c4dd7f5754c932de",
    "maxStage": 5
   },
   "trade-house": {
@@ -15972,6 +18354,22 @@
        "pos": [-0.36, 0.0, 1.2318],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.65, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.25, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.3, 0.0, -1.05],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.55, 0.0, -1.5],
+       "yaw": 0.0
+      },
       "socket_glow_0": {
        "pos": [0.075, 0.0, 0.8068],
        "yaw": 0.0
@@ -16012,6 +18410,22 @@
       },
       "socket_entry": {
        "pos": [0.36, 0.0, 1.253],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.65, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.25, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.3, 0.0, -1.05],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.55, 0.0, -1.5],
        "yaw": -0.0
       },
       "socket_glow_0": {
@@ -16056,6 +18470,22 @@
        "pos": [-0.36, 0.0, 1.273],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.65, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.25, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.3, 0.0, -1.05],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.55, 0.0, -1.5],
+       "yaw": 0.0
+      },
       "socket_glow_0": {
        "pos": [0.075, 0.0, 0.848],
        "yaw": 0.0
@@ -16096,6 +18526,22 @@
       },
       "socket_entry": {
        "pos": [0.36, 0.0, 1.2379],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.65, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.25, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.3, 0.0, -1.05],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.55, 0.0, -1.5],
        "yaw": -0.0
       },
       "socket_glow_0": {
@@ -16140,6 +18586,22 @@
        "pos": [-0.36, 0.0, 1.2645],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.65, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.25, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.3, 0.0, -1.05],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.55, 0.0, -1.5],
+       "yaw": 0.0
+      },
       "socket_glow_0": {
        "pos": [0.075, 0.0, 0.8395],
        "yaw": 0.0
@@ -16180,6 +18642,22 @@
       },
       "socket_entry": {
        "pos": [0.36, 0.0, 1.2328],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.65, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.25, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.3, 0.0, -1.05],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.55, 0.0, -1.5],
        "yaw": -0.0
       },
       "socket_glow_0": {
@@ -16224,7 +18702,7 @@
    },
    "source": "art/assets/buildings/weaponsmith.py",
    "reference": "art/reference/weaponsmith.jpg",
-   "meshHash": "129d168b88968b3d",
+   "meshHash": "8020d1e712b468e8",
    "maxStage": 5
   },
   "weaver": {
@@ -16246,6 +18724,22 @@
       },
       "socket_entry": {
        "pos": [-0.2013, 0.0, 0.8108],
+       "yaw": 0.0
+      },
+      "socket_ext_0": {
+       "pos": [-1.5, 0.0, 0.3],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.35, 0.0, -0.05],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.7, 0.0, -1.35],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.7, 0.0, -1.05],
        "yaw": 0.0
       },
       "socket_hub_0": {
@@ -16282,6 +18776,22 @@
        "pos": [0.234, 0.0, 0.8161],
        "yaw": -0.0
       },
+      "socket_ext_0": {
+       "pos": [1.5, 0.0, 0.3],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.35, 0.0, -0.05],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.7, 0.0, -1.35],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.7, 0.0, -1.05],
+       "yaw": -0.0
+      },
       "socket_hub_0": {
        "pos": [-0.4971, 0.55, -0.215],
        "yaw": -0.0
@@ -16314,6 +18824,22 @@
       },
       "socket_entry": {
        "pos": [-0.1679, 0.0, 0.8214],
+       "yaw": 0.0
+      },
+      "socket_ext_0": {
+       "pos": [-1.5, 0.0, 0.3],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.35, 0.0, -0.05],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.7, 0.0, -1.35],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.7, 0.0, -1.05],
        "yaw": 0.0
       },
       "socket_hub_0": {
@@ -16350,6 +18876,22 @@
        "pos": [0.1706, 0.0, 0.8235],
        "yaw": -0.0
       },
+      "socket_ext_0": {
+       "pos": [1.5, 0.0, 0.3],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.35, 0.0, -0.05],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.7, 0.0, -1.35],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.7, 0.0, -1.05],
+       "yaw": -0.0
+      },
       "socket_hub_0": {
        "pos": [-0.5251, 0.55, -0.215],
        "yaw": -0.0
@@ -16382,6 +18924,22 @@
       },
       "socket_entry": {
        "pos": [-0.2119, 0.0, 0.8018],
+       "yaw": 0.0
+      },
+      "socket_ext_0": {
+       "pos": [-1.5, 0.0, 0.3],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.35, 0.0, -0.05],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.7, 0.0, -1.35],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.7, 0.0, -1.05],
        "yaw": 0.0
       },
       "socket_hub_0": {
@@ -16418,6 +18976,22 @@
        "pos": [0.1661, 0.0, 0.8192],
        "yaw": -0.0
       },
+      "socket_ext_0": {
+       "pos": [1.5, 0.0, 0.3],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.35, 0.0, -0.05],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.7, 0.0, -1.35],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.7, 0.0, -1.05],
+       "yaw": -0.0
+      },
       "socket_hub_0": {
        "pos": [-0.5206, 0.55, -0.215],
        "yaw": -0.0
@@ -16447,7 +19021,7 @@
    },
    "source": "art/assets/buildings/weaver.py",
    "reference": "art/reference/weaver.jpg",
-   "meshHash": "5edd45e1c49352a5",
+   "meshHash": "5650a4827190fa4e",
    "maxStage": 5
   },
   "well": {
@@ -16469,6 +19043,22 @@
       },
       "socket_entry": {
        "pos": [-0.15, 0.0, 0.7983],
+       "yaw": 0.0
+      },
+      "socket_ext_0": {
+       "pos": [-1.35, 0.0, -0.25],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.2, 0.0, 0.15],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.45, 0.0, -1.2],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.6, 0.0, -1.2],
        "yaw": 0.0
       },
       "socket_hub_0": {
@@ -16501,6 +19091,22 @@
        "pos": [0.15, 0.0, 0.8116],
        "yaw": -0.0
       },
+      "socket_ext_0": {
+       "pos": [1.35, 0.0, -0.25],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.2, 0.0, 0.15],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.45, 0.0, -1.2],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.6, 0.0, -1.2],
+       "yaw": -0.0
+      },
       "socket_hub_0": {
        "pos": [0.15, 0.7077, -0.175],
        "yaw": -1.5708
@@ -16529,6 +19135,22 @@
       },
       "socket_entry": {
        "pos": [-0.15, 0.0, 0.7957],
+       "yaw": 0.0
+      },
+      "socket_ext_0": {
+       "pos": [-1.35, 0.0, -0.25],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.2, 0.0, 0.15],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.45, 0.0, -1.2],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.6, 0.0, -1.2],
        "yaw": 0.0
       },
       "socket_hub_0": {
@@ -16561,6 +19183,22 @@
        "pos": [0.15, 0.0, 0.7849],
        "yaw": -0.0
       },
+      "socket_ext_0": {
+       "pos": [1.35, 0.0, -0.25],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.2, 0.0, 0.15],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.45, 0.0, -1.2],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.6, 0.0, -1.2],
+       "yaw": -0.0
+      },
       "socket_hub_0": {
        "pos": [0.15, 0.6907, -0.175],
        "yaw": -1.5708
@@ -16589,6 +19227,22 @@
       },
       "socket_entry": {
        "pos": [-0.15, 0.0, 0.8102],
+       "yaw": 0.0
+      },
+      "socket_ext_0": {
+       "pos": [-1.35, 0.0, -0.25],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.2, 0.0, 0.15],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.45, 0.0, -1.2],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.6, 0.0, -1.2],
        "yaw": 0.0
       },
       "socket_hub_0": {
@@ -16621,6 +19275,22 @@
        "pos": [0.15, 0.0, 0.8086],
        "yaw": -0.0
       },
+      "socket_ext_0": {
+       "pos": [1.35, 0.0, -0.25],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.2, 0.0, 0.15],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.45, 0.0, -1.2],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.6, 0.0, -1.2],
+       "yaw": -0.0
+      },
       "socket_hub_0": {
        "pos": [0.15, 0.7057, -0.175],
        "yaw": -1.5708
@@ -16646,7 +19316,7 @@
    },
    "source": "art/assets/buildings/well.py",
    "reference": "art/reference/well.jpg",
-   "meshHash": "235fdc32f0eb45ee",
+   "meshHash": "efc20490d552c0ce",
    "maxStage": 5
   },
   "wheat": {
@@ -16695,6 +19365,22 @@
        "pos": [-0.3225, 0.0, 1.1373],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.2, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.65, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.75, 0.0, -1.05],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [1.0, 0.0, -1.05],
+       "yaw": 0.0
+      },
       "socket_out_0": {
        "pos": [0.9237, 0.03, -0.0],
        "yaw": 1.5708
@@ -16723,6 +19409,22 @@
       },
       "socket_entry": {
        "pos": [0.3091, 0.0, 1.0889],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.2, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.65, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.75, 0.0, -1.05],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-1.0, 0.0, -1.05],
        "yaw": -0.0
       },
       "socket_out_0": {
@@ -16755,6 +19457,22 @@
        "pos": [-0.3244, 0.0, 1.1436],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.2, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.65, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.75, 0.0, -1.05],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [1.0, 0.0, -1.05],
+       "yaw": 0.0
+      },
       "socket_out_0": {
        "pos": [0.9053, 0.03, -0.0],
        "yaw": 1.5708
@@ -16783,6 +19501,22 @@
       },
       "socket_entry": {
        "pos": [0.2283, 0.0, 1.1546],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.2, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.65, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.75, 0.0, -1.05],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-1.0, 0.0, -1.05],
        "yaw": -0.0
       },
       "socket_out_0": {
@@ -16815,6 +19549,22 @@
        "pos": [-0.3026, 0.0, 1.1293],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.2, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.65, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.75, 0.0, -1.05],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [1.0, 0.0, -1.05],
+       "yaw": 0.0
+      },
       "socket_out_0": {
        "pos": [0.8682, 0.03, -0.0],
        "yaw": 1.5708
@@ -16845,6 +19595,22 @@
        "pos": [0.2731, 0.0, 1.0921],
        "yaw": -0.0
       },
+      "socket_ext_0": {
+       "pos": [1.2, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.65, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.75, 0.0, -1.05],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-1.0, 0.0, -1.05],
+       "yaw": -0.0
+      },
       "socket_out_0": {
        "pos": [-0.8201, 0.03, -0.0],
        "yaw": -1.5708
@@ -16869,7 +19635,7 @@
    },
    "source": "art/assets/buildings/woodcutter.py",
    "reference": "art/reference/woodcutter.jpg",
-   "meshHash": "91c852adbfa5618b",
+   "meshHash": "693f57a8a2b6ed64",
    "maxStage": 5
   },
   "wooden-tools": {
@@ -16918,6 +19684,22 @@
        "pos": [-0.5891, 0.0, 1.0095],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.55, 0.0, -0.55],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.2, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.45, 0.0, -1.35],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.45, 0.0, -1.3],
+       "yaw": 0.0
+      },
       "socket_hub_0": {
        "pos": [0.4495, 0.3377, 0.5845],
        "yaw": 0.0
@@ -16958,6 +19740,22 @@
       },
       "socket_entry": {
        "pos": [0.5522, 0.0, 0.9787],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.55, 0.0, -0.55],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.2, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.45, 0.0, -1.35],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.45, 0.0, -1.3],
        "yaw": -0.0
       },
       "socket_hub_0": {
@@ -17002,6 +19800,22 @@
        "pos": [-0.5319, 0.0, 1.0024],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.55, 0.0, -0.55],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.2, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.45, 0.0, -1.35],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.45, 0.0, -1.3],
+       "yaw": 0.0
+      },
       "socket_hub_0": {
        "pos": [0.4391, 0.319, 0.5774],
        "yaw": 0.0
@@ -17042,6 +19856,22 @@
       },
       "socket_entry": {
        "pos": [0.575, 0.0, 1.0063],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.55, 0.0, -0.55],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.2, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.45, 0.0, -1.35],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.45, 0.0, -1.3],
        "yaw": -0.0
       },
       "socket_hub_0": {
@@ -17086,6 +19916,22 @@
        "pos": [-0.5522, 0.0, 1.0061],
        "yaw": 0.0
       },
+      "socket_ext_0": {
+       "pos": [-1.55, 0.0, -0.55],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.2, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.45, 0.0, -1.35],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.45, 0.0, -1.3],
+       "yaw": 0.0
+      },
       "socket_hub_0": {
        "pos": [0.4031, 0.3345, 0.5811],
        "yaw": 0.0
@@ -17128,6 +19974,22 @@
        "pos": [0.5921, 0.0, 1.0077],
        "yaw": -0.0
       },
+      "socket_ext_0": {
+       "pos": [1.55, 0.0, -0.55],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.2, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.45, 0.0, -1.35],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.45, 0.0, -1.3],
+       "yaw": -0.0
+      },
       "socket_hub_0": {
        "pos": [-0.4199, 0.329, 0.5827],
        "yaw": -0.0
@@ -17168,7 +20030,56 @@
    },
    "source": "art/assets/buildings/woodworker.py",
    "reference": "art/reference/woodworker.jpg",
-   "meshHash": "6c14e74f9e950879",
+   "meshHash": "81a79b3a44b7e5a7",
+   "maxStage": 5
+  },
+  "woodworker.extra-workplace": {
+   "id": "woodworker.extra-workplace",
+   "kind": "building",
+   "size": "extension",
+   "variants": [
+    {
+     "file": "models/woodworker.extra-workplace/v0.glb",
+     "tris": 2044,
+     "bounds": {
+      "min": [-0.3883, -0.0238, -0.368],
+      "max": [0.3917, 0.6218, 0.3258]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/woodworker.extra-workplace/v1.glb",
+     "tris": 2300,
+     "bounds": {
+      "min": [-0.3892, -0.0237, -0.3883],
+      "max": [0.3891, 0.6249, 0.3291]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/woodworker.extra-workplace/v2.glb",
+     "tris": 1860,
+     "bounds": {
+      "min": [-0.3932, -0.0237, -0.3738],
+      "max": [0.3885, 0.6205, 0.3459]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/woodworker.extra-workplace/v3.glb",
+     "tris": 2300,
+     "bounds": {
+      "min": [-0.3896, -0.0238, -0.386],
+      "max": [0.3918, 0.606, 0.3281]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Second bench",
+   "no_windows": true,
+   "source": "art/assets/extensions/woodworker.extra-workplace.py",
+   "reference": "art/reference/woodworker.extra-workplace.jpg",
+   "meshHash": "8234b5c9763764eb",
    "maxStage": 5
   },
   "wool": {
