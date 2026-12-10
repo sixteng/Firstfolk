@@ -50,7 +50,8 @@ ICONS = {
 SAME_ID = {
     B: ["bakery", "brewery", "butcher", "charcoal-burner", "clay-pit", "coal-mine", "farm", "fisher",
         "iron-mine", "kiln", "mill", "pig-farm", "quarry", "salt-works", "sawmill", "sheep-farm", "smelter",
-        "smokehouse", "tannery", "toolsmith", "trade-house", "weaponsmith", "weaver", "well", "woodcutter"],
+        "smokehouse", "tannery", "toolsmith", "trade-house", "weaponsmith", "weaver", "well", "woodcutter",
+        "charter"],
     G: ["beer", "bread", "bricks", "charcoal", "clay", "cloth", "coal", "firewood", "fish", "flour", "hides",
         "iron", "iron-ore", "leather", "logs", "meat", "offcuts", "pigs", "planks", "preserved-food", "salt",
         "stone", "tools", "water", "weapons", "wheat", "wool"],

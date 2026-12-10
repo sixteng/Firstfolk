@@ -39,6 +39,14 @@
   "meshHash": "1c0f10619cbb92e9",
   "image": "charcoal-burner.jpg"
  },
+ "charter": {
+  "meshHash": "e23c70f51734ae08",
+  "image": "charter.jpg"
+ },
+ "charter-pennant": {
+  "meshHash": "9d931b20c2a7db61",
+  "image": "charter-pennant.jpg"
+ },
  "clay": {
   "meshHash": "7ae65e5e76a695ef",
   "image": "clay.jpg"

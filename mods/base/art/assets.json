@@ -1549,6 +1549,494 @@
    "meshHash": "1c0f10619cbb92e9",
    "maxStage": 5
   },
+  "charter": {
+   "id": "charter",
+   "kind": "building",
+   "size": "small",
+   "variants": [
+    {
+     "file": "models/charter/v0.glb",
+     "tris": 7590,
+     "bounds": {
+      "min": [-1.0072, -0.0094, -0.8126],
+      "max": [1.1133, 2.87, 1.0826]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.0, 0.0, 1.0926],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.0, 0.0, 1.5426],
+       "yaw": 0.0
+      },
+      "socket_glow_0": {
+       "pos": [-0.2, 0.0, 0.6576],
+       "yaw": 0.0
+      },
+      "socket_hub_0": {
+       "pos": [0.0, 2.78, -0.0],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [0.704, 0.025, 0.31],
+       "yaw": 1.5708
+      },
+      "socket_out_1": {
+       "pos": [0.704, 0.025, 0.01],
+       "yaw": 1.5708
+      },
+      "socket_out_2": {
+       "pos": [0.704, 0.025, -0.29],
+       "yaw": 1.5708
+      },
+      "socket_out_3": {
+       "pos": [0.984, 0.025, 0.21],
+       "yaw": 1.5708
+      },
+      "socket_out_4": {
+       "pos": [0.984, 0.025, -0.1],
+       "yaw": 1.5708
+      },
+      "socket_out_5": {
+       "pos": [0.984, 0.025, -0.41],
+       "yaw": 1.5708
+      },
+      "socket_smoke_0": {
+       "pos": [0.21, 1.8058, -0.6376],
+       "yaw": 0.0
+      },
+      "socket_tier_0": {
+       "pos": [-0.775, 0.05, 0.8926],
+       "yaw": 0.0
+      },
+      "socket_tier_1": {
+       "pos": [-0.55, 0.05, 0.9676],
+       "yaw": 0.0
+      },
+      "socket_tier_2": {
+       "pos": [-0.325, 0.05, 1.0426],
+       "yaw": 0.0
+      },
+      "socket_work_0": {
+       "pos": [-0.29, 0.18, 0.6576],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/charter/v1.glb",
+     "tris": 6610,
+     "bounds": {
+      "min": [-1.0974, -0.008, -0.8486],
+      "max": [1.0105, 2.8137, 1.0981]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.0, 0.0, 1.1081],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.0, 0.0, 1.5581],
+       "yaw": -0.0
+      },
+      "socket_glow_0": {
+       "pos": [0.2, 0.0, 0.6731],
+       "yaw": -0.0
+      },
+      "socket_hub_0": {
+       "pos": [-0.0, 2.7237, -0.0],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.6889, 0.025, 0.31],
+       "yaw": -1.5708
+      },
+      "socket_out_1": {
+       "pos": [-0.6889, 0.025, 0.01],
+       "yaw": -1.5708
+      },
+      "socket_out_2": {
+       "pos": [-0.6889, 0.025, -0.29],
+       "yaw": -1.5708
+      },
+      "socket_out_3": {
+       "pos": [-0.9689, 0.025, 0.21],
+       "yaw": -1.5708
+      },
+      "socket_out_4": {
+       "pos": [-0.9689, 0.025, -0.1],
+       "yaw": -1.5708
+      },
+      "socket_out_5": {
+       "pos": [-0.9689, 0.025, -0.41],
+       "yaw": -1.5708
+      },
+      "socket_smoke_0": {
+       "pos": [-0.21, 1.7433, -0.6531],
+       "yaw": -0.0
+      },
+      "socket_tier_0": {
+       "pos": [0.775, 0.05, 0.9081],
+       "yaw": -0.0
+      },
+      "socket_tier_1": {
+       "pos": [0.55, 0.05, 0.9831],
+       "yaw": -0.0
+      },
+      "socket_tier_2": {
+       "pos": [0.325, 0.05, 1.0581],
+       "yaw": -0.0
+      },
+      "socket_work_0": {
+       "pos": [0.29, 0.18, 0.6731],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/charter/v2.glb",
+     "tris": 7314,
+     "bounds": {
+      "min": [-1.009, -0.0093, -0.8297],
+      "max": [1.1051, 2.8133, 1.0793]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.0, 0.0, 1.0893],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.0, 0.0, 1.5393],
+       "yaw": 0.0
+      },
+      "socket_glow_0": {
+       "pos": [-0.2, 0.0, 0.6543],
+       "yaw": 0.0
+      },
+      "socket_hub_0": {
+       "pos": [0.0, 2.7233, -0.0],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [0.6933, 0.025, 0.31],
+       "yaw": 1.5708
+      },
+      "socket_out_1": {
+       "pos": [0.6933, 0.025, 0.01],
+       "yaw": 1.5708
+      },
+      "socket_out_2": {
+       "pos": [0.6933, 0.025, -0.29],
+       "yaw": 1.5708
+      },
+      "socket_out_3": {
+       "pos": [0.9733, 0.025, 0.21],
+       "yaw": 1.5708
+      },
+      "socket_out_4": {
+       "pos": [0.9733, 0.025, -0.1],
+       "yaw": 1.5708
+      },
+      "socket_out_5": {
+       "pos": [0.9733, 0.025, -0.41],
+       "yaw": 1.5708
+      },
+      "socket_smoke_0": {
+       "pos": [0.21, 1.7582, -0.6343],
+       "yaw": 0.0
+      },
+      "socket_tier_0": {
+       "pos": [-0.775, 0.05, 0.8893],
+       "yaw": 0.0
+      },
+      "socket_tier_1": {
+       "pos": [-0.55, 0.05, 0.9643],
+       "yaw": 0.0
+      },
+      "socket_tier_2": {
+       "pos": [-0.325, 0.05, 1.0393],
+       "yaw": 0.0
+      },
+      "socket_work_0": {
+       "pos": [-0.29, 0.18, 0.6543],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/charter/v3.glb",
+     "tris": 7502,
+     "bounds": {
+      "min": [-1.106, -0.008, -0.8224],
+      "max": [1.0063, 2.8363, 1.0924]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.0, 0.0, 1.1024],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.0, 0.0, 1.5524],
+       "yaw": -0.0
+      },
+      "socket_glow_0": {
+       "pos": [0.2, 0.0, 0.6674],
+       "yaw": -0.0
+      },
+      "socket_hub_0": {
+       "pos": [-0.0, 2.7463, -0.0],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.6941, 0.025, 0.31],
+       "yaw": -1.5708
+      },
+      "socket_out_1": {
+       "pos": [-0.6941, 0.025, 0.01],
+       "yaw": -1.5708
+      },
+      "socket_out_2": {
+       "pos": [-0.6941, 0.025, -0.29],
+       "yaw": -1.5708
+      },
+      "socket_out_3": {
+       "pos": [-0.9741, 0.025, 0.21],
+       "yaw": -1.5708
+      },
+      "socket_out_4": {
+       "pos": [-0.9741, 0.025, -0.1],
+       "yaw": -1.5708
+      },
+      "socket_out_5": {
+       "pos": [-0.9741, 0.025, -0.41],
+       "yaw": -1.5708
+      },
+      "socket_smoke_0": {
+       "pos": [-0.21, 1.7595, -0.6474],
+       "yaw": -0.0
+      },
+      "socket_tier_0": {
+       "pos": [0.775, 0.05, 0.9024],
+       "yaw": -0.0
+      },
+      "socket_tier_1": {
+       "pos": [0.55, 0.05, 0.9774],
+       "yaw": -0.0
+      },
+      "socket_tier_2": {
+       "pos": [0.325, 0.05, 1.0524],
+       "yaw": -0.0
+      },
+      "socket_work_0": {
+       "pos": [0.29, 0.18, 0.6674],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/charter/v4.glb",
+     "tris": 6330,
+     "bounds": {
+      "min": [-1.0113, -0.0096, -0.8313],
+      "max": [1.1159, 2.8485, 1.0809]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.0, 0.0, 1.0909],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.0, 0.0, 1.5409],
+       "yaw": 0.0
+      },
+      "socket_glow_0": {
+       "pos": [-0.2, 0.0, 0.6559],
+       "yaw": 0.0
+      },
+      "socket_hub_0": {
+       "pos": [0.0, 2.7585, -0.0],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [0.7056, 0.025, 0.31],
+       "yaw": 1.5708
+      },
+      "socket_out_1": {
+       "pos": [0.7056, 0.025, 0.01],
+       "yaw": 1.5708
+      },
+      "socket_out_2": {
+       "pos": [0.7056, 0.025, -0.29],
+       "yaw": 1.5708
+      },
+      "socket_out_3": {
+       "pos": [0.9856, 0.025, 0.21],
+       "yaw": 1.5708
+      },
+      "socket_out_4": {
+       "pos": [0.9856, 0.025, -0.1],
+       "yaw": 1.5708
+      },
+      "socket_out_5": {
+       "pos": [0.9856, 0.025, -0.41],
+       "yaw": 1.5708
+      },
+      "socket_smoke_0": {
+       "pos": [0.21, 1.763, -0.6359],
+       "yaw": 0.0
+      },
+      "socket_tier_0": {
+       "pos": [-0.775, 0.05, 0.8909],
+       "yaw": 0.0
+      },
+      "socket_tier_1": {
+       "pos": [-0.55, 0.05, 0.9659],
+       "yaw": 0.0
+      },
+      "socket_tier_2": {
+       "pos": [-0.325, 0.05, 1.0409],
+       "yaw": 0.0
+      },
+      "socket_work_0": {
+       "pos": [-0.29, 0.18, 0.6559],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/charter/v5.glb",
+     "tris": 7618,
+     "bounds": {
+      "min": [-1.1085, -0.0061, -0.8342],
+      "max": [1.0037, 2.8124, 1.0837]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.0, 0.0, 1.0937],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.0, 0.0, 1.5437],
+       "yaw": -0.0
+      },
+      "socket_glow_0": {
+       "pos": [0.2, 0.0, 0.6587],
+       "yaw": -0.0
+      },
+      "socket_hub_0": {
+       "pos": [-0.0, 2.7224, -0.0],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.6975, 0.025, 0.31],
+       "yaw": -1.5708
+      },
+      "socket_out_1": {
+       "pos": [-0.6975, 0.025, 0.01],
+       "yaw": -1.5708
+      },
+      "socket_out_2": {
+       "pos": [-0.6975, 0.025, -0.29],
+       "yaw": -1.5708
+      },
+      "socket_out_3": {
+       "pos": [-0.9775, 0.025, 0.21],
+       "yaw": -1.5708
+      },
+      "socket_out_4": {
+       "pos": [-0.9775, 0.025, -0.1],
+       "yaw": -1.5708
+      },
+      "socket_out_5": {
+       "pos": [-0.9775, 0.025, -0.41],
+       "yaw": -1.5708
+      },
+      "socket_smoke_0": {
+       "pos": [-0.21, 1.7579, -0.6387],
+       "yaw": -0.0
+      },
+      "socket_tier_0": {
+       "pos": [0.775, 0.05, 0.8937],
+       "yaw": -0.0
+      },
+      "socket_tier_1": {
+       "pos": [0.55, 0.05, 0.9687],
+       "yaw": -0.0
+      },
+      "socket_tier_2": {
+       "pos": [0.325, 0.05, 1.0437],
+       "yaw": -0.0
+      },
+      "socket_work_0": {
+       "pos": [0.29, 0.18, 0.6587],
+       "yaw": -0.0
+      }
+     }
+    }
+   ],
+   "name": "Charter",
+   "effects": {
+    "smoke_0": {
+     "kind": "hearth",
+     "rate": 0.5
+    },
+    "glow_0": {
+     "radius": 0.6
+    },
+    "hub_0": {
+     "motion": "windward"
+    }
+   },
+   "source": "art/assets/buildings/charter.py",
+   "reference": "art/reference/charter.jpg",
+   "meshHash": "e23c70f51734ae08",
+   "maxStage": 5
+  },
+  "charter-pennant": {
+   "id": "charter-pennant",
+   "kind": "prop",
+   "variants": [
+    {
+     "file": "models/charter-pennant/v0.glb",
+     "tris": 74,
+     "bounds": {
+      "min": [-0.0175, 0.0, -0.0175],
+      "max": [0.25, 0.56, 0.0175]
+     },
+     "sockets": {
+      "socket_hub_0": {
+       "pos": [0.0, 0.415, -0.0],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/charter-pennant/v1.glb",
+     "tris": 82,
+     "bounds": {
+      "min": [-0.0175, 0.0, -0.0175],
+      "max": [0.25, 0.56, 0.0175]
+     },
+     "sockets": {
+      "socket_hub_0": {
+       "pos": [0.0, 0.415, -0.0],
+       "yaw": 0.0
+      }
+     }
+    }
+   ],
+   "name": "Charter pennant",
+   "attach": "tier",
+   "effects": {
+    "hub_0": {
+     "motion": "windward"
+    }
+   },
+   "source": "art/assets/props/charter-pennant.py",
+   "reference": "art/reference/charter-pennant.jpg",
+   "meshHash": "9d931b20c2a7db61"
+  },
   "clay": {
    "id": "clay",
    "kind": "good",
