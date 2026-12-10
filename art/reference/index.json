@@ -3,6 +3,14 @@
   "meshHash": "c17ec0bea5fbd434",
   "image": "bakery.jpg"
  },
+ "bakery.better-gear": {
+  "meshHash": "7008acbe1e696b83",
+  "image": "bakery.better-gear.jpg"
+ },
+ "bakery.extra-workplace": {
+  "meshHash": "756501a6a9a42161",
+  "image": "bakery.extra-workplace.jpg"
+ },
  "beer": {
   "meshHash": "e91238f5f3356dc7",
   "image": "beer.jpg"
@@ -14,6 +22,14 @@
  "brewery": {
   "meshHash": "17fb24687ee9c444",
   "image": "brewery.jpg"
+ },
+ "brewery.better-gear": {
+  "meshHash": "f2324b0fa5262299",
+  "image": "brewery.better-gear.jpg"
+ },
+ "brewery.extra-workplace": {
+  "meshHash": "269ebe09a3ac2db3",
+  "image": "brewery.extra-workplace.jpg"
  },
  "bricks": {
   "meshHash": "0ad323220d1e9576",
@@ -38,6 +54,14 @@
  "charcoal-burner": {
   "meshHash": "1c0f10619cbb92e9",
   "image": "charcoal-burner.jpg"
+ },
+ "charcoal-burner.better-gear": {
+  "meshHash": "11ffad6cb2bc6491",
+  "image": "charcoal-burner.better-gear.jpg"
+ },
+ "charcoal-burner.extra-workplace": {
+  "meshHash": "6e52ddd876c9db9c",
+  "image": "charcoal-burner.extra-workplace.jpg"
  },
  "clay": {
   "meshHash": "7ae65e5e76a695ef",
@@ -251,6 +275,14 @@
   "meshHash": "1b5cccf9e29527a6",
   "image": "kiln.jpg"
  },
+ "kiln.better-gear": {
+  "meshHash": "23e796de64c305bf",
+  "image": "kiln.better-gear.jpg"
+ },
+ "kiln.extra-workplace": {
+  "meshHash": "9afd93af20633b1b",
+  "image": "kiln.extra-workplace.jpg"
+ },
  "lantern": {
   "meshHash": "1094d656b5a48a34",
   "image": "lantern.jpg"
@@ -351,9 +383,21 @@
   "meshHash": "092224cb502b6fef",
   "image": "smelter.jpg"
  },
+ "smelter.better-gear": {
+  "meshHash": "7a5b1cee8f47fcef",
+  "image": "smelter.better-gear.jpg"
+ },
+ "smelter.extra-workplace": {
+  "meshHash": "bedbb922547bc23d",
+  "image": "smelter.extra-workplace.jpg"
+ },
  "smokehouse": {
   "meshHash": "0888ecb1962921db",
   "image": "smokehouse.jpg"
+ },
+ "smokehouse.extra-workplace": {
+  "meshHash": "c83717a8088187f4",
+  "image": "smokehouse.extra-workplace.jpg"
  },
  "stake-coal-1": {
   "meshHash": "8e8930212212efee",
@@ -463,6 +507,14 @@
   "meshHash": "ba343429a2af6dfc",
   "image": "toolsmith.jpg"
  },
+ "toolsmith.better-gear": {
+  "meshHash": "1088bfd268e80bc4",
+  "image": "toolsmith.better-gear.jpg"
+ },
+ "toolsmith.extra-workplace": {
+  "meshHash": "4e6b7d8492ca32c4",
+  "image": "toolsmith.extra-workplace.jpg"
+ },
  "trade-house": {
   "meshHash": "da81fc402443dac5",
   "image": "trade-house.jpg"
@@ -530,6 +582,14 @@
  "weaponsmith": {
   "meshHash": "129d168b88968b3d",
   "image": "weaponsmith.jpg"
+ },
+ "weaponsmith.better-gear": {
+  "meshHash": "c770f3460eca4b8c",
+  "image": "weaponsmith.better-gear.jpg"
+ },
+ "weaponsmith.extra-workplace": {
+  "meshHash": "bdb77ed0b2fee01c",
+  "image": "weaponsmith.extra-workplace.jpg"
  },
  "weaver": {
   "meshHash": "5edd45e1c49352a5",
