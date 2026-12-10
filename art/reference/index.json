@@ -272,7 +272,7 @@
   "image": "mill.jpg"
  },
  "mill.better-gear": {
-  "meshHash": "fac80d48dd7dbcab",
+  "meshHash": "662202e8593b19d2",
   "image": "mill.better-gear.jpg"
  },
  "mill.extra-workplace": {
@@ -440,7 +440,7 @@
   "image": "tannery.better-gear.jpg"
  },
  "tannery.extra-workplace": {
-  "meshHash": "e0199d663583d927",
+  "meshHash": "687fd105db16b5b3",
   "image": "tannery.extra-workplace.jpg"
  },
  "tool-axe": {
@@ -560,7 +560,7 @@
   "image": "weaver.jpg"
  },
  "weaver.better-gear": {
-  "meshHash": "c2b87cebb6e3ae66",
+  "meshHash": "38acb32cbda10412",
   "image": "weaver.better-gear.jpg"
  },
  "weaver.extra-workplace": {

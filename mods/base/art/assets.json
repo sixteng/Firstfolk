@@ -7599,19 +7599,19 @@
    "variants": [
     {
      "file": "models/mill.better-gear/v0.glb",
-     "tris": 2396,
+     "tris": 2212,
      "bounds": {
-      "min": [-0.4119, -0.0046, -0.3733],
-      "max": [0.4117, 0.6217, 0.3004]
+      "min": [-0.4141, -0.0046, -0.3809],
+      "max": [0.4121, 0.6257, 0.3004]
      },
      "sockets": {}
     },
     {
      "file": "models/mill.better-gear/v1.glb",
-     "tris": 1912,
+     "tris": 2028,
      "bounds": {
-      "min": [-0.4151, -0.006, -0.3827],
-      "max": [0.4182, 0.6233, 0.3002]
+      "min": [-0.4098, -0.006, -0.3758],
+      "max": [0.4029, 0.6236, 0.3002]
      },
      "sockets": {}
     },
@@ -7626,10 +7626,10 @@
     },
     {
      "file": "models/mill.better-gear/v3.glb",
-     "tris": 2096,
+     "tris": 2028,
      "bounds": {
-      "min": [-0.4125, -0.0072, -0.3746],
-      "max": [0.4125, 0.6148, 0.3024]
+      "min": [-0.3996, -0.0072, -0.3777],
+      "max": [0.4, 0.627, 0.3024]
      },
      "sockets": {}
     }
@@ -7638,7 +7638,7 @@
    "no_windows": true,
    "source": "art/assets/extensions/mill.better-gear.py",
    "reference": "art/reference/mill.better-gear.jpg",
-   "meshHash": "fac80d48dd7dbcab",
+   "meshHash": "662202e8593b19d2",
    "maxStage": 5
   },
   "mill.extra-workplace": {
@@ -12660,72 +12660,72 @@
    "variants": [
     {
      "file": "models/tannery.extra-workplace/v0.glb",
-     "tris": 1648,
+     "tris": 1864,
      "bounds": {
-      "min": [-0.4095, -0.033, -0.3918],
-      "max": [0.4169, 0.5733, 0.3333]
+      "min": [-0.3765, -0.0498, -0.2812],
+      "max": [0.365, 0.4875, 0.32]
      },
      "sockets": {
       "socket_smoke_0": {
-       "pos": [-0.15, 0.1, 0.1],
+       "pos": [-0.195, 0.125, 0.09],
        "yaw": 0.0
       },
       "socket_work_0": {
-       "pos": [-0.25, 0.0, 0.375],
+       "pos": [-0.225, 0.0, 0.38],
        "yaw": 3.1416
       }
      }
     },
     {
      "file": "models/tannery.extra-workplace/v1.glb",
-     "tris": 1744,
+     "tris": 1760,
      "bounds": {
-      "min": [-0.4121, -0.0382, -0.3824],
-      "max": [0.4109, 0.5591, 0.3397]
+      "min": [-0.365, -0.0497, -0.2676],
+      "max": [0.3756, 0.4875, 0.3199]
      },
      "sockets": {
       "socket_smoke_0": {
-       "pos": [0.15, 0.1, 0.1],
+       "pos": [0.195, 0.125, 0.09],
        "yaw": -0.0
       },
       "socket_work_0": {
-       "pos": [0.25, 0.0, 0.375],
+       "pos": [0.225, 0.0, 0.38],
        "yaw": -3.1416
       }
      }
     },
     {
      "file": "models/tannery.extra-workplace/v2.glb",
-     "tris": 1648,
+     "tris": 1864,
      "bounds": {
-      "min": [-0.4159, -0.0373, -0.3885],
-      "max": [0.4138, 0.5737, 0.3287]
+      "min": [-0.369, -0.0514, -0.2687],
+      "max": [0.365, 0.4875, 0.3181]
      },
      "sockets": {
       "socket_smoke_0": {
-       "pos": [-0.15, 0.1, 0.1],
+       "pos": [-0.195, 0.125, 0.09],
        "yaw": 0.0
       },
       "socket_work_0": {
-       "pos": [-0.25, 0.0, 0.375],
+       "pos": [-0.225, 0.0, 0.38],
        "yaw": 3.1416
       }
      }
     },
     {
      "file": "models/tannery.extra-workplace/v3.glb",
-     "tris": 1832,
+     "tris": 1864,
      "bounds": {
-      "min": [-0.4126, -0.0381, -0.3822],
-      "max": [0.4127, 0.5591, 0.3285]
+      "min": [-0.365, -0.0489, -0.2711],
+      "max": [0.3654, 0.4875, 0.322]
      },
      "sockets": {
       "socket_smoke_0": {
-       "pos": [0.15, 0.1, 0.1],
+       "pos": [0.195, 0.125, 0.09],
        "yaw": -0.0
       },
       "socket_work_0": {
-       "pos": [0.25, 0.0, 0.375],
+       "pos": [0.225, 0.0, 0.38],
        "yaw": -3.1416
       }
      }
@@ -12741,7 +12741,7 @@
    },
    "source": "art/assets/extensions/tannery.extra-workplace.py",
    "reference": "art/reference/tannery.extra-workplace.jpg",
-   "meshHash": "e0199d663583d927",
+   "meshHash": "687fd105db16b5b3",
    "maxStage": 5
   },
   "tool-axe": {
@@ -16951,72 +16951,56 @@
    "variants": [
     {
      "file": "models/weaver.better-gear/v0.glb",
-     "tris": 1604,
+     "tris": 2084,
      "bounds": {
-      "min": [-0.4083, -0.0069, -0.3798],
-      "max": [0.4093, 0.636, 0.3671]
+      "min": [-0.4142, -0.0061, -0.3963],
+      "max": [0.4139, 0.6095, 0.3004]
      },
      "sockets": {
-      "socket_hub_0": {
-       "pos": [0.0062, 0.215, 0.16],
-       "yaw": 1.5708
-      },
       "socket_work_0": {
-       "pos": [0.0, 0.0, 0.385],
+       "pos": [0.055, 0.0, 0.325],
        "yaw": 0.0
       }
      }
     },
     {
      "file": "models/weaver.better-gear/v1.glb",
-     "tris": 1788,
+     "tris": 2320,
      "bounds": {
-      "min": [-0.4064, -0.0076, -0.3792],
-      "max": [0.4059, 0.637, 0.3025]
+      "min": [-0.4113, -0.0096, -0.3946],
+      "max": [0.4111, 0.6095, 0.3025]
      },
      "sockets": {
-      "socket_hub_0": {
-       "pos": [0.0246, 0.215, 0.16],
-       "yaw": -1.5708
-      },
       "socket_work_0": {
-       "pos": [-0.0, 0.0, 0.385],
+       "pos": [-0.055, 0.0, 0.325],
        "yaw": -0.0
       }
      }
     },
     {
      "file": "models/weaver.better-gear/v2.glb",
-     "tris": 1720,
+     "tris": 2200,
      "bounds": {
-      "min": [-0.3947, -0.0056, -0.3787],
-      "max": [0.3992, 0.6371, 0.3671]
+      "min": [-0.4002, -0.0053, -0.3944],
+      "max": [0.4055, 0.609, 0.3018]
      },
      "sockets": {
-      "socket_hub_0": {
-       "pos": [0.0004, 0.215, 0.16],
-       "yaw": 1.5708
-      },
       "socket_work_0": {
-       "pos": [0.0, 0.0, 0.385],
+       "pos": [0.055, 0.0, 0.325],
        "yaw": 0.0
       }
      }
     },
     {
      "file": "models/weaver.better-gear/v3.glb",
-     "tris": 1788,
+     "tris": 2136,
      "bounds": {
-      "min": [-0.4063, -0.0088, -0.3768],
-      "max": [0.4058, 0.6296, 0.302]
+      "min": [-0.4129, -0.004, -0.3967],
+      "max": [0.412, 0.6046, 0.302]
      },
      "sockets": {
-      "socket_hub_0": {
-       "pos": [0.031, 0.215, 0.16],
-       "yaw": -1.5708
-      },
       "socket_work_0": {
-       "pos": [-0.0, 0.0, 0.385],
+       "pos": [-0.055, 0.0, 0.325],
        "yaw": -0.0
       }
      }
@@ -17024,16 +17008,9 @@
    ],
    "name": "Flying shuttle",
    "no_windows": true,
-   "effects": {
-    "hub_0": {
-     "motion": "pump",
-     "speed": 1.2,
-     "amount": 0.24
-    }
-   },
    "source": "art/assets/extensions/weaver.better-gear.py",
    "reference": "art/reference/weaver.better-gear.jpg",
-   "meshHash": "c2b87cebb6e3ae66",
+   "meshHash": "38acb32cbda10412",
    "maxStage": 5
   },
   "weaver.extra-workplace": {

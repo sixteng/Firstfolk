@@ -22,7 +22,7 @@ META = {
 
 def build(a):
     p, r, v = a.p, a.rng, a.variant
-    roof = ("tile", "thatch", "thatch", "tile")[v % 4]
+    roof = ("thatch", "plank", "thatch", "plank")[v % 4]
     n_stones = (3, 2, 3, 2)[v % 4]
     a.mirror = v % 2 == 1
 
