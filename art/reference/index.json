@@ -1,6 +1,6 @@
 {
  "bakery": {
-  "meshHash": "c17ec0bea5fbd434",
+  "meshHash": "7e3b97d9fb5097be",
   "image": "bakery.jpg"
  },
  "beer": {
@@ -12,7 +12,7 @@
   "image": "bread.jpg"
  },
  "brewery": {
-  "meshHash": "17fb24687ee9c444",
+  "meshHash": "f7acfd8dd6030670",
   "image": "brewery.jpg"
  },
  "bricks": {
@@ -24,8 +24,12 @@
   "image": "bush.jpg"
  },
  "butcher": {
-  "meshHash": "250845412ae8f229",
+  "meshHash": "2fdab248cab66f94",
   "image": "butcher.jpg"
+ },
+ "butcher.extra-workplace": {
+  "meshHash": "05f6ed2e763b19c3",
+  "image": "butcher.extra-workplace.jpg"
  },
  "caravan": {
   "meshHash": "369b1f908173847b",
@@ -36,7 +40,7 @@
   "image": "charcoal.jpg"
  },
  "charcoal-burner": {
-  "meshHash": "1c0f10619cbb92e9",
+  "meshHash": "65fd3e3e38d8dd3e",
   "image": "charcoal-burner.jpg"
  },
  "charter": {
@@ -68,7 +72,7 @@
   "image": "clay-outcrop-3.jpg"
  },
  "clay-pit": {
-  "meshHash": "5f355909302fd44f",
+  "meshHash": "eda9378779c761c8",
   "image": "clay-pit.jpg"
  },
  "cloth": {
@@ -80,7 +84,7 @@
   "image": "coal.jpg"
  },
  "coal-mine": {
-  "meshHash": "c06b20cef0c4e1d5",
+  "meshHash": "7b17fa04a569564d",
   "image": "coal-mine.jpg"
  },
  "depot-0": {
@@ -95,8 +99,24 @@
   "meshHash": "236bb5727cd6533c",
   "image": "depot-2.jpg"
  },
+ "ext.better-gear": {
+  "meshHash": "82db86760cb6a71e",
+  "image": "ext.better-gear.jpg"
+ },
+ "ext.extra-workplace": {
+  "meshHash": "a3258647d0bebdab",
+  "image": "ext.extra-workplace.jpg"
+ },
+ "ext.porter-station": {
+  "meshHash": "0eae2eeb53dcac60",
+  "image": "ext.porter-station.jpg"
+ },
+ "ext.storage-shed": {
+  "meshHash": "18add42a9f81dcbd",
+  "image": "ext.storage-shed.jpg"
+ },
  "farm": {
-  "meshHash": "2e8d48b71ef91c30",
+  "meshHash": "f22f2e2c1f71f451",
   "image": "farm.jpg"
  },
  "field-wheat-0": {
@@ -140,7 +160,7 @@
   "image": "fish.jpg"
  },
  "fisher": {
-  "meshHash": "7938500cf0d62693",
+  "meshHash": "3ecff1ca9df08eb5",
   "image": "fisher.jpg"
  },
  "flour": {
@@ -152,7 +172,7 @@
   "image": "flowers.jpg"
  },
  "forester": {
-  "meshHash": "62f346bf84be49ef",
+  "meshHash": "e6c22f29b4ea2adb",
   "image": "forester.jpg"
  },
  "foundation-cap": {
@@ -248,7 +268,7 @@
   "image": "iron.jpg"
  },
  "iron-mine": {
-  "meshHash": "e571edf6e5432135",
+  "meshHash": "21574910449ab751",
   "image": "iron-mine.jpg"
  },
  "iron-ore": {
@@ -256,7 +276,7 @@
   "image": "iron-ore.jpg"
  },
  "kiln": {
-  "meshHash": "1b5cccf9e29527a6",
+  "meshHash": "54ffada42af20fa7",
   "image": "kiln.jpg"
  },
  "lantern": {
@@ -276,7 +296,7 @@
   "image": "meat.jpg"
  },
  "mill": {
-  "meshHash": "ce97945642e6d305",
+  "meshHash": "5a6e8340951a9ca4",
   "image": "mill.jpg"
  },
  "mountain-depot-0": {
@@ -292,7 +312,7 @@
   "image": "offcuts.jpg"
  },
  "pig-farm": {
-  "meshHash": "b5ebf18890f4a32d",
+  "meshHash": "9169b0f2244af059",
   "image": "pig-farm.jpg"
  },
  "pigs": {
@@ -312,11 +332,11 @@
   "image": "preserved-food.jpg"
  },
  "prospector": {
-  "meshHash": "5d950c61590bb5aa",
+  "meshHash": "675e1b5fef2c6934",
   "image": "prospector.jpg"
  },
  "quarry": {
-  "meshHash": "031fd22a2905e500",
+  "meshHash": "ac97a6ee79c709d0",
   "image": "quarry.jpg"
  },
  "reeds": {
@@ -332,11 +352,11 @@
   "image": "salt.jpg"
  },
  "salt-works": {
-  "meshHash": "a6f5968fb9ba9823",
+  "meshHash": "6c3356c618018fba",
   "image": "salt-works.jpg"
  },
  "sawmill": {
-  "meshHash": "3830ac9b8cf587c7",
+  "meshHash": "06c7bd425aa68dd2",
   "image": "sawmill.jpg"
  },
  "searched-dot": {
@@ -352,15 +372,15 @@
   "image": "settler-pose.jpg"
  },
  "sheep-farm": {
-  "meshHash": "c6f45f7f6c934b17",
+  "meshHash": "92aa07ae6345fa2e",
   "image": "sheep-farm.jpg"
  },
  "smelter": {
-  "meshHash": "092224cb502b6fef",
+  "meshHash": "ec2d53860d633b98",
   "image": "smelter.jpg"
  },
  "smokehouse": {
-  "meshHash": "0888ecb1962921db",
+  "meshHash": "eb1839232862ba31",
   "image": "smokehouse.jpg"
  },
  "stake-coal-1": {
@@ -424,7 +444,7 @@
   "image": "stump.jpg"
  },
  "tannery": {
-  "meshHash": "f463294c51670fbf",
+  "meshHash": "a417113207b1e1db",
   "image": "tannery.jpg"
  },
  "tool-axe": {
@@ -468,7 +488,7 @@
   "image": "tools.jpg"
  },
  "toolsmith": {
-  "meshHash": "ba343429a2af6dfc",
+  "meshHash": "c4dd7f5754c932de",
   "image": "toolsmith.jpg"
  },
  "trade-house": {
@@ -536,15 +556,15 @@
   "image": "weapons.jpg"
  },
  "weaponsmith": {
-  "meshHash": "129d168b88968b3d",
+  "meshHash": "8020d1e712b468e8",
   "image": "weaponsmith.jpg"
  },
  "weaver": {
-  "meshHash": "5edd45e1c49352a5",
+  "meshHash": "5650a4827190fa4e",
   "image": "weaver.jpg"
  },
  "well": {
-  "meshHash": "235fdc32f0eb45ee",
+  "meshHash": "efc20490d552c0ce",
   "image": "well.jpg"
  },
  "wheat": {
@@ -552,7 +572,7 @@
   "image": "wheat.jpg"
  },
  "woodcutter": {
-  "meshHash": "91c852adbfa5618b",
+  "meshHash": "693f57a8a2b6ed64",
   "image": "woodcutter.jpg"
  },
  "wooden-tools": {
@@ -560,8 +580,12 @@
   "image": "wooden-tools.jpg"
  },
  "woodworker": {
-  "meshHash": "6c14e74f9e950879",
+  "meshHash": "81a79b3a44b7e5a7",
   "image": "woodworker.jpg"
+ },
+ "woodworker.extra-workplace": {
+  "meshHash": "8234b5c9763764eb",
+  "image": "woodworker.extra-workplace.jpg"
  },
  "wool": {
   "meshHash": "18f14a59f25aa308",

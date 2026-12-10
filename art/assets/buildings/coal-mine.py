@@ -79,3 +79,8 @@ def build(a):
     a.socket("door", (ax, face - .35, 0))
     a.socket("entry", (ax, face - 1.35, 0))
     mn.site(p, ax, face - .4, 1.4, .8, seed=v)
+
+
+# batch 9: extension sockets ext_0..ext_3 (art/tools/parts/extensions.py)
+from parts import extensions as _ext  # noqa: E402
+build = _ext.with_sockets(build, META["id"])

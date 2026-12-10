@@ -129,3 +129,8 @@ def build(a):
     W = (bx + bw / 2) - (hx - hw / 2)
     cx = ((bx + bw / 2) + (hx - hw / 2)) / 2
     st.site(p, W, bd, z0, bh + .4, cx=cx, cy=by - .05, planks_at=(-.3, -1.6), stones_at=(1.2, -1.2), n_planks=10, n_stones=8)
+
+
+# batch 9: extension sockets ext_0..ext_3 (art/tools/parts/extensions.py)
+from parts import extensions as _ext  # noqa: E402
+build = _ext.with_sockets(build, META["id"])

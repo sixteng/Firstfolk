@@ -185,3 +185,8 @@ def build(a):
     a.socket("entry", (door_x, -d / 2 - 1.15, 0))
     st.site(p, sx1 - cx + w / 2, d, z0, hgt + pitch * .5, cx=(cx - w / 2 + sx1) / 2,
             planks_at=(cx - w / 2 - .6, -d / 2 + .2), stones_at=(sx0 + .1, -d / 2 - .8), n_planks=8, n_stones=5)
+
+
+# batch 9: extension sockets ext_0..ext_3 (art/tools/parts/extensions.py)
+from parts import extensions as _ext  # noqa: E402
+build = _ext.with_sockets(build, META["id"])
