@@ -21,6 +21,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![charcoal-burner](charcoal-burner.jpg)
 
+### Charter (`charter`)
+
+![charter](charter.jpg)
+
 ### Clay pit (`clay-pit`)
 
 ![clay-pit](clay-pit.jpg)
@@ -470,6 +474,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 ### Caravan (pack donkey) (`caravan`)
 
 ![caravan](caravan.jpg)
+
+### Charter pennant (`charter-pennant`)
+
+![charter-pennant](charter-pennant.jpg)
 
 ### Terrace capstones (`foundation-cap`)
 
