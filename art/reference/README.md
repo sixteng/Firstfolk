@@ -9,9 +9,25 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![bakery](bakery.jpg)
 
+### Proofing room (`bakery.better-gear`)
+
+![bakery.better-gear](bakery.better-gear.jpg)
+
+### Second oven (`bakery.extra-workplace`)
+
+![bakery.extra-workplace](bakery.extra-workplace.jpg)
+
 ### Brewery (`brewery`)
 
 ![brewery](brewery.jpg)
+
+### Mash tun (`brewery.better-gear`)
+
+![brewery.better-gear](brewery.better-gear.jpg)
+
+### Second copper (`brewery.extra-workplace`)
+
+![brewery.extra-workplace](brewery.extra-workplace.jpg)
 
 ### Butcher (`butcher`)
 
@@ -24,6 +40,14 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 ### Charcoal burner (`charcoal-burner`)
 
 ![charcoal-burner](charcoal-burner.jpg)
+
+### Turf cover (`charcoal-burner.better-gear`)
+
+![charcoal-burner.better-gear](charcoal-burner.better-gear.jpg)
+
+### Second kiln mound (`charcoal-burner.extra-workplace`)
+
+![charcoal-burner.extra-workplace](charcoal-burner.extra-workplace.jpg)
 
 ### Charter (`charter`)
 
@@ -101,6 +125,14 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![kiln](kiln.jpg)
 
+### Clay press (`kiln.better-gear`)
+
+![kiln.better-gear](kiln.better-gear.jpg)
+
+### Second kiln (`kiln.extra-workplace`)
+
+![kiln.extra-workplace](kiln.extra-workplace.jpg)
+
 ### Mill (`mill`)
 
 ![mill](mill.jpg)
@@ -145,9 +177,21 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![smelter](smelter.jpg)
 
+### Bellows (`smelter.better-gear`)
+
+![smelter.better-gear](smelter.better-gear.jpg)
+
+### Additional furnace (`smelter.extra-workplace`)
+
+![smelter.extra-workplace](smelter.extra-workplace.jpg)
+
 ### Smokehouse (`smokehouse`)
 
 ![smokehouse](smokehouse.jpg)
+
+### Second smoke room (`smokehouse.extra-workplace`)
+
+![smokehouse.extra-workplace](smokehouse.extra-workplace.jpg)
 
 ### Tannery (`tannery`)
 
@@ -156,6 +200,14 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 ### Toolsmith (`toolsmith`)
 
 ![toolsmith](toolsmith.jpg)
+
+### Additional anvil tools (`toolsmith.better-gear`)
+
+![toolsmith.better-gear](toolsmith.better-gear.jpg)
+
+### Second anvil (`toolsmith.extra-workplace`)
+
+![toolsmith.extra-workplace](toolsmith.extra-workplace.jpg)
 
 ### Trade house (`trade-house`)
 
@@ -168,6 +220,14 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 ### Weaponsmith (`weaponsmith`)
 
 ![weaponsmith](weaponsmith.jpg)
+
+### Additional anvil tools (`weaponsmith.better-gear`)
+
+![weaponsmith.better-gear](weaponsmith.better-gear.jpg)
+
+### Second anvil (`weaponsmith.extra-workplace`)
+
+![weaponsmith.extra-workplace](weaponsmith.extra-workplace.jpg)
 
 ### Weaver (`weaver`)
 
