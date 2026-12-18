@@ -338,8 +338,23 @@ export interface ProductionSnapshot {
   sites: SiteSnapshot[];
 }
 
+/** See 'production/dayReport'. Goods and statuses with 0 are left out. */
+export interface ProductionDayReport {
+  day: number;
+  made: Record<string, number>;
+  used: Record<string, number>;
+  /** Buildings by status name (Working, NoTools, …), construction sites included. */
+  status: Record<string, number>;
+}
+
 declare module '@game/sim' {
   interface SimEvents {
+    /**
+     * Sent at the start of each day for the day before: units made and used by
+     * every standing building, by good, and how many buildings are in each
+     * status now. For statistics; nothing in the game depends on it.
+     */
+    'production/dayReport': ProductionDayReport;
     /** A building finished a cycle. */
     'production/produced': { building: number; recipe: string };
     /** A construction site was finished: the building starts hiring. */
@@ -490,6 +505,28 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
       history[b] = new Array<number>(HISTORY_DAYS * stride).fill(0);
     const days = history[b]!;
     days[(s.day % HISTORY_DAYS) * stride + offset]! += amount;
+  }
+
+  /** Settlement-wide totals of one day still in the buildings' history (see 'production/dayReport'). */
+  function dayReport(s: ProductionState, day: number): ProductionDayReport {
+    const made: Record<string, number> = {};
+    const used: Record<string, number> = {};
+    const status: Record<string, number> = {};
+    const add = (to: Record<string, number>, key: string, n: number) => {
+      if (n > 0) to[key] = (to[key] ?? 0) + n;
+    };
+    for (let b = 0; b < s.type.length; b++) {
+      if (s.type[b] === REMOVED) continue;
+      add(status, STATUS_NAMES[s.status[b] as Status], 1);
+      const def = s.tables.buildings[s.type[b]!]!;
+      const days = s.history?.[b];
+      const stride = def.doorstepGoods.length + def.bufferGoods.length + STATUS_COUNT;
+      if (days?.length !== HISTORY_DAYS * stride) continue;
+      const at = (day % HISTORY_DAYS) * stride;
+      def.doorstepGoods.forEach((good, i) => add(made, good, days[at + i]!));
+      def.bufferGoods.forEach((good, i) => add(used, good, days[at + def.doorstepGoods.length + i]!));
+    }
+    return { day, made, used, status };
   }
 
   /** Take `amount` from a buffer, oldest batches first. */
@@ -1702,6 +1739,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
 
       'time/dayStarted'(s, { day }, ctx) {
         s.day = day;
+        if (day > 0) ctx.emit('production/dayReport', dayReport(s, day - 1));
         // A new day's slot starts empty.
         s.history?.forEach((days) => {
           if (!days) return;

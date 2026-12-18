@@ -295,6 +295,7 @@ export class Simulation {
   hash(): number {
     const h = new Hasher().u32(this._tick);
     for (const entry of this.entries) {
+      if (entry.module.unhashed) continue;
       h.string(entry.module.id).bytes(entry.rng.state);
       entry.module.hash(entry.state, h);
     }

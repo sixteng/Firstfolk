@@ -95,6 +95,9 @@ packages/
              defeat (too few settlers, or the HQ empty a season). Every number is
              config; outcome.defeat=false is the sandbox. Difficulty presets live
              in game/src/sim/difficulty.ts.
+  history/   History module: one sample a game day (settlers, porters, buildings by
+             status, goods in stock, made and used) for the Statistics window
+             (query `daily-stats`). Unhashed: statistics never change a hash.
   resources/ Resources module: gives production the map's resources (deposits that
              run dry, trees to fell, fish stocks per water body, winter ice). A
              source's areaRange says how far a work area may move (`work-area`).

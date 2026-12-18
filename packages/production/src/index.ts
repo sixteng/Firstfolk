@@ -24,6 +24,7 @@ export {
   type ExtensionType,
   type SiteSnapshot,
   type ProductionConfig,
+  type ProductionDayReport,
   type ProductionSnapshot,
   type ProductionState,
 } from './production';

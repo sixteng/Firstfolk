@@ -1,3 +1,4 @@
+import { historyModule } from '@game/history';
 import { knowledgeModule } from '@game/knowledge';
 import { logisticsModule } from '@game/logistics';
 import { outcomeModule } from '@game/outcome';
@@ -60,6 +61,7 @@ export function gameModules(mods: readonly GameMod[]): AnyModule[] {
     charterModule,
     createUnlocksModule(unlockRules(production)),
     outcomeModule,
+    historyModule,
     erasModule,
   ];
 }

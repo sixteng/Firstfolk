@@ -1,5 +1,6 @@
 import type { CostField, PathfindingService } from '@game/pathfinding';
 // Type-only: the Network interface is declared by its consumer, production.
+import type { LedgerService } from '@game/history';
 import type { NetworkService } from '@game/production';
 // Type-only: declared by trade, which reads the stock lines (and wears trade routes).
 import type { StockLine, StockLineService } from '@game/trade';
@@ -2133,7 +2134,7 @@ function unservedIn(ctx: Ctx, field: CostField, radius: number): number[] {
 export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
   id: 'logistics',
   needs: ['time', 'world', 'pathfinding'],
-  provides: ['network', 'stockLines', 'stores'],
+  provides: ['network', 'stockLines', 'stores', 'ledger'],
   defaults: LOGISTICS_DEFAULTS,
 
   init(ctx) {
@@ -2300,6 +2301,28 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       areas: () =>
         liveAreas(s, ctx).map((d) => ({ col: s.dCol[d]!, row: s.dRow[d]!, radius: level(s, ctx, d).radius })),
     } satisfies StoresService,
+    ledger: {
+      stockTotals() {
+        const out: Record<string, number> = {};
+        s.goods.forEach((good, g) => {
+          let n = 0;
+          for (const d of liveDepots(s)) n += val(s.dStock, d, g) + val(s.dIncoming, d, g);
+          if (n > 0) out[good] = n;
+        });
+        return out;
+      },
+      transport() {
+        let porters = 0;
+        let busy = 0;
+        for (const st of s.pState) {
+          if (st >= Porter.Idle) porters++;
+          if (st > Porter.Idle) busy++;
+        }
+        let piles = 0;
+        for (const row of s.sPile) piles += sum(row);
+        return { porters, busy, waiting: s.rOpen.reduce((a, b) => a + b, 0), piles };
+      },
+    } satisfies LedgerService,
   }),
 
   tick(s, ctx) {

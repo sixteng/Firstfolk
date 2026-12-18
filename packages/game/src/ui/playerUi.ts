@@ -16,6 +16,7 @@ import { icon } from './icons';
 import { statsBody, STATS_CSS, type BuildingStats } from './statsView';
 import { depotKind, depotName, kindOf, SPECIAL_KINDS } from './kinds';
 import type { DepotSnapshot } from '@game/logistics';
+import { createStatsWindow, STATS_WINDOW_CSS } from './statsWindow';
 import { createStockWindow, STOCK_CSS } from './stockWindow';
 import { recipeRows } from './recipeView';
 import { hexDistance, offsetToAxial, type Offset } from '@game/world';
@@ -90,7 +91,7 @@ export interface PlayerUiHost {
 }
 
 /** The keys the player UI answers to (the player may rebind them). */
-export type UiKey = 'build' | 'network' | 'stock' | 'minerals' | 'rotate' | 'pause';
+export type UiKey = 'build' | 'network' | 'stock' | 'minerals' | 'rotate' | 'pause' | 'stats';
 
 /** The simulation's real-time clock, as the worker reports it. */
 export interface ClockState {
@@ -176,7 +177,15 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     el(
       'style',
       {},
-      UI_CSS + NETWORK_CSS + STOCK_CSS + STATS_CSS + GOALS_CSS + ALERTS_CSS + CHARTER_CSS + EXTENSION_CSS,
+      UI_CSS +
+        NETWORK_CSS +
+        STOCK_CSS +
+        STATS_CSS +
+        STATS_WINDOW_CSS +
+        GOALS_CSS +
+        ALERTS_CSS +
+        CHARTER_CSS +
+        EXTENSION_CSS,
     ),
   );
 
@@ -281,6 +290,24 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     () => snap.logistics?.goods ?? [],
     catalog,
   );
+  /** The Statistics window (key Tab). It never pauses the game. */
+  let statusCursor = 0;
+  const statsWindow = createStatsWindow({
+    query: (line) => query(line),
+    goodName,
+    calendar: () => ({
+      daysPerSeason: snap.time?.daysPerSeason ?? 8,
+      seasons: snap.time?.seasons ?? ['spring', 'summer', 'autumn', 'winter'],
+    }),
+    showStatus(name) {
+      const status = Status[name as keyof typeof Status];
+      const things = index.things.filter((t) => t.kind === 'building' && t.info.status === status);
+      if (things.length === 0) return say('None of them right now');
+      showThing(things[statusCursor++ % things.length]!);
+    },
+    keyHint: host.keyName('stats'),
+    onClose: () => renderTop(true),
+  });
   /** The settlement's era and its goals. */
   const goals = createGoalsPanel();
   /** Warnings (supplies running low, an empty HQ, cold homes) as a list on the right. */
@@ -297,6 +324,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     info,
     stock.element,
     netPanel,
+    statsWindow.element,
     // After the network panel and stock window: its CSS hides it while either is open.
     goals.element,
     alertList.element,
@@ -599,7 +627,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   /** Goods a supply chip shows the picture of. */
   const SUPPLY_ICONS: Record<string, string> = { food: 'bread', firewood: 'firewood', tools: 'tools' };
 
-  function renderTop(): void {
+  function renderTop(force = false): void {
     const d = snap.time?.date;
     const perSeason = snap.time?.daysPerSeason ?? 0;
     const nets = snap.population?.networks ?? [];
@@ -637,9 +665,11 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       onTheRoad,
       supplies,
       settlersTitle,
+      index.founded,
+      statsWindow.isOpen(),
     ]);
     drawSpeeds();
-    if (key === lastTop) return;
+    if (key === lastTop && !force) return;
     lastTop = key;
 
     const chip = (text: string, title: string, extra: Node[] = [], cls = '', onclick?: () => void) => {
@@ -691,6 +721,17 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         icon('depot', ''),
       ]),
     );
+    if (index.founded) {
+      const statsChip = chip(
+        'Statistics',
+        `The settlement day by day (${host.keyName('stats')})`,
+        [],
+        statsWindow.isOpen() ? 'on' : '',
+        () => toggleStats(),
+      );
+      statsChip.classList.add('stats');
+      parts.push(statsChip);
+    }
     topbar.replaceChildren(...parts);
   }
   let lastTop = '';
@@ -1147,6 +1188,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     if (host.isKey('pause', e) && !e.repeat) {
       e.preventDefault();
       togglePause();
+    } else if (host.isKey('stats', e)) {
+      e.preventDefault();
+      toggleStats();
     } else if (host.isKey('build', e)) {
       togglePalette();
     } else if (!palette.hidden && /^[1-9]$/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) {
@@ -2175,6 +2219,14 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     renderBuildBar();
   }
 
+  function toggleStats(): void {
+    if (statsWindow.isOpen()) statsWindow.close();
+    else {
+      statsWindow.open();
+      renderTop(true);
+    }
+  }
+
   function toggleNetwork(): void {
     networkOpen = !networkOpen;
     netPanel.hidden = !networkOpen;
@@ -2586,6 +2638,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       const m = snapshot.modules;
       snap = uiSnapshot(snapshot);
       netName = networkNamer(snap.logistics?.depots ?? []);
+      if (snap.time) statsWindow.onDay(Math.floor(snap.time.tick / Math.max(1, snap.time.ticksPerDay)));
       const wasFounded = started ? index.founded : null;
       started = true;
       index = new MapIndex(snap);
@@ -2636,7 +2689,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       refreshHighlights();
     },
     cancel: () => {
-      if (linking !== null) stopLinking();
+      if (statsWindow.isOpen()) statsWindow.close();
+      else if (linking !== null) stopLinking();
       else if (moving) stopMoving();
       else if (placing) stopPlacing();
       else if (!palette.hidden) togglePalette();

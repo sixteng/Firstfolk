@@ -77,6 +77,12 @@ export interface SimModule<State, Config extends object> {
   readonly queries?: Readonly<Record<string, ConsoleQuery<State, Config>>>;
   /** Event handlers. */
   readonly on?: EventHandlers<State, Config>;
+  /**
+   * Statistics only: nothing in the game reads this module's state, so the
+   * state hash leaves it out entirely (its id and random generator too).
+   * Adding or removing such a module keeps every hash, replays included.
+   */
+  readonly unhashed?: boolean;
   /** Feed all state that affects the game into the hash. */
   hash(state: State, h: Hasher): void;
   /** Data the main thread needs to draw this module. Plain data and typed arrays only. */

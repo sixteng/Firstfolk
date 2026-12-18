@@ -45,6 +45,8 @@ export interface TimeSnapshot {
   /** Calendar lengths, so the renderer can place the sun and the season. */
   ticksPerDay: number;
   daysPerSeason: number;
+  /** Season names in order (a year is daysPerSeason times as many days). */
+  seasons: string[];
 }
 
 /** Wake-ups as parallel arrays, kept sorted by (tick, seq). */
@@ -152,5 +154,6 @@ export const timeModule = defineModule<TimeState, TimeConfig>({
     date: dateAt(state.tick, ctx.config),
     ticksPerDay: ctx.config.ticksPerDay,
     daysPerSeason: ctx.config.daysPerSeason,
+    seasons: [...ctx.config.seasons],
   }),
 });

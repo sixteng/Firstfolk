@@ -1,0 +1,16 @@
+{
+  "name": "@game/history",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "History module: one sample a game day of the settlement's goods, buildings, settlers and transport, for the Statistics window. Kept out of the state hash: nothing in the game depends on it.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@game/outcome": "*",
+    "@game/production": "*",
+    "@game/sim": "*",
+    "@game/time": "*"
+  }
+}

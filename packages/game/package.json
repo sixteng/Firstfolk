@@ -12,6 +12,7 @@
   "dependencies": {
     "@game/charter": "*",
     "@game/eras": "*",
+    "@game/history": "*",
     "@game/knowledge": "*",
     "@game/logistics": "*",
     "@game/mod-base": "*",

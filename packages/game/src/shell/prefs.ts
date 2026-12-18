@@ -31,6 +31,7 @@ export const KEY_ACTIONS = [
   { id: 'menu', label: 'Cancel, close a panel; with nothing open, the game menu', key: 'Escape' },
   { id: 'pause', label: 'Pause or resume the game', key: 'Space' },
   { id: 'build', label: 'Open or close the build menu', key: 'KeyB' },
+  { id: 'stats', label: 'Open or close the Statistics window', key: 'Tab' },
   { id: 'network', label: 'Open or close the network panel', key: 'KeyN' },
   { id: 'stock', label: "Open or close the selected depot's stock", key: 'KeyI' },
   { id: 'minerals', label: 'Show or hide prospecting markers and the Minerals map layer', key: 'KeyM' },

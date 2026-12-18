@@ -37,7 +37,7 @@ export const UI_CSS = `
 #ui-top > * { pointer-events: auto; }
 #ui-top button.ff-chip { cursor: pointer; background: rgb(58 42 28 / 0.82); border: 2px solid var(--ff-timber-dark);
   padding: 3px 10px 3px 4px; font: 700 13px/1 var(--ff-font); box-shadow: none; text-shadow: none; color: var(--ff-cream); }
-#ui-top button.ff-chip:hover { border-color: var(--ff-gold); }
+#ui-top button.ff-chip:hover, #ui-top button.ff-chip.on { border-color: var(--ff-gold); }
 #ui-top .ff-chip.warn { background: rgb(122 88 24 / 0.92); border-color: var(--ff-thatch); }
 #ui-top .ff-chip.danger { background: rgb(142 63 43 / 0.94); border-color: var(--ff-tile-dark); }
 #ui-top .ff-chip.date { padding-left: 10px; gap: 8px; }

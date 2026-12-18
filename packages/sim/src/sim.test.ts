@@ -139,6 +139,29 @@ describe('Simulation', () => {
     expect(run(1, commands).hash()).toBe(run(1, commands).hash());
   });
 
+  it('leaves an unhashed module out of the hash', () => {
+    const watcher = defineModule({
+      id: 'watcher',
+      needs: ['counter'],
+      defaults: {},
+      unhashed: true,
+      init: () => ({ seen: 0 }),
+      tick(state, ctx) {
+        state.seen = ctx.service('counter').value();
+      },
+      hash: (state, h) => h.i32(state.seen),
+    });
+    const sim = new Simulation({
+      seed: 1,
+      modules: [counterModule, readerModule, watcher],
+      config: [{ counter: { step: 2 } }],
+    });
+    for (const c of commands) sim.enqueue(c);
+    for (let i = 0; i < 500; i++) sim.step();
+    expect(sim.stateOf<{ seen: number }>('watcher').seen).toBeGreaterThan(0);
+    expect(sim.hash()).toBe(run(1, commands).hash());
+  });
+
   it('changes the hash when the seed or the commands change', () => {
     const base = run(1, commands).hash();
     expect(run(2, commands).hash()).not.toBe(base);
