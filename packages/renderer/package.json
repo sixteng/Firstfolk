@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Renderer interface and the three.js implementation. The only package that knows about three.js.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./networkColours": "./src/networkColours.ts"
   },
   "dependencies": {
     "@game/knowledge": "*",

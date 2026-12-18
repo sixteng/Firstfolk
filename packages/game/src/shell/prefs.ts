@@ -29,6 +29,7 @@ export interface Prefs {
 /** The things a key can be bound to, in the order the controls view lists them. */
 export const KEY_ACTIONS = [
   { id: 'menu', label: 'Cancel, close a panel; with nothing open, the game menu', key: 'Escape' },
+  { id: 'pause', label: 'Pause or resume the game', key: 'Space' },
   { id: 'build', label: 'Open or close the build menu', key: 'KeyB' },
   { id: 'network', label: 'Open or close the network panel', key: 'KeyN' },
   { id: 'stock', label: "Open or close the selected depot's stock", key: 'KeyI' },
@@ -47,7 +48,7 @@ export type KeyAction = (typeof KEY_ACTIONS)[number]['id'];
 const DEFAULT_KEYS = Object.fromEntries(KEY_ACTIONS.map((a) => [a.id, a.key])) as Record<KeyAction, string>;
 
 export const DEFAULT_PREFS: Prefs = {
-  graphics: { renderScale: 0, antialias: true, showDebugInfo: true, showPerf: false },
+  graphics: { renderScale: 0, antialias: true, showDebugInfo: false, showPerf: false },
   audio: { master: 80, music: 70, effects: 80 },
   game: { verifyLoads: false },
   controls: { zoomSpeed: 100, invertZoom: false, keys: DEFAULT_KEYS },

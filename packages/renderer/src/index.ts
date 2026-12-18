@@ -10,6 +10,7 @@ export type {
   RendererOptions,
   ViewOverrides,
 } from './renderer';
+export { networkColour, networkCss, NETWORK_COLOURS } from './networkColours';
 export { createThreeRenderer } from './three/threeRenderer';
 export { tileHash } from './three/entities';
 export { buildingSpec, KIND_LOOKS, lookOf, typeOfArt, type KindLook } from './three/standing';

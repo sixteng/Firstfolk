@@ -1,0 +1,70 @@
+import { Status } from '@game/production';
+import type { AlertItem } from './alertList';
+
+/** Statuses that mean a building has stopped and the player may need to act. Idle at Max or out of season is fine. */
+export const STOPPED_STATUSES: ReadonlySet<number> = new Set<number>([
+  Status.NoWorkers,
+  Status.NoTools,
+  Status.NoNetwork,
+  Status.NoResource,
+  Status.WaitingForInputs,
+  Status.WaitingForFood,
+  Status.DoorstepFull,
+]);
+
+/** A building as the tracker needs it. */
+export interface BuildingStatus {
+  id: number;
+  status: number;
+}
+
+/**
+ * Remembers since which tick each building has had its status, so an alert
+ * can wait until a building has been stopped for a while (a mill waits for
+ * wheat for a moment all the time). Kept by the UI: it starts over on load.
+ */
+export class StoppedTracker {
+  private since = new Map<number, { status: number; tick: number }>();
+
+  update(buildings: readonly BuildingStatus[], tick: number): void {
+    const next = new Map<number, { status: number; tick: number }>();
+    for (const b of buildings) {
+      const was = this.since.get(b.id);
+      next.set(b.id, was && was.status === b.status ? was : { status: b.status, tick });
+    }
+    this.since = next;
+  }
+
+  /** Buildings stopped for at least `ticks`, longest first (then by id). */
+  stopped(tick: number, ticks: number): (BuildingStatus & { since: number })[] {
+    const out: (BuildingStatus & { since: number })[] = [];
+    for (const [id, s] of this.since)
+      if (STOPPED_STATUSES.has(s.status) && tick - s.tick >= ticks)
+        out.push({ id, status: s.status, since: s.tick });
+    return out.sort((a, b) => a.since - b.since || a.id - b.id);
+  }
+}
+
+/**
+ * "5 buildings stopped", with the reasons counted. Danger once half the
+ * working buildings (or more) have stopped.
+ */
+export function stoppedAlert(
+  stopped: readonly BuildingStatus[],
+  finished: number,
+  statusText: (status: number) => string,
+): AlertItem | null {
+  if (stopped.length === 0) return null;
+  const counts = new Map<number, number>();
+  for (const b of stopped) counts.set(b.status, (counts.get(b.status) ?? 0) + 1);
+  const reasons = [...counts]
+    .sort((a, b) => b[1] - a[1] || a[0] - b[0])
+    .map(([status, n]) => `${n} ${statusText(status).toLowerCase()}`);
+  const n = stopped.length;
+  return {
+    id: 'stopped',
+    text: `${n} ${n === 1 ? 'building' : 'buildings'} stopped`,
+    detail: `${reasons.join(' · ')}. Click to show them one by one.`,
+    severity: n * 2 >= finished ? 'danger' : 'warn',
+  };
+}

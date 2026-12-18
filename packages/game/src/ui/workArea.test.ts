@@ -6,7 +6,11 @@ const store = (stock: Record<string, number>, storage = 100, incoming = {}): Sto
   incoming,
   storage,
 });
-const rules = { depotFullPercent: 95, lowGoods: [{ good: 'planks', below: 10, why: 'Sites need them.' }] };
+const rules = {
+  depotFullPercent: 95,
+  stoppedDays: 1,
+  lowGoods: [{ good: 'planks', below: 10, why: 'Sites need them.' }],
+};
 const name = (id: string) => (id === 'planks' ? 'Planks' : id);
 
 describe('store warnings', () => {

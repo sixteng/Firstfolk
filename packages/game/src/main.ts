@@ -487,6 +487,7 @@ function startGame(launch: Launch, shell: Shell, prefs: Prefs, params: URLSearch
         }
       }
       ui?.update(snapshot);
+      ui?.setClock(message.clock);
       clockPaused = message.clock.paused;
       clock = message.clock.paused
         ? '   paused'

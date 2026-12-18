@@ -399,8 +399,13 @@ export function touchesPlanned(
  * Words for what a new depot does to the networks, for the placement tip.
  * `planned`: it touches a depot still being built, whose network it will share.
  */
-export function networkNote(touched: readonly number[], planned = false): string {
+export function networkNote(
+  touched: readonly number[],
+  planned = false,
+  name: (network: number) => string = (n) => `network ${n}`,
+): string {
   if (touched.length === 0) return planned ? 'joins the depot being built nearby' : 'starts a new network';
-  if (touched.length === 1) return `joins network ${touched[0]}`;
-  return `links networks ${touched.slice(0, -1).join(', ')} and ${touched[touched.length - 1]} into one`;
+  if (touched.length === 1) return `joins ${name(touched[0]!)}`;
+  const names = touched.map(name);
+  return `links ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} into one`;
 }

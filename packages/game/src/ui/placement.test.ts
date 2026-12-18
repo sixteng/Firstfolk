@@ -158,9 +158,11 @@ describe('depot areas while placing', () => {
   it('says what a new depot does to the networks', () => {
     expect(networkNote([])).toBe('starts a new network');
     expect(networkNote([3])).toBe('joins network 3');
-    expect(networkNote([0, 2])).toBe('links networks 0 and 2 into one');
-    expect(networkNote([0, 2, 5])).toBe('links networks 0, 2 and 5 into one');
+    expect(networkNote([0, 2])).toBe('links network 0 and network 2 into one');
+    expect(networkNote([0, 2, 5])).toBe('links network 0, network 2 and network 5 into one');
     expect(networkNote([], true)).toBe('joins the depot being built nearby');
+    const names = ['Home', 'Oakridge', 'Hillside'];
+    expect(networkNote([0, 2], false, (n) => names[n]!)).toBe('links Home and Hillside into one');
     expect(touchesPlanned([{ col: 10, row: 10 }], 23, 10, 6)).toBe(true);
     expect(touchesPlanned([{ col: 10, row: 10 }], 24, 10, 6)).toBe(false);
   });

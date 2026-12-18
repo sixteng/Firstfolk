@@ -1,7 +1,8 @@
 {
-  "$note": "How the player UI groups things. buildMenu: the build menu's tabs, in order, each listing what it places. Ids are production building ids, or headquarters, house, depot, trade-house and charter. A building type no tab lists (a mod's, say) shows under Other. alerts: when the HUD warns; depotFullPercent is how full a store must be, lowGoods warns when all stores together hold fewer than below. Pictures: mods/base/art/icons/<id>.png, rendered by art/tools/icons.py.",
+  "$note": "How the player UI groups things. buildMenu: the build menu's tabs, in order, each listing what it places. Ids are production building ids, or headquarters, house, depot, trade-house and charter. A building type no tab lists (a mod's, say) shows under Other. alerts: when the HUD warns; depotFullPercent is how full a store must be, lowGoods warns when all stores together hold fewer than below; stoppedDays is how long a building must be stopped (no tools, no workers, waiting) before the HUD warns. Pictures: mods/base/art/icons/<id>.png, rendered by art/tools/icons.py.",
   "alerts": {
     "depotFullPercent": 95,
+    "stoppedDays": 1,
     "lowGoods": [
       {
         "good": "planks",

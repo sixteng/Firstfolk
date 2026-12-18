@@ -368,6 +368,32 @@ describe('logistics', () => {
     expect(net.target(1, 'coal')).toBe(100);
   });
 
+  it("names networks; a merged network keeps its lowest named depot's name", () => {
+    const sim = makeSim();
+    const names = () =>
+      sim.snapshot().modules['logistics'] as { depots: { id: number; networkName?: string }[] };
+    command(sim, 'logistics/placeDepot', { col: 10, row: 10 });
+    command(sim, 'logistics/placeDepot', { col: 36, row: 10 });
+    run(sim, 1);
+    const before = sim.hash();
+    command(sim, 'logistics/nameNetwork', { network: 1, name: '  East   fields ' });
+    run(sim, 1);
+    expect(names().depots.map((d) => d.networkName)).toEqual([undefined, 'East fields']);
+    expect(sim.hash()).not.toBe(before);
+    // Joined: network 0 has no name of its own, so it shows depot 1's.
+    command(sim, 'logistics/placeDepot', { col: 23, row: 10 });
+    run(sim, 1);
+    expect(names().depots.map((d) => d.networkName)).toEqual(['East fields', 'East fields', 'East fields']);
+    // Renaming the joined network replaces the old name; an empty name clears it.
+    command(sim, 'logistics/nameNetwork', { network: 0, name: 'Home' });
+    run(sim, 1);
+    expect(log(sim).netNames).toEqual({ '0': 'Home' });
+    command(sim, 'logistics/nameNetwork', { network: 0, name: ' ' });
+    run(sim, 1);
+    expect(log(sim).netNames).toEqual({});
+    expect(names().depots[0]!.networkName).toBeUndefined();
+  });
+
   it('wears paths where porters walk, and lets them grow back', () => {
     const sim = makeSim({ logistics: { wear: { decayEvery: 50, decayPercent: 2 } } });
     command(sim, 'logistics/placeDepot', { col: 30, row: 30 });

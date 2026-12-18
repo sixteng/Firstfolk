@@ -1,6 +1,13 @@
 import type { OutcomeSnapshot } from '@game/outcome';
 import { describe, expect, it } from 'vitest';
-import { defeatReasonText, leftText, outcomeAlerts, ranOutLines, supplyAlertText } from './outcomeText';
+import {
+  defeatReasonText,
+  leftText,
+  outcomeAlerts,
+  ranOutLines,
+  supplyAlertText,
+  supplyChip,
+} from './outcomeText';
 
 const supply = (id: string, name: string, daysLeft: number | null, alert = true) => ({
   id,
@@ -28,6 +35,20 @@ describe('outcome texts', () => {
     expect(supplyAlertText(supply('tools', 'Tools', 1))).toBe('Tools: 1 day left');
     expect(supplyAlertText(supply('firewood', 'Firewood', 2))).toBe('Firewood: 2 winter days');
     expect(supplyAlertText(supply('food', 'Food', 0))).toBe('Food: none left');
+  });
+
+  it('words the top bar supply chips', () => {
+    expect(supplyChip(supply('food', 'Food', 7, false))).toMatchObject({
+      text: 'Food 10 · 7 days',
+      severity: 'ok',
+    });
+    expect(supplyChip(supply('food', 'Food', 5))).toMatchObject({ severity: 'warn' });
+    expect(supplyChip(supply('food', 'Food', 2))).toMatchObject({ severity: 'danger' });
+    expect(supplyChip(supply('firewood', 'Fuel', 1, false)).text).toBe('Fuel 10 · 1 day');
+    expect(supplyChip(supply('food', 'Food', null, false)).text).toBe('Food 10');
+    const tools = supplyChip(supply('tools', 'Tools', null, false), 5);
+    expect(tools).toMatchObject({ text: 'Tools 10 · 5 stopped', severity: 'danger' });
+    expect(tools.title).toContain('5 buildings stopped for want of tools.');
   });
 
   it('lists alerts most urgent first, and an empty HQ', () => {

@@ -31,8 +31,24 @@ export const UI_CSS = `
 #ui-top {
   position: fixed; top: 8px; left: 50%; transform: translateX(-50%);
   gap: 6px; padding: 6px 8px; pointer-events: none; flex-wrap: wrap; justify-content: center; max-width: calc(100% - 140px);
+  width: max-content; box-sizing: border-box;
 }
 #ui-top:empty { display: none; }
+#ui-top > * { pointer-events: auto; }
+#ui-top button.ff-chip { cursor: pointer; background: rgb(58 42 28 / 0.82); border: 2px solid var(--ff-timber-dark);
+  padding: 3px 10px 3px 4px; font: 700 13px/1 var(--ff-font); box-shadow: none; text-shadow: none; color: var(--ff-cream); }
+#ui-top button.ff-chip:hover { border-color: var(--ff-gold); }
+#ui-top .ff-chip.warn { background: rgb(122 88 24 / 0.92); border-color: var(--ff-thatch); }
+#ui-top .ff-chip.danger { background: rgb(142 63 43 / 0.94); border-color: var(--ff-tile-dark); }
+#ui-top .ff-chip.date { padding-left: 10px; gap: 8px; }
+#ui-top .season { display: inline-block; width: 46px; height: 6px; border-radius: 3px; background: rgb(0 0 0 / 0.35); overflow: hidden; }
+#ui-top .season > b { display: block; height: 100%; background: var(--ff-gold); }
+#ui-top .ff-speed { display: inline-flex; gap: 2px; padding: 2px; border-radius: 999px; background: rgb(58 42 28 / 0.82); border: 2px solid var(--ff-timber-dark); }
+#ui-top .ff-speed button { padding: 3px 8px 4px; min-width: 30px; font-size: 12px; border-radius: 999px; border-width: 1px; }
+#ui-top .ff-speed button.on { background: linear-gradient(var(--ff-gold), var(--ff-thatch)); color: var(--ff-ink); text-shadow: none; }
+#ui-network .ff-title .net-name { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+#ui-network .ff-title .rename { width: 180px; font: inherit; padding: 2px 6px; }
+#ui-network .ff-title .rename-btn { padding: 2px 7px; }
 #ui-build { position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); }
 #ui-palette {
   position: fixed; bottom: 70px; left: 50%; transform: translateX(-50%);

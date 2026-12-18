@@ -2,9 +2,8 @@ import { offsetToWorld } from '@game/world';
 import * as THREE from 'three/webgpu';
 import type { FrameSnapshot } from '../renderer';
 import { SQRT3, type Walking } from './entities';
+import { networkColour } from '../networkColours';
 
-/** Network colours, by network id. Not player colours: networks are one player's depot groups. */
-const NETWORK_COLOURS = [0x3b8fd6, 0xe0782f, 0x9be04a, 0xb84fa6, 0xd6c13b, 0x2fb8b0, 0xc64545, 0x7d6cd6];
 /** Trade links between trade houses. */
 const TRADE_LINK_COLOUR = 0xf2c230;
 /** The pale rim of a surface hint: something the land shows, nobody has searched there. */
@@ -21,10 +20,6 @@ export interface MineralMark {
 
 /** Trail points kept per porter for the flow lines. */
 const TRAIL = 10;
-
-export function networkColour(network: number): number {
-  return network < 0 ? 0x8a8a8a : NETWORK_COLOURS[network % NETWORK_COLOURS.length]!;
-}
 
 function marks(
   geometry: THREE.BufferGeometry,

@@ -94,12 +94,47 @@ function warnings(m: Parameters<NonNullable<UiOptions['patch']>>[0]): void {
   }
 }
 
+/** Buildings stopped for want of tools (and one with no resource), long enough for the alert. */
+async function stopTools(d: UiDriver): Promise<void> {
+  let n = 0;
+  d.push((m) => {
+    for (const b of m.production.buildings) {
+      if (b.construction !== undefined) continue;
+      if (n < 4) b.status = Status.NoTools;
+      else if (n === 4) b.status = Status.NoResource;
+      n++;
+    }
+  });
+  await d.settle();
+  // A day and a bit later, still stopped.
+  d.push((m) => (m.time.tick += 2 * m.time.ticksPerDay));
+}
+
 const hud = stories(
   'HUD',
-  [PLAYER_UI],
+  [PLAYER_UI, 'ui/networkNames.ts', 'ui/stoppedBuildings.ts'],
   [
     ui('Settled', () => undefined, {
-      notes: 'Date, settlers, idle, porters. The build bar sits at the bottom.',
+      notes:
+        'Pause and speed, the date with how far the season is, settlers (all networks), Food / Fuel / Tools with days left, porters out.',
+    }),
+    ui(
+      'Paused',
+      (d) => {
+        d.ui.setClock({ paused: true, speed: 1 });
+      },
+      { notes: 'The pause button turns to ▶ and lights up; no speed is lit.' },
+    ),
+    ui(
+      'Three times as fast',
+      (d) => {
+        d.ui.setClock({ paused: false, speed: 3 });
+      },
+      { notes: '3× is lit.' },
+    ),
+    ui('Buildings stopped', stopTools, {
+      notes:
+        'Buildings stopped for more than a day: one alert with the reasons counted; a click shows them one by one. The Tools chip counts the buildings stopped for tools and turns red.',
     }),
     ui('Warnings', () => undefined, {
       patch: warnings,
@@ -870,6 +905,23 @@ const networkPanel = stories(
       },
     ),
     ui('No depots yet', openNetwork(), { world: 'new' }),
+    ui(
+      'Renaming',
+      async (d) => {
+        await openNetwork()(d);
+        d.click('.rename-btn');
+      },
+      {
+        notes:
+          'The title turns into a name box: Enter keeps it (name-network), Esc drops it, empty is the automatic name.',
+      },
+    ),
+    ui('Named by the player', openNetwork(), {
+      patch: (m) => {
+        for (const dep of m.logistics.depots) if (dep.network === 0) dep.networkName = 'Riverside';
+      },
+      notes: 'A name the player gave replaces Home; the swatch keeps the map colour.',
+    }),
     ui('Narrow screen', openNetwork(), { width: 800 }),
     ui(
       'With a panel open',

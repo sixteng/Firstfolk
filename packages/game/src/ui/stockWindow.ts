@@ -20,6 +20,8 @@ export interface StockWindowHost {
   close(): void;
   /** The building panel's tab strip, Storage chosen. */
   tabs(): Node;
+  /** What a network is called. */
+  networkName(network: number): string;
 }
 
 export interface StockWindow {
@@ -169,7 +171,7 @@ export function createStockWindow(
         { class: 'nav' },
         step(-1, '◀', 'Previous depot in this network'),
         depotName(d),
-        el('span', { class: 'sub' }, `${at + 1} of ${members.length} in network ${d.network}`),
+        el('span', { class: 'sub' }, `${at + 1} of ${members.length} in ${host.networkName(d.network)}`),
         step(1, '▶', 'Next depot in this network'),
       ),
       close,
@@ -331,7 +333,7 @@ export function createStockWindow(
       value: line.min,
       class: 'keepin',
       title: 'Min: kept for this network; trade never takes stock below it',
-      'aria-label': `Network ${d.network} Min for ${goodName(g)}`,
+      'aria-label': `${host.networkName(d.network)} Min for ${goodName(g)}`,
     });
     const maxIn = el('input', {
       type: 'number',
@@ -339,7 +341,7 @@ export function createStockWindow(
       value: line.max,
       class: 'keepin',
       title: 'Max: workshops stop here; stock above Min is free for other networks',
-      'aria-label': `Network ${d.network} Max for ${goodName(g)}`,
+      'aria-label': `${host.networkName(d.network)} Max for ${goodName(g)}`,
     });
     const to = el(
       'select',
@@ -410,7 +412,7 @@ export function createStockWindow(
           : '',
       ),
       el('div', { class: 'ctl' }, everywhere),
-      el('h3', {}, `Network ${d.network} stock line`),
+      el('h3', {}, `${host.networkName(d.network)} stock line`),
       el('div', { class: 'ctl' }, el('span', {}, 'Min'), minIn, el('span', {}, 'Max'), maxIn),
       el('div', { class: 'ctl' }, to),
       el(

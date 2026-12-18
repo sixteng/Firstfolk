@@ -1,7 +1,7 @@
 import { axialToOffset, offsetToWorld } from '@game/world';
 import * as THREE from 'three/webgpu';
 import type { Highlight, HighlightStyle } from '../renderer';
-import { networkColour } from './logisticsMap';
+import { networkColour } from '../networkColours';
 
 const SQRT3 = 1.7320508075688772;
 

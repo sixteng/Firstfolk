@@ -41,7 +41,9 @@ import {
   type MovingArea,
 } from './workArea';
 import { needsText } from './unlockText';
-import { defeatReasonText, leftText, outcomeAlerts, ranOutLines } from './outcomeText';
+import { defeatReasonText, leftText, outcomeAlerts, ranOutLines, supplyChip } from './outcomeText';
+import { stoppedAlert, StoppedTracker } from './stoppedBuildings';
+import { NETWORK_CSS, networkNamer, networkSwatch, networkTag, type NetworkNamer } from './networkNames';
 import type { BuildRejection, WorldSnapshot } from '@game/world';
 import {
   blueprintRadius,
@@ -78,17 +80,32 @@ export interface PlayerUiHost {
    */
   sim(input: string): Promise<ConsoleResult>;
   /** Whether a key press is the player's key for an action (they can rebind them). */
-  isKey(action: 'build' | 'network' | 'stock' | 'minerals' | 'rotate', e: KeyboardEvent): boolean;
+  isKey(action: UiKey, e: KeyboardEvent): boolean;
   /** The key's short name for an action, for tips ("R"). */
-  keyName(action: 'rotate'): string;
+  keyName(action: UiKey): string;
   /** Goods, buildings and the build menu of the loaded mods. Default: the base game's. */
   catalog?: Catalog;
   /** Open the game menu (load, new game, quit), for the defeat screen. */
   openMenu?: () => void;
 }
 
+/** The keys the player UI answers to (the player may rebind them). */
+export type UiKey = 'build' | 'network' | 'stock' | 'minerals' | 'rotate' | 'pause';
+
+/** The simulation's real-time clock, as the worker reports it. */
+export interface ClockState {
+  paused: boolean;
+  /** 1 = 10 ticks a second. */
+  speed: number;
+}
+
+/** The speeds the top bar offers. */
+export const GAME_SPEEDS = [1, 2, 3] as const;
+
 export interface PlayerUi {
   update(snapshot: Snapshot): void;
+  /** The clock changed (paused, resumed, another speed): the top bar shows it. */
+  setClock(clock: ClockState): void;
   /**
    * Back out of what the player is doing (placing, the build palette, a
    * selection), as Escape does. False if there was nothing to back out of.
@@ -119,7 +136,7 @@ interface LineData {
 type PanelTab = 'general' | 'storage' | 'stats';
 const TAB_LABELS: Record<PanelTab, { label: string; title: string }> = {
   general: { label: 'General', title: 'Workers, status, settings' },
-  storage: { label: 'Storage', title: 'Stock and store rules (I)' },
+  storage: { label: 'Storage', title: 'Stock and store rules' },
   stats: { label: 'Statistics', title: 'What it made and how its time was spent, day by day' },
 };
 
@@ -156,7 +173,11 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   const fuelText = (h: { fuel: { good: string; amount: number }[] }): Node | string =>
     h.fuel.length === 0 ? '0' : el('span', {}, ...h.fuel.map((f) => goodAmount(f.good, f.amount)));
   document.head.append(
-    el('style', {}, UI_CSS + STOCK_CSS + STATS_CSS + GOALS_CSS + ALERTS_CSS + CHARTER_CSS + EXTENSION_CSS),
+    el(
+      'style',
+      {},
+      UI_CSS + NETWORK_CSS + STOCK_CSS + STATS_CSS + GOALS_CSS + ALERTS_CSS + CHARTER_CSS + EXTENSION_CSS,
+    ),
   );
 
   // ---- State ------------------------------------------------------------
@@ -255,6 +276,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       },
       close: () => select(null),
       tabs: () => panelTabs('storage', selected),
+      networkName: (n) => netName(n),
     },
     () => snap.logistics?.goods ?? [],
     catalog,
@@ -432,13 +454,16 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     const tab = tabs.find((t) => t.id === buildTab) ?? tabs[0];
     const toggle = el(
       'button',
-      { class: palette.hidden ? '' : 'active', title: 'Everything you can build (B)' },
+      { class: palette.hidden ? '' : 'active', title: `Everything you can build (${host.keyName('build')})` },
       placing ? `Build: ${blueprintName(placing)}` : 'Build ▴',
     );
     toggle.onclick = togglePalette;
     const net = el(
       'button',
-      { class: networkOpen ? 'active' : '', title: 'Stock, Min / Max lines, rations (N)' },
+      {
+        class: networkOpen ? 'active' : '',
+        title: `Stock, Min / Max lines, rations (${host.keyName('network')})`,
+      },
       'Network',
     );
     net.onclick = () => toggleNetwork();
@@ -448,7 +473,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           'button',
           {
             class: mineralsShown() ? 'active' : '',
-            title: 'Show or hide prospecting stakes and the Minerals map layer (M)',
+            title: `Show or hide prospecting stakes and the Minerals map layer (${host.keyName('minerals')})`,
           },
           'Minerals',
         )
@@ -493,7 +518,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         return b;
       }),
     );
-    const close = el('button', { class: 'close', title: 'Close (B or Esc)' }, '✕');
+    const close = el('button', { class: 'close', title: `Close (${host.keyName('build')} or Esc)` }, '✕');
     close.onclick = togglePalette;
     palette.replaceChildren(
       tabBar,
@@ -522,10 +547,61 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   }
 
   // ---- HUD --------------------------------------------------------------
+  // ---- Network names ----------------------------------------------------
+  /** Names networks: the player's, Home for the HQ's, or an automatic one. Renewed with every snapshot. */
+  let netName: NetworkNamer = networkNamer([]);
+  /** A network's colour swatch and name. */
+  const netTag = (network: number) => networkTag(network, netName(network));
+  /** The network panel's title is a name box. */
+  let renaming = false;
+
+  // ---- Top bar: clock, date, settlers, supplies, porters ---------------
+  let clock: ClockState = { paused: false, speed: 1 };
+  /** Pause or resume the game clock (Space). */
+  function togglePause(): void {
+    clock = { ...clock, paused: !clock.paused };
+    drawSpeeds();
+    void host.sim(clock.paused ? 'pause' : 'resume');
+  }
+  /** Run at a speed; a paused game starts again. */
+  function runAt(speed: number): void {
+    const wasPaused = clock.paused;
+    clock = { paused: false, speed };
+    drawSpeeds();
+    void host.sim(`speed ${speed}`).then(() => (wasPaused ? host.sim('resume') : undefined));
+  }
+  /** Pause and speed buttons: made once, so a click never lands on a redrawn button. */
+  const pauseButton = el('button', {});
+  pauseButton.onclick = () => togglePause();
+  const speedButtons = GAME_SPEEDS.map((n) => {
+    const b = el('button', { title: n === 1 ? 'Normal speed' : `${n} times as fast` }, `${n}×`);
+    b.onclick = () => runAt(n);
+    return b;
+  });
+  const speeds = el(
+    'span',
+    { class: 'ff-speed', role: 'group', 'aria-label': 'Game speed' },
+    pauseButton,
+    ...speedButtons,
+  );
+  function drawSpeeds(): void {
+    const key = host.keyName('pause');
+    pauseButton.textContent = clock.paused ? '▶' : '❚❚';
+    pauseButton.title = clock.paused ? `Resume (${key})` : `Pause (${key})`;
+    pauseButton.className = clock.paused ? 'on' : '';
+    pauseButton.setAttribute('aria-pressed', clock.paused ? 'true' : 'false');
+    speedButtons.forEach((b, i) => {
+      const on = !clock.paused && clock.speed === GAME_SPEEDS[i];
+      b.className = on ? 'on' : '';
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  /** Goods a supply chip shows the picture of. */
+  const SUPPLY_ICONS: Record<string, string> = { food: 'bread', firewood: 'firewood', tools: 'tools' };
+
   function renderTop(): void {
-    const parts: string[] = [];
     const d = snap.time?.date;
-    if (d) parts.push(`Year ${d.year + 1} · ${capital(d.seasonName)}, day ${d.day + 1}`);
+    const perSeason = snap.time?.daysPerSeason ?? 0;
     const nets = snap.population?.networks ?? [];
     let pop = 0;
     let capacity = 0;
@@ -537,23 +613,85 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       freeSettlers += n.free;
       porters += n.porters;
     }
-    parts.push(`Settlers ${pop} / ${capacity}`, `Idle ${freeSettlers}`, `Porters ${porters}`);
-    renderAlerts(nets.reduce((sum, n) => sum + n.coldHouses, 0));
-    const text = parts.join('|');
-    if (text === lastTop) return;
-    lastTop = text;
-    // A chip per figure; the dot's colour says what kind of figure it is.
-    const dots = ['var(--ff-grass)', 'var(--ff-plank)', 'var(--ff-parchment-shade)', 'var(--ff-thatch)'];
-    topbar.replaceChildren(
-      ...parts.map((part, i) =>
-        el(
-          'span',
-          { class: 'ff-chip' },
-          el('i', { style: `--good: ${i < dots.length ? dots[i] : 'var(--ff-tile)'}` }),
-          part,
+    const onTheRoad = Math.floor((snap.logistics?.porters.length ?? 0) / 4);
+    const finished = index.things.filter((t) => t.kind === 'building' && !isUnderConstruction(t));
+    const noTools = finished.filter((t) => t.kind === 'building' && t.info.status === Status.NoTools).length;
+    renderAlerts(
+      nets.reduce((sum, n) => sum + n.coldHouses, 0),
+      finished.length,
+    );
+    const supplies = (index.founded ? (snap.outcome?.supplies ?? []) : []).map((x) =>
+      supplyChip(x, x.id === 'tools' ? noTools : 0),
+    );
+    const settlersTitle = [
+      nets.length > 1 ? 'Settlers and home places, all networks:' : 'Settlers and home places:',
+      ...nets.map((n) => `${netName(n.network)}: ${n.pop} / ${n.capacity}, ${n.free} free`),
+    ].join('\n');
+    const key = JSON.stringify([
+      d && [d.year, d.season, d.day],
+      perSeason,
+      pop,
+      capacity,
+      freeSettlers,
+      porters,
+      onTheRoad,
+      supplies,
+      settlersTitle,
+    ]);
+    drawSpeeds();
+    if (key === lastTop) return;
+    lastTop = key;
+
+    const chip = (text: string, title: string, extra: Node[] = [], cls = '', onclick?: () => void) => {
+      const c = el(onclick ? 'button' : 'span', { class: `ff-chip ${cls}`.trim(), title }, ...extra, text);
+      if (onclick) c.onclick = onclick;
+      return c;
+    };
+    const parts: Node[] = [speeds];
+    if (d) {
+      const left = perSeason > 0 ? perSeason - d.day : 0;
+      const bar = el(
+        'span',
+        { class: 'season', 'aria-hidden': 'true' },
+        el('b', { style: `width: ${perSeason > 0 ? Math.round(((d.day + 1) * 100) / perSeason) : 0}%` }),
+      );
+      parts.push(
+        chip(
+          `Year ${d.year + 1} · ${capital(d.seasonName)}, day ${d.day + 1}`,
+          perSeason > 0
+            ? `${capital(d.seasonName)}: day ${d.day + 1} of ${perSeason}, ${left === 1 ? 'this is the last day' : `${left} days left`}`
+            : '',
+          [],
+          'date',
         ),
+      );
+      if (perSeason > 0) (parts[parts.length - 1] as HTMLElement).append(bar);
+    }
+    parts.push(
+      chip(
+        `Settlers ${pop} / ${capacity} · ${freeSettlers} free`,
+        settlersTitle,
+        [icon('house', '')],
+        '',
+        () => openNetwork(network),
       ),
     );
+    const outcome = index.founded ? (snap.outcome?.supplies ?? []) : [];
+    outcome.forEach((x, i) => {
+      const c = supplies[i]!;
+      const good = SUPPLY_ICONS[x.id];
+      parts.push(
+        chip(c.text, c.title, good ? [icon(good, '')] : [], c.severity === 'ok' ? '' : c.severity, () =>
+          openNetwork(network),
+        ),
+      );
+    });
+    parts.push(
+      chip(`Porters ${onTheRoad} / ${porters}`, 'Porters on the road now, of all porters', [
+        icon('depot', ''),
+      ]),
+    );
+    topbar.replaceChildren(...parts);
   }
   let lastTop = '';
 
@@ -565,7 +703,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     select(t);
   };
   /** The warnings: what runs low (outcome), an empty HQ, cold homes. A click goes to what it is about. */
-  function renderAlerts(cold: number): void {
+  const stoppedTracker = new StoppedTracker();
+  /** Which stopped building a click on the alert shows next. */
+  let stoppedCursor = 0;
+  function renderAlerts(cold: number, finished: number): void {
     const items: AlertItem[] = (snap.outcome ? outcomeAlerts(snap.outcome) : []).map((a) => {
       if (a.id === 'hq-empty')
         return {
@@ -631,6 +772,28 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         severity: 'warn',
         actionLabel: 'Show the forester',
         action: () => showThing(idle[0]!),
+      });
+    const ticksPerDay = snap.time?.ticksPerDay ?? 600;
+    const tick = snap.time?.tick ?? 0;
+    stoppedTracker.update(
+      index.things.flatMap((t) =>
+        t.kind === 'building' && !isUnderConstruction(t) ? [{ id: t.id, status: t.info.status }] : [],
+      ),
+      tick,
+    );
+    const stopped = stoppedTracker.stopped(tick, catalog.alerts.stoppedDays * ticksPerDay);
+    const stoppedItem = stoppedAlert(stopped, finished, statusText);
+    if (stoppedItem)
+      items.splice(stoppedItem.severity === 'danger' ? 0 : items.length, 0, {
+        ...stoppedItem,
+        actionLabel: 'Show the next stopped building',
+        action: () => {
+          const ids = stoppedTracker.stopped(snap.time?.tick ?? 0, catalog.alerts.stoppedDays * ticksPerDay);
+          if (ids.length === 0) return;
+          const pick = ids[stoppedCursor++ % ids.length]!;
+          const thing = index.things.find((t) => t.kind === 'building' && t.id === pick.id);
+          if (thing) showThing(thing);
+        },
       });
     alertList.render(items);
   }
@@ -852,6 +1015,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           ? ` · ${networkNote(
               networksTouched(index.depots, hover.col, hover.row, radius),
               touchesPlanned(snap.logistics?.building ?? [], hover.col, hover.row, radius),
+              netName,
             )}`
           : joins
             ? ` · joins ${depotName(joins)}`
@@ -980,7 +1144,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   window.addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
     // Escape goes through cancel(), which the game shell calls before it opens its menu.
-    if (host.isKey('build', e)) {
+    if (host.isKey('pause', e) && !e.repeat) {
+      e.preventDefault();
+      togglePause();
+    } else if (host.isKey('build', e)) {
       togglePalette();
     } else if (!palette.hidden && /^[1-9]$/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) {
       if (pickTab(Number(e.key))) e.preventDefault();
@@ -1205,13 +1372,23 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     return b;
   };
 
+  /** A recipe in words: what it makes ("Flour"), or its id if it makes nothing known. */
+  const recipeName = (type: string, recipe: string): string => {
+    const r = catalog.recipes(type).find((x) => x.id === recipe);
+    const out = r?.outputs[0]?.good;
+    return out ? goodName(out) : capital(recipe.replace(/-/g, ' '));
+  };
+  /** A ration tier's name ("Simple meal"), from the mods. */
+  const tierName = (id: string) => catalog.rationTiers.find((t) => t.id === id)?.name ?? capital(id);
+  /** A milestone id without its kind, in words: "rank-hamlet" → "Hamlet". */
+  const milestoneWord = (m: string) => capital(m.replace(/^(rank|charter)-/, '').replace(/-/g, ' '));
   /** A milestone an upgrade waits for, in words: "Level 2 needs the Founding charter (see the Charter)". */
   const waitsFor = (milestone: string | undefined, level: number): { waits?: string } => {
     if (!milestone) return {};
     const tier = snap.charter?.tiers.find((x) => `charter-${x.id}` === milestone);
     const what = tier
       ? `the ${tier.name} (build and fill the Charter)`
-      : (eraName(eras, milestone) ?? milestone);
+      : milestoneText(eraName(eras, milestone), milestone).replace(/^Needs /, '');
     return { waits: `Level ${level} needs ${what}` };
   };
   /** Where a good comes from in a network: its workshops there, and trade houses. */
@@ -1292,7 +1469,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         ? button(
             'Move 1 here',
             `migrate ${from.network} ${network} 1`,
-            `A free settler walks over from network ${from.network} (${from.free} free there)`,
+            `A free settler walks over from ${netName(from.network)} (${from.free} free there)`,
           )
         : el(
             'button',
@@ -1468,11 +1645,17 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           row(
             'Making',
             b.recipe
-              ? el('span', {}, b.recipe, ' ', el('progress', { max: 100, value: b.percent }))
+              ? el(
+                  'span',
+                  {},
+                  recipeName(b.type, b.recipe),
+                  ' ',
+                  el('progress', { max: 100, value: b.percent }),
+                )
               : el('span', { class: 'dim' }, 'nothing'),
           ),
           ...recipeRows(catalog.recipes(b.type), b.recipe, snap.time?.ticksPerDay ?? 600, { row, goodNamed }),
-          row('Fed', b.rationTier ? capital(b.rationTier) : '—'),
+          row('Fed', b.rationTier ? tierName(b.rationTier) : '—'),
           row(
             'Ration cap',
             rationSelect(b.id, (detail?.['rationOverride'] as string | null | undefined) ?? null),
@@ -1516,11 +1699,11 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         row('Fuel', fuelText(h)),
         row(
           'Network',
-          h.network >= 0 ? String(h.network) : el('span', { class: 'warn' }, 'none: no depot reaches it'),
+          h.network >= 0 ? netTag(h.network) : el('span', { class: 'warn' }, 'none: no depot reaches it'),
         ),
       );
       if (h.cold) body.push(el('div', { class: 'warn' }, 'Cold: out of fuel'));
-      const waits = h.nextNeeds ? (eraName(eras, h.nextNeeds) ?? h.nextNeeds) : null;
+      const waits = h.nextNeeds ? (eraName(eras, h.nextNeeds) ?? milestoneWord(h.nextNeeds)) : null;
       const next = houseLevels[h.level + 1];
       const actions = el('div', { class: 'actions' });
       if (!h.quarters && houseLevels.length > 0) {
@@ -1621,7 +1804,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
             ]
           : [
               levelRow(d.level, Math.max(depotLevels[d.type ?? 'depot']?.length ?? 0, d.level + 1), { row }),
-              row('Network', String(d.network)),
+              row('Network', netTag(d.network)),
               ...settlersRow(d.network),
             ]),
         row(
@@ -1733,7 +1916,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           ? depotName(parent)
           : el('span', { class: 'warn' }, 'none: no depot area reaches it, so it stands idle'),
       ),
-      ...(parent ? [row('Network', String(d.network))] : []),
+      ...(parent ? [row('Network', netTag(d.network))] : []),
     ];
     if (d.wanted > 0 || d.staff > 0 || (depotLevels[d.type ?? '']?.[0]?.porterSlots ?? 0) > 0) {
       out.push(
@@ -1793,7 +1976,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       'div',
       { class: 'ff-tabs panel-tabs', role: 'tablist' },
       ...tabs.map((id) => {
-        const { label, title } = TAB_LABELS[id];
+        const { label, title: plain } = TAB_LABELS[id];
+        const title = id === 'storage' ? `${plain} (${host.keyName('stock')})` : plain;
         const b = el(
           'button',
           { role: 'tab', 'aria-selected': id === active ? 'true' : 'false', title, 'data-tab': id },
@@ -1837,8 +2021,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         el(
           'div',
           {},
-          `Trade house ${id}`,
-          el('span', { class: 'dim' }, ` network ${other?.network ?? '?'} `),
+          ...(other && other.network >= 0
+            ? ['Trade house in ', netTag(other.network), ' ']
+            : [`Trade house ${id} `]),
           unlink,
         ),
       );
@@ -1891,7 +2076,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     return [
       el('div', { class: 'ff-title' }, 'Trade house', close),
       picture('trade-house'),
-      row('Network', h.network >= 0 ? String(h.network) : el('span', { class: 'warn' }, 'none')),
+      row('Network', h.network >= 0 ? netTag(h.network) : el('span', { class: 'warn' }, 'none')),
       row(
         'Caravans',
         stepper(
@@ -1982,7 +2167,11 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   function toggleMinerals(): void {
     const on = !mineralsShown();
     renderer.setOverlay('minerals', on);
-    say(on ? 'Prospecting markers shown' : 'Prospecting markers hidden (M shows them again)');
+    say(
+      on
+        ? 'Prospecting markers shown'
+        : `Prospecting markers hidden (${host.keyName('minerals')} shows them again)`,
+    );
     renderBuildBar();
   }
 
@@ -2028,16 +2217,29 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
 
   function renderNetwork(): void {
     if (!networkOpen) return;
-    const networks = [...new Set((snap.logistics?.depots ?? []).map((d) => d.network))].sort((a, b) => a - b);
+    const networks = [...new Set((snap.logistics?.depots ?? []).map((d) => d.network))]
+      .filter((n) => n >= 0)
+      .sort((a, b) => a - b);
     const pop = snap.population?.networks.find((p) => p.network === network);
     const houses = (snap.trade?.houses ?? []).filter((h) => h.network === network).length;
-    const signature = JSON.stringify([netData, networks, pop, network, houses]);
+    const signature = JSON.stringify([
+      netData,
+      networks.map((n) => netName(n)),
+      pop,
+      network,
+      houses,
+      renaming,
+    ]);
     if (signature === lastNet || editingNet) return;
     lastNet = signature;
 
-    const close = el('button', { class: 'close', title: 'Close (N)' }, '✕');
+    const close = el('button', { class: 'close', title: `Close (${host.keyName('network')})` }, '✕');
     close.onclick = () => toggleNetwork();
-    const pick = el('select', {}, ...networks.map((n) => el('option', { value: String(n) }, `Network ${n}`)));
+    const pick = el(
+      'select',
+      { 'aria-label': 'Network' },
+      ...networks.map((n) => el('option', { value: String(n) }, netName(n))),
+    );
     if (networks.length === 0) pick.append(el('option', { value: '0' }, 'No depots yet'));
     pick.value = String(network);
     pick.onchange = () => {
@@ -2045,15 +2247,66 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       netData = null;
       void pollNetwork();
     };
+    // Rename: the title turns into a name box; Enter keeps it, Escape or leaving the box drops it.
+    let title: Node[];
+    if (renaming && networks.includes(network)) {
+      const box = el('input', {
+        class: 'rename',
+        value: netName(network),
+        maxlength: 24,
+        'aria-label': 'Network name',
+        title: 'Enter to keep, Esc to cancel. Empty: the automatic name',
+      });
+      const done = (keep: boolean) => {
+        if (!renaming) return;
+        renaming = false;
+        editingNet = false;
+        if (keep && box.value.trim() !== netName(network))
+          void send(`name-network ${network} ${box.value.trim()}`);
+        lastNet = '';
+        renderNetwork();
+      };
+      box.onkeydown = (e) => {
+        if (e.key === 'Enter') done(true);
+        else if (e.key === 'Escape') {
+          e.stopPropagation();
+          done(false);
+        }
+      };
+      box.onblur = () => done(true);
+      title = [el('span', { class: 'net-name' }, networkSwatch(network), box)];
+      queueMicrotask(() => {
+        box.focus();
+        box.select();
+      });
+    } else {
+      const edit = el('button', { class: 'small quiet rename-btn', title: 'Rename this network' }, '✎');
+      edit.onclick = () => {
+        renaming = true;
+        lastNet = '';
+        renderNetwork();
+      };
+      title = [
+        el(
+          'span',
+          { class: 'net-name' },
+          ...(networks.length > 0 ? [networkSwatch(network)] : []),
+          pick,
+          ...(networks.length > 0 ? [edit] : []),
+        ),
+      ];
+    }
 
-    const body: Node[] = [el('div', { class: 'ff-title' }, pick, close)];
+    const body: Node[] = [el('div', { class: 'ff-title' }, ...title, close)];
     if (pop) {
       body.push(
-        row('Settlers', `${pop.pop} / ${pop.capacity} (${pop.free} idle, ${pop.employed} at work)`),
+        row('Settlers', `${pop.pop} / ${pop.capacity} (${pop.free} free, ${pop.employed} at work)`),
         row('Porters', String(pop.porters)),
         row(
           'Fuel',
-          `${pop.firewoodHave} (winter needs ${pop.firewoodPerWinterDay} a day, counted in firewood)`,
+          pop.firewoodPerWinterDay > 0
+            ? `${pop.firewoodHave} firewood · ${Math.floor(pop.firewoodHave / pop.firewoodPerWinterDay)} winter days`
+            : `${pop.firewoodHave} firewood`,
         ),
       );
     }
@@ -2324,9 +2577,15 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   }
 
   return {
+    setClock(next: ClockState) {
+      if (next.paused === clock.paused && next.speed === clock.speed) return;
+      clock = { paused: next.paused, speed: next.speed };
+      drawSpeeds();
+    },
     update(snapshot: Snapshot) {
       const m = snapshot.modules;
       snap = uiSnapshot(snapshot);
+      netName = networkNamer(snap.logistics?.depots ?? []);
       const wasFounded = started ? index.founded : null;
       started = true;
       index = new MapIndex(snap);

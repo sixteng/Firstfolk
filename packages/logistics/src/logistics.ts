@@ -94,6 +94,12 @@ export interface LogisticsState {
   dPriority: number[];
   /** Network id: the lowest depot id in the depot's network. */
   dNetwork: number[];
+  /**
+   * Names the player gave networks, by depot id (as a string key). A network
+   * shows the name of its lowest named depot; unnamed networks get a name from
+   * the UI. Saves from before names lack it.
+   */
+  netNames?: Record<string, string>;
   /** The depot's own site id, used in workforce events. */
   dSite: number[];
   /** 1 when paths in the depot's cost field changed since it was computed. */
@@ -506,6 +512,21 @@ function pathToSite(s: LogisticsState, ctx: Ctx, d: number, site: number): Int32
   if (field && field.costAt(col, row) >= 0) return field.pathFromOrigin(col, row);
   if (!servedFar(s, site)) return null;
   return pf(ctx).route(profileOf(ctx), s.dCol[d]!, s.dRow[d]!, col, row);
+}
+
+/** Longest network name the player may give. */
+const MAX_NETWORK_NAME = 24;
+
+/** The name the player gave a network: its lowest named live depot's, or undefined. */
+function networkNameOf(s: LogisticsState, network: number): string | undefined {
+  const names = s.netNames;
+  if (!names || network < 0) return undefined;
+  const members = s.netDepots.get(network) ?? [network];
+  for (const d of [...members].sort((a, b) => a - b)) {
+    const name = names[String(d)];
+    if (name) return name;
+  }
+  return undefined;
 }
 
 /**
@@ -2001,6 +2022,8 @@ export interface DepotSnapshot {
   /** Units the depot can hold, goods on their way in included. */
   storage: number;
   network: number;
+  /** The name the player gave the depot's network, if any. */
+  networkName?: string;
   staff: number;
   granted: number;
   wanted: number;
@@ -2072,6 +2095,7 @@ function depotSnapshots(s: LogisticsState, ctx: Ctx): DepotSnapshot[] {
       granted: s.dGranted[d]!,
       wanted: s.dWanted[d]!,
       priority: s.dPriority[d]!,
+      ...(networkNameOf(s, s.dNetwork[d]!) ? { networkName: networkNameOf(s, s.dNetwork[d]!) } : {}),
       stock,
       incoming,
       rules,
@@ -2399,6 +2423,24 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       computeField(s, ctx, id);
       emitBunks(s, ctx, id);
     },
+    /**
+     * { network, name }: name a network (the id is its lowest depot's). The name
+     * goes on that depot, so a merged network keeps the name of its lowest named
+     * depot. An empty name gives the network back its automatic name.
+     */
+    'logistics/nameNetwork'(s, d) {
+      const o = obj(d);
+      const network = o?.['network'];
+      const raw = o?.['name'];
+      if (!isInt(network) || typeof raw !== 'string') return;
+      const members = s.netDepots.get(network);
+      if (!members) return;
+      const name = raw.replace(/\s+/g, ' ').trim().slice(0, MAX_NETWORK_NAME);
+      const names = { ...(s.netNames ?? {}) };
+      for (const m of members) delete names[String(m)];
+      if (name) names[String(network)] = name;
+      s.netNames = names;
+    },
     /** { depot, priority }: higher priority depots are served first. */
     'logistics/setPriority'(s, d) {
       const id = depotArg(s, d);
@@ -2598,6 +2640,12 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
     for (const path of s.pPath) h.bytes(path);
     if (s.pOnly) ints(s.pOnly);
     if (s.sStation) ints(s.sStation);
+    // Only games with named networks hash names: others hash as before.
+    const named = Object.keys(s.netNames ?? {}).sort((a, b) => Number(a) - Number(b));
+    if (named.length > 0) {
+      h.u32(named.length);
+      for (const k of named) h.i32(Number(k)).string(s.netNames![k]!);
+    }
     const networks = [...s.keep.keys()].sort((a, b) => a - b);
     h.u32(networks.length);
     for (const n of networks) {
@@ -2696,6 +2744,12 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       usage: '<depot>',
       command: 'logistics/removeDepot',
       parse: (args) => (maxArgs(args, 1), { depot: intArg(args, 0, 'depot') }),
+    },
+    'name-network': {
+      help: 'Name a network (no name: its automatic name again)',
+      usage: '<network> [name…]',
+      command: 'logistics/nameNetwork',
+      parse: (args) => ({ network: intArg(args, 0, 'network'), name: args.slice(1).join(' ') }),
     },
     porters: {
       help: "Set how many porters a depot wants (up to its level's slots)",
