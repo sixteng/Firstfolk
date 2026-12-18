@@ -12,6 +12,7 @@ import {
   fract,
   instanceIndex,
   If,
+  length,
   max,
   mix,
   mod,
@@ -31,7 +32,7 @@ import {
 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import type { Node } from 'three/webgpu';
-import { AMOUNT_STEP, BUILDING_WORKING, SPEED_STEP, WIND_YAW } from './life';
+import { AMOUNT_STEP, BUILDING_WORKING, SPEED_STEP, SWAY_STEP, WIND_YAW } from './life';
 import { FIRE_GLOW } from './soup';
 
 /** Uniforms every material reads: light, season and view mode. Set once per frame. */
@@ -171,11 +172,31 @@ export function modelMaterial(u: SharedUniforms, snowColour: THREE.Color): THREE
   const alight = inst.y.greaterThan(0.5);
   const moving = spin.w.greaterThan(0.5).and(working).and(u.life.greaterThan(0.5));
   const wind = float(WIND_YAW).sub(yaw);
-  const moved = positionGeometry.add(select(moving, delta, vec3(0, 0, 0)));
-  const total = select(windward, turnY(moved, wind), moved).sub(positionGeometry);
+  // Flags swing about their pole, the tip a little after the part by the pole, so cloth
+  // seems to ripple. It is the wind that moves them: they swing while nobody works, too.
+  const sway = select(windward.and(u.life.greaterThan(0.5)), bits(16, 5).mul(SWAY_STEP), float(0));
+  const swing = Fn(() => {
+    const angle = float(0).toVar();
+    If(sway.greaterThan(0), () => {
+      const t = u.seconds.add(hash11(float(instanceIndex).mul(0.413)).mul(20));
+      const out = length(arm.xz);
+      angle.assign(
+        sway.mul(
+          sin(t.mul(2.3).sub(out.mul(7)))
+            .mul(0.6)
+            .add(sin(t.mul(5.1).sub(out.mul(12))).mul(0.4)),
+        ),
+      );
+    });
+    return angle;
+  });
   m.positionNode = Fn(() => {
+    const angle = swing().toVar();
+    const swung = turnY(arm, angle).sub(arm);
+    const moved = positionGeometry.add(select(moving, delta, vec3(0, 0, 0))).add(swung);
+    const total = select(windward, turnY(moved, wind), moved).sub(positionGeometry);
     // Normals turn with the part, so a windward cap is lit like the one at turn 0.
-    const n0 = turnY(normalLocal, yaw.negate());
+    const n0 = turnY(turnY(normalLocal, yaw.negate()), angle);
     const spun = select(moving.and(pump.lessThan(0.5)), rodrigues(n0), n0);
     const n1 = select(windward, turnY(spun, wind), spun);
     normalLocal.assign(turnY(n1, yaw));

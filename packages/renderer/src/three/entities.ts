@@ -125,6 +125,15 @@ const CARAVAN_LOADS = 6;
 /** Goods on a donkey are drawn smaller than in a porter's arms, so six fit on its back. */
 const CARAVAN_GOOD_SCALE = 0.7;
 
+/**
+ * Which of `n` art variants the extension in slot `k` of the building on a
+ * tile gets: by the tile and the slot, so it never changes between frames or
+ * machines and two alike extensions side by side can differ.
+ */
+export function extensionVariant(col: number, row: number, k: number, n: number): number {
+  return n > 1 ? tileHash(col * 31 + k + 1, row * 17 + k) % n : 0;
+}
+
 /** Building types that work fields around them. */
 const FIELD_BUILDINGS = new Set(['farm']);
 /** Fields per farm, on the free tiles within this many steps. */
@@ -217,6 +226,20 @@ interface Site {
   sockets: Record<string, Socket> | undefined;
 }
 
+/** An extension as laid out by the last refill: where its smoke, light and sparks come from. */
+interface PlacedExtension {
+  spec: ModelSpec;
+  variant: number;
+  x: number;
+  z: number;
+  yaw: number;
+  base: number;
+  hx: number;
+  hz: number;
+  lit: boolean;
+  working: boolean;
+}
+
 /** A building as laid out by the last refill, for the per-frame part (life, workers, builders). */
 interface Placed {
   standing: Standing;
@@ -246,6 +269,7 @@ export class Entities {
   /** What the fixed instances were laid out for; a refill happens when it changes. */
   private fixedKey = '';
   private placed: Placed[] = [];
+  private placedExtensions: PlacedExtension[] = [];
   /** Where settlers live (the HQ and houses), for commuters and builders. */
   private homes: Site[] = [];
   /** Each staffed building's way from home, found once per refill. By building id. */
@@ -570,23 +594,60 @@ export class Entities {
       const p = offsetToWorld(col, row);
       const { hx, hz } = this.footprintOf(model);
       const { base, low } = footing(this.groundAt, p.x, p.y, yaw, hx, hz);
-      const depth = base - low;
-      const foundation: Foundation[] = [];
-      if (depth > PLINTH_MIN) {
-        this.q.setFromAxisAngle(this.up, yaw);
-        const terrace = this.terrace(p.x, p.y, yaw, hx, hz, base, depth, col, row, sockets);
-        if (terrace) foundation.push(...terrace);
-        else {
-          this.s.set(hx * 2, depth + PLINTH_SINK, hz * 2);
-          const m = new THREE.Matrix4().compose(this.v.set(p.x, base - 0.01, p.y), this.q, this.s);
-          foundation.push({ key: 'plinth', model: this.lib.plinth(), m });
-        }
-      }
+      const doorX = sockets?.['door']?.pos[0] ?? 0;
+      const foundation = this.foundationUnder(p.x, p.y, yaw, hx, hz, base, low, col, row, doorX);
       s = { base, foundation };
       this.stands.set(key, s);
     }
     for (const f of s.foundation) this.fixed.pool(f.key, f.model).add(f.m, FINISHED);
     return s.base;
+  }
+
+  /**
+   * The foundation from a floor at `base` down to the lowest ground under it,
+   * `low`: none where the model's own footings cover the drop. `doorX` null:
+   * no steps down from the front.
+   */
+  private foundationUnder(
+    x: number,
+    z: number,
+    yaw: number,
+    hx: number,
+    hz: number,
+    base: number,
+    low: number,
+    col: number,
+    row: number,
+    doorX: number | null,
+  ): Foundation[] {
+    const depth = base - low;
+    if (depth <= PLINTH_MIN) return [];
+    this.q.setFromAxisAngle(this.up, yaw);
+    const terrace = this.terrace(x, z, yaw, hx, hz, base, depth, col, row, doorX);
+    if (terrace) return terrace;
+    this.s.set(hx * 2, depth + PLINTH_SINK, hz * 2);
+    const m = new THREE.Matrix4().compose(this.v.set(x, base - 0.01, z), this.q, this.s);
+    return [{ key: 'plinth', model: this.lib.plinth(), m }];
+  }
+
+  /** Draw the foundation under an extension whose floor is at `base` (its building's, see drawExtensions). */
+  private standExtension(
+    art: string,
+    col: number,
+    row: number,
+    at: { x: number; z: number; yaw: number },
+    hx: number,
+    hz: number,
+    base: number,
+  ): void {
+    const key = `${art}:${col}:${row}:${at.x}:${at.z}:${at.yaw}`;
+    let s = this.stands.get(key);
+    if (!s) {
+      const { low } = footing(this.groundAt, at.x, at.z, at.yaw, hx, hz);
+      s = { base, foundation: this.foundationUnder(at.x, at.z, at.yaw, hx, hz, base, low, col, row, null) };
+      this.stands.set(key, s);
+    }
+    for (const f of s.foundation) this.fixed.pool(f.key, f.model).add(f.m, FINISHED);
   }
 
   /**
@@ -603,7 +664,7 @@ export class Entities {
     depth: number,
     col: number,
     row: number,
-    sockets?: Record<string, Socket>,
+    doorX: number | null,
   ): Foundation[] | null {
     const props = this.manifest.props ?? {};
     const load = (id: string) => (props[id] ?? []).map((f) => this.lib.plain(f, 1));
@@ -623,8 +684,7 @@ export class Entities {
       out.push({ key: `${k === 0 ? 'foundation-cap' : 'foundation-course'}:${v}`, model: set[v]!, m });
     }
     // Steps down from the door, turned with the building.
-    const door = sockets?.['door'];
-    const doorX = door ? door.pos[0] : 0;
+    if (doorX === null) return out;
     const c = Math.cos(yaw);
     const sn = Math.sin(yaw);
     this.s.set(1, 1, 1);
@@ -763,8 +823,16 @@ export class Entities {
   /** One `<type>-pennant` prop per finished tier, at the model's tier_<i> sockets (see FrameBuilding.tiers). */
   private drawTierMarks(b: FrameBuilding, site: Site): void {
     const files = this.manifest.props?.[`${b.type}-pennant`] ?? [];
-    const model = files.length > 0 ? this.lib.plain(files[0]!, 1) : null;
-    if (!model) return;
+    if (files.length === 0) return;
+    const id = `${b.type}-pennant`;
+    const sockets = this.manifest.propSockets?.[id];
+    const effects = this.manifest.propEffects?.[id];
+    const model = this.lib.spec(
+      { variants: files, hexUnits: true, ...(sockets ? { sockets } : {}), ...(effects ? { effects } : {}) },
+      '',
+    );
+    // Nothing until the art is there: no stand-in house on the pole's holder.
+    if (!model.final) return;
     for (let i = 0; i < (b.tiers ?? 0); i++) {
       const socket = site.sockets?.[`tier_${i}`];
       if (!socket) break;
@@ -776,7 +844,7 @@ export class Entities {
         this.q,
         this.s,
       );
-      this.fixed.pool(`${b.type}-pennant`, model).add(m, FINISHED);
+      this.fixed.pool(id, model).add(m, FINISHED, 0, buildingInstZ(at.yaw, false));
     }
   }
 
@@ -928,6 +996,9 @@ export class Entities {
     if (f && !map)
       for (const p of this.placed)
         if (p.lit || p.working) this.lifeAt(p.spec, p.variant, p.site, p.lit, p.working, p.look.home);
+    if (f && !map && this.life)
+      for (const e of this.placedExtensions)
+        this.life.site(e.spec, e.variant, e.x, e.z, e.yaw, e.base, e.hx, e.hz, e.lit, e.working, false);
     const t2 = performance.now();
     this.models.begin();
     this.goods.begin();
@@ -994,6 +1065,7 @@ export class Entities {
     this.fixed.begin();
     this.fixedGoods.begin();
     this.placed = [];
+    this.placedExtensions = [];
     this.homes = [];
     this.routes.clear();
     if (f) {
@@ -1051,7 +1123,7 @@ export class Entities {
         sites.set(siteKey(standing.col, standing.row), site);
         this.placed.push({ standing, look, spec, variant: v, site, finished, lit, working });
         if (finished && standing.building.tiers) this.drawTierMarks(standing.building, site);
-        if (finished) this.drawExtensions(standing, site, season);
+        if (finished) this.drawExtensions(standing, site, season, lit, working);
         if (look.residents && finished) this.homes.push(site);
       }
       for (const p of this.placed) {
@@ -1264,9 +1336,18 @@ export class Entities {
    * A building's extensions, beside it: at its `ext_<k>` sockets, else left
    * and right of the building, a little back. The model is the manifest's
    * `<type>.<extension>`, then `ext.<extension>`, else a small placeholder shed
-   * whose roof colour tells the kinds apart until they have art.
+   * whose roof colour tells the kinds apart until they have art. They stand
+   * on the building's own floor height (its levelled pad), with a foundation
+   * where the ground falls away under them, and light up, smoke and move
+   * while the building does.
    */
-  private drawExtensions(standing: Standing, site: Site, season: string): void {
+  private drawExtensions(
+    standing: Standing,
+    site: Site,
+    season: string,
+    lit: boolean,
+    working: boolean,
+  ): void {
     const list = standing.building.extensions;
     if (!list || list.length === 0) return;
     const at = offsetToWorld(standing.col, standing.row);
@@ -1281,21 +1362,33 @@ export class Entities {
         this.manifest.buildings[`ext.${id}`] ?? {
           placeholder: { shape: 'house', size: [0.75, 0.55, 0.65], walls: 'plank', roof: extRoof(id) },
         };
-      const model = this.modelFor(spec, season, 0);
+      const v = extensionVariant(standing.col, standing.row, k, spec.variants?.length ?? 1);
+      const model = this.modelFor(spec, season, v);
+      const art = `ext:${standing.type}.${id}`;
+      const { hx, hz } = this.footprintOf(model);
+      const base = site.base + (site.sockets?.[`ext_${k}`]?.pos[1] ?? 0);
+      this.standExtension(`${art}:${v}`, standing.col, standing.row, out, hx, hz, base);
       this.fixed
-        .pool(`ext:${standing.type}.${id}`, model)
+        .pool(`${art}:${v}`, model)
         .add(
-          this.place(
-            standing.col,
-            standing.row,
-            out.x - at.x,
-            out.z - at.y,
-            out.yaw,
-            1,
-            this.groundAt(out.x, out.z),
-          ),
+          this.place(standing.col, standing.row, out.x - at.x, out.z - at.y, out.yaw, 1, base),
           FINISHED,
+          lit ? 1 : 0,
+          buildingInstZ(out.yaw, working),
         );
+      if (lit || working)
+        this.placedExtensions.push({
+          spec,
+          variant: v,
+          x: out.x,
+          z: out.z,
+          yaw: out.yaw,
+          base,
+          hx,
+          hz,
+          lit,
+          working,
+        });
     });
   }
 

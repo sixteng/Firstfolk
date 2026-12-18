@@ -34,7 +34,7 @@ META = {
     "name": "Charter",
     # life effects: the turret flag faces the wind, a flickering door lantern, thin hearth smoke
     "effects": {"smoke_0": {"kind": "hearth", "rate": 0.5}, "glow_0": {"radius": 0.6},
-                "hub_0": {"motion": "windward"}},
+                "hub_0": {"motion": "windward", "sway": 0.28}},
 }
 
 

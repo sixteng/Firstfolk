@@ -2873,7 +2873,8 @@
      "radius": 0.6
     },
     "hub_0": {
-     "motion": "windward"
+     "motion": "windward",
+     "sway": 0.28
     }
    },
    "source": "art/assets/buildings/charter.py",
@@ -2918,7 +2919,8 @@
    "attach": "tier",
    "effects": {
     "hub_0": {
-     "motion": "windward"
+     "motion": "windward",
+     "sway": 0.28
     }
    },
    "source": "art/assets/props/charter-pennant.py",

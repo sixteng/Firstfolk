@@ -43,6 +43,8 @@ export interface AssetManifest {
   props?: Record<string, string[]>;
   /** Sockets of a prop's variants, where it has any (the caravan's carry_* and lead). */
   propSockets?: Record<string, Record<string, Socket>[]>;
+  /** Life effects of props that have any (the Charter's pennants turn with the wind), by socket name. */
+  propEffects?: Record<string, Record<string, LifeEffect>>;
   /** What settlers of a job wear, hold and do: by building type, `porter` for porters, `*` otherwise. */
   jobs?: Record<string, JobSpec>;
   /** By good id; `*` for goods with no entry. */
@@ -150,6 +152,8 @@ export interface LifeEffect {
   radius?: number;
   /** windward: the part turns to face the wind whatever the building's turn (a mill's cap). */
   motion?: 'spin' | 'pump' | 'windward';
+  /** How far a windward part swings about its hub, in radians (a flag). Left out: it only faces the wind. */
+  sway?: number;
   /** A spin that also faces the wind: it spins in the windward cap's frame (a mill's sails). */
   windward?: boolean;
   /** Turns (spin) or cycles (pump) per second. */
@@ -240,6 +244,7 @@ export function withArtCatalog(
   const goods = { ...manifest.goods };
   const props: Record<string, string[]> = { ...manifest.props };
   const propSockets: Record<string, Record<string, Socket>[]> = { ...manifest.propSockets };
+  const propEffects: Record<string, Record<string, LifeEffect>> = { ...manifest.propEffects };
   const nature: Record<string, string[]> = { ...manifest.nature };
   const treeModels: Record<string, string[][]> = {};
   let settler = manifest.settler;
@@ -270,6 +275,7 @@ export function withArtCatalog(
         props[id] = asset.variants.map((v) => CATALOG_PREFIX + v.file);
         if (asset.variants.some((v) => v.sockets && Object.keys(v.sockets).length > 0))
           propSockets[id] = asset.variants.map(socketsOf);
+        if (asset.effects) propEffects[id] = asset.effects;
         break;
       case 'settler':
         // The animated settler; its vertex animation bake sits next to its models.
@@ -294,6 +300,7 @@ export function withArtCatalog(
     goods,
     props,
     propSockets,
+    propEffects,
     nature,
     trees,
     ...(settler ? { settler } : {}),

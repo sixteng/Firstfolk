@@ -208,6 +208,36 @@ describe('light pools', () => {
     expect(pump.amount).toBeCloseTo(0.31, 2);
   });
 
+  it('keeps a flag swinging and a mill cap still', () => {
+    const hubs = hubMotions(
+      { hub_0: sock(0, 2, 0), hub_1: sock(0, 1, 0) },
+      { hub_0: { motion: 'windward', sway: 0.28 }, hub_1: { motion: 'windward' } },
+      1,
+    );
+    const flag = unpackMotion(packMotion(hubs.get(1)!))!;
+    expect(flag).toMatchObject({ motion: 'spin', windward: true, speed: 0 });
+    expect(flag.sway).toBeCloseTo(0.28, 9);
+    expect(unpackMotion(packMotion(hubs.get(2)!))).toMatchObject({ windward: true, sway: 0 });
+    // The most sway there is still packs into a whole number a float32 holds exactly.
+    const most = packMotion({ ...hubs.get(1)!, sway: 9, phase: 0.99 });
+    expect(Math.fround(most)).toBe(most);
+  });
+
+  it("marks the Charter's flag and pennants as swinging flags in every variant", () => {
+    for (const id of ['charter', 'charter-pennant']) {
+      const asset = assets.assets[id]!;
+      for (const v of asset.variants) {
+        const sockets = Object.fromEntries(
+          Object.entries(v.sockets as Record<string, Socket>).map(([k, s]) => [k.replace(/^socket_/, ''), s]),
+        );
+        const soup = soupFromGlb(load(v.file), 1, { hubs: hubMotions(sockets, asset.effects as never, 1) });
+        const flags = [...soup.spin!].filter((w, i) => i % 4 === 3 && w > 0).map((w) => unpackMotion(w)!);
+        expect(flags.length).toBeGreaterThan(0);
+        expect(flags.every((m) => m.windward && m.sway > 0.2)).toBe(true);
+      }
+    }
+  });
+
   it('turns windward parts back to the wind at every turn, idle or working', () => {
     for (let k = 0; k < 6; k++) {
       const yaw = k * (Math.PI / 3) + 0.05;

@@ -8,7 +8,7 @@ Variant 0: plain pennant, variant 1: swallowtail."""
 from parts import civic as cv
 
 META = {"id": "charter-pennant", "kind": "prop", "variants": 2, "name": "Charter pennant",
-        "attach": "tier", "effects": {"hub_0": {"motion": "windward"}}}
+        "attach": "tier", "effects": {"hub_0": {"motion": "windward", "sway": 0.28}}}
 
 
 def build(a):

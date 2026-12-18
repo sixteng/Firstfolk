@@ -101,6 +101,12 @@ export interface HubMotion {
    * Spins only: a spin of speed 0 is a part that only faces the wind.
    */
   windward: boolean;
+  /**
+   * How far a windward part swings from side to side about its hub, in radians
+   * (a flag; 0 = held still, like a mill's cap). The wind blows whether or not
+   * the building works, so this does too.
+   */
+  sway: number;
 }
 
 /**
@@ -143,7 +149,17 @@ export function hubMotions(
     const pos: [number, number, number] = [s.pos[0] * scale, s.pos[1] * scale, s.pos[2] * scale];
     // A windward hub only faces the wind: a spin that never turns.
     if (e.motion === 'windward') {
-      out.set(Number(m[1]) + 1, { pos, motion: 'spin', yaw: s.yaw, up: false, speed: 0, amount: 0, phase: 0, windward: true });
+      out.set(Number(m[1]) + 1, {
+        pos,
+        motion: 'spin',
+        yaw: s.yaw,
+        up: false,
+        speed: 0,
+        amount: 0,
+        phase: 0,
+        windward: true,
+        sway: e.sway ?? 0,
+      });
       continue;
     }
     out.set(Number(m[1]) + 1, {
@@ -155,6 +171,7 @@ export function hubMotions(
       amount: (e.amount ?? 0.1) * scale,
       phase: e.phase ?? 0,
       windward: e.motion === 'spin' && e.windward === true,
+      sway: 0,
     });
   }
   return out;
@@ -166,18 +183,27 @@ export function hubMotions(
  * An integer below 2^24, exact in a float32:
  *   bits 0-6 axis yaw in 128ths of a turn, 7 axis up, 8 pump (else spin),
  *   9-14 speed in steps of SPEED_STEP, 15-20 pump travel in steps of AMOUNT_STEP
- *   (a spin has no travel: bit 15 marks it windward), 21-23 phase in eighths. Stored plus one.
+ *   (a spin has no travel: bit 15 marks it windward, 16-20 its sway in steps of SWAY_STEP), 21-23 phase in eighths. Stored plus one.
  */
 export const SPEED_STEP = 0.04;
 export const AMOUNT_STEP = 0.01;
+export const SWAY_STEP = 0.02;
 const TAU = Math.PI * 2;
 
 const q = (v: number, step: number, max: number) => Math.min(max, Math.max(0, Math.round(v / step)));
 
 export function packMotion(
-  h: Pick<HubMotion, 'motion' | 'yaw' | 'up' | 'speed' | 'amount' | 'phase'> & { windward?: boolean },
+  h: Pick<HubMotion, 'motion' | 'yaw' | 'up' | 'speed' | 'amount' | 'phase'> & {
+    windward?: boolean;
+    sway?: number;
+  },
 ): number {
-  const travel = h.motion === 'pump' ? q(h.amount, AMOUNT_STEP, 63) : h.windward ? 1 : 0;
+  const travel =
+    h.motion === 'pump'
+      ? q(h.amount, AMOUNT_STEP, 63)
+      : h.windward
+        ? 1 + 2 * q(h.sway ?? 0, SWAY_STEP, 31)
+        : 0;
   const yaw = Math.round((((h.yaw % TAU) + TAU) % TAU) / (TAU / 128)) % 128;
   const phase = Math.round((((h.phase % 1) + 1) % 1) * 8) % 8;
   const code =
@@ -195,6 +221,7 @@ export function unpackMotion(w: number): Omit<HubMotion, 'pos'> | null {
   if (w < 0.5) return null;
   const c = Math.round(w) - 1;
   const bits = (shift: number, n: number) => Math.floor(c / 2 ** shift) % 2 ** n;
+  const windward = bits(8, 1) === 0 && bits(15, 1) === 1;
   return {
     yaw: (bits(0, 7) / 128) * TAU,
     up: bits(7, 1) === 1,
@@ -202,7 +229,8 @@ export function unpackMotion(w: number): Omit<HubMotion, 'pos'> | null {
     speed: bits(9, 6) * SPEED_STEP,
     amount: bits(8, 1) === 1 ? bits(15, 6) * AMOUNT_STEP : 0,
     phase: bits(21, 3) / 8,
-    windward: bits(8, 1) === 0 && bits(15, 1) === 1,
+    windward,
+    sway: windward ? bits(16, 5) * SWAY_STEP : 0,
   };
 }
 

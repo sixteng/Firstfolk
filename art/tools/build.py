@@ -229,6 +229,8 @@ def check(meta, results):
             E.append(f"effects {k}: kind must be hearth, soot or steam")
         if k.startswith("hub_") and e.get("motion") not in ("spin", "pump", "windward"):
             E.append(f"effects {k}: motion must be spin, pump or windward")
+        if "sway" in e and (e.get("motion") != "windward" or not 0 <= e["sway"] <= .62):
+            E.append(f"effects {k}: sway is for windward parts, 0..0.62 radians")
         if k.startswith("hub_") and e.get("windward") and e.get("motion") != "spin":
             E.append(f"effects {k}: only a spin can also be windward")
         if k.startswith("hub_") and e.get("axis", "facing") not in ("facing", "up"):
