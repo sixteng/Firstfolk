@@ -123,7 +123,7 @@ export function extensionSection(x: ExtensionsInfo, h: UpgradeHelpers): Node[] {
           ? 'Porters bring the goods, then a builder puts it up.'
           : e.builders > 0
             ? 'A builder is putting it up.'
-            : 'Waiting for a builder (a free settler).',
+            : 'Waiting for a builder: everyone is busy. A Builders’ hut keeps some ready.',
       ),
       h.row(
         'Building',

@@ -19,6 +19,12 @@ export interface GenerationSettings {
   /** Start positions to place. */
   starts: number;
   /**
+   * Every start has iron within this many tiles that shows on the surface: a
+   * hint on a deposit the land has there, or a small rocky knoll with one of
+   * its own. At least 24; 0 = leave it to chance.
+   */
+  startIronDistance?: number;
+  /**
    * How much the land limits building, in percent (100 = normal; the New Game
    * screen offers 50 gentle, 100 normal, 160 rugged): how much of the land
    * stands on plateaus behind cliffs, how few ramps lead up, how much of each

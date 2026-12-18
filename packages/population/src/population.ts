@@ -127,6 +127,12 @@ export interface PopulationConfig {
    */
   constructHouses: boolean;
   /**
+   * Builders who live at the HQ on top of its settlers: they never take
+   * another job and never leave, and build on any of the player's sites. So
+   * construction goes on even when every settler has work.
+   */
+  hqBuilders: number;
+  /**
    * Per house level (index = level): a milestone ('unlocks/milestone', e.g.
    * "rank-hamlet") the upgrade to it waits for; "" or missing = none. The
    * eras mod sets these.
@@ -196,6 +202,7 @@ export const POPULATION_DEFAULTS: PopulationConfig = {
   porterMinPercent: 40,
   porterMaxPercent: 60,
   constructHouses: false,
+  hqBuilders: 0,
   levelMilestones: [],
 };
 
@@ -230,6 +237,10 @@ export interface SiteRecord {
   /** Where the workplace is, -1 until efficiency is first asked. */
   col: number;
   row: number;
+  /** Builders lent to the site by its network's huts. Absent when none. */
+  hutBuilders?: number;
+  /** Builders lent to the site by the HQ. Absent when none. */
+  hqBuilders?: number;
 }
 
 export interface DepotRecord {
@@ -289,6 +300,8 @@ export interface PopulationState {
   arrivedTotal: number;
   /** Milestones some house level waits for that were reached, sorted. Empty unless `levelMilestones` names any. */
   milestones: string[];
+  /** Builders' huts: site → builders kept ready there (they are employed at the hut). Absent until the first. */
+  crews?: Map<number, number>;
   /** site → house id. Derived, not hashed. */
   bySite: Map<number, number>;
   /** site → commute efficiency in percent. Derived from houses, cleared when they change. Not hashed. */
@@ -341,6 +354,8 @@ export interface NetworkSnapshot {
   firewoodPerWinterDay: number;
   /** Fuel homes may burn, in homes and in the network's stock, counted in firewood. */
   firewoodHave: number;
+  /** Builders kept ready in the network's huts, and how many of them are out building. Left out without a hut. */
+  builders?: { total: number; busy: number };
 }
 
 export interface PopulationSnapshot {
@@ -348,6 +363,8 @@ export interface PopulationSnapshot {
   houses: HouseSnapshot[];
   /** Houses being built: col, row. */
   building?: { col: number; row: number }[];
+  /** The HQ's own builders, and how many are out building. Left out without an HQ or with none. */
+  hqBuilders?: { total: number; busy: number };
 }
 
 declare module '@game/sim' {
@@ -858,6 +875,22 @@ function roomiest(s: PopulationState, except = -1): number {
   return best;
 }
 
+/** Builders kept ready in a network's huts, and how many of them are lent to sites. */
+function hutCrew(s: PopulationState, network: number, net: NetworkService): { total: number; busy: number } {
+  let total = 0;
+  let busy = 0;
+  for (const [site, n] of s.crews ?? []) if (net.networkOf(site) === network) total += n;
+  for (const r of s.sites.values()) if (r.network === network) busy += r.hutBuilders ?? 0;
+  return { total, busy };
+}
+
+/** The HQ's own builders, and how many are lent to sites. None without an HQ. */
+function hqCrew(s: PopulationState, ctx: Ctx): { total: number; busy: number } {
+  let busy = 0;
+  for (const r of s.sites.values()) busy += r.hqBuilders ?? 0;
+  return { total: hqHouse(s) < 0 ? 0 : ctx.config.hqBuilders, busy };
+}
+
 const roomIn = (p: NetworkPool) => Math.max(0, p.capacity - p.pop - p.incoming);
 
 /** The HQ's quarters, or -1. */
@@ -1085,6 +1118,8 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       if (cfg.penaltySteps[i]!.days < cfg.penaltySteps[i - 1]!.days)
         throw new Error('penaltySteps must be sorted by days');
     }
+    if (!isInt(cfg.hqBuilders) || cfg.hqBuilders < 0)
+      throw new Error('hqBuilders must be a whole number, 0 or more');
     const s: PopulationState = {
       bSite: [],
       bCol: [],
@@ -1154,7 +1189,39 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
         pool(s, rec.network).employed -= n;
         // Nobody works there any more: forget the site (a removed one would stay forever).
         // A later claim or efficiency call makes a fresh record.
-        if (rec.workers === 0) s.sites.delete(site);
+        if (rec.workers === 0 && !rec.hutBuilders && !rec.hqBuilders) s.sites.delete(site);
+      },
+      claimBuilders(site, count) {
+        const net = ctx.service('network');
+        const rec = siteRecord(s, site, net);
+        syncSite(s, site, rec, net);
+        if (rec.network < 0 || count <= 0) return 0;
+        const hut = hutCrew(s, rec.network, net);
+        const fromHut = Math.max(0, Math.min(count, hut.total - hut.busy));
+        if (fromHut > 0) rec.hutBuilders = (rec.hutBuilders ?? 0) + fromHut;
+        const hq = hqCrew(s, ctx);
+        const fromHq = Math.max(0, Math.min(count - fromHut, hq.total - hq.busy));
+        if (fromHq > 0) rec.hqBuilders = (rec.hqBuilders ?? 0) + fromHq;
+        const lent = fromHut + fromHq;
+        // The site no longer waits for a settler: porters need not keep one free for it.
+        if (lent === count) rec.unmet = 0;
+        return lent === count ? lent : lent + this.claim(site, count - lent);
+      },
+      releaseBuilders(site, count) {
+        const rec = s.sites.get(site);
+        if (!rec) return;
+        // Settlers back to the pool first, then the HQ's builders, then the huts'.
+        const lent = (rec.hutBuilders ?? 0) + (rec.hqBuilders ?? 0);
+        const settlers = Math.max(0, count - lent);
+        const hq = Math.min(count - settlers, rec.hqBuilders ?? 0);
+        const hut = Math.min(count - settlers - hq, rec.hutBuilders ?? 0);
+        if (hq > 0) rec.hqBuilders = rec.hqBuilders! - hq;
+        if (hut > 0) rec.hutBuilders = rec.hutBuilders! - hut;
+        this.release(site, settlers);
+      },
+      keepBuilders(site, count) {
+        if (count > 0) (s.crews ??= new Map()).set(site, count);
+        else s.crews?.delete(site);
       },
       efficiency(site, col, row) {
         const rec = siteRecord(s, site, ctx.service('network'));
@@ -1599,6 +1666,20 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       h.u32(s.milestones.length);
       for (const m of s.milestones) h.string(m);
     }
+    // Builders lent by the HQ and huts, and the huts, only once there are any.
+    const lent = sites.filter((site) => s.sites.get(site)!.hutBuilders || s.sites.get(site)!.hqBuilders);
+    const crews = sortedKeys(s.crews ?? new Map<number, number>());
+    if (lent.length > 0 || crews.length > 0) {
+      h.string('builders').u32(lent.length);
+      for (const site of lent) {
+        const r = s.sites.get(site)!;
+        h.i32(site)
+          .i32(r.hutBuilders ?? 0)
+          .i32(r.hqBuilders ?? 0);
+      }
+      h.u32(crews.length);
+      for (const site of crews) h.i32(site).i32(s.crews!.get(site)!);
+    }
   },
 
   snapshot(s, ctx): PopulationSnapshot {
@@ -1638,6 +1719,7 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
     }
     const networks = sortedKeys(s.nets).map((n): NetworkSnapshot => {
       const p = s.nets.get(n)!;
+      const crew = hutCrew(s, n, net);
       return {
         network: n,
         pop: p.pop,
@@ -1654,11 +1736,13 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
         firewoodHave: Math.floor(
           ((have.get(n) ?? 0) + (n >= 0 ? stockHeat(s, n, net, ctx.config) : 0)) / 100,
         ),
+        ...(crew.total > 0 ? { builders: crew } : {}),
       };
     });
     const building: { col: number; row: number }[] = [];
     for (let b = 0; b < s.bSite.length; b++)
       if (s.bSite[b]! >= 0) building.push({ col: s.bCol[b]!, row: s.bRow[b]! });
-    return { networks, houses, building };
+    const hq = hqCrew(s, ctx);
+    return { networks, houses, building, ...(hq.total > 0 ? { hqBuilders: hq } : {}) };
   },
 });

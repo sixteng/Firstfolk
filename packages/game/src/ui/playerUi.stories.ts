@@ -426,6 +426,30 @@ const buildingPanel = stories(
     ),
     recipeStory('bakery', 'Recipe: alternative inputs', 'Inputs it can swap are boxed with "or".'),
     recipeStory('woodcutter', 'Recipe: from the map', 'No inputs: it works the forest.'),
+    recipeStory(
+      'builders-hut',
+      'Builders’ hut',
+      'No recipe or rations: how many builders it keeps ready, and how many are out building.',
+    ),
+    ui(
+      'Forester without space',
+      async (d) => {
+        const id = producer(d).id;
+        patchBuilding(
+          () => id,
+          (b) => {
+            b.type = 'forester';
+            b.recipe = null;
+            b.status = Status.NoResource;
+          },
+        )(d);
+        await open(
+          d,
+          building(d, (b) => b.id === id, 'forester'),
+        );
+      },
+      { notes: 'Says why it stands still, what its area holds, and moves the area. The HUD warns too.' },
+    ),
     recipeStory('farm', 'Recipe: one season', 'The season it runs in under the recipe.'),
     // Every status a finished building can show, from @game/production: a new one gets its story.
     ...Object.values(Status)

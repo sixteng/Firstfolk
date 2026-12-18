@@ -44,6 +44,7 @@ Code that reads and writes this format lives in `src/data.ts` (`parseProduction`
 | `cost`       | Amount[]  | []         | Goods porters bring to the construction site before it is finished. Count as a use of the good                              |
 | `buildTicks` | integer   | 0          | Builder-ticks of work to put it up. 0 = the defaults in `config.production` (`defaultBuildCost`, `defaultBuildTicks`) apply |
 | `noTools`    | boolean   | false      | Workers here need no tools (the woodworker), so tools can always be made again                                              |
+| `builders`   | boolean   | false      | A builders' hut: its workers are builders kept ready for the network's construction sites. Needs no recipe                  |
 | `unlock`     | see below | `"inputs"` | When a player may first build it                                                                                            |
 
 **Unlocks.** `unlock` is one of:

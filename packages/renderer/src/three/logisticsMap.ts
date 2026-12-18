@@ -7,6 +7,18 @@ import { SQRT3, type Walking } from './entities';
 const NETWORK_COLOURS = [0x3b8fd6, 0xe0782f, 0x9be04a, 0xb84fa6, 0xd6c13b, 0x2fb8b0, 0xc64545, 0x7d6cd6];
 /** Trade links between trade houses. */
 const TRADE_LINK_COLOUR = 0xf2c230;
+/** The pale rim of a surface hint: something the land shows, nobody has searched there. */
+const HINT_RIM = 0xfff3d0;
+
+/** One mark of the Minerals layer. */
+export interface MineralMark {
+  col: number;
+  row: number;
+  colour: number;
+  /** A surface hint instead of a known find: bigger, with a pale rim, so a lone one is seen from afar. */
+  hint: boolean;
+}
+
 /** Trail points kept per porter for the flow lines. */
 const TRAIL = 10;
 
@@ -152,8 +164,8 @@ export class LogisticsMap {
     pixel: number,
     tileTop: (col: number, row: number) => number,
     goodColour: (good: number) => THREE.Color,
-    /** Known finds for the Minerals layer, or null when the layer is off. */
-    minerals: readonly { col: number; row: number; colour: number }[] | null = null,
+    /** Known finds and surface hints for the Minerals layer, or null when the layer is off. */
+    minerals: readonly MineralMark[] | null = null,
   ): void {
     for (const mesh of this.all()) mesh.count = 0;
     const depots = frame?.depots ?? [];
@@ -216,11 +228,15 @@ export class LogisticsMap {
           );
         }
       }
-      // Minerals: every find as a small hex in its mineral's colour, under the buildings.
+      // Minerals: every find as a small hex in its mineral's colour, under the buildings; surface hints with a rim.
       for (const m of minerals ?? []) {
         if (this.minerals.count >= this.minerals.instanceMatrix.count) break;
         const p = offsetToWorld(m.col, m.row);
-        const r = Math.max(pixel * 3, SQRT3 * 0.5);
+        const r = Math.max(pixel * (m.hint ? 7 : 3), SQRT3 * 0.5);
+        if (m.hint) {
+          const rim = r + pixel * 2;
+          this.add(this.minerals, p.x, y(m.col, m.row), p.y, rim, rim, 0, HINT_RIM);
+        }
         this.add(this.minerals, p.x, y(m.col, m.row), p.y, r, r, 0, m.colour);
       }
       for (const d of depots) {

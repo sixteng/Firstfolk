@@ -9,7 +9,7 @@ import {
   type BuildRejection,
   type BuildVeto,
 } from './build';
-import { generateChunk, startHasRoom, type ChunkGenInput } from './gen/chunk';
+import { findStartIron, generateChunk, startHasRoom, type ChunkGenInput } from './gen/chunk';
 import { hash2 } from './gen/noise';
 import {
   buildPlan,
@@ -17,6 +17,7 @@ import {
   CELL_LAND,
   CELL_OCEAN,
   MOUNTAIN_LEVEL,
+  type IronFinder,
   type Plan,
   type StartCheck,
 } from './gen/plan';
@@ -310,6 +311,10 @@ function checkConfig(config: WorldConfig): void {
   if (!Number.isInteger(g.ruggedness) || g.ruggedness < 0 || g.ruggedness > 200) {
     throw new Error('ruggedness must be 0..200');
   }
+  const iron = g.startIronDistance ?? 0;
+  if (!Number.isInteger(iron) || (iron !== 0 && (iron < 24 || iron > 60))) {
+    throw new Error('startIronDistance must be 0 or 24..60');
+  }
   if (!(g.riverThreshold > 0) || !posInt(g.lakeMinDepth) || !posInt(g.mineralScarcity)) {
     throw new Error('riverThreshold, lakeMinDepth and mineralScarcity must be positive');
   }
@@ -400,13 +405,23 @@ function fillChunk(state: WorldState, input: ChunkGenInput, index: number): void
   }
 }
 
+/** Whether a tile is the iron a start always sees (`Plan.iron`). */
+function startHint(plan: Plan | null, col: number, row: number): boolean {
+  const iron = plan?.iron;
+  if (!iron) return false;
+  for (let k = 0; k + 2 < iron.length; k += 3) if (iron[k] === col && iron[k + 1] === row) return true;
+  return false;
+}
+
 /**
  * Whether a hidden deposit tile shows a surface hint: it is its deposit's
  * richest tile (no neighbour of the same kind in its chunk holds more; ties go
  * to the lower tile) and the map's roll for it falls under the percentage.
  * Deposits never cross a chunk edge, so only tiles of the chunk are compared.
+ * A start's own iron always shows.
  */
 function hintAt(state: WorldState, col: number, row: number, value: number): boolean {
+  if (startHint(state.plan, col, row)) return true;
   if (hash2(state.hintSalt, col, row) % 100 >= state.hintPercent) return false;
   const kind = value >>> 16;
   const amount = value & 0xffff;
@@ -826,6 +841,7 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
       lakeMinDepth: 3,
       mineralScarcity: 100,
       starts: 1,
+      startIronDistance: 0,
       ruggedness: 100,
     },
     deposits: [],
@@ -905,9 +921,14 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
     // A start must have room to grow on the ground, not just in the plan.
     const checkStart: StartCheck = (draft, start) =>
       startHasRoom(inputFor({ ...draft, starts: [start] }), start, config.build.maxSlope);
+    const ironDistance = config.generation.startIronDistance ?? 0;
+    const findIron: IronFinder | undefined =
+      ironDistance > 0
+        ? (draft, start) => findStartIron(inputFor(draft), start, ironDistance, config.build.maxSlope)
+        : undefined;
     // Made from the seed and settings, read-only afterwards: saves leave it out.
     const plan = fixedState(
-      buildPlan(seed, layers.widthTiles, layers.heightTiles, config.generation, checkStart),
+      buildPlan(seed, layers.widthTiles, layers.heightTiles, config.generation, checkStart, findIron),
     );
     state.plan = plan;
     state.starts = plan.starts;

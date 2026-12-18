@@ -47,6 +47,15 @@ export const KIND_LOOKS: Readonly<Record<string, KindLook>> = {
   },
   // A depot's add-ons. The warehouse is only a store: a lantern at the door, nobody home.
   warehouse: { levelled: false, turned: true, lit: 'always', works: 'never', home: false, residents: false },
+  // Builders wait here for work: lit and smoking, whether or not they are out.
+  'builders-hut': {
+    levelled: false,
+    turned: true,
+    lit: 'always',
+    works: 'never',
+    home: true,
+    residents: false,
+  },
   // Porters sleep here: lit and smoking like a depot.
   'porter-lodge': {
     levelled: false,

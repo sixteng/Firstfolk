@@ -71,11 +71,14 @@ packages/
   time/      Time module: calendar and the "wake me at tick N" scheduler.
   population/ Housing and population: pooled settlers per network, houses,
              growth, winter firewood, clothing, migration, porters. Provides Workforce.
+             Builders come from builders' huts first, then the HQ's own
+             (population.hqBuilders), then free settlers.
   pathfinding/ Travel profiles (data), cost tables per chunk built from map layers,
              routes and cost fields on the hex map. Knows nothing about goods.
   logistics/ Depots with porter pools, doorstep piles, depot networks, relays
              between depots, stock lines (Min / Max), worn paths and mud.
-             Provides Network.
+             A depot past logistics.overflow.atPercent full sends surplus to the
+             nearest warehouse (or the HQ) with room. Provides Network.
   trade/     Trade houses (logistics layer 3): a network imports up to each
              line's Min (or Max, for a hub) from stock other networks hold
              above their Min; caravans walk goods between trade houses and
@@ -93,7 +96,8 @@ packages/
              config; outcome.defeat=false is the sandbox. Difficulty presets live
              in game/src/sim/difficulty.ts.
   resources/ Resources module: gives production the map's resources (deposits that
-             run dry, trees to fell, fish stocks per water body, winter ice).
+             run dry, trees to fell, fish stocks per water body, winter ice). A
+             source's areaRange says how far a work area may move (`work-area`).
   renderer/  Renderer interface and the three.js implementation: terrain with
              worn paths, buildings with construction stages, porters and their
              goods, doorstep piles, seasons, day/night, the logistics map.

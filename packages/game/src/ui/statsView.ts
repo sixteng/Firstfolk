@@ -30,7 +30,7 @@ export const TIME_GROUPS: readonly {
   color: string;
   statuses: readonly (keyof typeof Status)[];
 }[] = [
-  { id: 'working', label: 'Working', color: '#4f8a2f', statuses: ['Working'] },
+  { id: 'working', label: 'Working', color: '#4f8a2f', statuses: ['Working', 'Ready'] },
   {
     id: 'idle',
     label: 'Idle: stock at Max or out of season',

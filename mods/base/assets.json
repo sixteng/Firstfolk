@@ -94,6 +94,16 @@
         "size": [2.4, 1.8, 2.4]
       }
     },
+    "builders-hut": {
+      "$note": "Stand-in: the woodworker's house until the builders' hut has a model of its own (with an icon).",
+      "variants": ["catalog:models/woodworker/v0.glb"],
+      "hexUnits": true,
+      "placeholder": {
+        "shape": "house",
+        "roof": "thatch",
+        "sign": "log_end"
+      }
+    },
     "trade-house": {
       "placeholder": {
         "shape": "house",

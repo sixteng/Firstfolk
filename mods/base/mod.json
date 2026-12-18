@@ -24,6 +24,7 @@
         "lakeMinDepth": 3,
         "mineralScarcity": 100,
         "starts": 1,
+        "startIronDistance": 30,
         "ruggedness": 100
       },
       "deposits": [
@@ -126,6 +127,7 @@
           "name": "stone-deposit",
           "kind": "deposit",
           "reach": 4,
+          "areaRange": 6,
           "deposits": ["stone"],
           "perCycle": 1
         },
@@ -154,6 +156,7 @@
           "name": "clay-deposit",
           "kind": "deposit",
           "reach": 3,
+          "areaRange": 6,
           "deposits": ["clay"],
           "perCycle": 1
         },
@@ -165,12 +168,14 @@
         {
           "name": "forest",
           "kind": "trees",
-          "reach": 8
+          "reach": 8,
+          "areaRange": 10
         },
         {
           "name": "planting",
           "kind": "plant",
           "reach": 6,
+          "areaRange": 10,
           "terrains": ["grass", "forest", "tundra"],
           "avoid": ["field"],
           "maxPathBand": 1
@@ -179,6 +184,7 @@
           "name": "water-body",
           "kind": "fish",
           "reach": 5,
+          "areaRange": 8,
           "perCycle": 1,
           "freezeSeasons": ["winter"],
           "freezeBelowTemperature": 100
@@ -276,6 +282,7 @@
       "hq": { "radius": 6, "storage": 400, "porterSlots": 8 },
       "constructDepots": true,
       "dropIn": { "radius": 3, "types": ["warehouse"] },
+      "overflow": { "atPercent": 90, "toPercent": 75, "types": ["warehouse"], "hq": true },
       "startStock": [
         { "good": "tools", "amount": 16 },
         { "good": "planks", "amount": 32 },
@@ -332,6 +339,7 @@
       ],
       "start": { "settlers": 20, "quarters": 20, "clothed": true },
       "constructHouses": true,
+      "hqBuilders": 2,
       "levelMilestones": ["", "rank-hamlet", "rank-village"]
     },
     "trade": {

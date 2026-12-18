@@ -39,6 +39,11 @@ export interface Building {
   buildTicks: number;
   /** Workers here need no tools: the woodworker carves its own, so tools can always be made. */
   noTools: boolean;
+  /**
+   * A builders' hut: its workers make nothing, they are builders kept ready for
+   * its network's construction sites. It needs no recipe.
+   */
+  builders: boolean;
   /** When the player may first build it. See DATA_FORMAT.md. */
   unlock: BuildingUnlock;
 }
@@ -236,6 +241,7 @@ export function parseProduction(json: unknown): ParseResult {
       cost: r.amounts(r.list(o, 'cost', at), `${at} cost`),
       buildTicks: r.int(o, 'buildTicks', at, 0),
       noTools: r.bool(o, 'noTools', at),
+      builders: r.bool(o, 'builders', at),
       unlock: r.unlock(o, at),
     };
   });
@@ -293,6 +299,7 @@ export function serializeProduction(data: ProductionData): unknown {
       ...(b.cost.length ? { cost: amounts(b.cost) } : {}),
       ...(b.buildTicks ? { buildTicks: b.buildTicks } : {}),
       ...(b.noTools ? { noTools: true } : {}),
+      ...(b.builders ? { builders: true } : {}),
       ...(b.unlock !== 'inputs' ? { unlock: b.unlock } : {}),
     })),
     recipes: [...data.recipes].sort(byId).map((r) => ({

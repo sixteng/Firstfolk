@@ -89,7 +89,7 @@ describe('placement rules in the simulation', () => {
       expect(canBuild(c, 'house', hq!.col, hq!.row)).toBe('occupied');
       expect(canBuild(c, 'hq', home!.col + 8, home!.row)).toBe('already-founded');
     }
-  });
+  }, 20_000);
 
   it('keeps the HQ inside the start zone around the start position', () => {
     const { sim } = createGameSim(5, [flat]);

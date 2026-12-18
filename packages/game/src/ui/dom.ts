@@ -100,6 +100,7 @@ export const UI_CSS = `
 .ui-panel .ff-title select { padding: 4px 28px 4px 8px; font-size: 14px; }
 .ui-panel .row { margin: 0; }
 .ui-panel .actions { display: flex; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
+.ui-panel .area-actions { margin: 6px 0 8px; }
 .ui-panel .actions button { padding: 7px 11px 8px; font-size: 13px; }
 .ui-panel .stepper { display: inline-flex; gap: 6px; align-items: center; }
 .ui-panel .stepper button { padding: 2px 8px 3px; }

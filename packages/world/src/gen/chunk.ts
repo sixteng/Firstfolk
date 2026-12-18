@@ -58,6 +58,7 @@ const SALT = {
   plateau: 20,
   ramps: 21,
   gorges: 22,
+  startIron: 23,
 } as const;
 
 // ---- Terrain that limits building -------------------------------------------
@@ -477,6 +478,7 @@ export function generateChunk(input: ChunkGenInput, index: number): ChunkArrays 
   placeDeposits(input, index, baseRow, out);
   placeStartKit(input, baseCol, baseRow, out);
   placeStartMinerals(input, baseCol, baseRow, out);
+  placeStartIron(input, baseCol, baseRow, out);
   return out;
 }
 
@@ -651,6 +653,47 @@ function placeStartMinerals(input: ChunkGenInput, baseCol: number, baseRow: numb
   out.deposits = [...out.deposits.filter(([t]) => !replaced.has(t)), ...kept].sort((a, b) => a[0] - b[0]);
 }
 
+/** The knolls of starts that had no iron near them (`plan.iron`): bare rock, frayed at the rim, iron inside. */
+function placeStartIron(input: ChunkGenInput, baseCol: number, baseRow: number, out: ChunkArrays): void {
+  const { iron } = input.plan;
+  const kind = input.deposits.findIndex((d) => d.name === START_IRON);
+  if (kind < 0) return;
+  const rimSeed = subSeed(input.seed, SALT.startIron);
+  const { minAmount, maxAmount } = input.deposits[kind]!;
+  const deposits = new Map(out.deposits);
+  let stamped = false;
+  for (let s = 0; s + 2 < iron.length; s += 3) {
+    if (iron[s + 2] !== 1) continue;
+    const col = iron[s]!;
+    const row = iron[s + 1]!;
+    const c = offsetToAxial(col, row);
+    const r = KNOLL_RADIUS + 1;
+    for (let y = Math.max(row - r, baseRow); y <= Math.min(row + r, baseRow + CHUNK_SIZE - 1); y++) {
+      for (
+        let x = Math.max(col - r - 1, baseCol);
+        x <= Math.min(col + r + 1, baseCol + CHUNK_SIZE - 1);
+        x++
+      ) {
+        const dist = hexDistance(c, offsetToAxial(x, y));
+        if (dist > r || (dist === r && hash2(rimSeed, x, y) % 5 >= 2)) continue;
+        const i = ((y - baseRow) << CHUNK_SHIFT) | (x - baseCol);
+        if (out.body[i]) continue;
+        out.terrain[i] = input.terrain.mountain;
+        out.fertility[i] = 0;
+        out.trees[i] = 0;
+        stamped = true;
+        if (dist > KNOLL_IRON) continue;
+        const amount = Math.max(
+          minAmount,
+          Math.floor((maxAmount * (KNOLL_IRON + 1 - dist)) / (KNOLL_IRON + 1)),
+        );
+        deposits.set(i, (kind << 16) | Math.min(0xffff, amount));
+      }
+    }
+  }
+  if (stamped) out.deposits = [...deposits].sort((a, b) => a[0] - b[0]);
+}
+
 /** Fertility multiplier per terrain, percent. */
 const TERRAIN_FERTILITY: Record<GeneratedTerrain, number> = {
   'deep-water': 0,
@@ -805,6 +848,116 @@ function placeDeposits(input: ChunkGenInput, index: number, baseRow: number, out
   }
 }
 
+/** Reads tiles of the map before it exists, generating the chunks they are in. Slow: for a start's surroundings only. */
+function groundReader(input: ChunkGenInput) {
+  const chunks = new Map<number, { data: ChunkArrays; deposits: Map<number, number> }>();
+  const heightChunks = Math.ceil(input.heightTiles / CHUNK_SIZE);
+  const at = (col: number, row: number) => {
+    if (col < 0 || row < 0 || col >= input.widthChunks * CHUNK_SIZE || row >= input.heightTiles) return null;
+    const index = (row >> CHUNK_SHIFT) * input.widthChunks + (col >> CHUNK_SHIFT);
+    if (index >= input.widthChunks * heightChunks) return null;
+    let chunk = chunks.get(index);
+    if (!chunk) {
+      const data = generateChunk(input, index);
+      chunks.set(index, (chunk = { data, deposits: new Map(data.deposits) }));
+    }
+    return { chunk, i: ((row & (CHUNK_SIZE - 1)) << CHUNK_SHIFT) | (col & (CHUNK_SIZE - 1)) };
+  };
+  return {
+    tile(col: number, row: number): { h: number; t: number } | null {
+      const a = at(col, row);
+      return a && { h: a.chunk.data.height[a.i]!, t: a.chunk.data.terrain[a.i]! };
+    },
+    /** (kind << 16) | amount, 0 for none. */
+    deposit(col: number, row: number): number {
+      const a = at(col, row);
+      return (a && a.chunk.deposits.get(a.i)) ?? 0;
+    },
+  };
+}
+
+/** The kind a start's iron hint promises. */
+const START_IRON = 'iron-ore';
+/** A rocky knoll made for a start without iron nearby: solid within this radius, frayed one tile on. */
+const KNOLL_RADIUS = 3;
+/** The knoll's iron lies within this many tiles of its middle. */
+const KNOLL_IRON = 2;
+/** A knoll stands at least this far from its start, past the start kit and the first buildings. */
+const KNOLL_FROM = 21;
+
+/**
+ * The iron a start can see: the nearest richest tile of an iron deposit within
+ * `distance` tiles that its people can walk to, or, where the land has none,
+ * the spot for a rocky knoll with iron of its own (`knoll`), on dry ground even
+ * enough to mine. Null only when neither is to be had (a start on a tiny
+ * island). World shows a surface hint on the tile (`Plan.iron`).
+ */
+export function findStartIron(
+  input: ChunkGenInput,
+  start: { col: number; row: number },
+  distance: number,
+  maxSlope: number,
+): { col: number; row: number; knoll: boolean } | null {
+  const T = input.terrain;
+  const water = (t: number) => t === T['deep-water'] || t === T['shallow-water'];
+  const iron = input.deposits.findIndex((d) => d.name === START_IRON);
+  const { tile, deposit } = groundReader(input);
+  const here = tile(start.col, start.row);
+  if (iron < 0 || !here || water(here.t)) return null;
+  const origin = offsetToAxial(start.col, start.row);
+  const far = (col: number, row: number) => hexDistance(origin, offsetToAxial(col, row));
+  const key = (col: number, row: number) => row * 65536 + col;
+
+  // Every tile within the distance its people can walk to.
+  const seen = new Set<number>([key(start.col, start.row)]);
+  const tiles: { col: number; row: number; d: number }[] = [{ ...start, d: 0 }];
+  for (let k = 0; k < tiles.length; k++) {
+    const { col, row } = tiles[k]!;
+    const h = tile(col, row)!.h;
+    for (const [dc, dr] of offsetSteps(row)) {
+      const nc = col + dc;
+      const nr = row + dr;
+      if (seen.has(key(nc, nr)) || far(nc, nr) > distance) continue;
+      const n = tile(nc, nr);
+      if (!n || water(n.t) || Math.abs(n.h - h) > input.cliffStep) continue;
+      seen.add(key(nc, nr));
+      tiles.push({ col: nc, row: nr, d: far(nc, nr) });
+    }
+  }
+  tiles.sort((a, b) => a.d - b.d || a.row - b.row || a.col - b.col);
+
+  const ironAt = (col: number, row: number) => {
+    const v = deposit(col, row);
+    return v > 0 && v >>> 16 === iron ? v & 0xffff : 0;
+  };
+  for (const { col, row } of tiles) {
+    const amount = ironAt(col, row);
+    if (amount > 0 && offsetSteps(row).every(([dc, dr]) => ironAt(col + dc, row + dr) <= amount))
+      return { col, row, knoll: false };
+  }
+
+  /** Dry, walkable and even enough to build on, all over the knoll. */
+  const even = (col: number, row: number): boolean => {
+    const c = offsetToAxial(col, row);
+    for (let y = row - KNOLL_RADIUS; y <= row + KNOLL_RADIUS; y++)
+      for (let x = col - KNOLL_RADIUS - 1; x <= col + KNOLL_RADIUS + 1; x++) {
+        if (hexDistance(c, offsetToAxial(x, y)) > KNOLL_RADIUS) continue;
+        if (!seen.has(key(x, y))) return false;
+        const h = tile(x, y)!.h;
+        for (const [dc, dr] of offsetSteps(y)) {
+          const n = tile(x + dc, y + dr);
+          if (!n || Math.abs(n.h - h) > maxSlope) return false;
+        }
+      }
+    return true;
+  };
+  for (const { col, row, d } of tiles)
+    if (d >= KNOLL_FROM && d <= distance - KNOLL_RADIUS && even(col, row)) return { col, row, knoll: true };
+  // No even spot: any dry one its people can reach.
+  for (const { col, row, d } of tiles) if (d >= KNOLL_FROM) return { col, row, knoll: true };
+  return null;
+}
+
 /** Tiles around a start the open-land check looks at, and the share of them that must be open. */
 const START_ROOM_RADIUS = 14;
 const START_ROOM_PERCENT = 60;
@@ -823,17 +976,7 @@ export function startHasRoom(
 ): boolean {
   const T = input.terrain;
   const water = (t: number) => t === T['deep-water'] || t === T['shallow-water'];
-  const chunks = new Map<number, ChunkArrays>();
-  const heightChunks = Math.ceil(input.heightTiles / CHUNK_SIZE);
-  const tile = (col: number, row: number): { h: number; t: number } | null => {
-    if (col < 0 || row < 0 || col >= input.widthChunks * CHUNK_SIZE || row >= input.heightTiles) return null;
-    const index = (row >> CHUNK_SHIFT) * input.widthChunks + (col >> CHUNK_SHIFT);
-    if (index >= input.widthChunks * heightChunks) return null;
-    let data = chunks.get(index);
-    if (!data) chunks.set(index, (data = generateChunk(input, index)));
-    const i = ((row & (CHUNK_SIZE - 1)) << CHUNK_SHIFT) | (col & (CHUNK_SIZE - 1));
-    return { h: data.height[i]!, t: data.terrain[i]! };
-  };
+  const { tile } = groundReader(input);
   const origin = offsetToAxial(start.col, start.row);
   const here = tile(start.col, start.row);
   if (!here || water(here.t)) return false;

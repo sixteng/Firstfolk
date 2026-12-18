@@ -26,6 +26,8 @@ export interface CompiledBuilding {
   /** Some recipe takes inputs (better gear saves on them). */
   hasInputs: boolean;
   rations: boolean;
+  /** Its workers are builders kept ready for the network's sites. */
+  builders: boolean;
   recipes: CompiledRecipe[];
   /** Goods this building may hold in its input buffer, sorted. */
   bufferGoods: string[];
@@ -90,6 +92,7 @@ export function compileProduction(data: ProductionData, toolGoods: readonly stri
       extraction: b.extraction,
       hasInputs: recipes.some((r) => r.inputs.length > 0),
       rations: b.rations,
+      builders: b.builders,
       recipes: recipes.map((r) => ({
         id: r.id,
         workTicks: r.workTicks,

@@ -61,6 +61,9 @@ export const enum Porter {
 const DEST_SITE = 1;
 const DEST_DEPOT = 2;
 
+/** `pFinal` of a porter carrying a full store's surplus away (see `overflow`). */
+const OVERFLOW = -2;
+
 /**
  * All logistics state. Entities are parallel arrays indexed by id; nested
  * arrays are per good (by index into `goods`), grown as goods appear.
@@ -115,6 +118,11 @@ export interface LogisticsState {
    * bring it here to store. Saves from before store rules lack it.
    */
   dRule?: number[][];
+  /**
+   * 1 = the store got too full and is being emptied (see `overflow`), per
+   * depot. Absent until one first is.
+   */
+  dOver?: number[];
 
   // Sites: building doorsteps (and each depot's own site).
   sCol: number[];
@@ -152,7 +160,7 @@ export interface LogisticsState {
   pDest: number[];
   /** Site to fetch from. */
   pSource: number[];
-  /** For a relay: the depot the unit is finally for, -1 = none. */
+  /** For a relay: the depot the unit is finally for, -1 = none, -2 = a full store's surplus. */
   pFinal: number[];
   /**
    * The one site a porter works for (a building's porter station), -1 = any.
@@ -1081,6 +1089,7 @@ function removeDepot(s: LogisticsState, ctx: Ctx, d: number): void {
   s.dStock[d] = [];
   s.dIncoming[d] = [];
   if (s.dRule) s.dRule[d] = [];
+  if (s.dOver?.[d]) s.dOver[d] = 0;
   s.dInbound[d] = [];
   s.fields[d] = null;
   removeSite(s, ctx, s.dSite[d]!);
@@ -1429,6 +1438,45 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
   };
   const order = depotOrder(s, ctx);
 
+  // Stores that got too full. A porter carries surplus off before any other
+  // work of the area, or a busy depot would never get round to it.
+  markOverflow(s, ctx);
+  const over = (d: number) => groupOf(s, d).filter((e) => s.dOver?.[e] === 1);
+  /** Send up to `count` porters of area d off with surplus, the biggest first. */
+  const pushSurplus = (d: number, count: number): void => {
+    const stores = over(d);
+    if (stores.length === 0) return;
+    const open: number[] = [];
+    for (let i = 0; i < s.rSite.length; i++)
+      if (s.sDepot[s.rSite[i]!] === d) open[s.rGood[i]!] = (open[s.rGood[i]!] ?? 0) + s.rOpen[i]!;
+    let left = count;
+    for (const e of stores) {
+      const surplus = s.dStock[e]!.map((n, g) => ({ g, n: n - (open[g] ?? 0) }))
+        .filter((x) => x.n > 0)
+        .sort((a, b) => b.n - a.n || a.g - b.g);
+      // Goods on their way out no longer count, so this stops by itself at toPercent.
+      for (const x of surplus) {
+        while (left > 0 && x.n > 0 && hasIdle(d) && fillOf(s, ctx, e) > ctx.config.overflow.toPercent) {
+          const to = overflowStore(s, ctx, e, x.g);
+          const leg = to < 0 ? null : depotPath(s, ctx, e, to);
+          if (!leg) break;
+          const job = take(d, s.dCol[e]!, s.dRow[e]!);
+          if (!job) break;
+          add(s.dIncoming, to, x.g, 1);
+          dispatch(s, job.p, job.way, e, x.g, DEST_DEPOT, to, OVERFLOW, leg);
+          x.n--;
+          left--;
+        }
+      }
+    }
+  };
+  if (s.dOver?.includes(1)) {
+    const pushing = new Set<number>();
+    for (let p = 0; p < s.pState.length; p++)
+      if (s.pFinal[p] === OVERFLOW && s.pState[p] !== Porter.Gone) pushing.add(parentOf(s, s.pDepot[p]!));
+    for (const d of order) if (!pushing.has(d) && hasIdle(d)) pushSurplus(d, 1);
+  }
+
   // 1. Requests in each depot's own area: from its stores' stock, or straight from a doorstep nearby.
   const openHere: number[][] = s.dLevel.map(() => []);
   for (let i = 0; i < s.rSite.length; i++) {
@@ -1572,7 +1620,10 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
     }
   }
 
-  // 4. Clear out: stock the player wants gone, beyond what the area still asks for.
+  // 4. Nothing else to do: more of a full store's surplus.
+  if (s.dOver?.includes(1)) for (const d of order) if (hasIdle(d)) pushSurplus(d, Infinity);
+
+  // 5. Clear out: stock the player wants gone, beyond what the area still asks for.
   if (!s.dRule) return;
   for (const d of order) {
     for (const e of groupOf(s, d)) {
@@ -1595,6 +1646,63 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
       }
     }
   }
+}
+
+/** How full a store is, in percent, goods on their way in counted. A store without storage is never full. */
+function fillOf(s: LogisticsState, ctx: Ctx, d: number): number {
+  const { storage } = level(s, ctx, d);
+  return storage > 0 ? Math.floor(((sum(s.dStock[d]) + sum(s.dIncoming[d])) * 100) / storage) : 0;
+}
+
+/** Note which stores have got too full, and which are down again. */
+function markOverflow(s: LogisticsState, ctx: Ctx): void {
+  const { atPercent, toPercent, types, hq } = ctx.config.overflow;
+  if (types.length === 0 && !hq) return;
+  for (const d of liveDepots(s)) {
+    const was = s.dOver?.[d] === 1;
+    const full = fillOf(s, ctx, d);
+    const is = !types.includes(typeName(ctx, typeOf(s, d))) && (was ? full > toPercent : full >= atPercent);
+    if (is === was) continue;
+    const over = (s.dOver ??= []);
+    while (over.length <= d) over.push(0);
+    over[d] = is ? 1 : 0;
+  }
+}
+
+/**
+ * Where a full store's surplus of a good goes: the nearest warehouse (or the
+ * HQ) of its network that takes it and isn't getting full itself. Those its
+ * porters reach come first, by the walk; then farther ones, by the way from
+ * depot to depot (none across water nobody can cross).
+ */
+function overflowStore(s: LogisticsState, ctx: Ctx, d: number, g: number): number {
+  const field = s.fields[d];
+  const { atPercent, types, hq } = ctx.config.overflow;
+  if (!field) return -1;
+  const area = parentOf(s, d);
+  const members = s.netAreas.get(s.dNetwork[d]!) ?? [];
+  let best = -1;
+  let bestCost = Infinity;
+  let far = -1;
+  let farCost = Infinity;
+  for (const e of s.netDepots.get(s.dNetwork[d]!) ?? []) {
+    if (e === d || !(e === s.hq ? hq : types.includes(typeName(ctx, typeOf(s, e))))) continue;
+    // A store that stands idle (a warehouse outside every area) gives nothing back.
+    if (parentOf(s, e) < 0 || ruleOf(s, e, g) !== Rule.Allow) continue;
+    if (!hasRoom(s, ctx, e) || fillOf(s, ctx, e) >= atPercent) continue;
+    const c = field.costAt(s.dCol[e]!, s.dRow[e]!);
+    if (c >= 0 && c < bestCost) {
+      best = e;
+      bestCost = c;
+    }
+    if (c >= 0 || best >= 0) continue;
+    const k = towardsCached(s, ctx, members, parentOf(s, e)).cost.get(area) ?? Infinity;
+    if (k < farCost) {
+      far = e;
+      farCost = k;
+    }
+  }
+  return best >= 0 ? best : far;
 }
 
 /** After a delivery: take something waiting nearby to a store of its depot instead of walking home empty. */
@@ -2515,6 +2623,11 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       }),
     );
     if (rules.length > 0) ints(rules);
+    // Likewise only stores being emptied because they got too full.
+    if (s.dOver?.includes(1)) {
+      h.string('over');
+      ints(s.dOver.map((v, d) => (v === 1 ? d : -1)).filter((d) => d >= 0));
+    }
     // Likewise only sites supplied from afar, so games without any keep their hashes.
     const afar: number[] = [];
     s.sBuild?.forEach((b, site) => {

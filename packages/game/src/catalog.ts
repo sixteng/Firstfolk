@@ -42,6 +42,16 @@ export interface CatalogBuilding {
   /** Its recipes, in data order. */
   recipes: CatalogRecipe[];
   maxWorkers: number;
+  /** A builders' hut: its workers are builders kept ready for the network's sites. */
+  builders: boolean;
+}
+
+/** When the HUD warns about the stores (mods' ui.json, `alerts`). */
+export interface AlertRules {
+  /** A store filled to this share of its room is reported as full. Above the share at which porters start to clear it. */
+  depotFullPercent: number;
+  /** Goods to warn about when all stores together hold fewer than `below`. */
+  lowGoods: { good: string; below: number; why: string }[];
 }
 
 export interface Catalog {
@@ -51,6 +61,7 @@ export interface Catalog {
   rationTiers: { id: string; name: string }[];
   /** The build menu's tabs (mods' ui.json, later mods' tabs replacing earlier ones with the same id). */
   buildMenu: MenuCategory[];
+  alerts: AlertRules;
   goodName(id: string): string;
   goodGroup(id: string): string;
   /** A production building type's name; things that are not production buildings go through `kindName`. */
@@ -63,6 +74,7 @@ export interface Catalog {
 /** A mod's ui.json, as far as the catalog reads it. */
 interface ModUi {
   buildMenu?: MenuCategory[];
+  alerts?: Partial<AlertRules>;
 }
 
 /** Build the catalog from production data and mods' UI files, in load order. */
@@ -93,6 +105,7 @@ export function catalogOf(data: ProductionData, uis: readonly ModUi[] = [baseUi]
       resources,
       recipes,
       maxWorkers: b.maxWorkers,
+      builders: b.builders,
     };
   });
   const menu = new Map<string, MenuCategory>();
@@ -106,6 +119,11 @@ export function catalogOf(data: ProductionData, uis: readonly ModUi[] = [baseUi]
       .sort((a, b) => a.rank - b.rank)
       .map((t) => ({ id: t.id, name: t.name })),
     buildMenu: [...menu.values()],
+    // A later mod's `alerts` replaces an earlier one's, key by key.
+    alerts: Object.assign(
+      { depotFullPercent: 100, lowGoods: [] },
+      ...uis.map((ui) => ui.alerts),
+    ) as AlertRules,
     goodName: (id) => goodById.get(id)?.name ?? id,
     goodGroup: (id) => goodById.get(id)?.group ?? 'other',
     buildingName: (id) => buildingById.get(id)?.name ?? id,
@@ -154,6 +172,7 @@ const STATUS_WORDS: Record<keyof typeof Status, string> = {
   DoorstepFull: 'Doorstep full',
   UnderConstruction: 'Under construction',
   CarryingOut: 'Carrying goods to the warehouse',
+  Ready: 'Builders ready',
 };
 
 export function statusText(status: number): string {

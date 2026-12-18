@@ -74,6 +74,12 @@ export interface Plan {
    * start, about as far as for the others. (The deposits themselves stay hidden.)
    */
   minerals: Int32Array;
+  /**
+   * Iron each start can see from the first day (see `findStartIron`): the tile
+   * that always shows its surface hint (col, row), and 1 if the ground there is
+   * a rocky knoll made for it; three numbers per start that has one.
+   */
+  iron: Int32Array;
   /** Hash of everything above, so the state hash covers the plan without rehashing it. */
   digest: number;
 }
@@ -181,6 +187,9 @@ const TWO_PASS_CELLS = 12;
  */
 export type StartCheck = (plan: Plan, start: Offset) => boolean;
 
+/** Where a start of a nearly finished plan sees iron, and whether the land needs a knoll for it. */
+export type IronFinder = (plan: Plan, start: Offset) => (Offset & { knoll: boolean }) | null;
+
 /** Build the coarse plan for a map of the given size in tiles. */
 export function buildPlan(
   seed: number,
@@ -188,6 +197,7 @@ export function buildPlan(
   heightTiles: number,
   settings: GenerationSettings,
   checkStart?: StartCheck,
+  findIron?: IronFinder,
 ): Plan {
   const cellTiles = settings.planCellTiles;
   const cellShift = log2Floor(cellTiles);
@@ -494,18 +504,27 @@ export function buildPlan(
     passes: new Int32Array(0),
     starts: [],
     minerals: new Int32Array(0),
+    iron: new Int32Array(0),
     digest: 0,
   };
   placePasses(plan, subSeed(seed, SALT.passes), settings.ruggedness);
   plan.starts = placeStarts(plan, settings.starts, checkStart);
   plan.minerals = placeMinerals(plan);
+  if (findIron) {
+    const iron: number[] = [];
+    for (const start of plan.starts) {
+      const at = findIron(plan, start);
+      if (at) iron.push(at.col, at.row, at.knoll ? 1 : 0);
+    }
+    plan.iron = Int32Array.from(iron);
+  }
   const hasher = new Hasher();
   for (const a of [elev, filled, mount, temp, moist, seaDist, kind, receiver, flow, river, body, bodyCells]) {
     hasher.bytes(a);
   }
   hasher.u32(plan.coreLevel).bytes(plan.core).bytes(plan.passes);
   for (const s of plan.starts) hasher.u32(s.col).u32(s.row);
-  hasher.bytes(plan.minerals);
+  hasher.bytes(plan.minerals).bytes(plan.iron);
   plan.digest = hasher.digest();
   return plan;
 }

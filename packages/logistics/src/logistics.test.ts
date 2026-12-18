@@ -891,6 +891,72 @@ describe('logistics', () => {
       expect(s.dStock[0]![g]).toBe(3);
     });
 
+    describe('a store that gets too full', () => {
+      const overflow = { atPercent: 90, toPercent: 50, types: ['warehouse'], hq: true };
+      const setup = (more: object = {}) => {
+        const sim = makeSim({
+          logistics: {
+            ...ADDONS,
+            depotLevels: [{ radius: 6, storage: 20, porterSlots: 2 }],
+            overflow,
+            ...more,
+          },
+        });
+        command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+        command(sim, 'logistics/placeDepot', { col: 42, row: 30 });
+        command(sim, 'logistics/placeDepot', { col: 44, row: 32, type: 'warehouse' });
+        run(sim, 2);
+        return { sim, s: log(sim), held: (d: number) => log(sim).dStock[d]!.reduce((a, n) => a + n, 0) };
+      };
+
+      it('carries the biggest surplus to the nearest warehouse with room, down to toPercent', () => {
+        const { sim, s, held } = setup();
+        add(s.dStock, 0, goodId(sim, 'stone'), 14);
+        add(s.dStock, 0, goodId(sim, 'fish'), 4);
+        run(sim, 4000);
+        expect(held(0)).toBe(10);
+        expect(s.dStock[0]![goodId(sim, 'fish')]).toBe(4);
+        expect(s.dStock[2]![goodId(sim, 'stone')]).toBe(8);
+        expect(held(1)).toBe(0);
+        expect(s.dOver).toEqual([0]);
+      });
+
+      it('leaves a store below atPercent alone, and one with nowhere to send to', () => {
+        const below = setup();
+        add(below.s.dStock, 0, goodId(below.sim, 'stone'), 17);
+        run(below.sim, 1500);
+        expect(below.held(0)).toBe(17);
+        const none = setup({ overflow: { ...overflow, types: [], hq: true } });
+        add(none.s.dStock, 0, goodId(none.sim, 'stone'), 20);
+        run(none.sim, 1500);
+        expect(none.held(0)).toBe(20);
+      });
+
+      it('gets emptied even while the area keeps every porter busy', () => {
+        const { sim, s, held } = setup({ depotLevels: [{ radius: 6, storage: 20, porterSlots: 1 }] });
+        const { net } = p(sim);
+        const a = net.addSite(27, 27);
+        const b = net.addSite(33, 33);
+        net.offer(a, 'logs', 500);
+        net.request(b, 'logs', 500);
+        add(s.dStock, 0, goodId(sim, 'stone'), 20);
+        run(sim, 3000);
+        expect(held(0)).toBeLessThan(18);
+        expect(units(p(sim).delivered, b, 'logs')).toBeGreaterThan(0);
+      });
+
+      it('keeps what its own area asks for', () => {
+        const { sim, s } = setup({ depotLevels: [{ radius: 6, storage: 20, porterSlots: 0 }] });
+        const { net } = p(sim);
+        const site = net.addSite(27, 27);
+        add(s.dStock, 0, goodId(sim, 'stone'), 20);
+        net.request(site, 'stone', 20);
+        command(sim, 'logistics/setPorters', { depot: 0, count: 0 });
+        run(sim, 500);
+        expect(s.dStock[0]![goodId(sim, 'stone')]).toBe(20);
+      });
+    });
+
     it("takes a unit from a full doorstep into a warehouse nearby, carried by the building's worker", () => {
       const sim = makeSim({ logistics: { ...ADDONS, dropIn: { radius: 3, types: ['warehouse'] } } });
       command(sim, 'logistics/placeDepot', { col: 30, row: 30 });

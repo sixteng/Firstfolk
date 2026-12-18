@@ -194,6 +194,25 @@
       "buildTicks": 420
     },
     {
+      "id": "builders-hut",
+      "name": "Builders' hut",
+      "maxWorkers": 4,
+      "noTools": true,
+      "builders": true,
+      "cost": [
+        {
+          "good": "planks",
+          "amount": 2
+        },
+        {
+          "good": "stone",
+          "amount": 1
+        }
+      ],
+      "buildTicks": 240,
+      "unlock": "start"
+    },
+    {
       "id": "butcher",
       "name": "Butcher",
       "maxWorkers": 1,

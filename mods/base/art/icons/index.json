@@ -24,6 +24,11 @@
   "hash": "cae80a91e3c1bff0",
   "placeholder": false
  },
+ "builders-hut": {
+  "kind": "building",
+  "hash": "7c78003f8bd921a6",
+  "placeholder": true
+ },
  "butcher": {
   "kind": "building",
   "hash": "ff7148b235f9e96e",

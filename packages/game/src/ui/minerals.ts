@@ -15,6 +15,8 @@ export interface ResourceInfo {
   reach: number;
   /** deposit: the deposit kinds it works. */
   deposits?: string[];
+  /** Tiles the player may move a building's work area from it; left out: it stays put. */
+  areaRange?: number;
 }
 
 /** The `find-at` query: what the player knows of one tile. */

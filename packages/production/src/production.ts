@@ -14,9 +14,10 @@ import {
   wordArg,
 } from '@game/sim';
 import type {} from '@game/time';
+import { hexDistance, offsetToAxial } from '@game/world';
 import { compileProduction, type CompiledBuilding, type CompiledData, type LocalAmount } from './compile';
 import { serializeProduction, type ProductionData } from './data';
-import type { NetworkService, ResourceService } from './interfaces';
+import type { NetworkService, ResourceService, WorkforceService } from './interfaces';
 import { validateProduction } from './validate';
 
 /** Tuning numbers. Layered like every module config: defaults, base game, mods, settings. */
@@ -169,6 +170,8 @@ export const Status = {
   UnderConstruction: 10,
   /** Its doorstep was full: a worker is carrying goods into a store nearby. */
   CarryingOut: 11,
+  /** A builders' hut with builders in it: they go where something is being built. */
+  Ready: 12,
 } as const;
 export type Status = (typeof Status)[keyof typeof Status];
 
@@ -246,6 +249,12 @@ export interface ProductionState {
   /** Milestones reached that some extension waits for, sorted. */
   milestones: string[];
   /**
+   * Buildings whose work area the player moved: building id → the tile it
+   * works around (cuts, plants, digs, fishes) instead of its own. Absent until
+   * the first.
+   */
+  areas?: Map<number, { col: number; row: number }>;
+  /**
    * Other modules' construction sites (houses, depots, trade houses), one
    * array per field like buildings. `cSite` is -1 once finished or cancelled.
    */
@@ -306,6 +315,8 @@ export interface BuildingSnapshot {
   };
   /** Its own porters (porter station) at work. */
   stationPorters?: number;
+  /** The middle of its work area, if the player moved it off the building. */
+  area?: { col: number; row: number };
 }
 
 /** Another module's site while it is being built. */
@@ -377,6 +388,22 @@ function resourceVeto(
   return null;
 }
 
+/** How far from the building its work area may be moved: the least any of its resources allows. */
+function areaRangeOf(def: CompiledBuilding, resources: ResourceService): number {
+  let range = -1;
+  for (const r of def.recipes) {
+    if (!r.resource) continue;
+    const n = resources.areaRange?.(r.resource) ?? 0;
+    range = range < 0 ? n : Math.min(range, n);
+  }
+  return Math.max(0, range);
+}
+
+/** The tile building b works around. */
+function workTile(s: ProductionState, b: number): { col: number; row: number } {
+  return s.areas?.get(b) ?? { col: s.col[b]!, row: s.row[b]! };
+}
+
 /** What a building's extensions add up to, for one of their numbers. */
 function extBonus(
   s: ProductionState,
@@ -395,6 +422,7 @@ function maxWorkersOf(s: ProductionState, b: number, config: ProductionConfig): 
 
 /** Extension slots a building type has. */
 function slotsOf(def: CompiledBuilding, config: ProductionConfig): number {
+  if (def.builders) return 0;
   return def.extraction ? config.extensionSlots.extraction : config.extensionSlots.workshop;
 }
 
@@ -457,7 +485,10 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     const def = s.tables.buildings[s.type[b]!]!;
     const stride = def.doorstepGoods.length + def.bufferGoods.length + STATUS_COUNT;
     const history = (s.history ??= []);
-    const days = (history[b] ??= new Array<number>(HISTORY_DAYS * stride).fill(0));
+    // A save from before a status was added has shorter slots: its statistics start over.
+    if (history[b]?.length !== HISTORY_DAYS * stride)
+      history[b] = new Array<number>(HISTORY_DAYS * stride).fill(0);
+    const days = history[b]!;
     days[(s.day % HISTORY_DAYS) * stride + offset]! += amount;
   }
 
@@ -559,13 +590,14 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     if (total >= ctx.config.doorstepLimit + extBonus(s, b, ctx.config, 'doorstepBonus'))
       return carryOut(s, b, ctx) ? Status.CarryingOut : Status.DoorstepFull;
 
+    const at = workTile(s, b);
     let reason: Status = Status.AtMax;
     for (let r = 0; r < type.recipes.length; r++) {
       const recipe = type.recipes[r]!;
       let why: Status | null = null;
       if (recipe.season && recipe.season !== season) why = Status.OutOfSeason;
       else if (recipe.outputs.length > 0 && atMax(s, b, net, network, recipe.outputs[0]!)) why = Status.AtMax;
-      else if (recipe.resource && !ctx.service('resources').canWork(recipe.resource, s.col[b]!, s.row[b]!))
+      else if (recipe.resource && !ctx.service('resources').canWork(recipe.resource, at.col, at.row))
         why = Status.NoResource;
       if (why !== null) {
         if (reason === Status.AtMax) reason = why;
@@ -589,7 +621,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         s.saved[b]![alt.local] = owed - units * 100;
         if (units > 0) consume(s, b, alt.local, units);
       }
-      if (recipe.resource) ctx.service('resources').take(recipe.resource, s.col[b]!, s.row[b]!);
+      if (recipe.resource) ctx.service('resources').take(recipe.resource, at.col, at.row);
       s.recipe[b] = r;
       s.progress[b] = 0;
       return Status.Working;
@@ -740,6 +772,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
       s.workers[b]! += ctx.service('workforce').claim(s.site[b]!, s.workersWanted[b]! - s.workers[b]!);
     }
     if (refresh) staffStation(s, b, network, ctx);
+    if (refresh && type.builders) ctx.service('workforce').keepBuilders?.(s.site[b]!, s.workers[b]!);
     if (network < 0) {
       s.status[b] = Status.NoNetwork;
       return;
@@ -754,6 +787,10 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     }
     if (effective === 0) {
       s.status[b] = Status.NoTools;
+      return;
+    }
+    if (type.builders) {
+      s.status[b] = Status.Ready;
       return;
     }
     // A worker is out carrying goods into a store: the rest wait for them.
@@ -836,7 +873,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
       if (def.bufferGoods.includes(c.good)) return;
       net.withdraw?.(s.site[b]!, c.good, need[i]!);
     });
-    ctx.service('workforce').release(s.site[b]!, s.extBuilders[b]!);
+    releaseBuilders(ctx.service('workforce'), s.site[b]!, s.extBuilders[b]!);
     s.extType[b] = -1;
     s.extBuilt[b] = -1;
     s.extBuilders[b] = 0;
@@ -1031,7 +1068,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         const site = d['site'];
         const c = s.bySiteC.get(site);
         if (c === undefined) return;
-        ctx.service('workforce').release(site, s.cBuilders[c]!);
+        releaseBuilders(ctx.service('workforce'), site, s.cBuilders[c]!);
         ctx.service('network').removeSite(site);
         s.cBuilders[c] = 0;
         s.cSite[c] = -1;
@@ -1050,9 +1087,10 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         if (s.status[b] === Status.WaitingForFood)
           ctx.emit('production/hungry', { site: s.site[b]!, hungry: false });
         const network = ctx.service('network');
-        ctx
-          .service('workforce')
-          .release(s.site[b]!, s.workers[b]! + s.builders[b]! + s.extBuilders[b]! + s.station[b]!);
+        const workforce = ctx.service('workforce');
+        if (s.tables.buildings[s.type[b]!]!.builders) workforce.keepBuilders?.(s.site[b]!, 0);
+        releaseBuilders(workforce, s.site[b]!, s.builders[b]! + s.extBuilders[b]!);
+        workforce.release(s.site[b]!, s.workers[b]! + s.station[b]!);
         if (s.station[b]! > 0) network.stationPorters?.(s.site[b]!, 0);
         if (network.abandon) {
           if (s.built[b]! < 0) {
@@ -1072,6 +1110,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
           ctx.service('resources'),
         );
         s.bySite.delete(s.site[b]!);
+        s.areas?.delete(b);
         s.type[b] = REMOVED;
         s.workers[b] = 0;
         s.workersWanted[b] = 0;
@@ -1094,6 +1133,26 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
       'production/setWorkers'(s, d, ctx) {
         if (!isObj(d) || !alive(s, d['id']) || !isInt(d['count'])) return;
         setWorkers(s, d['id'], d['count'], ctx);
+      },
+
+      /**
+       * { id, col, row } — move the middle of a building's work area (where it
+       * cuts, plants, digs or fishes) to a tile near it; its own tile puts it
+       * back. Ignored when its resource does not allow it or the tile is too far.
+       */
+      'production/setWorkArea'(s, d, ctx) {
+        if (!isObj(d) || !alive(s, d['id']) || !isInt(d['col']) || !isInt(d['row'])) return;
+        const b = d['id'];
+        const { col, row } = { col: d['col'], row: d['row'] };
+        if (col === s.col[b] && row === s.row[b]) {
+          s.areas?.delete(b);
+          return;
+        }
+        if (!ctx.service('world').layers.inBounds(col, row)) return;
+        const range = areaRangeOf(s.tables.buildings[s.type[b]!]!, ctx.service('resources'));
+        const far = hexDistance(offsetToAxial(col, row), offsetToAxial(s.col[b]!, s.row[b]!));
+        if (far > range) return;
+        (s.areas ??= new Map()).set(b, { col, row });
       },
 
       /**
@@ -1201,6 +1260,15 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         usage: '<id> <count>',
         command: 'production/setWorkers',
         parse: (args) => (maxArgs(args, 2), { id: intArg(args, 0, 'id'), count: intArg(args, 1, 'count') }),
+      },
+      'work-area': {
+        help: "Move a gatherer's work area to a tile near it (its own tile puts it back)",
+        usage: '<id> <col> <row>',
+        command: 'production/setWorkArea',
+        parse: (args) => (
+          maxArgs(args, 3),
+          { id: intArg(args, 0, 'id'), col: intArg(args, 1, 'col'), row: intArg(args, 2, 'row') }
+        ),
       },
       extend: {
         help: 'Build an extension onto a building (see `extension-types`); with a third word, replace that one',
@@ -1467,6 +1535,8 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
               buildTicks: ctx.config.construction ? cost.ticks : 0,
               /** Extension slots. */
               slots: slotsOf(b, ctx.config),
+              /** A builders' hut: its workers are builders kept ready. */
+              ...(b.builders ? { builders: true } : {}),
               /** Extension types it can take, with its own name for each. */
               extensions: ctx.config.extensions
                 .filter(
@@ -1698,6 +1768,13 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         h.string('away');
         ints(s.away);
       }
+      // Only games where the player moved a work area.
+      if (s.areas && s.areas.size > 0) {
+        h.string('areas');
+        hashSorted(h, [...s.areas.keys()], (b) =>
+          h.i32(b).i32(s.areas!.get(b)!.col).i32(s.areas!.get(b)!.row),
+        );
+      }
       h.u32(s.milestones.length);
       for (const m of s.milestones) h.u32(hashString(m));
       hashSorted(h, [...s.rationCaps.keys()], (k) => h.i32(k).i32(s.rationCaps.get(k)!));
@@ -1728,6 +1805,12 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
 
 type Cost = { goods: { good: string; amount: number }[]; ticks: number };
 
+/** Builders go home, the way they were claimed. */
+function releaseBuilders(workforce: WorkforceService, site: number, count: number): void {
+  if (workforce.releaseBuilders) workforce.releaseBuilders(site, count);
+  else workforce.release(site, count);
+}
+
 /**
  * One tick of work on a construction site, for buildings and other modules'
  * sites alike. Returns true when the site is finished (its builders are
@@ -1756,16 +1839,18 @@ function advanceSite(
   const want = work.built[i]! < cap ? ctx.config.buildersPerSite : 0;
   // Builders with nothing to build until more goods come go back to work elsewhere.
   if (work.builders[i]! > want) {
-    workforce.release(site, work.builders[i]! - want);
+    releaseBuilders(workforce, site, work.builders[i]! - want);
     work.builders[i] = want;
   }
   if (network >= 0 && (ctx.tick + i) % ctx.config.refreshTicks === 0 && work.builders[i]! < want)
-    work.builders[i]! += workforce.claim(site, want - work.builders[i]!);
+    work.builders[i]! += workforce.claimBuilders
+      ? workforce.claimBuilders(site, want - work.builders[i]!)
+      : workforce.claim(site, want - work.builders[i]!);
   if (work.builders[i]! === 0) return false;
   const speed = workforce.efficiency(site, col, row);
   work.built[i] = Math.min(cap, work.built[i]! + work.builders[i]! * speed);
   if (work.built[i]! < total) return false;
-  workforce.release(site, work.builders[i]!);
+  releaseBuilders(workforce, site, work.builders[i]!);
   work.builders[i] = 0;
   work.built[i] = -1;
   work.need[i] = [];
@@ -1895,6 +1980,8 @@ function buildingInfo(s: ProductionState, b: number, config: ProductionConfig): 
     };
   }
   if (s.station[b]! > 0) site.stationPorters = s.station[b]!;
+  const area = s.areas?.get(b);
+  if (area) site.area = { ...area };
   return {
     ...site,
     id: b,

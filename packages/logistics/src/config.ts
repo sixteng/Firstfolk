@@ -103,6 +103,17 @@ export interface LogisticsConfig {
    * room. No types: never.
    */
   dropIn: { radius: number; types: string[] };
+  /**
+   * Overflow: a store that is `atPercent` full or more (goods on their way in
+   * counted) has porters carry its surplus, what its area asks for left out,
+   * to the nearest store of its network that takes it: one of these depot
+   * types, or the HQ when `hq` is on, and less than `atPercent` full itself.
+   * It goes on until the store is down to `toPercent`. One porter of the area
+   * goes before any other work, so a busy depot gets emptied too; more go
+   * only when nothing in the area waits for them. Stores of these types never
+   * push themselves. No types and no `hq`: never.
+   */
+  overflow: { atPercent: number; toPercent: number; types: string[]; hq: boolean };
   wear: WearConfig;
   mud: MudConfig;
   /**
@@ -133,6 +144,7 @@ export const LOGISTICS_DEFAULTS: LogisticsConfig = {
   backhaulRadius: 4,
   fieldsPerTick: 1,
   dropIn: { radius: 3, types: [] },
+  overflow: { atPercent: 90, toPercent: 75, types: [], hq: false },
   wear: {
     perStep: 4,
     cap: 1000,
@@ -191,6 +203,17 @@ export function checkConfig(c: LogisticsConfig): void {
   }
   if (!natural(c.dropIn.radius) || !c.dropIn.types.every((t) => typeof t === 'string'))
     throw new Error('logistics: dropIn needs a non-negative radius and a list of depot types');
+  const o = c.overflow;
+  if (
+    !posInt(o.atPercent) ||
+    o.atPercent > 100 ||
+    !natural(o.toPercent) ||
+    o.toPercent >= o.atPercent ||
+    !o.types.every((t) => typeof t === 'string')
+  )
+    throw new Error(
+      'logistics: overflow needs whole percents, 0 <= toPercent < atPercent <= 100, and a list of depot types',
+    );
   if (!natural(c.mud.fromBand)) throw new Error('logistics: mud.fromBand must be a non-negative integer');
   const line = (min: number, max: number) => natural(min) && natural(max) && min <= max;
   if (!line(c.defaultMin, c.defaultMax))

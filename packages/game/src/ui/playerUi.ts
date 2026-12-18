@@ -18,7 +18,7 @@ import { depotKind, depotName, kindOf, SPECIAL_KINDS } from './kinds';
 import type { DepotSnapshot } from '@game/logistics';
 import { createStockWindow, STOCK_CSS } from './stockWindow';
 import { recipeRows } from './recipeView';
-import { hexDistance, offsetToAxial } from '@game/world';
+import { hexDistance, offsetToAxial, type Offset } from '@game/world';
 import { levelRow, materialsList, upgradeSection, type UpgradeInfo } from './upgradeView';
 import { EXTENSION_CSS, extensionSection, milestoneText, type ExtensionTypeInfo } from './extensionView';
 import {
@@ -31,6 +31,15 @@ import {
   type FindTile,
   type ResourceInfo,
 } from './minerals';
+import {
+  areaFits,
+  areaName,
+  isFull,
+  lowGoodsAlerts,
+  surveyText,
+  type AreaSurvey,
+  type MovingArea,
+} from './workArea';
 import { needsText } from './unlockText';
 import { defeatReasonText, leftText, outcomeAlerts, ranOutLines } from './outcomeText';
 import type { BuildRejection, WorldSnapshot } from '@game/world';
@@ -170,6 +179,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   let hover: { col: number; row: number } | null = null;
   /** A trade house waiting for the player to click the house to link it with. */
   let linking: number | null = null;
+  /** A building whose work area the player is moving: the next click on the map picks its middle. */
+  let moving: MovingArea | null = null;
+  /** What lies around a tile for the area being moved, by query. Forgotten when the move ends. */
+  const areaSurveys = new Map<string, AreaSurvey | null>();
   let networkOpen = false;
   /** True once the first snapshot arrived. */
   let started = false;
@@ -312,6 +325,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
 
   // ---- Build menu -------------------------------------------------------
   const startPlacing = (b: Blueprint) => {
+    if (moving) stopMoving();
     // A new tool starts unturned: World picks the door until the player turns it.
     if (placing?.id !== b.id) rotation = null;
     placing = b;
@@ -586,6 +600,38 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           else openNetwork(network);
         },
       });
+    const stores = snap.logistics?.depots ?? [];
+    const rules = catalog.alerts;
+    for (const low of lowGoodsAlerts(stores, rules, goodName))
+      items.push({
+        ...low,
+        actionLabel: 'Open the network panel: stock and stock lines',
+        action: () => openNetwork(network),
+      });
+    const full = stores.filter((d) => isFull(d, rules.depotFullPercent));
+    if (full.length > 0)
+      items.push({
+        id: 'depot-full',
+        text: full.length === 1 ? `${depotName(full[0]!)} full` : `${full.length} depots full`,
+        detail:
+          'No room for more, and no warehouse near enough with room. Build a warehouse or use up goods.',
+        severity: 'warn',
+        actionLabel: 'Show the full depot',
+        action: () => {
+          const thing = index.things.find((t) => t.kind === 'depot' && t.id === full[0]!.id);
+          if (thing) showThing(thing);
+        },
+      });
+    const idle = index.things.filter((t) => t.kind === 'building' && noSpace(t.info));
+    if (idle.length > 0)
+      items.push({
+        id: 'no-planting-space',
+        text: `${idle.length} ${idle.length === 1 ? 'forester has' : 'foresters have'} no space`,
+        detail: 'No free land to plant in the area. Move the planting area, or no new trees will grow.',
+        severity: 'warn',
+        actionLabel: 'Show the forester',
+        action: () => showThing(idle[0]!),
+      });
     alertList.render(items);
   }
 
@@ -610,9 +656,20 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     // A selected building that works the map (prospector, woodcutter, mine): its reach.
     if (selected?.kind === 'building' && !placing) {
       const work = workOf(selected.info.type, catalog, resourceInfo, snap.knowledge);
-      if (work && work.reach > 0) {
-        for (const t of tilesAround(selected.col, selected.row, work.reach))
-          list.push({ ...t, style: 'ghost' });
+      if (moving) {
+        // Where the area's middle may go, and the area as it would be there.
+        for (const t of tilesAround(moving.col, moving.row, moving.range)) list.push({ ...t, style: 'zone' });
+        if (hover) {
+          const ok = areaFits(moving, hover.col, hover.row);
+          if (ok)
+            for (const t of tilesAround(hover.col, hover.row, moving.reach))
+              list.push({ ...t, style: 'ghost' });
+          list.push({ ...hover, style: ok ? 'valid' : 'invalid' });
+        }
+      } else if (work && work.reach > 0) {
+        const middle = selected.info.area ?? selected;
+        for (const t of tilesAround(middle.col, middle.row, work.reach)) list.push({ ...t, style: 'ghost' });
+        if (selected.info.area) list.push({ col: middle.col, row: middle.row, style: 'find' });
       }
     }
     if (marker && !selected && !placing) {
@@ -652,7 +709,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           ? null
           : { type: kindOf(placing.id).art, col: hover.col, row: hover.row, rotation: facing },
       );
-    } else if (hover) {
+    } else if (hover && !moving) {
       list.push({ ...hover, style: 'hover' });
     }
     if (!placing || !hover) renderer.setGhost(null);
@@ -821,6 +878,16 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       tip.style.left = `${Math.min(pointer.x + 16, window.innerWidth - 300)}px`;
       tip.style.top = `${pointer.y + 18}px`;
       tip.hidden = false;
+    } else if (moving && hover) {
+      const ok = areaFits(moving, hover.col, hover.row);
+      const what = ok ? surveyAt(moving, hover.col, hover.row) : null;
+      tip.textContent = ok
+        ? `${areaName(moving.kind)}${what ? `: ${surveyText(what)}` : ''} · click to move it here · Esc to stop`
+        : `Too far: at most ${moving.range} tiles from the building · Esc to stop`;
+      tip.className = `ff-tip ${ok ? 'ok' : 'bad'}`;
+      tip.style.left = `${Math.min(pointer.x + 16, window.innerWidth - 300)}px`;
+      tip.style.top = `${pointer.y + 18}px`;
+      tip.hidden = false;
     } else {
       tip.hidden = true;
     }
@@ -875,6 +942,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     const tile = renderer.pickTile(e.clientX - rect.left, e.clientY - rect.top);
     if (start.button === 2) {
       if (linking !== null) stopLinking();
+      else if (moving) stopMoving();
       else if (placing) stopPlacing();
       else select(null);
       return;
@@ -886,6 +954,16 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       stopLinking();
       if (t?.kind === 'tradeHouse' && t.id !== from) void send(`trade-link ${from} ${t.id}`);
       else say('Not linked: click another trade house');
+      return;
+    }
+    if (moving) {
+      if (!areaFits(moving, tile.col, tile.row)) {
+        say(`Too far: at most ${moving.range} tiles from the building`);
+        return;
+      }
+      const { id } = moving;
+      stopMoving();
+      void send(`work-area ${id} ${tile.col} ${tile.row}`).then(() => pollDetail());
       return;
     }
     if (placing) {
@@ -931,7 +1009,38 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     tip.hidden = true;
   }
 
+  /** Let the player pick a new middle for a building's work area on the map. */
+  function startMoving(area: MovingArea): void {
+    stopPlacing();
+    stopLinking();
+    areaSurveys.clear();
+    moving = area;
+    lastInfo = '';
+    renderInfo();
+    refreshHighlights();
+  }
+  function stopMoving(): void {
+    moving = null;
+    tip.hidden = true;
+    lastInfo = '';
+    renderInfo();
+    refreshHighlights();
+  }
+  /** What lies around a tile for the area being moved; null while the answer is on its way. */
+  function surveyAt(area: MovingArea, col: number, row: number): AreaSurvey | null {
+    const k = `resource ${area.resource} ${col} ${row}`;
+    if (!areaSurveys.has(k)) {
+      areaSurveys.set(k, null);
+      void query<AreaSurvey>(k).then((v) => {
+        areaSurveys.set(k, v);
+        if (moving === area) onHover();
+      });
+    }
+    return areaSurveys.get(k) ?? null;
+  }
+
   function select(thing: Thing | null): void {
+    if (moving) stopMoving();
     const selected0 = selected;
     selected = thing;
     marker = null;
@@ -964,14 +1073,18 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     const id = selected.id;
     const { col, row: r, type } = selected.info;
     const res = resourceOfType(type, catalog, resourceInfo);
+    const middle = selected.info.area ?? { col, row: r };
     const [value, stats, area, survey] = await Promise.all([
       query<Record<string, unknown>>(`building ${id}`),
       infoTab === 'stats' ? query<BuildingStats>(`building-stats ${id}`) : null,
       res?.kind === 'prospect' ? query<ProspectArea>(`prospect-area ${col} ${r} ${res.reach}`) : null,
-      res?.kind === 'deposit' ? query<{ left: number }>(`resource ${res.name} ${col} ${r}`) : null,
+      res && res.kind !== 'prospect' && res.kind !== 'terrain'
+        ? query<AreaSurvey>(`resource ${res.name} ${middle.col} ${middle.row}`)
+        : null,
     ]);
     if (selected?.kind === 'building' && selected.id === id) {
-      const extra = { ...(area ? { area } : {}), ...(survey ? { left: survey.left } : {}) };
+      // Not `area`: that is the building's own work area in the `building` answer.
+      const extra = { ...(area ? { prospect: area } : {}), ...(survey ? { survey } : {}) };
       // On the Statistics tab, `stats: null` means the query answered nothing (not "still loading").
       detail = value && infoTab === 'stats' ? { ...value, ...extra, stats } : value && { ...value, ...extra };
       renderInfo();
@@ -993,7 +1106,63 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   const buildingStatus = (b: { type: string; status: number }) =>
     b.status === Status.NoResource && resourceOfType(b.type, catalog, resourceInfo)?.kind === 'prospect'
       ? 'Area searched'
-      : statusText(b.status);
+      : noSpace(b)
+        ? 'No space to plant'
+        : statusText(b.status);
+  /** A forester with no free tile left in its area. */
+  function noSpace(b: { type: string; status: number }): boolean {
+    return b.status === Status.NoResource && resourceOfType(b.type, catalog, resourceInfo)?.kind === 'plant';
+  }
+  /** Whether a building type is a builders' hut: its workers are builders kept ready. */
+  const isHut = (type: string) => catalog.buildings.find((b) => b.id === type)?.builders === true;
+
+  /** A gatherer's area: what is in it, and the buttons that move it. */
+  const areaRows = (b: { id: number; type: string; col: number; row: number; area?: Offset }): Node[] => {
+    const res = resourceOfType(b.type, catalog, resourceInfo);
+    if (!res) return [];
+    const survey = detail?.['survey'] as AreaSurvey | undefined;
+    const range = res.areaRange ?? 0;
+    const label = range > 0 ? areaName(res.kind) : 'Left in reach';
+    const out: Node[] = [];
+    if (survey) out.push(row(label, range > 0 ? surveyText(survey) : String(survey.left)));
+    if (survey?.kind === 'plant' && survey.workableTiles === 0)
+      out.push(
+        el(
+          'div',
+          { class: 'warn' },
+          'No space to plant: every tile is taken or too close to buildings. Move the area to open land.',
+        ),
+      );
+    if (range === 0) return out;
+    const move = el(
+      'button',
+      { title: `Pick a new middle on the map, up to ${range} tiles from the building` },
+      moving ? 'Click the map…' : `Move ${areaName(res.kind).toLowerCase()}`,
+    );
+    move.onclick = () =>
+      moving
+        ? stopMoving()
+        : startMoving({
+            id: b.id,
+            col: b.col,
+            row: b.row,
+            resource: res.name,
+            kind: res.kind,
+            reach: res.reach,
+            range,
+          });
+    const actions = el('div', { class: 'actions area-actions' }, move);
+    if (b.area)
+      actions.append(
+        button(
+          'Back to the building',
+          `work-area ${b.id} ${b.col} ${b.row}`,
+          'Work around the building again',
+        ),
+      );
+    out.push(actions);
+    return out;
+  };
 
   /** The selected thing's picture under the panel's title. */
   const picture = (t: Thing | string) => {
@@ -1161,11 +1330,20 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       row(
         'Builder',
         !builders
-          ? el('span', { class: 'warn' }, 'waiting for a free settler or goods')
+          ? el('span', { class: 'warn' }, stalled ? 'waiting for goods' : 'waiting: everyone is busy')
           : stalled
             ? el('span', { class: 'warn' }, 'waiting for goods')
             : 'at work',
       ),
+      ...(!builders && !stalled
+        ? [
+            el(
+              'div',
+              { class: 'dim' },
+              'No settler or builder is free. A Builders’ hut keeps builders ready; or take workers off another building.',
+            ),
+          ]
+        : []),
       ...(at ? supplyRow(at.col, at.row) : []),
     ];
   };
@@ -1217,7 +1395,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       infoTab,
       afarAt(selected.col, selected.row),
       // A depot shows its network's settlers and where one could move from.
-      selected.kind === 'depot' ? snap.population?.networks : null,
+      selected.kind === 'depot' || (selected.kind === 'building' && isHut(selected.info.type))
+        ? [snap.population?.networks, snap.population?.hqBuilders]
+        : null,
+      moving !== null,
     ]);
     if (signature === lastInfo || pressingInfo) return;
     lastInfo = signature;
@@ -1247,16 +1428,23 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         el('div', { class: 'ff-title' }, buildingName(b.type), close),
         panelTabs('general', t),
         picture(t),
-        row('Status', el('span', { class: b.status === 0 ? 'good' : 'warn' }, buildingStatus(b))),
+        row(
+          'Status',
+          el(
+            'span',
+            { class: b.status === Status.Working || b.status === Status.Ready ? 'good' : 'warn' },
+            buildingStatus(b),
+          ),
+        ),
       );
       if (b.construction !== undefined) body.push(...siteRows(b.construction, b.materials, b.builders, t));
-      // Prospector's hut: its area; a mine or quarry: what is left in its reach.
-      if (detail?.['area']) body.push(...prospectRows(detail['area'] as ProspectArea, row));
-      if (detail?.['left'] !== undefined && detail['left'] !== null)
-        body.push(row('Left in reach', String(detail['left'])));
+      // Prospector's hut: what it searched; other gatherers: what is left in their area.
+      if (detail?.['prospect']) body.push(...prospectRows(detail['prospect'] as ProspectArea, row));
+      body.push(...areaRows(b));
+      const hut = isHut(b.type);
       body.push(
         row(
-          'Workers',
+          hut ? 'Builders kept' : 'Workers',
           stepper(
             `${b.workers} / ${b.workersWanted}`,
             b.workersWanted > 0 ? `workers ${b.id} ${b.workersWanted - 1}` : null,
@@ -1264,20 +1452,33 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           ),
           el('span', { class: 'dim' }, ` max ${b.maxWorkers}`),
         ),
-        row(
-          'Making',
-          b.recipe
-            ? el('span', {}, b.recipe, ' ', el('progress', { max: 100, value: b.percent }))
-            : el('span', { class: 'dim' }, 'nothing'),
-        ),
-        ...recipeRows(catalog.recipes(b.type), b.recipe, snap.time?.ticksPerDay ?? 600, { row, goodNamed }),
-        row('Fed', b.rationTier ? capital(b.rationTier) : '—'),
-        row(
-          'Ration cap',
-          rationSelect(b.id, (detail?.['rationOverride'] as string | null | undefined) ?? null),
-        ),
       );
-      if (detail) {
+      if (hut) {
+        const crew = snap.population?.networks.find((n) => n.network === networkAt(b.col, b.row))?.builders;
+        body.push(
+          ...(crew ? [row('Out building', `${crew.busy} of ${crew.total} in this network`)] : []),
+          el(
+            'div',
+            { class: 'dim' },
+            'These settlers only build: they take no other job, so a site need not wait for a free settler.',
+          ),
+        );
+      } else
+        body.push(
+          row(
+            'Making',
+            b.recipe
+              ? el('span', {}, b.recipe, ' ', el('progress', { max: 100, value: b.percent }))
+              : el('span', { class: 'dim' }, 'nothing'),
+          ),
+          ...recipeRows(catalog.recipes(b.type), b.recipe, snap.time?.ticksPerDay ?? 600, { row, goodNamed }),
+          row('Fed', b.rationTier ? capital(b.rationTier) : '—'),
+          row(
+            'Ration cap',
+            rationSelect(b.id, (detail?.['rationOverride'] as string | null | undefined) ?? null),
+          ),
+        );
+      if (detail && !hut) {
         body.push(
           row('Inputs', goodsList(detail['buffer'] as Record<string, number>)),
           row('Doorstep', goodsList(detail['doorstep'] as Record<string, number>)),
@@ -1406,6 +1607,15 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
                       el('span', { class: 'dim' }, ` ${q.residents} settlers, ${d.staff} porters`),
                     ),
                     row('Fuel', fuelText(q)),
+                  ]
+                : []),
+              ...(snap.population?.hqBuilders
+                ? [
+                    row(
+                      'Own builders',
+                      `${snap.population.hqBuilders.total}`,
+                      el('span', { class: 'dim' }, ` ${snap.population.hqBuilders.busy} out building`),
+                    ),
                   ]
                 : []),
             ]
@@ -2155,7 +2365,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       showDefeat();
       if (selected) {
         selected = index.same(selected) ?? null;
-        if (!selected) detail = null;
+        if (!selected) {
+          detail = null;
+          if (moving) stopMoving();
+        }
       }
       renderTop();
       renderInfo();
@@ -2165,6 +2378,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     },
     cancel: () => {
       if (linking !== null) stopLinking();
+      else if (moving) stopMoving();
       else if (placing) stopPlacing();
       else if (!palette.hidden) togglePalette();
       else if (infoTab !== 'general' && selected) setTab('general');

@@ -39,6 +39,11 @@ export interface ResourceSourceConfig {
   kind: string;
   /** How far from the building, in hex steps, it can work. */
   reach: number;
+  /**
+   * How many tiles from the building the player may move the middle of its
+   * work area. The area keeps its reach. Default 0: it works around the building.
+   */
+  areaRange?: number;
   /** deposit: deposit kind names (World's `deposits[].name`). */
   deposits?: string[];
   /** deposit, fish: units taken per work cycle. Default 1. 0 means it never runs out. */
@@ -79,6 +84,7 @@ interface Source {
   name: string;
   kind: SourceKind;
   reach: number;
+  areaRange: number;
   /** By deposit kind index. */
   depositKinds: boolean[];
   perCycle: number;
@@ -106,6 +112,12 @@ function compile(config: ResourcesConfig, world: WorldService): Map<string, Sour
     if (!Number.isInteger(c.reach) || c.reach < 0 || c.reach > MAX_REACH) {
       throw new Error(`${at}: reach must be 0..${MAX_REACH}`);
     }
+    const areaRange = c.areaRange ?? 0;
+    if (!Number.isInteger(areaRange) || areaRange < 0 || areaRange > MAX_REACH) {
+      throw new Error(`${at}: areaRange must be 0..${MAX_REACH}`);
+    }
+    // A farm's fields are kept free around the farm itself (see 'claim'), so its area stays put.
+    if (areaRange > 0 && kind === 'terrain') throw new Error(`${at}: a terrain source has no areaRange`);
     const perCycle = c.perCycle ?? 1;
     if (!Number.isInteger(perCycle) || perCycle < 0) throw new Error(`${at}: perCycle must be 0 or more`);
     const depositKinds = world.depositKinds.map(() => false);
@@ -131,6 +143,7 @@ function compile(config: ResourcesConfig, world: WorldService): Map<string, Sour
       name: c.name,
       kind,
       reach: c.reach,
+      areaRange,
       depositKinds,
       perCycle,
       terrains,
@@ -454,6 +467,7 @@ export const resourcesModule = defineModule<ResourcesState, ResourcesConfig>({
           world.takeFish(f.waterBody.get(x, y), source.perCycle);
         }
       },
+      areaRange: (resource) => s.sources.get(resource)?.areaRange ?? 0,
       claim(resource, col, row, held) {
         if (s.sources.get(resource)?.kind !== 'terrain') return;
         const c = s.claims;
@@ -550,6 +564,7 @@ export const resourcesModule = defineModule<ResourcesState, ResourcesConfig>({
             name: src.name,
             kind: src.kind,
             reach: src.reach,
+            ...(src.areaRange > 0 ? { areaRange: src.areaRange } : {}),
             perCycle: src.kind === 'deposit' && !ctx.config.depositsRunOut ? 0 : src.perCycle,
             ...(src.kind === 'deposit' ? { deposits: [...(c.deposits ?? [])] } : {}),
             ...(src.kind === 'fish'

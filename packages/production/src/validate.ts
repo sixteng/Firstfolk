@@ -84,7 +84,8 @@ export function validateProduction(data: ProductionData, options: ValidateOption
 
   for (const b of data.buildings) {
     if (b.maxWorkers < 1) error('building', b.id, 'maxWorkers must be at least 1');
-    if (!recipesPerBuilding.has(b.id)) warning('building', b.id, 'no recipe uses this building');
+    if (!recipesPerBuilding.has(b.id) && !b.builders)
+      warning('building', b.id, 'no recipe uses this building');
     if (b.buildTicks < 0) error('building', b.id, 'buildTicks cannot be negative');
     checkAmounts('building', b.id, 'cost', b.cost);
     for (const a of b.cost) used.add(a.good);

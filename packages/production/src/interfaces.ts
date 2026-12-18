@@ -81,6 +81,20 @@ export interface WorkforceService {
   /** Return workers from a site to the pool. */
   release(site: number, count: number): void;
   /**
+   * Optional: ask for up to `count` builders for a construction site. The
+   * network's own builders come first (builders' huts, then the HQ's), then
+   * free settlers. Give them back with `releaseBuilders`. Without it, builders
+   * are claimed like any worker.
+   */
+  claimBuilders?(site: number, count: number): number;
+  /** Optional: builders from `claimBuilders` go home. */
+  releaseBuilders?(site: number, count: number): void;
+  /**
+   * Optional: `count` of a site's workers are builders kept ready for its
+   * network (a builders' hut). 0 = none, or the hut is gone.
+   */
+  keepBuilders?(site: number, count: number): void;
+  /**
    * How fast a site's workers work, in percent (100 = full speed). Long
    * commutes, cold and winter shortages lower it. `col`, `row`: the site's tile.
    */
@@ -107,6 +121,11 @@ export interface ResourceService {
    * off a farm's fields. Optional: stand-ins may ignore it.
    */
   claim?(resource: string, col: number, row: number, held: boolean): void;
+  /**
+   * Optional: how many tiles from the building the middle of its work area may
+   * be moved for this resource. 0, or no answer at all: it works around itself.
+   */
+  areaRange?(resource: string): number;
 }
 
 export interface SiteGoods {

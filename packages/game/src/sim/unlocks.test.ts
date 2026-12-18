@@ -43,6 +43,7 @@ describe('building unlocks', () => {
     c.exec('step 10');
     expect(open(c)).toEqual(
       [
+        'builders-hut',
         'farm',
         'fisher',
         'forester',

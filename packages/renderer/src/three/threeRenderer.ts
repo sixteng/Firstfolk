@@ -22,7 +22,7 @@ import { TilePaths } from './tilePaths';
 import { Entities, tileHash } from './entities';
 import { Lighting, skyAt } from './lighting';
 import { LifeEffects } from './lifeEffects';
-import { LogisticsMap } from './logisticsMap';
+import { LogisticsMap, type MineralMark } from './logisticsMap';
 import {
   FLAG_LAND,
   FLAG_VEGETATED,
@@ -267,18 +267,20 @@ export async function createThreeRenderer(
   const depositMaterial = new THREE.MeshStandardNodeMaterial({ roughness: 0.5 });
   const fallbackTree = fallbackTreeModel();
   const mineralStandIns = new MineralStandIns(manifest);
-  /** Finds in the loaded chunks, for the Minerals layer; rebuilt when a chunk arrives. */
-  let mineralCache: { col: number; row: number; colour: number }[] | null = null;
+  /** Finds and surface hints in the loaded chunks, for the Minerals layer; rebuilt when a chunk arrives. */
+  let mineralCache: MineralMark[] | null = null;
   const mineralMarks = () => {
     if (mineralCache) return mineralCache;
-    const out: { col: number; row: number; colour: number }[] = [];
+    const out: MineralMark[] = [];
     for (const index of [...chunks.keys()].sort((a, b) => a - b)) {
       const view = chunks.get(index)!;
       for (const item of mineralItems(view.data, mineralView)) {
-        if (!item.standIn.startsWith('stake:')) continue;
+        const hint = item.standIn.startsWith('hint:');
+        if (!hint && !item.standIn.startsWith('stake:')) continue;
         out.push({
           ...localTile(view.data, widthChunks, item.local),
           colour: mineralColour(manifest, item.standIn.split(':')[1]!),
+          hint,
         });
       }
     }
@@ -1157,7 +1159,8 @@ export async function createThreeRenderer(
         pixel,
         tileTop,
         (good) => entities.goodColour(goods[good]),
-        map && overlays['minerals'] ? mineralMarks() : null,
+        // Surface hints are part of the ground: they show even with the Minerals layer off.
+        map ? (overlays['minerals'] ? mineralMarks() : mineralMarks().filter((m) => m.hint)) : null,
       );
       const tOverlays = performance.now();
       renderer.render(scene, camera);
