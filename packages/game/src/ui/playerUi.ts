@@ -50,6 +50,7 @@ import { defeatReasonText, leftText, outcomeAlerts, ranOutLines, supplyChip } fr
 import { stoppedAlert, StoppedTracker } from './stoppedBuildings';
 import { NETWORK_CSS, networkNamer, networkSwatch, networkTag, type NetworkNamer } from './networkNames';
 import type { BuildRejection, WorldSnapshot } from '@game/world';
+import type { HistorySnapshot, NetworkDay } from '@game/history';
 import {
   blueprintRadius,
   canBuildQuery,
@@ -237,7 +238,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   const areaSurveys = new Map<string, AreaSurvey | null>();
   let networkOpen = false;
   /** The network window's tab. */
-  let netTab: 'overview' | 'lines' | 'rations' = 'overview';
+  let netTab: 'overview' | 'flow' | 'lines' | 'rations' = 'overview';
+  /** The Flow tab's days (last season), and the last finished day they cover. */
+  let flowData: HistorySnapshot | null = null;
+  let flowDay = -1;
   /** True once the first snapshot arrived. */
   let started = false;
   let network = 0;
@@ -428,6 +432,12 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     uiRoot.style.setProperty('--ui-top-space', `${Math.ceil(bottom) + 8}px`);
   };
   new ResizeObserver(topSpace).observe(topbar);
+  // The build menu sits just above the bottom bar, which wraps too.
+  const bottomSpace = () => {
+    const top = buildBar.offsetHeight > 0 ? buildBar.getBoundingClientRect().top : window.innerHeight - 10;
+    uiRoot.style.setProperty('--ui-bottom-space', `${Math.ceil(window.innerHeight - top) + 8}px`);
+  };
+  new ResizeObserver(bottomSpace).observe(buildBar);
   // The alert list moves left of an open building panel; behind the wide Storage window it hides.
   const rightSpace = () => {
     let used = 0;
@@ -668,14 +678,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     );
     const close = el('button', { class: 'close', title: `Close (${host.keyName('build')} or Esc)` }, '✕');
     close.onclick = togglePalette;
+    // The tab names the section, so no title row: the cards get the height.
     palette.replaceChildren(
-      tabBar,
-      el(
-        'div',
-        { class: 'ff-panel' },
-        el('div', { class: 'ff-title' }, tab.name, close),
-        el('div', { class: 'cards' }, ...tab.items.map(card)),
-      ),
+      el('div', { class: 'tab-row' }, tabBar, close),
+      el('div', { class: 'ff-panel' }, el('div', { class: 'cards' }, ...tab.items.map(card))),
     );
   }
   function menuTabs() {
@@ -2399,8 +2405,23 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     if (networkOpen) void pollNetwork();
   }
 
+  /** Read the last season's days for the Flow tab, once per new day. */
+  async function pollFlow(): Promise<void> {
+    if (!networkOpen || netTab !== 'flow' || !snap.time) return;
+    const day = Math.floor(snap.time.tick / Math.max(1, snap.time.ticksPerDay)) - 1;
+    if (day === flowDay && flowData) return;
+    flowDay = day;
+    const answer = await query<HistorySnapshot>(
+      `daily-stats ${Math.max(0, day - snap.time.daysPerSeason + 1)}`,
+    );
+    flowData = answer ?? { days: [] };
+    lastNet = '';
+    renderNetwork();
+  }
+
   async function pollNetwork(): Promise<void> {
     if (!networkOpen) return;
+    void pollFlow();
     const n = network;
     const [stock, settings, networks, balance] = await Promise.all([
       query<{ good: string; stock: number; min: number; max: number }[]>(`stock ${n}`),
@@ -2448,6 +2469,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       renaming,
       netTab,
       netTab === 'overview' ? networksCompared(networks) : null,
+      netTab === 'flow' ? flowDay : null,
     ]);
     if (signature === lastNet || editingNet) return;
     lastNet = signature;
@@ -2522,6 +2544,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       ...(
         [
           ['overview', 'Overview', 'All networks side by side, and this one'],
+          ['flow', 'Flow', 'Goods made, used and traded a day, over the last season'],
           ['lines', 'Stock lines', 'Min and Max for each good'],
           ['rations', 'Rations', 'The best meal each building type may eat'],
         ] as const
@@ -2535,14 +2558,20 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           netTab = id;
           lastNet = '';
           renderNetwork();
+          void pollFlow();
         };
         return b;
       }),
     );
-    netPanel.classList.toggle('wide', netTab === 'overview');
+    netPanel.classList.toggle('wide', netTab === 'overview' || netTab === 'flow');
     const body: Node[] = [el('div', { class: 'ff-title' }, ...title, close), tabs];
     if (netTab === 'overview') {
       body.push(...networksOverview(networks));
+      netPanel.replaceChildren(...body);
+      return;
+    }
+    if (netTab === 'flow') {
+      body.push(...flowTab());
       netPanel.replaceChildren(...body);
       return;
     }
@@ -2682,6 +2711,76 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         ),
       );
     netPanel.replaceChildren(...body);
+  }
+
+  /** The Flow tab: per good, a day's average made, used, traded in and out, and the stock's change. */
+  function flowTab(): Node[] {
+    if (!flowData) return [el('div', { class: 'dim' }, 'Loading…')];
+    const days = flowData.days.map((d) => d.networks[String(network)]).filter((x) => x !== undefined);
+    if (days.length === 0)
+      return [
+        el('div', { class: 'dim' }, 'Nothing yet: the flow shows once this network has had a full day.'),
+      ];
+    const n = days.length;
+    const goods = new Set<string>();
+    for (const d of days)
+      for (const r of [d.stock, d.made, d.used, d.tradeIn, d.tradeOut])
+        for (const g of Object.keys(r)) goods.add(g);
+    const avg = (pick: (d: NetworkDay) => Record<string, number>, g: string) =>
+      days.reduce((a, d) => a + (pick(d)[g] ?? 0), 0) / n;
+    const fmt = (x: number) =>
+      x === 0 ? '—' : Math.abs(x) >= 10 ? String(Math.round(x)) : Math.abs(x) < 0.05 ? '<0.1' : x.toFixed(1);
+    const signed = (x: number) => (x >= 0.05 ? `+${fmt(x)}` : x <= -0.05 ? `−${fmt(-x)}` : '±0');
+    const rows = [...goods].map((g) => {
+      const last = days[n - 1]!.stock[g] ?? 0;
+      const change = n > 1 ? (last - (days[0]!.stock[g] ?? 0)) / (n - 1) : 0;
+      return {
+        g,
+        stock: last,
+        made: avg((d) => d.made, g),
+        used: avg((d) => d.used, g),
+        tin: avg((d) => d.tradeIn, g),
+        tout: avg((d) => d.tradeOut, g),
+        change,
+      };
+    });
+    rows.sort(
+      (a, b) => b.made + b.used + b.tin + b.tout - (a.made + a.used + a.tin + a.tout) || b.stock - a.stock,
+    );
+    const head = (label: string, title: string, cls = '') => el('th', { title, class: cls }, label);
+    const table = el(
+      'table',
+      { class: 'compare flow' },
+      el(
+        'tr',
+        {},
+        head('Good', '', 'l'),
+        head('Stock', 'In its depots and on the way in, at the end of the last day'),
+        head('Made', 'Made a day by its workshops'),
+        head('Used', 'Taken in a day by its workshops'),
+        head('Trade in', 'Brought in a day by trade caravans'),
+        head('Trade out', 'Taken out a day by trade caravans'),
+        head('Change', 'How the stock changed a day: building and the Charter count here too'),
+      ),
+    );
+    for (const r of rows)
+      table.append(
+        el(
+          'tr',
+          {},
+          el('td', { class: 'l' }, goodLabel(r.g)),
+          el('td', {}, String(r.stock)),
+          el('td', {}, fmt(r.made)),
+          el('td', {}, fmt(r.used)),
+          el('td', {}, fmt(r.tin)),
+          el('td', {}, fmt(r.tout)),
+          el('td', { class: r.change <= -0.05 ? 'bad' : '' }, n > 1 ? signed(r.change) : '—'),
+        ),
+      );
+    return [
+      el('div', { class: 'dim' }, `A day, on average over the last ${n} ${n === 1 ? 'day' : 'days'}.`),
+      table,
+    ];
   }
 
   /** Per network: the numbers its row in the overview shows. */

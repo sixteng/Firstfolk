@@ -2311,6 +2311,19 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
         });
         return out;
       },
+      stockByNetwork() {
+        const out: Record<string, Record<string, number>> = {};
+        for (const [n, members] of [...s.netDepots].sort((a, b) => a[0] - b[0])) {
+          const mine: Record<string, number> = {};
+          s.goods.forEach((good, g) => {
+            let k = 0;
+            for (const d of members) k += val(s.dStock, d, g) + val(s.dIncoming, d, g);
+            if (k > 0) mine[good] = k;
+          });
+          out[String(n)] = mine;
+        }
+        return out;
+      },
       transport() {
         let porters = 0;
         let busy = 0;

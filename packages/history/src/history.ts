@@ -3,6 +3,7 @@ import type { ProductionDayReport } from '@game/production';
 import type {} from '@game/outcome';
 import type {} from '@game/population';
 import type {} from '@game/time';
+import type {} from '@game/trade';
 
 /**
  * What history reads about goods and transport. Declared here by its
@@ -11,6 +12,8 @@ import type {} from '@game/time';
 export interface LedgerService {
   /** Units of each good in every network (depots and on the way into them), goods with none left out. */
   stockTotals(): Record<string, number>;
+  /** The same per standing network (key: network id). */
+  stockByNetwork(): Record<string, Record<string, number>>;
   /** Porters working now, those carrying or walking to a pickup, units nobody is bringing yet, units on doorsteps. */
   transport(): { porters: number; busy: number; waiting: number; piles: number };
 }
@@ -45,6 +48,18 @@ export interface DaySample {
   stock: Record<string, number>;
   made: Record<string, number>;
   used: Record<string, number>;
+  /** Per network (key: network id, as it was that day). */
+  networks: Record<string, NetworkDay>;
+}
+
+/** One network's day. Goods with 0 are left out. */
+export interface NetworkDay {
+  stock: Record<string, number>;
+  made: Record<string, number>;
+  used: Record<string, number>;
+  /** Units trade caravans brought in, and took out to other networks. */
+  tradeIn: Record<string, number>;
+  tradeOut: Record<string, number>;
 }
 
 /** Answer of the `history` query: days oldest first. */
@@ -67,10 +82,15 @@ export interface HistoryState {
     stock: number[];
     made: number[];
     used: number[];
+    /** Per network: id, then stock, made, used, trade in, trade out (by `goods`). Missing in older saves. */
+    nets?: { n: number; stock: number[]; made: number[]; used: number[]; tin: number[]; tout: number[] }[];
   }[];
   /** Counted during the day being played. */
   arrived: number;
   left: number;
+  /** Trade during the day being played: network, good index, units in (+) per network. */
+  tradeIn?: Record<string, Record<string, number>>;
+  tradeOut?: Record<string, Record<string, number>>;
 }
 
 type Ctx = ModuleContext<HistoryConfig>;
@@ -111,6 +131,13 @@ function sample(s: HistoryState, day: number, ctx: Ctx): void {
   const people = ctx.service('people');
   const ledger = ctx.service('ledger');
   const t = ledger.transport();
+  const byNet = ledger.stockByNetwork();
+  const ids = [
+    ...new Set([...Object.keys(byNet), ...Object.keys(s.tradeIn ?? {}), ...Object.keys(s.tradeOut ?? {})]),
+  ]
+    .map(Number)
+    .filter((n) => n >= 0)
+    .sort((a, b) => a - b);
   s.days.push({
     day,
     n: [people.total(), s.arrived, s.left, t.porters, t.busy, t.waiting, t.piles],
@@ -118,9 +145,19 @@ function sample(s: HistoryState, day: number, ctx: Ctx): void {
     stock: pack(s.goods, ledger.stockTotals()),
     made: [],
     used: [],
+    nets: ids.map((n) => ({
+      n,
+      stock: pack(s.goods, byNet[String(n)] ?? {}),
+      made: [],
+      used: [],
+      tin: pack(s.goods, s.tradeIn?.[String(n)] ?? {}),
+      tout: pack(s.goods, s.tradeOut?.[String(n)] ?? {}),
+    })),
   });
   s.arrived = 0;
   s.left = 0;
+  s.tradeIn = {};
+  s.tradeOut = {};
   if (s.days.length > ctx.config.maxDays) s.days.splice(0, s.days.length - ctx.config.maxDays);
 }
 
@@ -130,6 +167,30 @@ function report(s: HistoryState, r: ProductionDayReport): void {
   d.made = pack(s.goods, r.made);
   d.used = pack(s.goods, r.used);
   d.status = pack(s.statuses, r.status);
+  for (const key of Object.keys(r.byNetwork).sort()) {
+    const n = Number(key);
+    if (n < 0) continue;
+    const nets = (d.nets ??= []);
+    let net = nets.find((x) => x.n === n);
+    if (!net) {
+      net = { n, stock: [], made: [], used: [], tin: [], tout: [] };
+      nets.push(net);
+      nets.sort((a, b) => a.n - b.n);
+    }
+    net.made = pack(s.goods, r.byNetwork[key]!.made);
+    net.used = pack(s.goods, r.byNetwork[key]!.used);
+  }
+}
+
+function addTo(
+  to: Record<string, Record<string, number>>,
+  network: number,
+  good: string,
+  amount: number,
+): void {
+  if (network < 0) return;
+  const mine = (to[String(network)] ??= {});
+  mine[good] = (mine[good] ?? 0) + amount;
 }
 
 export function historySnapshot(s: HistoryState, fromDay = 0): HistorySnapshot {
@@ -149,13 +210,25 @@ export function historySnapshot(s: HistoryState, fromDay = 0): HistorySnapshot {
         stock: unpack(s.goods, d.stock),
         made: unpack(s.goods, d.made),
         used: unpack(s.goods, d.used),
+        networks: Object.fromEntries(
+          (d.nets ?? []).map((x) => [
+            String(x.n),
+            {
+              stock: unpack(s.goods, x.stock),
+              made: unpack(s.goods, x.made),
+              used: unpack(s.goods, x.used),
+              tradeIn: unpack(s.goods, x.tin),
+              tradeOut: unpack(s.goods, x.tout),
+            },
+          ]),
+        ),
       })),
   };
 }
 
 export const historyModule = defineModule<HistoryState, HistoryConfig>({
   id: 'history',
-  needs: ['time', 'people', 'ledger'],
+  needs: ['time', 'network', 'people', 'ledger'],
   defaults: HISTORY_DEFAULTS,
 
   init(ctx) {
@@ -176,6 +249,12 @@ export const historyModule = defineModule<HistoryState, HistoryConfig>({
     },
     'population/left'(s, { count }) {
       if (count > 0) s.left += count;
+    },
+    'trade/arrived'(s, { fromSite, toSite, good, amount }, ctx) {
+      if (amount <= 0) return;
+      const net = ctx.service('network');
+      addTo((s.tradeOut ??= {}), net.networkOf(fromSite), good, amount);
+      addTo((s.tradeIn ??= {}), net.networkOf(toSite), good, amount);
     },
   },
 

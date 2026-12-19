@@ -345,6 +345,8 @@ export interface ProductionDayReport {
   used: Record<string, number>;
   /** Buildings by status name (Working, NoTools, …), construction sites included. */
   status: Record<string, number>;
+  /** Made and used split by the network each building is in now (key: network id). */
+  byNetwork: Record<string, { made: Record<string, number>; used: Record<string, number> }>;
 }
 
 declare module '@game/sim' {
@@ -508,10 +510,12 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
   }
 
   /** Settlement-wide totals of one day still in the buildings' history (see 'production/dayReport'). */
-  function dayReport(s: ProductionState, day: number): ProductionDayReport {
+  function dayReport(s: ProductionState, day: number, ctx: Ctx): ProductionDayReport {
     const made: Record<string, number> = {};
     const used: Record<string, number> = {};
     const status: Record<string, number> = {};
+    const byNetwork: ProductionDayReport['byNetwork'] = {};
+    const net = ctx.service('network');
     const add = (to: Record<string, number>, key: string, n: number) => {
       if (n > 0) to[key] = (to[key] ?? 0) + n;
     };
@@ -523,10 +527,18 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
       const stride = def.doorstepGoods.length + def.bufferGoods.length + STATUS_COUNT;
       if (days?.length !== HISTORY_DAYS * stride) continue;
       const at = (day % HISTORY_DAYS) * stride;
-      def.doorstepGoods.forEach((good, i) => add(made, good, days[at + i]!));
-      def.bufferGoods.forEach((good, i) => add(used, good, days[at + def.doorstepGoods.length + i]!));
+      const n = String(net.networkOf(s.site[b]!));
+      const mine = (byNetwork[n] ??= { made: {}, used: {} });
+      def.doorstepGoods.forEach((good, i) => {
+        add(made, good, days[at + i]!);
+        add(mine.made, good, days[at + i]!);
+      });
+      def.bufferGoods.forEach((good, i) => {
+        add(used, good, days[at + def.doorstepGoods.length + i]!);
+        add(mine.used, good, days[at + def.doorstepGoods.length + i]!);
+      });
     }
-    return { day, made, used, status };
+    return { day, made, used, status, byNetwork };
   }
 
   /** Take `amount` from a buffer, oldest batches first. */
@@ -1739,7 +1751,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
 
       'time/dayStarted'(s, { day }, ctx) {
         s.day = day;
-        if (day > 0) ctx.emit('production/dayReport', dayReport(s, day - 1));
+        if (day > 0) ctx.emit('production/dayReport', dayReport(s, day - 1, ctx));
         // A new day's slot starts empty.
         s.history?.forEach((days) => {
           if (!days) return;

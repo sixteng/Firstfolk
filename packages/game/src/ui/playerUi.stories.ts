@@ -305,6 +305,11 @@ const buildMenu = stories(
         notes: 'Once, when the settlement falls: why, what ran out first, who left. The world stays visible.',
       },
     ),
+    ui('Laptop screen', openTab('Production'), {
+      width: 1280,
+      height: 720,
+      notes: 'The menu must leave the middle of the map free at 1280 wide.',
+    }),
     ui('Narrow screen', openTab('Production'), { width: 800 }),
     ui('Phone-sized', openTab('Production'), { width: 600, height: 700 }),
   ],
@@ -957,6 +962,18 @@ const networkPanel = stories(
       (d) => openNetwork(d.things('depot').find((t) => t.info.network !== 0)?.info.network)(d),
       {
         notes: 'A network with no settlers and no stock yet.',
+      },
+    ),
+    ui(
+      'Flow tab',
+      async (d) => {
+        await openNetwork()(d);
+        d.click('[data-tab="flow"]');
+        await d.settle();
+      },
+      {
+        notes:
+          'Per good over the last season: stock now, made, used, traded in and out a day, and the stock change a day.',
       },
     ),
     ui(

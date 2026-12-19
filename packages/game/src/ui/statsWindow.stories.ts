@@ -55,6 +55,7 @@ export function madeUpHistory(days = 64): HistorySnapshot {
         ...(day < 12 ? { tools: 1 } : {}),
       },
       used: { logs: stalled ? 2 : 5, wheat: day > 20 ? 3 : 0, ...(day < 12 ? { iron: 1 } : {}) },
+      networks: {},
     });
   }
   return { days: out };

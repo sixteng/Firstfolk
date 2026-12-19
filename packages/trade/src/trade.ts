@@ -381,6 +381,12 @@ function arrive(s: TradeState, ctx: Ctx, c: number): void {
     const to = s.cTarget[c]!;
     if (s.hAlive[to]) {
       unload(s, ctx, to, s.cGood[c]!, s.cAmount[c]!);
+      ctx.emit('trade/arrived', {
+        fromSite: s.hSite[s.cHouse[c]!]!,
+        toSite: s.hSite[to]!,
+        good: s.goods[s.cGood[c]!]!,
+        amount: s.cAmount[c]!,
+      });
       s.cGood[c] = -1;
       s.cAmount[c] = 0;
     }

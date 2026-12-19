@@ -49,25 +49,30 @@ export const UI_CSS = `
 #ui-network .ff-title .net-name { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
 #ui-network .ff-title .rename { width: 180px; font: inherit; padding: 2px 6px; }
 #ui-network .ff-title .rename-btn { padding: 2px 7px; }
-#ui-build { position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); }
+/* max-content: centred with left 50% it would otherwise shrink to half the screen and wrap its labels */
+#ui-build { position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 20px); flex-wrap: wrap; justify-content: center; }
+#ui-build button { white-space: nowrap; }
 #ui-build b.count {
   display: inline-block; min-width: 18px; margin-left: 6px; padding: 1px 5px; border-radius: 9px; font: 800 11px/1.3 var(--ff-font);
   background: #b4553a; color: var(--ff-cream); text-shadow: none; vertical-align: 1px;
 }
 #ui-palette {
-  position: fixed; bottom: 70px; left: 50%; transform: translateX(-50%);
-  width: min(760px, calc(100% - 20px)); z-index: 3;
+  position: fixed; bottom: var(--ui-bottom-space, 70px); left: 50%; transform: translateX(-50%);
+  width: min(1100px, calc(100% - 20px)); z-index: 3;
 }
-#ui-palette > .ff-panel { padding: 12px 12px 10px; }
-#ui-palette .ff-title { margin: -12px -12px 10px; }
+/* one low strip over the bottom bar: up to ten cards in a row at 1280 wide, so the map's middle stays free */
+#ui-palette > .ff-panel { padding: 8px; }
+#ui-palette .tab-row { display: flex; align-items: flex-end; gap: 8px; }
+#ui-palette .tab-row .ff-tabs { flex: 1; min-width: 0; flex-wrap: wrap; }
+#ui-palette .tab-row .close { margin-bottom: 4px; flex: none; }
 #ui-palette .cards {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 8px;
-  max-height: min(430px, calc(100vh - 240px)); overflow: auto; padding: 2px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px;
+  max-height: min(330px, calc(100vh - var(--ui-bottom-space, 70px) - 190px)); overflow: auto; padding: 2px;
 }
 /* a building card: a parchment tile with the building's picture, name, cost and what it makes */
 #ui-palette button.ff-card {
   display: flex; flex-direction: column; align-items: center; gap: 3px;
-  padding: 6px 6px 7px; color: var(--ff-ink); text-shadow: none; font-size: 13px;
+  padding: 4px 4px 5px; color: var(--ff-ink); text-shadow: none; font-size: 13px;
   background: linear-gradient(#fbf3df, var(--ff-parchment-shade));
   border: 2px solid var(--ff-plank-dark);
   box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.6), 0 2px 0 var(--ff-plank-dark);
@@ -77,11 +82,11 @@ export const UI_CSS = `
   border-color: var(--ff-grass-dark);
   box-shadow: 0 0 0 3px var(--ff-gold), 0 2px 0 var(--ff-plank-dark);
 }
-#ui-palette .ff-card .pic { width: 100%; height: 92px; display: flex; align-items: center; justify-content: center; }
-#ui-palette .ff-card-pic { max-width: 100%; max-height: 92px; filter: drop-shadow(0 3px 2px rgb(60 35 15 / 0.35)); }
+#ui-palette .ff-card .pic { width: 100%; height: 62px; display: flex; align-items: center; justify-content: center; }
+#ui-palette .ff-card-pic { max-width: 100%; max-height: 62px; filter: drop-shadow(0 3px 2px rgb(60 35 15 / 0.35)); }
 #ui-palette .ff-card i.ff-card-pic.missing { width: 60px; height: 60px; border-radius: 12px; background: var(--ff-plank); }
-#ui-palette .ff-card .name { font: 700 13px/1.15 var(--ff-font); text-align: center; }
-#ui-palette .ff-card .cost { display: flex; gap: 6px; justify-content: center; font-size: 12px; color: var(--ff-ink-soft); }
+#ui-palette .ff-card .name { font: 700 12.5px/1.15 var(--ff-font); text-align: center; }
+#ui-palette .ff-card .cost { display: flex; gap: 2px; justify-content: center; font-size: 12px; color: var(--ff-ink-soft); }
 #ui-palette .ff-card .free { font-style: italic; }
 /* locked: greyed, with what it still needs instead of what it makes */
 /* warnings in the top bar */
@@ -99,7 +104,7 @@ export const UI_CSS = `
 #ui-palette button.ff-card.locked .name { color: var(--ff-ink-soft); }
 #ui-palette .ff-card .needs { font-size: 11px; line-height: 1.2; text-align: center; color: var(--ff-ink-soft); }
 #ui-palette .ff-card .makes { display: flex; gap: 2px; align-items: center; font-size: 11px; color: var(--ff-ink-soft); }
-#ui-palette .ff-card .makes img.ff-icon { width: 28px; height: 28px; }
+#ui-palette .ff-card .makes img.ff-icon { width: 22px; height: 22px; }
 #ui-palette .ff-tabs > button { font-size: 13px; }
 /* a good's picture beside an amount or a name */
 .ff .ff-good { display: inline-flex; align-items: center; gap: 1px; font-variant-numeric: tabular-nums; font-weight: 700; }

@@ -6,4 +6,5 @@ export {
   type HistorySnapshot,
   type HistoryState,
   type LedgerService,
+  type NetworkDay,
 } from './history';

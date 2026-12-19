@@ -11,6 +11,7 @@
     "@game/outcome": "*",
     "@game/production": "*",
     "@game/sim": "*",
-    "@game/time": "*"
+    "@game/time": "*",
+    "@game/trade": "*"
   }
 }

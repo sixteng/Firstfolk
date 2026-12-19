@@ -42,6 +42,8 @@ declare module '@game/sim' {
   interface SimEvents {
     /** Trade → logistics: caravan footsteps, so trade routes wear in like porter paths. */
     'trade/traffic': TradeTraffic;
+    /** A caravan unloaded an order at the buyer's trade house (sites of both houses). For statistics. */
+    'trade/arrived': { fromSite: number; toSite: number; good: string; amount: number };
   }
 }
 

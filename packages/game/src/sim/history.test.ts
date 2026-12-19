@@ -29,6 +29,14 @@ describe('history', () => {
     expect(last.porters).toBeGreaterThan(0);
     expect(Object.values(last.stock).reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
     expect(Object.values(last.status).reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
+    // Split by network: the HQ's network holds the stock and the woodcutter's work.
+    const home = Object.values(last.networks)[0]!;
+    expect(Object.values(home.stock).reduce((a, b) => a + b, 0)).toBe(
+      Object.values(last.stock).reduce((a, b) => a + b, 0),
+    );
+    expect(days.some((d) => Object.values(d.networks).some((n) => Object.keys(n.made).length > 0))).toBe(
+      true,
+    );
     expect((c.exec('daily-stats 2').value as HistorySnapshot).days.map((d) => d.day)).toEqual([2]);
 
     // The same game without the history module hashes the same.
