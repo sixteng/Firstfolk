@@ -50,6 +50,10 @@ export const UI_CSS = `
 #ui-network .ff-title .rename { width: 180px; font: inherit; padding: 2px 6px; }
 #ui-network .ff-title .rename-btn { padding: 2px 7px; }
 #ui-build { position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); }
+#ui-build b.count {
+  display: inline-block; min-width: 18px; margin-left: 6px; padding: 1px 5px; border-radius: 9px; font: 800 11px/1.3 var(--ff-font);
+  background: #b4553a; color: var(--ff-cream); text-shadow: none; vertical-align: 1px;
+}
 #ui-palette {
   position: fixed; bottom: 70px; left: 50%; transform: translateX(-50%);
   width: min(760px, calc(100% - 20px)); z-index: 3;
@@ -112,6 +116,8 @@ export const UI_CSS = `
   position: fixed; width: 290px; max-height: calc(100% - var(--ui-top-space, 60px) - 90px); overflow: auto; box-sizing: border-box;
 }
 #ui-info { right: 10px; top: max(60px, var(--ui-top-space, 60px)); }
+#ui-info .panel-tabs { gap: 2px; padding-left: 8px; padding-right: 8px; }
+#ui-info .panel-tabs > button { padding-left: 7px; padding-right: 7px; font-size: 12px; }
 #ui-network { left: 10px; top: max(110px, var(--ui-top-space, 110px)); width: min(440px, calc(100% - 20px)); }
 #ui-network.wide { width: min(720px, calc(100% - 20px)); }
 #ui-network table.compare { width: 100%; border-collapse: collapse; font-size: 13px; }

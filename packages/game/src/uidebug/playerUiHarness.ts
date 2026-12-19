@@ -16,7 +16,7 @@ import type { TradeSnapshot } from '@game/trade';
 import type { UnlocksSnapshot } from '@game/unlocks';
 import type { BuildRejection } from '@game/world';
 import { fail, ok, type ConsoleResult } from '../console/format';
-import { DEFAULT_PREFS, isKey, keyName } from '../shell/prefs';
+import { DEFAULT_PREFS, isKey, KEY_ACTIONS, keyName } from '../shell/prefs';
 import { preloadIcons } from '../ui/icons';
 import { MapIndex, type Thing } from '../ui/placement';
 import { createPlayerUi, type PlayerUi } from '../ui/playerUi';
@@ -49,6 +49,8 @@ export interface UiOptions {
    * query's words after its name. `null` answers "failed".
    */
   answers?: Record<string, Answer>;
+  /** Zoomed out to the logistics map (its legend shows). */
+  mapView?: boolean;
 }
 
 export interface UiDriver {
@@ -76,10 +78,17 @@ export interface UiDriver {
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /** A stand-in renderer: the gallery draws no map, it only answers what tile the pointer is on. */
-function stubRenderer(pointer: { tile: { col: number; row: number } | null }): Renderer {
+function stubRenderer(pointer: { tile: { col: number; row: number } | null }, mapView = false): Renderer {
   const overlays: Record<string, boolean> = { minerals: true };
+  const zoomRange = { min: 0.05, max: 4, detail: 1, map: 0.3 };
+  let zoom = mapView ? 0.2 : 1;
   const stub: Partial<Renderer> = {
     backend: 'gallery',
+    zoomRange,
+    camera: () => ({ col: 0, row: 0, zoom }),
+    setZoom: (z: number) => {
+      zoom = z;
+    },
     overlays: () => ({ ...overlays }),
     setOverlay: (name: string, on: boolean) => {
       overlays[name] = on;
@@ -131,12 +140,14 @@ export async function mountPlayerUi(ctx: StoryContext, options: UiOptions = {}):
   // As the game does at page load: cards show their pictures from the first frame.
   await preloadIcons();
   const ui = createPlayerUi({
-    renderer: stubRenderer(pointer),
+    renderer: stubRenderer(pointer, options.mapView ?? false),
     canvas,
     root: ctx.root,
     sim,
     isKey: (action, e) => isKey(DEFAULT_PREFS, action, e),
     keyName: (action) => keyName(DEFAULT_PREFS.controls.keys[action]),
+    keyList: () =>
+      KEY_ACTIONS.map((a) => ({ label: a.label, key: keyName(DEFAULT_PREFS.controls.keys[a.id]) })),
   });
 
   let modules = world.snapshot().modules as unknown as UiModules;

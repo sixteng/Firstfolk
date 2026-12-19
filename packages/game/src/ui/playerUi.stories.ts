@@ -112,7 +112,15 @@ async function stopTools(d: UiDriver): Promise<void> {
 
 const hud = stories(
   'HUD',
-  [PLAYER_UI, 'ui/networkNames.ts', 'ui/stoppedBuildings.ts', 'ui/buildingsWindow.ts'],
+  [
+    PLAYER_UI,
+    'ui/networkNames.ts',
+    'ui/stoppedBuildings.ts',
+    'ui/buildingsWindow.ts',
+    'ui/keySheet.ts',
+    'ui/messageLog.ts',
+    'ui/mapLegend.ts',
+  ],
   [
     ui('Settled', () => undefined, {
       notes:
@@ -145,6 +153,25 @@ const hud = stories(
         d.click('Not working');
       },
       { notes: 'The Not working filter after tools ran out: counts on every filter, greyed when empty.' },
+    ),
+    ui('Logistics map legend', () => undefined, {
+      mapView: true,
+      notes:
+        'Zoomed out to the logistics map: a legend bottom right names each network and what the marks mean, with the Minerals layer toggle.',
+    }),
+    ui('Keys sheet', (d) => d.key('F1'), {
+      notes: 'F1: every rebindable key as the player bound it, beside mouse and fixed keys.',
+    }),
+    ui(
+      'Message log',
+      async (d) => {
+        await stopTools(d);
+        d.key('KeyH');
+      },
+      {
+        notes:
+          'H or the Messages button (with an unread count): every warning when it first came up, and good news, newest first by day. A click goes to what it is about.',
+      },
     ),
     ui('Buildings stopped', stopTools, {
       notes:
@@ -456,6 +483,11 @@ const recipeStory = (type: string, name: string, notes: string) =>
         d,
         building(d, (b) => b.id === id, type),
       );
+      // Recipes live on the Production tab (a builders' hut has none: it stays on General).
+      if (document.querySelector('[data-tab=production]')) {
+        d.click('[data-tab=production]');
+        await d.settle();
+      }
     },
     { notes },
   );
@@ -466,8 +498,16 @@ const buildingPanel = stories(
   [
     ui('Working', (d) => open(d, producer(d)), {
       notes:
-        'General tab: level, status, workers, recipe progress, the recipe (1 wheat → 1 flour, work per batch), inputs, doorstep.',
+        'General tab: status, workers, network, what it makes now, doorstep, remove. Tabs: Recipes, Extensions, Stats.',
     }),
+    ui(
+      'Production tab',
+      async (d) => {
+        await open(d, producer(d));
+        d.click('[data-tab=production]');
+      },
+      { notes: 'The recipe (1 wheat → 1 flour, work per batch), Fed, ration cap, inputs and doorstep.' },
+    ),
     recipeStory(
       'sawmill',
       'Recipes: two, alternatives, by-products',

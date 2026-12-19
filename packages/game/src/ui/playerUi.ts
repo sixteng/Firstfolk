@@ -16,6 +16,9 @@ import { icon } from './icons';
 import { statsBody, STATS_CSS, type BuildingStats } from './statsView';
 import { depotKind, depotName, kindOf, SPECIAL_KINDS } from './kinds';
 import type { DepotSnapshot } from '@game/logistics';
+import { createMapLegend, LEGEND_CSS } from './mapLegend';
+import { createKeySheet, KEYS_CSS, type KeyHelp } from './keySheet';
+import { createMessageLog, MESSAGES_CSS, type MessageTone } from './messageLog';
 import { BUILDINGS_CSS, createBuildingsWindow, type BuildingRow } from './buildingsWindow';
 import { createStatsWindow, STATS_WINDOW_CSS } from './statsWindow';
 import { createStockWindow, STOCK_CSS } from './stockWindow';
@@ -89,10 +92,22 @@ export interface PlayerUiHost {
   catalog?: Catalog;
   /** Open the game menu (load, new game, quit), for the defeat screen. */
   openMenu?: () => void;
+  /** Every rebindable key with its action, for the keys sheet. Left out: the sheet lists only fixed keys. */
+  keyList?: () => KeyHelp[];
 }
 
 /** The keys the player UI answers to (the player may rebind them). */
-export type UiKey = 'build' | 'network' | 'stock' | 'minerals' | 'rotate' | 'pause' | 'stats' | 'buildings';
+export type UiKey =
+  | 'build'
+  | 'network'
+  | 'stock'
+  | 'minerals'
+  | 'rotate'
+  | 'pause'
+  | 'stats'
+  | 'buildings'
+  | 'keys'
+  | 'messages';
 
 /** The simulation's real-time clock, as the worker reports it. */
 export interface ClockState {
@@ -135,11 +150,13 @@ interface LineData {
   toMax: boolean;
 }
 
-type PanelTab = 'general' | 'storage' | 'stats';
+type PanelTab = 'general' | 'production' | 'extensions' | 'storage' | 'stats';
 const TAB_LABELS: Record<PanelTab, { label: string; title: string }> = {
-  general: { label: 'General', title: 'Workers, status, settings' },
+  general: { label: 'General', title: 'Status, workers, what it makes now' },
+  production: { label: 'Recipes', title: 'Recipes, inputs, doorstep and rations' },
+  extensions: { label: 'Extensions', title: 'Add-ons that make it better' },
   storage: { label: 'Storage', title: 'Stock and store rules' },
-  stats: { label: 'Statistics', title: 'What it made and how its time was spent, day by day' },
+  stats: { label: 'Stats', title: 'Statistics: what it made and how its time was spent, day by day' },
 };
 
 /** `{ stock }` when it is known, for an UpgradeInfo. */
@@ -184,6 +201,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         STATS_CSS +
         STATS_WINDOW_CSS +
         BUILDINGS_CSS +
+        KEYS_CSS +
+        LEGEND_CSS +
+        MESSAGES_CSS +
         GOALS_CSS +
         ALERTS_CSS +
         CHARTER_CSS +
@@ -336,6 +356,43 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       doorstep: b.doorstep,
       ...(b.construction !== undefined ? { construction: b.construction } : {}),
     }));
+  /** What the logistics map's marks mean, while it shows. */
+  const legend = createMapLegend();
+  const renderLegend = () => {
+    if (renderer.camera().zoom >= renderer.zoomRange.map || !index.founded) return legend.render(null);
+    const nets = [...new Set((snap.logistics?.depots ?? []).map((d) => d.network))]
+      .filter((n) => n >= 0)
+      .sort((a, b) => a - b);
+    legend.render({
+      networks: nets.map((n) => ({ tag: netTag(n), key: `${n}:${netName(n)}` })),
+      trade: (snap.trade?.houses ?? []).length > 1,
+      minerals: snap.knowledge?.hiddenDeposits
+        ? { on: mineralsShown(), toggle: () => toggleMinerals(), keyHint: host.keyName('minerals') }
+        : null,
+    });
+  };
+  /** The keys sheet (F1) and the message log (H). */
+  const keySheet = createKeySheet(host.keyName('keys'), () => undefined);
+  const messages = createMessageLog({
+    dayText: (day) => {
+      const per = snap.time?.daysPerSeason ?? 8;
+      const seasons = snap.time?.seasons ?? ['spring', 'summer', 'autumn', 'winter'];
+      const year = Math.floor(day / (per * seasons.length));
+      const season = seasons[Math.floor(day / per) % seasons.length] ?? '';
+      return `Year ${year + 1} · ${capital(season)}, day ${(day % per) + 1}`;
+    },
+    keyHint: host.keyName('messages'),
+    onClose: () => renderBuildBar(),
+  });
+  const today = () => Math.floor((snap.time?.tick ?? 0) / Math.max(1, snap.time?.ticksPerDay ?? 600));
+  /** Alerts shown at the last redraw, by id: a new id goes into the log. */
+  let alertsShown = new Set<string>();
+  /** Good news: a toast now and a line in the log. */
+  const goodNews = (text: string) => {
+    say(text, 'good');
+    messages.add({ day: today(), text, tone: 'good' });
+    renderBuildBar();
+  };
   /** The settlement's era and its goals. */
   const goals = createGoalsPanel();
   /** Warnings (supplies running low, an empty HQ, cold homes) as a list on the right. */
@@ -354,6 +411,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     netPanel,
     statsWindow.element,
     buildingsWindow.element,
+    keySheet.element,
+    messages.element,
+    legend.element,
     // After the network panel and stock window: its CSS hides it while either is open.
     goals.element,
     alertList.element,
@@ -371,7 +431,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   // The alert list moves left of an open building panel; behind the wide Storage window it hides.
   const rightSpace = () => {
     let used = 0;
-    for (const panel of [info, stock.element])
+    for (const panel of [info, stock.element, messages.element])
       if (panel.offsetWidth > 0) used = Math.max(used, panel.getBoundingClientRect().width);
     const right = used > 0 ? Math.ceil(used) + 18 : 10;
     uiRoot.style.setProperty('--ui-right-space', `${right}px`);
@@ -380,6 +440,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   const rightObserver = new ResizeObserver(rightSpace);
   rightObserver.observe(info);
   rightObserver.observe(stock.element);
+  rightObserver.observe(messages.element);
   window.addEventListener('resize', rightSpace);
 
   let toastTimer = 0;
@@ -554,6 +615,17 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       'Statistics',
     );
     stats.onclick = () => toggleStats();
+    const unread = messages.unread();
+    const log = el(
+      'button',
+      {
+        class: `${messages.isOpen() ? 'active' : ''} ${unread > 0 ? 'unread' : ''}`.trim(),
+        title: `Warnings and news so far (${host.keyName('messages')})`,
+      },
+      'Messages',
+      ...(unread > 0 ? [el('b', { class: 'count' }, String(Math.min(unread, 99)))] : []),
+    );
+    log.onclick = () => toggleMessages();
     buildBar.replaceChildren(
       ...(index.founded
         ? []
@@ -571,7 +643,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           ]),
       toggle,
       net,
-      ...(index.founded ? [list, stats] : []),
+      ...(index.founded ? [list, stats, log] : []),
       ...(minerals ? [minerals] : []),
     );
     if (!tab) {
@@ -872,6 +944,24 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         },
       });
     alertList.render(items);
+    // A warning that just came up goes into the message log too.
+    const ids = new Set(items.map((a) => a.id));
+    let added = false;
+    for (const a of items) {
+      if (alertsShown.has(a.id)) continue;
+      const tone: MessageTone = a.severity === 'danger' ? 'danger' : 'warn';
+      messages.add({
+        day: today(),
+        text: a.text,
+        ...(a.detail ? { detail: a.detail } : {}),
+        tone,
+        ...(a.action ? { action: a.action } : {}),
+        ...(a.actionLabel ? { actionLabel: a.actionLabel } : {}),
+      });
+      added = true;
+    }
+    alertsShown = ids;
+    if (added) renderBuildBar();
   }
 
   // ---- Highlights -------------------------------------------------------
@@ -1228,6 +1318,12 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       toggleStats();
     } else if (host.isKey('buildings', e)) {
       toggleBuildings();
+    } else if (host.isKey('keys', e)) {
+      e.preventDefault();
+      if (keySheet.isOpen()) keySheet.close();
+      else keySheet.open(host.keyList?.() ?? []);
+    } else if (host.isKey('messages', e)) {
+      toggleMessages();
     } else if (host.isKey('build', e)) {
       togglePalette();
     } else if (!palette.hidden && /^[1-9]$/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) {
@@ -1682,59 +1778,28 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     } else if (t.kind === 'building') {
       const b = t.info;
       const type = buildingTypes.find((x) => x.id === b.type);
-      body.push(
-        el('div', { class: 'ff-title' }, buildingName(b.type), close),
-        panelTabs('general', t),
-        picture(t),
-        row(
-          'Status',
-          el(
-            'span',
-            { class: b.status === Status.Working || b.status === Status.Ready ? 'good' : 'warn' },
-            buildingStatus(b),
-          ),
-        ),
-      );
-      if (b.construction !== undefined) body.push(...siteRows(b.construction, b.materials, b.builders, t));
-      // Prospector's hut: what it searched; other gatherers: what is left in their area.
-      if (detail?.['prospect']) body.push(...prospectRows(detail['prospect'] as ProspectArea, row));
-      body.push(...areaRows(b));
       const hut = isHut(b.type);
-      body.push(
-        row(
-          hut ? 'Builders kept' : 'Workers',
-          stepper(
-            `${b.workers} / ${b.workersWanted}`,
-            b.workersWanted > 0 ? `workers ${b.id} ${b.workersWanted - 1}` : null,
-            b.workersWanted < b.maxWorkers ? `workers ${b.id} ${b.workersWanted + 1}` : null,
-          ),
-          el('span', { class: 'dim' }, ` max ${b.maxWorkers}`),
+      const tab = tabsOf(t).includes(infoTab) ? infoTab : 'general';
+      body.push(el('div', { class: 'ff-title' }, buildingName(b.type), close), panelTabs(tab, t));
+      // A compact head on every tab: status, and what it makes now.
+      const statusRow = row(
+        'Status',
+        el(
+          'span',
+          { class: b.status === Status.Working || b.status === Status.Ready ? 'good' : 'warn' },
+          buildingStatus(b),
         ),
       );
-      if (hut) {
-        const crew = snap.population?.networks.find((n) => n.network === networkAt(b.col, b.row))?.builders;
+      const making = row(
+        'Making',
+        b.recipe
+          ? el('span', {}, recipeName(b.type, b.recipe), ' ', el('progress', { max: 100, value: b.percent }))
+          : el('span', { class: 'dim' }, 'nothing'),
+      );
+      if (tab === 'production') {
         body.push(
-          ...(crew ? [row('Out building', `${crew.busy} of ${crew.total} in this network`)] : []),
-          el(
-            'div',
-            { class: 'dim' },
-            'These settlers only build: they take no other job, so a site need not wait for a free settler.',
-          ),
-        );
-      } else
-        body.push(
-          row(
-            'Making',
-            b.recipe
-              ? el(
-                  'span',
-                  {},
-                  recipeName(b.type, b.recipe),
-                  ' ',
-                  el('progress', { max: 100, value: b.percent }),
-                )
-              : el('span', { class: 'dim' }, 'nothing'),
-          ),
+          statusRow,
+          making,
           ...recipeRows(catalog.recipes(b.type), b.recipe, snap.time?.ticksPerDay ?? 600, { row, goodNamed }),
           row('Fed', b.rationTier ? tierName(b.rationTier) : '—'),
           row(
@@ -1742,14 +1807,14 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
             rationSelect(b.id, (detail?.['rationOverride'] as string | null | undefined) ?? null),
           ),
         );
-      if (detail && !hut) {
+        if (detail)
+          body.push(
+            row('Inputs', goodsList(detail['buffer'] as Record<string, number>)),
+            row('Doorstep', goodsList(detail['doorstep'] as Record<string, number>)),
+          );
+      } else if (tab === 'extensions' && type) {
         body.push(
-          row('Inputs', goodsList(detail['buffer'] as Record<string, number>)),
-          row('Doorstep', goodsList(detail['doorstep'] as Record<string, number>)),
-        );
-      }
-      if (b.construction === undefined && type) {
-        body.push(
+          statusRow,
           ...extensionSection(
             {
               id: b.id,
@@ -1765,11 +1830,51 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
             { row, goodAmount, goodNamed, goodName, button },
           ),
         );
+      } else {
+        body.push(picture(t), statusRow);
+        if (b.construction !== undefined) body.push(...siteRows(b.construction, b.materials, b.builders, t));
+        // Prospector's hut: what it searched; other gatherers: what is left in their area.
+        if (detail?.['prospect']) body.push(...prospectRows(detail['prospect'] as ProspectArea, row));
+        body.push(...areaRows(b));
+        const net = networkAt(b.col, b.row);
+        body.push(
+          row(
+            hut ? 'Builders kept' : 'Workers',
+            stepper(
+              `${b.workers} / ${b.workersWanted}`,
+              b.workersWanted > 0 ? `workers ${b.id} ${b.workersWanted - 1}` : null,
+              b.workersWanted < b.maxWorkers ? `workers ${b.id} ${b.workersWanted + 1}` : null,
+            ),
+            el('span', { class: 'dim' }, ` max ${b.maxWorkers}`),
+          ),
+          row('Network', net >= 0 ? netTag(net) : el('span', { class: 'warn' }, 'none: no depot reaches it')),
+        );
+        if (hut) {
+          const crew = snap.population?.networks.find((n) => n.network === net)?.builders;
+          body.push(
+            ...(crew ? [row('Out building', `${crew.busy} of ${crew.total} in this network`)] : []),
+            el(
+              'div',
+              { class: 'dim' },
+              'These settlers only build: they take no other job, so a site need not wait for a free settler.',
+            ),
+          );
+        } else if (b.construction === undefined) {
+          body.push(making);
+          if (detail) body.push(row('Doorstep', goodsList(detail['doorstep'] as Record<string, number>)));
+          if ((b.extensions ?? []).length > 0 || b.extending)
+            body.push(
+              row(
+                'Extensions',
+                `${(b.extensions ?? []).length} of ${type?.slots ?? 0}${b.extending ? ', one being built' : ''}`,
+              ),
+            );
+        }
         if (b.stationPorters) body.push(row('Own porters', String(b.stationPorters)));
+        const actions = el('div', { class: 'actions' });
+        actions.append(removeButton(`remove ${b.id}`, 'Its goods are lost'));
+        body.push(actions);
       }
-      const actions = el('div', { class: 'actions' });
-      actions.append(removeButton(`remove ${b.id}`, 'Its goods are lost'));
-      body.push(actions);
     } else if (t.kind === 'house') {
       const h = t.info;
       body.push(
@@ -2044,8 +2149,14 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     // A porter lodge stores nothing: no Storage tab.
     if (t?.kind === 'depot' && t.info.storage <= 0) return ['general'];
     if (t?.kind === 'depot') return ['general', 'storage'];
-    if (t?.kind === 'building' && t.info.construction === undefined && catalog.makes(t.info.type).length > 0)
-      return ['general', 'stats'];
+    if (t?.kind === 'building' && t.info.construction === undefined) {
+      const tabs: PanelTab[] = ['general'];
+      const hut = isHut(t.info.type);
+      if (!hut) tabs.push('production');
+      if ((buildingTypes.find((x) => x.id === t.info.type)?.slots ?? 0) > 0) tabs.push('extensions');
+      if (catalog.makes(t.info.type).length > 0) tabs.push('stats');
+      return tabs;
+    }
     return ['general'];
   }
 
@@ -2254,6 +2365,14 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         : `Prospecting markers hidden (${host.keyName('minerals')} shows them again)`,
     );
     renderBuildBar();
+  }
+
+  function toggleMessages(): void {
+    if (messages.isOpen()) messages.close();
+    else {
+      messages.open();
+      renderBuildBar();
+    }
   }
 
   function toggleBuildings(): void {
@@ -2719,7 +2838,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     lastUnlock = newest;
     renderBuildBar();
     if (quiet) return;
-    say(`Unlocked: ${fresh.map((r) => buildingName(r.building)).join(', ')}`, 'good');
+    goodNews(`Unlocked: ${fresh.map((r) => buildingName(r.building)).join(', ')}`);
   }
 
   /** Say when the settlement reaches a new era, once per rank-up. */
@@ -2731,7 +2850,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     lastRank = newest;
     if (quiet || newest === 0) return;
     const reached = eras.eras[eras.ranks.at(-1)!.era];
-    say(reached ? `Your settlement is now a ${reached.name}!` : 'Every era reached!', 'good');
+    goodNews(reached ? `Your settlement is now a ${reached.name}!` : 'Every era reached!');
   }
 
   /** Say when a charter tier is filled, once per tier. */
@@ -2745,7 +2864,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     if (quiet || newest === 0) return;
     const name = c.tiers[c.finished.at(-1)!.tier]?.name ?? 'charter';
     const opens = c.tiers[c.finished.at(-1)!.tier]?.rewards ?? [];
-    say(`${name} filled!${opens.length > 0 ? ` ${opens.join('. ')}.` : ''}`, 'good');
+    goodNews(`${name} filled!${opens.length > 0 ? ` ${opens.join('. ')}.` : ''}`);
   }
 
   /** Say when settlers give up and leave, once per change. */
@@ -2873,11 +2992,14 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       renderInfo();
       renderStock();
       renderNetwork();
+      renderLegend();
       refreshHighlights();
     },
     cancel: () => {
-      if (statsWindow.isOpen()) statsWindow.close();
+      if (keySheet.isOpen()) keySheet.close();
+      else if (statsWindow.isOpen()) statsWindow.close();
       else if (buildingsWindow.isOpen()) buildingsWindow.close();
+      else if (messages.isOpen()) messages.close();
       else if (linking !== null) stopLinking();
       else if (moving) stopMoving();
       else if (placing) stopPlacing();

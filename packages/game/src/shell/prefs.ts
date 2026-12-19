@@ -33,6 +33,8 @@ export const KEY_ACTIONS = [
   { id: 'build', label: 'Open or close the build menu', key: 'KeyB' },
   { id: 'stats', label: 'Open or close the Statistics window', key: 'Tab' },
   { id: 'buildings', label: 'Open or close the list of all buildings', key: 'KeyL' },
+  { id: 'messages', label: 'Open or close the message log', key: 'KeyH' },
+  { id: 'keys', label: 'Show or hide the keys sheet', key: 'F1' },
   { id: 'network', label: 'Open or close the network panel', key: 'KeyN' },
   { id: 'stock', label: "Open or close the selected depot's stock", key: 'KeyI' },
   { id: 'minerals', label: 'Show or hide prospecting markers and the Minerals map layer', key: 'KeyM' },

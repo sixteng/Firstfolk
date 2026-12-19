@@ -15,7 +15,7 @@ import type { FromWorker, ToWorker } from './sim/protocol';
 import { encodeMapCode, NORMAL_MAP, parseMapCode } from './sim/mapSettings';
 import { optionalGameMods } from './sim/gameMods';
 import type { GameSetup, SaveGame } from './sim/saveGame';
-import { isKey, keyName, loadPrefs, pixelRatioFor, savePrefs, type Prefs } from './shell/prefs';
+import { isKey, KEY_ACTIONS, keyName, loadPrefs, pixelRatioFor, savePrefs, type Prefs } from './shell/prefs';
 import { setupKeyPan } from './shell/keyPan';
 import { getSave, type SaveRecord } from './shell/saveStore';
 import { createShell, type Launch, type Shell } from './shell/shell';
@@ -547,6 +547,7 @@ function startGame(launch: Launch, shell: Shell, prefs: Prefs, params: URLSearch
       sim: exec,
       isKey: (action, e) => isKey(prefs, action, e),
       keyName: (action) => keyName(prefs.controls.keys[action]),
+      keyList: () => KEY_ACTIONS.map((a) => ({ label: a.label, key: keyName(prefs.controls.keys[a.id]) })),
       openMenu: () => shell.openMenu(),
     });
     window.playerUi = ui;

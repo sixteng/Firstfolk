@@ -47,6 +47,11 @@ const openPatched =
     });
     d.select(find(d, type));
     await d.settle();
+    // Extensions have their own tab.
+    if (document.querySelector('[data-tab=extensions]')) {
+      d.click('[data-tab=extensions]');
+      await d.settle();
+    }
   };
 
 const FILES = ['ui/extensionView.ts', 'ui/playerUi.ts'];
