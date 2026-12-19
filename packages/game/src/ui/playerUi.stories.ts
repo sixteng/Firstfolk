@@ -112,7 +112,7 @@ async function stopTools(d: UiDriver): Promise<void> {
 
 const hud = stories(
   'HUD',
-  [PLAYER_UI, 'ui/networkNames.ts', 'ui/stoppedBuildings.ts'],
+  [PLAYER_UI, 'ui/networkNames.ts', 'ui/stoppedBuildings.ts', 'ui/buildingsWindow.ts'],
   [
     ui('Settled', () => undefined, {
       notes:
@@ -131,6 +131,20 @@ const hud = stories(
         d.ui.setClock({ paused: false, speed: 3 });
       },
       { notes: '3× is lit.' },
+    ),
+    ui('Buildings list', (d) => d.key('KeyL'), {
+      notes:
+        'Key L or the Buildings button in the bottom bar: every building with its network, state, workers and what it makes. Not working first; a row click goes to it.',
+    }),
+    ui(
+      'Buildings list, not working',
+      async (d) => {
+        await stopTools(d);
+        d.key('KeyL');
+        await d.settle();
+        d.click('Not working');
+      },
+      { notes: 'The Not working filter after tools ran out: counts on every filter, greyed when empty.' },
     ),
     ui('Buildings stopped', stopTools, {
       notes:
@@ -895,7 +909,8 @@ const networkPanel = stories(
   [PLAYER_UI],
   [
     ui('Home network', openNetwork(), {
-      notes: 'Settlers, firewood, stock lines with Min, Max and Import to, ration caps.',
+      notes:
+        'Overview tab: every network side by side (a row click picks it), then this network’s settlers, porters and fuel.',
     }),
     ui(
       'Far network',
@@ -903,6 +918,22 @@ const networkPanel = stories(
       {
         notes: 'A network with no settlers and no stock yet.',
       },
+    ),
+    ui(
+      'Stock lines tab',
+      async (d) => {
+        await openNetwork()(d);
+        d.click('Stock lines');
+      },
+      { notes: 'Min, Max and Import to per good; the add row under the table.' },
+    ),
+    ui(
+      'Rations tab',
+      async (d) => {
+        await openNetwork()(d);
+        d.click('Rations');
+      },
+      { notes: 'The best meal each building type may eat in this network.' },
     ),
     ui('No depots yet', openNetwork(), { world: 'new' }),
     ui(

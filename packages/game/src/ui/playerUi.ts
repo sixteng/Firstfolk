@@ -16,6 +16,7 @@ import { icon } from './icons';
 import { statsBody, STATS_CSS, type BuildingStats } from './statsView';
 import { depotKind, depotName, kindOf, SPECIAL_KINDS } from './kinds';
 import type { DepotSnapshot } from '@game/logistics';
+import { BUILDINGS_CSS, createBuildingsWindow, type BuildingRow } from './buildingsWindow';
 import { createStatsWindow, STATS_WINDOW_CSS } from './statsWindow';
 import { createStockWindow, STOCK_CSS } from './stockWindow';
 import { recipeRows } from './recipeView';
@@ -91,7 +92,7 @@ export interface PlayerUiHost {
 }
 
 /** The keys the player UI answers to (the player may rebind them). */
-export type UiKey = 'build' | 'network' | 'stock' | 'minerals' | 'rotate' | 'pause' | 'stats';
+export type UiKey = 'build' | 'network' | 'stock' | 'minerals' | 'rotate' | 'pause' | 'stats' | 'buildings';
 
 /** The simulation's real-time clock, as the worker reports it. */
 export interface ClockState {
@@ -182,6 +183,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         STOCK_CSS +
         STATS_CSS +
         STATS_WINDOW_CSS +
+        BUILDINGS_CSS +
         GOALS_CSS +
         ALERTS_CSS +
         CHARTER_CSS +
@@ -214,6 +216,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   /** What lies around a tile for the area being moved, by query. Forgotten when the move ends. */
   const areaSurveys = new Map<string, AreaSurvey | null>();
   let networkOpen = false;
+  /** The network window's tab. */
+  let netTab: 'overview' | 'lines' | 'rations' = 'overview';
   /** True once the first snapshot arrived. */
   let started = false;
   let network = 0;
@@ -306,8 +310,32 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       showThing(things[statusCursor++ % things.length]!);
     },
     keyHint: host.keyName('stats'),
-    onClose: () => renderTop(true),
+    onClose: () => renderBuildBar(),
   });
+  /** The Buildings list (key L). */
+  const buildingsWindow = createBuildingsWindow({
+    buildingName: (type) => buildingName(type),
+    networkName: (n) => netName(n),
+    networkTag: (n) => netTag(n),
+    show(id) {
+      const thing = index.things.find((t) => t.kind === 'building' && t.id === id);
+      if (thing) showThing(thing);
+    },
+    keyHint: host.keyName('buildings'),
+    onClose: () => renderBuildBar(),
+  });
+  const buildingRows = (): BuildingRow[] =>
+    (snap.production?.buildings ?? []).map((b) => ({
+      id: b.id,
+      type: b.type,
+      network: networkAt(b.col, b.row),
+      status: b.status,
+      workers: b.workers,
+      wanted: b.workersWanted,
+      making: b.recipe && b.construction === undefined ? recipeName(b.type, b.recipe) : null,
+      doorstep: b.doorstep,
+      ...(b.construction !== undefined ? { construction: b.construction } : {}),
+    }));
   /** The settlement's era and its goals. */
   const goals = createGoalsPanel();
   /** Warnings (supplies running low, an empty HQ, cold homes) as a list on the right. */
@@ -325,6 +353,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     stock.element,
     netPanel,
     statsWindow.element,
+    buildingsWindow.element,
     // After the network panel and stock window: its CSS hides it while either is open.
     goals.element,
     alertList.element,
@@ -507,6 +536,24 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         )
       : null;
     if (minerals) minerals.onclick = toggleMinerals;
+    const list = el(
+      'button',
+      {
+        class: buildingsWindow.isOpen() ? 'active' : '',
+        title: `Every building and what it is doing (${host.keyName('buildings')})`,
+      },
+      'Buildings',
+    );
+    list.onclick = () => toggleBuildings();
+    const stats = el(
+      'button',
+      {
+        class: statsWindow.isOpen() ? 'active' : '',
+        title: `The settlement day by day (${host.keyName('stats')})`,
+      },
+      'Statistics',
+    );
+    stats.onclick = () => toggleStats();
     buildBar.replaceChildren(
       ...(index.founded
         ? []
@@ -524,6 +571,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           ]),
       toggle,
       net,
+      ...(index.founded ? [list, stats] : []),
       ...(minerals ? [minerals] : []),
     );
     if (!tab) {
@@ -627,7 +675,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   /** Goods a supply chip shows the picture of. */
   const SUPPLY_ICONS: Record<string, string> = { food: 'bread', firewood: 'firewood', tools: 'tools' };
 
-  function renderTop(force = false): void {
+  function renderTop(): void {
     const d = snap.time?.date;
     const perSeason = snap.time?.daysPerSeason ?? 0;
     const nets = snap.population?.networks ?? [];
@@ -665,11 +713,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       onTheRoad,
       supplies,
       settlersTitle,
-      index.founded,
-      statsWindow.isOpen(),
     ]);
     drawSpeeds();
-    if (key === lastTop && !force) return;
+    if (key === lastTop) return;
     lastTop = key;
 
     const chip = (text: string, title: string, extra: Node[] = [], cls = '', onclick?: () => void) => {
@@ -721,17 +767,6 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         icon('depot', ''),
       ]),
     );
-    if (index.founded) {
-      const statsChip = chip(
-        'Statistics',
-        `The settlement day by day (${host.keyName('stats')})`,
-        [],
-        statsWindow.isOpen() ? 'on' : '',
-        () => toggleStats(),
-      );
-      statsChip.classList.add('stats');
-      parts.push(statsChip);
-    }
     topbar.replaceChildren(...parts);
   }
   let lastTop = '';
@@ -1191,6 +1226,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     } else if (host.isKey('stats', e)) {
       e.preventDefault();
       toggleStats();
+    } else if (host.isKey('buildings', e)) {
+      toggleBuildings();
     } else if (host.isKey('build', e)) {
       togglePalette();
     } else if (!palette.hidden && /^[1-9]$/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) {
@@ -2219,11 +2256,20 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     renderBuildBar();
   }
 
+  function toggleBuildings(): void {
+    if (buildingsWindow.isOpen()) buildingsWindow.close();
+    else {
+      buildingsWindow.update(buildingRows());
+      buildingsWindow.open();
+      renderBuildBar();
+    }
+  }
+
   function toggleStats(): void {
     if (statsWindow.isOpen()) statsWindow.close();
     else {
       statsWindow.open();
-      renderTop(true);
+      renderBuildBar();
     }
   }
 
@@ -2281,6 +2327,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       network,
       houses,
       renaming,
+      netTab,
+      netTab === 'overview' ? networksCompared(networks) : null,
     ]);
     if (signature === lastNet || editingNet) return;
     lastNet = signature;
@@ -2349,18 +2397,35 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       ];
     }
 
-    const body: Node[] = [el('div', { class: 'ff-title' }, ...title, close)];
-    if (pop) {
-      body.push(
-        row('Settlers', `${pop.pop} / ${pop.capacity} (${pop.free} free, ${pop.employed} at work)`),
-        row('Porters', String(pop.porters)),
-        row(
-          'Fuel',
-          pop.firewoodPerWinterDay > 0
-            ? `${pop.firewoodHave} firewood · ${Math.floor(pop.firewoodHave / pop.firewoodPerWinterDay)} winter days`
-            : `${pop.firewoodHave} firewood`,
-        ),
-      );
+    const tabs = el(
+      'div',
+      { class: 'ff-tabs panel-tabs', role: 'tablist' },
+      ...(
+        [
+          ['overview', 'Overview', 'All networks side by side, and this one'],
+          ['lines', 'Stock lines', 'Min and Max for each good'],
+          ['rations', 'Rations', 'The best meal each building type may eat'],
+        ] as const
+      ).map(([id, label, tip]) => {
+        const b = el(
+          'button',
+          { role: 'tab', 'aria-selected': id === netTab ? 'true' : 'false', title: tip, 'data-tab': id },
+          label,
+        );
+        b.onclick = () => {
+          netTab = id;
+          lastNet = '';
+          renderNetwork();
+        };
+        return b;
+      }),
+    );
+    netPanel.classList.toggle('wide', netTab === 'overview');
+    const body: Node[] = [el('div', { class: 'ff-title' }, ...title, close), tabs];
+    if (netTab === 'overview') {
+      body.push(...networksOverview(networks));
+      netPanel.replaceChildren(...body);
+      return;
     }
 
     // Stock lines: below Min the stock is this network's own; between Min and
@@ -2459,16 +2524,17 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       // A line of its own under the table: in a row of it, its wide controls would widen every column.
       addLine = el('div', { class: 'add-line' }, add, min, max, to, ok);
     }
-    body.push(el('h3', {}, 'Stock lines'), table, ...(addLine ? [addLine] : []));
-    body.push(
-      el(
-        'div',
-        { class: 'dim' },
-        trading
-          ? 'Below Min stays here. Stock between Min and Max may go to other networks. Workshops stop at Max. Trade houses import up to Min, or up to Max for a hub.'
-          : 'Below Min stays here; stock between Min and Max may go to other networks by trade. Workshops stop at Max.',
-      ),
-    );
+    if (netTab === 'lines') body.push(table, ...(addLine ? [addLine] : []));
+    if (netTab === 'lines')
+      body.push(
+        el(
+          'div',
+          { class: 'dim' },
+          trading
+            ? 'Below Min stays here. Stock between Min and Max may go to other networks. Workshops stop at Max. Trade houses import up to Min, or up to Max for a hub.'
+            : 'Below Min stays here; stock between Min and Max may go to other networks by trade. Workshops stop at Max.',
+        ),
+      );
 
     // Ration caps: the best meal each building type may eat in this network.
     const caps = netData?.settings?.rationCaps ?? {};
@@ -2485,8 +2551,128 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       select.onchange = () => void send(`ration ${building} ${select.value} ${network}`).then(pollNetwork);
       rations.append(el('tr', {}, el('td', {}, buildingName(building)), el('td', {}, select)));
     }
-    if (Object.keys(caps).length > 0) body.push(el('h3', {}, 'Ration caps'), rations);
+    if (netTab === 'rations')
+      body.push(
+        Object.keys(caps).length > 0
+          ? rations
+          : el('div', { class: 'dim' }, 'No building here eats yet. Caps show once one does.'),
+        el(
+          'div',
+          { class: 'dim' },
+          'The best meal each kind of building may eat in this network. Lower caps save the better food for others.',
+        ),
+      );
     netPanel.replaceChildren(...body);
+  }
+
+  /** Per network: the numbers its row in the overview shows. */
+  function networksCompared(networks: number[]) {
+    const depots = snap.logistics?.depots ?? [];
+    return networks.map((n) => {
+      const pop = snap.population?.networks.find((p) => p.network === n);
+      const own = index.things.filter(
+        (t) => t.kind === 'building' && !isUnderConstruction(t) && networkAt(t.col, t.row) === n,
+      );
+      const working = own.filter(
+        (t) => t.kind === 'building' && (t.info.status === Status.Working || t.info.status === Status.Ready),
+      ).length;
+      return {
+        n,
+        depots: depots.filter((d) => d.network === n && d.parent === undefined).length,
+        pop: pop?.pop ?? 0,
+        capacity: pop?.capacity ?? 0,
+        free: pop?.free ?? 0,
+        porters: pop?.porters ?? 0,
+        fuel: pop?.firewoodHave ?? 0,
+        fuelDays:
+          pop && pop.firewoodPerWinterDay > 0
+            ? Math.floor(pop.firewoodHave / pop.firewoodPerWinterDay)
+            : null,
+        cold: pop?.coldHouses ?? 0,
+        penalty: pop?.penaltyPercent ?? 0,
+        working,
+        buildings: own.length,
+        trade: (snap.trade?.houses ?? []).filter((h) => h.network === n).length,
+      };
+    });
+  }
+
+  /** The Overview tab: every network side by side; a row click picks it. */
+  function networksOverview(networks: number[]): Node[] {
+    if (networks.length === 0) return [el('div', { class: 'dim' }, 'No depots yet.')];
+    const head = (label: string, title: string, cls = '') => el('th', { title, class: cls }, label);
+    const table = el(
+      'table',
+      { class: 'compare' },
+      el(
+        'tr',
+        {},
+        head('Network', '', 'l'),
+        head('Depots', 'Depots, the HQ included; add-ons not counted'),
+        head('Settlers', 'Settlers and home places'),
+        head('Free', 'Settlers free to take work'),
+        head('Porters', 'Porters living at its depots'),
+        head('Fuel', 'Fuel homes may burn, counted in firewood, and the winter days it lasts'),
+        head('Cold', 'Cold homes, and how much slower settlers work'),
+        head('Working', 'Buildings at work, of all finished ones'),
+        head('Trade', 'Trade houses'),
+      ),
+    );
+    for (const r of networksCompared(networks)) {
+      const tr = el(
+        'tr',
+        { class: r.n === network ? 'on' : '', tabindex: 0, title: 'Show this network' },
+        el('td', { class: 'l' }, netTag(r.n)),
+        el('td', {}, String(r.depots)),
+        el('td', {}, `${r.pop} / ${r.capacity}`),
+        el('td', {}, String(r.free)),
+        el('td', {}, String(r.porters)),
+        el(
+          'td',
+          { class: r.fuelDays !== null && r.fuelDays < 4 ? 'bad' : '' },
+          r.fuelDays === null ? String(r.fuel) : `${r.fuel} · ${r.fuelDays} d`,
+        ),
+        el(
+          'td',
+          { class: r.cold > 0 ? 'bad' : '' },
+          r.cold > 0 ? `${r.cold}${r.penalty > 0 ? ` · −${r.penalty}%` : ''}` : '—',
+        ),
+        el(
+          'td',
+          { class: r.buildings > 0 && r.working * 2 < r.buildings ? 'bad' : '' },
+          r.buildings > 0 ? `${r.working} of ${r.buildings}` : '—',
+        ),
+        el('td', {}, r.trade > 0 ? String(r.trade) : '—'),
+      );
+      const pickIt = () => {
+        if (network === r.n) return;
+        network = r.n;
+        netData = null;
+        lastNet = '';
+        renderNetwork();
+        void pollNetwork();
+      };
+      tr.onclick = pickIt;
+      tr.onkeydown = (e) => {
+        if (e.key === 'Enter') pickIt();
+      };
+      table.append(tr);
+    }
+    const pop = snap.population?.networks.find((p) => p.network === network);
+    const facts: Node[] = pop
+      ? [
+          el('h3', {}, netName(network)),
+          row('Settlers', `${pop.pop} / ${pop.capacity} (${pop.free} free, ${pop.employed} at work)`),
+          row('Porters', String(pop.porters)),
+          row(
+            'Fuel',
+            pop.firewoodPerWinterDay > 0
+              ? `${pop.firewoodHave} firewood · ${Math.floor(pop.firewoodHave / pop.firewoodPerWinterDay)} winter days`
+              : `${pop.firewoodHave} firewood`,
+          ),
+        ]
+      : [];
+    return [table, ...facts];
   }
 
   window.setInterval(() => {
@@ -2638,6 +2824,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       const m = snapshot.modules;
       snap = uiSnapshot(snapshot);
       netName = networkNamer(snap.logistics?.depots ?? []);
+      if (buildingsWindow.isOpen()) buildingsWindow.update(buildingRows());
       if (snap.time) statsWindow.onDay(Math.floor(snap.time.tick / Math.max(1, snap.time.ticksPerDay)));
       const wasFounded = started ? index.founded : null;
       started = true;
@@ -2690,6 +2877,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     },
     cancel: () => {
       if (statsWindow.isOpen()) statsWindow.close();
+      else if (buildingsWindow.isOpen()) buildingsWindow.close();
       else if (linking !== null) stopLinking();
       else if (moving) stopMoving();
       else if (placing) stopPlacing();

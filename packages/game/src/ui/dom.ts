@@ -113,6 +113,15 @@ export const UI_CSS = `
 }
 #ui-info { right: 10px; top: max(60px, var(--ui-top-space, 60px)); }
 #ui-network { left: 10px; top: max(110px, var(--ui-top-space, 110px)); width: min(440px, calc(100% - 20px)); }
+#ui-network.wide { width: min(720px, calc(100% - 20px)); }
+#ui-network table.compare { width: 100%; border-collapse: collapse; font-size: 13px; }
+#ui-network table.compare th { text-align: right; white-space: nowrap; }
+#ui-network table.compare td { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#ui-network table.compare .l { text-align: left; }
+#ui-network table.compare tr[tabindex] { cursor: pointer; }
+#ui-network table.compare tr[tabindex]:hover td { background: rgb(227 195 90 / .18); }
+#ui-network table.compare tr.on td { background: rgb(227 195 90 / .32); }
+#ui-network table.compare td.bad { color: #9c3d22; font-weight: 700; }
 .ui-panel .ff-title select { padding: 4px 28px 4px 8px; font-size: 14px; }
 .ui-panel .row { margin: 0; }
 .ui-panel .actions { display: flex; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
