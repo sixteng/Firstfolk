@@ -118,12 +118,15 @@ export const UI_CSS = `
 #ui-palette[hidden], .ui-panel[hidden], #ui-tip[hidden], #ui-toast[hidden] { display: none; }
 /* --ui-top-space: just below the top bar, which wraps onto more lines on narrow screens (set in playerUi.ts) */
 .ui-panel {
-  position: fixed; width: 290px; max-height: calc(100% - var(--ui-top-space, 60px) - 90px); overflow: auto; box-sizing: border-box;
+  position: fixed; width: 290px; max-height: calc(100% - max(60px, var(--ui-top-space, 60px)) - var(--ui-bottom-space, 90px)); overflow: auto; box-sizing: border-box;
 }
 #ui-info { right: 10px; top: max(60px, var(--ui-top-space, 60px)); }
 #ui-info .panel-tabs { gap: 2px; padding-left: 8px; padding-right: 8px; }
 #ui-info .panel-tabs > button { padding-left: 7px; padding-right: 7px; font-size: 12px; }
-#ui-network { left: 10px; top: max(110px, var(--ui-top-space, 110px)); width: min(440px, calc(100% - 20px)); }
+#ui-network {
+  left: 10px; top: max(110px, var(--ui-top-space, 110px)); width: min(440px, calc(100% - 20px));
+  max-height: calc(100% - max(110px, var(--ui-top-space, 110px)) - var(--ui-bottom-space, 90px));
+}
 #ui-network.wide { width: min(720px, calc(100% - 20px)); }
 #ui-network table.compare { width: 100%; border-collapse: collapse; font-size: 13px; }
 #ui-network table.compare th { text-align: right; white-space: nowrap; }
