@@ -3,6 +3,7 @@ import type { DepotSnapshot, LogisticsSnapshot } from '@game/logistics';
 import type { HouseSnapshot, PopulationSnapshot } from '@game/population';
 import type { BuildingSnapshot, ProductionSnapshot, SiteSnapshot } from '@game/production';
 import type { Highlight } from '@game/renderer';
+import type { RoadsSnapshot } from '@game/roads';
 import type { Snapshot } from '@game/sim';
 import type { TimeSnapshot } from '@game/time';
 import type { CharterSnapshot } from '@game/charter';
@@ -51,6 +52,7 @@ export interface UiSnapshot {
   trade?: TradeSnapshot;
   charter?: CharterSnapshot;
   knowledge?: KnowledgeSnapshot;
+  roads?: RoadsSnapshot;
 }
 
 /** The modules' snapshots the UI reads, typed. */
@@ -66,6 +68,7 @@ export function uiSnapshot(snapshot: Snapshot): UiSnapshot {
     trade: m['trade'] as TradeSnapshot | undefined,
     charter: m['charter'] as CharterSnapshot | undefined,
     knowledge: m['knowledge'] as KnowledgeSnapshot | undefined,
+    roads: m['roads'] as RoadsSnapshot | undefined,
   };
 }
 

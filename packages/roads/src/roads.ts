@@ -58,6 +58,9 @@ function setRoad(s: RoadsState, ctx: Ctx, tiles: readonly number[], value: numbe
   ctx.emit('paths/changed', { chunks: sorted });
 }
 
+const isLocked = (ctx: Ctx): boolean =>
+  ctx.config.milestone !== '' && !ctx.service('milestones').reached(ctx.config.milestone);
+
 /** Why a link can't be paved now, for the player; or what paving it would take. */
 type Plan =
   | { ok: false; why: 'locked' | 'no-route' | 'being-paved' | 'paved' | 'not-worn' }
@@ -86,9 +89,8 @@ function wornShare(s: RoadsState, ctx: Ctx, tiles: readonly number[]): number {
 }
 
 function planFor(s: RoadsState, ctx: Ctx, from: number, to: number, surface: number): Plan {
-  const { milestone, surfaces, wornPercent } = ctx.config;
-  if (!surfaces[surface] || (milestone && !ctx.service('milestones').reached(milestone)))
-    return { ok: false, why: 'locked' };
+  const { surfaces, wornPercent } = ctx.config;
+  if (!surfaces[surface] || isLocked(ctx)) return { ok: false, why: 'locked' };
   const same = (r: number) =>
     (s.from[r] === from && s.to[r] === to) || (s.from[r] === to && s.to[r] === from);
   if (s.alive.some((a, r) => a === 1 && s.todo[r]!.length > 0 && same(r)))
@@ -229,6 +231,8 @@ function work(s: RoadsState, ctx: Ctx, r: number): void {
   cost.forEach((c, i) => (s.have[r]![i]! -= c.amount));
   s.todo[r]!.shift();
   s.own[r]!.push(next);
+  // The odd tree or stump on the way goes, as on a building's ground.
+  ctx.service('world').clearTree(colOf(s, next), rowOf(s, next));
   setRoad(s, ctx, [next], s.surface[r]! + 1);
   if (s.todo[r]!.length === 0) closeSite(s, ctx, r);
 }
@@ -277,6 +281,10 @@ export interface LinkSnapshot {
   /** Tiles of the way, and the ticks one trip takes now on empty paths. */
   tiles: number;
   ticks: number;
+  /** Ticks a trip would take the same way once it is paved. */
+  ticksPaved: number;
+  /** The tiles paving would cover, for showing it on the map. */
+  way: { col: number; row: number }[];
   /** Tiles still to pave (0 when it can't be paved now). */
   toPave: number;
   /** Goods paving them takes. */
@@ -297,15 +305,32 @@ export interface RoadSnapshot {
   builders: number;
 }
 
+/** What the `roads` query adds, too much for every snapshot. */
+export interface RoadDetail extends RoadSnapshot {
+  way: { col: number; row: number }[];
+  /** Tiles of the way paved by now, by this road or another. */
+  paved: number;
+  /** Ticks a trip between its depots takes now on empty paths, 0 if there is no way any more. */
+  ticks: number;
+}
+
 export interface RoadsSnapshot {
+  /** The milestone paving still waits for, null once it may start. */
+  locked: string | null;
   roads: RoadSnapshot[];
 }
 
+const tilesOf = (s: RoadsState, tiles: readonly number[]) =>
+  tiles.map((t) => ({ col: colOf(s, t), row: rowOf(s, t) }));
+
 function linkSnapshots(s: RoadsState, ctx: Ctx): LinkSnapshot[] {
   const relays = ctx.service('relays');
+  const can = pavable(ctx);
   return relays.links().map(({ from, to, tripsPerDay100 }) => {
     const plan = planFor(s, ctx, from, to, 0);
     const way = relays.route(from, to);
+    const route = (way?.tiles ?? []).filter((t) => can(colOf(s, t), rowOf(s, t)));
+    const then = relays.route(from, to, { layer: 'road', value: 1, tiles: new Set(route) });
     const n = plan.ok ? plan.todo.length : 0;
     return {
       from,
@@ -313,6 +338,8 @@ function linkSnapshots(s: RoadsState, ctx: Ctx): LinkSnapshot[] {
       tripsPerDay: tripsPerDay100 / 100,
       tiles: way?.tiles.length ?? 0,
       ticks: way?.ticks ?? 0,
+      ticksPaved: then?.ticks ?? 0,
+      way: tilesOf(s, route),
       toPave: n,
       cost: plan.ok ? ctx.config.surfaces[0]!.cost.map((c) => ({ good: c.good, amount: c.amount * n })) : [],
       why: plan.ok ? null : plan.why,
@@ -337,6 +364,14 @@ const roadSnapshots = (s: RoadsState, ctx: Ctx): RoadSnapshot[] =>
       },
     ];
   });
+
+const roadDetails = (s: RoadsState, ctx: Ctx): RoadDetail[] =>
+  roadSnapshots(s, ctx).map((r) => ({
+    ...r,
+    way: tilesOf(s, s.route[r.id]!),
+    paved: s.route[r.id]!.filter((t) => roadAt(s, t) > 0).length,
+    ticks: ctx.service('relays').route(r.from, r.to)?.ticks ?? 0,
+  }));
 
 /**
  * Paved roads. The player never draws one: they pick two depots that goods are
@@ -436,12 +471,12 @@ export const roadsModule = defineModule<RoadsState, RoadsConfig>({
 
   queries: {
     links: {
-      help: 'Depot-to-depot links goods are relayed over, busiest first: trips a day, way, ticks a trip, what paving takes or why it can’t be',
+      help: 'Depot-to-depot links goods are relayed over, busiest first: trips a day, way, ticks a trip now and once paved, what paving takes or why it can’t be',
       run: (s, args, ctx) => (maxArgs(args, 0), linkSnapshots(s, ctx)),
     },
     roads: {
-      help: 'Paved roads and roads being paved: tiles, tiles to go, goods on hand and coming',
-      run: (s, args, ctx) => (maxArgs(args, 0), roadSnapshots(s, ctx)),
+      help: 'Paved roads and roads being paved: the way, tiles, tiles to go, goods on hand and coming',
+      run: (s, args, ctx) => (maxArgs(args, 0), roadDetails(s, ctx)),
     },
   },
 
@@ -461,5 +496,8 @@ export const roadsModule = defineModule<RoadsState, RoadsConfig>({
   },
 
   // Links are left to the query: working them out takes a route per link.
-  snapshot: (s, ctx): RoadsSnapshot => ({ roads: roadSnapshots(s, ctx) }),
+  snapshot: (s, ctx): RoadsSnapshot => ({
+    locked: isLocked(ctx) ? ctx.config.milestone : null,
+    roads: roadSnapshots(s, ctx),
+  }),
 });

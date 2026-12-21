@@ -55,6 +55,8 @@ import { stoppedAlert, StoppedTracker } from './stoppedBuildings';
 import { NETWORK_CSS, networkNamer, networkSwatch, networkTag, type NetworkNamer } from './networkNames';
 import type { BuildRejection, WorldSnapshot } from '@game/world';
 import type { HistorySnapshot, NetworkDay } from '@game/history';
+import type { LinkSnapshot, RoadDetail } from '@game/roads';
+import { pairKey, ROADS_CSS, roadsTab } from './roadsView';
 import {
   blueprintRadius,
   canBuildQuery,
@@ -215,6 +217,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         ALERTS_CSS +
         CHARTER_CSS +
         LINE_CSS +
+        ROADS_CSS +
         EXTENSION_CSS,
     ),
   );
@@ -245,10 +248,19 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   const areaSurveys = new Map<string, AreaSurvey | null>();
   let networkOpen = false;
   /** The network window's tab. */
-  let netTab: 'overview' | 'flow' | 'lines' | 'rations' = 'overview';
+  let netTab: 'overview' | 'flow' | 'roads' | 'lines' | 'rations' = 'overview';
   /** The Flow tab's days (last season), and the last finished day they cover. */
   let flowData: HistorySnapshot | null = null;
   let flowDay = -1;
+  /** The Roads tab's links and roads, every network's; null until asked for. */
+  let roadData: { links: LinkSnapshot[]; roads: RoadDetail[] } | null = null;
+  /** The way picked there (see `pairKey`), shown on the map while the tab is open. */
+  let pickedWay: string | null = null;
+  let confirmLift: number | null = null;
+  /** Roads that were still being paved in the last snapshot. */
+  let layingRoads: Set<number> | null = null;
+  /** Roads the player stopped before they were done: no news of those. */
+  const stoppedRoads = new Set<number>();
   /** True once the first snapshot arrived. */
   let started = false;
   let network = 0;
@@ -1089,6 +1101,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         if (other) list.push({ col: other.col, row: other.row, style: 'valid' });
       }
     }
+    if (networkOpen && netTab === 'roads' && pickedWay && !placing)
+      for (const t of wayTiles(pickedWay)) list.push({ ...t, style: 'route' });
     if (selected) list.push({ col: selected.col, row: selected.row, style: 'selected' });
     // A selected building that works the map (prospector, woodcutter, mine): its reach.
     if (selected?.kind === 'building' && !placing) {
@@ -2528,6 +2542,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     netPanel.hidden = !networkOpen;
     renderBuildBar();
     if (networkOpen) void pollNetwork();
+    refreshHighlights();
   }
 
   /** Read the last season's days for the Flow tab, once per new day. */
@@ -2544,9 +2559,84 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     renderNetwork();
   }
 
+  /** Read links and roads for the Roads tab. */
+  async function pollRoads(): Promise<void> {
+    if (!networkOpen || netTab !== 'roads') return;
+    const [links, roads] = await Promise.all([query<LinkSnapshot[]>('links'), query<RoadDetail[]>('roads')]);
+    roadData = { links: links ?? [], roads: roads ?? [] };
+    renderNetwork();
+    refreshHighlights();
+  }
+
+  /** The tiles of a way in the Roads tab, whether it is a road or could be one. */
+  function wayTiles(way: string): { col: number; row: number }[] {
+    const is = (x: { from: number; to: number }) => pairKey(x.from, x.to) === way;
+    return (roadData?.roads.find(is) ?? roadData?.links.find(is))?.way ?? [];
+  }
+
+  /** Show a way on the map and bring its middle into view; the same way again puts it away. */
+  function pickWay(way: string): void {
+    pickedWay = pickedWay === way ? null : way;
+    const tiles = pickedWay ? wayTiles(pickedWay) : [];
+    const middle = tiles[Math.floor(tiles.length / 2)];
+    if (middle) {
+      renderer.lookAt(middle.col, middle.row);
+      // Into the middle of what the window leaves free, unless that is only a sliver.
+      const { right } = netPanel.getBoundingClientRect();
+      if (window.innerWidth - right > 300) renderer.panBy(right / 2, 0);
+    }
+    renderNetwork();
+    refreshHighlights();
+  }
+
+  /** The Roads tab for the network shown. */
+  function roadsBody(): Node[] {
+    if (!roadData) return [el('div', { class: 'dim' }, 'Loading…')];
+    const depots = new Map((snap.logistics?.depots ?? []).map((d) => [d.id, d]));
+    const here = (x: { from: number }) => depots.get(x.from)?.network === network;
+    const locked = snap.roads?.locked ?? null;
+    return roadsTab(
+      {
+        links: roadData.links.filter(here),
+        roads: roadData.roads.filter(here),
+        locked: locked === null ? null : needsText({ event: locked }, goodName),
+        ticksPerDay: snap.time?.ticksPerDay ?? 600,
+        picked: pickedWay,
+        confirmLift,
+      },
+      {
+        depot: (id) => {
+          const d = depots.get(id);
+          return d ? depotName(d) : `Depot ${id}`;
+        },
+        goodAmount,
+        stock: (good) => netData?.stock.find((l) => l.good === good)?.stock ?? 0,
+        onPick: pickWay,
+        onPave: (from, to) => {
+          if (pickedWay !== pairKey(from, to)) pickWay(pairKey(from, to));
+          void send(`pave ${from} ${to}`).then(pollRoads);
+        },
+        onCancel: (road) => {
+          stoppedRoads.add(road);
+          void send(`cancel-road ${road}`).then(pollRoads);
+        },
+        onLift: (road) => {
+          if (confirmLift !== road) {
+            confirmLift = road;
+            renderNetwork();
+            return;
+          }
+          confirmLift = null;
+          void send(`lift-road ${road}`).then(pollRoads);
+        },
+      },
+    );
+  }
+
   async function pollNetwork(): Promise<void> {
     if (!networkOpen) return;
     void pollFlow();
+    void pollRoads();
     const n = network;
     const [stock, settings, networks, balance] = await Promise.all([
       query<{ good: string; stock: number; min: number; max: number }[]>(`stock ${n}`),
@@ -2603,6 +2693,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       netTab,
       netTab === 'overview' ? networksCompared(networks) : null,
       netTab === 'flow' ? flowDay : null,
+      netTab === 'roads' ? [roadData, pickedWay, confirmLift, snap.roads?.locked] : null,
     ]);
     if (signature === lastNet || editingNet || pressingNet) return;
     lastNet = signature;
@@ -2678,6 +2769,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         [
           ['overview', 'Overview', 'All networks side by side, and this one'],
           ['flow', 'Flow', 'Goods made, used and traded a day, over the last season'],
+          ['roads', 'Roads', 'Pave the ways porters relay goods over between depots'],
           ['lines', 'Stock lines', 'Min and Max for each good'],
           ['rations', 'Rations', 'The best meal each building type may eat'],
         ] as const
@@ -2690,13 +2782,16 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         b.onclick = () => {
           netTab = id;
           lastNet = '';
+          confirmLift = null;
           renderNetwork();
+          refreshHighlights();
           void pollFlow();
+          void pollRoads();
         };
         return b;
       }),
     );
-    netPanel.classList.toggle('wide', netTab === 'overview' || netTab === 'flow');
+    netPanel.classList.toggle('wide', netTab === 'overview' || netTab === 'flow' || netTab === 'roads');
     const body: Node[] = [el('div', { class: 'ff-title' }, ...title, close), tabs];
     if (netTab === 'overview') {
       body.push(...networksOverview(networks));
@@ -2705,6 +2800,11 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     }
     if (netTab === 'flow') {
       body.push(...flowTab());
+      netPanel.replaceChildren(...body);
+      return;
+    }
+    if (netTab === 'roads') {
+      body.push(...roadsBody());
       netPanel.replaceChildren(...body);
       return;
     }
@@ -3074,6 +3174,22 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     goodNews(`${name} filled!${opens.length > 0 ? ` ${opens.join('. ')}.` : ''}`);
   }
 
+  /** Say when a road is finished. */
+  function tellRoads(): void {
+    const roads = snap.roads?.roads;
+    if (!roads) return;
+    const before = layingRoads;
+    layingRoads = new Set(roads.filter((r) => r.todo > 0).map((r) => r.id));
+    for (const r of roads) {
+      if (r.todo > 0 || !before?.has(r.id) || stoppedRoads.has(r.id)) continue;
+      const name = (id: number) => {
+        const d = snap.logistics?.depots.find((x) => x.id === id);
+        return d ? depotName(d) : `Depot ${id}`;
+      };
+      goodNews(`Road paved: ${name(r.from)} to ${name(r.to)}`);
+    }
+  }
+
   /** Say when settlers give up and leave, once per change. */
   function tellLeaving(): void {
     const left = snap.outcome?.left;
@@ -3186,6 +3302,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       goals.update(eras);
       tellRank();
       tellCharter();
+      tellRoads();
       tellLeaving();
       showDefeat();
       if (selected) {

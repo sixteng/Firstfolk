@@ -118,7 +118,15 @@ export interface PathfindingService {
   /** A profile's index by name. Throws for unknown names. */
   profile(name: string): number;
   /** Cost of one step between neighbouring tiles. 0 = impassable, as is any cliff (World's cliffStep). */
-  stepCost(profile: number, fromCol: number, fromRow: number, toCol: number, toRow: number): number;
+  stepCost(
+    profile: number,
+    fromCol: number,
+    fromRow: number,
+    toCol: number,
+    toRow: number,
+    /** Work it out as if the goal tile held this value on a layer, to weigh a change before making it. */
+    as?: { layer: string; value: number },
+  ): number;
   /**
    * Cheapest route, as tile indices (row * mapWidth + col) after the start up
    * to and including the goal. Empty if start = goal, null if there is none.
@@ -236,16 +244,28 @@ export const pathfindingModule = defineModule<PathfindingState, PathfindingConfi
       for (const m of profile.modifiers) {
         const values = layerOrNull(m.layer)?.chunk(chunk);
         if (!values) continue;
-        for (let i = 0; i < CHUNK_TILES; i++) {
-          if (table[i] === 0) continue;
-          const flat = m.cost?.[values[i]!];
-          if (flat) table[i] = flat;
-          const pct = m.percent?.[values[i]!];
-          if (pct === undefined) continue;
-          table[i] = Math.min(0xffff, Math.max(1, Math.floor((table[i]! * pct) / 100)));
-        }
+        for (let i = 0; i < CHUNK_TILES; i++) table[i] = applyRule(m, table[i]!, values[i]!);
       }
       return table;
+    }
+
+    /** What a tile costs once a layer's rule had its say; impassable stays impassable. */
+    function applyRule(m: CostRule, cost: number, value: number): number {
+      if (cost === 0) return 0;
+      const base = m.cost?.[value] || cost;
+      const pct = m.percent?.[value];
+      return pct === undefined ? base : Math.min(0xffff, Math.max(1, Math.floor((base * pct) / 100)));
+    }
+
+    /** A tile's cost if it held another value on a layer. Not cached: for a look ahead now and then. */
+    function tileCostAs(p: number, col: number, row: number, as: { layer: string; value: number }): number {
+      const profile = profiles[p]!;
+      let cost = profile.terrainCost[layers.denseLayer('terrain').get(col, row)]!;
+      for (const m of profile.modifiers) {
+        const layer = layerOrNull(m.layer);
+        if (layer) cost = applyRule(m, cost, m.layer === as.layer ? as.value : layer.get(col, row));
+      }
+      return cost;
     }
 
     function tileCost(p: number, col: number, row: number): number {
@@ -284,9 +304,16 @@ export const pathfindingModule = defineModule<PathfindingState, PathfindingConfi
       return false;
     }
 
-    function stepCost(p: number, fc: number, fr: number, tc: number, tr: number): number {
+    function stepCost(
+      p: number,
+      fc: number,
+      fr: number,
+      tc: number,
+      tr: number,
+      as?: { layer: string; value: number },
+    ): number {
       if (!layers.inBounds(tc, tr)) return 0;
-      const entry = tileCost(p, tc, tr);
+      const entry = as ? tileCostAs(p, tc, tr, as) : tileCost(p, tc, tr);
       if (entry === 0) return 0;
       const profile = profiles[p]!;
       if (profile.entryLayer !== null && walled(profile.entryLayer, fc, fr, tc, tr)) return 0;

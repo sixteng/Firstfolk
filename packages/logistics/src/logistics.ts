@@ -889,7 +889,13 @@ function relayLinks(s: LogisticsState): RelayLink[] {
 }
 
 /** See RelayService.route. */
-function relayRoute(s: LogisticsState, ctx: Ctx, from: number, to: number) {
+function relayRoute(
+  s: LogisticsState,
+  ctx: Ctx,
+  from: number,
+  to: number,
+  as?: Parameters<RelayService['route']>[2],
+) {
   const area = (d: number) => isInt(d) && d >= 0 && (s.dLevel[d] ?? -1) >= 0 && s.dParent[d] === d;
   if (from === to || !area(from) || !area(to) || s.dNetwork[from] !== s.dNetwork[to]) return null;
   const path = depotPath(s, ctx, from, to);
@@ -897,7 +903,14 @@ function relayRoute(s: LogisticsState, ctx: Ctx, from: number, to: number) {
   let cost = 0;
   let at = depotTile(s, from);
   for (const t of path) {
-    cost += pf(ctx).stepCost(profileOf(ctx), tileCol(s, at), tileRow(s, at), tileCol(s, t), tileRow(s, t));
+    cost += pf(ctx).stepCost(
+      profileOf(ctx),
+      tileCol(s, at),
+      tileRow(s, at),
+      tileCol(s, t),
+      tileRow(s, t),
+      as?.tiles.has(t) ? as : undefined,
+    );
     at = t;
   }
   return { tiles: [...path].slice(0, -1), ticks: Math.ceil(cost / ctx.config.porterSpeed) };
@@ -2479,7 +2492,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
     relays: {
       bands: ctx.config.wear.bands.length + 1,
       links: () => relayLinks(s),
-      route: (from, to) => relayRoute(s, ctx, from, to),
+      route: (from, to, as) => relayRoute(s, ctx, from, to, as),
       openSite: (col, row) => openSite(s, ctx, col, row),
     } satisfies RelayService,
   }),

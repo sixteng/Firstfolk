@@ -977,6 +977,15 @@ const networkPanel = stories(
       },
     ),
     ui(
+      'Roads tab',
+      async (d) => {
+        await openNetwork()(d);
+        d.click('[data-tab="roads"]');
+        await d.settle();
+      },
+      { notes: 'The ways porters relay goods over in this town, as the game lists them.' },
+    ),
+    ui(
       'Stock lines tab',
       async (d) => {
         await openNetwork()(d);

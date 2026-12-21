@@ -21,7 +21,8 @@
   "paths": {
     "bands": ["trodden", "dirt", "dirt_dark"],
     "mud": "mud",
-    "mudFrom": 4
+    "mudFrom": 4,
+    "paved": "paved"
   },
   "trees": {
     "leafy": "pieces/tree_leafy_0_{season}.glb",

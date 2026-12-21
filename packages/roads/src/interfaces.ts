@@ -19,9 +19,14 @@ export interface RelayService {
    * The way porters walk now from one depot to another of its network, as tile
    * indices (row * map width + col) without the depots' own tiles, and the
    * ticks one trip takes on empty paths. Null if there is no way, or if the
-   * two are not depots of one network.
+   * two are not depots of one network. With `as`, the ticks are those the same
+   * way would take if its tiles in `tiles` held `value` on a map layer.
    */
-  route(from: number, to: number): { tiles: number[]; ticks: number } | null;
+  route(
+    from: number,
+    to: number,
+    as?: { layer: string; value: number; tiles: ReadonlySet<number> },
+  ): { tiles: number[]; ticks: number } | null;
   /**
    * A site on open ground: goods can be asked for and offered there like at a
    * building's doorstep, but nothing stands on the tile and nobody walks round it.

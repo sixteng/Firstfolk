@@ -134,15 +134,17 @@ export type HighlightStyle =
   | 'ghost'
   | 'unserved'
   | 'site'
-  | 'find';
+  | 'find'
+  | 'route';
 
 /**
  * A tile the UI wants marked, for hover, placement previews and selection.
- * Area styles (`zone`, `area`, `planned`, `ghost`) also draw a rim around each area
+ * Area styles (`zone`, `area`, `planned`, `ghost`, `route`) also draw a rim around each area
  * their tiles make up. A tile may be listed more than once: overlapping areas
  * show darker there. `unserved` marks tiles inside an area that its porters
  * can't reach (below a cliff, across water). `zone` is the start zone the
- * headquarters must go in.
+ * headquarters must go in. `route` is a way between two depots, drawn over
+ * trees and buildings.
  */
 export interface Highlight {
   col: number;

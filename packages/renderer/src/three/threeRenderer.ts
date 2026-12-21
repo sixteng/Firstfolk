@@ -67,6 +67,7 @@ const DEPOSIT_COLORS = [0xb0b0b0, 0x202020, 0xb5562a, 0xffffff, 0xc4793e, 0xff00
 const WATER = new Set(['deep-water', 'shallow-water']);
 /** The logistics module's wear layer: band per tile, muddy bands offset (see the manifest's `paths`). */
 const PATH_LAYER = 'path-band';
+const ROAD_LAYER = 'road';
 /** World's stump layer: 1 where a felled tree's stump stands. */
 const STUMP_LAYER = 'stumps';
 /** World's building footprints: 1..6 = a building whose door is in direction value - 1. */
@@ -134,10 +135,7 @@ const SQRT3 = 1.7320508075688772;
 const EDGE_TILES = 2;
 
 /** True if any height within EDGE_TILES of the chunk's edge differs. */
-export function heightsChangedNearEdge(
-  before: ArrayLike<number> | null,
-  after: ArrayLike<number> | null,
-): boolean {
+export function changedNearEdge(before: ArrayLike<number> | null, after: ArrayLike<number> | null): boolean {
   if (!before || !after) return before !== after;
   for (let i = 0; i < CHUNK_TILES; i++) {
     const c = i & (CHUNK_SIZE - 1);
@@ -251,6 +249,7 @@ export async function createThreeRenderer(
     bands: pathBands,
     mud: pal(manifest.paths.mud, 0x5a4230),
     mudFrom: manifest.paths.mudFrom,
+    paved: pal(manifest.paths.paved ?? '', 0xa69d8e),
     snow: pal('snow', 0xeef3f7),
     slush: pal('slush', 0x8f8577),
   });
@@ -433,7 +432,7 @@ export async function createThreeRenderer(
     settleTarget();
   };
 
-  /** Path band of a tile, from this chunk or whichever loaded chunk holds it. */
+  /** Path band of a tile (`mudFrom` = paved), from this chunk or whichever loaded chunk holds it. */
   const bandAt = (
     col: number,
     row: number,
@@ -449,6 +448,8 @@ export async function createThreeRenderer(
       data = chunks.get((row >> CHUNK_SHIFT) * widthChunks + (col >> CHUNK_SHIFT))?.data;
       i = ((row & (CHUNK_SIZE - 1)) << CHUNK_SHIFT) | (col & (CHUNK_SIZE - 1));
     }
+    // Mud only ever lies on worn paths, so "mud on unworn ground" is free to mean paved.
+    if ((data?.layers?.[ROAD_LAYER]?.[i] ?? 0) > 0) return manifest.paths.mudFrom;
     return Math.min(GROUND_BASE - 1, data?.layers?.[PATH_LAYER]?.[i] ?? 0);
   };
 
@@ -608,6 +609,7 @@ export async function createThreeRenderer(
       outcrops.set(oc[k]!, `${name}-outcrop-${oc[k + 2]!}`);
     }
     const stumps = chunk.layers?.[STUMP_LAYER];
+    const roads = chunk.layers?.[ROAD_LAYER];
     for (let i = 0; i < CHUNK_TILES; i++) {
       const col = baseCol + (i & (CHUNK_SIZE - 1));
       const row = baseRow + (i >> CHUNK_SHIFT);
@@ -645,6 +647,8 @@ export async function createThreeRenderer(
           continue;
         }
       }
+      // Nothing small grows or lies on a paved road.
+      if (roads?.[i]) continue;
       if (stumps?.[i]) {
         const found = natureModel('stump', hash >>> 12);
         if (found) {
@@ -800,7 +804,11 @@ export async function createThreeRenderer(
     const old = chunks.get(chunk.index);
     // The game reshaped ground near the chunk's edge (a building's pad): the neighbours
     // share those corners, so their terrain and trees are rebuilt too.
-    const reshaped = old !== undefined && heightsChangedNearEdge(old.data.height, chunk.height);
+    const reshaped = old !== undefined && changedNearEdge(old.data.height, chunk.height);
+    // A road over the edge: the neighbour's half of its joint is drawn from this chunk's tiles.
+    const repaved =
+      old !== undefined &&
+      changedNearEdge(old.data.layers?.[ROAD_LAYER] ?? null, chunk.layers?.[ROAD_LAYER] ?? null);
     // Its minimap square is painted from the new data, not once more from the old.
     mapDirty.delete(chunk.index);
     removeChunk(chunk.index);
@@ -855,7 +863,7 @@ export async function createThreeRenderer(
         if (x < 0 || z < 0 || x >= widthChunks || z >= heightChunks) continue;
         const n = chunks.get(z * widthChunks + x);
         if (!n) continue;
-        if (n.missing || reshaped) n.stale = true;
+        if (n.missing || reshaped || repaved) n.stale = true;
         if (reshaped) n.treeKey = '';
       }
     }
@@ -975,7 +983,7 @@ export async function createThreeRenderer(
     if ((t.data.trees?.[t.i] ?? 0) > 0 || (t.data.layers?.[STUMP_LAYER]?.[t.i] ?? 0) > 0) return false;
     // Not under a building or its walls: the game sows no field there either.
     if ((t.data.layers?.[FOOTPRINT_LAYER]?.[t.i] ?? 0) !== 0) return false;
-    return (t.data.layers?.[PATH_LAYER]?.[t.i] ?? 0) === 0;
+    return (t.data.layers?.[PATH_LAYER]?.[t.i] ?? 0) === 0 && (t.data.layers?.[ROAD_LAYER]?.[t.i] ?? 0) === 0;
   };
   const paths = new TilePaths(
     (col, row) => {

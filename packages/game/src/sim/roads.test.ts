@@ -1,4 +1,4 @@
-import type { LinkSnapshot, RoadSnapshot } from '@game/roads';
+import type { LinkSnapshot, RoadDetail, RoadSnapshot } from '@game/roads';
 import type { ConfigLayer } from '@game/sim';
 import type { WorldState } from '@game/world';
 import { describe, expect, it } from 'vitest';
@@ -74,6 +74,9 @@ describe('roads', () => {
     c.exec('step 300');
     expect(before - stone(c)).toBe(total);
     expect(ticks()).toBeLessThan(slow * 0.6);
+    const [road] = c.exec('roads').value as RoadDetail[];
+    expect(road).toMatchObject({ paved: total });
+    expect(road!.way).toHaveLength(total);
     // The builder is back at work elsewhere, and the works site is gone.
     c.exec('pave 0 1; step 1');
     expect(roads(c)).toHaveLength(1);
@@ -114,6 +117,12 @@ describe('roads', () => {
     expect(link).toMatchObject({ from: 0, to: 1, why: null });
     expect(link!.tripsPerDay).toBeGreaterThan(0);
     expect(link!.cost).toEqual([{ good: 'stone', amount: link!.toPave }]);
+    expect(link!.way).toHaveLength(link!.toPave);
+    // What it promises is what the trip takes once paved.
+    expect(link!.ticksPaved).toBeLessThan(link!.ticks);
+    c.exec('pave 0 1; step 8000');
+    const [road] = c.exec('roads').value as RoadDetail[];
+    expect(road).toMatchObject({ todo: 0, ticks: link!.ticksPaved });
   });
 
   it('a building on a road takes its tiles, and paving goes on past it', () => {

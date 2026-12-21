@@ -14,9 +14,11 @@ import {
   If,
   length,
   max,
+  min,
   mix,
   mod,
   mx_noise_float,
+  mx_worley_noise_vec2,
   normalLocal,
   normalWorld,
   positionGeometry,
@@ -26,6 +28,7 @@ import {
   sin,
   smoothstep,
   uniform,
+  varying,
   vec2,
   vec3,
   vec4,
@@ -310,6 +313,8 @@ export interface PathColours {
   bands: THREE.Color[];
   mud: THREE.Color;
   mudFrom: number;
+  /** A digit of `mudFrom` (mud on unworn ground, which never happens) is a paved tile. */
+  paved: THREE.Color;
   snow: THREE.Color;
   slush: THREE.Color;
 }
@@ -321,6 +326,7 @@ export interface PathColours {
  * land/vegetation flags. The top face blends the bands smoothly across tile
  * edges with noise, so worn paths read as paths and not as coloured hexes:
  * grass to trodden to dirt to worn dirt, and mud where the layer says so.
+ * Paved tiles carry a strip of cobbles from tile to tile, on worn dirt.
  * Seasons tint vegetation, snow spreads from the north, and the logistics map
  * fades it all back.
  */
@@ -328,18 +334,24 @@ export function terrainMaterial(u: SharedUniforms, paths: PathColours): THREE.Me
   const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.95, metalness: 0 });
   const tint = attribute('tint', 'vec3');
   const local = attribute('local', 'vec2');
-  const ground = attribute('ground', 'float');
+  // The same on every corner of a tile. Not interpolated: rounding would garble the packed digits.
+  const ground = varying(attribute('ground', 'float')).setInterpolation('flat');
   const mudFrom = float(paths.mudFrom);
   const bandCol = paths.bands.map((c) => vec3(c.r, c.g, c.b));
   const mudCol = vec3(paths.mud.r, paths.mud.g, paths.mud.b);
+  const pavedCol = vec3(paths.paved.r, paths.paved.g, paths.paved.b);
   const snowCol = vec3(paths.snow.r, paths.snow.g, paths.snow.b);
   const slushCol = vec3(paths.slush.r, paths.slush.g, paths.slush.b);
   const rockCol = vec3(0.47, 0.42, 0.36);
 
   m.colorNode = Fn(() => {
     const digit = (k: number) => mod(floor(ground.div(GROUND_BASE ** k)), GROUND_BASE);
-    const levelOf = (b: ReturnType<typeof digit>) => select(b.greaterThanEqual(mudFrom), b.sub(mudFrom), b);
-    const mudOf = (b: ReturnType<typeof digit>) => select(b.greaterThanEqual(mudFrom), float(1), float(0));
+    const isPaved = (b: ReturnType<typeof digit>) => abs(b.sub(mudFrom)).lessThan(0.5);
+    // A road lies on worn, dry ground, so its shoulders join the paths around it.
+    const levelOf = (b: ReturnType<typeof digit>) =>
+      select(isPaved(b), float(1.6), select(b.greaterThanEqual(mudFrom), b.sub(mudFrom), b));
+    const mudOf = (b: ReturnType<typeof digit>) =>
+      select(b.greaterThan(mudFrom.add(0.5)), float(1), float(0));
     const flags = floor(ground.div(GROUND_FLAGS));
     const land = mod(flags, 2);
     const vegetated = mod(floor(flags.div(2)), 2);
@@ -349,10 +361,14 @@ export function terrainMaterial(u: SharedUniforms, paths: PathColours): THREE.Me
     const level = levelOf(own).toVar();
     const mud = mudOf(own).toVar();
     const weight = float(1).toVar();
+    // How far this spot is from the middle of the road: from the tile's centre and the lines to its paved neighbours.
+    const offRoad = length(local).toVar();
     NEIGHBOUR_DIRS.forEach(([dx, dz], i) => {
       const t = dot(local, vec2(dx, dz)).div(0.8660254);
       const w = smoothstep(0.1, 1.0, t);
       const n = digit(i + 1);
+      const along = vec2(dx, dz).mul(clamp(t, 0, 1).mul(0.8660254));
+      offRoad.assign(select(isPaved(n), min(offRoad, length(local.sub(along))), offRoad));
       level.addAssign(levelOf(n).mul(w));
       mud.addAssign(mudOf(n).mul(w));
       weight.addAssign(w);
@@ -410,9 +426,20 @@ export function terrainMaterial(u: SharedUniforms, paths: PathColours): THREE.Me
     const muddy = smoothstep(0.35, 0.7, mud.add(fine.mul(0.15))).mul(cover);
     colour.assign(mix(colour, mudCol, muddy));
 
+    // Paved road: cobbles with dark joints and an uneven edge.
+    const stones = float(0).toVar();
+    If(isPaved(own), () => {
+      stones.assign(float(1).sub(smoothstep(0.5, 0.6, offRoad.add(fine.mul(0.05)))));
+      const cell = mx_worley_noise_vec2(positionWorld.xz.mul(4.2), 0.75);
+      const joint = smoothstep(0.02, 0.14, cell.y.sub(cell.x));
+      const shade = float(0.9).add(mx_noise_float(floor(positionWorld.xz.mul(4.2)).mul(7.7)).mul(0.22));
+      const cobbles = mix(bandCol[2]!.mul(0.85), pavedCol.mul(shade.add(broad.mul(0.06))), joint);
+      colour.assign(mix(colour, cobbles, stones));
+    });
+
     // Snow from the north (row 0 is north); worn paths stay as slush.
     const snow = snowAt(u, broad).mul(land);
-    const snowy = mix(snowCol, slushCol, cover.mul(0.3));
+    const snowy = mix(snowCol, slushCol, cover.mul(0.3).add(stones.mul(0.35)));
     colour.assign(mix(colour, snowy, snow));
 
     // Hex outlines, for placing buildings: darken towards each tile's edge.
@@ -425,6 +452,8 @@ export function terrainMaterial(u: SharedUniforms, paths: PathColours): THREE.Me
     // Logistics map: fade towards a pale grey so depots and flows stand out.
     const grey = dot(colour, vec3(0.3, 0.55, 0.15));
     colour.assign(mix(colour, vec3(grey.mul(0.55).add(0.35)), u.mapMode.mul(0.75)));
+    // Roads stay on that map as clean light lines.
+    colour.assign(mix(colour, vec3(0.93, 0.88, 0.76), stones.mul(u.mapMode)));
     return vec4(colour.mul(float(1).add(fine.mul(0.04))), 1);
   })();
   return m;

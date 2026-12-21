@@ -10,6 +10,7 @@ import type { OutcomeSnapshot } from '@game/outcome';
 import type { PopulationSnapshot } from '@game/population';
 import type { ProductionSnapshot } from '@game/production';
 import type { Highlight, Renderer } from '@game/renderer';
+import type { RoadsSnapshot } from '@game/roads';
 import type { Snapshot } from '@game/sim';
 import type { TimeSnapshot } from '@game/time';
 import type { TradeSnapshot } from '@game/trade';
@@ -34,6 +35,7 @@ export interface UiModules {
   knowledge: KnowledgeSnapshot;
   unlocks: UnlocksSnapshot;
   outcome: OutcomeSnapshot;
+  roads: RoadsSnapshot;
   world: { rejections: BuildRejection[] };
 }
 

@@ -19,7 +19,7 @@ export interface AssetManifest {
   terrain: Record<string, string>;
   /** Terrains with grass or forest floor: they take the season tint and get worn into paths. */
   vegetated: string[];
-  /** How the `path-band` layer is drawn. */
+  /** How the `path-band` and `road` layers are drawn. */
   paths: PathStyle;
   trees: TreeStyle;
   /** Natural models by id (catalog `nature` assets: rocks, bushes, stumps…), variants with `{season}`. */
@@ -117,6 +117,8 @@ export interface PathStyle {
   mud: string;
   /** Layer values from this one up are muddy: value - mudFrom is the band. */
   mudFrom: number;
+  /** Stones of a paved road (the `road` layer). */
+  paved?: string;
 }
 
 /** A model file, a set of construction stage files, or a placeholder made from simple shapes. */
