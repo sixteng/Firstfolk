@@ -125,19 +125,26 @@ describe('roads', () => {
     expect(road).toMatchObject({ todo: 0, ticks: link!.ticksPaved });
   });
 
-  it('a building on a road takes its tiles, and paving goes on past it', () => {
+  it('takes no building on a road or where one is being paved, until it is lifted', () => {
     const { c } = start();
     c.exec('pave 0 1; step 350');
     const done = paved(c);
-    const total = roads(c)[0]!.tiles;
-    // The middle of the way: under it lie paved tiles or ones still to come.
-    const at = done[done.length - 1]!;
+    const way = (c.exec('roads').value as RoadDetail[])[0]!.way;
+    const why = (t: { col: number; row: number }) =>
+      (c.exec(`can-build house ${t.col} ${t.row}`).value as { reason: string | null }).reason;
+    // Halfway along lie tiles still to come; neither they nor paved ones take a building.
+    const paving = way.filter((t) => !done.some((d) => d.col === t.col && d.row === t.row));
+    const clear = (tiles: typeof way) => tiles.filter((t) => why(t) === 'road');
+    expect(clear(done).length).toBeGreaterThan(0);
+    expect(clear(paving).length).toBeGreaterThan(0);
+    const at = clear(done)[0]!;
+    // Beside the road its walls would stand on it.
+    expect([why({ col: at.col, row: at.row + 1 }), why({ col: at.col, row: at.row - 1 })]).toContain('road');
     c.exec(`house ${at.col} ${at.row}; step 5`);
-    const now = roads(c)[0]!;
-    expect(now.tiles).toBeLessThan(total);
-    expect(paved(c)).not.toContainEqual(at);
-    c.exec('step 6000');
-    expect(roads(c)[0]!.todo).toBe(0);
+    expect(paved(c)).toContainEqual(at);
+    expect(roads(c)[0]!.tiles).toBe(way.length);
+    c.exec('lift-road 0; step 1');
+    expect(why(at)).not.toBe('road');
   });
 
   it('plays the same twice', () => {

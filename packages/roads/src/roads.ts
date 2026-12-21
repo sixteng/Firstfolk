@@ -2,7 +2,14 @@ import type { PathfindingService } from '@game/pathfinding';
 // Type-only: declared by production, their first consumer.
 import type { NetworkService, WorkforceService } from '@game/production';
 import { defineModule, intArg, isInt, isObj, maxArgs, type ModuleContext } from '@game/sim';
-import { chunkIndex, FOOTPRINT_LAYER, type DenseLayerReader, type DenseLayerWriter } from '@game/world';
+import {
+  chunkIndex,
+  doorOfRotation,
+  FOOTPRINT_LAYER,
+  offsetSteps,
+  type DenseLayerReader,
+  type DenseLayerWriter,
+} from '@game/world';
 import { checkConfig, ROADS_DEFAULTS, type RoadsConfig, type Surface } from './config';
 import './interfaces';
 
@@ -237,40 +244,27 @@ function work(s: RoadsState, ctx: Ctx, r: number): void {
   if (s.todo[r]!.length === 0) closeSite(s, ctx, r);
 }
 
-/** A building went up on a tile, its walls around it: roads and plans under it are gone. */
-function builtOver(s: RoadsState, ctx: Ctx): void {
-  const footprint = ctx.service('world').layers.denseLayer(FOOTPRINT_LAYER);
-  const clear = (t: number) => footprint.get(colOf(s, t), rowOf(s, t)) === 0;
-  const lost = new Set<number>();
-  for (let r = 0; r < s.alive.length; r++) {
-    if (!s.alive[r] || s.route[r]!.every(clear)) continue;
-    const first = s.todo[r]![0];
-    for (const t of s.own[r]!) if (!clear(t)) lost.add(t);
-    s.route[r] = s.route[r]!.filter(clear);
-    s.own[r] = s.own[r]!.filter(clear);
-    if (first === undefined) {
-      if (s.own[r]!.length === 0) s.alive[r] = 0;
-      continue;
-    }
-    s.todo[r] = s.todo[r]!.filter(clear);
-    if (s.todo[r]!.length === 0) {
-      closeSite(s, ctx, r);
-      if (s.own[r]!.length === 0) s.alive[r] = 0;
-    } else {
-      // Its goods may lie under the new building: carry on from a site further along.
-      const have = s.have[r]!;
-      s.have[r] = have.map(() => 0);
-      closeSite(s, ctx, r);
-      openSite(s, ctx, r);
-      s.have[r] = have;
-    }
-  }
-  setRoad(
-    s,
-    ctx,
-    [...lost].sort((a, b) => a - b),
-    0,
-  );
+/**
+ * Roads' build rule: no building stands on a paved tile or one about to be
+ * paved, nor do its walls. A road cut in two would send porters the long way
+ * round. Its door may open onto one. The player lifts the road to build there.
+ */
+function addBuildVeto(s: RoadsState, ctx: Ctx): void {
+  const world = ctx.service('world');
+  world.addBuildVeto({
+    id: 'roads/paved',
+    priority: 120,
+    check(col, row, _kind, _type, rotation) {
+      const facing = world.facingFor(col, row, rotation);
+      if (facing < 0) return null; // no room for a door: World says so
+      const onRoad = (c: number, r: number) =>
+        world.layers.inBounds(c, r) &&
+        (s.road.get(c, r) > 0 || s.todo.some((tiles) => tiles.includes(r * s.width + c)));
+      if (onRoad(col, row)) return 'road';
+      const door = doorOfRotation(facing);
+      return offsetSteps(row).some(([dc, dr], d) => d !== door && onRoad(col + dc, row + dr)) ? 'road' : null;
+    },
+  });
 }
 
 /** A link porters relay over, for the player to pick from. */
@@ -389,7 +383,7 @@ export const roadsModule = defineModule<RoadsState, RoadsConfig>({
     checkConfig(ctx.config);
     const { layers, terrainId } = ctx.service('world');
     for (const t of ctx.config.neverOn) terrainId(t); // fail early on an unknown terrain
-    return {
+    const s: RoadsState = {
       width: layers.widthTiles,
       alive: [],
       from: [],
@@ -411,6 +405,8 @@ export const roadsModule = defineModule<RoadsState, RoadsConfig>({
         unhashedWhileEmpty: true,
       }),
     };
+    addBuildVeto(s, ctx);
+    return s;
   },
 
   tick(s, ctx) {
@@ -442,9 +438,6 @@ export const roadsModule = defineModule<RoadsState, RoadsConfig>({
       if (i < 0) return;
       s.asked[r]![i] = Math.max(0, s.asked[r]![i]! - amount);
       s.have[r]![i]! += amount;
-    },
-    'world/footprint'(s, { occupied }, ctx) {
-      if (occupied) builtOver(s, ctx);
     },
   },
 

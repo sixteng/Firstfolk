@@ -103,6 +103,12 @@ export interface LogisticsConfig {
   /** Depot cost fields recomputed per tick, round robin, as wear changes the paths. */
   fieldsPerTick: number;
   /**
+   * After this many jobs for its own area, an area's next porter goes to
+   * another area of the network that lacks something this one has, even if its
+   * own sites want it too. 0 = other areas only get what this one can spare.
+   */
+  relayTurn: number;
+  /**
    * Drop-in: a building whose doorstep is full may have its own worker carry a
    * unit into a store this many tiles away or nearer, of one of these depot
    * types (the warehouse), in its own network, that takes the good and has
@@ -149,6 +155,7 @@ export const LOGISTICS_DEFAULTS: LogisticsConfig = {
   crowdPercent: 25,
   backhaulRadius: 4,
   fieldsPerTick: 1,
+  relayTurn: 5,
   dropIn: { radius: 3, types: [] },
   overflow: { atPercent: 90, toPercent: 75, types: [], hq: false },
   wear: {
@@ -192,10 +199,11 @@ export function checkConfig(c: LogisticsConfig): void {
     !posInt(c.porterSpeed) ||
     !natural(c.crowdPercent) ||
     !natural(c.backhaulRadius) ||
-    !posInt(c.fieldsPerTick)
+    !posInt(c.fieldsPerTick) ||
+    !natural(c.relayTurn)
   ) {
     throw new Error(
-      'logistics: porterSpeed and fieldsPerTick must be positive, crowdPercent and backhaulRadius non-negative',
+      'logistics: porterSpeed and fieldsPerTick must be positive, crowdPercent, backhaulRadius and relayTurn non-negative',
     );
   }
   const w = c.wear;

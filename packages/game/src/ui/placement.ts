@@ -215,6 +215,7 @@ const REASONS: Record<string, string> = {
   doorway: "Would block another building's door",
   'no-door': 'No room for a door here',
   'seals-in': 'Would wall a building in',
+  road: 'On a paved road: take the road up first (Network window, Roads)',
   'no-find': "No known find of this mineral in reach: a prospector's hut must find it first",
   locked: 'Not unlocked yet',
 };

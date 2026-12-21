@@ -96,7 +96,8 @@ export function buildWorld(name: WorldName): World {
     if (at) {
       bot.q(`add-stock planks 12 ${home.network}`);
       bot.q(`add-stock stone 4 ${home.network}`);
-      bot.q(`add-stock bricks 2 ${home.network}`);
+      // Enough for the scenario's own two trade houses as well: sites share what there is.
+      bot.q(`add-stock bricks 6 ${home.network}`);
       // Trade houses wait for the Hamlet era.
       bot.act('milestone rank-hamlet');
       bot.act(`trade-house ${at.col} ${at.row}`);

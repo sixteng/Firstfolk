@@ -123,6 +123,12 @@ export interface LogisticsState {
   /** Units relayed toward this depot to fill its area's requests, not yet arrived. */
   dInbound: number[][];
   /**
+   * Jobs an area's porters did for their own area since they last sent
+   * something on to another, up to relayTurn. Only in networks of two areas or
+   * more; other games and older saves lack it.
+   */
+  dLocal?: number[];
+  /**
    * The player's store rule per depot and good (Rule): whether porters may
    * bring it here to store. Saves from before store rules lack it.
    */
@@ -1572,6 +1578,55 @@ function dispatch(
   }
 }
 
+/**
+ * A busy area sends every good it can use to its own sites first, so the areas
+ * further out would only ever get what it has no use for. After relayTurn jobs
+ * of its own its next porter goes to another area that lacks something it has.
+ */
+function fairRelays(
+  s: LogisticsState,
+  ctx: Ctx,
+  order: number[],
+  hasIdle: (d: number) => boolean,
+  relay: (src: number, x: number, g: number, paths: Towards) => boolean,
+): void {
+  const { relayTurn } = ctx.config;
+  if (relayTurn === 0 || !s.dLocal) return;
+  const due = order.filter((d) => (s.dLocal![d] ?? 0) >= relayTurn && hasIdle(d));
+  if (due.length === 0) return;
+  const open: number[][] = s.dLevel.map(() => []);
+  for (let i = 0; i < s.rSite.length; i++) {
+    const d = s.sDepot[s.rSite[i]!]!;
+    if (d >= 0 && s.rOpen[i]! > 0) add(open, d, s.rGood[i]!, s.rOpen[i]!);
+  }
+  const lacks = (x: number, g: number) => val(open, x, g) - groupStock(s, x, g) - val(s.dInbound, x, g) > 0;
+  const spare = (e: number, g: number) => groupStock(s, e, g) - val(open, e, g) > 0 && staffOf(s, e) > 0;
+  const send = (d: number): void => {
+    const members = s.netAreas.get(s.dNetwork[d]!) ?? [];
+    const n = members.length;
+    // Areas and goods take turns, so one that always lacks something can't have every trip.
+    const turn = ctx.tick % Math.max(1, n);
+    const rank = (x: number) => (members.indexOf(x) - turn + n) % n;
+    const others = members
+      .filter((x) => x !== d)
+      .sort((a, b) => s.dPriority[b]! - s.dPriority[a]! || rank(a) - rank(b));
+    for (const x of others) {
+      for (let k = 0; k < s.goods.length; k++) {
+        const g = (k + ctx.tick) % s.goods.length;
+        if (!lacks(x, g) || groupStock(s, d, g) <= 0) continue;
+        const paths = towardsCached(s, ctx, members, x);
+        const cost = paths.cost.get(d);
+        if (cost === undefined) break;
+        // One nearer by with some to spare brings it anyway.
+        if (members.some((e) => e !== d && e !== x && (paths.cost.get(e) ?? cost) < cost && spare(e, g)))
+          continue;
+        if (relay(d, x, g, paths)) return;
+      }
+    }
+  };
+  for (const d of due) send(d);
+}
+
 function assignJobs(s: LogisticsState, ctx: Ctx): void {
   // Idle porters by home: a depot or a porter lodge.
   const idle: number[][] = s.dLevel.map(() => []);
@@ -1648,6 +1703,33 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
     for (const d of order) if (!pushing.has(d) && hasIdle(d)) pushSurplus(d, 1);
   }
 
+  /** Send a porter of area `src` with a unit for area `x`, one hop along `paths`. False = nobody or nothing could go. */
+  const relay = (src: number, x: number, g: number, paths: Towards): boolean => {
+    // Relays don't check the hop's room: the unit only passes through, and
+    // waiting on a full depot in the middle would stall the whole chain.
+    const hop = paths.next.get(src)!;
+    const store = storeWith(s, src, g, s.dCol[hop]!, s.dRow[hop]!);
+    if (store < 0) return false;
+    const leg = depotPath(s, ctx, store, hop);
+    if (!leg) return false;
+    const job = take(src, s.dCol[store]!, s.dRow[store]!);
+    if (!job) return false;
+    add(s.dIncoming, hop, g, 1);
+    add(s.dInbound, x, g, 1);
+    dispatch(s, job.p, job.way, store, g, DEST_DEPOT, hop, x, leg);
+    countTrip(s, src, hop);
+    if (s.dLocal) s.dLocal[src] = 0;
+    return true;
+  };
+  fairRelays(s, ctx, order, hasIdle, relay);
+  /** An area's porter took a job for its own area. */
+  const didLocal = (d: number): void => {
+    if (ctx.config.relayTurn === 0 || (s.netAreas.get(s.dNetwork[d]!)?.length ?? 0) < 2) return;
+    const n = (s.dLocal ??= []);
+    while (n.length <= d) n.push(0);
+    n[d] = Math.min(n[d]! + 1, ctx.config.relayTurn);
+  };
+
   // 1. Requests in each depot's own area: from its stores' stock, or straight from a doorstep nearby.
   const openHere: number[][] = s.dLevel.map(() => []);
   for (let i = 0; i < s.rSite.length; i++) {
@@ -1681,6 +1763,7 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
           const job = take(d, s.dCol[store]!, s.dRow[store]!);
           if (!job) break;
           dispatch(s, job.p, job.way, store, g, DEST_SITE, site, -1, leg);
+          didLocal(d);
           s.rOpen[i]!--;
           continue;
         }
@@ -1701,6 +1784,7 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
         const job = take(d, s.sCol[src]!, s.sRow[src]!);
         if (!job) break;
         startFetch(s, job.p, src, g, DEST_SITE, site, job.way);
+        didLocal(d);
         s.rOpen[i]!--;
       }
     }
@@ -1750,19 +1834,7 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
           // them: pulling from farther away instead leaves units mid-chain, they
           // stop counting as inbound and the deficit pulls yet more.
           if (src < 0 || !hasIdle(src)) break;
-          // Relays don't check the hop's room: the unit only passes through, and
-          // waiting on a full depot in the middle would stall the whole chain.
-          const hop = paths.next.get(src)!;
-          const store = storeWith(s, src, g, s.dCol[hop]!, s.dRow[hop]!);
-          if (store < 0) break;
-          const leg = depotPath(s, ctx, store, hop);
-          if (!leg) break;
-          const job = take(src, s.dCol[store]!, s.dRow[store]!);
-          if (!job) break;
-          add(s.dIncoming, hop, g, 1);
-          add(s.dInbound, x, g, 1);
-          dispatch(s, job.p, job.way, store, g, DEST_DEPOT, hop, x, leg);
-          countTrip(s, src, hop);
+          if (!relay(src, x, g, paths)) break;
           deficit--;
         }
       }
@@ -2876,6 +2948,11 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
     for (const path of s.pPath) h.bytes(path);
     if (s.pOnly) ints(s.pOnly);
     if (s.sStation) ints(s.sStation);
+    // Only games with areas that relay to each other.
+    if (s.dLocal) {
+      h.string('dLocal');
+      ints(s.dLocal);
+    }
     // Only games with road works going on.
     if (s.sOpen && s.sOpen.length > 0) {
       h.string('open');

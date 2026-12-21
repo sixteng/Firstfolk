@@ -389,6 +389,32 @@ describe('logistics', () => {
     expect(s.dInbound.flat().every((n) => n >= 0)).toBe(true);
   });
 
+  it('sends every few trips to another area, even when its own sites want all it has', () => {
+    // Regression (live playtest): the HQ's area always had work, so huts further
+    // out waited weeks for tools that lay in the HQ.
+    const far = (relayTurn: number) => {
+      const sim = makeSim({ logistics: { startStock: [], relayTurn } });
+      command(sim, 'logistics/placeDepot', { col: 20, row: 30 });
+      command(sim, 'logistics/placeDepot', { col: 33, row: 30 });
+      run(sim, 1);
+      command(sim, 'logistics/setPorters', { depot: 0, count: 1 });
+      run(sim, 1);
+      add(log(sim).dStock, 0, goodId(sim, 'tools'), 60);
+      const { net } = p(sim);
+      const near = net.addSite(23, 31);
+      const hut = net.addSite(36, 31);
+      net.request(near, 'tools', 100);
+      net.request(hut, 'tools', 2);
+      run(sim, 3000);
+      const got = (site: number) => units(p(sim).delivered, site, 'tools');
+      expect(got(near)).toBeGreaterThan(10);
+      expect(log(sim).dInbound.flat().every((n) => n === 0)).toBe(true);
+      return got(hut);
+    };
+    expect(far(0)).toBe(0);
+    expect(far(5)).toBe(2);
+  });
+
   it('sets stock lines with Min and Max, and hashes old-style lines as older games did', () => {
     const play = (lines: [string, object][]) => {
       const sim = makeSim();

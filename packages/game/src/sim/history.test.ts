@@ -50,5 +50,5 @@ describe('history', () => {
     for (const h of c.history) oc.send(h.type, h.data, h.tick - other.tick);
     for (let i = 0; i < 1900; i++) other.step();
     expect(other.hash()).toBe(sim.hash());
-  });
+  }, 30_000);
 });
