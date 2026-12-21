@@ -706,6 +706,8 @@ function emitBunks(s: LogisticsState, ctx: Ctx, d: number): void {
     bunks: s.dLevel[d]! >= 0 && parentOf(s, d) >= 0 ? s.dWanted[d]! : 0,
     col: s.dCol[d]!,
     row: s.dRow[d]!,
+    // The HQ and its add-ons get porters before any other depot when settlers are short.
+    ...(s.hq >= 0 && (d === s.hq || s.dParent[d] === s.hq) ? { first: true } : {}),
   });
 }
 

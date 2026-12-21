@@ -36,11 +36,18 @@ const probe = defineModule<
   }),
   commands: {
     'probe/bunks'(_s, d, ctx) {
-      const { site, bunks, col, row } = d as { site: number; bunks: number; col?: number; row?: number };
+      const { site, bunks, col, row, first } = d as {
+        site: number;
+        bunks: number;
+        col?: number;
+        row?: number;
+        first?: boolean;
+      };
       ctx.emit('workforce/depotBunks', {
         site,
         bunks,
         ...(col !== undefined && row !== undefined ? { col, row } : {}),
+        ...(first ? { first } : {}),
       });
     },
     'probe/hungry'(_s, d, ctx) {
@@ -713,6 +720,28 @@ describe('porters', () => {
     t.steps(1);
     const probe = t.sim.stateOf<{ porters: Map<number, number> }>('probe');
     expect(probe.porters.get(depot)).toBe(2);
+  });
+
+  it('fill the HQ first when settlers are short, not the depots built first', () => {
+    // Regression (playtest H2): relays built before the HQ's bunks were filled
+    // kept their porters while the HQ had 2 of 8.
+    const t = makeSim({ population: { start: { settlers: 10, quarters: 10, clothed: true } } });
+    t.run('population/found', { col: 1, row: 1 });
+    const relays = [t.site(2, 2), t.site(3, 3), t.site(4, 4)];
+    for (const site of relays) t.run('probe/bunks', { site, bunks: 4 });
+    const hq = t.site(5, 5);
+    t.run('probe/bunks', { site: hq, bunks: 8, first: true });
+    t.steps(2);
+    const probe = t.sim.stateOf<{ porters: Map<number, number> }>('probe');
+    // The floor (2 per depot) keeps 8 porters: all go to the HQ, the relays wait.
+    expect(t.pool().porters).toBe(8);
+    expect(probe.porters.get(hq)).toBe(8);
+    for (const site of relays) expect(probe.porters.get(site) ?? 0).toBe(0);
+    // Lower the HQ's bunks (the player's stepper): the relays get theirs.
+    t.run('probe/bunks', { site: hq, bunks: 2, first: true });
+    t.steps(2);
+    expect(probe.porters.get(hq)).toBe(2);
+    for (const site of relays) expect(probe.porters.get(site)).toBe(2);
   });
 
   /** Workplaces asking for hands every refresh, as production's buildings do. */

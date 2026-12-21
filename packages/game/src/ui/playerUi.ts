@@ -1627,6 +1627,24 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   const afarAt = (col: number, r: number): boolean | undefined =>
     snap.logistics?.constructing?.find((x) => x.col === col && x.row === r)?.afar;
 
+  /**
+   * After the porters stepper: why a depot has fewer porters than it wants.
+   * Settlers go to the HQ first, then to the other depots in the order they
+   * were built, so the note shows where lowering the count frees hands.
+   */
+  const porterShort = (d: { granted: number; wanted: number }): HTMLElement =>
+    d.granted < d.wanted
+      ? el(
+          'span',
+          {
+            class: 'warn',
+            title:
+              'Not enough free settlers for every bunk. The HQ is staffed first, then the other depots in the order they were built. Lower the porters at a depot that needs fewer to free settlers for others.',
+          },
+          ' short of settlers',
+        )
+      : el('span', {});
+
   /** The "supplied from another network" switch of a construction site. */
   const supplyRow = (col: number, r: number): Node[] => {
     const afar = afarAt(col, r);
@@ -2030,7 +2048,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
             d.wanted > 0 ? `porters ${d.id} ${d.wanted - 1}` : null,
             `porters ${d.id} ${d.wanted + 1}`,
           ),
-          el('span', { class: 'dim' }, ` granted ${d.granted}`),
+          porterShort(d),
         ),
         row(
           'Priority',
@@ -2143,7 +2161,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
             d.wanted > 0 ? `porters ${d.id} ${d.wanted - 1}` : null,
             `porters ${d.id} ${d.wanted + 1}`,
           ),
-          el('span', { class: 'dim' }, ` granted ${d.granted}`),
+          porterShort(d),
         ),
       );
     }

@@ -262,6 +262,8 @@ export interface DepotRecord {
   /** Its tile, where settlers moving in walk to when the network has no house. Old saves lack it. */
   col?: number;
   row?: number;
+  /** Staffed before the network's other depots when settlers are short (the HQ and its add-ons). */
+  first?: boolean;
 }
 
 const REMOVED = -1;
@@ -387,7 +389,7 @@ declare module '@game/sim' {
      * Logistics: a depot at `site` has this many bunks (0 when it is removed).
      * Porters live there and are recruited from the network's pool. `col`, `row`: its tile.
      */
-    'workforce/depotBunks': { site: number; bunks: number; col?: number; row?: number };
+    'workforce/depotBunks': { site: number; bunks: number; col?: number; row?: number; first?: boolean };
     /** The network founded the HQ: a finished depot at `site`. Its quarters and the first settlers move in. */
     'settlement/founded': { site: number; col: number; row: number };
     /** Population: newcomers came to the player's settlement, bound for `network`. */
@@ -635,17 +637,21 @@ function refresh(s: PopulationState, ctx: Ctx): void {
       d.network = network;
     }
   }
-  // Each network's porters, shared out over its depots: every depot gets its
-  // floor first, then the rest fill bunks in site order.
+  // Each network's porters, shared out over its depots: the HQ (and its
+  // add-ons) fills all its bunks first, then every other depot gets its floor,
+  // then the rest fill bunks in site order. When settlers are short it is far
+  // relays that wait; the player frees hands with the HQ's porter stepper.
   const targets = porterTargets(s, ctx);
   const plan = new Map<number, number>();
+  const order = sortedKeys(s.depots);
+  order.sort((a, b) => (s.depots.get(b)!.first ? 1 : 0) - (s.depots.get(a)!.first ? 1 : 0));
   for (const pass of [0, 1]) {
-    for (const site of sortedKeys(s.depots)) {
+    for (const site of order) {
       const d = s.depots.get(site)!;
       if (d.network < 0) continue;
       const left = targets.get(d.network) ?? 0;
       const have = plan.get(site) ?? 0;
-      const cap = pass === 0 ? Math.min(d.bunks, cfg.portersPerDepotMin) : d.bunks;
+      const cap = pass === 0 && !d.first ? Math.min(d.bunks, cfg.portersPerDepotMin) : d.bunks;
       const give = Math.max(0, Math.min(cap - have, left));
       plan.set(site, have + give);
       targets.set(d.network, left - give);
@@ -1614,7 +1620,7 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       }
     },
 
-    'workforce/depotBunks'(s, { site, bunks, col, row }, ctx) {
+    'workforce/depotBunks'(s, { site, bunks, col, row, first }, ctx) {
       const d = s.depots.get(site) ?? {
         network: ctx.service('network').networkOf(site),
         bunks: 0,
@@ -1625,6 +1631,8 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
         d.col = col;
         d.row = row;
       }
+      if (first) d.first = true;
+      else delete d.first;
       s.depots.set(site, d);
       if (d.bunks === 0 && d.porters > 0) {
         pool(s, d.network).porters -= d.porters;
@@ -1699,6 +1707,12 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
     for (const site of depots) {
       const r = s.depots.get(site)!;
       h.i32(site).i32(r.network).i32(r.bunks).i32(r.porters);
+    }
+    // Only games with an HQ, so the rest keep their hashes.
+    const first = depots.filter((site) => s.depots.get(site)!.first);
+    if (first.length > 0) {
+      h.string('first').u32(first.length);
+      for (const site of first) h.i32(site);
     }
     h.i32(s.growthAcc).i32(s.leftTotal).i32(s.arrivedTotal);
     const hungry = sortedKeys(s.hungry);
