@@ -2,6 +2,7 @@ export {
   POPULATION_DEFAULTS,
   populationModule,
   type DepotRecord,
+  type GrowthInfo,
   type HouseLevel,
   type HouseSite,
   type HouseSnapshot,

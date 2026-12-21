@@ -54,12 +54,22 @@ export interface PopulationConfig {
   arrivalsClothed: boolean;
   /**
    * Growth per player per day, in thousandths of a settler: a flat part plus a
-   * part per settler the player has. Newcomers go to the network with the most
-   * free homes and no shortage (no cold home, no hungry workplace); with none,
-   * nobody comes. They arrive at the HQ and walk on from there.
+   * part per settler the player has, times the growth weight (see
+   * `growthFedFullPercent`). Newcomers go to the network with the most free
+   * homes and no shortage (no cold home, no hungry workplace); failing that,
+   * to the roomiest one without a cold home; with none, nobody comes. They
+   * arrive at the HQ and walk on from there.
    */
   growthFlatPermille: number;
   growthPerSettlerPermille: number;
+  /**
+   * Growth weight from food. The share of the player's settlers who are fed
+   * (everyone except the workers of workplaces waiting for food) maps linearly
+   * onto the weight: at `growthFedFullPercent` or more fed, full growth; at
+   * `growthFedZeroPercent` or less, none.
+   */
+  growthFedFullPercent: number;
+  growthFedZeroPercent: number;
   /**
    * Settlers leave over cold homes in winter and workplaces without food.
    * After `leaveGraceDays` shortage days in a row, `leavePercent` of those
@@ -164,6 +174,8 @@ export const POPULATION_DEFAULTS: PopulationConfig = {
   arrivalsClothed: false,
   growthFlatPermille: 500,
   growthPerSettlerPermille: 10,
+  growthFedFullPercent: 100,
+  growthFedZeroPercent: 50,
   leaving: true,
   leaveGraceDays: 3,
   leavePercent: 5,
@@ -365,6 +377,8 @@ export interface PopulationSnapshot {
   building?: { col: number; row: number }[];
   /** The HQ's own builders, and how many are out building. Left out without an HQ or with none. */
   hqBuilders?: { total: number; busy: number };
+  /** How well fed the settlers are and how fast that lets them grow. Old snapshots lack it. */
+  growth?: GrowthInfo;
 }
 
 declare module '@game/sim' {
@@ -856,18 +870,22 @@ function shortOf(s: PopulationState, network: number): boolean {
   return false;
 }
 
+/** Homes in a network went cold today. */
+const coldIn = (s: PopulationState, network: number): boolean => pool(s, network).shortHouses > 0;
+
 /**
  * The player's network with the most free homes and no shortage, or -1. Ties
- * go to the lower network id. `except`: a network to leave out.
+ * go to the lower network id. `except`: a network to leave out. `short`: what
+ * counts as a shortage.
  */
-function roomiest(s: PopulationState, except = -1): number {
+function roomiest(s: PopulationState, except = -1, short = shortOf): number {
   let best = -1;
   let bestRoom = 0;
   for (const n of sortedKeys(s.nets)) {
     if (n < 0 || n === except || firstHouse(s, n) < 0) continue;
     const p = s.nets.get(n)!;
     const room = p.capacity - p.pop - p.incoming;
-    if (room > bestRoom && !shortOf(s, n)) {
+    if (room > bestRoom && !short(s, n)) {
       best = n;
       bestRoom = room;
     }
@@ -922,21 +940,61 @@ function walk(s: PopulationState, from: number, to: number, count: number, cloth
   });
 }
 
+/** How well fed the player's settlers are, and the growth weight that gives. */
+export interface GrowthInfo {
+  /** Settlers counted (living in a network or on their way to one). */
+  settlers: number;
+  /** Workers of workplaces waiting for food. */
+  hungry: number;
+  fedPercent: number;
+  /** Growth weight in percent: 100 = full growth, 0 = none. */
+  weightPercent: number;
+  /** Settlers a day at today's size and weight, in thousandths. */
+  perDayPermille: number;
+}
+
+/** The player's fed share and growth weight, all in integers. */
+function growthInfo(s: PopulationState, cfg: PopulationConfig): GrowthInfo {
+  let settlers = 0;
+  for (const n of sortedKeys(s.nets)) if (n >= 0) settlers += s.nets.get(n)!.pop + s.nets.get(n)!.incoming;
+  let hungry = 0;
+  for (const site of sortedKeys(s.hungry)) {
+    const rec = s.sites.get(site);
+    if (rec && rec.network >= 0) hungry += rec.workers;
+  }
+  hungry = Math.min(hungry, settlers);
+  // Permille, so the weight steps smoothly with one settler in a big town.
+  const fed = settlers > 0 ? Math.floor(((settlers - hungry) * 1000) / settlers) : 1000;
+  const full = cfg.growthFedFullPercent * 10;
+  const zero = cfg.growthFedZeroPercent * 10;
+  const weight =
+    fed >= full ? 1000 : fed <= zero || full <= zero ? 0 : Math.floor(((fed - zero) * 1000) / (full - zero));
+  const base = cfg.growthFlatPermille + settlers * cfg.growthPerSettlerPermille;
+  return {
+    settlers,
+    hungry,
+    fedPercent: Math.floor(fed / 10),
+    weightPercent: Math.floor(weight / 10),
+    perDayPermille: Math.floor((base * weight) / 1000),
+  };
+}
+
 /**
- * Growth, per player: the flat part plus a part per settler, into the network
- * with the most free homes and no shortage. Nobody comes while no network
- * qualifies. Newcomers arrive at the HQ and walk on.
+ * Growth, per player: the flat part plus a part per settler, times the growth
+ * weight from how many settlers are fed. Newcomers go to the network with the
+ * most free homes and no shortage, else to the roomiest one without a cold
+ * home. Nobody comes while no network qualifies. They arrive at the HQ and
+ * walk on.
  */
 function grow(s: PopulationState, ctx: Ctx): void {
   const cfg = ctx.config;
-  const to = roomiest(s);
+  let to = roomiest(s);
+  if (to < 0) to = roomiest(s, -1, coldIn);
   if (to < 0) {
     s.growthAcc = 0;
     return;
   }
-  let total = 0;
-  for (const n of sortedKeys(s.nets)) if (n >= 0) total += s.nets.get(n)!.pop + s.nets.get(n)!.incoming;
-  s.growthAcc += cfg.growthFlatPermille + total * cfg.growthPerSettlerPermille;
+  s.growthAcc += growthInfo(s, cfg).perDayPermille;
   const whole = Math.floor(s.growthAcc / 1000);
   s.growthAcc -= whole * 1000;
   const p = pool(s, to);
@@ -1743,6 +1801,12 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
     for (let b = 0; b < s.bSite.length; b++)
       if (s.bSite[b]! >= 0) building.push({ col: s.bCol[b]!, row: s.bRow[b]! });
     const hq = hqCrew(s, ctx);
-    return { networks, houses, building, ...(hq.total > 0 ? { hqBuilders: hq } : {}) };
+    return {
+      networks,
+      houses,
+      building,
+      ...(hq.total > 0 ? { hqBuilders: hq } : {}),
+      growth: growthInfo(s, ctx.config),
+    };
   },
 });

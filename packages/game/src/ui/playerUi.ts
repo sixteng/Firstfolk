@@ -5,6 +5,7 @@ import { ROTATIONS, type Snapshot } from '@game/sim';
 import type { TradeHouseSnapshot } from '@game/trade';
 import type { UnlocksSnapshot } from '@game/unlocks';
 import type { ErasSnapshot } from '@game/eras';
+import type { GrowthInfo } from '@game/population';
 import { createGoalsPanel, eraName, GOALS_CSS } from './goalsPanel';
 import { charterBody, CHARTER_CSS } from './charterPanel';
 import { ALERTS_CSS, createAlertList, type AlertItem } from './alertList';
@@ -753,6 +754,19 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   /** Goods a supply chip shows the picture of. */
   const SUPPLY_ICONS: Record<string, string> = { food: 'bread', firewood: 'firewood', tools: 'tools' };
 
+  /** The growth weight for the settlers chip's tooltip. */
+  function growthLines(g: GrowthInfo | undefined): string[] {
+    if (!g) return [];
+    const perDay = (g.perDayPermille / 1000).toFixed(1);
+    return [
+      '',
+      `Growth ${g.weightPercent}%: ${g.fedPercent}% of settlers fed, about ${perDay} newcomers a day while homes are free`,
+      g.hungry > 0
+        ? `${g.hungry} ${g.hungry === 1 ? 'worker waits' : 'workers wait'} for food. Full growth needs everyone fed; at half fed, nobody comes.`
+        : 'Everyone is fed: full growth.',
+    ];
+  }
+
   function renderTop(): void {
     const d = snap.time?.date;
     const perSeason = snap.time?.daysPerSeason ?? 0;
@@ -780,6 +794,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     const settlersTitle = [
       nets.length > 1 ? 'Settlers and home places, all networks:' : 'Settlers and home places:',
       ...nets.map((n) => `${netName(n.network)}: ${n.pop} / ${n.capacity}, ${n.free} free`),
+      ...growthLines(snap.population?.growth),
     ].join('\n');
     const key = JSON.stringify([
       d && [d.year, d.season, d.day],

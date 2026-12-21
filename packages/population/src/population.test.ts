@@ -8,7 +8,12 @@ import { defineModule, Simulation, type DeepPartial } from '@game/sim';
 import { timeModule } from '@game/time';
 import { worldModule } from '@game/world';
 import { describe, expect, it } from 'vitest';
-import { populationModule, type PopulationConfig, type PopulationState } from './population';
+import {
+  populationModule,
+  type PopulationConfig,
+  type PopulationSnapshot,
+  type PopulationState,
+} from './population';
 
 /** Stands in for production and logistics: reaches Workforce and sends depot events, like they would. */
 const probe = defineModule<
@@ -526,7 +531,7 @@ describe('growth per player', () => {
     expect(t.pool(1).pop).toBeGreaterThanOrEqual(3);
   });
 
-  it('brings nobody while the only network with room has a hungry workplace', () => {
+  it('brings nobody while only half the settlers are fed', () => {
     const t = makeSim({
       population: {
         start: { settlers: 4, quarters: 10, clothed: true },
@@ -544,6 +549,52 @@ describe('growth per player', () => {
     t.run('probe/hungry', { site: work, hungry: false });
     t.steps(2 * TICKS_PER_DAY);
     expect(t.pool().pop).toBeGreaterThan(4);
+  });
+
+  it('slows with the share of settlers who wait for food, but does not stop', () => {
+    const t = makeSim({
+      population: {
+        start: { settlers: 10, quarters: 30, clothed: true },
+        growthFlatPermille: 1000,
+        winterNeeds: false,
+        leaving: false,
+      },
+    });
+    t.run('population/found', { col: 5, row: 5 });
+    const work = t.site(6, 6);
+    expect(t.workforce.claim(work, 1)).toBe(1);
+    t.run('probe/hungry', { site: work, hungry: true });
+    // 9 of 10 fed: 90% maps to 80% growth between 50% (none) and 100% (full).
+    const growth = () => (t.sim.snapshot().modules['population'] as PopulationSnapshot).growth!;
+    expect(growth()).toMatchObject({
+      settlers: 10,
+      hungry: 1,
+      fedPercent: 90,
+      weightPercent: 80,
+      perDayPermille: 800,
+    });
+    t.steps(5 * TICKS_PER_DAY);
+    expect(t.pool().pop).toBe(14);
+  });
+
+  it('takes its thresholds from config', () => {
+    const t = makeSim({
+      population: {
+        start: { settlers: 10, quarters: 30, clothed: true },
+        growthFlatPermille: 1000,
+        growthFedFullPercent: 80,
+        growthFedZeroPercent: 0,
+        winterNeeds: false,
+        leaving: false,
+      },
+    });
+    t.run('population/found', { col: 5, row: 5 });
+    const work = t.site(6, 6);
+    expect(t.workforce.claim(work, 4)).toBe(4);
+    t.run('probe/hungry', { site: work, hungry: true });
+    // 60% fed of 0..80: 75%.
+    t.steps(4 * TICKS_PER_DAY);
+    expect(t.pool().pop).toBe(13);
   });
 });
 
