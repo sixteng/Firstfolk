@@ -5,6 +5,7 @@ import { gameCatalog } from '../catalog';
 import { CHARTER_CSS, charterBody } from './charterPanel';
 import { el, UI_CSS } from './dom';
 import { icon } from './icons';
+import { LINE_CSS } from './lineEditor';
 
 const TIERS = [
   {
@@ -67,7 +68,7 @@ function panel(name: string, notes: string, snap: CharterSnapshot): Story {
           catalog.buildings.filter((b) => catalog.makes(b.id).includes(g)).map((b) => b.name.toLowerCase()),
       });
       root.append(
-        el('style', {}, UI_CSS + CHARTER_CSS),
+        el('style', {}, UI_CSS + LINE_CSS + CHARTER_CSS),
         el(
           'div',
           { class: 'ff' },

@@ -6,6 +6,7 @@ export type {
   GhostBuilding,
   Highlight,
   HighlightStyle,
+  MapImage,
   Renderer,
   RendererOptions,
   ViewOverrides,

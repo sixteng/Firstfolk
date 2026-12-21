@@ -2,7 +2,7 @@ import type { ErasSnapshot } from '@game/eras';
 import { el } from './dom';
 
 export const GOALS_CSS = `
-#ui-goals { position: fixed; left: 10px; bottom: 10px; width: 250px; padding: 8px 10px 10px; box-sizing: border-box; z-index: 2; }
+#ui-goals { position: fixed; left: 10px; bottom: var(--ui-goals-bottom, 10px); width: 250px; max-height: calc(100% - var(--ui-goals-bottom, 10px) - max(60px, var(--ui-top-space, 60px))); overflow: auto; padding: 8px 10px 10px; box-sizing: border-box; z-index: 2; }
 #ui-goals[hidden] { display: none; }
 /* the network panel and the stock window reach down over the bottom left: step aside while one is open */
 #ui-network:not([hidden]) ~ #ui-goals, #ui-stock:not([hidden]) ~ #ui-goals { display: none; }

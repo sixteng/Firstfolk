@@ -14,6 +14,7 @@ import type {
   FrameSnapshot,
   FrameStats,
   Highlight,
+  MapImage,
   Renderer,
   RendererOptions,
   ViewOverrides,
@@ -34,6 +35,7 @@ import {
   waterMaterial,
 } from './materials';
 import { localTile, mineralColour, MineralStandIns, mineralItems, type MineralView } from './minerals';
+import { CHUNK_PIXELS, chunkPixels, overviewPixels, type MapColours } from './mapImage';
 import { ModelLibrary, type Model } from './models';
 import { InstancePool, PoolSet, releaseGeometry } from './pool';
 import { FINISHED, NEVER } from './soup';
@@ -340,6 +342,13 @@ export async function createThreeRenderer(
   let pineTerrains = new Set<number>();
   let matureStage = 1;
   let overview: THREE.Mesh | null = null;
+  /** The minimap's picture: the overview, and a sharper square per chunk seen so far. */
+  let mapPicture: Omit<MapImage, 'chunks' | 'chunkPixels' | 'version'> | null = null;
+  const mapChunks = new Map<number, Uint8ClampedArray<ArrayBuffer>>();
+  /** Chunks that arrived or changed since the picture was last asked for. */
+  const mapDirty = new Set<number>();
+  let mapVersion = 0;
+  let mapPalette: MapColours | null = null;
   let centred = false;
   let frame: FrameSnapshot | null = null;
   let artSeason = 'summer';
@@ -451,6 +460,12 @@ export async function createThreeRenderer(
     return terrainColors[terrain] ?? MISSING_COLOR;
   };
 
+  const paintMapChunk = (chunk: WorldChunkData) => {
+    mapDirty.delete(chunk.index);
+    mapChunks.set(chunk.index, chunkPixels(chunk, (mapPalette ??= mapColours())));
+    mapVersion++;
+  };
+
   /** Remove a mesh and free its own per-instance buffers, leaving the shared shape alone. */
   const disposeMesh = (mesh: THREE.InstancedMesh) => {
     scene.remove(mesh);
@@ -506,6 +521,8 @@ export async function createThreeRenderer(
   const removeChunk = (index: number) => {
     const view = chunks.get(index);
     if (!view) return;
+    // Leaving the view: keep how it looked on the minimap.
+    if (mapDirty.has(index)) paintMapChunk(view.data);
     groundVersion++;
     scene.remove(view.terrain);
     view.terrain.geometry.dispose();
@@ -784,7 +801,10 @@ export async function createThreeRenderer(
     // The game reshaped ground near the chunk's edge (a building's pad): the neighbours
     // share those corners, so their terrain and trees are rebuilt too.
     const reshaped = old !== undefined && heightsChangedNearEdge(old.data.height, chunk.height);
+    // Its minimap square is painted from the new data, not once more from the old.
+    mapDirty.delete(chunk.index);
     removeChunk(chunk.index);
+    mapDirty.add(chunk.index);
     const base = {
       col: (chunk.index % widthChunks) * CHUNK_SIZE,
       row: Math.floor(chunk.index / widthChunks) * CHUNK_SIZE,
@@ -863,37 +883,48 @@ export async function createThreeRenderer(
     view.stale = false;
   };
 
-  /** The whole map as one textured plane, one texel per plan cell, under the chunk tiles. */
-  const buildOverview = (data: WorldOverview) => {
-    const pixels = new Uint8Array(data.w * data.h * 4);
+  /** Colours seen from far above, for the overview plane and the minimap. */
+  const mapColours = (): MapColours => {
     // Rivers take the shallow water's colour, so they match the sea and lakes.
     const shallow = terrainNames.indexOf('shallow-water');
-    const riverColor =
-      shallow >= 0 ? (terrainColors[shallow] ?? MISSING_COLOR) : TERRAIN_COLORS['shallow-water']!;
-    for (let y = 0; y < data.h; y++) {
-      for (let x = 0; x < data.w; x++) {
-        const c = y * data.w + x;
-        const height = data.height[c]!;
-        const t = data.terrain[c]!;
-        let hex = data.river[c]
-          ? riverColor
-          : WATER.has(terrainNames[t] ?? '')
-            ? (terrainColors[t] ?? MISSING_COLOR)
-            : tileColor(t, height);
-        if (!data.river[c] && height > 0) {
+    const river = shallow >= 0 ? (terrainColors[shallow] ?? MISSING_COLOR) : TERRAIN_COLORS['shallow-water']!;
+    const forest = terrainNames.indexOf('forest');
+    const white = new THREE.Color(0xffffff);
+    const water = terrainNames.map((name) => WATER.has(name));
+    const isWater = (t: number) => water[t] === true;
+    /** By terrain and height: a chunk asks for thousands of tiles, mostly the same few. */
+    const seen = new Map<number, number>();
+    return {
+      river,
+      trees: forest >= 0 ? (terrainColors[forest] ?? MISSING_COLOR) : TERRAIN_COLORS['forest']!,
+      isWater,
+      ground(t, height) {
+        const key = height * 256 + t;
+        let hex = seen.get(key);
+        if (hex !== undefined) return hex;
+        hex = isWater(t) ? (terrainColors[t] ?? MISSING_COLOR) : tileColor(t, height);
+        if (height > 0) {
           // Lighten with height so mountain ranges read from far away.
-          const lift = Math.min(60, height);
-          color.setHex(hex).lerp(new THREE.Color(0xffffff), lift / 200);
-          hex = color.getHex();
+          hex = color
+            .setHex(hex)
+            .lerp(white, Math.min(60, height) / 200)
+            .getHex();
         }
-        // Texture rows run south to north on the plane.
-        const p = ((data.h - 1 - y) * data.w + x) * 4;
-        pixels[p] = (hex >> 16) & 255;
-        pixels[p + 1] = (hex >> 8) & 255;
-        pixels[p + 2] = hex & 255;
-        pixels[p + 3] = 255;
-      }
-    }
+        seen.set(key, hex);
+        return hex;
+      },
+    };
+  };
+
+  /** The whole map as one textured plane, one texel per plan cell, under the chunk tiles. */
+  const buildOverview = (data: WorldOverview) => {
+    mapPalette = mapColours();
+    const picture = overviewPixels(data, mapPalette);
+    mapPicture = { cellTiles: data.cellTiles, w: data.w, h: data.h, pixels: picture };
+    // Texture rows run south to north on the plane.
+    const pixels = new Uint8Array(picture.length);
+    for (let y = 0; y < data.h; y++)
+      pixels.set(picture.subarray(y * data.w * 4, (y + 1) * data.w * 4), (data.h - 1 - y) * data.w * 4);
     const texture = new THREE.DataTexture(pixels, data.w, data.h, THREE.RGBAFormat);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.magFilter = THREE.LinearFilter;
@@ -1217,6 +1248,21 @@ export async function createThreeRenderer(
       const row = Math.round(target.z / (1.5 * HEX_RADIUS));
       const col = Math.round(target.x / (SQRT3 * HEX_RADIUS) - 0.5 * (row & 1));
       return { col, row, zoom: camera.zoom };
+    },
+
+    viewSize() {
+      const height = VIEW_HEIGHT / camera.zoom;
+      return { width: (height * aspect) / HEX_RADIUS, depth: height / depthForeshortening / HEX_RADIUS };
+    },
+
+    mapImage() {
+      if (!mapPicture) return null;
+      for (const index of [...mapDirty]) {
+        const view = chunks.get(index);
+        if (view) paintMapChunk(view.data);
+        else mapDirty.delete(index);
+      }
+      return { ...mapPicture, chunks: mapChunks, chunkPixels: CHUNK_PIXELS, version: mapVersion };
     },
 
     overlays: () => ({ ...overlays }),

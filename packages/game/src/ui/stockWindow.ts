@@ -4,6 +4,7 @@ import type { Catalog } from '../catalog';
 import { capital, el } from './dom';
 import { icon } from './icons';
 import { depotName } from './kinds';
+import { createLineEditor, lineCommand, type StockLine } from './lineEditor';
 
 /**
  * The depot panel's Storage tab: it takes the panel's place, wider. It lists every good
@@ -32,20 +33,13 @@ export interface StockWindow {
   poll(): Promise<void>;
 }
 
-interface Line {
-  min: number;
-  max: number;
-  /** Trade houses import up to Max instead of Min (a hub). */
-  toMax?: boolean;
-}
-
 /** One network's stock lines, from the `networks` query. */
 interface Lines {
   network: number;
-  lines: Record<string, Line>;
-  defaultLine: Line;
+  lines: Record<string, StockLine>;
+  defaultLine: StockLine;
   /** Per-good defaults over `defaultLine`. */
-  lineDefaults?: Record<string, Line>;
+  lineDefaults?: Record<string, StockLine>;
 }
 
 const BADGE: Record<RuleName, { text: string; title: string }> = {
@@ -116,9 +110,9 @@ export function createStockWindow(
 
   const ruleOf = (d: DepotSnapshot, good: string): RuleName => d.rules[good] ?? 'allow';
   const held = (d: DepotSnapshot, good: string) => (d.stock[good] ?? 0) + (d.incoming[good] ?? 0);
-  const lineOf = (good: string): Line =>
+  const lineOf = (good: string): StockLine =>
     lines?.lines[good] ?? lines?.lineDefaults?.[good] ?? lines?.defaultLine ?? { min: 0, max: 0 };
-  const range = (l: Line) => (l.min === l.max ? String(l.min) : `${l.min}–${l.max}`);
+  const range = (l: StockLine) => (l.min === l.max ? String(l.min) : `${l.min}–${l.max}`);
   const send = (line: string) => void host.send(line).then(() => poll());
 
   async function poll(): Promise<void> {
@@ -327,41 +321,12 @@ export function createStockWindow(
 
     const own = lines !== null && g in lines.lines;
     const line = lineOf(g);
-    const minIn = el('input', {
-      type: 'number',
-      min: 0,
-      value: line.min,
-      class: 'keepin',
-      title: 'Min: kept for this network; trade never takes stock below it',
-      'aria-label': `${host.networkName(d.network)} Min for ${goodName(g)}`,
+    const edit = createLineEditor({
+      line: { ...line, toMax: line.toMax ?? false },
+      label: `${goodName(g)}, ${host.networkName(d.network)}`,
+      longChoices: true,
+      onSet: (next) => send(lineCommand(g, d.network, next)),
     });
-    const maxIn = el('input', {
-      type: 'number',
-      min: 0,
-      value: line.max,
-      class: 'keepin',
-      title: 'Max: workshops stop here; stock above Min is free for other networks',
-      'aria-label': `${host.networkName(d.network)} Max for ${goodName(g)}`,
-    });
-    const to = el(
-      'select',
-      { title: 'How far trade houses in this network import' },
-      el('option', { value: 'to-min' }, 'Import to Min'),
-      el('option', { value: 'to-max' }, 'Import to Max (hub)'),
-    );
-    to.value = line.toMax ? 'to-max' : 'to-min';
-    const setLine = (moved: 'min' | 'max' | 'to') => {
-      let lo = Math.max(0, Math.floor(Number(minIn.value)));
-      let hi = Math.max(0, Math.floor(Number(maxIn.value)));
-      if (lo > hi) {
-        if (moved === 'max') lo = hi;
-        else hi = lo;
-      }
-      send(`line ${g} ${lo} ${hi} ${d.network} ${to.value}`);
-    };
-    minIn.onchange = () => setLine('min');
-    maxIn.onchange = () => setLine('max');
-    to.onchange = () => setLine('to');
 
     const where = members.map((x) => {
       const name = el(
@@ -413,8 +378,8 @@ export function createStockWindow(
       ),
       el('div', { class: 'ctl' }, everywhere),
       el('h3', {}, `${host.networkName(d.network)} stock line`),
-      el('div', { class: 'ctl' }, el('span', {}, 'Min'), minIn, el('span', {}, 'Max'), maxIn),
-      el('div', { class: 'ctl' }, to),
+      el('div', { class: 'ctl' }, el('span', {}, 'Min'), edit.min, el('span', {}, 'Max'), edit.max),
+      el('div', { class: 'ctl' }, edit.to),
       el(
         'div',
         { class: 'note' },
@@ -504,7 +469,8 @@ export const STOCK_CSS = `
 #ui-stock .stock-insp .ctl { display: flex; gap: 6px; align-items: center; margin: 5px 0; }
 #ui-stock .stock-insp .ctl select { min-width: 0; flex: 1; }
 #ui-stock .stock-insp select { padding: 5px 28px 5px 8px; font-size: 13px; }
-#ui-stock .stock-insp .keepin { width: 64px; padding: 5px 8px; text-align: right; }
+#ui-stock .stock-insp .line-amount { width: 64px; padding: 5px 8px; }
+#ui-stock .stock-insp .line-to { max-width: none; }
 #ui-stock .stock-insp .note { font-size: 12px; color: var(--ff-ink-soft); line-height: 1.35; margin-top: 4px; }
 #ui-stock .stock-insp .dep {
   display: grid; grid-template-columns: 1fr 56px 22px; gap: 6px; align-items: center; padding: 2px 0;

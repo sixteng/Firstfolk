@@ -17,7 +17,10 @@ import { icon } from './icons';
 import { statsBody, STATS_CSS, type BuildingStats } from './statsView';
 import { depotKind, depotName, kindOf, SPECIAL_KINDS } from './kinds';
 import type { DepotSnapshot } from '@game/logistics';
+import { networkCss } from '@game/renderer/networkColours';
+import { createMinimap, MINIMAP_CSS, type MinimapPin } from './minimap';
 import { createMapLegend, LEGEND_CSS } from './mapLegend';
+import { createLineEditor, LINE_CSS, LINE_HELP, lineCommand } from './lineEditor';
 import { createKeySheet, KEYS_CSS, type KeyHelp } from './keySheet';
 import { createMessageLog, MESSAGES_CSS, type MessageTone } from './messageLog';
 import { BUILDINGS_CSS, createBuildingsWindow, type BuildingRow } from './buildingsWindow';
@@ -109,6 +112,7 @@ export type UiKey =
   | 'stats'
   | 'buildings'
   | 'keys'
+  | 'minimap'
   | 'messages';
 
 /** The simulation's real-time clock, as the worker reports it. */
@@ -205,10 +209,12 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         BUILDINGS_CSS +
         KEYS_CSS +
         LEGEND_CSS +
+        MINIMAP_CSS +
         MESSAGES_CSS +
         GOALS_CSS +
         ALERTS_CSS +
         CHARTER_CSS +
+        LINE_CSS +
         EXTENSION_CSS,
     ),
   );
@@ -384,6 +390,41 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         : null,
     });
   };
+  /** The minimap in the bottom left corner, under the goals. */
+  const minimap = createMinimap({
+    lookAt: (col, row) => renderer.lookAt(col, row),
+    openPin(pin) {
+      const thing = index.at(pin.col, pin.row);
+      if (thing) showThing(thing);
+      else renderer.lookAt(pin.col, pin.row);
+    },
+    keyHint: host.keyName('minimap'),
+  });
+  /** Where the warnings on the right are about, by the last redraw. */
+  let pins: MinimapPin[] = [];
+  const renderMinimap = () => {
+    const things = index.things.filter((t) => t.kind !== 'depot');
+    minimap.setMarks({
+      areas: index.depots
+        .filter((d) => d.radius > 0)
+        .map((d) => ({ col: d.col, row: d.row, radius: d.radius, colour: networkCss(d.network) })),
+      depots: index.depots
+        .filter((d) => d.parent === undefined)
+        .map((d) => ({ col: d.col, row: d.row, colour: networkCss(d.network), hq: d.hq })),
+      buildings: things.map((t) => ({ col: t.col, row: t.row, site: isUnderConstruction(t) })),
+      starts: index.founded ? [] : (startZone?.starts ?? []),
+      startRadius: startZone?.radius ?? 0,
+      pins,
+    });
+  };
+  // The view moves between snapshots (panning), so the minimap follows it every frame.
+  const followView = () => {
+    const c = renderer.camera();
+    const size = renderer.viewSize();
+    minimap.draw(renderer.mapImage, { col: c.col, row: c.row, ...size });
+    requestAnimationFrame(followView);
+  };
+  requestAnimationFrame(followView);
   /** The keys sheet (F1) and the message log (H). */
   const keySheet = createKeySheet(host.keyName('keys'), () => undefined);
   const messages = createMessageLog({
@@ -429,6 +470,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     legend.element,
     // After the network panel and stock window: its CSS hides it while either is open.
     goals.element,
+    minimap.element,
     alertList.element,
     tip,
     toast,
@@ -446,7 +488,17 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     const top = buildBar.offsetHeight > 0 ? buildBar.getBoundingClientRect().top : window.innerHeight - 10;
     uiRoot.style.setProperty('--ui-bottom-space', `${Math.ceil(window.innerHeight - top) + 8}px`);
   };
-  new ResizeObserver(bottomSpace).observe(buildBar);
+  // The goals sit on the minimap; both rise above the bottom bar where it reaches their corner.
+  const leftSpace = () => {
+    const bar = buildBar.offsetWidth > 0 ? buildBar.getBoundingClientRect() : null;
+    const base = bar && bar.left < 270 ? Math.ceil(window.innerHeight - bar.top) + 8 : 10;
+    uiRoot.style.setProperty('--ui-left-bottom', `${base}px`);
+    const map = minimap.element.offsetHeight;
+    uiRoot.style.setProperty('--ui-goals-bottom', `${base + (map > 0 ? map + 8 : 0)}px`);
+  };
+  new ResizeObserver(() => (bottomSpace(), leftSpace())).observe(buildBar);
+  new ResizeObserver(leftSpace).observe(minimap.element);
+  window.addEventListener('resize', leftSpace);
   // The alert list moves left of an open building panel; behind the wide Storage window it hides.
   const rightSpace = () => {
     let used = 0;
@@ -850,7 +902,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         settlersTitle,
         [icon('house', '')],
         '',
-        () => openNetwork(network),
+        () => openNetwork(network, 'overview'),
       ),
     );
     const outcome = index.founded ? (snap.outcome?.supplies ?? []) : [];
@@ -859,7 +911,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       const good = SUPPLY_ICONS[x.id];
       parts.push(
         chip(c.text, c.title, good ? [icon(good, '')] : [], c.severity === 'ok' ? '' : c.severity, () =>
-          openNetwork(network),
+          openNetwork(network, 'lines'),
         ),
       );
     });
@@ -901,7 +953,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         actionLabel: 'Open the network panel: stock and stock lines',
         action: () => {
           const hq = hqThing();
-          openNetwork(hq?.kind === 'depot' && hq.info.network >= 0 ? hq.info.network : network);
+          openNetwork(hq?.kind === 'depot' && hq.info.network >= 0 ? hq.info.network : network, 'lines');
         },
       };
     });
@@ -924,7 +976,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       items.push({
         ...low,
         actionLabel: 'Open the network panel: stock and stock lines',
-        action: () => openNetwork(network),
+        action: () => openNetwork(network, 'lines'),
       });
     const full = stores.filter((d) => isFull(d, rules.depotFullPercent));
     if (full.length > 0)
@@ -973,6 +1025,33 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         },
       });
     alertList.render(items);
+    const stoppedIds = new Set(stopped.map((x) => x.id));
+    const pinOf = (t: Thing | null | undefined, text: string, severity: MinimapPin['severity']) =>
+      t ? [{ col: t.col, row: t.row, text, severity }] : [];
+    pins = [
+      ...full.flatMap((d) =>
+        pinOf(
+          index.things.find((t) => t.kind === 'depot' && t.id === d.id),
+          `${depotName(d)} full`,
+          'warn',
+        ),
+      ),
+      ...index.things.flatMap((t) => {
+        if (t.kind === 'house') return t.info.cold ? pinOf(t, 'Cold home', 'warn') : [];
+        if (t.kind !== 'building') return [];
+        if (noSpace(t.info)) return pinOf(t, 'Forester: no space to plant', 'warn');
+        return stoppedIds.has(t.id)
+          ? pinOf(
+              t,
+              `${buildingName(t.info.type)}: ${buildingStatus(t.info)}`,
+              stoppedItem?.severity ?? 'warn',
+            )
+          : [];
+      }),
+      ...(items.some((a) => a.id === 'hq-empty')
+        ? pinOf(hqThing(), 'The headquarters is empty', 'danger')
+        : []),
+    ];
     // A warning that just came up goes into the message log too.
     const ids = new Set(items.map((a) => a.id));
     let added = false;
@@ -1353,6 +1432,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       else keySheet.open(host.keyList?.() ?? []);
     } else if (host.isKey('messages', e)) {
       toggleMessages();
+    } else if (host.isKey('minimap', e)) {
+      minimap.toggle();
     } else if (host.isKey('build', e)) {
       togglePalette();
     } else if (!palette.hidden && /^[1-9]$/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) {
@@ -1754,6 +1835,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   let pressingInfo = false;
   info.addEventListener('pointerdown', () => (pressingInfo = true));
   window.addEventListener('pointerup', () => (pressingInfo = false));
+  /** A Min or Max in the panel (the Charter's) is being typed: don't redraw under it. */
+  const typingInfo = () => document.activeElement?.matches('#ui-info input.line-amount') ?? false;
+  info.addEventListener('change', (e) => (e.target as HTMLElement).blur(), true);
 
   function renderInfo(): void {
     if (!selected && marker) {
@@ -1801,7 +1885,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         : null,
       moving !== null,
     ]);
-    if (signature === lastInfo || pressingInfo) return;
+    if (signature === lastInfo || pressingInfo || typingInfo()) return;
     lastInfo = signature;
     // The Storage tab takes the panel's place.
     info.hidden = infoTab === 'storage' && t0.kind === 'depot';
@@ -1854,7 +1938,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
             { row, goodNamed, goodName },
             {
               off: b.recipesOff ?? [],
-              set: (recipe, on) => void send(`recipe ${b.id} ${recipe} ${on ? 'on' : 'off'}`).then(() => pollDetail()),
+              set: (recipe, on) =>
+                void send(`recipe ${b.id} ${recipe} ${on ? 'on' : 'off'}`).then(() => pollDetail()),
             },
           ),
           row('Fed', b.rationTier ? tierName(b.rationTier) : '—'),
@@ -2254,7 +2339,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   }
 
   /** Opens the network panel on a network. */
-  function openNetwork(n: number): void {
+  /** Open the network panel on a network, on the tab it had or a given one. */
+  function openNetwork(n: number, tab = netTab): void {
+    netTab = tab;
+    lastNet = '';
     network = n;
     if (!networkOpen) toggleNetwork();
     else void pollNetwork();
@@ -2317,7 +2405,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       { title: "This network's stock lines: Min and Max per good" },
       'Stock lines…',
     );
-    lineList.onclick = () => openNetwork(h.network);
+    lineList.onclick = () => openNetwork(h.network, 'lines');
     actions.append(
       link,
       lineList,
@@ -2359,21 +2447,6 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         : el('div', { class: 'dim' }, 'No stock lines yet: set a Min in the stock lines to import'),
       actions,
     ];
-  }
-
-  /** Import to Min (the network's own need) or to Max (stock up for others, a hub). */
-  function importSelect(toMax: boolean): HTMLSelectElement {
-    const select = el(
-      'select',
-      {
-        class: 'flag',
-        title: 'Min: import what this network needs. Max: also stock up for other networks (a hub)',
-      },
-      el('option', { value: 'to-min' }, 'Min'),
-      el('option', { value: 'to-max' }, 'Max'),
-    );
-    select.value = toMax ? 'to-max' : 'to-min';
-    return select;
   }
 
   /** A good, marked when its line imports up to Max (a hub) instead of Min. */
@@ -2490,12 +2563,20 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
 
   let lastNet = '';
   let editingNet = false;
-  netPanel.addEventListener('focusin', () => (editingNet = true));
+  // Only boxes and pickers: a clicked button (a tab, a row) has focus too, and must redraw at once.
+  netPanel.addEventListener(
+    'focusin',
+    (e) => (editingNet = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement),
+  );
   netPanel.addEventListener('focusout', () => (editingNet = false));
+  /** The button is down in the panel: a redraw now would swallow the click. */
+  let pressingNet = false;
+  netPanel.addEventListener('pointerdown', () => (pressingNet = true), true);
+  window.addEventListener('pointerup', () => (pressingNet = false), true);
   // A control that commits on change (network picker, Min, Max, Import to,
   // ration cap) lets go of focus at once, so the answer shows without a click
   // elsewhere. Capture phase: focus is released before the control's own
-  // handler asks for fresh data. The "Add a stock line" draft keeps focus until Set.
+  // handler asks for fresh data. The "Add a good" draft keeps focus until Set.
   netPanel.addEventListener(
     'change',
     (e) => {
@@ -2523,7 +2604,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       netTab === 'overview' ? networksCompared(networks) : null,
       netTab === 'flow' ? flowDay : null,
     ]);
-    if (signature === lastNet || editingNet) return;
+    if (signature === lastNet || editingNet || pressingNet) return;
     lastNet = signature;
 
     const close = el('button', { class: 'close', title: `Close (${host.keyName('network')})` }, '✕');
@@ -2641,13 +2722,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         {},
         el('th', {}, 'Good'),
         el('th', {}, 'Stock'),
-        el('th', { title: 'Kept for this network: trade never takes stock below Min' }, 'Min'),
-        el('th', { title: 'Workshops stop here. Stock above Min is free for other networks' }, 'Max'),
-        el(
-          'th',
-          { title: 'Trade houses here import up to Min, or up to Max to stock up for others' },
-          'Import to',
-        ),
+        el('th', { title: LINE_HELP.min }, 'Min'),
+        el('th', { title: LINE_HELP.max }, 'Max'),
+        el('th', { title: LINE_HELP.to }, 'Import to'),
       ),
     );
     const shown = new Set((netData?.stock ?? []).map((l) => l.good));
@@ -2658,32 +2735,11 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     }
     for (const line of rows) {
       const mine = own[line.good];
-      const min = el('input', {
-        type: 'number',
-        min: 0,
-        value: line.min,
-        'aria-label': `Min ${goodName(line.good)}`,
+      const edit = createLineEditor({
+        line: { min: line.min, max: line.max, toMax: mine?.toMax ?? false },
+        label: goodName(line.good),
+        onSet: (next) => void send(lineCommand(line.good, network, next)).then(pollNetwork),
       });
-      const max = el('input', {
-        type: 'number',
-        min: 0,
-        value: line.max,
-        'aria-label': `Max ${goodName(line.good)}`,
-      });
-      const to = importSelect(mine?.toMax ?? false);
-      const commit = (moved: 'min' | 'max' | 'to') => {
-        let lo = Math.max(0, Math.floor(Number(min.value)));
-        let hi = Math.max(0, Math.floor(Number(max.value)));
-        // Keep Min <= Max by moving the other one along.
-        if (lo > hi) {
-          if (moved === 'max') lo = hi;
-          else hi = lo;
-        }
-        void send(`line ${line.good} ${lo} ${hi} ${network} ${to.value}`).then(pollNetwork);
-      };
-      min.onchange = () => commit('min');
-      max.onchange = () => commit('max');
-      to.onchange = () => commit('to');
       const coming = netData?.coming[line.good] ?? 0;
       table.append(
         el(
@@ -2694,9 +2750,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           },
           el('td', {}, goodLabel(line.good)),
           el('td', {}, String(line.stock), coming > 0 ? el('span', { class: 'good' }, ` +${coming}`) : ''),
-          el('td', {}, min),
-          el('td', {}, max),
-          el('td', {}, to),
+          el('td', {}, edit.min),
+          el('td', {}, edit.max),
+          el('td', {}, edit.to),
         ),
       );
       shown.add(line.good);
@@ -2707,22 +2763,22 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       const add = el(
         'select',
         {},
-        el('option', { value: '' }, 'Add a stock line…'),
+        el('option', { value: '' }, 'Add a good…'),
         ...goods.map((g) => el('option', { value: g }, goodName(g))),
       );
-      const min = el('input', { type: 'number', min: 0, value: 10, title: 'Min', 'aria-label': 'Min' });
-      const max = el('input', { type: 'number', min: 0, value: 10, title: 'Max', 'aria-label': 'Max' });
-      const to = importSelect(false);
+      const edit = createLineEditor({
+        line: { min: 10, max: 10, toMax: false },
+        label: 'the new line',
+        onSet: () => undefined,
+      });
       const ok = el('button', {}, 'Set');
       ok.onclick = () => {
         if (!add.value) return;
         ok.blur();
-        const lo = Math.max(0, Math.floor(Number(min.value)));
-        const hi = Math.max(lo, Math.floor(Number(max.value)));
-        void send(`line ${add.value} ${lo} ${hi} ${network} ${to.value}`).then(pollNetwork);
+        void send(lineCommand(add.value, network, edit.value())).then(pollNetwork);
       };
       // A line of its own under the table: in a row of it, its wide controls would widen every column.
-      addLine = el('div', { class: 'add-line' }, add, min, max, to, ok);
+      addLine = el('div', { class: 'add-line' }, add, edit.min, edit.max, edit.to, ok);
     }
     if (netTab === 'lines') body.push(table, ...(addLine ? [addLine] : []));
     if (netTab === 'lines')
@@ -3144,6 +3200,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       renderStock();
       renderNetwork();
       renderLegend();
+      renderMinimap();
       refreshHighlights();
     },
     cancel: () => {
