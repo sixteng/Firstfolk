@@ -161,6 +161,91 @@ describe('logistics', () => {
     expect(s.pState.filter((st, i) => st !== Porter.Gone && s.pOnly?.[i] === smith).length).toBe(0);
   });
 
+  describe('depot upgrades with a cost', () => {
+    const COSTLY = {
+      depotLevels: [
+        { radius: 6, storage: 80, porterSlots: 4 },
+        {
+          radius: 8,
+          storage: 80,
+          porterSlots: 4,
+          upgradeCost: [
+            { good: 'planks', amount: 3 },
+            { good: 'stone', amount: 2 },
+          ],
+        },
+      ],
+    };
+
+    it('waits for its goods, then grows', () => {
+      const sim = makeSim({ logistics: COSTLY });
+      command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+      run(sim, 2);
+      command(sim, 'logistics/upgradeDepot', { depot: 0 });
+      run(sim, 50);
+      const s = log(sim);
+      expect(s.dLevel[0]).toBe(0);
+      const snap = () =>
+        (sim.snapshot().modules['logistics'] as { depots: { upgrading?: unknown; radius: number }[] }).depots[0]!;
+      expect(snap().upgrading).toEqual({ planks: { have: 0, need: 3 }, stone: { have: 0, need: 2 } });
+      // Asking again while it waits changes nothing.
+      command(sim, 'logistics/upgradeDepot', { depot: 0 });
+      // The goods lie on a doorstep in the area: porters bring them.
+      const { net } = p(sim);
+      const yard = net.addSite(34, 31);
+      net.offer(yard, 'planks', 5);
+      net.offer(yard, 'stone', 5);
+      run(sim, 1500);
+      expect(s.dLevel[0]).toBe(1);
+      expect(snap().upgrading).toBeUndefined();
+      expect(snap().radius).toBe(8);
+      // Porters cleared the pile into the depot; the upgrade took its share.
+      expect(units(p(sim).pickedUp, yard, 'planks')).toBe(5);
+      expect(net.stock(0, 'planks')).toBe(2);
+      expect(net.stock(0, 'stone')).toBe(3);
+    });
+
+    it("gets its goods from another depot's stock in the network", () => {
+      const sim = makeSim({ logistics: COSTLY });
+      command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+      command(sim, 'logistics/placeDepot', { col: 40, row: 30 });
+      run(sim, 2);
+      const s = log(sim);
+      expect(s.dNetwork[0]).toBe(s.dNetwork[1]);
+      add(s.dStock, 1, goodId(sim, 'planks'), 3);
+      add(s.dStock, 1, goodId(sim, 'stone'), 2);
+      command(sim, 'logistics/upgradeDepot', { depot: 0 });
+      run(sim, 2000);
+      expect(s.dLevel[0]).toBe(1);
+      expect(p(sim).net.stock(0, 'planks')).toBe(0);
+    });
+
+    it('pays from its own stock at once, and gives back what came when cancelled', () => {
+      const sim = makeSim({ logistics: COSTLY });
+      command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+      run(sim, 2);
+      const s = log(sim);
+      add(s.dStock, 0, goodId(sim, 'planks'), 3);
+      add(s.dStock, 0, goodId(sim, 'stone'), 1);
+      command(sim, 'logistics/upgradeDepot', { depot: 0 });
+      run(sim, 5);
+      expect(s.dLevel[0]).toBe(0);
+      expect(s.dUp?.[0]).toEqual([0, 1]);
+      const { net } = p(sim);
+      expect(net.stock(0, 'planks')).toBe(0);
+      command(sim, 'logistics/cancelDepotUpgrade', { depot: 0 });
+      run(sim, 5);
+      expect(s.dUp?.[0]).toEqual([]);
+      expect(net.stock(0, 'planks')).toBe(3);
+      expect(net.stock(0, 'stone')).toBe(1);
+      // Nothing more is asked for: stone that turns up later stays in stock.
+      add(s.dStock, 0, goodId(sim, 'stone'), 1);
+      run(sim, 5);
+      expect(net.stock(0, 'stone')).toBe(2);
+      expect(s.dLevel[0]).toBe(0);
+    });
+  });
+
   it('only stores goods a stock line pulls, and counts goods on the way in', () => {
     const sim = makeSim();
     command(sim, 'logistics/placeDepot', { col: 30, row: 30 });

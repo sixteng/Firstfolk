@@ -264,7 +264,15 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     upgradeCost: { good: string; amount: number }[];
   }[] = [];
   /** Depot sizes per depot type (the `depot-types` query; "depot" = the plain one), from level 0 up. */
-  let depotLevels: Record<string, { radius: number; storage: number; porterSlots: number }[]> = {};
+  let depotLevels: Record<
+    string,
+    {
+      radius: number;
+      storage: number;
+      porterSlots: number;
+      upgradeCost?: { good: string; amount: number }[];
+    }[]
+  > = {};
   /** A new depot's area radius per depot type, from the same query. */
   let depotRadius: Record<string, number> = {};
   /** What houses, depots and trade houses cost, by site kind. */
@@ -2084,11 +2092,13 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         const up = upgradeParts({
           level: d.level,
           levels: levels.length,
-          cost: [],
+          cost: (next?.upgradeCost ?? []).filter((c) => c.amount > 0),
           gives: next ? levelGains(now, next) : '',
           ...waitsFor(snap.logistics?.upgradeNeeds?.[d.level + 1], d.level + 2),
+          ...(d.upgrading ? { progress: d.upgrading } : {}),
+          ...withStock(networkStock(d.network)),
           upgrade: `upgrade-depot ${d.id}`,
-          cancel: '',
+          cancel: `cancel-upgrade-depot ${d.id}`,
         });
         body.push(...up.rows);
         actions.append(...up.actions);

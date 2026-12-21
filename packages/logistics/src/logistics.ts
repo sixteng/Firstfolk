@@ -130,6 +130,12 @@ export interface LogisticsState {
    * depot. Absent until one first is.
    */
   dOver?: number[];
+  /**
+   * Per depot while it waits for its upgrade's goods: units still to come, per
+   * entry of the next level's upgradeCost. Empty otherwise. Absent until the
+   * first upgrade that costs something.
+   */
+  dUp?: number[][];
 
   // Sites: building doorsteps (and each depot's own site).
   sCol: number[];
@@ -1105,6 +1111,7 @@ function removeDepot(s: LogisticsState, ctx: Ctx, d: number): void {
       s.pFinal[p] = -1;
     }
   }
+  if (s.dUp?.[d]) s.dUp[d] = [];
   s.dStaff[d] = 0;
   s.dGranted[d] = 0;
   s.dWanted[d] = 0;
@@ -1118,6 +1125,57 @@ function removeDepot(s: LogisticsState, ctx: Ctx, d: number): void {
   s.fields[d] = null;
   removeSite(s, ctx, s.dSite[d]!);
   recomputeNetworks(s, ctx);
+}
+
+/** What upgrading depot `d` to its next level costs, leaving out zero amounts. */
+function upgradeCostOf(s: LogisticsState, ctx: Ctx, d: number): { good: string; amount: number }[] {
+  const next = levelsOf(ctx, typeOf(s, d))[s.dLevel[d]! + 1];
+  return (next?.upgradeCost ?? []).filter((c) => c.amount > 0);
+}
+
+/** The depot grows a level: a larger area (and more porters if the level gives them). */
+function levelUp(s: LogisticsState, ctx: Ctx, d: number): void {
+  const before = level(s, ctx, d).porterSlots;
+  s.dLevel[d]!++;
+  if (s.dWanted[d] === before) s.dWanted[d] = level(s, ctx, d).porterSlots;
+  recomputeNetworks(s, ctx);
+  computeField(s, ctx, d);
+  emitBunks(s, ctx, d);
+}
+
+/** Stop an upgrade waiting for goods: what has come goes back into stock, the rest is no longer asked for. */
+function cancelUpgrade(s: LogisticsState, ctx: Ctx, d: number): void {
+  const need = s.dUp?.[d];
+  if (!need || need.length === 0 || s.dLevel[d]! < 0) return;
+  upgradeCostOf(s, ctx, d).forEach((c, i) => {
+    const g = goodId(s, c.good);
+    if (c.amount - need[i]! > 0) add(s.dStock, d, g, c.amount - need[i]!);
+    let left = need[i]!;
+    for (let r = s.rSite.length - 1; r >= 0 && left > 0; r--) {
+      if (s.rSite[r] !== s.dSite[d] || s.rGood[r] !== g) continue;
+      const n = Math.min(left, s.rOpen[r]!);
+      s.rOpen[r]! -= n;
+      left -= n;
+    }
+  });
+  s.dUp![d] = [];
+}
+
+/** An upgrade's goods: delivered and needed, per good. */
+function upgradeGoods(
+  s: LogisticsState,
+  ctx: Ctx,
+  d: number,
+): Record<string, { have: number; need: number }> | undefined {
+  const need = s.dUp?.[d];
+  if (!need || need.length === 0) return undefined;
+  const out: Record<string, { have: number; need: number }> = {};
+  upgradeCostOf(s, ctx, d).forEach((c, i) => {
+    const m = (out[c.good] ??= { have: 0, need: 0 });
+    m.need += c.amount;
+    m.have += c.amount - need[i]!;
+  });
+  return out;
 }
 
 function setMax(s: LogisticsState, network: number, g: number, max: number): void {
@@ -2031,6 +2089,8 @@ export interface DepotSnapshot {
   granted: number;
   wanted: number;
   priority: number;
+  /** While an upgrade waits for its goods: delivered and needed, per good. */
+  upgrading?: Record<string, { have: number; need: number }>;
   stock: Record<string, number>;
   /** Units on their way in to be stored here. */
   incoming: Record<string, number>;
@@ -2098,6 +2158,7 @@ function depotSnapshots(s: LogisticsState, ctx: Ctx): DepotSnapshot[] {
       granted: s.dGranted[d]!,
       wanted: s.dWanted[d]!,
       priority: s.dPriority[d]!,
+      ...(upgradeGoods(s, ctx, d) ? { upgrading: upgradeGoods(s, ctx, d)! } : {}),
       ...(networkNameOf(s, s.dNetwork[d]!) ? { networkName: networkNameOf(s, s.dNetwork[d]!) } : {}),
       stock,
       incoming,
@@ -2449,17 +2510,34 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       s.dWanted[id] = Math.max(0, Math.min(count, level(s, ctx, id).porterSlots));
       emitBunks(s, ctx, id);
     },
-    /** { depot }: next size: more storage, more porter slots, a larger area. */
+    /**
+     * { depot }: next size: a larger area (storage and porters come from
+     * add-ons). When the level has an upgradeCost, its goods are asked for
+     * first and the depot grows once they have all come.
+     */
     'logistics/upgradeDepot'(s, d, ctx) {
       const id = depotArg(s, d);
       if (id < 0 || id === s.hq || s.dLevel[id]! + 1 >= levelsOf(ctx, typeOf(s, id)).length) return;
       if (levelWaitsFor(s, ctx, s.dLevel[id]! + 1)) return;
-      const before = level(s, ctx, id).porterSlots;
-      s.dLevel[id]!++;
-      if (s.dWanted[id] === before) s.dWanted[id] = level(s, ctx, id).porterSlots;
-      recomputeNetworks(s, ctx);
-      computeField(s, ctx, id);
-      emitBunks(s, ctx, id);
+      if ((s.dUp?.[id]?.length ?? 0) > 0) return;
+      const cost = upgradeCostOf(s, ctx, id);
+      if (cost.length === 0) {
+        levelUp(s, ctx, id);
+        return;
+      }
+      s.dUp ??= [];
+      while (s.dUp.length < s.dLevel.length) s.dUp.push([]);
+      s.dUp[id] = cost.map((c) => c.amount);
+      for (const c of cost) {
+        s.rSite.push(s.dSite[id]!);
+        s.rGood.push(goodId(s, c.good));
+        s.rOpen.push(c.amount);
+      }
+    },
+    /** { depot }: stop an upgrade waiting for goods. What has come goes back into the depot's stock. */
+    'logistics/cancelDepotUpgrade'(s, d, ctx) {
+      const id = depotArg(s, d);
+      if (id >= 0) cancelUpgrade(s, ctx, id);
     },
     /**
      * { network, name }: name a network (the id is its lowest depot's). The name
@@ -2574,6 +2652,26 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
   },
 
   on: {
+    /** A depot's upgrade goods coming in; the level goes up once all have come. */
+    'network/delivered'(s, { site, good, amount }, ctx) {
+      if (!s.dUp) return;
+      const d = s.dSite.indexOf(site);
+      const need = d >= 0 ? s.dUp[d] : undefined;
+      if (!need || need.length === 0) return;
+      let left = amount;
+      upgradeCostOf(s, ctx, d).forEach((c, i) => {
+        if (c.good !== good || left === 0) return;
+        const n = Math.min(left, need[i]!);
+        need[i]! -= n;
+        left -= n;
+      });
+      // More than was asked for (it can't be, but never lose a unit): into stock.
+      if (left > 0) add(s.dStock, d, goodId(s, good), left);
+      if (need.every((n) => n === 0)) {
+        s.dUp[d] = [];
+        levelUp(s, ctx, d);
+      }
+    },
     'unlocks/milestone'(s, { name }, ctx) {
       // Only milestones a depot level waits for: without any, nothing is kept or hashed.
       if (!ctx.config.upgradeMilestones.includes(name)) return;
@@ -2678,6 +2776,11 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
     for (const path of s.pPath) h.bytes(path);
     if (s.pOnly) ints(s.pOnly);
     if (s.sStation) ints(s.sStation);
+    // Only games where an upgrade ever cost goods.
+    if (s.dUp) {
+      h.string('dUp').u32(s.dUp.length);
+      for (const row of s.dUp) ints(row);
+    }
     // Only games with named networks hash names: others hash as before.
     const named = Object.keys(s.netNames ?? {}).sort((a, b) => Number(a) - Number(b));
     if (named.length > 0) {
@@ -2799,9 +2902,15 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       ),
     },
     'upgrade-depot': {
-      help: 'Upgrade a depot: more storage, porter slots and a larger area',
+      help: 'Upgrade a depot to a larger area; porters bring the cost first if the level has one',
       usage: '<depot>',
       command: 'logistics/upgradeDepot',
+      parse: (args) => (maxArgs(args, 1), { depot: intArg(args, 0, 'depot') }),
+    },
+    'cancel-upgrade-depot': {
+      help: 'Stop a depot upgrade waiting for goods; what has come goes back into its stock',
+      usage: '<depot>',
+      command: 'logistics/cancelDepotUpgrade',
       parse: (args) => (maxArgs(args, 1), { depot: intArg(args, 0, 'depot') }),
     },
     priority: {

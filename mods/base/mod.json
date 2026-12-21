@@ -256,8 +256,24 @@
       "profile": "porter",
       "depotLevels": [
         { "radius": 6, "storage": 40, "porterSlots": 2 },
-        { "radius": 8, "storage": 40, "porterSlots": 2 },
-        { "radius": 10, "storage": 40, "porterSlots": 2 }
+        {
+          "radius": 8,
+          "storage": 40,
+          "porterSlots": 2,
+          "upgradeCost": [
+            { "good": "planks", "amount": 4 },
+            { "good": "stone", "amount": 2 }
+          ]
+        },
+        {
+          "radius": 10,
+          "storage": 40,
+          "porterSlots": 2,
+          "upgradeCost": [
+            { "good": "planks", "amount": 6 },
+            { "good": "stone", "amount": 4 }
+          ]
+        }
       ],
       "foundAtStart": false,
       "depotTypes": [
@@ -265,7 +281,15 @@
           "type": "mountain-depot",
           "levels": [
             { "radius": 5, "storage": 30, "porterSlots": 2 },
-            { "radius": 6, "storage": 30, "porterSlots": 2 }
+            {
+              "radius": 6,
+              "storage": 30,
+              "porterSlots": 2,
+              "upgradeCost": [
+                { "good": "planks", "amount": 3 },
+                { "good": "stone", "amount": 5 }
+              ]
+            }
           ]
         },
         {

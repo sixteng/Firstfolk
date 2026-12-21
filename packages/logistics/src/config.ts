@@ -5,6 +5,12 @@ export interface DepotLevel {
   /** Goods the depot can hold, counting goods on their way in. */
   storage: number;
   porterSlots: number;
+  /**
+   * What upgrading to this level costs (not used on level 0). Porters bring
+   * it to the depot; the level goes up once all of it has come. Empty or
+   * missing = the upgrade is free and instant.
+   */
+  upgradeCost?: { good: string; amount: number }[];
 }
 
 /**
@@ -176,6 +182,10 @@ export function checkConfig(c: LogisticsConfig): void {
   for (const l of [...c.depotLevels, ...c.depotTypes.flatMap((t) => t.levels), c.hq]) {
     if (!natural(l.radius) || !natural(l.storage) || !natural(l.porterSlots)) {
       throw new Error('logistics: depot level values must be non-negative integers');
+    }
+    for (const c of l.upgradeCost ?? []) {
+      if (typeof c.good !== 'string' || c.good === '' || !natural(c.amount))
+        throw new Error('logistics: an upgradeCost entry needs a good and a non-negative whole amount');
     }
   }
   if (
