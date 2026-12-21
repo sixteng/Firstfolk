@@ -23,7 +23,7 @@ export interface CatalogRecipe {
   /** Ticks one worker needs for one batch, without a ration bonus. */
   workTicks: number;
   /** One alternative from every slot, best first. */
-  inputs: { good: string; amount: number }[][];
+  inputs: { good: string; amount: number; onlyAtMax?: string }[][];
   outputs: { good: string; amount: number }[];
   byproducts: { good: string; amount: number }[];
   /** Map resource it works ("forest"); empty when none. */

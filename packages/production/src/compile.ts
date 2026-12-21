@@ -5,6 +5,8 @@ export interface LocalAmount {
   good: string;
   local: number;
   amount: number;
+  /** Used only while this good is at its Max (or the recipe making it is off). */
+  onlyAtMax?: string;
 }
 
 export interface CompiledRecipe {
@@ -81,7 +83,12 @@ export function compileProduction(data: ProductionData, toolGoods: readonly stri
     const doorstepGoods = [...outGoods].sort();
     const inLocal = (slots: InputSlot[]) =>
       slots.map((slot) =>
-        slot.map((a) => ({ good: a.good, amount: a.amount, local: bufferGoods.indexOf(a.good) })),
+        slot.map((a) => ({
+          good: a.good,
+          amount: a.amount,
+          local: bufferGoods.indexOf(a.good),
+          ...(a.onlyAtMax ? { onlyAtMax: a.onlyAtMax } : {}),
+        })),
       );
     const outLocal = (list: { good: string; amount: number }[]) =>
       list.map((a) => ({ good: a.good, amount: a.amount, local: doorstepGoods.indexOf(a.good) }));

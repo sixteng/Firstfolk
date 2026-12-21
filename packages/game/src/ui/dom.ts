@@ -155,6 +155,8 @@ export const UI_CSS = `
 .ui-panel .recipe .alts { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px 4px; padding: 0 3px; border: 1px dashed var(--ff-plank); border-radius: 6px; max-width: 100%; box-sizing: border-box; }
 .ui-panel .recipe .arrow { font-weight: 700; padding: 0 2px; }
 .ui-panel .recipe-row.current { border-right: 3px solid var(--ff-grass-dark); padding-right: 5px; }
+.ui-panel .recipe-row.off .recipe { opacity: 0.45; }
+.ui-panel .recipe-row label.check { display: inline-flex; align-items: center; gap: 2px; justify-content: flex-end; }
 .ui-panel .recipe-note { text-align: right; font-size: 11px; line-height: 1.2; }
 .ui-panel .upgrade-note { font-size: 12px; line-height: 1.3; margin: 2px 0 0; }
 .ui-panel .actions button:disabled { cursor: help; }

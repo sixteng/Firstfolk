@@ -10,6 +10,14 @@ export interface RecipeHelpers {
   row(label: string, ...value: (Node | string)[]): HTMLElement;
   /** A good's amount, picture and name: "1 [wheat] Wheat". */
   goodNamed(good: string, amount: number | string): HTMLElement;
+  /** A good's name, for notes. */
+  goodName?(good: string): string;
+}
+
+/** On/off switches for a building with more than one recipe. */
+export interface RecipeSwitches {
+  off: readonly string[];
+  set(recipe: string, on: boolean): void;
 }
 
 /** Work hours for a number of ticks: "12 h", "1.5 h". */
@@ -36,7 +44,19 @@ export function recipeLine(r: CatalogRecipe, h: RecipeHelpers): HTMLElement {
                 'span',
                 { class: 'alts' },
                 ...join(
-                  slot.map((a) => h.goodNamed(a.good, a.amount)),
+                  slot.map((a) =>
+                    a.onlyAtMax
+                      ? el(
+                          'span',
+                          {
+                            class: 'waits',
+                            title: `Only once ${h.goodName?.(a.onlyAtMax) ?? a.onlyAtMax} is at its Max (or switched off here)`,
+                          },
+                          h.goodNamed(a.good, a.amount),
+                          el('span', { class: 'dim' }, '*'),
+                        )
+                      : h.goodNamed(a.good, a.amount),
+                  ),
                   ' or ',
                 ),
               ),
@@ -74,20 +94,51 @@ export function recipeRows(
   current: string | null,
   ticksPerDay: number,
   h: RecipeHelpers,
+  switches?: RecipeSwitches,
 ): Node[] {
   if (recipes.length === 0) return [];
+  const onCount = recipes.filter((r) => !switches?.off.includes(r.id)).length;
   return recipes.map((r, i) => {
     const notes = [`${workHours(r.workTicks, ticksPerDay)} of work per batch`];
     if (r.season) notes.push(`${r.season} only`);
     if (r.inputs.length > 0 && r.resource) notes.push(`works ${resourceName(r.resource).toLowerCase()}`);
+    for (const slot of r.inputs)
+      for (const a of slot)
+        if (a.onlyAtMax)
+          notes.push(
+            `* ${h.goodName?.(a.good) ?? a.good} only once ${h.goodName?.(a.onlyAtMax) ?? a.onlyAtMax} is at Max`,
+          );
+    const off = switches?.off.includes(r.id) ?? false;
+    let head: Node = recipeLine(r, h);
+    if (switches && recipes.length > 1) {
+      const box = el('input', { type: 'checkbox' }) as HTMLInputElement;
+      box.checked = !off;
+      // The last recipe on stays on: set the workers to 0 to stop the building.
+      box.disabled = !off && onCount <= 1;
+      box.onchange = () => switches.set(r.id, box.checked);
+      head = el(
+        'label',
+        {
+          class: 'check',
+          title: box.disabled
+            ? 'At least one recipe stays on. Set the workers to 0 to stop the building.'
+            : off
+              ? 'Switched off: tick to make this again'
+              : 'Untick to stop making this here',
+        },
+        box,
+        ' ',
+        head,
+      );
+    }
     const line = el(
       'div',
       {
-        class: `recipe-row${recipes.length > 1 && r.id === current ? ' current' : ''}`,
+        class: `recipe-row${recipes.length > 1 && r.id === current ? ' current' : ''}${off ? ' off' : ''}`,
         ...(recipes.length > 1 && r.id === current ? { title: 'Working on this one now' } : {}),
       },
-      recipeLine(r, h),
-      el('div', { class: 'dim recipe-note' }, notes.join(' · ')),
+      head,
+      el('div', { class: 'dim recipe-note' }, off ? 'Switched off' : notes.join(' · ')),
     );
     return h.row(i === 0 ? (recipes.length > 1 ? 'Recipes' : 'Recipe') : '', line);
   });

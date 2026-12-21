@@ -807,7 +807,8 @@
           },
           {
             "good": "logs",
-            "amount": 1
+            "amount": 1,
+            "onlyAtMax": "planks"
           }
         ]
       ],

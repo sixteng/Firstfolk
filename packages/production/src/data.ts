@@ -59,6 +59,12 @@ export type BuildingUnlock = 'inputs' | 'start' | { deposit: string } | { event:
 export interface Amount {
   good: string;
   amount: number;
+  /**
+   * Input alternatives only: used only while the network holds its Max of
+   * this good (or the building's recipe for it is switched off), e.g. a
+   * sawmill burns logs into firewood only once planks are at Max.
+   */
+  onlyAtMax?: string;
 }
 
 /** One input slot: alternatives in order of preference. The building uses the best one it can get. */
@@ -195,7 +201,13 @@ class Reader {
         this.problems.push(`${where}: ${key}[${i}] must be a list of alternatives`);
         return [];
       }
-      return this.amounts(slot, `${where} ${key}[${i}]`);
+      const list = this.amounts(slot, `${where} ${key}[${i}]`);
+      slot.forEach((item, j) => {
+        if (!isObj(item) || item['onlyAtMax'] === undefined) return;
+        const gate = this.str(item, 'onlyAtMax', `${where} ${key}[${i}][${j}]`);
+        if (gate && list[j]) list[j].onlyAtMax = gate;
+      });
+      return list;
     });
   }
 
@@ -281,7 +293,8 @@ export const byId = (a: { id: string }, b: { id: string }): number =>
 
 /** The file contents for a mod's own data. Optional fields are left out when they hold their default. */
 export function serializeProduction(data: ProductionData): unknown {
-  const amounts = (list: Amount[]) => list.map((a) => ({ good: a.good, amount: a.amount }));
+  const amounts = (list: Amount[]) =>
+    list.map((a) => ({ good: a.good, amount: a.amount, ...(a.onlyAtMax ? { onlyAtMax: a.onlyAtMax } : {}) }));
   return {
     goods: [...data.goods].sort(byId).map((g) => ({
       id: g.id,

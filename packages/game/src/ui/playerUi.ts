@@ -1821,7 +1821,16 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         body.push(
           statusRow,
           making,
-          ...recipeRows(catalog.recipes(b.type), b.recipe, snap.time?.ticksPerDay ?? 600, { row, goodNamed }),
+          ...recipeRows(
+            catalog.recipes(b.type),
+            b.recipe,
+            snap.time?.ticksPerDay ?? 600,
+            { row, goodNamed, goodName },
+            {
+              off: b.recipesOff ?? [],
+              set: (recipe, on) => void send(`recipe ${b.id} ${recipe} ${on ? 'on' : 'off'}`).then(() => pollDetail()),
+            },
+          ),
           row('Fed', b.rationTier ? tierName(b.rationTier) : '—'),
           row(
             'Ration cap',

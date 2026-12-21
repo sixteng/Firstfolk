@@ -60,7 +60,11 @@ export function validateProduction(data: ProductionData, options: ValidateOption
     slots.forEach((slot, i) => {
       if (slot.length === 0) error(kind, id, `${what} slot ${i + 1} has no alternatives`);
       checkAmounts(kind, id, what, slot);
-      for (const a of slot) used.add(a.good);
+      for (const a of slot) {
+        used.add(a.good);
+        if (a.onlyAtMax !== undefined && !goods.has(a.onlyAtMax))
+          error(kind, id, `${what} waits for the Max of unknown good "${a.onlyAtMax}"`);
+      }
     });
   };
 

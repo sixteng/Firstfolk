@@ -255,6 +255,11 @@ export interface ProductionState {
    */
   areas?: Map<number, { col: number; row: number }>;
   /**
+   * Recipes the player switched off: building id → bit mask over its type's
+   * recipes. Absent until the first; a building never has all of them off.
+   */
+  recipesOff?: Map<number, number>;
+  /**
    * Other modules' construction sites (houses, depots, trade houses), one
    * array per field like buildings. `cSite` is -1 once finished or cancelled.
    */
@@ -317,6 +322,8 @@ export interface BuildingSnapshot {
   stationPorters?: number;
   /** The middle of its work area, if the player moved it off the building. */
   area?: { col: number; row: number };
+  /** Recipes the player switched off, by id. Left out when none. */
+  recipesOff?: string[];
 }
 
 /** Another module's site while it is being built. */
@@ -594,6 +601,34 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     return false;
   }
 
+  function recipeOff(s: ProductionState, b: number, r: number): boolean {
+    return ((s.recipesOff?.get(b) ?? 0) & (1 << r)) !== 0;
+  }
+
+  /**
+   * A recipe's slots without the alternatives that must wait: those used only
+   * while a good is at its Max, unless the building's recipe for that good is
+   * switched off. Returns the slots themselves when nothing waits.
+   */
+  function usableSlots(
+    s: ProductionState,
+    b: number,
+    slots: LocalAmount[][],
+    net: NetworkService,
+    network: number,
+  ): LocalAmount[][] {
+    if (!slots.some((slot) => slot.some((a) => a.onlyAtMax))) return slots;
+    const type = s.tables.buildings[s.type[b]!]!;
+    const free = (good: string): boolean => {
+      const r = type.recipes.findIndex((x) => x.outputs[0]?.good === good);
+      if (r >= 0 && recipeOff(s, b, r)) return true;
+      const local = type.doorstepGoods.indexOf(good);
+      const waiting = local >= 0 ? s.doorstep[b]![local]! : 0;
+      return net.stock(network, good) + waiting >= net.target(network, good);
+    };
+    return slots.map((slot) => slot.filter((a) => !a.onlyAtMax || free(a.onlyAtMax)));
+  }
+
   function atMax(
     s: ProductionState,
     b: number,
@@ -643,6 +678,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     let reason: Status = Status.AtMax;
     for (let r = 0; r < type.recipes.length; r++) {
       const recipe = type.recipes[r]!;
+      if (recipeOff(s, b, r)) continue;
       let why: Status | null = null;
       if (recipe.season && recipe.season !== season) why = Status.OutOfSeason;
       else if (recipe.outputs.length > 0 && atMax(s, b, net, network, recipe.outputs[0]!)) why = Status.AtMax;
@@ -652,7 +688,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         if (reason === Status.AtMax) reason = why;
         continue;
       }
-      const picked = pickAll(s, b, recipe.slots, network);
+      const picked = pickAll(s, b, usableSlots(s, b, recipe.slots, net, network), network);
       if (!picked) {
         if (reason === Status.AtMax) reason = Status.WaitingForInputs;
         continue;
@@ -752,12 +788,15 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
       if (chosen) target[chosen.local] = Math.max(target[chosen.local]!, chosen.amount * units);
     };
 
-    for (const recipe of type.recipes) {
-      if (recipe.season && recipe.season !== season) continue;
-      if (recipe.outputs.length > 0 && atMax(s, b, net, network, recipe.outputs[0]!)) continue;
+    type.recipes.forEach((recipe, r) => {
+      if (recipeOff(s, b, r)) return;
+      if (recipe.season && recipe.season !== season) return;
+      if (recipe.outputs.length > 0 && atMax(s, b, net, network, recipe.outputs[0]!)) return;
       const cycles = ctx.config.bufferCycles + extBonus(s, b, ctx.config, 'bufferBonus');
-      for (const slot of recipe.slots) want(slot, cycles * workers);
-    }
+      for (const slot of usableSlots(s, b, recipe.slots, net, network)) {
+        if (slot.length > 0) want(slot, cycles * workers);
+      }
+    });
     if (type.rations && type.meals.length > 0) {
       const cap = Math.min(capOf(s, b, network, ctx), type.meals.length - 1);
       if (cap >= 0) for (const slot of type.meals[cap]!) want(slot, workers);
@@ -1160,6 +1199,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         );
         s.bySite.delete(s.site[b]!);
         s.areas?.delete(b);
+        s.recipesOff?.delete(b);
         s.type[b] = REMOVED;
         s.workers[b] = 0;
         s.workersWanted[b] = 0;
@@ -1249,6 +1289,25 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         const e = ctx.config.extensions.findIndex((x) => x.id === d['extension']);
         if (e < 0 || !s.ext[b]!.includes(e)) return;
         changeExtensions(s, b, ctx, () => (s.ext[b] = s.ext[b]!.filter((x) => x !== e)));
+      },
+
+      /**
+       * { id, recipe, on } — switch one of a building's recipes on or off,
+       * e.g. a sawmill making only planks. The last recipe on stays on (set
+       * the workers to 0 to stop a building). A cycle under way finishes.
+       */
+      'production/setRecipe'(s, d) {
+        if (!isObj(d) || !alive(s, d['id']) || typeof d['recipe'] !== 'string' || typeof d['on'] !== 'boolean')
+          return;
+        const b = d['id'];
+        const type = s.tables.buildings[s.type[b]!]!;
+        const r = type.recipes.findIndex((x) => x.id === d['recipe']);
+        if (r < 0 || type.recipes.length > 30) return;
+        const old = s.recipesOff?.get(b) ?? 0;
+        const mask = d['on'] ? old & ~(1 << r) : old | (1 << r);
+        if (mask === (1 << type.recipes.length) - 1) return;
+        if (mask === 0) s.recipesOff?.delete(b);
+        else (s.recipesOff ??= new Map()).set(b, mask);
       },
 
       /** { network, building: type id, tier: tier id } — ration cap for a building type in a network. */
@@ -1346,6 +1405,17 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
           maxArgs(args, 2),
           { id: intArg(args, 0, 'id'), extension: wordArg(args, 1, 'extension') }
         ),
+      },
+      recipe: {
+        help: "Switch one of a building's recipes on or off (e.g. a sawmill's planks or firewood)",
+        usage: '<id> <recipe> <on|off>',
+        command: 'production/setRecipe',
+        parse(args) {
+          maxArgs(args, 3);
+          const flag = wordArg(args, 2, 'on|off');
+          if (flag !== 'on' && flag !== 'off') throw new Error('Third argument must be on or off');
+          return { id: intArg(args, 0, 'id'), recipe: wordArg(args, 1, 'recipe'), on: flag === 'on' };
+        },
       },
       ration: {
         help: 'Ration cap for a building type in a network',
@@ -1825,6 +1895,11 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
           h.i32(b).i32(s.areas!.get(b)!.col).i32(s.areas!.get(b)!.row),
         );
       }
+      // Only games where the player switched a recipe off.
+      if (s.recipesOff && s.recipesOff.size > 0) {
+        h.string('recipesOff');
+        hashSorted(h, [...s.recipesOff.keys()], (b) => h.i32(b).i32(s.recipesOff!.get(b)!));
+      }
       h.u32(s.milestones.length);
       for (const m of s.milestones) h.u32(hashString(m));
       hashSorted(h, [...s.rationCaps.keys()], (k) => h.i32(k).i32(s.rationCaps.get(k)!));
@@ -2032,6 +2107,8 @@ function buildingInfo(s: ProductionState, b: number, config: ProductionConfig): 
   if (s.station[b]! > 0) site.stationPorters = s.station[b]!;
   const area = s.areas?.get(b);
   if (area) site.area = { ...area };
+  const off = s.recipesOff?.get(b) ?? 0;
+  if (off) site.recipesOff = def.recipes.filter((_, r) => (off & (1 << r)) !== 0).map((r) => r.id);
   return {
     ...site,
     id: b,

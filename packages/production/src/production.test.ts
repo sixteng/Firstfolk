@@ -364,6 +364,76 @@ describe('production', () => {
     expect(building(sim).status).toBe(Status.AtMax);
   });
 
+  describe('sawmill planks first', () => {
+    /** The base game's sawmill: firewood from offcuts, or from logs only once planks are at Max. */
+    const sawmillData = (): ProductionData => ({
+      ...DATA,
+      recipes: DATA.recipes.map((r) =>
+        r.id === 'firewood'
+          ? { ...r, building: 'sawmill', inputs: [[g('offcuts', 2), { ...g('logs'), onlyAtMax: 'planks' }]] }
+          : r,
+      ),
+    });
+
+    it('turns logs into planks, not firewood, while planks are below their Max', () => {
+      const sim = makeSim({}, sawmillData());
+      command(sim, 'network/setLine', { network: 0, good: 'planks', min: 40, max: 40 });
+      command(sim, 'network/setLine', { network: 0, good: 'firewood', min: 100, max: 100 });
+      command(sim, 'network/addStock', { network: 0, good: 'logs', amount: 10 });
+      place(sim, 'sawmill');
+      run(sim, 400);
+      // Every log went into planks; firewood came only from the offcuts.
+      expect(stock(sim, 'planks')).toBe(20);
+      expect(stock(sim, 'firewood') % 2).toBe(0);
+      expect(stock(sim, 'firewood')).toBeLessThanOrEqual(10);
+    });
+
+    it('burns logs into firewood once planks are at their Max', () => {
+      const sim = makeSim({}, sawmillData());
+      command(sim, 'network/setLine', { network: 0, good: 'planks', min: 10, max: 10 });
+      command(sim, 'network/setLine', { network: 0, good: 'firewood', min: 20, max: 20 });
+      command(sim, 'network/addStock', { network: 0, good: 'planks', amount: 10 });
+      command(sim, 'network/addStock', { network: 0, good: 'logs', amount: 100 });
+      place(sim, 'sawmill');
+      run(sim, 300);
+      expect(stock(sim, 'planks')).toBe(10);
+      expect(stock(sim, 'firewood')).toBe(20);
+    });
+
+    it('makes only what the player leaves switched on', () => {
+      const sim = makeSim({}, sawmillData());
+      command(sim, 'network/setLine', { network: 0, good: 'planks', min: 100, max: 100 });
+      command(sim, 'network/setLine', { network: 0, good: 'firewood', min: 100, max: 100 });
+      command(sim, 'network/addStock', { network: 0, good: 'logs', amount: 10 });
+      place(sim, 'sawmill');
+      command(sim, 'production/setRecipe', { id: 0, recipe: 'planks', on: false });
+      run(sim, 300);
+      // Planks off: logs go to firewood although planks are far below Max.
+      expect(stock(sim, 'planks')).toBe(0);
+      expect(stock(sim, 'firewood')).toBe(20);
+      expect(building(sim).recipesOff).toEqual(['planks']);
+      // The last recipe on stays on.
+      command(sim, 'production/setRecipe', { id: 0, recipe: 'firewood', on: false });
+      sim.step();
+      expect(building(sim).recipesOff).toEqual(['planks']);
+      command(sim, 'production/setRecipe', { id: 0, recipe: 'planks', on: true });
+      sim.step();
+      expect(building(sim).recipesOff).toBeUndefined();
+    });
+
+    it('changes the hash only once a recipe is switched off', () => {
+      const a = makeSim({}, sawmillData());
+      const b = makeSim({}, sawmillData());
+      place(a, 'sawmill');
+      place(b, 'sawmill');
+      expect(a.hash()).toBe(b.hash());
+      command(b, 'production/setRecipe', { id: 0, recipe: 'firewood', on: false });
+      b.step();
+      a.step();
+      expect(a.hash()).not.toBe(b.hash());
+    });
+  });
+
   it('falls back when a leftover of the preferred input is too little for a cycle', () => {
     // Regression: a sawmill holding 1 offcut (it needs 2) kept asking for offcuts
     // nobody had, and never took the logs in stock. No firewood all winter.
