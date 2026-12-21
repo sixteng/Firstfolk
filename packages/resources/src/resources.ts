@@ -468,6 +468,21 @@ export const resourcesModule = defineModule<ResourcesState, ResourcesConfig>({
         }
       },
       areaRange: (resource) => s.sources.get(resource)?.areaRange ?? 0,
+      facing(resource, col, row) {
+        const source = s.sources.get(resource);
+        if (source?.kind !== 'deposit' && source?.kind !== 'fish') return null;
+        // Any season: a fisher faces its lake in winter too.
+        const at = (x: number, y: number) =>
+          source.kind === 'fish' ? f.waterBody.get(x, y) > 0 : f.workable(source, x, y, '');
+        let best: { col: number; row: number } | null = null;
+        let bestDistance = source.reach + 1;
+        f.around(col, row, source.reach, (x, y, d) => {
+          if (d === 0 || d >= bestDistance || !at(x, y)) return;
+          best = { col: x, row: y };
+          bestDistance = d;
+        });
+        return best;
+      },
       claim(resource, col, row, held) {
         if (s.sources.get(resource)?.kind !== 'terrain') return;
         const c = s.claims;

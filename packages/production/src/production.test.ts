@@ -937,6 +937,75 @@ function firewoodInBuffer(sim: Simulation): number {
   return s.buffer[0]![local]!;
 }
 
+describe('facing on placement', () => {
+  /** Resources that are everywhere, with something to face at a fixed tile. */
+  const facingResources = (target: { col: number; row: number }) =>
+    defineModule<null, object>({
+      id: 'facingResources',
+      provides: ['resources'],
+      defaults: {},
+      init: () => null,
+      provide: () => ({
+        resources: {
+          canWork: () => true,
+          take() {},
+          placeCheck: () => null,
+          facing: (resource) => (resource === 'anywhere' ? target : null),
+        },
+      }),
+      hash() {},
+    });
+
+  function sim(target: { col: number; row: number }): Simulation {
+    return new Simulation({
+      seed: 1,
+      modules: [
+        timeModule,
+        worldModule,
+        facingResources(target),
+        fixedWorkforceModule,
+        instantNetworkModule,
+        createProductionModule(DATA),
+      ],
+      config: [
+        {
+          time: { ticksPerDay: TICKS_PER_DAY, daysPerSeason: 10 },
+          world: { widthChunks: 1, heightChunks: 1, generator: 'flat' },
+          instantNetwork: { defaultMax: 1000, startStock: [g('tools', 20)] },
+        },
+      ],
+    });
+  }
+  /** The turn the building was placed with (its site's, as the network was told). */
+  const rotationAt = (sim: Simulation) => net(sim).siteRotation?.[0];
+
+  it('turns a mine to face its find, and a given turn still wins', () => {
+    // The find lies due east: door east (direction 0) = rotation 2.
+    const a = sim({ col: 13, row: 10 });
+    expect((a.query('can-place', ['mine', '10', '10']) as { rotation: number }).rotation).toBe(2);
+    command(a, 'production/place', { building: 'mine', col: 10, row: 10 });
+    a.step();
+    expect(rotationAt(a)).toBe(2);
+    // Due west: door west (direction 3) = rotation 5.
+    const b = sim({ col: 6, row: 10 });
+    command(b, 'production/place', { building: 'mine', col: 10, row: 10 });
+    b.step();
+    expect(rotationAt(b)).toBe(5);
+    // The player's own turn is kept.
+    const c = sim({ col: 13, row: 10 });
+    command(c, 'production/place', { building: 'mine', col: 10, row: 10, rotation: 0 });
+    c.step();
+    expect(rotationAt(c)).toBe(0);
+  });
+
+  it('leaves buildings with nothing to face to World', () => {
+    const a = sim({ col: 13, row: 10 });
+    command(a, 'production/place', { building: 'sawmill', col: 10, row: 10 });
+    a.step();
+    expect(rotationAt(a)).toBeUndefined();
+  });
+});
+
 describe('construction', () => {
   const site = () =>
     makeSim({

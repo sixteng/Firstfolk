@@ -126,6 +126,12 @@ export interface ResourceService {
    * be moved for this resource. 0, or no answer at all: it works around itself.
    */
   areaRange?(resource: string): number;
+  /**
+   * Optional: the tile a building at (col, row) working this resource should
+   * face: the nearest deposit or water in its reach, whatever the season. Null
+   * when there is none, or for resources spread all around (trees, fields).
+   */
+  facing?(resource: string, col: number, row: number): { col: number; row: number } | null;
 }
 
 export interface SiteGoods {

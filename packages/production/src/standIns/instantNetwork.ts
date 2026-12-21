@@ -31,6 +31,8 @@ export interface InstantNetworkState {
   stock: Map<string, number>;
   /** Key as for stock: the Max set by a line. */
   max: Map<string, number>;
+  /** The turn each site was added with (undefined = none), for tests. Not hashed: it changes nothing here. */
+  siteRotation?: (number | undefined)[];
 }
 
 const key = (network: number, good: string) => `${network}|${good}`;
@@ -67,8 +69,9 @@ export const instantNetworkModule = defineModule<InstantNetworkState, InstantNet
 
   provide: (s, ctx) => ({
     network: {
-      addSite(col) {
+      addSite(col, _row, rotation) {
         const width = ctx.config.networkWidth;
+        (s.siteRotation ??= [])[s.siteNetwork.length] = rotation;
         s.siteNetwork.push(width > 0 ? Math.floor(col / width) : 0);
         return s.siteNetwork.length - 1;
       },

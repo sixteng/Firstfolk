@@ -14,7 +14,7 @@ import {
   wordArg,
 } from '@game/sim';
 import type {} from '@game/time';
-import { hexDistance, offsetToAxial } from '@game/world';
+import { hexDistance, offsetSteps, offsetToAxial } from '@game/world';
 import { compileProduction, type CompiledBuilding, type CompiledData, type LocalAmount } from './compile';
 import { serializeProduction, type ProductionData } from './data';
 import type { NetworkService, ResourceService, WorkforceService } from './interfaces';
@@ -1093,11 +1093,13 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         if (!isObj(d) || typeof d['building'] !== 'string' || !isInt(d['col']) || !isInt(d['row'])) return;
         const type = s.tables.buildingIndex.get(d['building']);
         if (type === undefined) return;
-        const rotation = rotationOf(d);
-        if (rotation === null) return;
+        const turn = rotationOf(d);
+        if (turn === null) return;
+        const def = s.tables.buildings[type]!;
+        // No turn given: a mine, quarry or fisher faces what it works.
+        const rotation = turn ?? facingResource(def, d['building'], d['col'], d['row'], ctx);
         const world = ctx.service('world');
         if (!world.permitBuild(d['col'], d['row'], 'building', d['building'], rotation)) return;
-        const def = s.tables.buildings[type]!;
         const veto = resourceVeto(def, d['col'], d['row'], ctx.service('resources'));
         if (veto !== null) {
           world.rejectBuild(d['col'], d['row'], 'building', veto);
@@ -1469,7 +1471,9 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
           if (type === undefined) throw new Error(`Unknown building "${id}"`);
           const col = intArg(args, 1, 'col');
           const row = intArg(args, 2, 'row');
-          const { rotation } = rotationArg(args, 3);
+          const turn = rotationArg(args, 3).rotation;
+          const rotation =
+            turn ?? facingResource(s.tables.buildings[type]!, id, col, row, ctx);
           const world = ctx.service('world');
           const reason =
             world.canBuild(col, row, 'building', id, rotation) ??
@@ -2061,6 +2065,44 @@ function siteInfo(s: ProductionState, c: number, config: ProductionConfig): Site
     builders: s.cBuilders[c]!,
     materials,
   };
+}
+
+/**
+ * The way a mine, quarry or fisher placed without a turn should stand: its
+ * door toward the nearest deposit or water its recipes work, or the nearest
+ * direction to that whose door is free. Undefined (World picks the door) when
+ * it works no such resource, none is in reach, or no turn is allowed here.
+ */
+function facingResource(
+  def: CompiledBuilding,
+  id: string,
+  col: number,
+  row: number,
+  ctx: Ctx,
+): number | undefined {
+  const resources = ctx.service('resources');
+  if (!resources.facing) return undefined;
+  let target: { col: number; row: number } | null = null;
+  for (const r of def.recipes) if (r.resource && !target) target = resources.facing(r.resource, col, row);
+  if (!target) return undefined;
+  // Cube coordinates: the direction that points most nearly at the target scores highest.
+  const here = offsetToAxial(col, row);
+  const there = offsetToAxial(target.col, target.row);
+  const [dq, dr] = [there.q - here.q, there.r - here.r];
+  const steps = offsetSteps(row);
+  const score = (d: number) => {
+    const n = offsetToAxial(col + steps[d]![0], row + steps[d]![1]);
+    const [q, r] = [n.q - here.q, n.r - here.r];
+    return q * dq + r * dr + (q + r) * (dq + dr);
+  };
+  // Ties go the way World itself prefers a door (front to the camera first).
+  const order = [4, 5, 3, 0, 2, 1].sort((a, b) => score(b) - score(a));
+  const world = ctx.service('world');
+  for (const door of order) {
+    const rotation = (door + 2) % 6;
+    if (world.canBuild(col, row, 'building', id, rotation) === null) return rotation;
+  }
+  return undefined;
 }
 
 /** What a building type costs to put up: its data, or the config's defaults when the data gives none. */

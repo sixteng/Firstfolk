@@ -211,6 +211,23 @@ describe('resources', () => {
     expect(resources.canWork('water-body', shore.col, shore.row)).toBe(true);
   });
 
+  it('names the nearest water or find to face, frozen or not, and nothing for spread-out resources', () => {
+    const { sim, state, resources } = makeSim('continents');
+    const { water, shore } = shoreOf(state);
+    const winter = 3 * DAYS_PER_SEASON * TICKS_PER_DAY;
+    while (sim.tick <= winter) sim.step();
+    expect(resources.canWork('water-body', shore.col, shore.row)).toBe(false);
+    const faced = resources.facing!('water-body', shore.col, shore.row)!;
+    expect(state.waterBody.get(faced.col, faced.row)).toBeGreaterThan(0);
+    // The shore touches water, so the nearest is a neighbour.
+    expect(hexDistance(offsetToAxial(faced.col, faced.row), offsetToAxial(shore.col, shore.row))).toBe(1);
+    expect(water).toBeDefined();
+    const at = find(state, (c, r) => state.deposits.get(c, r) !== undefined);
+    expect(resources.facing!('stone-deposit', at.col + 1, at.row)).toEqual(at);
+    expect(resources.facing!('forest', at.col + 1, at.row)).toBeNull();
+    expect(resources.facing!('field', at.col + 1, at.row)).toBeNull();
+  });
+
   it('explains in the console why water cannot be fished', () => {
     const { sim, state } = makeSim('continents');
     const { water, shore } = shoreOf(state);
