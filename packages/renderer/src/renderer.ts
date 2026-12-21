@@ -185,6 +185,24 @@ export interface FrameSnapshot {
   mineralFinds?: Int32Array;
 }
 
+/**
+ * The map from above, for the minimap: the whole map coarsely, and a sharper
+ * square for every chunk the camera has been to. All pictures are RGBA, north
+ * row first.
+ */
+export interface MapImage {
+  /** Tiles per pixel of the whole map's picture along each axis. */
+  cellTiles: number;
+  w: number;
+  h: number;
+  pixels: Uint8ClampedArray<ArrayBuffer>;
+  /** Per chunk index: its square, `chunkPixels` a side. A new array when it changed. */
+  chunks: ReadonlyMap<number, Uint8ClampedArray<ArrayBuffer>>;
+  chunkPixels: number;
+  /** Goes up whenever a chunk's square changed. */
+  version: number;
+}
+
 /** View settings that override what the snapshot says. For playtests and art review; never game state. */
 export interface ViewOverrides {
   /** Construction progress in percent for every building, or null to follow the game. */
@@ -249,6 +267,10 @@ export interface Renderer {
   readonly zoomRange: { min: number; max: number; detail: number; map: number };
   /** The tile at the centre of the view, and the zoom. */
   camera(): { col: number; row: number; zoom: number };
+  /** How much ground the view covers, in world units at hex radius 1 (as `offsetToWorld`). */
+  viewSize(): { width: number; depth: number };
+  /** The map from above, for the minimap; null before the first snapshot. */
+  mapImage(): MapImage | null;
   /** Debug overlays by name, and whether each is on. */
   overlays(): Record<string, boolean>;
   setOverlay(name: string, on: boolean): void;

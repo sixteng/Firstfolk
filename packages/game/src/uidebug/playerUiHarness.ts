@@ -86,6 +86,9 @@ function stubRenderer(pointer: { tile: { col: number; row: number } | null }, ma
     backend: 'gallery',
     zoomRange,
     camera: () => ({ col: 0, row: 0, zoom }),
+    viewSize: () => ({ width: 0, depth: 0 }),
+    // No map drawn, so no minimap: it has stories of its own.
+    mapImage: () => null,
     setZoom: (z: number) => {
       zoom = z;
     },

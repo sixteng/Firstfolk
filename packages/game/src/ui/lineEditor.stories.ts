@@ -1,0 +1,38 @@
+/** The shared stock-line editor on its own, for the UI gallery. */
+import { stories, type Story } from '../uidebug/stories';
+import { el, UI_CSS } from './dom';
+import { createLineEditor, LINE_CSS, lineCommand, type StockLine } from './lineEditor';
+
+function editor(name: string, notes: string, line: StockLine, longChoices = false): Story {
+  return {
+    name,
+    notes,
+    width: 340,
+    height: 140,
+    render({ root, action }) {
+      const e = createLineEditor({
+        line,
+        label: 'Planks',
+        longChoices,
+        onSet: (next) => action(lineCommand('planks', 0, next)),
+      });
+      root.append(
+        el('style', {}, UI_CSS + LINE_CSS),
+        el(
+          'div',
+          { class: 'ff' },
+          el('div', { class: 'ff-panel' }, 'Min ', e.min, ' Max ', e.max, ' ', e.to),
+        ),
+      );
+    },
+  };
+}
+
+export default stories(
+  'Stock line editor',
+  ['ui/lineEditor.ts'],
+  [
+    editor('Compact', 'As in the network panel. Set Min above Max: Max moves along.', { min: 10, max: 20 }),
+    editor('Roomy, a hub', 'As in the Storage tab.', { min: 0, max: 40, toMax: true }, true),
+  ],
+);

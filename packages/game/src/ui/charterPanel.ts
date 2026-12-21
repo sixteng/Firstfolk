@@ -6,6 +6,7 @@
  */
 import type { CharterGoodSnapshot, CharterSnapshot } from '@game/charter';
 import { capital, el } from './dom';
+import { createLineEditor, lineCommand } from './lineEditor';
 
 export const CHARTER_CSS = `
 .charter-total { display: flex; align-items: center; gap: 6px; margin: 2px 0 6px; }
@@ -16,6 +17,7 @@ export const CHARTER_CSS = `
 .charter-good progress { width: 100%; height: 6px; }
 .charter-good .src { font-size: 12px; opacity: .8; }
 .charter-good .hint { font-size: 12px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.charter-good .stock-line { display: flex; align-items: center; gap: 6px; font-size: 12px; margin: 2px 0; }
 .charter-good.done { opacity: .6; }
 .charter-rewards { margin: 2px 0 4px 16px; padding: 0; font-size: 13px; }
 `;
@@ -27,7 +29,7 @@ export interface CharterHelpers {
   goodName(good: string): string;
   /** A button that sends a console line. */
   button(label: string, line: string, title?: string): HTMLButtonElement;
-  /** Sends a console line (the priority select). */
+  /** Sends a console line (the priority select, a stock line). */
   send(line: string): void;
   /** Where a good comes from in the Charter's network, in words ("Sawmill ×2, trade house"); "" if nowhere. */
   sources(good: string): string;
@@ -60,7 +62,7 @@ function goodRow(c: CharterSnapshot, g: CharterGoodSnapshot, h: CharterHelpers):
       el(
         'div',
         { class: 'src' },
-        `In stock ${g.stock} (Min ${g.min}, Max ${g.max}) · `,
+        `In stock ${g.stock} · `,
         from
           ? `from ${from}`
           : makers.length > 0
@@ -68,6 +70,13 @@ function goodRow(c: CharterSnapshot, g: CharterGoodSnapshot, h: CharterHelpers):
             : 'nobody makes it here yet',
       ),
     );
+    // The network's line for the good, editable here as in the network panel.
+    const edit = createLineEditor({
+      line: { min: g.min, max: g.max },
+      label: h.goodName(g.good),
+      onSet: (line) => h.send(lineCommand(g.good, c.network, line)),
+    });
+    parts.push(el('div', { class: 'stock-line' }, 'Min ', edit.min, ' Max ', edit.max));
     // Workshops stop at Max, and only stock above Min comes here: with Max at
     // Min there is never any to spare. One click opens a band above Min.
     const raised = g.min + c.raiseMaxBy;
@@ -79,7 +88,7 @@ function goodRow(c: CharterSnapshot, g: CharterGoodSnapshot, h: CharterHelpers):
           g.max <= g.min ? 'Max is at Min: nothing is made to spare.' : 'Nothing above Min to spare.',
           h.button(
             `Raise Max to ${raised}`,
-            `line ${g.good} ${g.min} ${raised} ${c.network}`,
+            lineCommand(g.good, c.network, { min: g.min, max: raised }),
             `Workshops keep making ${h.goodName(g.good).toLowerCase()} up to Max; the Charter takes what is above Min`,
           ),
         ),
