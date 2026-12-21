@@ -83,6 +83,11 @@ export interface SimModule<State, Config extends object> {
    * Adding or removing such a module keeps every hash, replays included.
    */
   readonly unhashed?: boolean;
+  /**
+   * True while the module has never been used. The state hash leaves it out
+   * until then, so games from before the module existed keep their hashes.
+   */
+  untouched?(state: State): boolean;
   /** Feed all state that affects the game into the hash. */
   hash(state: State, h: Hasher): void;
   /** Data the main thread needs to draw this module. Plain data and typed arrays only. */

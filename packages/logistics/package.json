@@ -11,6 +11,7 @@
     "@game/history": "*",
     "@game/pathfinding": "*",
     "@game/production": "*",
+    "@game/roads": "*",
     "@game/sim": "*",
     "@game/time": "*",
     "@game/trade": "*",

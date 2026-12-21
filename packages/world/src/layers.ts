@@ -37,6 +37,8 @@ export interface DenseLayerSpec extends LayerSpec {
   type: LayerValueType;
   /** Value of tiles in chunks that were never written. */
   defaultValue?: number;
+  /** A layer added after games were saved without it: the hash leaves it out until it is first written. */
+  unhashedWhileEmpty?: boolean;
   /** Sent to the renderer with each chunk (in `WorldChunkData.layers`), for layers it draws. */
   shown?: boolean;
 }
@@ -428,8 +430,10 @@ export class LayerRegistry {
 
   hash(h: Hasher): void {
     for (const id of [...this.dense.keys()].sort()) {
+      const layer = this.dense.get(id)!;
+      if (layer.spec.unhashedWhileEmpty && layer.chunks.every((c) => c === null)) continue;
       h.string(id);
-      this.dense.get(id)!.hash(h);
+      layer.hash(h);
     }
     for (const id of [...this.sparse.keys()].sort()) {
       h.string(id);

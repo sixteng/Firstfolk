@@ -188,17 +188,22 @@ function makeFinder(world: WorldService, time: TimeService, claims: () => Claims
   const treeGrowth = layers.sparseLayer('tree-growth');
   // Path wear belongs to logistics, which may not be loaded (tests). Looked up
   // on first use, when every module has registered its layers.
-  let pathBand: { get(col: number, row: number): number } | null | undefined;
-  const pathBandAt = (col: number, row: number) => {
-    if (pathBand === undefined) {
-      try {
-        pathBand = layers.denseLayer('path-band');
-      } catch {
-        pathBand = null;
+  const lateLayer = (id: string) => {
+    let layer: { get(col: number, row: number): number } | null | undefined;
+    return (col: number, row: number) => {
+      if (layer === undefined) {
+        try {
+          layer = layers.denseLayer(id);
+        } catch {
+          layer = null;
+        }
       }
-    }
-    return pathBand ? pathBand.get(col, row) : 0;
+      return layer ? layer.get(col, row) : 0;
+    };
   };
+  const pathBandAt = lateLayer('path-band');
+  /** Above 0 on a paved road (the roads module): nothing is planted or grown there. */
+  const roadAt = lateLayer('road');
 
   /** Whether a building claimed for a source has the tile in its reach. */
   function claimed(source: Source, col: number, row: number): boolean {
@@ -215,7 +220,7 @@ function makeFinder(world: WorldService, time: TimeService, claims: () => Claims
   function plantable(source: Source, col: number, row: number): boolean {
     if (trees.get(col, row) !== 0 || treeGrowth.get(col, row) !== undefined) return false;
     if (source.terrains[terrain.get(col, row)] !== true) return false;
-    if (pathBandAt(col, row) > source.maxPathBand) return false;
+    if (pathBandAt(col, row) > source.maxPathBand || roadAt(col, row) > 0) return false;
     for (const other of source.avoid)
       if (claimed(other, col, row) && workable(other, col, row, '')) return false;
     return world.canBuild(col, row, 'depot') === null;
@@ -244,6 +249,7 @@ function makeFinder(world: WorldService, time: TimeService, claims: () => Claims
           source.terrains[terrain.get(col, row)] === true &&
           fertility.get(col, row) >= source.minFertility &&
           footprint.get(col, row) === 0 &&
+          roadAt(col, row) === 0 &&
           !(source.clearGround && (trees.get(col, row) !== 0 || stumps.get(col, row) !== 0))
         );
       case 'plant':

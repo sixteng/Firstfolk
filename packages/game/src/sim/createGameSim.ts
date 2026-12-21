@@ -11,6 +11,7 @@ import { timeModule } from '@game/time';
 import { tradeModule } from '@game/trade';
 import { createUnlocksModule } from '@game/unlocks';
 import { charterModule } from '@game/charter';
+import { roadsModule } from '@game/roads';
 import { erasModule } from '@game/eras';
 import { worldModule } from '@game/world';
 import { baseGameMods, type GameMod } from './gameMods';
@@ -38,6 +39,9 @@ export { baseGameMods, type GameMod } from './gameMods';
  * stock lines) and checks where it may stand (Stores, Homes).
  * Eras last: an era's rank-up waits for its milestones, its Charter tier among
  * them (People, Homes, Meals, Stores, Charter).
+ * Roads after that: it paves the ways porters relay goods over (Relays, from
+ * logistics), with goods from Network and builders from Workforce, once
+ * Milestones (from unlocks) says the era has come.
  */
 export function gameModules(mods: readonly GameMod[]): AnyModule[] {
   const parsed = [];
@@ -63,6 +67,7 @@ export function gameModules(mods: readonly GameMod[]): AnyModule[] {
     outcomeModule,
     historyModule,
     erasModule,
+    roadsModule,
   ];
 }
 

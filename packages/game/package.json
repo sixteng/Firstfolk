@@ -22,6 +22,7 @@
     "@game/production": "*",
     "@game/renderer": "*",
     "@game/resources": "*",
+    "@game/roads": "*",
     "@game/sim": "*",
     "@game/time": "*",
     "@game/trade": "*",

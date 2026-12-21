@@ -295,7 +295,7 @@ export class Simulation {
   hash(): number {
     const h = new Hasher().u32(this._tick);
     for (const entry of this.entries) {
-      if (entry.module.unhashed) continue;
+      if (entry.module.unhashed || entry.module.untouched?.(entry.state)) continue;
       h.string(entry.module.id).bytes(entry.rng.state);
       entry.module.hash(entry.state, h);
     }
@@ -333,24 +333,27 @@ export class Simulation {
    */
   loadState(data: EncodedState, classes: SnapshotClasses = {}): void {
     if (this._tick !== 0) throw new Error('Load state only into a new simulation');
+    // A module that is newer than the save starts as in a new game, if it may be unused.
+    const saved = new Set(savedModuleIds(data));
+    const entries = this.entries.filter((e) => saved.has(e.module.id) || !e.module.untouched?.(e.state));
     const target = {
       tick: 0,
       pending: this.pending,
-      modules: this.entries.map((e) => ({ id: e.module.id, rng: e.rng.state, state: e.state })),
+      modules: entries.map((e) => ({ id: e.module.id, rng: e.rng.state, state: e.state })),
     };
     const loaded = decodeState(data, target, classes) as typeof target;
     if (
-      loaded.modules.length !== this.entries.length ||
-      loaded.modules.some((m, i) => m.id !== this.entries[i]!.module.id)
+      loaded.modules.length !== entries.length ||
+      loaded.modules.some((m, i) => m.id !== entries[i]!.module.id)
     ) {
       throw new Error('The saved state is for a different set of modules');
     }
-    for (let i = 0; i < this.entries.length; i++) {
-      const entry = this.entries[i]!;
+    for (const entry of this.entries) entry.ctx.tick = loaded.tick;
+    for (let i = 0; i < entries.length; i++) {
+      const entry = entries[i]!;
       const m = loaded.modules[i]!;
       if (m.rng !== entry.rng.state) entry.rng.state.set(m.rng);
       entry.state = m.state;
-      entry.ctx.tick = loaded.tick;
     }
     this.pending = loaded.pending;
     this._tick = loaded.tick;
@@ -362,4 +365,11 @@ export class Simulation {
     if (!entry) throw new Error(`No module "${moduleId}"`);
     return entry.state as T;
   }
+}
+
+/** Ids of the modules in saved state, read without decoding the rest. */
+function savedModuleIds(data: EncodedState): string[] {
+  const fields = (d: unknown) => (d as { $o?: Record<string, unknown> } | null)?.$o;
+  const list = (fields(data)?.['modules'] as { $a?: unknown[] } | undefined)?.$a;
+  return (list ?? []).map((m) => String(fields(m)?.['id']));
 }

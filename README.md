@@ -79,6 +79,10 @@ packages/
              between depots, stock lines (Min / Max), worn paths and mud.
              A depot past logistics.overflow.atPercent full sends surplus to the
              nearest warehouse (or the HQ) with room. Provides Network.
+  roads/     Paved roads: the player picks a depot-to-depot link and the way
+             porters have worn in gets paved. Tune it under "roads" in
+             mods/base/mod.json; what a paved tile costs to walk is in the
+             travel profile there.
   trade/     Trade houses (logistics layer 3): a network imports up to each
              line's Min (or Max, for a hub) from stock other networks hold
              above their Min; caravans walk goods between trade houses and

@@ -1,0 +1,16 @@
+{
+  "name": "@game/roads",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Roads module: paves the way porters already walk between two depots. Owns the 'road' map layer, the paving orders, their goods and builders. The player picks a link; traffic picks the route.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@game/pathfinding": "*",
+    "@game/production": "*",
+    "@game/sim": "*",
+    "@game/world": "*"
+  }
+}

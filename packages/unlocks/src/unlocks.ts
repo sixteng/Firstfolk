@@ -1,3 +1,5 @@
+// Type-only: declared by roads, its first consumer.
+import type { MilestoneService } from '@game/roads';
 import { defineModule, isObj, maxArgs, wordArg, type Hasher, type ModuleContext } from '@game/sim';
 import { hexDistance, offsetToAxial } from '@game/world';
 
@@ -215,6 +217,7 @@ export function createUnlocksModule(dataRules: readonly UnlockRule[]) {
   return defineModule<UnlocksState, UnlocksConfig>({
     id: 'unlocks',
     needs: ['world', 'stores'],
+    provides: ['milestones'],
     defaults: UNLOCKS_DEFAULTS,
 
     init(ctx) {
@@ -249,6 +252,12 @@ export function createUnlocksModule(dataRules: readonly UnlockRule[]) {
       });
       return s;
     },
+
+    provide: (s, ctx) => ({
+      milestones: {
+        reached: (name) => !ctx.config.enabled || s.events.includes(name),
+      } satisfies MilestoneService,
+    }),
 
     tick(s, ctx) {
       if (ctx.tick % ctx.config.checkTicks !== 0 || s.open.every((o) => o === 1)) return;

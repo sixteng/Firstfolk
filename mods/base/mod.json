@@ -247,7 +247,8 @@
             {
               "layer": "path-band",
               "percent": [100, 85, 70, 55, 100, 115, 130, 150]
-            }
+            },
+            { "layer": "road", "cost": [0, 24] }
           ]
         }
       ]
@@ -649,6 +650,23 @@
       ],
       "checkTicks": 50,
       "winterSeason": "winter"
+    },
+    "roads": {
+      "surfaces": [
+        {
+          "id": "stone",
+          "name": "Paved road",
+          "cost": [{ "good": "stone", "amount": 1 }],
+          "ticksPerTile": 40
+        }
+      ],
+      "milestone": "rank-hamlet",
+      "wornPercent": 60,
+      "wornBand": 2,
+      "neverOn": ["shallow-water"],
+      "batch": 4,
+      "planEvery": 20,
+      "refundPercent": 50
     }
   }
 }

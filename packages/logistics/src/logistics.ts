@@ -2,6 +2,8 @@ import type { CostField, PathfindingService } from '@game/pathfinding';
 // Type-only: the Network interface is declared by its consumer, production.
 import type { LedgerService } from '@game/history';
 import type { NetworkService } from '@game/production';
+// Type-only: declared by roads, which paves the links goods are relayed over.
+import type { RelayLink, RelayService } from '@game/roads';
 // Type-only: declared by trade, which reads the stock lines (and wears trade routes).
 import type { StockLine, StockLineService } from '@game/trade';
 // Type-only: declared by unlocks, which watches what the player holds.
@@ -211,6 +213,16 @@ export interface LogisticsState {
   pending: Set<number>;
   muddy: boolean;
   fieldCursor: number;
+  /**
+   * Relay trips per link, from depot * 65536 + to depot: [today, daily average
+   * in hundredths]. Only shown to the player, so not hashed. Older saves lack it.
+   */
+  trips?: Map<number, [number, number]>;
+  /**
+   * Sites on open ground (road works): nothing stands there, so closing one
+   * frees no tile. Absent until there first is one.
+   */
+  sOpen?: number[];
 
   /** Milestones some depot level waits for that were reached, sorted. Older saves lack it. */
   milestones?: string[];
@@ -650,6 +662,17 @@ function reassignSites(s: LogisticsState, ctx: Ctx): void {
  */
 function addSite(s: LogisticsState, ctx: Ctx, col: number, row: number, rotation?: number): number {
   ctx.service('world').occupy(col, row, rotation);
+  return newSite(s, ctx, col, row);
+}
+
+/** A site without a building: see RelayService.openSite. */
+function openSite(s: LogisticsState, ctx: Ctx, col: number, row: number): number {
+  const site = newSite(s, ctx, col, row);
+  (s.sOpen ??= []).push(site);
+  return site;
+}
+
+function newSite(s: LogisticsState, ctx: Ctx, col: number, row: number): number {
   const site = s.sCol.length;
   s.sCol.push(col);
   s.sRow.push(row);
@@ -826,6 +849,58 @@ function pathToDepot(s: LogisticsState, ctx: Ctx, from: number, d: number): Int3
   if (viaField) return viaField;
   // Off the field or cut off: try a direct route; failing that, step straight in.
   return pf(ctx).route(profileOf(ctx), col, row, s.dCol[d]!, s.dRow[d]!) ?? Int32Array.of(depotTile(s, d));
+}
+
+function countTrip(s: LogisticsState, from: number, to: number): void {
+  const key = from * 65536 + to;
+  const link = (s.trips ??= new Map()).get(key);
+  if (link) link[0]++;
+  else s.trips.set(key, [1, 0]);
+}
+
+/** A day is over: fold its relay trips into the averages, and forget links gone quiet. */
+function averageTrips(s: LogisticsState): void {
+  for (const [key, link] of s.trips ?? []) {
+    link[1] = Math.floor((link[1] * 3 + link[0] * 100) / 4);
+    link[0] = 0;
+    if (link[1] < 5) s.trips!.delete(key);
+  }
+}
+
+function relayLinks(s: LogisticsState): RelayLink[] {
+  const pairs = new Map<number, RelayLink & { most: number }>();
+  for (const [key, [today, average]] of [...(s.trips ?? [])].sort((a, b) => a[0] - b[0])) {
+    const from = Math.floor(key / 65536);
+    const to = key % 65536;
+    if (s.dLevel[from]! < 0 || s.dLevel[to]! < 0) continue;
+    // On its first day a link has no average yet.
+    const trips = Math.max(average, today * 100);
+    const id = Math.min(from, to) * 65536 + Math.max(from, to);
+    const pair = pairs.get(id);
+    if (!pair) pairs.set(id, { from, to, tripsPerDay100: trips, most: trips });
+    else {
+      pair.tripsPerDay100 += trips;
+      if (trips > pair.most) Object.assign(pair, { from, to, most: trips });
+    }
+  }
+  return [...pairs.values()]
+    .sort((a, b) => b.tripsPerDay100 - a.tripsPerDay100 || a.from - b.from || a.to - b.to)
+    .map(({ from, to, tripsPerDay100 }) => ({ from, to, tripsPerDay100 }));
+}
+
+/** See RelayService.route. */
+function relayRoute(s: LogisticsState, ctx: Ctx, from: number, to: number) {
+  const area = (d: number) => isInt(d) && d >= 0 && (s.dLevel[d] ?? -1) >= 0 && s.dParent[d] === d;
+  if (from === to || !area(from) || !area(to) || s.dNetwork[from] !== s.dNetwork[to]) return null;
+  const path = depotPath(s, ctx, from, to);
+  if (!path) return null;
+  let cost = 0;
+  let at = depotTile(s, from);
+  for (const t of path) {
+    cost += pf(ctx).stepCost(profileOf(ctx), tileCol(s, at), tileRow(s, at), tileCol(s, t), tileRow(s, t));
+    at = t;
+  }
+  return { tiles: [...path].slice(0, -1), ticks: Math.ceil(cost / ctx.config.porterSpeed) };
 }
 
 function goIdle(s: LogisticsState, p: number): void {
@@ -1033,7 +1108,8 @@ function removeSite(s: LogisticsState, ctx: Ctx, site: number): void {
   if (!s.sAlive[site]) return;
   s.sAlive[site] = 0;
   if (s.sBuild?.[site]) s.sBuild[site] = SiteBuild.None;
-  ctx.service('world').vacate(s.sCol[site]!, s.sRow[site]!);
+  if (s.sOpen?.includes(site)) s.sOpen = s.sOpen.filter((x) => x !== site);
+  else ctx.service('world').vacate(s.sCol[site]!, s.sRow[site]!);
   for (let i = 0; i < s.rSite.length; i++) if (s.rSite[i] === site) s.rOpen[i] = 0;
   s.sPile[site] = [];
   s.sTaken[site] = [];
@@ -1673,6 +1749,7 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
           add(s.dIncoming, hop, g, 1);
           add(s.dInbound, x, g, 1);
           dispatch(s, job.p, job.way, store, g, DEST_DEPOT, hop, x, leg);
+          countTrip(s, src, hop);
           deficit--;
         }
       }
@@ -2197,7 +2274,7 @@ function unservedIn(ctx: Ctx, field: CostField, radius: number): number[] {
 export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
   id: 'logistics',
   needs: ['time', 'world', 'pathfinding'],
-  provides: ['network', 'stockLines', 'stores', 'ledger'],
+  provides: ['network', 'stockLines', 'stores', 'ledger', 'relays'],
   defaults: LOGISTICS_DEFAULTS,
 
   init(ctx) {
@@ -2399,6 +2476,12 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
         return { porters, busy, waiting: s.rOpen.reduce((a, b) => a + b, 0), piles };
       },
     } satisfies LedgerService,
+    relays: {
+      bands: ctx.config.wear.bands.length + 1,
+      links: () => relayLinks(s),
+      route: (from, to) => relayRoute(s, ctx, from, to),
+      openSite: (col, row) => openSite(s, ctx, col, row),
+    } satisfies RelayService,
   }),
 
   tick(s, ctx) {
@@ -2710,7 +2793,11 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       if (!isInt(amount) || amount <= 0) return;
       for (const tile of tiles) if (isInt(tile) && tile >= 0) addWear(s, ctx, tile, amount);
     },
+    'paths/changed'(s, { chunks }, ctx) {
+      for (const chunk of chunks) markFieldsStale(s, ctx, chunk);
+    },
     'time/dayStarted'(s, _payload, ctx) {
+      averageTrips(s);
       const muddy = ctx.config.mud.seasons.includes(ctx.service('time').date().seasonName);
       if (muddy === s.muddy) return;
       s.muddy = muddy;
@@ -2776,6 +2863,11 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
     for (const path of s.pPath) h.bytes(path);
     if (s.pOnly) ints(s.pOnly);
     if (s.sStation) ints(s.sStation);
+    // Only games with road works going on.
+    if (s.sOpen && s.sOpen.length > 0) {
+      h.string('open');
+      ints(s.sOpen);
+    }
     // Only games where an upgrade ever cost goods.
     if (s.dUp) {
       h.string('dUp').u32(s.dUp.length);

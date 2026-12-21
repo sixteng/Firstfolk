@@ -12,6 +12,12 @@ import {
 } from '@game/world';
 import { TileHeap } from './heap';
 
+export interface CostRule {
+  layer: string;
+  percent?: number[];
+  cost?: number[];
+}
+
 /**
  * A way of travelling: porters, ox carts, boats. Data, not code: a new kind of
  * transport is a new profile in config.
@@ -24,11 +30,13 @@ export interface TravelProfileConfig {
   slopeUp: number;
   slopeDown: number;
   /**
-   * Cost rules from other modules' layers: the layer's value at a tile picks a
-   * percentage of the cost, e.g. path wear band 3 = 55 %. Values past the end of
-   * the list leave the cost as it is. A layer nobody registered is ignored.
+   * Cost rules from other modules' layers, applied in order. The layer's value
+   * at a tile picks a percentage of the cost, e.g. path wear band 3 = 55 %, or
+   * with `cost` a new cost whatever the ground, e.g. a paved road = 24 (0 = no
+   * change). Values past the end of the list leave the cost as it is.
+   * Impassable tiles stay impassable. A layer nobody registered is ignored.
    */
-  modifiers: { layer: string; percent: number[] }[];
+  modifiers: CostRule[];
   /**
    * Layer of buildings: a tile whose value is 1..6 can only be entered from, and
    * left towards, its neighbour in direction value - 1 (the building's door);
@@ -137,7 +145,7 @@ interface Profile {
   terrainCost: Uint16Array;
   slopeUp: number;
   slopeDown: number;
-  modifiers: { layer: string; percent: number[] }[];
+  modifiers: CostRule[];
   /** Lowest possible cost of a step: keeps the route heuristic admissible. */
   minStep: number;
   entryLayer: string | null;
@@ -165,7 +173,15 @@ function compileProfile(p: TravelProfileConfig, world: WorldService, terrainCoun
     if (cost > 0) min = Math.min(min, cost);
   }
   let minPercent = 100;
-  for (const m of p.modifiers) for (const pct of m.percent) minPercent = Math.min(minPercent, pct);
+  let minCost = Infinity;
+  for (const m of p.modifiers) {
+    for (const pct of m.percent ?? []) minPercent = Math.min(minPercent, pct);
+    for (const cost of m.cost ?? []) {
+      if (!Number.isInteger(cost) || cost < 0 || cost > 0xffff)
+        throw new Error(`Profile "${p.name}": cost on layer "${m.layer}" must be 0..65535`);
+      if (cost > 0) minCost = Math.min(minCost, cost);
+    }
+  }
   if (!Number.isInteger(p.slopeUp) || !Number.isInteger(p.slopeDown) || p.slopeUp < 0 || p.slopeDown < 0) {
     throw new Error(`Profile "${p.name}": slopes must be non-negative integers`);
   }
@@ -173,8 +189,12 @@ function compileProfile(p: TravelProfileConfig, world: WorldService, terrainCoun
     terrainCost,
     slopeUp: p.slopeUp,
     slopeDown: p.slopeDown,
-    modifiers: p.modifiers.map((m) => ({ layer: m.layer, percent: [...m.percent] })),
-    minStep: min === Infinity ? 1 : Math.max(1, Math.floor((min * minPercent) / 100)),
+    modifiers: p.modifiers.map((m) => ({
+      layer: m.layer,
+      percent: [...(m.percent ?? [])],
+      cost: [...(m.cost ?? [])],
+    })),
+    minStep: min === Infinity ? 1 : Math.max(1, Math.min(minCost, Math.floor((min * minPercent) / 100))),
     entryLayer: p.entryLayer ?? null,
   };
 }
@@ -217,8 +237,11 @@ export const pathfindingModule = defineModule<PathfindingState, PathfindingConfi
         const values = layerOrNull(m.layer)?.chunk(chunk);
         if (!values) continue;
         for (let i = 0; i < CHUNK_TILES; i++) {
-          const pct = m.percent[values[i]!];
-          if (pct === undefined || table[i] === 0) continue;
+          if (table[i] === 0) continue;
+          const flat = m.cost?.[values[i]!];
+          if (flat) table[i] = flat;
+          const pct = m.percent?.[values[i]!];
+          if (pct === undefined) continue;
           table[i] = Math.min(0xffff, Math.max(1, Math.floor((table[i]! * pct) / 100)));
         }
       }
