@@ -5,7 +5,7 @@
  */
 import type { TickProfile } from '@game/sim';
 import type { GameMod } from '../sim/createGameSim';
-import { buildStressTown, ScenarioBot, StopScenario } from './scenario';
+import { buildStressTown, ScenarioBot, StopScenario, STRESS_RULES } from './scenario';
 
 export interface BenchScale {
   name: string;
@@ -68,7 +68,7 @@ export function runBench(scale: BenchScale, options: BenchOptions): BenchResult 
       production: { construction: false },
     },
   };
-  const bot = new ScenarioBot({ seed: options.seed ?? 3, mods: [mod], log });
+  const bot = new ScenarioBot({ seed: options.seed ?? 3, mods: [mod], log, rules: STRESS_RULES });
   bot.stopDay = options.warmupDays ?? 6;
   log(`${scale.name}: building ${(2 * scale.radius + 1) ** 2} depot areas`);
   try {

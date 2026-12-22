@@ -219,19 +219,28 @@ export class ScenarioBot {
 
   /**
    * Make sure a network's area covers a tile: place depots in a chain from the
-   * network's nearest depot toward it, each close enough that the areas touch.
+   * network's nearest depot toward it, each close enough that the areas touch,
+   * with watch posts where the way leaves the player's land.
    */
   reach(network: number, target: Tile, step = 10, relayPorters = 2): boolean {
-    for (let guard = 0; guard < 20; guard++) {
+    for (let guard = 0; guard < 40; guard++) {
       const from = this.nearestDepot(network, target);
       if (!from) return false;
-      if (dist(from, target) <= from.radius - 2) return true;
+      if (dist(from, target) <= from.radius - 2) {
+        if (this.owns(target)) return true;
+        if (!this.watchPost(from, target)) return false;
+        continue;
+      }
       const d = dist(from, target);
       const t = Math.min(1, step / d);
       const aim = {
         col: Math.round(from.col + (target.col - from.col) * t),
         row: Math.round(from.row + (target.row - from.row) * t),
       };
+      if (!this.owns(aim)) {
+        if (!this.watchPost(from, target)) return false;
+        continue;
+      }
       const at = this.spot('depot', aim, 3);
       // Never join another network by accident: its area must stay clear.
       const others = this.depots().filter((o) => o.network !== network);
@@ -252,6 +261,41 @@ export class ScenarioBot {
       if (!placed) return false;
       this.act(`porters ${placed.id} ${relayPorters}`);
     }
+    return false;
+  }
+
+  /** Whether the player may build on a tile as far as borders go (always, in a game without them). */
+  owns(at: Tile): boolean {
+    if (!(this.q('territory') as { enabled: boolean }).enabled) return true;
+    return (this.q(`tile-owner ${at.col} ${at.row}`) as { owner: number }).owner === 1;
+  }
+
+  /**
+   * Win land toward a tile: a watch post at the edge of a depot's area on that
+   * side. Waits until it is built and has its guard. False, with a finding,
+   * if it can't be or the land it wins doesn't bring the tile nearer.
+   */
+  watchPost(from: DepotInfo, target: Tile): boolean {
+    const t = Math.min(1, (from.radius - 1) / Math.max(1, dist(from, target)));
+    const edge = {
+      col: Math.round(from.col + (target.col - from.col) * t),
+      row: Math.round(from.row + (target.row - from.row) * t),
+    };
+    const posts = (this.q('territory') as { posts: Tile[] }).posts;
+    const at = this.spot('building:watch-post', edge, from.radius);
+    // Another post is only worth it nearer the target than the ones that stand.
+    if (!at || posts.some((p) => dist(p, target) <= dist(at, target))) {
+      this.finding('build', `no spot for a watch post near ${edge.col},${edge.row}`);
+      return false;
+    }
+    if (!this.act(`watch-post ${at.col} ${at.row}`)) return false;
+    const holding = () =>
+      (this.q('territory') as { posts: (Tile & { holding: boolean })[] }).posts.some(
+        (p) => p.holding && dist(p, at) <= 1,
+      );
+    for (let day = 0; day < 20 && !holding(); day++) this.advanceDays(1);
+    if (holding()) return true;
+    this.finding('build', `the watch post at ${at.col},${at.row} has no guard after 20 days`);
     return false;
   }
 
@@ -614,11 +658,12 @@ export function settle(bot: ScenarioBot): void {
       bot.house(at);
       bot.buildFor('fisher', 'water-body', outpost, at, 12);
       bot.buildFor('fisher', 'water-body', outpost, at, 12);
+      // People first: a watch post the outpost needs has to have someone to stand guard.
+      bot.advance(1);
+      bot.act(`migrate ${home} ${outpost} 6`);
       const outCutter = bot.buildFor('woodcutter', 'forest', outpost, at, 12);
       if (outCutter) bot.build('forester', outCutter, 4);
       bot.build('sawmill', at);
-      bot.advance(1);
-      bot.act(`migrate ${home} ${outpost} 6`);
     } else if (!at) {
       bot.finding('build', 'no place for a fishing outpost apart from home');
     }
@@ -774,6 +819,9 @@ export function summarizeDays(samples: readonly DaySample[], every = 4): string[
     });
 }
 
+/** The timing town goes up all at once, wider than the HQ's land. */
+export const STRESS_RULES: Partial<GameRules> = { borders: false };
+
 /**
  * A busy town for timing: a grid of (2·radius+1)² depots around the start, each
  * area with homes, wood, water, food and a sawmill, and tools in the HQ.
@@ -805,7 +853,7 @@ export function buildStressTown(bot: ScenarioBot, radius = 3): void {
  * Play it with a mod that starts with many settlers to see the cost at scale.
  */
 export function runStressScenario(options: ScenarioOptions): ScenarioReport {
-  const bot = new ScenarioBot(options);
+  const bot = new ScenarioBot({ ...options, rules: { ...STRESS_RULES, ...options.rules } });
   bot.stopDay = options.days ?? bot.daysPerSeason * 2;
   try {
     buildStressTown(bot);
