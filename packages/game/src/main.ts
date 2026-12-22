@@ -50,7 +50,7 @@ const TRADE_IDS = 1_000_000;
 const SITE_IDS = 2_000_000;
 /** Frame id for the Charter (one per player). */
 const CHARTER_ID = 3_000_000;
-/** Watch posts likewise. */
+/** Guard towers likewise. */
 const POST_IDS = 4_000_000;
 
 /** Caravans for the renderer, laid out like porters, their goods by logistics' index. */
@@ -136,12 +136,12 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
         // Caravans, not a worker, are what makes it busy.
         workers: 0,
       })) ?? []),
-      // Watch posts, once built: until then they are sites above.
-      ...(territory?.posts
+      // Guard towers, once built: until then they are sites above.
+      ...(territory?.towers
         .filter((p) => p.built)
         .map((p) => ({
           id: POST_IDS + p.id,
-          type: 'watch-post',
+          type: 'guard-tower',
           col: p.col,
           row: p.row,
           level: 0,

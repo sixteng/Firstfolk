@@ -165,7 +165,7 @@ export interface GameRules {
   hiddenDeposits: boolean;
   /** About a third of hidden deposits show a sign on the surface. */
   surfaceHints: boolean;
-  /** Players build only on their own land, claimed by the HQ and manned watch posts. */
+  /** Players build only on their own land, claimed by the HQ and manned guard towers. */
   borders: boolean;
 }
 
@@ -192,7 +192,7 @@ export const RULE_OPTIONS: readonly RuleOption[] = [
   {
     key: 'borders',
     label: 'Borders',
-    help: 'You build only on your own land: around the headquarters, and around watch posts with a guard in them. Off: build anywhere, no watch posts.',
+    help: 'You build only on your own land: around the headquarters, and around guard towers with a guard in them. Off: build anywhere, no guard towers.',
   },
 ];
 

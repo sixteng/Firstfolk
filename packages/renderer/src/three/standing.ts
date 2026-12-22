@@ -57,7 +57,7 @@ export const KIND_LOOKS: Readonly<Record<string, KindLook>> = {
     residents: false,
   },
   // A lantern shows while somebody stands guard.
-  'watch-post': {
+  'guard-tower': {
     levelled: false,
     turned: true,
     lit: 'working',

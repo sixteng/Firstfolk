@@ -111,7 +111,7 @@
             "salt-works",
             "prospector",
             "mountain-depot",
-            "watch-post"
+            "guard-tower"
           ],
           "only": ["mountain-depot"],
           "maxSlope": 4
@@ -434,7 +434,7 @@
           "ticks": 300
         },
         {
-          "kind": "watch-post",
+          "kind": "guard-tower",
           "cost": [
             { "good": "planks", "amount": 2 },
             { "good": "stone", "amount": 1 }
@@ -670,9 +670,9 @@
     "territory": {
       "enabled": true,
       "hqRadius": 30,
-      "postRadius": 9,
-      "postGuards": 1,
-      "postMaxGuards": 2,
+      "towerRadius": 9,
+      "towerGuards": 1,
+      "towerMaxGuards": 2,
       "construct": true,
       "ruinDays": 3,
       "planEvery": 20

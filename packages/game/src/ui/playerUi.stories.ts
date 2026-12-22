@@ -935,23 +935,23 @@ const tradePanel = stories(
 
 // ------------------------------------------------------------------- Borders
 
-/** Put a finished watch post on the map, a few tiles from the HQ. */
-async function openPost(d: UiDriver, post: { guards: number; network?: number }): Promise<void> {
+/** Put a finished guard tower on the map, a few tiles from the HQ. */
+async function openTower(d: UiDriver, tower: { guards: number; network?: number }): Promise<void> {
   const at = hq(d);
   d.push((m) => {
-    m.territory.posts.push({
+    m.territory.towers.push({
       id: 90,
       site: 9090,
       col: at.col + 12,
       row: at.row,
       built: true,
-      guards: post.guards,
+      guards: tower.guards,
       wanted: 1,
-      holding: post.guards > 0,
-      network: post.network ?? at.info.network,
+      holding: tower.guards > 0,
+      network: tower.network ?? at.info.network,
     });
   });
-  await open(d, must(d.things('watchPost')[0], 'watch post'));
+  await open(d, must(d.things('guardTower')[0], 'guard tower'));
 }
 
 /** The land under a thing was lost: `daysLeft` days before it falls to ruin. */
@@ -968,13 +968,13 @@ const bordersPanel = stories(
   'Borders',
   [PLAYER_UI],
   [
-    ui('Watch post', (d) => openPost(d, { guards: 1 }), {
-      notes: 'Guards − / + (the most a post takes is config), and the land it holds marked on the map.',
+    ui('Guard tower', (d) => openTower(d, { guards: 1 }), {
+      notes: 'Guards − / + (the most a tower takes is config), and the land it holds marked on the map.',
     }),
-    ui('Watch post without a guard', (d) => openPost(d, { guards: 0 }), {
+    ui('Guard tower without a guard', (d) => openTower(d, { guards: 0 }), {
       notes: 'It claims nothing, and a warning on the right says so.',
     }),
-    ui('Watch post out of reach', (d) => openPost(d, { guards: 0, network: -1 })),
+    ui('Guard tower out of reach', (d) => openTower(d, { guards: 0, network: -1 })),
     ui(
       'Building on lost land',
       async (d) => {

@@ -128,15 +128,15 @@ export const SPECIAL_KINDS: Readonly<Record<string, BuildKind>> = {
     place: (c, r) => `trade-house ${c} ${r}`,
     reach: 0,
   },
-  'watch-post': {
-    id: 'watch-post',
-    art: 'watch-post',
-    name: 'Watch post',
+  'guard-tower': {
+    id: 'guard-tower',
+    art: 'guard-tower',
+    name: 'Guard tower',
     hint: 'Claims the land around it once a guard stands there. Place it on your own land, near the border',
     siteNote: 'It claims the land around it once it is built and a settler stands guard.',
     rule: 'building',
-    place: (c, r) => `watch-post ${c} ${r}`,
-    claims: TERRITORY_DEFAULTS.postRadius,
+    place: (c, r) => `guard-tower ${c} ${r}`,
+    claims: TERRITORY_DEFAULTS.towerRadius,
     reach: 0,
   },
   charter: {

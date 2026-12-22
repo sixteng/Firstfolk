@@ -1,8 +1,8 @@
-import type { TerritorySnapshot, WatchPostSnapshot } from '@game/territory';
+import type { TerritorySnapshot, GuardTowerSnapshot } from '@game/territory';
 import { describe, expect, it } from 'vitest';
 import { borderAlerts, ruinText } from './borderText';
 
-const post = (over: Partial<WatchPostSnapshot>): WatchPostSnapshot => ({
+const tower = (over: Partial<GuardTowerSnapshot>): GuardTowerSnapshot => ({
   id: 0,
   site: 9,
   col: 5,
@@ -17,18 +17,18 @@ const post = (over: Partial<WatchPostSnapshot>): WatchPostSnapshot => ({
 const land = (over: Partial<TerritorySnapshot>): TerritorySnapshot => ({
   enabled: true,
   claims: [],
-  posts: [],
+  towers: [],
   lost: [],
   hqRadius: 30,
-  postRadius: 9,
-  postMaxGuards: 2,
+  towerRadius: 9,
+  towerMaxGuards: 2,
   ...over,
 });
 
 describe('border warnings', () => {
   it('says nothing while all is well, or without borders', () => {
     expect(borderAlerts(undefined, () => undefined)).toEqual([]);
-    const quiet = land({ posts: [post({}), post({ id: 1, built: false, holding: false, guards: 0 })] });
+    const quiet = land({ towers: [tower({}), tower({ id: 1, built: false, holding: false, guards: 0 })] });
     expect(borderAlerts(quiet, () => undefined)).toEqual([]);
   });
 
@@ -45,11 +45,11 @@ describe('border warnings', () => {
     expect(seen).toEqual([2]);
   });
 
-  it('warns of a post that waits for a guard, not of one told to have none', () => {
-    const waiting = post({ guards: 0, holding: false });
-    expect(borderAlerts(land({ posts: [waiting] }), () => undefined).map((a) => a.id)).toEqual([
-      'post-unguarded',
+  it('warns of a tower that waits for a guard, not of one told to have none', () => {
+    const waiting = tower({ guards: 0, holding: false });
+    expect(borderAlerts(land({ towers: [waiting] }), () => undefined).map((a) => a.id)).toEqual([
+      'tower-unguarded',
     ]);
-    expect(borderAlerts(land({ posts: [{ ...waiting, wanted: 0 }] }), () => undefined)).toEqual([]);
+    expect(borderAlerts(land({ towers: [{ ...waiting, wanted: 0 }] }), () => undefined)).toEqual([]);
   });
 });

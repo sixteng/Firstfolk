@@ -45,12 +45,12 @@ const units = (c: SimConsole, good: string) =>
 const settlers = (c: SimConsole) =>
   (ask(c, 'population') as { pop: number; incoming: number }[]).reduce((n, p) => n + p.pop + p.incoming, 0);
 
-/** A manned post at the east edge of the HQ's area, and a depot on the land it wins, out of the HQ's reach. */
+/** A manned tower at the east edge of the HQ's area, and a depot on the land it wins, out of the HQ's reach. */
 function outpost(distance = 13) {
   const { c, hq } = start();
-  const at = spot(c, 'building:watch-post', { col: hq.col + 6, row: hq.row }, 1);
-  c.exec(`watch-post ${at.col} ${at.row}; step 21`);
-  expect(land(c).posts).toMatchObject([{ guards: 1, holding: true }]);
+  const at = spot(c, 'building:guard-tower', { col: hq.col + 6, row: hq.row }, 1);
+  c.exec(`guard-tower ${at.col} ${at.row}; step 21`);
+  expect(land(c).towers).toMatchObject([{ guards: 1, holding: true }]);
   const depot = spot(c, 'depot', { col: hq.col + distance, row: hq.row }, 1);
   c.exec(`depot ${depot.col} ${depot.row}; step 41`);
   expect(ask(c, 'depots')).toHaveLength(2);
@@ -72,29 +72,29 @@ describe('borders', () => {
     expect(owner(c, { col: hq.col + 8, row: hq.row })).toBe(1);
     expect(owner(c, { col: hq.col + 9, row: hq.row })).toBe(0);
     const out = { col: hq.col + 12, row: hq.row };
-    for (const kind of ['depot', 'house', 'building', 'building:watch-post'])
+    for (const kind of ['depot', 'house', 'building', 'building:guard-tower'])
       expect(reason(c, kind, out)).toBe('not-your-land');
     c.exec(`depot ${out.col} ${out.row}; step 1`);
     expect(ask(c, 'depots')).toHaveLength(1);
     expect(ask(c, 'rejections')).toMatchObject([{ reason: 'not-your-land' }]);
   });
 
-  it('move out with a watch post, once it is built and has a guard', () => {
+  it('move out with a guard tower, once it is built and has a guard', () => {
     const { c, hq } = start({ territory: { construct: true }, production: { construction: true } });
-    const at = spot(c, 'building:watch-post', { col: hq.col + 5, row: hq.row }, 2);
+    const at = spot(c, 'building:guard-tower', { col: hq.col + 5, row: hq.row }, 2);
     const out = { col: at.col + 9, row: at.row };
-    c.exec(`watch-post ${at.col} ${at.row}; step 40`);
-    expect(land(c).posts).toMatchObject([{ built: false, guards: 0, holding: false }]);
+    c.exec(`guard-tower ${at.col} ${at.row}; step 40`);
+    expect(land(c).towers).toMatchObject([{ built: false, guards: 0, holding: false }]);
     expect(owner(c, out)).toBe(0);
     c.exec('step 2000');
-    expect(land(c).posts).toMatchObject([{ built: true, guards: 1, holding: true }]);
+    expect(land(c).towers).toMatchObject([{ built: true, guards: 1, holding: true }]);
     expect(owner(c, out)).toBe(1);
     expect(owner(c, { col: out.col + 1, row: out.row })).toBe(0);
     // More guards than one don't widen it; none at all gives it up.
     c.exec('guards 0 5; step 21');
-    expect(land(c).posts[0]).toMatchObject({ wanted: 2, guards: 2 });
+    expect(land(c).towers[0]).toMatchObject({ wanted: 2, guards: 2 });
     c.exec('guards 0 0; step 21');
-    expect(land(c).posts[0]).toMatchObject({ guards: 0, holding: false });
+    expect(land(c).towers[0]).toMatchObject({ guards: 0, holding: false });
     expect(owner(c, out)).toBe(0);
   });
 
@@ -155,24 +155,24 @@ describe('borders', () => {
     expect(settlers(c)).toBeGreaterThanOrEqual(20);
   });
 
-  it('keep land another post still holds, and give back half a torn-down post', () => {
+  it('keep land another tower still holds, and give back half a torn-down tower', () => {
     const { c, at, depot } = outpost();
-    const second = spot(c, 'building:watch-post', { col: depot.col - 2, row: depot.row }, 3);
-    c.exec(`watch-post ${second.col} ${second.row}; step 41`);
-    expect(land(c).posts).toHaveLength(2);
-    c.exec('remove-watch-post 0; step 2');
-    expect(land(c).posts).toMatchObject([{ id: 1, holding: true }]);
+    const second = spot(c, 'building:guard-tower', { col: depot.col - 2, row: depot.row }, 3);
+    c.exec(`guard-tower ${second.col} ${second.row}; step 41`);
+    expect(land(c).towers).toHaveLength(2);
+    c.exec('remove-guard-tower 0; step 2');
+    expect(land(c).towers).toMatchObject([{ id: 1, holding: true }]);
     expect(land(c).lost).toEqual([]);
     expect(owner(c, depot)).toBe(1);
     expect(owner(c, at)).toBe(1);
     expect(units(c, 'planks')).toBe(1);
   });
 
-  it('are off when the rule is: no posts, building anywhere', () => {
+  it('are off when the rule is: no towers, building anywhere', () => {
     const { c, hq } = start({ territory: { enabled: false } });
-    expect(reason(c, 'building:watch-post', { col: hq.col + 4, row: hq.row })).toBe('no-borders');
+    expect(reason(c, 'building:guard-tower', { col: hq.col + 4, row: hq.row })).toBe('no-borders');
     expect(reason(c, 'depot', spot(c, 'depot', { col: hq.col + 12, row: hq.row }))).toBeNull();
-    expect(land(c)).toMatchObject({ enabled: false, claims: [], posts: [] });
+    expect(land(c)).toMatchObject({ enabled: false, claims: [], towers: [] });
   });
 
   it('come back from a save, halfway to ruin', () => {

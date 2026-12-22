@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Territory module: whose land each tile is. The HQ and manned watch posts claim land; players build only on their own; buildings on lost land stop and then fall to ruin.",
+  "description": "Territory module: whose land each tile is. The HQ and manned guard towers claim land; players build only on their own; buildings on lost land stop and then fall to ruin.",
   "exports": {
     ".": "./src/index.ts"
   },

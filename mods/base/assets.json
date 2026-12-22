@@ -105,8 +105,8 @@
         "sign": "log_end"
       }
     },
-    "watch-post": {
-      "$note": "Stand-in: a tall narrow hut until the watch post has a model of its own (with an icon).",
+    "guard-tower": {
+      "$note": "Stand-in: a tall narrow hut until the guard tower has a model of its own (with an icon).",
       "placeholder": {
         "shape": "house",
         "roof": "thatch",

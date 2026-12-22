@@ -6,5 +6,5 @@ export {
   type TerritoryConfig,
   type TerritorySnapshot,
   type TerritoryState,
-  type WatchPostSnapshot,
+  type GuardTowerSnapshot,
 } from './territory';

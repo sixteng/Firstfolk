@@ -765,7 +765,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       catalog.buildMenu,
       buildingTypes.map((t) => t.id),
       index.founded,
-      snap.territory?.enabled ? [] : ['watch-post'],
+      snap.territory?.enabled ? [] : ['guard-tower'],
     );
   }
   /** Number keys pick a tab while the build menu is open. */
@@ -1067,8 +1067,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         ),
       ),
       ...index.things.flatMap((t) => {
-        if (t.kind === 'watchPost')
-          return t.info.holding ? [] : pinOf(t, 'Watch post without a guard: it claims no land', 'warn');
+        if (t.kind === 'guardTower')
+          return t.info.holding ? [] : pinOf(t, 'Guard tower without a guard: it claims no land', 'warn');
         const lost = lostAt(t);
         if (lost !== null) return pinOf(t, `Outside your borders: ${lost}`, 'danger');
         if (t.kind === 'house') return t.info.cold ? pinOf(t, 'Cold home', 'warn') : [];
@@ -1117,10 +1117,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       const d = selected.info;
       list.push(...areaHighlights(d.col, d.row, d.radius, 'area', d.unserved, d.network));
     }
-    // The land a watch post holds, or would with a guard.
+    // The land a guard tower holds, or would with a guard.
     const claims = snap.territory;
-    if (selected?.kind === 'watchPost' && claims && !placing)
-      for (const t of tilesAround(selected.col, selected.row, claims.postRadius))
+    if (selected?.kind === 'guardTower' && claims && !placing)
+      for (const t of tilesAround(selected.col, selected.row, claims.towerRadius))
         list.push({ ...t, style: 'claim' });
     if (selected?.kind === 'tradeHouse') {
       for (const id of selected.info.links) {
@@ -1168,10 +1168,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           radius === null ? null : { ...hover, radius, unserved: reachAt(hover.col, hover.row, radius) },
         ),
       );
-      // A watch post: the land it would claim, and what the posts being built will.
+      // A guard tower: the land it would claim, and what the towers being built will.
       if (kindOf(placing.id).claims !== undefined && claims) {
-        for (const p of [hover, ...claims.posts.filter((p) => !p.built)])
-          for (const t of tilesAround(p.col, p.row, claims.postRadius)) list.push({ ...t, style: 'claim' });
+        for (const p of [hover, ...claims.towers.filter((p) => !p.built)])
+          for (const t of tilesAround(p.col, p.row, claims.towerRadius)) list.push({ ...t, style: 'claim' });
       }
       // A building that works the map: its reach; a mine: the known finds it may go near.
       const work = SPECIAL_KINDS[placing.id]
@@ -2105,12 +2105,12 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       body.push(actions);
     } else if (t.kind === 'tradeHouse') {
       body.push(...tradeHouseInfo(t.info, close));
-    } else if (t.kind === 'watchPost') {
+    } else if (t.kind === 'guardTower') {
       const p = t.info;
-      const max = snap.territory?.postMaxGuards ?? p.wanted;
-      const held = snap.territory?.postRadius ?? 0;
+      const max = snap.territory?.towerMaxGuards ?? p.wanted;
+      const held = snap.territory?.towerRadius ?? 0;
       body.push(
-        el('div', { class: 'ff-title' }, buildingName('watch-post'), close),
+        el('div', { class: 'ff-title' }, buildingName('guard-tower'), close),
         picture(t),
         row(
           'Status',
@@ -2136,12 +2136,12 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         el(
           'div',
           { class: 'dim' },
-          'One guard is enough to hold the land. Without any, buildings that stand only on this post’s land stop, and fall to ruin after a few days.',
+          'One guard is enough to hold the land. Without any, buildings that stand only on this tower’s land stop, and fall to ruin after a few days.',
         ),
         el(
           'div',
           { class: 'actions' },
-          removeButton(`remove-watch-post ${p.id}`, 'Its land is given up, and what stands on it stops'),
+          removeButton(`remove-guard-tower ${p.id}`, 'Its land is given up, and what stands on it stops'),
         ),
       );
     } else if (t.kind === 'charter') {
@@ -2296,7 +2296,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         el(
           'div',
           { class: 'warn' },
-          `Outside your borders: stopped, ${lost}. A watch post nearby can win the land back.`,
+          `Outside your borders: stopped, ${lost}. A guard tower nearby can win the land back.`,
         ),
       );
     info.replaceChildren(...body);

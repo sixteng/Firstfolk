@@ -220,7 +220,7 @@ export class ScenarioBot {
   /**
    * Make sure a network's area covers a tile: place depots in a chain from the
    * network's nearest depot toward it, each close enough that the areas touch,
-   * with watch posts where the way leaves the player's land.
+   * with guard towers where the way leaves the player's land.
    */
   reach(network: number, target: Tile, step = 10, relayPorters = 2): boolean {
     for (let guard = 0; guard < 40; guard++) {
@@ -228,7 +228,7 @@ export class ScenarioBot {
       if (!from) return false;
       if (dist(from, target) <= from.radius - 2) {
         if (this.owns(target)) return true;
-        if (!this.watchPost(from, target)) return false;
+        if (!this.guardTower(from, target)) return false;
         continue;
       }
       const d = dist(from, target);
@@ -238,7 +238,7 @@ export class ScenarioBot {
         row: Math.round(from.row + (target.row - from.row) * t),
       };
       if (!this.owns(aim)) {
-        if (!this.watchPost(from, target)) return false;
+        if (!this.guardTower(from, target)) return false;
         continue;
       }
       const at = this.spot('depot', aim, 3);
@@ -271,31 +271,31 @@ export class ScenarioBot {
   }
 
   /**
-   * Win land toward a tile: a watch post at the edge of a depot's area on that
+   * Win land toward a tile: a guard tower at the edge of a depot's area on that
    * side. Waits until it is built and has its guard. False, with a finding,
    * if it can't be or the land it wins doesn't bring the tile nearer.
    */
-  watchPost(from: DepotInfo, target: Tile): boolean {
+  guardTower(from: DepotInfo, target: Tile): boolean {
     const t = Math.min(1, (from.radius - 1) / Math.max(1, dist(from, target)));
     const edge = {
       col: Math.round(from.col + (target.col - from.col) * t),
       row: Math.round(from.row + (target.row - from.row) * t),
     };
-    const posts = (this.q('territory') as { posts: Tile[] }).posts;
-    const at = this.spot('building:watch-post', edge, from.radius);
-    // Another post is only worth it nearer the target than the ones that stand.
-    if (!at || posts.some((p) => dist(p, target) <= dist(at, target))) {
-      this.finding('build', `no spot for a watch post near ${edge.col},${edge.row}`);
+    const towers = (this.q('territory') as { towers: Tile[] }).towers;
+    const at = this.spot('building:guard-tower', edge, from.radius);
+    // Another tower is only worth it nearer the target than the ones that stand.
+    if (!at || towers.some((p) => dist(p, target) <= dist(at, target))) {
+      this.finding('build', `no spot for a guard tower near ${edge.col},${edge.row}`);
       return false;
     }
-    if (!this.act(`watch-post ${at.col} ${at.row}`)) return false;
+    if (!this.act(`guard-tower ${at.col} ${at.row}`)) return false;
     const holding = () =>
-      (this.q('territory') as { posts: (Tile & { holding: boolean })[] }).posts.some(
+      (this.q('territory') as { towers: (Tile & { holding: boolean })[] }).towers.some(
         (p) => p.holding && dist(p, at) <= 1,
       );
     for (let day = 0; day < 20 && !holding(); day++) this.advanceDays(1);
     if (holding()) return true;
-    this.finding('build', `the watch post at ${at.col},${at.row} has no guard after 20 days`);
+    this.finding('build', `the guard tower at ${at.col},${at.row} has no guard after 20 days`);
     return false;
   }
 
@@ -658,7 +658,7 @@ export function settle(bot: ScenarioBot): void {
       bot.house(at);
       bot.buildFor('fisher', 'water-body', outpost, at, 12);
       bot.buildFor('fisher', 'water-body', outpost, at, 12);
-      // People first: a watch post the outpost needs has to have someone to stand guard.
+      // People first: a guard tower the outpost needs has to have someone to stand guard.
       bot.advance(1);
       bot.act(`migrate ${home} ${outpost} 6`);
       const outCutter = bot.buildFor('woodcutter', 'forest', outpost, at, 12);

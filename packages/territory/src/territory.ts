@@ -23,40 +23,40 @@ import {
 export const TERRITORY_LAYER = 'territory';
 /** The layer value of the one player there is today. */
 export const PLAYER = 1;
-/** Building type of a watch post, for build rules and `production.siteCosts`. */
-const POST = 'watch-post';
+/** Building type of a guard tower, for build rules and `production.siteCosts`. */
+const TOWER = 'guard-tower';
 
 /** Every number is data (mods/base/mod.json `territory`). */
 export interface TerritoryConfig {
-  /** Off: no borders. Everyone builds anywhere, and there are no watch posts. */
+  /** Off: no borders. Everyone builds anywhere, and there are no guard towers. */
   enabled: boolean;
   /** The HQ claims the land within this many tiles. */
   hqRadius: number;
-  /** A manned watch post claims the land within this many tiles. */
-  postRadius: number;
-  /** Guards a new watch post asks for, and the most it takes. One is enough to hold its land. */
-  postGuards: number;
-  postMaxGuards: number;
-  /** A placed watch post is a construction site first ('construction/start', kind "watch-post"). */
+  /** A manned guard tower claims the land within this many tiles. */
+  towerRadius: number;
+  /** Guards a new guard tower asks for, and the most it takes. One is enough to hold its land. */
+  towerGuards: number;
+  towerMaxGuards: number;
+  /** A placed guard tower is a construction site first ('construction/start', kind "guard-tower"). */
   construct: boolean;
   /** Buildings on lost land stand still this many days, then fall to ruin. */
   ruinDays: number;
-  /** Watch posts look for missing guards, and gain or lose their land, this often, in ticks. */
+  /** Guard towers look for missing guards, and gain or lose their land, this often, in ticks. */
   planEvery: number;
 }
 
 export const TERRITORY_DEFAULTS: TerritoryConfig = {
   enabled: true,
   hqRadius: 30,
-  postRadius: 9,
-  postGuards: 1,
-  postMaxGuards: 2,
+  towerRadius: 9,
+  towerGuards: 1,
+  towerMaxGuards: 2,
   construct: false,
   ruinDays: 3,
   planEvery: 20,
 };
 
-/** All territory state. Watch posts are parallel arrays by post id; ids are never reused. */
+/** All territory state. Guard towers are parallel arrays by tower id; ids are never reused. */
 export interface TerritoryState {
   /** Whose land each tile is. */
   owner: DenseLayerWriter;
@@ -65,7 +65,7 @@ export interface TerritoryState {
   /** The HQ's tile, -1 before there is one. */
   hqCol: number;
   hqRow: number;
-  /** The post's site in the network, -1 once it is gone. */
+  /** The tower's site in the network, -1 once it is gone. */
   site: number[];
   col: number[];
   row: number[];
@@ -113,11 +113,11 @@ function eachWithin(
       if (layers.inBounds(c, r) && within(col, row, c, r, radius)) each(c, r);
 }
 
-/** Does the HQ or a post holding its land claim this tile? */
+/** Does the HQ or a tower holding its land claim this tile? */
 function claimed(s: TerritoryState, ctx: Ctx, col: number, row: number): boolean {
   if (s.hqCol >= 0 && within(col, row, s.hqCol, s.hqRow, ctx.config.hqRadius)) return true;
   for (let p = 0; p < s.site.length; p++)
-    if (s.holding[p] && within(col, row, s.col[p]!, s.row[p]!, ctx.config.postRadius)) return true;
+    if (s.holding[p] && within(col, row, s.col[p]!, s.row[p]!, ctx.config.towerRadius)) return true;
   return false;
 }
 
@@ -134,13 +134,13 @@ function claim(s: TerritoryState, ctx: Ctx, col: number, row: number, radius: nu
   }
 }
 
-/** A post no longer holds land: the tiles no other claim covers are nobody's, and what stands there stops. */
+/** A tower no longer holds land: the tiles no other claim covers are nobody's, and what stands there stops. */
 function release(s: TerritoryState, ctx: Ctx, col: number, row: number, radius: number): void {
   eachWithin(ctx, col, row, radius, (c, r) => {
     if (s.owner.get(c, r) !== PLAYER || claimed(s, ctx, c, r)) return;
     s.owner.set(c, r, 0);
     if (!isCentre(s.footprint.get(c, r))) return;
-    // A finished post can always be manned again: it stays, and wins its land back.
+    // A finished tower can always be manned again: it stays, and wins its land back.
     if (s.site.some((site, p) => site >= 0 && s.built[p] && s.col[p] === c && s.row[p] === r)) return;
     s.lostCol.push(c);
     s.lostRow.push(r);
@@ -173,7 +173,7 @@ function ruin(s: TerritoryState, ctx: Ctx): void {
   }
 }
 
-/** Man a post up to what the player wants, then let it gain or lose its land. */
+/** Man a tower up to what the player wants, then let it gain or lose its land. */
 function man(s: TerritoryState, ctx: Ctx, p: number): void {
   const site = s.site[p]!;
   const short = s.wanted[p]! - s.guards[p]!;
@@ -185,8 +185,8 @@ function man(s: TerritoryState, ctx: Ctx, p: number): void {
   const holds = s.guards[p]! > 0 ? 1 : 0;
   if (holds === s.holding[p]) return;
   s.holding[p] = holds;
-  if (holds) claim(s, ctx, s.col[p]!, s.row[p]!, ctx.config.postRadius);
-  else release(s, ctx, s.col[p]!, s.row[p]!, ctx.config.postRadius);
+  if (holds) claim(s, ctx, s.col[p]!, s.row[p]!, ctx.config.towerRadius);
+  else release(s, ctx, s.col[p]!, s.row[p]!, ctx.config.towerRadius);
 }
 
 function place(s: TerritoryState, ctx: Ctx, col: number, row: number, rotation?: number): void {
@@ -195,13 +195,13 @@ function place(s: TerritoryState, ctx: Ctx, col: number, row: number, rotation?:
   s.col.push(col);
   s.row.push(row);
   s.built.push(ctx.config.construct ? 0 : 1);
-  s.wanted.push(ctx.config.postGuards);
+  s.wanted.push(ctx.config.towerGuards);
   s.guards.push(0);
   s.holding.push(0);
-  if (ctx.config.construct) ctx.emit('construction/start', { site, kind: POST, col, row });
+  if (ctx.config.construct) ctx.emit('construction/start', { site, kind: TOWER, col, row });
 }
 
-/** A finished post is torn down: its guards go home and its land is given up. */
+/** A finished tower is torn down: its guards go home and its land is given up. */
 function remove(s: TerritoryState, ctx: Ctx, p: number): void {
   if (!s.built[p]) return;
   const site = s.site[p]!;
@@ -209,19 +209,19 @@ function remove(s: TerritoryState, ctx: Ctx, p: number): void {
   const held = s.holding[p]!;
   s.guards[p] = 0;
   s.holding[p] = 0;
-  if (held) release(s, ctx, s.col[p]!, s.row[p]!, ctx.config.postRadius);
+  if (held) release(s, ctx, s.col[p]!, s.row[p]!, ctx.config.towerRadius);
   s.site[p] = -1;
-  ctx.emit('construction/demolished', { site, kind: POST });
+  ctx.emit('construction/demolished', { site, kind: TOWER });
 }
 
 function validate(cfg: TerritoryConfig): void {
-  for (const key of ['hqRadius', 'postRadius', 'postMaxGuards', 'planEvery', 'ruinDays'] as const)
+  for (const key of ['hqRadius', 'towerRadius', 'towerMaxGuards', 'planEvery', 'ruinDays'] as const)
     if (!isInt(cfg[key]) || cfg[key] < 1) throw new Error(`territory: ${key} must be 1 or more`);
-  if (!isInt(cfg.postGuards) || cfg.postGuards < 0 || cfg.postGuards > cfg.postMaxGuards)
-    throw new Error('territory: postGuards must be 0..postMaxGuards');
+  if (!isInt(cfg.towerGuards) || cfg.towerGuards < 0 || cfg.towerGuards > cfg.towerMaxGuards)
+    throw new Error('territory: towerGuards must be 0..towerMaxGuards');
 }
 
-export interface WatchPostSnapshot {
+export interface GuardTowerSnapshot {
   id: number;
   site: number;
   col: number;
@@ -237,24 +237,24 @@ export interface WatchPostSnapshot {
 
 export interface TerritorySnapshot {
   enabled: boolean;
-  /** Where land is claimed: the HQ first, then the watch posts that hold theirs. */
+  /** Where land is claimed: the HQ first, then the guard towers that hold theirs. */
   claims: { col: number; row: number; radius: number }[];
-  posts: WatchPostSnapshot[];
+  towers: GuardTowerSnapshot[];
   /** Buildings on lost land, and the days (rounded up) before they fall to ruin. */
   lost: { col: number; row: number; daysLeft: number }[];
   hqRadius: number;
-  postRadius: number;
-  postMaxGuards: number;
+  towerRadius: number;
+  towerMaxGuards: number;
 }
 
 function snapshotOf(s: TerritoryState, ctx: Ctx): TerritorySnapshot {
-  const { hqRadius, postRadius, postMaxGuards, ruinDays, enabled } = ctx.config;
+  const { hqRadius, towerRadius, towerMaxGuards, ruinDays, enabled } = ctx.config;
   const claims = s.hqCol >= 0 ? [{ col: s.hqCol, row: s.hqRow, radius: hqRadius }] : [];
-  const posts: WatchPostSnapshot[] = [];
+  const towers: GuardTowerSnapshot[] = [];
   for (let p = 0; p < s.site.length; p++) {
     if (s.site[p]! < 0) continue;
-    if (s.holding[p]) claims.push({ col: s.col[p]!, row: s.row[p]!, radius: postRadius });
-    posts.push({
+    if (s.holding[p]) claims.push({ col: s.col[p]!, row: s.row[p]!, radius: towerRadius });
+    towers.push({
       id: p,
       site: s.site[p]!,
       col: s.col[p]!,
@@ -272,14 +272,14 @@ function snapshotOf(s: TerritoryState, ctx: Ctx): TerritorySnapshot {
     row: s.lostRow[i]!,
     daysLeft: Math.max(1, ruinDays - daysLost(s, i, tickOfDay)),
   }));
-  return { enabled, claims, posts, lost, hqRadius, postRadius, postMaxGuards };
+  return { enabled, claims, towers, lost, hqRadius, towerRadius, towerMaxGuards };
 }
 
 /**
  * Whose land is whose. The HQ claims the land around it, and so does every
- * watch post with a guard in it; the first claim on a tile keeps it. Players
+ * guard tower with a guard in it; the first claim on a tile keeps it. Players
  * build only on their own land (walking, trails, surveys and work areas go
- * anywhere). When a post is torn down or its last guard leaves, its land is
+ * anywhere). When a tower is torn down or its last guard leaves, its land is
  * nobody's again: buildings there stop ('territory/lost'), go on if the land is
  * won back ('territory/regained'), and fall to ruin after some days
  * ('territory/ruined'). Paved roads are left alone: they run between depots,
@@ -321,7 +321,7 @@ export const territoryModule = defineModule<TerritoryState, TerritoryConfig>({
       // Before the depot-area rule: land comes first, then a depot on it.
       priority: 90,
       check(col, row, kind, type) {
-        if (!ctx.config.enabled) return type === POST ? 'no-borders' : null;
+        if (!ctx.config.enabled) return type === TOWER ? 'no-borders' : null;
         // Nobody owns anything before the HQ stands; other rules have their say then.
         if (kind === 'hq' || s.hqCol < 0) return null;
         return s.owner.get(col, row) === PLAYER ? null : 'not-your-land';
@@ -334,7 +334,7 @@ export const territoryModule = defineModule<TerritoryState, TerritoryConfig>({
     const plan = ctx.tick % ctx.config.planEvery === 0;
     for (let p = 0; p < s.site.length; p++) {
       if (s.site[p]! < 0 || !s.built[p]) continue;
-      // A post without its first guard asks every tick, before the workplaces do
+      // A tower without its first guard asks every tick, before the workplaces do
       // (see createGameSim): land comes before one more pair of hands.
       if (plan || (s.guards[p] === 0 && s.wanted[p]! > 0)) man(s, ctx, p);
     }
@@ -342,22 +342,22 @@ export const territoryModule = defineModule<TerritoryState, TerritoryConfig>({
   },
 
   commands: {
-    /** { col, row, rotation? }: a watch post, on own land and inside a depot's area. */
-    'territory/placePost'(s, d, ctx) {
+    /** { col, row, rotation? }: a guard tower, on own land and inside a depot's area. */
+    'territory/placeTower'(s, d, ctx) {
       if (!isObj(d) || !isInt(d['col']) || !isInt(d['row'])) return;
       const rotation = rotationOf(d);
       if (rotation === null) return;
-      if (ctx.service('world').permitBuild(d['col'], d['row'], 'building', POST, rotation))
+      if (ctx.service('world').permitBuild(d['col'], d['row'], 'building', TOWER, rotation))
         place(s, ctx, d['col'], d['row'], rotation);
     },
-    /** { post }: tear a finished watch post down. Its land is given up. */
-    'territory/removePost'(s, d, ctx) {
-      if (isObj(d) && alive(s, d['post'])) remove(s, ctx, d['post']);
+    /** { tower }: tear a finished guard tower down. Its land is given up. */
+    'territory/removeTower'(s, d, ctx) {
+      if (isObj(d) && alive(s, d['tower'])) remove(s, ctx, d['tower']);
     },
-    /** { post, count }: guards wanted, 0 to postMaxGuards. With none, its land is given up. */
+    /** { tower, count }: guards wanted, 0 to towerMaxGuards. With none, its land is given up. */
     'territory/setGuards'(s, d, ctx) {
-      if (!isObj(d) || !alive(s, d['post']) || !isInt(d['count'])) return;
-      s.wanted[d['post']] = Math.max(0, Math.min(d['count'], ctx.config.postMaxGuards));
+      if (!isObj(d) || !alive(s, d['tower']) || !isInt(d['count'])) return;
+      s.wanted[d['tower']] = Math.max(0, Math.min(d['count'], ctx.config.towerMaxGuards));
     },
   },
 
@@ -392,38 +392,41 @@ export const territoryModule = defineModule<TerritoryState, TerritoryConfig>({
   },
 
   console: {
-    'watch-post': {
-      help: 'Place a watch post: with a guard in it, the land around it is yours to build on',
+    'guard-tower': {
+      help: 'Place a guard tower: with a guard in it, the land around it is yours to build on',
       usage: '<col> <row> [rotation 0..5]',
-      command: 'territory/placePost',
+      command: 'territory/placeTower',
       parse: placeArgs,
     },
-    'remove-watch-post': {
-      help: 'Tear a watch post down. Its land is given up: buildings there stop, then fall to ruin',
-      usage: '<post>',
-      command: 'territory/removePost',
-      parse: (args) => (maxArgs(args, 1), { post: intArg(args, 0, 'post') }),
+    'remove-guard-tower': {
+      help: 'Tear a guard tower down. Its land is given up: buildings there stop, then fall to ruin',
+      usage: '<tower>',
+      command: 'territory/removeTower',
+      parse: (args) => (maxArgs(args, 1), { tower: intArg(args, 0, 'tower') }),
     },
     guards: {
-      help: 'Set how many guards a watch post wants (0 gives up its land)',
-      usage: '<post> <count>',
+      help: 'Set how many guards a guard tower wants (0 gives up its land)',
+      usage: '<tower> <count>',
       command: 'territory/setGuards',
-      parse: (args) => (maxArgs(args, 2), { post: intArg(args, 0, 'post'), count: intArg(args, 1, 'count') }),
+      parse: (args) => (
+        maxArgs(args, 2),
+        { tower: intArg(args, 0, 'tower'), count: intArg(args, 1, 'count') }
+      ),
     },
   },
 
   queries: {
     territory: {
-      help: 'Your land: tiles owned, watch posts with their guards, buildings on lost land',
+      help: 'Your land: tiles owned, guard towers with their guards, buildings on lost land',
       stat: true,
       run(s, args, ctx) {
         maxArgs(args, 0);
-        const { enabled, posts, lost } = snapshotOf(s, ctx);
+        const { enabled, towers, lost } = snapshotOf(s, ctx);
         const { size } = ctx.service('world');
         let tiles = 0;
         for (let c = 0; c < size.widthChunks * size.heightChunks; c++)
           for (const v of s.owner.chunk(c) ?? []) if (v === PLAYER) tiles++;
-        return { enabled, tiles, posts, lost };
+        return { enabled, tiles, towers, lost };
       },
     },
     'tile-owner': {

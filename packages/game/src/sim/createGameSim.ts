@@ -43,7 +43,7 @@ export { baseGameMods, type GameMod } from './gameMods';
  * Roads after that: it paves the ways porters relay goods over (Relays, from
  * logistics), with goods from Network and builders from Workforce, once
  * Milestones (from unlocks) says the era has come.
- * Territory right after Population: it mans watch posts (Network, Workforce)
+ * Territory right after Population: it mans guard towers (Network, Workforce)
  * and tells the modules whose buildings stand on lost land through events.
  */
 export function gameModules(mods: readonly GameMod[]): AnyModule[] {
@@ -63,7 +63,7 @@ export function gameModules(mods: readonly GameMod[]): AnyModule[] {
     pathfindingModule,
     logisticsModule,
     populationModule,
-    // Before production: a watch post's guard comes before a workplace's next worker.
+    // Before production: a guard tower's guard comes before a workplace's next worker.
     territoryModule,
     createProductionModule(production),
     tradeModule,

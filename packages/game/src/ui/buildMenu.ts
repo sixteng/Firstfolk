@@ -28,7 +28,7 @@ const isHq = (id: string) => SPECIAL_KINDS[id]?.rule === 'hq';
  * lists go under "Other", so a mod's buildings always show. Before the
  * settlement is founded the headquarters is the only thing to build, so it is
  * all the menu shows; after that it is gone. `without` are ids this game has
- * no use for (watch posts with borders off). Empty tabs are dropped.
+ * no use for (guard towers with borders off). Empty tabs are dropped.
  */
 export function buildMenu(
   categories: readonly MenuCategory[],
