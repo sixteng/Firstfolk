@@ -14,5 +14,8 @@ export function networkColour(network: number): number {
 
 /** The same colour as a CSS colour, for the UI. */
 export function networkCss(network: number): string {
-  return `#${networkColour(network).toString(16).padStart(6, '0')}`;
+  return hexCss(networkColour(network));
 }
+
+/** A colour number as a CSS colour. */
+export const hexCss = (colour: number): string => `#${colour.toString(16).padStart(6, '0')}`;

@@ -269,6 +269,11 @@
   "hash": "c46ecf9618aa320d",
   "placeholder": false
  },
+ "watch-post": {
+  "kind": "building",
+  "hash": "stand-in",
+  "placeholder": true
+ },
  "water": {
   "kind": "good",
   "hash": "4f18aeb01d85866e",

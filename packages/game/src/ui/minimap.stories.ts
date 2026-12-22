@@ -19,6 +19,11 @@ function island(): MapImage {
 }
 
 const TOWN: MinimapMarks = {
+  claims: [
+    { col: 900, row: 1100, radius: 30 },
+    { col: 928, row: 1118, radius: 9 },
+    { col: 1020, row: 1040, radius: 9 },
+  ],
   areas: [
     { col: 900, row: 1100, radius: 12, colour: networkCss(0) },
     { col: 925, row: 1115, radius: 10, colour: networkCss(0) },
@@ -87,6 +92,7 @@ export default stories(
     ),
     map('Before founding', 'Where the headquarters may go.', {
       ...TOWN,
+      claims: [],
       areas: [],
       depots: [],
       buildings: [],

@@ -105,6 +105,15 @@
         "sign": "log_end"
       }
     },
+    "watch-post": {
+      "$note": "Stand-in: a tall narrow hut until the watch post has a model of its own (with an icon).",
+      "placeholder": {
+        "shape": "house",
+        "roof": "thatch",
+        "sign": "log_end",
+        "size": [1.5, 3.4, 1.5]
+      }
+    },
     "trade-house": {
       "placeholder": {
         "shape": "house",

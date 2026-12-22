@@ -4,7 +4,7 @@ import { SPECIAL_KINDS } from './kinds';
 export interface MenuCategory {
   id: string;
   name: string;
-  /** Production building ids, or kind ids (headquarters, house, depot, trade-house: see SPECIAL_KINDS). */
+  /** Production building ids, or kind ids (headquarters, house, depot, trade-house…: see SPECIAL_KINDS). */
   items: string[];
 }
 
@@ -27,18 +27,20 @@ const isHq = (id: string) => SPECIAL_KINDS[id]?.rule === 'hq';
  * data defines. Listed ids the data lacks are left out; types no category
  * lists go under "Other", so a mod's buildings always show. Before the
  * settlement is founded the headquarters is the only thing to build, so it is
- * all the menu shows; after that it is gone. Empty tabs are dropped.
+ * all the menu shows; after that it is gone. `without` are ids this game has
+ * no use for (watch posts with borders off). Empty tabs are dropped.
  */
 export function buildMenu(
   categories: readonly MenuCategory[],
   types: readonly string[],
   founded: boolean,
+  without: readonly string[] = [],
 ): MenuTab[] {
   const known = new Set(types);
   const listed = new Set<string>();
   const tabs: MenuTab[] = [];
   const item = (id: string): MenuItem | null => {
-    if (listed.has(id)) return null;
+    if (listed.has(id) || without.includes(id)) return null;
     if (SPECIAL_KINDS[id] ? isHq(id) && founded : !known.has(id)) return null;
     listed.add(id);
     return { id };

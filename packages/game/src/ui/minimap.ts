@@ -1,4 +1,4 @@
-import type { MapImage } from '@game/renderer';
+import { BORDER_CASING, BORDER_COLOUR, hexCss, type MapImage } from '@game/renderer';
 import { offsetToWorld } from '@game/world';
 import { el } from './dom';
 
@@ -19,6 +19,8 @@ export interface MinimapPin {
 
 export interface MinimapMarks {
   areas: { col: number; row: number; radius: number; colour: string }[];
+  /** The player's land; one border goes around all of it. */
+  claims: { col: number; row: number; radius: number }[];
   depots: { col: number; row: number; colour: string; hq: boolean }[];
   /** Everything else that was built. `site`: still being built. */
   buildings: { col: number; row: number; site: boolean }[];
@@ -114,8 +116,18 @@ export function minimapTile(
   return { col, row };
 }
 
+/** The corners after the first (east) of a hexagon of radius 1. */
+const HEX_CORNERS = [
+  [0.5, SQRT3 / 2],
+  [-0.5, SQRT3 / 2],
+  [-1, 0],
+  [-0.5, -SQRT3 / 2],
+  [0.5, -SQRT3 / 2],
+] as const;
+
 const NO_MARKS: MinimapMarks = {
   areas: [],
+  claims: [],
   depots: [],
   buildings: [],
   starts: [],
@@ -289,6 +301,36 @@ export function createMinimap(host: MinimapHost): Minimap {
     { passive: false },
   );
 
+  /** The border's own canvas: the land's outline is what is left after cutting a smaller copy out of a bigger one. */
+  const outline = el('canvas', { width: WIDTH * ratio, height: HEIGHT * ratio });
+  function border(g: CanvasRenderingContext2D, X: (x: number) => number, Y: (y: number) => number): void {
+    if (marks.claims.length === 0) return;
+    const b = outline.getContext('2d')!;
+    const fill = (grow: number, colour: string) => {
+      b.fillStyle = colour;
+      b.beginPath();
+      for (const c of marks.claims) {
+        const p = offsetToWorld(c.col, c.row);
+        // Every tile within so many steps makes a big hexagon with corners east and west.
+        const r = (c.radius + 0.5) * SQRT3;
+        const rx = Math.max(1, X(p.x + r) - X(p.x) + grow);
+        const ry = Math.max(1, Y(p.y + r) - Y(p.y) + grow);
+        b.moveTo(X(p.x) + rx, Y(p.y));
+        for (const [cx, cy] of HEX_CORNERS) b.lineTo(X(p.x) + cx * rx, Y(p.y) + cy * ry);
+        b.closePath();
+      }
+      b.fill();
+    };
+    b.setTransform(ratio, 0, 0, ratio, 0, 0);
+    b.globalCompositeOperation = 'source-over';
+    b.clearRect(0, 0, WIDTH, HEIGHT);
+    fill(1, hexCss(BORDER_CASING));
+    fill(0.2, hexCss(BORDER_COLOUR));
+    b.globalCompositeOperation = 'destination-out';
+    fill(-1.4, '#000');
+    g.drawImage(outline, 0, 0, WIDTH, HEIGHT);
+  }
+
   function paint(map: MapImage, win: MapWindow, view: MinimapView): void {
     const g = canvas.getContext('2d')!;
     g.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -355,6 +397,7 @@ export function createMinimap(host: MinimapHost): Minimap {
     };
     for (const s of marks.starts) ring(s.col, s.row, marks.startRadius, '#e3c35a', 0.3);
     for (const a of marks.areas) ring(a.col, a.row, a.radius, a.colour, 0.28);
+    border(g, X, Y);
     // Single buildings only where they don't run together into one blot.
     if (sx * SQRT3 > 0.3)
       for (const b of marks.buildings) dot(b.col, b.row, 1.4, b.site ? '#c9b48c' : '#fff6e0');

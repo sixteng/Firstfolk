@@ -7,6 +7,7 @@ import type { RoadsSnapshot } from '@game/roads';
 import type { Snapshot } from '@game/sim';
 import type { TimeSnapshot } from '@game/time';
 import type { CharterSnapshot } from '@game/charter';
+import type { TerritorySnapshot, WatchPostSnapshot } from '@game/territory';
 import type { TradeHouseSnapshot, TradeSnapshot } from '@game/trade';
 import type { OutcomeSnapshot } from '@game/outcome';
 import type { UnlocksSnapshot } from '@game/unlocks';
@@ -30,6 +31,7 @@ export type Thing =
     }
   | { kind: 'tradeHouse'; id: number; col: number; row: number; info: TradeHouseSnapshot }
   | { kind: 'charter'; id: number; col: number; row: number; info: CharterSnapshot }
+  | { kind: 'watchPost'; id: number; col: number; row: number; info: WatchPostSnapshot }
   /** A house, depot or trade house still being built (production buildings are sites of their own). */
   | { kind: 'site'; id: number; col: number; row: number; info: SiteSnapshot };
 
@@ -53,6 +55,7 @@ export interface UiSnapshot {
   charter?: CharterSnapshot;
   knowledge?: KnowledgeSnapshot;
   roads?: RoadsSnapshot;
+  territory?: TerritorySnapshot;
 }
 
 /** The modules' snapshots the UI reads, typed. */
@@ -69,6 +72,7 @@ export function uiSnapshot(snapshot: Snapshot): UiSnapshot {
     charter: m['charter'] as CharterSnapshot | undefined,
     knowledge: m['knowledge'] as KnowledgeSnapshot | undefined,
     roads: m['roads'] as RoadsSnapshot | undefined,
+    territory: m['territory'] as TerritorySnapshot | undefined,
   };
 }
 
@@ -87,6 +91,8 @@ export function thingKind(t: Thing): string {
       return 'trade-house';
     case 'charter':
       return 'charter';
+    case 'watchPost':
+      return 'watch-post';
     case 'site':
       return t.info.kind;
   }
@@ -132,6 +138,9 @@ export class MapIndex {
     const charter = snapshot.charter;
     if (charter?.built)
       this.add({ kind: 'charter', id: 0, col: charter.col, row: charter.row, info: charter });
+    // A post still being built is one of production's sites.
+    for (const p of snapshot.territory?.posts ?? [])
+      if (p.built) this.add({ kind: 'watchPost', id: p.id, col: p.col, row: p.row, info: p });
     // Sites of houses, depots and trade houses: clickable like a production building's site.
     for (const c of snapshot.production?.sites ?? [])
       this.add({ kind: 'site', id: c.site, col: c.col, row: c.row, info: c });
@@ -217,6 +226,8 @@ const REASONS: Record<string, string> = {
   'seals-in': 'Would wall a building in',
   road: 'On a paved road: take the road up first (Network window, Roads)',
   'no-find': "No known find of this mineral in reach: a prospector's hut must find it first",
+  'not-your-land': 'Not your land: a watch post near the border claims more',
+  'no-borders': 'This game has no borders: every place is yours to build on',
   locked: 'Not unlocked yet',
 };
 export const reasonText = (code: string): string => REASONS[code] ?? code;

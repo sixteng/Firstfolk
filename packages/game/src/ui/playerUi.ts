@@ -8,6 +8,7 @@ import type { ErasSnapshot } from '@game/eras';
 import type { GrowthInfo } from '@game/population';
 import { createGoalsPanel, eraName, GOALS_CSS } from './goalsPanel';
 import { charterBody, CHARTER_CSS } from './charterPanel';
+import { borderAlerts, ruinText } from './borderText';
 import { ALERTS_CSS, createAlertList, type AlertItem } from './alertList';
 import { gameCatalog, statusText, type Catalog } from '../catalog';
 import type { ConsoleResult } from '../console/format';
@@ -397,6 +398,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     legend.render({
       networks: nets.map((n) => ({ tag: netTag(n), key: `${n}:${netName(n)}` })),
       trade: (snap.trade?.houses ?? []).length > 1,
+      borders: (snap.territory?.claims ?? []).length > 0,
       minerals: snap.knowledge?.hiddenDeposits
         ? { on: mineralsShown(), toggle: () => toggleMinerals(), keyHint: host.keyName('minerals') }
         : null,
@@ -417,6 +419,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   const renderMinimap = () => {
     const things = index.things.filter((t) => t.kind !== 'depot');
     minimap.setMarks({
+      claims: snap.territory?.claims ?? [],
       areas: index.depots
         .filter((d) => d.radius > 0)
         .map((d) => ({ col: d.col, row: d.row, radius: d.radius, colour: networkCss(d.network) })),
@@ -762,6 +765,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       catalog.buildMenu,
       buildingTypes.map((t) => t.id),
       index.founded,
+      snap.territory?.enabled ? [] : ['watch-post'],
     );
   }
   /** Number keys pick a tab while the build menu is open. */
@@ -938,6 +942,11 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
 
   /** The HQ, once placed. */
   const hqThing = () => index.things.find((t) => t.kind === 'depot' && t.info.hq) ?? null;
+  /** What becomes of a building on lost land, in words; null on the player's own. */
+  const lostAt = (t: { col: number; row: number }): string | null => {
+    const at = snap.territory?.lost.find((l) => l.col === t.col && l.row === t.row);
+    return at ? ruinText(at.daysLeft) : null;
+  };
   /** Select a thing and bring it on screen. */
   const showThing = (t: Thing) => {
     renderer.lookAt(t.col, t.row);
@@ -1004,6 +1013,12 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           if (thing) showThing(thing);
         },
       });
+    const borders = borderAlerts(snap.territory, (at) => {
+      const thing = index.at(at.col, at.row);
+      if (thing) showThing(thing);
+    });
+    items.unshift(...borders.filter((a) => a.severity === 'danger'));
+    items.push(...borders.filter((a) => a.severity !== 'danger'));
     const idle = index.things.filter((t) => t.kind === 'building' && noSpace(t.info));
     if (idle.length > 0)
       items.push({
@@ -1018,7 +1033,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     const tick = snap.time?.tick ?? 0;
     stoppedTracker.update(
       index.things.flatMap((t) =>
-        t.kind === 'building' && !isUnderConstruction(t) ? [{ id: t.id, status: t.info.status }] : [],
+        // Buildings on lost land have a warning of their own.
+        t.kind === 'building' && !isUnderConstruction(t) && t.info.status !== Status.LandLost
+          ? [{ id: t.id, status: t.info.status }]
+          : [],
       ),
       tick,
     );
@@ -1049,6 +1067,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         ),
       ),
       ...index.things.flatMap((t) => {
+        if (t.kind === 'watchPost')
+          return t.info.holding ? [] : pinOf(t, 'Watch post without a guard: it claims no land', 'warn');
+        const lost = lostAt(t);
+        if (lost !== null) return pinOf(t, `Outside your borders: ${lost}`, 'danger');
         if (t.kind === 'house') return t.info.cold ? pinOf(t, 'Cold home', 'warn') : [];
         if (t.kind !== 'building') return [];
         if (noSpace(t.info)) return pinOf(t, 'Forester: no space to plant', 'warn');
@@ -1095,6 +1117,11 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       const d = selected.info;
       list.push(...areaHighlights(d.col, d.row, d.radius, 'area', d.unserved, d.network));
     }
+    // The land a watch post holds, or would with a guard.
+    const claims = snap.territory;
+    if (selected?.kind === 'watchPost' && claims && !placing)
+      for (const t of tilesAround(selected.col, selected.row, claims.postRadius))
+        list.push({ ...t, style: 'claim' });
     if (selected?.kind === 'tradeHouse') {
       for (const id of selected.info.links) {
         const other = snap.trade?.houses.find((h) => h.id === id);
@@ -1141,6 +1168,11 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           radius === null ? null : { ...hover, radius, unserved: reachAt(hover.col, hover.row, radius) },
         ),
       );
+      // A watch post: the land it would claim, and what the posts being built will.
+      if (kindOf(placing.id).claims !== undefined && claims) {
+        for (const p of [hover, ...claims.posts.filter((p) => !p.built)])
+          for (const t of tilesAround(p.col, p.row, claims.postRadius)) list.push({ ...t, style: 'claim' });
+      }
       // A building that works the map: its reach; a mine: the known finds it may go near.
       const work = SPECIAL_KINDS[placing.id]
         ? null
@@ -1898,6 +1930,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         ? [snap.population?.networks, snap.population?.hqBuilders]
         : null,
       moving !== null,
+      lostAt(selected),
     ]);
     if (signature === lastInfo || pressingInfo || typingInfo()) return;
     lastInfo = signature;
@@ -2040,14 +2073,20 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         row('Fuel', fuelText(h)),
         row(
           'Network',
-          h.network >= 0 ? netTag(h.network) : el('span', { class: 'warn' }, 'none: no depot reaches it'),
+          h.network >= 0
+            ? netTag(h.network)
+            : el(
+                'span',
+                { class: 'warn' },
+                h.lost ? 'none: outside your borders' : 'none: no depot reaches it',
+              ),
         ),
       );
       if (h.cold) body.push(el('div', { class: 'warn' }, 'Cold: out of fuel'));
       const waits = h.nextNeeds ? (eraName(eras, h.nextNeeds) ?? milestoneWord(h.nextNeeds)) : null;
       const next = houseLevels[h.level + 1];
       const actions = el('div', { class: 'actions' });
-      if (!h.quarters && houseLevels.length > 0) {
+      if (!h.quarters && !h.lost && houseLevels.length > 0) {
         const up = upgradeParts({
           level: h.level,
           levels: houseLevels.length,
@@ -2066,6 +2105,45 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       body.push(actions);
     } else if (t.kind === 'tradeHouse') {
       body.push(...tradeHouseInfo(t.info, close));
+    } else if (t.kind === 'watchPost') {
+      const p = t.info;
+      const max = snap.territory?.postMaxGuards ?? p.wanted;
+      const held = snap.territory?.postRadius ?? 0;
+      body.push(
+        el('div', { class: 'ff-title' }, buildingName('watch-post'), close),
+        picture(t),
+        row(
+          'Status',
+          p.holding
+            ? el('span', { class: 'good' }, `Holds the land ${held} tiles around`)
+            : el('span', { class: 'warn' }, 'No guard: it claims no land'),
+        ),
+        row(
+          'Guards',
+          stepper(
+            `${p.guards} / ${p.wanted}`,
+            p.wanted > 0 ? `guards ${p.id} ${p.wanted - 1}` : null,
+            p.wanted < max ? `guards ${p.id} ${p.wanted + 1}` : null,
+          ),
+          el('span', { class: 'dim' }, ` max ${max}`),
+        ),
+        row(
+          'Network',
+          p.network >= 0
+            ? netTag(p.network)
+            : el('span', { class: 'warn' }, 'none: no depot reaches it, so no guard comes'),
+        ),
+        el(
+          'div',
+          { class: 'dim' },
+          'One guard is enough to hold the land. Without any, buildings that stand only on this post’s land stop, and fall to ruin after a few days.',
+        ),
+        el(
+          'div',
+          { class: 'actions' },
+          removeButton(`remove-watch-post ${p.id}`, 'Its land is given up, and what stands on it stops'),
+        ),
+      );
     } else if (t.kind === 'charter') {
       body.push(
         el('div', { class: 'ff-title' }, buildingName('charter'), close),
@@ -2209,6 +2287,18 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       if (!d.hq) actions.append(removeButton(`remove-depot ${d.id}`, 'Its stock is lost'));
       body.push(actions);
     }
+    const lost = lostAt(t);
+    if (lost !== null)
+      // Under the title, and the tabs where there are any.
+      body.splice(
+        body.findIndex((n) => n instanceof HTMLElement && n.classList.contains('panel-tabs')) > 0 ? 2 : 1,
+        0,
+        el(
+          'div',
+          { class: 'warn' },
+          `Outside your borders: stopped, ${lost}. A watch post nearby can win the land back.`,
+        ),
+      );
     info.replaceChildren(...body);
   }
 

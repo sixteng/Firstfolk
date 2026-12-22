@@ -87,6 +87,11 @@ packages/
              line's Min (or Max, for a hub) from stock other networks hold
              above their Min; caravans walk goods between trade houses and
              wear the route in. Trade links, priorities.
+  territory/ Territory module: who owns each tile. The HQ and watch posts with a guard
+             claim land; everything the player places needs it (reason
+             "not-your-land"). Buildings on lost land stop, and fall to ruin after
+             `ruinDays`. All numbers are config; the New Game switch "Borders" turns
+             it off. Console: `watch-post`, `guards`, `territory`, `tile-owner`.
   production/ Production module: data-driven goods, buildings and recipes, plus
              stand-ins (instant network, fixed worker pool) for testing it on
              its own. Data format: DATA_FORMAT.md.

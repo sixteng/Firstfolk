@@ -112,6 +112,13 @@ export interface FrameFigure {
   pace?: number;
 }
 
+/** Land the player holds: every tile within `radius` steps of a tile. */
+export interface FrameClaim {
+  col: number;
+  row: number;
+  radius: number;
+}
+
 /** A see-through building where the player is about to place one, turned as it would stand. */
 export interface GhostBuilding {
   /** Building type as in FrameBuilding (house, depot, hq, trade-house, a production type). */
@@ -125,6 +132,7 @@ export interface GhostBuilding {
 /** How a highlighted tile is drawn. */
 export type HighlightStyle =
   | 'zone'
+  | 'claim'
   | 'hover'
   | 'valid'
   | 'invalid'
@@ -139,10 +147,11 @@ export type HighlightStyle =
 
 /**
  * A tile the UI wants marked, for hover, placement previews and selection.
- * Area styles (`zone`, `area`, `planned`, `ghost`, `route`) also draw a rim around each area
+ * Area styles (`zone`, `claim`, `area`, `planned`, `ghost`, `route`) also draw a rim around each area
  * their tiles make up. A tile may be listed more than once: overlapping areas
  * show darker there. `unserved` marks tiles inside an area that its porters
- * can't reach (below a cliff, across water). `zone` is the start zone the
+ * can't reach (below a cliff, across water). `claim` is land a watch post
+ * would win. `zone` is the start zone the
  * headquarters must go in. `route` is a way between two depots, drawn over
  * trees and buildings.
  */
@@ -183,6 +192,8 @@ export interface FrameSnapshot {
    * world chunks, in the knowledge layer.
    */
   minerals?: { hidden: boolean[]; revealAll: boolean };
+  /** The player's land, drawn as one border around all of it. Left out in a game without borders. */
+  claims?: readonly FrameClaim[];
   /** Finds for the logistics map's Minerals layer: col, row, deposit kind index, per find. */
   mineralFinds?: Int32Array;
 }

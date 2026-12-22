@@ -1,3 +1,4 @@
+import { BORDER_CASING, BORDER_COLOUR, hexCss } from '@game/renderer';
 import { el } from './dom';
 
 /**
@@ -9,6 +10,8 @@ export interface MapLegendData {
   /** Networks with their colour swatch and name. */
   networks: { tag: Node; key: string }[];
   trade: boolean;
+  /** The player's border is drawn. */
+  borders: boolean;
   /** The Minerals layer: null when the game has no hidden deposits. */
   minerals: { on: boolean; toggle: () => void; keyHint: string } | null;
 }
@@ -32,12 +35,18 @@ export function createMapLegend(): MapLegend {
         drawn = '';
         return;
       }
-      const key = JSON.stringify([data.networks.map((n) => n.key), data.trade, data.minerals?.on ?? null]);
+      const key = JSON.stringify([
+        data.networks.map((n) => n.key),
+        data.trade,
+        data.borders,
+        data.minerals?.on ?? null,
+      ]);
       if (key === drawn) return;
       drawn = key;
       const rows: Node[] = [
         el('div', { class: 'h' }, 'Logistics map'),
         ...data.networks.map((n) => el('div', { class: 'lg' }, n.tag)),
+        ...(data.borders ? [el('div', { class: 'lg' }, mark('border'), 'Your border')] : []),
         el('div', { class: 'lg' }, mark('area'), 'Depot area; a line joins depots of one network'),
         el('div', { class: 'lg' }, mark('depot'), 'Depot, in its network’s colour'),
         el('div', { class: 'lg' }, mark('sq working'), 'Building at work'),
@@ -85,5 +94,6 @@ export const LEGEND_CSS = `
 #ui-legend .mk.empty { background: #9a9488; }
 #ui-legend .mk.dot { width: 8px; height: 8px; margin: 0 3px; border-radius: 50%; background: #e0662a; box-shadow: -6px 0 0 -1px rgb(224 102 42 / .4); }
 #ui-legend .mk.dot.empty { background: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / .3); }
+#ui-legend .mk.border { height: 7px; background: ${hexCss(BORDER_COLOUR)}; border: solid ${hexCss(BORDER_CASING)}; border-width: 2px 0; }
 #ui-legend .mk.link { height: 3px; background: repeating-linear-gradient(90deg, #f2c230 0 5px, transparent 5px 8px); border-radius: 2px; }
 `;

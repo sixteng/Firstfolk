@@ -1,4 +1,5 @@
 import { LOGISTICS_DEFAULTS } from '@game/logistics';
+import { TERRITORY_DEFAULTS } from '@game/territory';
 
 /**
  * The things the player builds that are not production buildings, as data:
@@ -33,6 +34,8 @@ export interface BuildKind {
   place(col: number, row: number): string;
   /** Its area radius in tiles, for a depot or the HQ; shown while placing. */
   radius?: number;
+  /** Radius of the land it claims, in tiles (the base game's number); shown while placing. */
+  claims?: number;
   /** Tiles around its own that its model covers: a click there selects it. */
   reach: number;
   /** Placed once, and the tool closes after it. */
@@ -123,6 +126,17 @@ export const SPECIAL_KINDS: Readonly<Record<string, BuildKind>> = {
     // A trade house follows the same rules as a production building.
     rule: 'building',
     place: (c, r) => `trade-house ${c} ${r}`,
+    reach: 0,
+  },
+  'watch-post': {
+    id: 'watch-post',
+    art: 'watch-post',
+    name: 'Watch post',
+    hint: 'Claims the land around it once a guard stands there. Place it on your own land, near the border',
+    siteNote: 'It claims the land around it once it is built and a settler stands guard.',
+    rule: 'building',
+    place: (c, r) => `watch-post ${c} ${r}`,
+    claims: TERRITORY_DEFAULTS.postRadius,
     reach: 0,
   },
   charter: {

@@ -2,6 +2,7 @@ import { offsetToWorld } from '@game/world';
 import * as THREE from 'three/webgpu';
 import type { FrameSnapshot } from '../renderer';
 import { SQRT3, type Walking } from './entities';
+import { BORDER_CASING, BORDER_COLOUR, edgeEnds, type BorderEdge } from './borders';
 import { networkColour } from '../networkColours';
 
 /** Trade links between trade houses. */
@@ -48,6 +49,8 @@ export class LogisticsMap {
   private readonly group = new THREE.Group();
   private readonly areas: THREE.InstancedMesh;
   private readonly rings: THREE.InstancedMesh;
+  /** The player's border, over the depot areas. */
+  private readonly border: THREE.InstancedMesh;
   private readonly links: THREE.InstancedMesh;
   private readonly depots: THREE.InstancedMesh;
   private readonly icons: THREE.InstancedMesh;
@@ -68,6 +71,7 @@ export class LogisticsMap {
     const flat = (g: THREE.BufferGeometry) => g.rotateX(-Math.PI / 2);
     this.areas = marks(flat(new THREE.CircleGeometry(1, 64)), 256, 0.13, 0);
     this.rings = marks(flat(new THREE.RingGeometry(0.975, 1, 96)), 256, 0.85, 1);
+    this.border = marks(flat(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0)), 16384, 1, 1.5);
     this.links = marks(flat(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0)), 2048, 0.9, 2);
     this.trails = marks(flat(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0)), 4096, 0.55, 3);
     this.icons = marks(flat(new THREE.CircleGeometry(1, 4).rotateZ(Math.PI / 4)), 1024, 0.95, 4);
@@ -77,6 +81,7 @@ export class LogisticsMap {
     this.group.add(
       this.areas,
       this.rings,
+      this.border,
       this.links,
       this.trails,
       this.minerals,
@@ -161,6 +166,8 @@ export class LogisticsMap {
     goodColour: (good: number) => THREE.Color,
     /** Known finds and surface hints for the Minerals layer, or null when the layer is off. */
     minerals: readonly MineralMark[] | null = null,
+    /** The sides of tiles the player's border runs along. */
+    border: readonly BorderEdge[] = [],
   ): void {
     for (const mesh of this.all()) mesh.count = 0;
     const depots = frame?.depots ?? [];
@@ -176,6 +183,16 @@ export class LogisticsMap {
       }
     }
     if (full) {
+      // The border: the dark casing of all of it first, so the pale line runs unbroken over it.
+      for (const [width, colour] of [
+        [pixel * 5, BORDER_CASING],
+        [pixel * 2.5, BORDER_COLOUR],
+      ] as const) {
+        for (const e of border) {
+          const { x0, z0, x1, z1 } = edgeEnds(e);
+          this.bar(this.border, x0, z0, x1, z1, y(e.col, e.row), width, colour);
+        }
+      }
       // Links between depots whose areas touch: that is what makes them one network.
       for (let a = 0; a < depots.length; a++) {
         for (let b = a + 1; b < depots.length; b++) {
@@ -282,6 +299,7 @@ export class LogisticsMap {
     return [
       this.areas,
       this.rings,
+      this.border,
       this.links,
       this.trails,
       this.minerals,

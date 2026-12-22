@@ -331,9 +331,14 @@ export const territoryModule = defineModule<TerritoryState, TerritoryConfig>({
   },
 
   tick(s, ctx) {
-    if (ctx.tick % ctx.config.planEvery !== 0) return;
-    for (let p = 0; p < s.site.length; p++) if (s.site[p]! >= 0 && s.built[p]) man(s, ctx, p);
-    ruin(s, ctx);
+    const plan = ctx.tick % ctx.config.planEvery === 0;
+    for (let p = 0; p < s.site.length; p++) {
+      if (s.site[p]! < 0 || !s.built[p]) continue;
+      // A post without its first guard asks every tick, before the workplaces do
+      // (see createGameSim): land comes before one more pair of hands.
+      if (plan || (s.guards[p] === 0 && s.wanted[p]! > 0)) man(s, ctx, p);
+    }
+    if (plan) ruin(s, ctx);
   },
 
   commands: {

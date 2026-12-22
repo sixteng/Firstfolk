@@ -933,6 +933,77 @@ const tradePanel = stories(
   ],
 );
 
+// ------------------------------------------------------------------- Borders
+
+/** Put a finished watch post on the map, a few tiles from the HQ. */
+async function openPost(d: UiDriver, post: { guards: number; network?: number }): Promise<void> {
+  const at = hq(d);
+  d.push((m) => {
+    m.territory.posts.push({
+      id: 90,
+      site: 9090,
+      col: at.col + 12,
+      row: at.row,
+      built: true,
+      guards: post.guards,
+      wanted: 1,
+      holding: post.guards > 0,
+      network: post.network ?? at.info.network,
+    });
+  });
+  await open(d, must(d.things('watchPost')[0], 'watch post'));
+}
+
+/** The land under a thing was lost: `daysLeft` days before it falls to ruin. */
+const loseLand = (d: UiDriver, at: Thing, daysLeft: number) =>
+  d.push((m) => {
+    m.territory.lost.push({ col: at.col, row: at.row, daysLeft });
+    const b = m.production.buildings.find((x) => x.col === at.col && x.row === at.row);
+    if (b) b.status = Status.LandLost;
+    const h = m.population.houses.find((x) => x.col === at.col && x.row === at.row);
+    if (h) Object.assign(h, { lost: true, residents: 0, capacity: 0, network: -1 });
+  });
+
+const bordersPanel = stories(
+  'Borders',
+  [PLAYER_UI],
+  [
+    ui('Watch post', (d) => openPost(d, { guards: 1 }), {
+      notes: 'Guards − / + (the most a post takes is config), and the land it holds marked on the map.',
+    }),
+    ui('Watch post without a guard', (d) => openPost(d, { guards: 0 }), {
+      notes: 'It claims nothing, and a warning on the right says so.',
+    }),
+    ui('Watch post out of reach', (d) => openPost(d, { guards: 0, network: -1 })),
+    ui(
+      'Building on lost land',
+      async (d) => {
+        const b = building(d, (t) => t.info.construction === undefined, 'finished building');
+        loseLand(d, b, 2);
+        await open(
+          d,
+          must(
+            d.things('building').find((t) => t.id === b.id),
+            'building',
+          ),
+        );
+      },
+      { notes: 'Stopped, with the days it has left; the warning on the right goes to it.' },
+    ),
+    ui('House on lost land', async (d) => {
+      const h = house(d);
+      loseLand(d, h, 1);
+      await open(
+        d,
+        must(
+          d.things('house').find((t) => t.id === h.id),
+          'house',
+        ),
+      );
+    }),
+  ],
+);
+
 // -------------------------------------------------------------- Network panel
 
 const openNetwork = (n?: number) => async (d: UiDriver) => {
@@ -1042,6 +1113,7 @@ export default [
   housePanel,
   upgrades,
   tradePanel,
+  bordersPanel,
   sitePanel,
   networkPanel,
 ];

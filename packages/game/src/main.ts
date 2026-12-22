@@ -6,6 +6,7 @@ import { createThreeRenderer, type FrameSnapshot, type Renderer } from '@game/re
 import { TICKS_PER_SECOND, type Snapshot } from '@game/sim';
 import type { TimeSnapshot } from '@game/time';
 import type { CharterSnapshot } from '@game/charter';
+import type { TerritorySnapshot } from '@game/territory';
 import type { TradeSnapshot } from '@game/trade';
 import type { WorldSnapshot } from '@game/world';
 import { MANIFEST, modelUrl } from './art';
@@ -49,6 +50,8 @@ const TRADE_IDS = 1_000_000;
 const SITE_IDS = 2_000_000;
 /** Frame id for the Charter (one per player). */
 const CHARTER_ID = 3_000_000;
+/** Watch posts likewise. */
+const POST_IDS = 4_000_000;
 
 /** Caravans for the renderer, laid out like porters, their goods by logistics' index. */
 function caravansOf(logistics?: LogisticsSnapshot, trade?: TradeSnapshot): Int32Array | undefined {
@@ -80,6 +83,7 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
   const production = m['production'] as ProductionSnapshot | undefined;
   const trade = m['trade'] as TradeSnapshot | undefined;
   const charter = m['charter'] as CharterSnapshot | undefined;
+  const territory = m['territory'] as TerritorySnapshot | undefined;
   const knowledge = m['knowledge'] as KnowledgeSnapshot | undefined;
   // Where prospectors dig, by their hut's tile.
   const digs = new Map((knowledge?.digs ?? []).map((d) => [`${d.col},${d.row}`, d.at]));
@@ -132,6 +136,18 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
         // Caravans, not a worker, are what makes it busy.
         workers: 0,
       })) ?? []),
+      // Watch posts, once built: until then they are sites above.
+      ...(territory?.posts
+        .filter((p) => p.built)
+        .map((p) => ({
+          id: POST_IDS + p.id,
+          type: 'watch-post',
+          col: p.col,
+          row: p.row,
+          level: 0,
+          working: p.holding,
+          workers: 0,
+        })) ?? []),
       // The Charter: busy while porters bring it goods.
       ...(charter?.built
         ? [
@@ -172,6 +188,7 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
     caravans: caravansOf(logistics, trade),
     piles: logistics?.piles,
     tradeLinks: tradeLinksOf(trade),
+    ...(territory ? { claims: territory.claims } : {}),
     minerals: knowledge && { hidden: knowledge.hidden, revealAll: !knowledge.hiddenDeposits },
   };
 }

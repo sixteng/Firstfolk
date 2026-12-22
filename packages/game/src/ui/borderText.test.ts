@@ -1,0 +1,55 @@
+import type { TerritorySnapshot, WatchPostSnapshot } from '@game/territory';
+import { describe, expect, it } from 'vitest';
+import { borderAlerts, ruinText } from './borderText';
+
+const post = (over: Partial<WatchPostSnapshot>): WatchPostSnapshot => ({
+  id: 0,
+  site: 9,
+  col: 5,
+  row: 6,
+  built: true,
+  guards: 1,
+  wanted: 1,
+  holding: true,
+  network: 0,
+  ...over,
+});
+const land = (over: Partial<TerritorySnapshot>): TerritorySnapshot => ({
+  enabled: true,
+  claims: [],
+  posts: [],
+  lost: [],
+  hqRadius: 30,
+  postRadius: 9,
+  postMaxGuards: 2,
+  ...over,
+});
+
+describe('border warnings', () => {
+  it('says nothing while all is well, or without borders', () => {
+    expect(borderAlerts(undefined, () => undefined)).toEqual([]);
+    const quiet = land({ posts: [post({}), post({ id: 1, built: false, holding: false, guards: 0 })] });
+    expect(borderAlerts(quiet, () => undefined)).toEqual([]);
+  });
+
+  it('warns of buildings on lost land and goes to the one with the least time', () => {
+    const seen: number[] = [];
+    const lost = [
+      { col: 1, row: 1, daysLeft: 3 },
+      { col: 2, row: 2, daysLeft: 1 },
+    ];
+    const [alert] = borderAlerts(land({ lost }), (at) => seen.push(at.col));
+    expect(alert).toMatchObject({ id: 'lost-land', severity: 'danger' });
+    expect(alert!.detail).toContain(ruinText(1));
+    alert!.action!();
+    expect(seen).toEqual([2]);
+  });
+
+  it('warns of a post that waits for a guard, not of one told to have none', () => {
+    const waiting = post({ guards: 0, holding: false });
+    expect(borderAlerts(land({ posts: [waiting] }), () => undefined).map((a) => a.id)).toEqual([
+      'post-unguarded',
+    ]);
+    expect(borderAlerts(land({ posts: [{ ...waiting, wanted: 0 }] }), () => undefined)).toEqual([]);
+  });
+});

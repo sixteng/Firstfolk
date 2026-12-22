@@ -9,6 +9,8 @@ const SQRT3 = 1.7320508075688772;
 const STYLES: Record<HighlightStyle, { color: number; opacity: number; lift: number; rim?: number }> = {
   /** The start zone the HQ must go in, while placing it. Drawn first, under everything. */
   zone: { color: 0xffd98a, opacity: 0.16, lift: 0.025, rim: 1 },
+  /** The land a watch post would claim, while placing one. */
+  claim: { color: 0xfff1c9, opacity: 0.2, lift: 0.028, rim: 1 },
   area: { color: 0x7fc4ff, opacity: 0.3, lift: 0.03, rim: 1 },
   planned: { color: 0xf4ead2, opacity: 0.12, lift: 0.035, rim: 0.4 },
   ghost: { color: 0xfff6dc, opacity: 0.32, lift: 0.04, rim: 1 },
@@ -86,7 +88,7 @@ export function pickTile(x: number, y: number, o: PickOptions): { col: number; r
 }
 
 /** Corners of a hex of radius 1, and the edge midpoints between them, around the rim. */
-const RIM: [number, number][] = [];
+export const RIM: [number, number][] = [];
 for (let k = 0; k < 12; k++) {
   const angle = (Math.PI / 6) * k;
   // Corners (odd k) at the full radius, edge midpoints (even k) at the inner radius.
@@ -113,6 +115,49 @@ export function areaEdges(
     }
   }
   return out;
+}
+
+/**
+ * A band along sides of tiles (see `areaEdges`), between `outer` and `inner`
+ * of the hexes' radius, in pieces that follow the ground.
+ */
+export function edgeBand(
+  edges: readonly { col: number; row: number; side: number }[],
+  radius: number,
+  outer: number,
+  inner: number,
+  lift: number,
+  groundAt: (x: number, z: number) => number,
+): THREE.BufferGeometry {
+  const PIECES = 3;
+  const pos = new Float32Array(edges.length * (PIECES + 1) * 2 * 3);
+  const index = new Uint32Array(edges.length * PIECES * 6);
+  edges.forEach((e, n) => {
+    const c = offsetToWorld(e.col, e.row, radius);
+    const a = RIM[(e.side * 2 + 11) % 12]!;
+    const b = RIM[e.side * 2 + 1]!;
+    const v0 = n * (PIECES + 1) * 2;
+    for (let p = 0; p <= PIECES; p++) {
+      const f = p / PIECES;
+      const dx = a[0] + (b[0] - a[0]) * f;
+      const dz = a[1] + (b[1] - a[1]) * f;
+      for (const [k, r] of [outer, inner].entries()) {
+        const x = c.x + dx * radius * r;
+        const z = c.y + dz * radius * r;
+        pos.set([x, groundAt(x, z) + lift, z], (v0 + p * 2 + k) * 3);
+      }
+      if (p < PIECES) {
+        const t = (n * PIECES + p) * 6;
+        const o = v0 + p * 2;
+        // Corner a to b runs counter-clockwise seen from above (+y): wind to face up.
+        index.set([o, o + 2, o + 1, o + 1, o + 2, o + 3], t);
+      }
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setIndex(new THREE.BufferAttribute(index, 1));
+  return g;
 }
 
 /**
@@ -186,37 +231,12 @@ export function createHighlights(
     setGeometry(mesh, pos, index);
   }
 
-  /** A band just inside the outward sides of an area's tiles, in pieces that follow the ground. */
+  /** A band just inside the outward sides of an area's tiles. */
   function outline(mesh: THREE.Mesh, tiles: readonly Highlight[], lift: number) {
+    mesh.geometry.dispose();
     const edges = areaEdges(tiles);
-    const PIECES = 3;
-    const outer = 0.99;
-    const inner = 0.76;
-    const pos = new Float32Array(edges.length * (PIECES + 1) * 2 * 3);
-    const index = new Uint32Array(edges.length * PIECES * 6);
-    edges.forEach((e, n) => {
-      const c = offsetToWorld(e.col, e.row, radius);
-      const a = RIM[(e.side * 2 + 11) % 12]!;
-      const b = RIM[e.side * 2 + 1]!;
-      const v0 = n * (PIECES + 1) * 2;
-      for (let p = 0; p <= PIECES; p++) {
-        const f = p / PIECES;
-        const dx = a[0] + (b[0] - a[0]) * f;
-        const dz = a[1] + (b[1] - a[1]) * f;
-        for (const [k, r] of [outer, inner].entries()) {
-          const x = c.x + dx * radius * r;
-          const z = c.y + dz * radius * r;
-          pos.set([x, groundAt(x, z) + lift, z], (v0 + p * 2 + k) * 3);
-        }
-        if (p < PIECES) {
-          const t = (n * PIECES + p) * 6;
-          const o = v0 + p * 2;
-          // Corner a to b runs counter-clockwise seen from above (+y): wind to face up.
-          index.set([o, o + 2, o + 1, o + 1, o + 2, o + 3], t);
-        }
-      }
-    });
-    setGeometry(mesh, pos, index);
+    mesh.geometry = edgeBand(edges, radius, 0.99, 0.76, lift, groundAt);
+    mesh.visible = edges.length > 0;
   }
 
   return {
