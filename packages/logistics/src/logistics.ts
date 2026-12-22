@@ -230,6 +230,12 @@ export interface LogisticsState {
    */
   sOpen?: number[];
 
+  /**
+   * Sites on lost land, sorted: no porter serves them, and a depot among them
+   * has no area. Absent until land is first lost.
+   */
+  sHalt?: number[];
+
   /** Milestones some depot level waits for that were reached, sorted. Older saves lack it. */
   milestones?: string[];
 
@@ -328,8 +334,12 @@ function liveDepots(s: LogisticsState): number[] {
   return out;
 }
 
-/** Live depots with an area: no add-ons. */
-const liveAreas = (s: LogisticsState, ctx: Ctx): number[] => liveDepots(s).filter((d) => !isAddOn(s, ctx, d));
+/** Does a site stand on lost land? */
+const halted = (s: LogisticsState, site: number): boolean => s.sHalt?.includes(site) ?? false;
+
+/** Live depots with an area: no add-ons, none on lost land. */
+const liveAreas = (s: LogisticsState, ctx: Ctx): number[] =>
+  liveDepots(s).filter((d) => !isAddOn(s, ctx, d) && !halted(s, s.dSite[d]!));
 
 /** Depots with an area in service order: priority first, then id. */
 function depotOrder(s: LogisticsState, ctx: Ctx): number[] {
@@ -505,9 +515,11 @@ function afarDepot(s: LogisticsState, ctx: Ctx, col: number, row: number, own: n
  * The depot that serves a site: the nearest whose area covers it; for a depot
  * being built outside every area, the nearest at all, so its goods and its
  * builder can still come. A site supplied from afar is served by the nearest
- * depot of another network with porters, while there is one.
+ * depot of another network with porters, while there is one. Nobody serves a
+ * site on lost land.
  */
 function serveDepot(s: LogisticsState, ctx: Ctx, site: number): number {
+  if (halted(s, site)) return -1;
   const d = coverDepot(s, ctx, s.sCol[site]!, s.sRow[site]!);
   if (fromAfar(s, site)) {
     const e = afarDepot(s, ctx, s.sCol[site]!, s.sRow[site]!, d >= 0 ? s.dNetwork[d]! : -1);
@@ -594,12 +606,14 @@ function recomputeNetworks(s: LogisticsState, ctx: Ctx): void {
     if (!s.netAreas.has(n)) s.netAreas.set(n, []);
     s.netAreas.get(n)!.push(d);
   }
-  // Add-ons join the nearest depot whose area holds them (ties: lowest id), or stand idle.
+  // Add-ons join the nearest depot whose area holds them (ties: lowest id), or
+  // stand idle, as every depot on lost land does.
   for (const d of liveDepots(s)) {
-    if (!isAddOn(s, ctx, d)) continue;
+    const lost = halted(s, s.dSite[d]!);
+    if (!lost && !isAddOn(s, ctx, d)) continue;
     let parent = -1;
     let best = Infinity;
-    for (const a of live) {
+    for (const a of lost ? [] : live) {
       if (!serves(s, ctx, a, s.dCol[d]!, s.dRow[d]!)) continue;
       const k = dist(s.dCol[d]!, s.dRow[d]!, s.dCol[a]!, s.dRow[a]!);
       if (k < best) {
@@ -618,9 +632,10 @@ function recomputeNetworks(s: LogisticsState, ctx: Ctx): void {
     s.netDepots.get(n)!.push(d);
   }
   for (let d = 0; d < s.dLevel.length; d++) if (s.dLevel[d]! < 0) s.dNetwork[d] = -1;
-  // An add-on that came into an area, or fell out of every one, offers its bunks again or gives them up.
+  // An add-on that came into an area, or fell out of every one, offers its bunks
+  // again or gives them up; so does a depot whose land was lost or won back.
   for (const d of liveDepots(s)) {
-    if (!isAddOn(s, ctx, d) || s.dSite[d]! < 0) continue;
+    if ((!isAddOn(s, ctx, d) && !s.sHalt) || s.dSite[d]! < 0) continue;
     if ((oldParent[d] ?? -1) >= 0 !== s.dParent[d]! >= 0) emitBunks(s, ctx, d);
   }
 
@@ -822,9 +837,19 @@ function placeDepot(
   s.dFieldStale.push(0);
   recomputeNetworks(s, ctx);
   s.dSite[d] = site >= 0 ? site : addSite(s, ctx, col, row, rotation);
+  // Its land was lost in the tick it was finished: it stands idle.
+  if (halted(s, s.dSite[d]!)) recomputeNetworks(s, ctx);
   computeField(s, ctx, d);
   emitBunks(s, ctx, d);
   return d;
+}
+
+/** The land under a building was lost (`on`) or won back: nobody serves it meanwhile. */
+function halt(s: LogisticsState, ctx: Ctx, site: number, on: boolean): void {
+  if (site < 0 || halted(s, site) === on) return;
+  s.sHalt = on ? [...(s.sHalt ?? []), site].sort((a, b) => a - b) : (s.sHalt ?? []).filter((x) => x !== site);
+  if (liveDepots(s).some((d) => s.dSite[d] === site)) recomputeNetworks(s, ctx);
+  else reserve(s, ctx, site);
 }
 
 /** Ask for one unit again: the network never cancels a request, so lost goods are re-requested. */
@@ -1085,6 +1110,8 @@ function abandonSite(s: LogisticsState, ctx: Ctx, site: number): void {
     return;
   }
   s.sAlive[site] = 2;
+  // What is left on lost land is for whoever's porters reach it.
+  halt(s, ctx, site, false);
   for (let i = 0; i < s.rSite.length; i++) if (s.rSite[i] === site) s.rOpen[i] = 0;
   for (let p = 0; p < s.pState.length; p++) {
     const st = s.pState[p]!;
@@ -1127,6 +1154,7 @@ function removeSite(s: LogisticsState, ctx: Ctx, site: number): void {
   if (!s.sAlive[site]) return;
   s.sAlive[site] = 0;
   if (s.sBuild?.[site]) s.sBuild[site] = SiteBuild.None;
+  if (halted(s, site)) s.sHalt = s.sHalt!.filter((x) => x !== site);
   if (s.sOpen?.includes(site)) s.sOpen = s.sOpen.filter((x) => x !== site);
   else ctx.service('world').vacate(s.sCol[site]!, s.sRow[site]!);
   for (let i = 0; i < s.rSite.length; i++) if (s.rSite[i] === site) s.rOpen[i] = 0;
@@ -1172,8 +1200,11 @@ function found(s: LogisticsState, ctx: Ctx, col: number, row: number, rotation?:
   ctx.emit('settlement/founded', { site: s.dSite[d]!, col, row });
 }
 
-function removeDepot(s: LogisticsState, ctx: Ctx, d: number): void {
+/** The depot goes, and its stock with it; a ruin leaves the stock on the ground, with part of its cost. */
+function removeDepot(s: LogisticsState, ctx: Ctx, d: number, ruin = false): void {
   if (s.dLevel[d] === undefined || s.dLevel[d]! < 0 || d === s.hq) return;
+  const kind = typeName(ctx, typeOf(s, d));
+  if (ruin) cancelUpgrade(s, ctx, d);
   for (let p = 0; p < s.pState.length; p++) {
     if (s.pState[p] === Porter.Gone) continue;
     const st = s.pState[p]!;
@@ -1212,13 +1243,20 @@ function removeDepot(s: LogisticsState, ctx: Ctx, d: number): void {
   s.dWanted[d] = 0;
   s.dLevel[d] = -1;
   emitBunks(s, ctx, d);
+  const left = s.dStock[d]!;
   s.dStock[d] = [];
   s.dIncoming[d] = [];
   if (s.dRule) s.dRule[d] = [];
   if (s.dOver?.[d]) s.dOver[d] = 0;
   s.dInbound[d] = [];
   s.fields[d] = null;
-  removeSite(s, ctx, s.dSite[d]!);
+  const site = s.dSite[d]!;
+  if (ruin) {
+    left.forEach((n, g) => {
+      if (n > 0) add(s.sPile, site, g, n);
+    });
+    ctx.emit('construction/demolished', { site, kind });
+  } else removeSite(s, ctx, site);
   recomputeNetworks(s, ctx);
 }
 
@@ -2251,6 +2289,8 @@ export interface DepotSnapshot {
   granted: number;
   wanted: number;
   priority: number;
+  /** Its land was lost: it stands idle until it is won back or falls to ruin. */
+  lost?: boolean;
   /** While an upgrade waits for its goods: delivered and needed, per good. */
   upgrading?: Record<string, { have: number; need: number }>;
   stock: Record<string, number>;
@@ -2316,6 +2356,7 @@ function depotSnapshots(s: LogisticsState, ctx: Ctx): DepotSnapshot[] {
       radius: level(s, ctx, d).radius,
       storage: level(s, ctx, d).storage,
       network: s.dNetwork[d]!,
+      ...(halted(s, s.dSite[d]!) ? { lost: true } : {}),
       staff: s.dStaff[d]!,
       granted: s.dGranted[d]!,
       wanted: s.dWanted[d]!,
@@ -2434,140 +2475,149 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
     return s;
   },
 
-  provide: (s, ctx) => ({
-    network: {
-      addSite: (col, row, rotation) => addSite(s, ctx, col, row, rotation),
-      removeSite(site) {
-        if (site >= 0 && site < s.sCol.length && !s.dSite.includes(site)) removeSite(s, ctx, site);
-      },
-      abandon(site) {
-        if (site >= 0 && site < s.sCol.length && !s.dSite.includes(site)) abandonSite(s, ctx, site);
-      },
-      networkOf(site) {
-        const d = s.sDepot[site] ?? -1;
-        return d >= 0 ? s.dNetwork[d]! : -1;
-      },
-      stock(network, good) {
-        const g = s.goodIndex.get(good);
-        if (g === undefined) return 0;
-        let n = 0;
-        for (const d of s.netDepots.get(network) ?? []) n += val(s.dStock, d, g) + val(s.dIncoming, d, g);
-        return n;
-      },
-      open(network, good) {
-        const g = s.goodIndex.get(good);
-        return g === undefined ? 0 : (s.openByNet.get(network * 4096 + g) ?? 0);
-      },
-      target(network, good) {
-        const g = s.goodIndex.get(good);
-        return g === undefined ? defaultLineOf(ctx, good).max : maxOf(s, ctx, network, g);
-      },
-      request(site, good, amount) {
-        if (!s.sAlive[site] || !isInt(amount) || amount <= 0) return;
-        s.rSite.push(site);
-        s.rGood.push(goodId(s, good));
-        s.rOpen.push(amount);
-      },
-      withdraw(site, good, amount) {
-        const g = s.goodIndex.get(good);
-        if (g === undefined || !isInt(amount)) return;
-        let left = amount;
-        for (let i = s.rSite.length - 1; i >= 0 && left > 0; i--) {
-          if (s.rSite[i] !== site || s.rGood[i] !== g) continue;
-          const n = Math.min(left, s.rOpen[i]!);
-          s.rOpen[i]! -= n;
-          left -= n;
-        }
-      },
-      offer(site, good, amount) {
-        if (!s.sAlive[site] || !isInt(amount) || amount <= 0) return;
-        add(s.sPile, site, goodId(s, good), amount);
-      },
-      constructing: (site, on) => constructing(s, ctx, site, on),
-      dropIn: (site, good) =>
-        isInt(site) && site >= 0 && site < s.sCol.length ? dropIn(s, ctx, site, good) : 0,
-      stationPorters(site, count) {
-        if (!isInt(site) || site < 0 || site >= s.sCol.length || !isInt(count)) return;
-        s.pOnly ??= s.pState.map(() => -1);
-        s.sStation ??= [];
-        while (s.sStation.length <= site) s.sStation.push(0);
-        s.sStation[site] = Math.max(0, count);
-      },
-    } satisfies NetworkService,
-    stockLines: {
-      lines(network) {
-        const lines = s.keep.get(network);
-        if (!lines) return [];
-        return [...lines.keys()].sort((a, b) => a - b).map((g) => lineOf(s, ctx, network, g));
-      },
-      line(network, good) {
-        const g = s.goodIndex.get(good);
-        return g === undefined ? defaultLineOf(ctx, good) : lineOf(s, ctx, network, g);
-      },
-    } satisfies StockLineService,
-    stores: {
-      goodsHeld() {
-        const held: string[] = [];
-        s.goods.forEach((good, g) => {
-          for (const d of liveDepots(s)) {
-            if (val(s.dStock, d, g) + val(s.dIncoming, d, g) > 0) {
-              held.push(good);
-              return;
-            }
-          }
-        });
-        return held.sort();
-      },
-      networkCount: () => s.netDepots.size,
-      networkAt(col, row) {
-        const d = coverDepot(s, ctx, col, row);
-        return d < 0 ? -1 : s.dNetwork[d]!;
-      },
-      areas: () =>
-        liveAreas(s, ctx).map((d) => ({ col: s.dCol[d]!, row: s.dRow[d]!, radius: level(s, ctx, d).radius })),
-    } satisfies StoresService,
-    ledger: {
-      stockTotals() {
-        const out: Record<string, number> = {};
-        s.goods.forEach((good, g) => {
+  provide: (s, ctx) => {
+    /** A site other modules may give up: not one a depot stands on. */
+    const theirs = (site: number) =>
+      site >= 0 && site < s.sCol.length && !liveDepots(s).some((d) => s.dSite[d] === site);
+    return {
+      network: {
+        addSite: (col, row, rotation) => addSite(s, ctx, col, row, rotation),
+        removeSite(site) {
+          if (theirs(site)) removeSite(s, ctx, site);
+        },
+        abandon(site) {
+          if (theirs(site)) abandonSite(s, ctx, site);
+        },
+        networkOf(site) {
+          const d = s.sDepot[site] ?? -1;
+          return d >= 0 ? s.dNetwork[d]! : -1;
+        },
+        stock(network, good) {
+          const g = s.goodIndex.get(good);
+          if (g === undefined) return 0;
           let n = 0;
-          for (const d of liveDepots(s)) n += val(s.dStock, d, g) + val(s.dIncoming, d, g);
-          if (n > 0) out[good] = n;
-        });
-        return out;
-      },
-      stockByNetwork() {
-        const out: Record<string, Record<string, number>> = {};
-        for (const [n, members] of [...s.netDepots].sort((a, b) => a[0] - b[0])) {
-          const mine: Record<string, number> = {};
+          for (const d of s.netDepots.get(network) ?? []) n += val(s.dStock, d, g) + val(s.dIncoming, d, g);
+          return n;
+        },
+        open(network, good) {
+          const g = s.goodIndex.get(good);
+          return g === undefined ? 0 : (s.openByNet.get(network * 4096 + g) ?? 0);
+        },
+        target(network, good) {
+          const g = s.goodIndex.get(good);
+          return g === undefined ? defaultLineOf(ctx, good).max : maxOf(s, ctx, network, g);
+        },
+        request(site, good, amount) {
+          if (!s.sAlive[site] || !isInt(amount) || amount <= 0) return;
+          s.rSite.push(site);
+          s.rGood.push(goodId(s, good));
+          s.rOpen.push(amount);
+        },
+        withdraw(site, good, amount) {
+          const g = s.goodIndex.get(good);
+          if (g === undefined || !isInt(amount)) return;
+          let left = amount;
+          for (let i = s.rSite.length - 1; i >= 0 && left > 0; i--) {
+            if (s.rSite[i] !== site || s.rGood[i] !== g) continue;
+            const n = Math.min(left, s.rOpen[i]!);
+            s.rOpen[i]! -= n;
+            left -= n;
+          }
+        },
+        offer(site, good, amount) {
+          if (!s.sAlive[site] || !isInt(amount) || amount <= 0) return;
+          add(s.sPile, site, goodId(s, good), amount);
+        },
+        constructing: (site, on) => constructing(s, ctx, site, on),
+        dropIn: (site, good) =>
+          isInt(site) && site >= 0 && site < s.sCol.length ? dropIn(s, ctx, site, good) : 0,
+        stationPorters(site, count) {
+          if (!isInt(site) || site < 0 || site >= s.sCol.length || !isInt(count)) return;
+          s.pOnly ??= s.pState.map(() => -1);
+          s.sStation ??= [];
+          while (s.sStation.length <= site) s.sStation.push(0);
+          s.sStation[site] = Math.max(0, count);
+        },
+      } satisfies NetworkService,
+      stockLines: {
+        lines(network) {
+          const lines = s.keep.get(network);
+          if (!lines) return [];
+          return [...lines.keys()].sort((a, b) => a - b).map((g) => lineOf(s, ctx, network, g));
+        },
+        line(network, good) {
+          const g = s.goodIndex.get(good);
+          return g === undefined ? defaultLineOf(ctx, good) : lineOf(s, ctx, network, g);
+        },
+      } satisfies StockLineService,
+      stores: {
+        goodsHeld() {
+          const held: string[] = [];
           s.goods.forEach((good, g) => {
-            let k = 0;
-            for (const d of members) k += val(s.dStock, d, g) + val(s.dIncoming, d, g);
-            if (k > 0) mine[good] = k;
+            for (const d of liveDepots(s)) {
+              if (val(s.dStock, d, g) + val(s.dIncoming, d, g) > 0) {
+                held.push(good);
+                return;
+              }
+            }
           });
-          out[String(n)] = mine;
-        }
-        return out;
-      },
-      transport() {
-        let porters = 0;
-        let busy = 0;
-        for (const st of s.pState) {
-          if (st >= Porter.Idle) porters++;
-          if (st > Porter.Idle) busy++;
-        }
-        let piles = 0;
-        for (const row of s.sPile) piles += sum(row);
-        return { porters, busy, waiting: s.rOpen.reduce((a, b) => a + b, 0), piles };
-      },
-    } satisfies LedgerService,
-    relays: {
-      bands: ctx.config.wear.bands.length + 1,
-      links: () => relayLinks(s),
-      route: (from, to, as) => relayRoute(s, ctx, from, to, as),
-      openSite: (col, row) => openSite(s, ctx, col, row),
-    } satisfies RelayService,
-  }),
+          return held.sort();
+        },
+        networkCount: () => s.netDepots.size,
+        networkAt(col, row) {
+          const d = coverDepot(s, ctx, col, row);
+          return d < 0 ? -1 : s.dNetwork[d]!;
+        },
+        areas: () =>
+          liveAreas(s, ctx).map((d) => ({
+            col: s.dCol[d]!,
+            row: s.dRow[d]!,
+            radius: level(s, ctx, d).radius,
+          })),
+      } satisfies StoresService,
+      ledger: {
+        stockTotals() {
+          const out: Record<string, number> = {};
+          s.goods.forEach((good, g) => {
+            let n = 0;
+            for (const d of liveDepots(s)) n += val(s.dStock, d, g) + val(s.dIncoming, d, g);
+            if (n > 0) out[good] = n;
+          });
+          return out;
+        },
+        stockByNetwork() {
+          const out: Record<string, Record<string, number>> = {};
+          for (const [n, members] of [...s.netDepots].sort((a, b) => a[0] - b[0])) {
+            const mine: Record<string, number> = {};
+            s.goods.forEach((good, g) => {
+              let k = 0;
+              for (const d of members) k += val(s.dStock, d, g) + val(s.dIncoming, d, g);
+              if (k > 0) mine[good] = k;
+            });
+            out[String(n)] = mine;
+          }
+          return out;
+        },
+        transport() {
+          let porters = 0;
+          let busy = 0;
+          for (const st of s.pState) {
+            if (st >= Porter.Idle) porters++;
+            if (st > Porter.Idle) busy++;
+          }
+          let piles = 0;
+          for (const row of s.sPile) piles += sum(row);
+          return { porters, busy, waiting: s.rOpen.reduce((a, b) => a + b, 0), piles };
+        },
+      } satisfies LedgerService,
+      relays: {
+        bands: ctx.config.wear.bands.length + 1,
+        links: () => relayLinks(s),
+        route: (from, to, as) => relayRoute(s, ctx, from, to, as),
+        openSite: (col, row) => openSite(s, ctx, col, row),
+      } satisfies RelayService,
+    };
+  },
 
   tick(s, ctx) {
     // Staff follows what population grants; extra porters leave once they are idle at home.
@@ -2860,6 +2910,18 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       s.bSite[b] = -1;
       placeDepot(s, ctx, s.bCol[b]!, s.bRow[b]!, site, false, undefined, s.bType?.[b] ?? 0);
     },
+    'territory/lost'(s, { col, row }, ctx) {
+      const site = siteAt(s, col, row);
+      // A torn-down building's pile stays for whoever can fetch it.
+      if (s.sAlive[site] === 1) halt(s, ctx, site, true);
+    },
+    'territory/regained'(s, { col, row }, ctx) {
+      halt(s, ctx, siteAt(s, col, row), false);
+    },
+    'territory/ruined'(s, { col, row }, ctx) {
+      const d = liveDepots(s).find((x) => s.dCol[x] === col && s.dRow[x] === row);
+      if (d !== undefined) removeDepot(s, ctx, d, true);
+    },
     'world/footprint'(s, { col, row, occupied }, ctx) {
       footprintChanged(s, ctx, col, row, occupied);
     },
@@ -3025,6 +3087,11 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
     if (s.drops && s.drops.length > 0) {
       h.string('drops');
       ints(s.drops);
+    }
+    // Only games with sites on lost land.
+    if (s.sHalt && s.sHalt.length > 0) {
+      h.string('halt');
+      ints(s.sHalt);
     }
     // Depot types only in games that have a typed depot, so the rest keep their hashes.
     if (s.dType || s.bType) {

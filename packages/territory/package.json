@@ -1,0 +1,16 @@
+{
+  "name": "@game/territory",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Territory module: whose land each tile is. The HQ and manned watch posts claim land; players build only on their own; buildings on lost land stop and then fall to ruin.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@game/production": "*",
+    "@game/sim": "*",
+    "@game/time": "*",
+    "@game/world": "*"
+  }
+}

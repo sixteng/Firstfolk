@@ -165,5 +165,25 @@ declare module '@game/sim' {
     'construction/cancel': { site: number };
     /** The site is built: its owner may start using it. */
     'construction/finished': { site: number };
+    /**
+     * Another module's finished building came down (fell to ruin, or the player
+     * tore it down). Its owner has offered the goods stored in it and forgotten
+     * it, but kept its site: production, which knows what a `kind` costs,
+     * leaves refundPercent of that there too and gives the site up.
+     */
+    'construction/demolished': { site: number; kind: string };
+    /**
+     * The land under the building on this tile no longer belongs to its owner.
+     * Whichever module the building is stops it: its people leave and nothing
+     * is brought or fetched until 'territory/regained'.
+     */
+    'territory/lost': { col: number; row: number };
+    /** The land under a stopped building is its owner's again: it goes on. */
+    'territory/regained': { col: number; row: number };
+    /**
+     * A building stood too long on lost land: it goes, leaving part of its
+     * cost and what it held as a pile on the ground.
+     */
+    'territory/ruined': { col: number; row: number };
   }
 }

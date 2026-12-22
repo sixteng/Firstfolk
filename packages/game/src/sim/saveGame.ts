@@ -232,6 +232,11 @@ export function checkSave(value: unknown): { save: SaveGame | null; problem: str
       .filter((id): id is string => typeof id === 'string' && optionalGameMods().some((o) => o.id === id));
     if (ids.length > 0) v['optionalMods'] = ids;
   }
+  // A game from before borders goes on without them: its buildings stand anywhere.
+  const rules = v['rules'];
+  if (rules !== undefined && (typeof rules !== 'object' || rules === null))
+    return bad('The save has broken rules.');
+  v['rules'] = { borders: false, ...rules };
   if (v['difficulty'] !== undefined && !isDifficulty(v['difficulty']))
     return bad('The save has an unknown difficulty.');
   const optional = v['optionalMods'];

@@ -24,6 +24,7 @@
     "@game/resources": "*",
     "@game/roads": "*",
     "@game/sim": "*",
+    "@game/territory": "*",
     "@game/time": "*",
     "@game/trade": "*",
     "@game/unlocks": "*",

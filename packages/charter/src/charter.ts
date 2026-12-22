@@ -206,15 +206,19 @@ function place(s: CharterState, ctx: Ctx, col: number, row: number, rotation?: n
   if (ctx.config.construct) ctx.emit('construction/start', { site, kind: 'charter', col, row });
 }
 
-/** The building goes. What the unfinished tier holds goes back out as a pile; finished tiers stay done. */
-function remove(s: CharterState, ctx: Ctx): void {
+/**
+ * The building goes. What the unfinished tier holds goes back out as a pile;
+ * finished tiers stay done. A ruin leaves part of its cost as well.
+ */
+function remove(s: CharterState, ctx: Ctx, ruin = false): void {
   if (s.site < 0 || !s.built) return;
   const tier = tierOf(s, ctx);
   tier?.goods.forEach(({ good }, i) => {
     if (s.delivered[i]! > 0) net(ctx).offer(s.site, good, s.delivered[i]!);
   });
   const network = net(ctx);
-  if (network.abandon) network.abandon(s.site);
+  if (ruin) ctx.emit('construction/demolished', { site: s.site, kind: 'charter' });
+  else if (network.abandon) network.abandon(s.site);
   else network.removeSite(s.site);
   s.site = -1;
   s.built = 0;
@@ -392,6 +396,9 @@ export const charterModule = defineModule<CharterState, CharterConfig>({
     },
     'construction/finished'(s, { site }) {
       if (site === s.site) s.built = 1;
+    },
+    'territory/ruined'(s, { col, row }, ctx) {
+      if (s.col === col && s.row === row) remove(s, ctx, true);
     },
     'network/delivered'(s, { site, good, amount }, ctx) {
       if (site !== s.site || s.site < 0) return;

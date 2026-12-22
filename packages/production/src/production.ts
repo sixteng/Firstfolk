@@ -172,6 +172,8 @@ export const Status = {
   CarryingOut: 11,
   /** A builders' hut with builders in it: they go where something is being built. */
   Ready: 12,
+  /** The land under it is no longer the player's: nobody works here. */
+  LandLost: 13,
 } as const;
 export type Status = (typeof Status)[keyof typeof Status];
 
@@ -270,6 +272,11 @@ export interface ProductionState {
   cBuilt: number[];
   cBuilders: number[];
   cNeed: number[][];
+  /**
+   * Sites on lost land, sorted: nobody works or builds there. Absent until
+   * land is first lost.
+   */
+  lost?: number[];
   /** Ration cap per network and building type, as a tier index. Key: network * 1024 + type. */
   rationCaps: Map<number, number>;
   /** Blocked inputs. Key: (network * 1024 + type) * 4096 + good index. */
@@ -847,6 +854,10 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
   }
 
   function tickBuilding(s: ProductionState, b: number, ctx: Ctx): void {
+    if (s.lost?.includes(s.site[b]!)) {
+      s.status[b] = Status.LandLost;
+      return;
+    }
     const type = s.tables.buildings[s.type[b]!]!;
     const network = ctx.service('network').networkOf(s.site[b]!);
     if (s.built[b]! >= 0) {
@@ -893,6 +904,83 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
       if (status !== Status.Working) return;
     }
     s.status[b] = work(s, b, network, effective, ctx);
+  }
+
+  /** Everyone at building b goes home: its workers, its own porters and the builders. */
+  function sendHome(s: ProductionState, b: number, ctx: Ctx): void {
+    const network = ctx.service('network');
+    const workforce = ctx.service('workforce');
+    const site = s.site[b]!;
+    if (s.tables.buildings[s.type[b]!]!.builders) workforce.keepBuilders?.(site, 0);
+    releaseBuilders(workforce, site, s.builders[b]! + s.extBuilders[b]!);
+    workforce.release(site, s.workers[b]! + s.station[b]!);
+    if (s.station[b]! > 0) network.stationPorters?.(site, 0);
+    s.workers[b] = 0;
+    s.station[b] = 0;
+    s.builders[b] = 0;
+    s.extBuilders[b] = 0;
+  }
+
+  /**
+   * The building goes. refundPercent of its cost and the goods waiting on its
+   * doorstep stay as a pile (when the network can keep one); a ruin also
+   * leaves what was inside it.
+   */
+  function removeBuilding(s: ProductionState, b: number, ctx: Ctx, ruin: boolean): void {
+    if (s.status[b] === Status.WaitingForFood)
+      ctx.emit('production/hungry', { site: s.site[b]!, hungry: false });
+    const network = ctx.service('network');
+    const def = s.tables.buildings[s.type[b]!]!;
+    const site = s.site[b]!;
+    sendHome(s, b, ctx);
+    if (network.abandon) {
+      const cost = buildCostOf(def, ctx.config).goods;
+      if (s.built[b]! < 0) refund(cost, ctx.config, site, network);
+      if (ruin) {
+        if (s.built[b]! >= 0) offerDelivered(cost, s.buildNeed[b]!, site, network);
+        def.bufferGoods.forEach((good, i) => network.offer(site, good, s.buffer[b]![i]!));
+        if (s.extType[b]! >= 0)
+          offerDelivered(ctx.config.extensions[s.extType[b]!]!.cost, s.extNeed[b]!, site, network);
+      }
+      network.abandon(site);
+    } else network.removeSite(site);
+    claimResources(def, s.col[b]!, s.row[b]!, false, ctx.service('resources'));
+    s.lost = s.lost?.filter((x) => x !== site);
+    s.bySite.delete(site);
+    s.areas?.delete(b);
+    s.recipesOff?.delete(b);
+    s.type[b] = REMOVED;
+    s.workersWanted[b] = 0;
+    s.buffer[b] = [];
+    s.outstanding[b] = [];
+    s.doorstep[b] = [];
+    s.batches[b] = [];
+    s.buildNeed[b] = [];
+    s.ext[b] = [];
+    s.extType[b] = -1;
+    s.extBuilt[b] = -1;
+    s.extNeed[b] = [];
+    s.saved[b] = [];
+  }
+
+  /** Another module's construction site stops being one: its builders go home. */
+  function closeSite(s: ProductionState, c: number, ctx: Ctx): void {
+    const site = s.cSite[c]!;
+    releaseBuilders(ctx.service('workforce'), site, s.cBuilders[c]!);
+    s.cBuilders[c] = 0;
+    s.cSite[c] = -1;
+    s.bySiteC.delete(site);
+    s.lost = s.lost?.filter((x) => x !== site);
+    ctx.emit('construction/cancel', { site });
+  }
+
+  /** The building or construction site on a tile, or null: whose land was lost or won back. */
+  function standingAt(s: ProductionState, col: number, row: number): { b: number; c: number } | null {
+    for (let b = 0; b < s.type.length; b++)
+      if (s.type[b] !== REMOVED && s.col[b] === col && s.row[b] === row) return { b, c: -1 };
+    for (let c = 0; c < s.cSite.length; c++)
+      if (s.cSite[c]! >= 0 && s.cCol[c] === col && s.cRow[c] === row) return { b: -1, c };
+    return null;
   }
 
   function setWorkers(s: ProductionState, b: number, count: number, ctx: Ctx): void {
@@ -1080,7 +1168,8 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         const def = s.tables.buildings[s.type[b]!]!;
         record(s, b, def.doorstepGoods.length + def.bufferGoods.length + s.status[b]!, 1);
       }
-      for (let c = 0; c < s.cSite.length; c++) if (s.cSite[c]! >= 0) tickForeignSite(s, c, ctx);
+      for (let c = 0; c < s.cSite.length; c++)
+        if (s.cSite[c]! >= 0 && !s.lost?.includes(s.cSite[c]!)) tickForeignSite(s, c, ctx);
     },
 
     commands: {
@@ -1158,12 +1247,8 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         const site = d['site'];
         const c = s.bySiteC.get(site);
         if (c === undefined) return;
-        releaseBuilders(ctx.service('workforce'), site, s.cBuilders[c]!);
         ctx.service('network').removeSite(site);
-        s.cBuilders[c] = 0;
-        s.cSite[c] = -1;
-        s.bySiteC.delete(site);
-        ctx.emit('construction/cancel', { site });
+        closeSite(s, c, ctx);
       },
 
       /**
@@ -1173,51 +1258,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
        */
       'production/remove'(s, d, ctx) {
         if (!isObj(d) || !alive(s, d['id'])) return;
-        const b = d['id'];
-        if (s.status[b] === Status.WaitingForFood)
-          ctx.emit('production/hungry', { site: s.site[b]!, hungry: false });
-        const network = ctx.service('network');
-        const workforce = ctx.service('workforce');
-        if (s.tables.buildings[s.type[b]!]!.builders) workforce.keepBuilders?.(s.site[b]!, 0);
-        releaseBuilders(workforce, s.site[b]!, s.builders[b]! + s.extBuilders[b]!);
-        workforce.release(s.site[b]!, s.workers[b]! + s.station[b]!);
-        if (s.station[b]! > 0) network.stationPorters?.(s.site[b]!, 0);
-        if (network.abandon) {
-          if (s.built[b]! < 0) {
-            const def = s.tables.buildings[s.type[b]!]!;
-            for (const c of buildCostOf(def, ctx.config).goods) {
-              const n = Math.floor((c.amount * ctx.config.refundPercent) / 100);
-              if (n > 0) network.offer(s.site[b]!, c.good, n);
-            }
-          }
-          network.abandon(s.site[b]!);
-        } else network.removeSite(s.site[b]!);
-        claimResources(
-          s.tables.buildings[s.type[b]!]!,
-          s.col[b]!,
-          s.row[b]!,
-          false,
-          ctx.service('resources'),
-        );
-        s.bySite.delete(s.site[b]!);
-        s.areas?.delete(b);
-        s.recipesOff?.delete(b);
-        s.type[b] = REMOVED;
-        s.workers[b] = 0;
-        s.workersWanted[b] = 0;
-        s.buffer[b] = [];
-        s.outstanding[b] = [];
-        s.doorstep[b] = [];
-        s.batches[b] = [];
-        s.builders[b] = 0;
-        s.buildNeed[b] = [];
-        s.ext[b] = [];
-        s.extType[b] = -1;
-        s.extBuilt[b] = -1;
-        s.extBuilders[b] = 0;
-        s.extNeed[b] = [];
-        s.saved[b] = [];
-        s.station[b] = 0;
+        removeBuilding(s, d['id'], ctx, false);
       },
 
       /** { id, count } — how many workers should be active, up to the building's max. */
@@ -1299,7 +1340,12 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
        * the workers to 0 to stop a building). A cycle under way finishes.
        */
       'production/setRecipe'(s, d) {
-        if (!isObj(d) || !alive(s, d['id']) || typeof d['recipe'] !== 'string' || typeof d['on'] !== 'boolean')
+        if (
+          !isObj(d) ||
+          !alive(s, d['id']) ||
+          typeof d['recipe'] !== 'string' ||
+          typeof d['on'] !== 'boolean'
+        )
           return;
         const b = d['id'];
         const type = s.tables.buildings[s.type[b]!]!;
@@ -1472,8 +1518,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
           const col = intArg(args, 1, 'col');
           const row = intArg(args, 2, 'row');
           const turn = rotationArg(args, 3).rotation;
-          const rotation =
-            turn ?? facingResource(s.tables.buildings[type]!, id, col, row, ctx);
+          const rotation = turn ?? facingResource(s.tables.buildings[type]!, id, col, row, ctx);
           const world = ctx.service('world');
           const reason =
             world.canBuild(col, row, 'building', id, rotation) ??
@@ -1756,6 +1801,47 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         s.milestones.sort();
       },
 
+      'territory/lost'(s, { col, row }, ctx) {
+        const at = standingAt(s, col, row);
+        if (!at) return;
+        if (at.b >= 0) sendHome(s, at.b, ctx);
+        else {
+          releaseBuilders(ctx.service('workforce'), s.cSite[at.c]!, s.cBuilders[at.c]!);
+          s.cBuilders[at.c] = 0;
+        }
+        const site = at.b >= 0 ? s.site[at.b]! : s.cSite[at.c]!;
+        s.lost = [...(s.lost ?? []).filter((x) => x !== site), site].sort((x, y) => x - y);
+      },
+
+      'territory/regained'(s, { col, row }) {
+        const at = standingAt(s, col, row);
+        if (!at) return;
+        const site = at.b >= 0 ? s.site[at.b]! : s.cSite[at.c]!;
+        s.lost = s.lost?.filter((x) => x !== site);
+      },
+
+      'territory/ruined'(s, { col, row }, ctx) {
+        const at = standingAt(s, col, row);
+        if (!at) return;
+        if (at.b >= 0) {
+          removeBuilding(s, at.b, ctx, true);
+          return;
+        }
+        const network = ctx.service('network');
+        const site = s.cSite[at.c]!;
+        offerDelivered(siteCostOf(s.cKind[at.c]!, ctx.config).goods, s.cNeed[at.c]!, site, network);
+        if (network.abandon) network.abandon(site);
+        else network.removeSite(site);
+        closeSite(s, at.c, ctx);
+      },
+
+      'construction/demolished'(_s, { site, kind }, ctx) {
+        const network = ctx.service('network');
+        refund(siteCostOf(kind, ctx.config).goods, ctx.config, site, network);
+        if (network.abandon) network.abandon(site);
+        else network.removeSite(site);
+      },
+
       'construction/start'(s, { site, kind, col, row }, ctx) {
         if (!isInt(site) || typeof kind !== 'string' || !isInt(col) || !isInt(row)) return;
         if (!ctx.config.construction) {
@@ -1904,6 +1990,11 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         h.string('recipesOff');
         hashSorted(h, [...s.recipesOff.keys()], (b) => h.i32(b).i32(s.recipesOff!.get(b)!));
       }
+      // Only games with buildings on lost land.
+      if (s.lost && s.lost.length > 0) {
+        h.string('lost');
+        ints(s.lost);
+      }
       h.u32(s.milestones.length);
       for (const m of s.milestones) h.u32(hashString(m));
       hashSorted(h, [...s.rationCaps.keys()], (k) => h.i32(k).i32(s.rationCaps.get(k)!));
@@ -1984,6 +2075,19 @@ function advanceSite(
   work.built[i] = -1;
   work.need[i] = [];
   return true;
+}
+
+/** refundPercent of a cost, rounded down per good, as a pile at a site. */
+function refund(cost: Cost['goods'], config: ProductionConfig, site: number, net: NetworkService): void {
+  for (const c of cost) {
+    const n = Math.floor((c.amount * config.refundPercent) / 100);
+    if (n > 0) net.offer(site, c.good, n);
+  }
+}
+
+/** What had come of a cost (`need`: units that had not), as a pile at a site. */
+function offerDelivered(cost: Cost['goods'], need: number[], site: number, net: NetworkService): void {
+  cost.forEach((c, i) => net.offer(site, c.good, c.amount - need[i]!));
 }
 
 /** Goods delivered to a site: they count off what it still needs, entry by entry. */

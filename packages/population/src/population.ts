@@ -316,6 +316,13 @@ export interface PopulationState {
   milestones: string[];
   /** Builders' huts: site → builders kept ready there (they are employed at the hut). Absent until the first. */
   crews?: Map<number, number>;
+  /** Houses on lost land, by id, sorted: nobody can live there. Absent until land is first lost. */
+  lost?: number[];
+  /**
+   * After land was lost: where from and for how many more dawns people without
+   * a home set off to other networks (see `rehouse`). Absent when nobody has to.
+   */
+  homeless?: { col: number; row: number; dawns: number };
   /** site → house id. Derived, not hashed. */
   bySite: Map<number, number>;
   /** site → commute efficiency in percent. Derived from houses, cleared when they change. Not hashed. */
@@ -336,6 +343,8 @@ export interface HouseSnapshot {
   /** The fuel in the house by good, in units; only goods it has. */
   fuel: { good: string; amount: number }[];
   cold: boolean;
+  /** Its land was lost: nobody lives there until it is won back or falls to ruin. */
+  lost?: boolean;
   upgrading: boolean;
   /** While upgrading: the next level's goods, delivered and needed. */
   upgradeGoods?: Record<string, { have: number; need: number }>;
@@ -438,6 +447,7 @@ const alive = (s: PopulationState, id: unknown): id is number =>
   isInt(id) && id >= 0 && id < s.houseLevel.length && s.houseLevel[id] !== REMOVED;
 
 function capacityOf(s: PopulationState, h: number, ctx: Ctx): number {
+  if (s.lost?.includes(h)) return 0;
   return s.houseQuarters[h]! > 0 ? s.houseQuarters[h]! : ctx.config.levels[s.houseLevel[h]!]!.capacity;
 }
 
@@ -627,6 +637,7 @@ function refresh(s: PopulationState, ctx: Ctx): void {
   }
   for (const site of sortedKeys(s.sites)) syncSite(s, site, s.sites.get(site)!, net);
   recountCapacity(s, ctx);
+  if (s.homeless) rehouse(s, ctx);
 
   for (const site of sortedKeys(s.depots)) {
     const d = s.depots.get(site)!;
@@ -850,6 +861,7 @@ function newDay(s: PopulationState, ctx: Ctx): void {
   }
 
   for (const site of sortedKeys(s.hungry)) s.hungry.set(site, s.hungry.get(site)! + 1);
+  if (s.homeless && --s.homeless.dawns === 0) delete s.homeless;
   if (cfg.leaving) leave(s, ctx);
   grow(s, ctx);
 
@@ -930,20 +942,81 @@ function hqHouse(s: PopulationState): number {
  * where they came from: the caller has taken them out.
  */
 function walk(s: PopulationState, from: number, to: number, count: number, clothed: number, ctx: Ctx): void {
+  walkFrom(s, s.houseCol[from]!, s.houseRow[from]!, to, count, clothed, ctx);
+}
+
+/** As `walk`, from any tile. */
+function walkFrom(
+  s: PopulationState,
+  col: number,
+  row: number,
+  to: number,
+  count: number,
+  clothed: number,
+  ctx: Ctx,
+): void {
   const [toCol, toRow] = homeTile(s, to)!;
   pool(s, to).incoming += count;
-  const tiles = distance(s.houseCol[from]!, s.houseRow[from]!, toCol, toRow);
+  const tiles = distance(col, row, toCol, toRow);
   s.migrantTo.push(to);
   s.migrantCount.push(count);
   s.migrantClothed.push(clothed);
   s.migrantArrive.push(ctx.tick + Math.max(1, tiles * ctx.config.migrationTicksPerTile));
-  ctx.emit('population/traffic', {
-    fromCol: s.houseCol[from]!,
-    fromRow: s.houseRow[from]!,
-    toCol,
-    toRow,
-    amount: count,
-  });
+  ctx.emit('population/traffic', { fromCol: col, fromRow: row, toCol, toRow, amount: count });
+}
+
+/** `count` of a site's workers quit: settlers on their way out of its network. */
+function quit(s: PopulationState, site: number, count: number, ctx: Ctx): number {
+  const rec = s.sites.get(site)!;
+  const k = Math.min(count, rec.workers);
+  if (k <= 0) return 0;
+  rec.workers -= k;
+  pool(s, rec.network).employed -= k;
+  ctx.emit('workforce/leave', { site, count: k });
+  return k;
+}
+
+/**
+ * Land was lost, and homes with it. Settlers a network has no home for any
+ * more walk to the nearest network with room, the jobless first. Those no
+ * network has room for stay, and leave as in any overcrowded network. Goes on
+ * for a day or so: people take a while to quit the lost land.
+ */
+function rehouse(s: PopulationState, ctx: Ctx): void {
+  const from = s.homeless!;
+  for (const n of sortedKeys(s.nets)) {
+    const p = s.nets.get(n)!;
+    let over = p.pop - p.capacity;
+    while (over > 0) {
+      let to = -1;
+      let best = Infinity;
+      for (const m of sortedKeys(s.nets)) {
+        if (m < 0 || m === n || roomIn(s.nets.get(m)!) === 0) continue;
+        const home = homeTile(s, m);
+        if (!home) continue;
+        const d = distance(from.col, from.row, home[0], home[1]);
+        if (d < best) {
+          best = d;
+          to = m;
+        }
+      }
+      if (to < 0) return;
+      const count = Math.min(over, roomIn(pool(s, to)));
+      let working = count - free(p);
+      for (const site of sortedKeys(s.sites).reverse()) {
+        if (working <= 0) break;
+        if (s.sites.get(site)!.network === n) working -= quit(s, site, working, ctx);
+      }
+      // Whoever is still working is a porter: they go once their depot lets them.
+      const going = Math.min(count, free(p));
+      if (going <= 0) break;
+      const clothed = Math.floor((going * p.clothed) / p.pop);
+      p.pop -= going;
+      p.clothed -= clothed;
+      walkFrom(s, from.col, from.row, to, going, clothed, ctx);
+      over -= going;
+    }
+  }
 }
 
 /** How well fed the player's settlers are, and the growth weight that gives. */
@@ -1056,20 +1129,11 @@ function leave(s: PopulationState, ctx: Ctx): void {
     const total = count;
 
     // Who goes: workers of hungry workplaces, free settlers, other workers, porters.
-    const fromSite = (site: number, want: number) => {
-      const rec = s.sites.get(site)!;
-      const k = Math.min(want, rec.workers);
-      if (k <= 0) return 0;
-      rec.workers -= k;
-      p.employed -= k;
-      ctx.emit('workforce/leave', { site, count: k });
-      return k;
-    };
-    for (const site of hungrySites) if (count > 0) count -= fromSite(site, count);
+    for (const site of hungrySites) if (count > 0) count -= quit(s, site, count, ctx);
     count -= Math.min(count, idle);
     for (const site of sortedKeys(s.sites).reverse()) {
       if (count === 0) break;
-      if (s.sites.get(site)!.network === n) count -= fromSite(site, count);
+      if (s.sites.get(site)!.network === n) count -= quit(s, site, count, ctx);
     }
     // Whoever is still to go is a porter: refresh sends them out of the depots.
     const clothed = Math.floor((total * p.clothed) / Math.max(1, p.pop));
@@ -1127,6 +1191,27 @@ function found(s: PopulationState, col: number, row: number, ctx: Ctx, site = -1
   if (clothed) p.clothed += settlers;
   // They move in at once rather than at the next dawn.
   s.houseResidents[h] = Math.max(0, Math.min(Math.max(1, quarters), p.pop - p.porters));
+  recountCapacity(s, ctx);
+}
+
+/** The house on a tile, or -1. The HQ's quarters count: they stand on the HQ's tile. */
+function houseAt(s: PopulationState, col: number, row: number): number {
+  return s.houseLevel.findIndex((l, h) => l !== REMOVED && s.houseCol[h] === col && s.houseRow[h] === row);
+}
+
+/** A house is gone, its site already taken care of. */
+function forgetHouse(s: PopulationState, h: number, ctx: Ctx): void {
+  s.bySite.delete(s.houseSite[h]!);
+  s.lost = s.lost?.filter((x) => x !== h);
+  s.houseLevel[h] = REMOVED;
+  s.houseResidents[h] = 0;
+  for (const list of s.fuel) list[h] = 0;
+  for (const list of s.fuelOut) list[h] = 0;
+  s.cloth[h] = 0;
+  s.clothOut[h] = 0;
+  s.burnAcc[h] = 0;
+  s.upgradeNeed[h] = [];
+  s.commute.clear();
   recountCapacity(s, ctx);
 }
 
@@ -1436,17 +1521,7 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       if (!isObj(d) || !alive(s, d['id']) || s.houseQuarters[d['id']]! > 0) return;
       const h = d['id'];
       ctx.service('network').removeSite(s.houseSite[h]!);
-      s.bySite.delete(s.houseSite[h]!);
-      s.houseLevel[h] = REMOVED;
-      s.houseResidents[h] = 0;
-      for (const list of s.fuel) list[h] = 0;
-      for (const list of s.fuelOut) list[h] = 0;
-      s.cloth[h] = 0;
-      s.clothOut[h] = 0;
-      s.burnAcc[h] = 0;
-      s.upgradeNeed[h] = [];
-      s.commute.clear();
-      recountCapacity(s, ctx);
+      forgetHouse(s, h, ctx);
     },
 
     /** { network, good, blocked } — e.g. "homes here burn no charcoal". Fuel already in a house still burns. */
@@ -1584,6 +1659,37 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       s.bSite[b] = -1;
       addHouse(s, s.bCol[b]!, s.bRow[b]!, 0, ctx, site);
       recountCapacity(s, ctx);
+    },
+    'territory/lost'(s, { col, row }, ctx) {
+      const h = houseAt(s, col, row);
+      const home = h >= 0 || [...s.depots.values()].some((d) => d.col === col && d.row === row);
+      if (!home) return;
+      if (h >= 0) {
+        s.lost = [...(s.lost ?? []).filter((x) => x !== h), h].sort((a, b) => a - b);
+        s.houseResidents[h] = 0;
+        recountCapacity(s, ctx);
+      }
+      s.homeless = { col, row, dawns: 2 };
+    },
+    'territory/regained'(s, { col, row }, ctx) {
+      const h = houseAt(s, col, row);
+      if (h < 0) return;
+      s.lost = s.lost?.filter((x) => x !== h);
+      recountCapacity(s, ctx);
+    },
+    'territory/ruined'(s, { col, row }, ctx) {
+      const h = houseAt(s, col, row);
+      if (h < 0) return;
+      const net = ctx.service('network');
+      const site = s.houseSite[h]!;
+      ctx.config.fuels.forEach((f, k) => net.offer(site, f.good, s.fuel[k]?.[h] ?? 0));
+      net.offer(site, ctx.config.clothingGood, s.cloth[h]!);
+      if (s.upgradeNeed[h]!.length > 0)
+        ctx.config.levels[s.houseLevel[h]! + 1]!.upgradeCost.forEach((c, i) =>
+          net.offer(site, c.good, Math.max(0, c.amount) - s.upgradeNeed[h]![i]!),
+        );
+      ctx.emit('construction/demolished', { site, kind: 'house' });
+      forgetHouse(s, h, ctx);
     },
     'network/delivered'(s, { site, good, amount }, ctx) {
       const h = s.bySite.get(site);
@@ -1738,6 +1844,12 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       h.u32(s.milestones.length);
       for (const m of s.milestones) h.string(m);
     }
+    // Only games that lost land.
+    if (s.lost && s.lost.length > 0) {
+      h.string('lost').u32(s.lost.length);
+      for (const id of s.lost) h.i32(id);
+    }
+    if (s.homeless) h.string('homeless').i32(s.homeless.col).i32(s.homeless.row).i32(s.homeless.dawns);
     // Builders lent by the HQ and huts, and the huts, only once there are any.
     const lent = sites.filter((site) => s.sites.get(site)!.hutBuilders || s.sites.get(site)!.hqBuilders);
     const crews = sortedKeys(s.crews ?? new Map<number, number>());
@@ -1782,6 +1894,7 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
         firewood: Math.floor(heat / 100),
         fuel,
         cold: s.houseShort[h] === 1,
+        ...(s.lost?.includes(h) ? { lost: true } : {}),
         upgrading: s.upgradeNeed[h]!.length > 0,
         ...(s.upgradeNeed[h]!.length > 0 ? { upgradeGoods: upgradeGoods(s, h, ctx) } : {}),
         ...(s.houseQuarters[h] === 0 && levelWaits(s, s.houseLevel[h]! + 1, ctx)

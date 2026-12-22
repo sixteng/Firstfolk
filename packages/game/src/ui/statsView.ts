@@ -47,7 +47,7 @@ export const TIME_GROUPS: readonly {
     id: 'blocked',
     label: 'Stuck: doorstep full (or carrying it out), no resource, no depot',
     color: '#b4553a',
-    statuses: ['DoorstepFull', 'CarryingOut', 'NoResource', 'NoNetwork'],
+    statuses: ['DoorstepFull', 'CarryingOut', 'NoResource', 'NoNetwork', 'LandLost'],
   },
 ];
 

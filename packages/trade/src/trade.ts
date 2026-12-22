@@ -214,11 +214,13 @@ function exportable(
 /** Hire or release caravan drivers so each house has the caravans it wants. */
 function staff(s: TradeState, ctx: Ctx): void {
   for (const h of liveHouses(s)) {
-    if (s.hDrivers[h]! < s.hWanted[h]! && networkOf(s, ctx, h) >= 0) {
-      const given = workforce(ctx).claim(s.hSite[h]!, s.hWanted[h]! - s.hDrivers[h]!);
+    // Outside every network (on lost land, say) it needs nobody.
+    const wanted = networkOf(s, ctx, h) >= 0 ? s.hWanted[h]! : 0;
+    if (s.hDrivers[h]! < wanted) {
+      const given = workforce(ctx).claim(s.hSite[h]!, wanted - s.hDrivers[h]!);
       for (let i = 0; i < given; i++) hire(s, h);
     }
-    for (let c = 0; c < s.cState.length && s.hDrivers[h]! > s.hWanted[h]!; c++) {
+    for (let c = 0; c < s.cState.length && s.hDrivers[h]! > wanted; c++) {
       if (s.cHouse[c] !== h || s.cState[c] !== Caravan.Idle) continue;
       s.cState[c] = Caravan.Gone;
       s.hDrivers[h]!--;
@@ -504,7 +506,8 @@ function placeHouse(
   return h;
 }
 
-function removeHouse(s: TradeState, ctx: Ctx, h: number): void {
+/** The trade house goes. A ruin leaves goods gathered for its orders on the ground. */
+function removeHouse(s: TradeState, ctx: Ctx, h: number, ruin = false): void {
   if (!s.hAlive[h]) return;
   // Its caravans and what they carry are lost; caravans heading here turn back.
   for (let c = 0; c < s.cState.length; c++) {
@@ -515,8 +518,10 @@ function removeHouse(s: TradeState, ctx: Ctx, h: number): void {
   workforce(ctx).release(s.hSite[h]!, s.hDrivers[h]!);
   s.hDrivers[h] = 0;
   for (let o = s.oFrom.length - 1; o >= 0; o--) {
-    if (s.oFrom[o] === h) removeOrder(s, o);
-    else if (s.oTo[o] === h) s.oCancelled[o] = 1;
+    if (s.oFrom[o] === h) {
+      if (ruin) unload(s, ctx, h, s.oGood[o]!, s.oGathered[o]!);
+      removeOrder(s, o);
+    } else if (s.oTo[o] === h) s.oCancelled[o] = 1;
   }
   for (let i = s.lA.length - 1; i >= 0; i--) {
     if (s.lA[i] === h || s.lB[i] === h) {
@@ -524,7 +529,8 @@ function removeHouse(s: TradeState, ctx: Ctx, h: number): void {
       s.lB.splice(i, 1);
     }
   }
-  net(ctx).removeSite(s.hSite[h]!);
+  if (ruin) ctx.emit('construction/demolished', { site: s.hSite[h]!, kind: 'trade-house' });
+  else net(ctx).removeSite(s.hSite[h]!);
   s.hAlive[h] = 0;
   s.hPile[h] = [];
 }
@@ -698,6 +704,9 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
       if (b < 0) return;
       s.bSite[b] = -1;
       placeHouse(s, ctx, s.bCol[b]!, s.bRow[b]!, site);
+    },
+    'territory/ruined'(s, { col, row }, ctx) {
+      for (const h of liveHouses(s)) if (s.hCol[h] === col && s.hRow[h] === row) removeHouse(s, ctx, h, true);
     },
     'world/footprint'(s, { col, row, occupied }, ctx) {
       if (occupied) footprintChanged(s, ctx, col, row);

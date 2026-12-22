@@ -51,6 +51,8 @@ export async function listSaves(): Promise<SaveRecord[]> {
 
 export async function getSave(id: string): Promise<SaveRecord | null> {
   const record = await run('readonly', (s) => s.get(id) as IDBRequest<SaveRecord | undefined>);
+  // Checking also fills in settings the save is older than.
+  if (record) checkSave(record.game);
   return record ?? null;
 }
 

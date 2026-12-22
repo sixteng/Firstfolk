@@ -165,9 +165,11 @@ export interface GameRules {
   hiddenDeposits: boolean;
   /** About a third of hidden deposits show a sign on the surface. */
   surfaceHints: boolean;
+  /** Players build only on their own land, claimed by the HQ and manned watch posts. */
+  borders: boolean;
 }
 
-export const NORMAL_RULES: GameRules = { hiddenDeposits: true, surfaceHints: true };
+export const NORMAL_RULES: GameRules = { hiddenDeposits: true, surfaceHints: true, borders: true };
 
 export interface RuleOption {
   key: keyof GameRules;
@@ -187,6 +189,11 @@ export const RULE_OPTIONS: readonly RuleOption[] = [
     label: 'Surface hints',
     help: 'About a third of hidden deposits show rusty, dark or white stones above ground.',
   },
+  {
+    key: 'borders',
+    label: 'Borders',
+    help: 'You build only on your own land: around the headquarters, and around watch posts with a guard in them. Off: build anywhere, no watch posts.',
+  },
 ];
 
 /** Rules with anything missing filled in from the normal ones (older saves have none). */
@@ -202,6 +209,7 @@ export function rulesConfig(rules: Partial<GameRules> | undefined): ConfigLayer 
   const layer: Record<string, Record<string, unknown>> = {};
   if (!r.hiddenDeposits) layer['knowledge'] = { hiddenDeposits: false };
   if (!r.surfaceHints) layer['world'] = { surfaceHintPercent: 0 };
+  if (!r.borders) layer['territory'] = { enabled: false };
   return layer as ConfigLayer;
 }
 

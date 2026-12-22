@@ -104,7 +104,15 @@
         "maxSlope": 3,
         "mountain": {
           "terrains": ["mountain"],
-          "buildings": ["quarry", "coal-mine", "iron-mine", "salt-works", "prospector", "mountain-depot"],
+          "buildings": [
+            "quarry",
+            "coal-mine",
+            "iron-mine",
+            "salt-works",
+            "prospector",
+            "mountain-depot",
+            "watch-post"
+          ],
           "only": ["mountain-depot"],
           "maxSlope": 4
         },
@@ -426,6 +434,14 @@
           "ticks": 300
         },
         {
+          "kind": "watch-post",
+          "cost": [
+            { "good": "planks", "amount": 2 },
+            { "good": "stone", "amount": 1 }
+          ],
+          "ticks": 240
+        },
+        {
           "kind": "trade-house",
           "cost": [
             { "good": "planks", "amount": 3 },
@@ -650,6 +666,16 @@
       ],
       "checkTicks": 50,
       "winterSeason": "winter"
+    },
+    "territory": {
+      "enabled": true,
+      "hqRadius": 30,
+      "postRadius": 9,
+      "postGuards": 1,
+      "postMaxGuards": 2,
+      "construct": true,
+      "ruinDays": 3,
+      "planEvery": 20
     },
     "roads": {
       "surfaces": [
