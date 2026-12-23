@@ -1,8 +1,9 @@
-import type { CharterSnapshot, CharterState } from '@game/charter';
+import type { CharterConfig, CharterSnapshot, CharterState } from '@game/charter';
 import type { ErasSnapshot } from '@game/eras';
 import { describe, expect, it } from 'vitest';
 import { SimConsole } from '../console/simConsole';
-import { createGameSim, FOUND_AT_START } from './createGameSim';
+import { createGameSim, FOUND_AT_START, type GameMod } from './createGameSim';
+import { SNAPSHOT_CLASSES } from './saveGame';
 
 const flat = {
   id: 'small-flat',
@@ -21,8 +22,8 @@ const flat = {
 
 type Tile = { col: number; row: number };
 
-function start() {
-  const { sim } = createGameSim(5, [flat], [FOUND_AT_START]);
+function start(map: GameMod = flat) {
+  const { sim } = createGameSim(5, [map], [FOUND_AT_START]);
   const c = new SimConsole(sim, { seed: 5 });
   c.exec('step 10');
   const [hq] = c.exec('depots').value as (Tile & { radius: number; network: number; id: number })[];
@@ -167,6 +168,54 @@ describe('the Charter', () => {
     expect(good(c, 'planks')).toMatchObject({ approved: 0, coming: 0 });
     c.exec('charter-approve planks 12; step 4000');
     expect(good(c, 'planks').have).toBe(12);
+  });
+
+  /** A game whose Market charter asks for fish, as before it asked for preserved food. */
+  const fishMarket = () => {
+    const now = createGameSim(5, [flat]).sim.options.config!.map((l) => l['charter'] as CharterConfig);
+    const tiers = structuredClone(now.find((l) => l?.tiers)!.tiers);
+    tiers[1]!.goods.find((g) => g.good === 'preserved-food')!.good = 'fish';
+    return { ...flat, id: 'fish-market', config: { ...flat.config, charter: { construct: false, tiers } } };
+  };
+
+  it('asks for preserved food in the Market charter, and loads and fills one begun with fish', () => {
+    const old = start(fishMarket());
+    const { hq } = old;
+    placeNearHq(old.c, hq);
+    old.c.exec('charter-priority high');
+    stockUp(old.c, hq.network);
+    approveAll(old.c);
+    for (let t = 0; t < 30000 && charter(old.c).tier === 0; t += 500) old.c.exec('step 500');
+    expect(charter(old.c).tier).toBe(1);
+    // Some fish is there, and more is on order when the game is saved.
+    old.c.exec(`add-stock fish 60 ${hq.network}; charter-approve fish all`);
+    for (let t = 0; t < 5000 && !(good(old.c, 'fish').have >= 4 && good(old.c, 'fish').coming > 0); t += 10)
+      old.c.exec('step 10');
+    const { have, coming } = good(old.c, 'fish');
+    expect(have).toBeGreaterThanOrEqual(4);
+    expect(coming).toBeGreaterThan(0);
+
+    const { sim } = createGameSim(5, [flat], [FOUND_AT_START]);
+    sim.loadState(JSON.parse(JSON.stringify(old.c.sim.saveState(SNAPSHOT_CLASSES))), SNAPSHOT_CLASSES);
+    // The loader checks this before it trusts a saved state.
+    expect(sim.hash()).toBe(old.c.sim.hash());
+    const c = new SimConsole(sim, { seed: 5 });
+
+    // The fish counts, no more of it comes, and preserved food waits for the player's word.
+    c.exec(`add-stock preserved-food 60 ${hq.network}; step 3000`);
+    expect(charter(c).goods.map((g) => g.good)).not.toContain('fish');
+    expect(good(c, 'preserved-food')).toMatchObject({ need: 40, have, coming: 0, approved: have });
+
+    approveAll(c);
+    for (let t = 0; t < 60000 && charter(c).tier === 1; t += 500) {
+      // Only what is still missing: more would fill the HQ's store.
+      for (const g of charter(c).goods) {
+        const short = g.need - g.have - g.coming + charter(c).floor - g.stock;
+        if (g.have < g.need && short > 0) c.exec(`add-stock ${g.good} ${short} ${hq.network}`);
+      }
+      c.exec('step 500');
+    }
+    expect(charter(c).finished).toHaveLength(2);
   });
 
   it('finishes a tier, which opens a depot level and counts for the era', () => {

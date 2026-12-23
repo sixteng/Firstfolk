@@ -651,7 +651,7 @@
             { "good": "planks", "amount": 120 },
             { "good": "stone", "amount": 90 },
             { "good": "bread", "amount": 50 },
-            { "good": "fish", "amount": 40 },
+            { "good": "preserved-food", "amount": 40 },
             { "good": "cloth", "amount": 20 },
             { "good": "tools", "amount": 10 }
           ],

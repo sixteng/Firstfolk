@@ -95,7 +95,10 @@ declare module '@game/sim' {
 
 /** All Charter state. One Charter per player; one player today. */
 export interface CharterState {
-  /** Every good any tier asks for, sorted. `pile` is indexed by it. */
+  /**
+   * Every good any tier asks for, sorted. `pile` is indexed by it. In a save from
+   * before a tier's goods changed, the old list, until `catchUp` adds the new ones.
+   */
   goods: string[];
   /** The Charter's site in the network, -1 while there is none. */
   site: number;
@@ -133,6 +136,10 @@ const hqNetwork = (ctx: Ctx): number => homes(ctx).hqNetwork();
 
 const tierOf = (s: CharterState, ctx: Ctx): CharterTier | undefined => ctx.config.tiers[s.tier];
 
+/** Every good any tier asks for, sorted. */
+const goodsOf = (cfg: CharterConfig): string[] =>
+  [...new Set(cfg.tiers.flatMap((t) => t.goods.map((g) => g.good)))].sort();
+
 function addPile(s: CharterState, good: string, n: number): void {
   const i = s.goods.indexOf(good);
   if (i >= 0) s.pile[i] = Math.max(0, s.pile[i]! + n);
@@ -143,6 +150,29 @@ function resetTier(s: CharterState, ctx: Ctx): void {
   s.delivered = new Array<number>(n).fill(0);
   s.asked = new Array<number>(n).fill(0);
   s.approved = new Array<number>(n).fill(0);
+}
+
+/**
+ * A save from before a tier asked for another good (the Market charter's fish
+ * became preserved food): what was delivered for that place in the tier still
+ * counts, but the new good needs its own approval, and orders for the old one
+ * are taken back. Old goods a porter already carries go back to the network.
+ * Runs after a load, not during it, so the loaded state's hash still matches.
+ */
+function catchUp(s: CharterState, ctx: Ctx): void {
+  const asks = goodsOf(ctx.config);
+  const fresh = asks.filter((g) => !s.goods.includes(g));
+  if (fresh.length === 0) return;
+  const dropped = s.goods.filter((g) => !asks.includes(g));
+  tierOf(s, ctx)?.goods.forEach(({ good }, i) => {
+    if (!fresh.includes(good)) return;
+    if (s.site >= 0) for (const old of dropped) net(ctx).withdraw?.(s.site, old, s.asked[i]!);
+    s.asked[i] = 0;
+    if (s.approved) s.approved[i] = s.delivered[i]!;
+  });
+  const goods = [...s.goods, ...fresh].sort();
+  s.pile = goods.map((g) => s.pile[s.goods.indexOf(g)] ?? 0);
+  s.goods = goods;
 }
 
 /** The network the Charter feeds from, -1 if none (not built, or outside the HQ's network when that is the rule). */
@@ -388,7 +418,7 @@ export const charterModule = defineModule<CharterState, CharterConfig>({
 
   init(ctx) {
     validate(ctx.config);
-    const goods = [...new Set(ctx.config.tiers.flatMap((t) => t.goods.map((g) => g.good)))].sort();
+    const goods = goodsOf(ctx.config);
     const s: CharterState = {
       goods,
       site: -1,
@@ -423,7 +453,9 @@ export const charterModule = defineModule<CharterState, CharterConfig>({
   }),
 
   tick(s, ctx) {
-    if (ctx.tick % ctx.config.planEvery === 0) plan(s, ctx);
+    if (ctx.tick % ctx.config.planEvery !== 0) return;
+    catchUp(s, ctx);
+    plan(s, ctx);
   },
 
   commands: {
@@ -447,12 +479,14 @@ export const charterModule = defineModule<CharterState, CharterConfig>({
     /** { good, amount }: the Charter may have this many units of a good for the current tier, in all. 0 = none. */
     'charter/approve'(s, d, ctx) {
       if (!isObj(d) || !isInt(d['amount']) || d['amount'] < 0) return;
+      catchUp(s, ctx);
       const i = goodAt(s, ctx, d['good']);
       if (i >= 0) approve(s, ctx, i, d['amount']);
     },
     /** { good, amount }: units leave the unfinished tier and are no longer approved; refundPercent of them go back to the network. */
     'charter/giveBack'(s, d, ctx) {
       if (!isObj(d) || !isInt(d['amount']) || s.site < 0) return;
+      catchUp(s, ctx);
       const i = goodAt(s, ctx, d['good']);
       if (i >= 0) giveBack(s, ctx, i, d['amount']);
     },
@@ -471,6 +505,7 @@ export const charterModule = defineModule<CharterState, CharterConfig>({
     },
     'network/delivered'(s, { site, good, amount }, ctx) {
       if (site !== s.site || s.site < 0) return;
+      catchUp(s, ctx);
       const i = goodAt(s, ctx, good);
       if (i < 0) {
         // Not wanted any more (nothing orders without a tier): back to the network.
