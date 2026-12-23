@@ -2072,7 +2072,7 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
         for (const n of sortedKeys(s.nets)) if (n >= 0) town += s.nets.get(n)!.pop;
         stopServing(s, 1);
         s.leftTotal++;
-        loseReputation(s, 1, 0, town, ctx);
+        loseReputation(s, { hungry: 1 }, town, ctx);
         const network = ctx.service('network').networkOf(site);
         ctx.emit('population/left', { network, count: 1, moved: 0, cold: 0, hungry: 1 });
       },

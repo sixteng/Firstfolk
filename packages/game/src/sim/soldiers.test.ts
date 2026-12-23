@@ -147,7 +147,10 @@ describe('soldiers', () => {
     const people = settlers(c);
     const left = post(c, 1).desertsIn!;
     expect(left).toBeGreaterThanOrEqual(2);
-    for (let d = 0; d < left; d++) (c.exec(`step ${DAY}`), starve(c));
+    for (let d = 0; d < left; d++) {
+      c.exec(`step ${DAY}`);
+      starve(c);
+    }
     expect(post(c, 1)).toMatchObject({ soldiers: 1, holding: false });
     expect(claims(c)).toBe(held - 1);
     expect(settlers(c)).toBe(people - 1);
