@@ -23,6 +23,15 @@ const units = (goods: readonly { amount: number }[]) => goods.reduce((n, g) => n
 const listGoods = (goods: readonly { good: string; amount: number }[], name: (g: string) => string) =>
   goods.map((g) => `${g.amount} ${name(g.good)}`).join(', ');
 
+/** "2 raiders and 1 of your soldiers fell." */
+function fallen(news: RaidNews): string {
+  const who = [
+    ...(news.raiders ? [band(news.raiders)] : []),
+    ...(news.soldiers ? [`${news.soldiers} of your soldiers`] : []),
+  ];
+  return who.length > 0 ? `${who.join(' and ')} fell.` : 'Nobody fell.';
+}
+
 /** Warnings about raiders: that they are coming, and where the band that is about is going. */
 export function raidersAlerts(raiders: RaidersSnapshot | undefined, host: RaidersTextHost): AlertItem[] {
   if (!raiders) return [];
@@ -55,6 +64,19 @@ export function raidersAlerts(raiders: RaidersSnapshot | undefined, host: Raider
         action: () => host.show(target),
       },
     ];
+  if (b.fighting)
+    return [
+      {
+        id: 'raiders-fight',
+        text: `Your soldiers fight ${band(b.raiders)}`,
+        detail: 'Send more, or pull them out before they fall.',
+        severity: 'danger',
+        actionLabel: 'Show the fight',
+        action: () => host.show(at),
+      },
+    ];
+  // Beaten: the message log has told it.
+  if (b.state === 'fleeing') return [];
   if (b.state === 'returning')
     return b.loot.length === 0
       ? []
@@ -106,6 +128,28 @@ export function raidNewsText(
       };
     case 'nothing':
       return { text: `Raiders found nothing to take at ${host.depot(news)}`, tone: 'warn' };
+    case 'beaten': {
+      const goods = news.goods ?? [];
+      return {
+        text: 'Your soldiers beat the raiders',
+        detail: `${fallen(news)}${goods.length > 0 ? ` Your soldiers carry home ${listGoods(goods, host.goodName)}.` : ''}`,
+        tone: 'good',
+      };
+    }
+    case 'won':
+      return {
+        text: 'Raiders fought off your soldiers',
+        detail: `${fallen(news)} The raiders took their weapons.`,
+        tone: 'danger',
+      };
+    case 'burned': {
+      const goods = news.goods ?? [];
+      return {
+        text: 'Your soldiers burned the raiders’ camp',
+        detail: `No raiders for a year.${goods.length > 0 ? ` Your soldiers carry home ${listGoods(goods, host.goodName)}.` : ''}`,
+        tone: 'good',
+      };
+    }
     case 'wrecked':
       return {
         text: `Raiders wrecked a building: ${host.buildingName(news.building ?? '')}`,
@@ -117,5 +161,6 @@ export function raidNewsText(
 /** The camp's tip on the minimap. */
 export function campText(camp: NonNullable<RaidersSnapshot['camp']>): string {
   const n = units(camp.goods);
-  return n > 0 ? `Raiders' camp, with ${n} stolen goods` : "Raiders' camp";
+  const who = camp.raiders > 0 ? `${band(camp.raiders)} there` : 'nobody there now';
+  return `Raiders' camp, ${who}${n > 0 ? `, with ${n} stolen goods` : ''}`;
 }

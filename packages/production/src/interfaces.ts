@@ -139,6 +139,8 @@ export interface WorkforceService {
   dismiss?(site: number, clothed: number): void;
   /** Optional: a hungry soldier stationed at `site` leaves for good, which costs reputation like any settler lost. */
   desert?(site: number): void;
+  /** Optional: a soldier fell in a fight. The town loses them, but nobody blames it: no reputation lost. */
+  die?(): void;
   /**
    * How fast a site's workers work, in percent (100 = full speed). Long
    * commutes, cold, winter shortages and hunger lower it; 0 = they stopped.

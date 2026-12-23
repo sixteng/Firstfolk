@@ -13,6 +13,8 @@ const host: RaidersTextHost = {
 const band: NonNullable<RaidersSnapshot['band']> = {
   state: 'gathering',
   raiders: 3,
+  hits: 0,
+  fighting: false,
   site: 1,
   col: 10,
   row: 11,
@@ -21,11 +23,14 @@ const band: NonNullable<RaidersSnapshot['band']> = {
   ticksLeft: 2100,
   loot: [],
 };
-const camp = { col: 50, row: 51, goods: [] };
+const camp = { col: 50, row: 51, goods: [], raiders: 2, fighting: false };
 const snap = (over: Partial<RaidersSnapshot>): RaidersSnapshot => ({
   startYear: 4,
   warned: true,
   news: [],
+  strength: 80,
+  wounds: 3,
+  fleePercent: 50,
   ...over,
 });
 
@@ -62,6 +67,16 @@ describe('raider warnings', () => {
       detail: 'They took 8 bread.',
     });
     expect(raidNewsText({ ...news, kind: 'wrecked', building: 'mill' }, host)!.text).toContain('mill');
+    expect(
+      raidNewsText(
+        { ...news, kind: 'beaten', raiders: 2, soldiers: 1, goods: [{ good: 'weapons', amount: 1 }] },
+        host,
+      ),
+    ).toMatchObject({
+      text: 'Your soldiers beat the raiders',
+      detail: '2 raiders and 1 of your soldiers fell. Your soldiers carry home 1 weapons.',
+    });
+    expect(raidNewsText({ ...news, kind: 'won', raiders: 0, soldiers: 2 }, host)!.tone).toBe('danger');
     expect(campText({ ...camp, goods: [{ good: 'bread', amount: 8 }] })).toContain('8 stolen goods');
   });
 });

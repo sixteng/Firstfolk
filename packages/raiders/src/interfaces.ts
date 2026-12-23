@@ -23,8 +23,26 @@ export interface WorkplaceService {
   standing(): { type: string; col: number; row: number }[];
 }
 
+/** Provided by military. */
+export interface SoldiersService {
+  /** Where raiders are now (row * map width + col), -1 for nowhere. Soldiers leave their posts by themselves only for `raiding` ones. */
+  enemyAt(tile: number, raiding: boolean): void;
+  /** Soldiers who would come to a fight on this tile. */
+  guards(col: number, row: number): number;
+  /** Soldiers beside this tile and ready to fight, in id order, with their strength in percent. */
+  fighters(col: number, row: number): { id: number; strength: number }[];
+  /** Wound a soldier. True if they die of it. */
+  hit(id: number): boolean;
+  /** Give won goods to these soldiers to carry home. Returns what they had hands for. */
+  take(
+    ids: readonly number[],
+    goods: readonly { good: string; amount: number }[],
+  ): { good: string; amount: number }[];
+}
+
 declare module '@game/sim' {
   interface Services {
+    soldiers: SoldiersService;
     storerooms: StoreroomService;
     workplaces: WorkplaceService;
   }
