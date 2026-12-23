@@ -173,6 +173,14 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![quarry](quarry.jpg)
 
+### Raiders' camp (`raider-camp`)
+
+![raider-camp](raider-camp.jpg)
+
+### Burnt raiders' camp (`raider-camp-burnt`)
+
+![raider-camp-burnt](raider-camp-burnt.jpg)
+
 ### Salt works (`salt-works`)
 
 ![salt-works](salt-works.jpg)

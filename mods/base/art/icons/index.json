@@ -219,6 +219,11 @@
   "hash": "cb6b30b9988a8a08",
   "placeholder": false
  },
+ "raider-camp": {
+  "kind": "building",
+  "hash": "4bdfec1d7c80d2b8",
+  "placeholder": false
+ },
  "salt": {
   "kind": "good",
   "hash": "b426581805f5d50c",
