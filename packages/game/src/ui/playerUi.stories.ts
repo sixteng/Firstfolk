@@ -446,6 +446,43 @@ const placement = stories(
       { notes: 'Far from every depot area: the tip says it starts a new network.' },
     ),
     ui(
+      'Closing the way to others',
+      placeAt('bakery', (d) => {
+        const h = hq(d);
+        const at = d.world.q<{ col: number; row: number } | null>(
+          `build-spot building:bakery ${h.col} ${h.row} 12`,
+        );
+        return must(at ?? undefined, 'free tile');
+      }),
+      {
+        answers: {
+          'closes-way': (_args: string[], w: UiDriver['world']) => ({
+            closes: w
+              .q<{ col: number; row: number }[]>('buildings')
+              .slice(0, 3)
+              .map((b) => [b.col, b.row]),
+            self: false,
+          }),
+        },
+        notes:
+          'Allowed, but the tip says in red how many buildings porters could no longer walk to, and the map marks them.',
+      },
+    ),
+    ui(
+      'Buildings without a way to them',
+      async (d) => {
+        d.push((m) => {
+          m.logistics.cutOff = m.production.buildings.slice(0, 3).flatMap((b) => [b.col, b.row]);
+        });
+        d.click('[data-alert="cut-off"]');
+        await d.settle();
+      },
+      {
+        notes:
+          'The alert stays until the way is open again. A click shows the next one; its panel says so too.',
+      },
+    ),
+    ui(
       'Headquarters tool',
       async (d) => {
         const start = d.world.q<{ starts: { col: number; row: number }[] }>('map').starts[0]!;

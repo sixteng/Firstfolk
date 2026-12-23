@@ -4,7 +4,14 @@ import { defineModule, Simulation, type ConfigLayer } from '@game/sim';
 import { timeModule } from '@game/time';
 import { worldModule, type DenseLayerWriter, type WorldService } from '@game/world';
 import { describe, expect, it } from 'vitest';
-import { fullBunksModule, logisticsModule, Porter, type FirstSnapshot, type LogisticsState } from './index';
+import {
+  fullBunksModule,
+  logisticsModule,
+  Porter,
+  type FirstSnapshot,
+  type LogisticsSnapshot,
+  type LogisticsState,
+} from './index';
 
 /** Stands where production would: uses the Network service and records its events. */
 interface Probe {
@@ -801,6 +808,79 @@ describe('logistics', () => {
     log(sim).dFieldStale[0] = 1;
     run(sim, 1);
     expect(sim.query('site-waits', ['34', '30'])).toEqual([{ good: 'ore', units: 1, why: 'no-way' }]);
+  });
+
+  describe('ways a building would close', () => {
+    /** Depots, and a cliff from top to bottom east of the first, with one gap to walk through at row 30. */
+    const gap = 33;
+    const setup = (depots: [number, number][] = [[30, 30]]) => {
+      const sim = makeSim({
+        world: { cliffStep: 4 },
+        logistics: { startStock: [] },
+        pathfinding: { profiles: [{ ...PORTER, entryLayer: 'footprint' }] },
+      });
+      const { height } = sim.stateOf<{ height: DenseLayerWriter }>('world');
+      for (let row = 0; row < 128; row++) if (row < 29 || row > 31) height.set(gap, row, 40);
+      for (const [col, row] of depots) command(sim, 'logistics/placeDepot', { col, row });
+      run(sim, 1);
+      return { sim, net: p(sim).net, world: p(sim).world };
+    };
+    const cutOff = (sim: Simulation) => (sim.snapshot().modules['logistics'] as LogisticsSnapshot).cutOff;
+    const closes = (sim: Simulation, col: number, row: number, more: string[] = []) =>
+      sim.query('closes-way', [`${col}`, `${row}`, '0', ...more]);
+
+    it('names the buildings behind a gap it would fill, and the alert follows once it stands', () => {
+      const { sim, net, world } = setup();
+      net.addSite(36, 30, 0);
+      net.addSite(27, 30, 0);
+      run(sim, 1);
+      expect(cutOff(sim)).toEqual([]);
+      const hash = sim.hash();
+      // Out in the open it closes nothing.
+      expect(closes(sim, 30, 26)).toEqual({ closes: [], self: false });
+      expect(closes(sim, gap, 30)).toEqual({ closes: [[36, 30]], self: false });
+      // Only a question: nothing changed.
+      expect(sim.hash()).toBe(hash);
+
+      net.addSite(gap, 30, 0);
+      run(sim, 1);
+      expect(cutOff(sim)).toEqual([36, 30]);
+      // What is cut off already isn't closed again.
+      expect(closes(sim, 30, 26)).toEqual({ closes: [], self: false });
+      // The way is open again.
+      world.vacate(gap, 30);
+      run(sim, 1);
+      expect(cutOff(sim)).toEqual([]);
+    });
+
+    it('counts a depot nobody could walk to any more, with the buildings it serves', () => {
+      const { sim, net } = setup([
+        [30, 30],
+        [41, 30],
+      ]);
+      net.addSite(43, 33, 0);
+      run(sim, 1);
+      expect(closes(sim, gap, 30)).toEqual({
+        closes: [
+          [41, 30],
+          [43, 33],
+        ],
+        self: false,
+      });
+      net.addSite(gap, 30, 0);
+      run(sim, 1);
+      expect(cutOff(sim)).toEqual([41, 30, 43, 33]);
+    });
+
+    it('says when porters could not walk to the building itself, a depot too', () => {
+      const { sim, net } = setup();
+      net.addSite(gap, 30, 0);
+      run(sim, 1);
+      expect(closes(sim, 36, 30)).toEqual({ closes: [], self: true });
+      expect(closes(sim, 41, 30, ['6'])).toEqual({ closes: [], self: true });
+      // Too far for any area to touch: it would start a network of its own.
+      expect(closes(sim, 60, 30, ['6'])).toEqual({ closes: [], self: false });
+    });
   });
 
   describe('First: what the player wants supplied before the rest', () => {

@@ -176,6 +176,28 @@ describe('buildings (entryLayer)', () => {
     return sim.stateOf<{ pf: PathfindingService; world: WorldService }>('holder');
   }
 
+  it('can be weighed in a cost field before they stand', () => {
+    const { pf, world } = withBuildings();
+    const width = world.layers.widthTiles;
+    const entries = () => {
+      const walls = new Map<number, number>();
+      const layer = world.layers.denseLayer('footprint');
+      for (let r = 18; r <= 22; r++)
+        for (let c = 23; c <= 27; c++) if (layer.get(c, r)) walls.set(r * width + c, layer.get(c, r));
+      return walls;
+    };
+    const open = pf.field(0, 20, 20, 8);
+    world.occupy(25, 20);
+    const walls = entries();
+    const built = pf.field(0, 20, 20, 8);
+    world.vacate(25, 20);
+    expect(walls.size).toBe(6);
+    expect([...pf.field(0, 20, 20, 8, walls).cost]).toEqual([...built.cost]);
+    // Only for that one field.
+    expect([...pf.field(0, 20, 20, 8).cost]).toEqual([...open.cost]);
+    expect([...built.cost]).not.toEqual([...open.cost]);
+  });
+
   it('go round a building and enter it only by its door', () => {
     const { pf, world } = withBuildings();
     const straight = pf.route(0, 20, 20, 30, 20)!;
