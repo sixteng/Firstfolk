@@ -14,6 +14,7 @@ export {
   Rule,
   type RuleName,
   type DepotSnapshot,
+  type FirstSnapshot,
   type LogisticsSnapshot,
   type LogisticsState,
   type SiteWait,

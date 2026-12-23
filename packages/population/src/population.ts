@@ -345,6 +345,8 @@ export interface DepotRecord {
   row?: number;
   /** Staffed before the network's other depots when settlers are short (the HQ and its add-ons). */
   first?: boolean;
+  /** The player marked something in its area First: with no porters, it is lent one. */
+  urgent?: boolean;
 }
 
 const REMOVED = -1;
@@ -382,6 +384,8 @@ export interface PopulationState {
   nets: Map<number, NetworkPool>;
   sites: Map<number, SiteRecord>;
   depots: Map<number, DepotRecord>;
+  /** Porters lent to urgent depots, as last told ('workforce/lent'). Absent until one is needed. */
+  lent?: { to: number; from: number }[];
   migrantTo: number[];
   migrantCount: number[];
   migrantClothed: number[];
@@ -527,8 +531,16 @@ declare module '@game/sim' {
     /**
      * Logistics: a depot at `site` has this many bunks (0 when it is removed).
      * Porters live there and are recruited from the network's pool. `col`, `row`: its tile.
+     * `urgent`: the player marked something there First, so it needs at least one porter.
      */
-    'workforce/depotBunks': { site: number; bunks: number; col?: number; row?: number; first?: boolean };
+    'workforce/depotBunks': {
+      site: number;
+      bunks: number;
+      col?: number;
+      row?: number;
+      first?: boolean;
+      urgent?: boolean;
+    };
     /** The network founded the HQ: a finished depot at `site`. Its quarters and the first settlers move in. */
     'settlement/founded': { site: number; col: number; row: number };
     /** Units of food people ate outside production's buildings: in the depots, at a guard tower. */
@@ -537,6 +549,11 @@ declare module '@game/sim' {
     'population/arrived': { network: number; count: number };
     /** Population: how many porters now live at a depot. Sent whenever the number changes. */
     'workforce/porters': { site: number; porters: number };
+    /**
+     * Population: the urgent depots that were short of a porter, each with the
+     * depot that lent one, -1 when none had two. Sent whenever the list changes.
+     */
+    'workforce/lent': { lent: { to: number; from: number }[] };
     /** Population: a home that went without fell to `level`, and `left` settlers left the settlement over it. */
     'population/homeFell': { house: number; level: number; left: number };
     /**
@@ -831,6 +848,35 @@ function porterFloor(s: PopulationState, network: number, ctx: Ctx): number {
   return Math.min(bunks, Math.max(floor, Math.floor((p.pop * cfg.porterMinPercent) / 100)));
 }
 
+/**
+ * A depot the player needs goods at (`urgent`) that would get no porter is lent
+ * one by the last depot in line with two or more. The HQ never lends.
+ */
+function lendPorters(s: PopulationState, order: number[], plan: Map<number, number>, ctx: Ctx): void {
+  const urgent = order.filter((site) => s.depots.get(site)!.urgent && s.depots.get(site)!.network >= 0);
+  if (urgent.length === 0 && !s.lent) return;
+  const lent: { to: number; from: number }[] = [];
+  for (const to of urgent) {
+    if (plan.get(to)! > 0) continue;
+    const { network } = s.depots.get(to)!;
+    const from =
+      [...order].reverse().find((site) => {
+        const d = s.depots.get(site)!;
+        return d.network === network && !d.first && plan.get(site)! >= 2;
+      }) ?? -1;
+    if (from >= 0) {
+      plan.set(from, plan.get(from)! - 1);
+      plan.set(to, 1);
+    }
+    lent.push({ to, from });
+  }
+  const old = s.lent ?? [];
+  if (lent.length === old.length && lent.every((l, i) => l.to === old[i]!.to && l.from === old[i]!.from))
+    return;
+  s.lent = lent;
+  ctx.emit('workforce/lent', { lent });
+}
+
 /** Houses ask for firewood and clothing; depots fill their bunks. */
 function refresh(s: PopulationState, ctx: Ctx): void {
   const net = ctx.service('network');
@@ -863,7 +909,8 @@ function refresh(s: PopulationState, ctx: Ctx): void {
   // Each network's porters, shared out over its depots: the HQ (and its
   // add-ons) fills all its bunks first, then every other depot gets its floor,
   // then the rest fill bunks in site order. When settlers are short it is far
-  // relays that wait; the player frees hands with the HQ's porter stepper.
+  // relays that wait; the player frees hands with the HQ's porter stepper, or
+  // marks what must not wait First.
   const targets = porterTargets(s, ctx);
   const plan = new Map<number, number>();
   const order = sortedKeys(s.depots);
@@ -880,6 +927,7 @@ function refresh(s: PopulationState, ctx: Ctx): void {
       targets.set(d.network, left - give);
     }
   }
+  lendPorters(s, order, plan, ctx);
   for (const site of sortedKeys(s.depots)) {
     const d = s.depots.get(site)!;
     const porters = d.network < 0 ? Math.min(d.porters, d.bunks) : (plan.get(site) ?? 0);
@@ -2466,7 +2514,7 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       }
     },
 
-    'workforce/depotBunks'(s, { site, bunks, col, row, first }, ctx) {
+    'workforce/depotBunks'(s, { site, bunks, col, row, first, urgent }, ctx) {
       const d = s.depots.get(site) ?? {
         network: ctx.service('network').networkOf(site),
         bunks: 0,
@@ -2479,6 +2527,8 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       }
       if (first) d.first = true;
       else delete d.first;
+      if (urgent) d.urgent = true;
+      else delete d.urgent;
       s.depots.set(site, d);
       if (d.bunks === 0 && d.porters > 0) {
         pool(s, d.network).porters -= d.porters;
@@ -2559,6 +2609,14 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
     if (first.length > 0) {
       h.string('first').u32(first.length);
       for (const site of first) h.i32(site);
+    }
+    // Only games where the player marked something First.
+    const urgent = depots.filter((site) => s.depots.get(site)!.urgent);
+    if (urgent.length > 0 || s.lent) {
+      h.string('urgent').u32(urgent.length);
+      for (const site of urgent) h.i32(site);
+      h.u32(s.lent?.length ?? 0);
+      for (const l of s.lent ?? []) h.i32(l.to).i32(l.from);
     }
     h.i32(s.growthAcc).i32(s.leftTotal).i32(s.arrivedTotal);
     const hungry = sortedKeys(s.hungry);

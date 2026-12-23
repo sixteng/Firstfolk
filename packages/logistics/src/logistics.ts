@@ -241,6 +241,18 @@ export interface LogisticsState {
    */
   sHalt?: number[];
 
+  /** Sites the player marked First, sorted, at most `firstMax`. Absent until one first is. */
+  sFirst?: number[];
+  /** The depots and lodges population was told a First site needs a porter at, sorted. */
+  dUrgent?: number[];
+  /**
+   * Porters lent for a First site ('workforce/lent'): the depot or lodge that
+   * got one and the one it came from, -1 = none had two. Absent until one is.
+   */
+  dLent?: { to: number; from: number }[];
+  /** Depots whose lent porter goes because First ended there; the player is told while they stand empty. */
+  dLeft?: number[];
+
   /** Milestones some depot level waits for that were reached, sorted. Older saves lack it. */
   milestones?: string[];
 
@@ -779,7 +791,56 @@ function emitBunks(s: LogisticsState, ctx: Ctx, d: number): void {
     row: s.dRow[d]!,
     // The HQ and its add-ons get porters before any other depot when settlers are short.
     ...(s.hq >= 0 && (d === s.hq || s.dParent[d] === s.hq) ? { first: true } : {}),
+    ...(s.dUrgent?.includes(d) ? { urgent: true } : {}),
   });
+}
+
+/** Area depots that have a First site to serve, sorted. */
+const firstAreas = (s: LogisticsState): number[] =>
+  [...new Set((s.sFirst ?? []).map((site) => s.sDepot[site]!))].filter((d) => d >= 0).sort((a, b) => a - b);
+
+/** Was area depot d (or a lodge of it) lent a porter for a First site? */
+const wasLent = (s: LogisticsState, d: number): boolean =>
+  s.dLent?.some((l) => l.from >= 0 && parentOf(s, l.to) === d) ?? false;
+
+/** A site is no longer First: the player's choice, it is built, or it is gone. */
+function endFirst(s: LogisticsState, site: number): void {
+  if (!s.sFirst?.includes(site)) return;
+  s.sFirst = s.sFirst.filter((x) => x !== site);
+  const d = s.sDepot[site]!;
+  if (d < 0 || !wasLent(s, d) || firstAreas(s).includes(d) || s.dLeft?.includes(d)) return;
+  s.dLeft = [...(s.dLeft ?? []), d].sort((a, b) => a - b);
+}
+
+/**
+ * Tell population which depots a First site needs a porter at: one home per
+ * area, the depot itself or, when only its lodges want porters, the first of
+ * those. Sites change depots in many ways, so this looks every tick.
+ */
+function syncFirst(s: LogisticsState, ctx: Ctx): void {
+  if (s.sFirst || s.dUrgent) {
+    const old = s.dUrgent ?? [];
+    const now = firstAreas(s)
+      .map((d) => groupOf(s, d).find((e) => s.dWanted[e]! > 0) ?? -1)
+      .filter((d) => d >= 0)
+      .sort((a, b) => a - b);
+    if (now.length !== old.length || now.some((d, i) => d !== old[i])) {
+      s.dUrgent = now;
+      for (const d of [...new Set([...old, ...now])].sort((a, b) => a - b))
+        if (old.includes(d) !== now.includes(d) && s.dLevel[d]! >= 0) emitBunks(s, ctx, d);
+    }
+  }
+  // A depot First left empty is no news once it has porters again, or nothing to bring.
+  if (s.dLeft && s.dLeft.length > 0)
+    s.dLeft = s.dLeft.filter(
+      (d) =>
+        s.dLevel[d]! >= 0 &&
+        !firstAreas(s).includes(d) &&
+        (wasLent(s, d) ||
+          (groupOf(s, d).every((e) => s.dGranted[e] === 0) &&
+            groupOf(s, d).some((e) => s.dWanted[e]! > 0) &&
+            s.rSite.some((site, i) => s.rOpen[i]! > 0 && s.sDepot[site] === d))),
+    );
 }
 
 /** Whether porters can walk onto a tile: a depot must stand on such ground. */
@@ -1155,6 +1216,7 @@ function unCollect(s: LogisticsState, p: number): void {
  */
 function abandonSite(s: LogisticsState, ctx: Ctx, site: number): void {
   if (s.sAlive[site] !== 1) return;
+  endFirst(s, site);
   if (sum(s.sPile[site] ?? []) <= 0) {
     removeSite(s, ctx, site);
     return;
@@ -1202,6 +1264,7 @@ function redirectHome(s: LogisticsState, ctx: Ctx, p: number, g: number): void {
 
 function removeSite(s: LogisticsState, ctx: Ctx, site: number): void {
   if (!s.sAlive[site]) return;
+  endFirst(s, site);
   s.sAlive[site] = 0;
   if (halted(s, site)) s.sHalt = s.sHalt!.filter((x) => x !== site);
   if (s.sOpen?.includes(site)) s.sOpen = s.sOpen.filter((x) => x !== site);
@@ -1752,6 +1815,7 @@ function fairRelays(
   const lacks = (x: number, g: number) => val(open, x, g) - groupStock(s, x, g) - val(s.dInbound, x, g) > 0;
   const spare = (e: number, g: number) => groupStock(s, e, g) - val(open, e, g) > 0 && staffOf(s, e) > 0;
   const first = firstGoods(s, ctx);
+  const marked = firstNeeds(s);
   const send = (d: number): void => {
     const members = s.netAreas.get(s.dNetwork[d]!) ?? [];
     const n = members.length;
@@ -1764,7 +1828,7 @@ function fairRelays(
     for (const x of others) {
       const turned = s.goods.map((_, k) => (k + ctx.tick) % s.goods.length);
       for (const g of [...first, ...turned]) {
-        if (!lacks(x, g) || groupStock(s, d, g) <= 0) continue;
+        if (!lacks(x, g) || groupStock(s, d, g) - (marked ? val(marked, d, g) : 0) <= 0) continue;
         const paths = towardsCached(s, ctx, members, x);
         const cost = paths.cost.get(d);
         if (cost === undefined) break;
@@ -1781,6 +1845,17 @@ function fairRelays(
 /** The goods porters carry before all others. */
 const firstGoods = (s: LogisticsState, ctx: Ctx): number[] =>
   ctx.config.firstGoods.map((good) => s.goodIndex.get(good) ?? -1).filter((g) => g >= 0);
+
+/** Per area and good: units its First sites still need brought. Null when nothing is marked. */
+function firstNeeds(s: LogisticsState): number[][] | null {
+  if (!s.sFirst || s.sFirst.length === 0) return null;
+  const out: number[][] = s.dLevel.map(() => []);
+  for (let i = 0; i < s.rSite.length; i++) {
+    const d = s.sDepot[s.rSite[i]!]!;
+    if (d >= 0 && s.rOpen[i]! > 0 && s.sFirst.includes(s.rSite[i]!)) add(out, d, s.rGood[i]!, s.rOpen[i]!);
+  }
+  return out;
+}
 
 function assignJobs(s: LogisticsState, ctx: Ctx): void {
   // Idle porters by home: a depot or a porter lodge.
@@ -1902,7 +1977,7 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
     return openAt;
   };
   /** Move units one hop at a time toward the areas that ask for them: these goods, or all. */
-  const relays = (openAt: number[][], only?: number[]): void => {
+  const relays = (openAt: number[][], only?: readonly number[]): void => {
     const { relayFetch } = ctx.config;
     for (const [, members] of [...s.netAreas].sort((a, b) => a[0] - b[0])) {
       if (members.length < 2) continue;
@@ -2001,6 +2076,10 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
   const first = firstGoods(s, ctx);
   const openBefore = countOpen();
   if (first.length > 0) relays(openBefore, first);
+  // Then what First sites wait for. Counting only their needs, an area has
+  // everything else to spare, also what its own sites want.
+  const marked = firstNeeds(s);
+  if (marked) relays(marked);
   collect(first, missing(openBefore));
 
   // 1. Requests in each depot's own area: from its stores' stock, or straight from a doorstep nearby.
@@ -2009,9 +2088,10 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
     const d = s.sDepot[s.rSite[i]!]!;
     if (s.rOpen[i] !== 0 && d >= 0 && (hasIdle(d) || s.rSite[i] === s.dSite[d])) openHere[d]!.push(i);
   }
-  if (first.length > 0)
-    for (const list of openHere)
-      list.sort((a, b) => +first.includes(s.rGood[b]!) - +first.includes(s.rGood[a]!) || a - b);
+  // Food and the like, then what First sites want, then the oldest.
+  const rank = (i: number) => (first.includes(s.rGood[i]!) ? 0 : s.sFirst?.includes(s.rSite[i]!) ? 1 : 2);
+  if (first.length > 0 || marked)
+    for (const list of openHere) list.sort((a, b) => rank(a) - rank(b) || a - b);
   for (const d of order) {
     const field = s.fields[d];
     if (!field) continue;
@@ -2491,6 +2571,19 @@ export interface LogisticsSnapshot {
   piles: Int32Array;
   /** Per depot level (index = level reached): the milestone it still waits for, or "". */
   upgradeNeeds?: string[];
+  first?: FirstSnapshot;
+}
+
+/** The First switch: what is marked, and which porters were lent for it. */
+export interface FirstSnapshot {
+  /** How many sites may be marked at once. */
+  max: number;
+  /** `depot`: whose area it is in, -1 = none. */
+  sites: { col: number; row: number; depot: number }[];
+  /** A depot or lodge that had no porters, and the one that lent it one; -1 = none had two. */
+  lent: { to: number; from: number }[];
+  /** Depots First ended at, left without porters while their buildings wait for goods. */
+  left: number[];
 }
 
 /**
@@ -2902,6 +2995,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
     }
 
     landDrops(s, ctx);
+    syncFirst(s, ctx);
     assignJobs(s, ctx);
     move(s, ctx);
 
@@ -2971,6 +3065,24 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       if (id < 0 || !isInt(count)) return;
       s.dWanted[id] = Math.max(0, Math.min(count, level(s, ctx, id).porterSlots));
       emitBunks(s, ctx, id);
+    },
+    /**
+     * { col, row, on }: mark the building or site on a tile First: porters
+     * bring what it asks for right after food. At most `firstMax` at once.
+     */
+    'logistics/setFirst'(s, d, ctx) {
+      const o = obj(d);
+      if (!o || !isInt(o['col']) || !isInt(o['row']) || typeof o['on'] !== 'boolean') return;
+      const site = siteAt(s, o['col'], o['row']);
+      if (site < 0) return;
+      if (!o['on']) {
+        endFirst(s, site);
+        return;
+      }
+      // Depots have a priority of their own.
+      if (s.sAlive[site] !== 1 || s.sFirst?.includes(site) || s.dSite.includes(site)) return;
+      if ((s.sFirst?.length ?? 0) >= ctx.config.firstMax) return;
+      s.sFirst = [...(s.sFirst ?? []), site].sort((a, b) => a - b);
     },
     /**
      * { depot }: next size: a larger area (storage and porters come from
@@ -3145,7 +3257,12 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       const b = s.bSite.indexOf(site);
       if (b >= 0) s.bSite[b] = -1;
     },
+    /** Production's own building stands: a First site was marked to get it built. */
+    'production/built'(s, { site }) {
+      endFirst(s, site);
+    },
     'construction/finished'(s, { site }, ctx) {
+      endFirst(s, site);
       const b = s.bSite.indexOf(site);
       if (b < 0) return;
       s.bSite[b] = -1;
@@ -3169,6 +3286,10 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
     'workforce/porters'(s, { site, porters }) {
       const d = s.dSite.indexOf(site);
       if (d >= 0 && s.dLevel[d]! >= 0 && isInt(porters)) s.dGranted[d] = Math.max(0, porters);
+    },
+    'workforce/lent'(s, { lent }) {
+      const depot = (site: number) => (site < 0 ? -1 : s.dSite.indexOf(site));
+      s.dLent = lent.map((l) => ({ to: depot(l.to), from: depot(l.from) })).filter((l) => l.to >= 0);
     },
     /** Commuters and migrants wear paths too. */
     'population/traffic'(s, { fromCol, fromRow, toCol, toRow, amount }, ctx) {
@@ -3350,6 +3471,12 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       h.string('halt');
       ints(s.sHalt);
     }
+    // Only games where the player marked something First.
+    if (s.sFirst || s.dUrgent || s.dLent || s.dLeft) {
+      h.string('first');
+      for (const list of [s.sFirst, s.dUrgent, s.dLent?.flatMap((l) => [l.to, l.from]), s.dLeft])
+        ints(list ?? []);
+    }
     // Depot types only in games that have a typed depot, so the rest keep their hashes.
     if (s.dType || s.bType) {
       h.string('types');
@@ -3395,6 +3522,16 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
         maxArgs(args, 2),
         { depot: intArg(args, 0, 'depot'), count: intArg(args, 1, 'count') }
       ),
+    },
+    first: {
+      help: 'Mark the building or site on a tile First (on), or not (off): porters serve it right after food',
+      usage: '<col> <row> <on|off>',
+      command: 'logistics/setFirst',
+      parse(args) {
+        maxArgs(args, 3);
+        if (args[2] !== 'on' && args[2] !== 'off') throw new Error('<on|off> must be on or off');
+        return { col: intArg(args, 0, 'col'), row: intArg(args, 1, 'row'), on: args[2] === 'on' };
+      },
     },
     'upgrade-depot': {
       help: 'Upgrade a depot to a larger area; porters bring the cost first if the level has one',
@@ -3750,6 +3887,17 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       keeps: Object.fromEntries((s.fresh?.keeps ?? []).flatMap((n, g) => (n > 0 ? [[s.goods[g]!, n]] : []))),
       piles: Int32Array.from(piles),
       upgradeNeeds: ctx.config.upgradeMilestones.map((_, level) => levelWaitsFor(s, ctx, level) ?? ''),
+      first: {
+        max: ctx.config.firstMax,
+        sites: (s.sFirst ?? []).map((site) => ({
+          col: s.sCol[site]!,
+          row: s.sRow[site]!,
+          depot: s.sDepot[site]!,
+        })),
+        lent: (s.dLent ?? []).map((l) => ({ ...l })),
+        // While the lent porter is still there, the depot isn't empty yet.
+        left: (s.dLeft ?? []).filter((d) => !wasLent(s, d)),
+      },
     };
   },
 });
