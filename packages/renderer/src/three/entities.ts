@@ -13,6 +13,7 @@ import type { FrameBuilding, FrameFigure, FrameSnapshot, GhostBuilding, ViewOver
 import type { SharedUniforms } from './materials';
 import { drape, subdivideGround, type DrapeItem } from './drape';
 import { buildingInstZ } from './life';
+import { fightLines } from './fightLines';
 import {
   courseCount,
   courseScale,
@@ -204,10 +205,6 @@ const NO_SPOT = [0, 0] as const;
 /** A walker's look (body and prop variants), from its id. */
 const lookOfWalker = (id: number): number => Math.imul(id + 1, 2654435761) >>> 8;
 
-/** Fighters step up to each other until they are this far apart: a spear's reach, in world units. */
-const FIGHT_REACH = 1;
-/** They look this far for someone to face. */
-const FIGHT_SIGHT = 5;
 /** The fallen lie there this long after they fell. */
 const FALLEN_MS = 2500;
 
@@ -1271,6 +1268,11 @@ export class Entities {
   /** Porters and caravans, smoothly between tiles, on the ground, carrying their good. */
   private drawWalkers(goods: readonly string[], now: number): void {
     const porterJob = this.job('porter');
+    const lines = fightLines(
+      [...this.walkers].flatMap(([id, w]) =>
+        w.squad && w.fighting ? [{ id, raider: w.squad === 'raider', x: w.toX, z: w.toZ }] : [],
+      ),
+    );
     for (const [id, w] of this.walkers) {
       const t = Math.min(1, (now - w.start) / w.duration);
       const { x, z } = this.walkerAt(w, t);
@@ -1311,7 +1313,12 @@ export class Entities {
       const spot = w.squad ? SQUAD_SPOTS[id % SQUAD_SPOTS.length]! : NO_SPOT;
       let px = x + spot[0];
       let pz = z + spot[1];
-      if (fights) [px, pz] = this.faceFoe(w, px, pz);
+      const line = fights ? lines.get(id) : undefined;
+      if (line) {
+        px = line.x;
+        pz = line.z;
+        w.yaw = line.yaw;
+      }
       // Step up to a foe and back, rather than jump.
       if (w.squad && !walking) {
         px = w.drawnX + (px - w.drawnX) * 0.15;
@@ -1340,23 +1347,6 @@ export class Entities {
       });
     }
     this.drawFallen(now);
-  }
-
-  /** Turn a fighter to the nearest foe. Returns where they stand to reach them. */
-  private faceFoe(w: Walker, x: number, z: number): [number, number] {
-    let near = FIGHT_SIGHT;
-    let foe: Walker | null = null;
-    for (const o of this.walkers.values()) {
-      if (!o.squad || o.squad === w.squad || !o.fighting) continue;
-      const d = Math.hypot(o.lastX - x, o.lastZ - z);
-      if (d < near) [near, foe] = [d, o];
-    }
-    if (!foe || near < 1e-3) return [x, z];
-    const [dx, dz] = [foe.lastX - x, foe.lastZ - z];
-    w.yaw = Math.atan2(dx, dz);
-    // Each goes half of the way.
-    const step = Math.max(0, near - FIGHT_REACH) / 2 / near;
-    return [x + dx * step, z + dz * step];
   }
 
   /** Those who fell in a fight go down, and lie there for a while. */
