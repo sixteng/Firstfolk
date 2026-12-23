@@ -93,6 +93,10 @@ export interface LogisticsConfig {
   connectDepots: boolean;
   /** Goods the HQ holds when it is founded. */
   startStock: { good: string; amount: number }[];
+  /** Food it holds on top of that. A list of its own, so difficulty can set it alone. */
+  startFood: { good: string; amount: number }[];
+  /** Goods porters carry before all others: food, so nobody starves beside a full store. */
+  firstGoods: string[];
   /**
    * Stock line for every good until the player sets one: trade never takes
    * stock below Min, workshops stop at Max. Default lines import to Min.
@@ -159,6 +163,8 @@ export const LOGISTICS_DEFAULTS: LogisticsConfig = {
   constructDepots: false,
   connectDepots: false,
   startStock: [],
+  startFood: [],
+  firstGoods: [],
   defaultMin: 0,
   defaultMax: 0,
   lineDefaults: [],

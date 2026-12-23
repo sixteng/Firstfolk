@@ -9,6 +9,8 @@ interface Fake {
   hq: number;
   stock: Record<string, number>;
   burn: number;
+  food: { stock: number; days: number; hungry: number } | null;
+  working: number;
 }
 
 /** Stands in for logistics and population: stock and settlers the test sets by hand. */
@@ -16,7 +18,7 @@ const fake = defineModule<Fake, object>({
   id: 'fake',
   provides: ['network', 'people'],
   defaults: {},
-  init: () => ({ people: 20, hq: 20, stock: {}, burn: 0 }),
+  init: () => ({ people: 20, hq: 20, stock: {}, burn: 0, food: null, working: 10 }),
   provide: (s) => ({
     network: { stock: (_n: number, good: string) => s.stock[good] ?? 0 } as unknown as NetworkService,
     people: {
@@ -25,6 +27,8 @@ const fake = defineModule<Fake, object>({
       hqPeople: () => s.hq,
       firewoodPerWinterDay: () => s.burn,
       heatingFuel: () => s.stock['firewood'] ?? 0,
+      food: () => s.food,
+      working: () => s.working,
     } satisfies PeopleService,
   }),
   hash: () => {},
@@ -86,6 +90,23 @@ describe('outcome warnings', () => {
     expect(t.supply('firewood').alert).toBe(true);
   });
 
+  it('food counts the days it feeds everyone, with a warning line of its own', () => {
+    const supplies = [{ id: 'food', name: 'Food', goods: ['bread'], forecast: 'food' as const, warnDays: 3 }];
+    const t = makeSim({ warnDays: 8, supplies });
+    t.f.food = { stock: 30, days: 5, hungry: 0 };
+    t.days(1);
+    expect(t.supply('food')).toMatchObject({ stock: 30, daysLeft: 5, alert: false, feedsEveryone: true });
+    t.f.food = { stock: 12, days: 2, hungry: 0 };
+    t.days(1);
+    expect(t.supply('food').alert).toBe(true);
+    // Games where people don't eat from the depots: the stock's trend, as before.
+    t.f.food = null;
+    t.f.stock = { bread: 7 };
+    t.days(1);
+    expect(t.supply('food').stock).toBe(7);
+    expect(t.supply('food').feedsEveryone).toBeUndefined();
+  });
+
   it('remembers what ran out first', () => {
     const t = makeSim();
     t.f.stock = { bread: 5, tools: 5 };
@@ -121,6 +142,26 @@ describe('defeat', () => {
     expect(t.report().hqEmptyDays).toBe(3);
     t.days(1);
     expect(t.report().defeat?.reason).toBe('hq-empty');
+  });
+
+  it('comes when people have gone hungry with nobody at work for days on end', () => {
+    const t = makeSim({ stalledDays: 3 });
+    t.days(1);
+    t.f.working = 0;
+    // Nobody at work, but fed: a town that is only starting.
+    t.f.food = { stock: 50, days: 9, hungry: 0 };
+    t.days(5);
+    expect(t.report()).toMatchObject({ stalledDays: 0, defeat: null });
+    t.f.food = { stock: 0, days: 0, hungry: 12 };
+    t.days(2);
+    expect(t.report()).toMatchObject({ stalledDays: 2, stalledLimit: 3, defeat: null });
+    // One pair of hands at work is hope.
+    t.f.working = 1;
+    t.days(1);
+    expect(t.report().stalledDays).toBe(0);
+    t.f.working = 0;
+    t.days(3);
+    expect(t.report().defeat?.reason).toBe('stalled');
   });
 
   it('never comes before the HQ is placed, nor in a sandbox game', () => {

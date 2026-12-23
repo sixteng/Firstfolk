@@ -167,9 +167,20 @@ export interface GameRules {
   surfaceHints: boolean;
   /** Players build only on their own land, claimed by the HQ and manned guard towers. */
   borders: boolean;
+  /**
+   * Every settler eats, and people who leave hungry or cold cost the town its
+   * reputation. Always on in a new game (not a choice on the New Game screen);
+   * a save from before it goes on without.
+   */
+  everyoneEats: boolean;
 }
 
-export const NORMAL_RULES: GameRules = { hiddenDeposits: true, surfaceHints: true, borders: true };
+export const NORMAL_RULES: GameRules = {
+  hiddenDeposits: true,
+  surfaceHints: true,
+  borders: true,
+  everyoneEats: true,
+};
 
 export interface RuleOption {
   key: keyof GameRules;
@@ -199,7 +210,8 @@ export const RULE_OPTIONS: readonly RuleOption[] = [
 /** Rules with anything missing filled in from the normal ones (older saves have none). */
 export function rulesOf(rules: Partial<GameRules> | undefined): GameRules {
   const out = { ...NORMAL_RULES };
-  for (const o of RULE_OPTIONS) if (typeof rules?.[o.key] === 'boolean') out[o.key] = rules[o.key]!;
+  for (const key of Object.keys(NORMAL_RULES) as (keyof GameRules)[])
+    if (typeof rules?.[key] === 'boolean') out[key] = rules[key];
   return out;
 }
 
@@ -210,6 +222,14 @@ export function rulesConfig(rules: Partial<GameRules> | undefined): ConfigLayer 
   if (!r.hiddenDeposits) layer['knowledge'] = { hiddenDeposits: false };
   if (!r.surfaceHints) layer['world'] = { surfaceHintPercent: 0 };
   if (!r.borders) layer['territory'] = { enabled: false };
+  if (!r.everyoneEats) {
+    layer['production'] = { everyoneEats: false };
+    layer['population'] = {
+      food: { depotMeals: false, reserveDays: 0, hungerSteps: [] },
+      reputation: { lossPoints: 0 },
+    };
+    layer['territory'] = { ...layer['territory'], guardMeals: false };
+  }
   return layer as ConfigLayer;
 }
 

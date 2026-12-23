@@ -30,6 +30,7 @@ function data(goods: string[], recipes: Recipe[]): ProductionData {
         maxWorkers: 1,
         cost: [],
         buildTicks: 0,
+        doorstep: 0,
         extraction: false,
         rations: false,
         noTools: false,

@@ -130,6 +130,25 @@ describe('logistics', () => {
     expect(net.stock(0, 'logs')).toBe(0);
   });
 
+  it('carries food before anything else', () => {
+    const first = (firstGoods: string[]) => {
+      const sim = makeSim({ logistics: { firstGoods } });
+      command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+      run(sim, 1);
+      command(sim, 'logistics/setPorters', { depot: 0, count: 1 });
+      run(sim, 2);
+      add(log(sim).dStock, 0, goodId(sim, 'logs'), 5);
+      add(log(sim).dStock, 0, goodId(sim, 'bread'), 5);
+      const { net } = p(sim);
+      net.request(net.addSite(34, 33), 'logs', 3);
+      net.request(net.addSite(26, 28), 'bread', 1);
+      while (p(sim).delivered.length === 0) sim.step();
+      return p(sim).delivered[0]!.good;
+    };
+    expect(first([])).toBe('logs');
+    expect(first(['bread'])).toBe('bread');
+  });
+
   it("staffs a building's porter station: its porters serve that building alone", () => {
     const sim = makeSim();
     command(sim, 'logistics/placeDepot', { col: 30, row: 30 });

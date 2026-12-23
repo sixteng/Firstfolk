@@ -160,6 +160,7 @@
     {
       "id": "bakery",
       "name": "Bakery",
+      "doorstep": 12,
       "maxWorkers": 2,
       "cost": [
         {
@@ -287,6 +288,7 @@
       "id": "farm",
       "name": "Farm",
       "maxWorkers": 2,
+      "doorstep": 24,
       "extraction": true,
       "cost": [
         {
@@ -664,18 +666,18 @@
     {
       "id": "bread",
       "building": "bakery",
-      "workTicks": 400,
+      "workTicks": 800,
       "inputs": [
         [
           {
             "good": "flour",
-            "amount": 1
+            "amount": 2
           }
         ],
         [
           {
             "good": "water",
-            "amount": 1
+            "amount": 2
           }
         ],
         [
@@ -696,7 +698,7 @@
       "outputs": [
         {
           "good": "bread",
-          "amount": 2
+          "amount": 6
         }
       ]
     },
@@ -834,19 +836,19 @@
     {
       "id": "flour",
       "building": "mill",
-      "workTicks": 200,
+      "workTicks": 400,
       "inputs": [
         [
           {
             "good": "wheat",
-            "amount": 1
+            "amount": 2
           }
         ]
       ],
       "outputs": [
         {
           "good": "flour",
-          "amount": 1
+          "amount": 2
         }
       ]
     },
@@ -1266,6 +1268,14 @@
           },
           {
             "good": "fish",
+            "amount": 1
+          },
+          {
+            "good": "meat",
+            "amount": 1
+          },
+          {
+            "good": "preserved-food",
             "amount": 1
           }
         ]

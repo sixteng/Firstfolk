@@ -247,9 +247,9 @@ describe('production console', () => {
       {
         id: 'bread',
         building: 'bakery',
-        workTicks: 400,
-        inputs: ['1 flour', '1 water', '1 coal | 1 charcoal | 2 firewood'],
-        outputs: '2 bread',
+        workTicks: 800,
+        inputs: ['2 flour', '2 water', '1 coal | 1 charcoal | 2 firewood'],
+        outputs: '6 bread',
       },
     ]);
     const data = c.exec('production-data').value as { issues: string[]; steps: Record<string, number> };

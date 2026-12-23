@@ -40,6 +40,7 @@ export function newBuilding(data: ProductionData): Building {
     extraction: false,
     cost: [],
     buildTicks: 0,
+    doorstep: 0,
     rations: true,
     noTools: false,
     builders: false,

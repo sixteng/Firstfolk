@@ -40,6 +40,13 @@ export interface ProductionConfig {
   spoilage: boolean;
   /** Worker-ticks one meal lasts. */
   mealTicks: number;
+  /**
+   * Feature switch: the workers of every building eat, not only those whose
+   * data says `rations`, and they eat every day, not only while they work.
+   * Without food they go on working, as slowly as Workforce says hungry people
+   * do. Off: only `rations` buildings eat, only at work, and stop at once.
+   */
+  everyoneEats: boolean;
   /** Ration tier a network uses for a building type until the player picks one. */
   defaultRationCap: string;
   /** Input buffer size, in cycles of input per active worker. */
@@ -136,6 +143,7 @@ export const PRODUCTION_DEFAULTS: ProductionConfig = {
   fallbackTools: [],
   spoilage: true,
   mealTicks: 3_000,
+  everyoneEats: false,
   defaultRationCap: 'simple',
   bufferCycles: 2,
   doorstepLimit: 6,
@@ -261,6 +269,8 @@ export interface ProductionState {
    * recipes. Absent until the first; a building never has all of them off.
    */
   recipesOff?: Map<number, number>;
+  /** Buildings whose people were last said to be hungry. Absent until the first. */
+  hungry?: Set<number>;
   /**
    * Other modules' construction sites (houses, depots, trade houses), one
    * array per field like buildings. `cSite` is -1 once finished or cancelled.
@@ -307,6 +317,8 @@ export interface BuildingSnapshot {
   /** Cycle progress, 0..100. */
   percent: number;
   rationTier: string | null;
+  /** Its workers have nothing to eat: they work ever more slowly, then stop. Left out while fed. */
+  hungry?: true;
   doorstep: number;
   /** Construction progress in percent, left out once the building is finished. */
   construction?: number;
@@ -378,7 +390,7 @@ declare module '@game/sim' {
     /** An extension was finished and takes effect. `extension`: its type id. */
     'production/extended': { building: number; extension: string };
     /** A workplace's workers ran out of food (`hungry`), or ate again, or the workplace went. */
-    'production/hungry': { site: number; hungry: boolean };
+    'workforce/hungry': { site: number; hungry: boolean };
     /**
      * Population: `count` workers at `site` left (moved away or left the
      * settlement). They are already gone from the pool: the workplace hires again.
@@ -594,6 +606,37 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     return picked;
   }
 
+  /** The people a building feeds: its workers and its own porters. */
+  const crewOf = (s: ProductionState, b: number) => s.workers[b]! + s.station[b]!;
+
+  /** Are building b's workers without food? */
+  function isHungry(s: ProductionState, b: number, ctx: Ctx): boolean {
+    if (!ctx.config.everyoneEats) return s.status[b] === Status.WaitingForFood;
+    // A save from before everyone ate keeps its own building data: those without rations never go hungry.
+    if (!s.tables.buildings[s.type[b]!]!.rations || s.built[b]! >= 0) return false;
+    return crewOf(s, b) > 0 && s.fedTicks[b]! <= 0;
+  }
+
+  /**
+   * Say when a building's people go hungry or eat again. Compared with what was
+   * last said: workers may also leave between two ticks, and take their hunger along.
+   */
+  function tellHunger(s: ProductionState, b: number, hungry: boolean, ctx: Ctx): void {
+    if (hungry === (s.hungry?.has(b) ?? false)) return;
+    if (hungry) (s.hungry ??= new Set()).add(b);
+    else s.hungry!.delete(b);
+    ctx.emit('workforce/hungry', { site: s.site[b]!, hungry });
+  }
+
+  /** Everyone eats: a tick's worth of food for the building's people, whether or not there is work. */
+  function feedCrew(s: ProductionState, b: number, network: number, ctx: Ctx): void {
+    const crew = crewOf(s, b);
+    if (crew === 0) return;
+    s.fedTicks[b]! -= crew;
+    while (s.fedTicks[b]! <= 0 && eat(s, b, network, ctx));
+    if (s.fedTicks[b]! < 0) s.fedTicks[b] = 0;
+  }
+
   /** Eat the best meal at or below the cap. False if there is nothing to eat. */
   function eat(s: ProductionState, b: number, network: number, ctx: Ctx): boolean {
     const meals = s.tables.buildings[s.type[b]!]!.meals;
@@ -671,6 +714,13 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     return false;
   }
 
+  /** Food at work: false while building b's workers do nothing for want of it. */
+  function mayWork(s: ProductionState, b: number, network: number, ctx: Ctx): boolean {
+    if (!s.tables.buildings[s.type[b]!]!.rations || s.fedTicks[b]! > 0) return true;
+    if (!ctx.config.everyoneEats) return eat(s, b, network, ctx);
+    return ctx.service('workforce').efficiency(s.site[b]!, s.col[b]!, s.row[b]!) > 0;
+  }
+
   /** Try to start a cycle. Returns the status to show. */
   function tryStart(s: ProductionState, b: number, network: number, ctx: Ctx): Status {
     const type = s.tables.buildings[s.type[b]!]!;
@@ -678,7 +728,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     const season = ctx.service('time').date().seasonName;
     let total = 0;
     for (const n of s.doorstep[b]!) total += n;
-    if (total >= ctx.config.doorstepLimit + extBonus(s, b, ctx.config, 'doorstepBonus'))
+    if (total >= (type.doorstep ?? ctx.config.doorstepLimit) + extBonus(s, b, ctx.config, 'doorstepBonus'))
       return carryOut(s, b, ctx) ? Status.CarryingOut : Status.DoorstepFull;
 
     const at = workTile(s, b);
@@ -700,7 +750,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         if (reason === Status.AtMax) reason = Status.WaitingForInputs;
         continue;
       }
-      if (type.rations && s.fedTicks[b]! <= 0 && !eat(s, b, network, ctx)) return Status.WaitingForFood;
+      if (!mayWork(s, b, network, ctx)) return Status.WaitingForFood;
       // Better gear: pay a share of each input, carrying the part below a unit to the next cycle.
       const pay = 100 - Math.min(100, extBonus(s, b, ctx.config, 'inputSavePercent'));
       for (const alt of picked) {
@@ -748,11 +798,11 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
   /** Advance the current cycle. Returns the status to show. */
   function work(s: ProductionState, b: number, network: number, effective: number, ctx: Ctx): Status {
     const type = s.tables.buildings[s.type[b]!]!;
-    if (type.rations && s.fedTicks[b]! <= 0 && !eat(s, b, network, ctx)) return Status.WaitingForFood;
-    const bonus = type.rations ? s.tables.tierBonus[s.fedTier[b]!]! : 0;
+    if (!mayWork(s, b, network, ctx)) return Status.WaitingForFood;
+    const bonus = type.rations && s.fedTicks[b]! > 0 ? (s.tables.tierBonus[s.fedTier[b]!] ?? 0) : 0;
     const speed = ctx.service('workforce').efficiency(s.site[b]!, s.col[b]!, s.row[b]!);
     s.progress[b]! += Math.floor((effective * (100 + bonus) * speed) / 100);
-    if (type.rations) s.fedTicks[b]! -= effective;
+    if (type.rations && !ctx.config.everyoneEats) s.fedTicks[b]! -= effective;
     if (ctx.config.toolWear) wearTools(s, b, type, effective, ctx);
 
     const recipe = type.recipes[s.recipe[b]!]!;
@@ -776,6 +826,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     const net = ctx.service('network');
     const workers = s.workers[b]!;
     if (workers === 0) return;
+    const eaters = ctx.config.everyoneEats ? crewOf(s, b) : workers;
     const target = new Array<number>(type.bufferGoods.length).fill(0);
     const season = ctx.service('time').date().seasonName;
 
@@ -806,7 +857,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     });
     if (type.rations && type.meals.length > 0) {
       const cap = Math.min(capOf(s, b, network, ctx), type.meals.length - 1);
-      if (cap >= 0) for (const slot of type.meals[cap]!) want(slot, workers);
+      if (cap >= 0) for (const slot of type.meals[cap]!) want(slot, eaters);
     }
     // One tool per worker, the best the network has: a fallback is asked for
     // only for workers that no better tool in the building or network covers.
@@ -869,6 +920,10 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
       s.workers[b]! += ctx.service('workforce').claim(s.site[b]!, s.workersWanted[b]! - s.workers[b]!);
     }
     if (refresh) staffStation(s, b, network, ctx);
+    if (ctx.config.everyoneEats && type.rations) {
+      if (refresh && crewOf(s, b) > 0) ctx.service('workforce').feedsWorkers?.(s.site[b]!);
+      feedCrew(s, b, network, ctx);
+    }
     if (refresh && type.builders) ctx.service('workforce').keepBuilders?.(s.site[b]!, s.workers[b]!);
     if (network < 0) {
       s.status[b] = Status.NoNetwork;
@@ -925,8 +980,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
    * leaves what was inside it.
    */
   function removeBuilding(s: ProductionState, b: number, ctx: Ctx, ruin: boolean): void {
-    if (s.status[b] === Status.WaitingForFood)
-      ctx.emit('production/hungry', { site: s.site[b]!, hungry: false });
+    tellHunger(s, b, false, ctx);
     const network = ctx.service('network');
     const def = s.tables.buildings[s.type[b]!]!;
     const site = s.site[b]!;
@@ -1109,7 +1163,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
       }
       if (ctx.config.refreshTicks < 1) throw new Error('refreshTicks must be at least 1');
       checkExtensions(ctx.config, goodIndex, data);
-      const tables = compileProduction(data, toolGoods);
+      const tables = compileProduction(data, toolGoods, ctx.config.everyoneEats);
       return {
         dataHash,
         tables,
@@ -1159,10 +1213,8 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     tick(s, ctx) {
       for (let b = 0; b < s.type.length; b++) {
         if (s.type[b] === REMOVED) continue;
-        const wasHungry = s.status[b] === Status.WaitingForFood;
         tickBuilding(s, b, ctx);
-        const hungry = s.status[b] === Status.WaitingForFood;
-        if (hungry !== wasHungry) ctx.emit('production/hungry', { site: s.site[b]!, hungry });
+        tellHunger(s, b, isHungry(s, b, ctx), ctx);
         const def = s.tables.buildings[s.type[b]!]!;
         record(s, b, def.doorstepGoods.length + def.bufferGoods.length + s.status[b]!, 1);
       }
@@ -1982,6 +2034,10 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         );
       }
       // Only games where the player switched a recipe off.
+      if (s.hungry && s.hungry.size > 0) {
+        h.string('hungry');
+        hashSorted(h, [...s.hungry], (b) => h.i32(b));
+      }
       if (s.recipesOff && s.recipesOff.size > 0) {
         h.string('recipesOff');
         hashSorted(h, [...s.recipesOff.keys()], (b) => h.i32(b).i32(s.recipesOff!.get(b)!));
@@ -2247,6 +2303,8 @@ function buildingInfo(s: ProductionState, b: number, config: ProductionConfig): 
     };
   }
   if (s.station[b]! > 0) site.stationPorters = s.station[b]!;
+  if (config.everyoneEats && def.rations && s.built[b]! < 0 && s.fedTicks[b]! <= 0 && s.workers[b]! > 0)
+    site.hungry = true;
   const area = s.areas?.get(b);
   if (area) site.area = { ...area };
   const off = s.recipesOff?.get(b) ?? 0;

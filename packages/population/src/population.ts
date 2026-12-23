@@ -41,6 +41,41 @@ export interface PenaltyStep {
   percent: number;
 }
 
+/** Meals in the depots, and what hunger does. */
+export interface FoodConfig {
+  /**
+   * Feature switch: porters, people without a job and everyone else whose
+   * workplace doesn't feed them eat from their network's depots, at dawn. The
+   * HQ's own builders eat there too.
+   */
+  depotMeals: boolean;
+  /** What they eat, first choice first. Counted together as the town's food. */
+  goods: string[];
+  /** Days one unit of food feeds one settler. Keep it at `production.mealTicks`. */
+  mealDays: number;
+  /** Newcomers come only while the town's depots hold this many days of food for everyone. 0 = always. */
+  reserveDays: number;
+  /**
+   * After `days` hungry days in a row, work slows by `percent`; 100 = it
+   * stops. Sorted by days. For workplaces by their own hunger, for building
+   * sites and caravans by that of their network's depots.
+   */
+  hungerSteps: PenaltyStep[];
+}
+
+/** What people elsewhere think of the town: it scales how many newcomers come. */
+export interface ReputationConfig {
+  /**
+   * Reputation points (of 100) lost when the whole town leaves hungry or
+   * cold: each settler who does costs this over the number living there. 0 = off.
+   */
+  lossPoints: number;
+  /** Towns smaller than this count as this big. */
+  minTown: number;
+  /** Days until a loss is forgotten. It fades evenly; losses add up. */
+  healDays: number;
+}
+
 /** Tuning numbers. Layered like every module config: defaults, base game, difficulty, settings, mods. */
 export interface PopulationConfig {
   levels: HouseLevel[];
@@ -80,6 +115,8 @@ export interface PopulationConfig {
   leaveGraceDays: number;
   leavePercent: number;
   leaveMinPerDay: number;
+  food: FoodConfig;
+  reputation: ReputationConfig;
   /** Commutes up to this many tiles cost nothing. */
   commuteFreeTiles: number;
   /** Efficiency lost per tile beyond that, in percent. */
@@ -180,6 +217,14 @@ export const POPULATION_DEFAULTS: PopulationConfig = {
   leaveGraceDays: 3,
   leavePercent: 5,
   leaveMinPerDay: 1,
+  food: {
+    depotMeals: false,
+    goods: ['fish', 'bread', 'meat', 'preserved-food'],
+    mealDays: 5,
+    reserveDays: 0,
+    hungerSteps: [],
+  },
+  reputation: { lossPoints: 0, minTown: 20, healDays: 32 },
   commuteFreeTiles: 6,
   commuteLossPerTile: 3,
   commuteMaxLoss: 30,
@@ -239,6 +284,21 @@ export interface NetworkPool {
   shortHouses: number;
   /** Work slowdown from cold and shortages, in percent. */
   penalty: number;
+  /** Depot meals: settler-days eaten towards the next unit of food. Absent until the first dawn with any. */
+  mealAcc?: number;
+  /** Of those who eat from the depots, how many went without at the last meal, and for how many dawns in a row. */
+  unfed?: number;
+  unfedDays?: number;
+}
+
+/** Settlers who left hungry or cold on one day, and the reputation they cost. */
+export interface ReputationLoss {
+  /** Days until it is forgotten; `reputation.healDays` on the day itself. */
+  left: number;
+  cold: number;
+  hungry: number;
+  /** Hundredths of a point, before any of it healed. */
+  cost: number;
 }
 
 export interface SiteRecord {
@@ -248,6 +308,8 @@ export interface SiteRecord {
   unmet: number;
   /** Of those, how many the next free settlers are kept for (see `claim`). Absent when none. */
   first?: number;
+  /** It feeds its workers itself (see WorkforceService.feedsWorkers). Absent when not. */
+  feeds?: boolean;
   /** Where the workplace is, -1 until efficiency is first asked. */
   col: number;
   row: number;
@@ -327,6 +389,8 @@ export interface PopulationState {
   homeless?: { col: number; row: number; dawns: number };
   /** Settlers out with founding parties: in no network until they move in or come home. Absent when none are. */
   away?: number;
+  /** Losses not yet forgotten, oldest first. Absent until the first. */
+  losses?: ReputationLoss[];
   /** site → house id. Derived, not hashed. */
   bySite: Map<number, number>;
   /** site → commute efficiency in percent. Derived from houses, cleared when they change. Not hashed. */
@@ -381,6 +445,8 @@ export interface NetworkSnapshot {
   firewoodPerWinterDay: number;
   /** Fuel homes may burn, in homes and in the network's stock, counted in firewood. */
   firewoodHave: number;
+  /** With depot meals: food in its depots, the days that lasts everyone there, and how many went without today. */
+  food?: { stock: number; days: number; unfed: number; unfedDays: number };
   /** Builders kept ready in the network's huts, and how many of them are out building. Left out without a hut. */
   builders?: { total: number; busy: number };
 }
@@ -394,6 +460,10 @@ export interface PopulationSnapshot {
   hqBuilders?: { total: number; busy: number };
   /** How well fed the settlers are and how fast that lets them grow. Old snapshots lack it. */
   growth?: GrowthInfo;
+  /** With depot meals: the town's food. */
+  food?: FoodInfo;
+  /** With reputation on. */
+  reputation?: ReputationInfo;
 }
 
 declare module '@game/sim' {
@@ -405,6 +475,8 @@ declare module '@game/sim' {
     'workforce/depotBunks': { site: number; bunks: number; col?: number; row?: number; first?: boolean };
     /** The network founded the HQ: a finished depot at `site`. Its quarters and the first settlers move in. */
     'settlement/founded': { site: number; col: number; row: number };
+    /** Units of food people ate outside production's buildings: in the depots, at a guard tower. */
+    'workforce/ate': { network: number; good: string; amount: number };
     /** Population: newcomers came to the player's settlement, bound for `network`. */
     'population/arrived': { network: number; count: number };
     /** Population: how many porters now live at a depot. Sent whenever the number changes. */
@@ -778,6 +850,144 @@ function askFuel(
   s.fuelOut[chosen]![h]! += ask;
 }
 
+/** Settlers of a network who eat from its depots: all but those whose workplace feeds them. */
+function dinersOf(s: PopulationState, network: number, ctx: Ctx): number {
+  let diners = s.nets.get(network)?.pop ?? 0;
+  for (const r of s.sites.values()) if (r.feeds && r.network === network) diners -= r.workers;
+  const hq = hqHouse(s);
+  if (hq >= 0 && s.houseNetwork[hq] === network) diners += ctx.config.hqBuilders;
+  return Math.max(0, diners);
+}
+
+/** Dawn: people without a workplace that feeds them eat from their network's depots, as far as the food goes. */
+function depotMeals(s: PopulationState, ctx: Ctx): void {
+  const { goods, mealDays } = ctx.config.food;
+  const net = ctx.service('network');
+  for (const n of sortedKeys(s.nets)) {
+    if (n < 0) continue;
+    const p = s.nets.get(n)!;
+    const diners = dinersOf(s, n, ctx);
+    const owed = (p.mealAcc ?? 0) + diners;
+    const meals = Math.floor(owed / mealDays);
+    p.mealAcc = owed - meals * mealDays;
+    // A few people don't need a whole unit every day: they are as well fed as at the last meal.
+    if (meals > 0) {
+      let left = meals;
+      for (const good of goods) {
+        const amount = left > 0 ? (net.take?.(n, good, left) ?? 0) : 0;
+        if (amount === 0) continue;
+        left -= amount;
+        ctx.emit('workforce/ate', { network: n, good, amount });
+      }
+      p.unfed = Math.ceil((diners * left) / meals);
+    }
+    p.unfed = Math.min(p.unfed ?? 0, p.pop, diners);
+    p.unfedDays = p.unfed > 0 ? (p.unfedDays ?? 0) + 1 : 0;
+  }
+}
+
+/** The town's food in depots, how long it lasts and who goes without. */
+export interface FoodInfo {
+  stock: number;
+  /** Mouths to feed, wherever they eat, and the units they eat per 10 days. */
+  eaters: number;
+  perTenDays: number;
+  /** Days the stock lasts everyone. */
+  days: number;
+  /** Newcomers need this many. */
+  reserveDays: number;
+  /** Settlers without food today: at hungry workplaces, and of those who eat from the depots. */
+  hungryWorkers: number;
+  unfed: number;
+}
+
+function foodIn(network: number, ctx: Ctx): number {
+  const net = ctx.service('network');
+  let stock = 0;
+  for (const good of ctx.config.food.goods) stock += net.stock(network, good);
+  return stock;
+}
+
+const foodDays = (stock: number, eaters: number, cfg: PopulationConfig): number =>
+  eaters > 0 ? Math.floor((stock * cfg.food.mealDays) / eaters) : 0;
+
+function foodInfo(s: PopulationState, ctx: Ctx): FoodInfo {
+  const cfg = ctx.config;
+  let stock = 0;
+  let eaters = hqHouse(s) < 0 ? 0 : cfg.hqBuilders;
+  let unfed = 0;
+  for (const n of sortedKeys(s.nets)) {
+    if (n < 0) continue;
+    const p = s.nets.get(n)!;
+    eaters += p.pop;
+    unfed += p.unfed ?? 0;
+    stock += foodIn(n, ctx);
+  }
+  return {
+    stock,
+    eaters,
+    perTenDays: Math.ceil((eaters * 10) / cfg.food.mealDays),
+    days: foodDays(stock, eaters, cfg),
+    reserveDays: cfg.food.reserveDays,
+    hungryWorkers: hungryWorkers(s),
+    unfed,
+  };
+}
+
+/** Workers of workplaces that have no food for them. */
+function hungryWorkers(s: PopulationState): number {
+  let hungry = 0;
+  for (const site of s.hungry.keys()) {
+    const rec = s.sites.get(site);
+    if (rec && rec.network >= 0) hungry += rec.workers;
+  }
+  return hungry;
+}
+
+/** The highest step reached after `days` hungry days, in percent. */
+function hungerSlowdown(days: number, cfg: PopulationConfig): number {
+  let percent = 0;
+  for (const st of cfg.food.hungerSteps) if (days >= st.days) percent = st.percent;
+  return percent;
+}
+
+/** Why newcomers stay away, and until when. */
+export interface ReputationInfo {
+  /** 0..100: the share of newcomers who still come. */
+  percent: number;
+  /** Settlers not yet forgotten who left cold and hungry. */
+  cold: number;
+  hungry: number;
+  /** Days until the last loss is forgotten, if nobody else leaves. */
+  healsInDays: number;
+}
+
+function reputation(s: PopulationState, cfg: PopulationConfig): ReputationInfo {
+  const { healDays } = cfg.reputation;
+  const out: ReputationInfo = { percent: 100, cold: 0, hungry: 0, healsInDays: 0 };
+  let lost = 0;
+  for (const l of s.losses ?? []) {
+    lost += Math.floor((l.cost * l.left) / healDays);
+    out.cold += l.cold;
+    out.hungry += l.hungry;
+    out.healsInDays = Math.max(out.healsInDays, l.left);
+  }
+  out.percent = Math.max(0, 100 - Math.ceil(lost / 100));
+  return out;
+}
+
+/** `count` settlers of a town of `town` left for good, `cold` of them over cold homes. */
+function loseReputation(s: PopulationState, count: number, cold: number, town: number, ctx: Ctx): void {
+  const { lossPoints, minTown, healDays } = ctx.config.reputation;
+  if (lossPoints === 0 || count <= 0) return;
+  const losses = (s.losses ??= []);
+  let today = losses.find((l) => l.left === healDays);
+  if (!today) losses.push((today = { left: healDays, cold: 0, hungry: 0, cost: 0 }));
+  today.cold += cold;
+  today.hungry += count - cold;
+  today.cost += Math.floor((count * lossPoints * 100) / Math.max(1, minTown, town));
+}
+
 /** Once a day: homes burn fuel, clothes wear, settlers arrive or leave, penalties update. */
 function newDay(s: PopulationState, ctx: Ctx): void {
   const cfg = ctx.config;
@@ -866,6 +1076,11 @@ function newDay(s: PopulationState, ctx: Ctx): void {
 
   for (const site of sortedKeys(s.hungry)) s.hungry.set(site, s.hungry.get(site)! + 1);
   if (s.homeless && --s.homeless.dawns === 0) delete s.homeless;
+  if (cfg.food.depotMeals) depotMeals(s, ctx);
+  if (s.losses) {
+    for (const l of s.losses) l.left--;
+    s.losses = s.losses.filter((l) => l.left > 0);
+  }
   if (cfg.leaving) leave(s, ctx);
   grow(s, ctx);
 
@@ -885,9 +1100,9 @@ function newDay(s: PopulationState, ctx: Ctx): void {
   }
 }
 
-/** Settlers in a network short of something: a cold home, or a workplace with hungry workers. */
+/** Settlers in a network short of something: a cold home, a workplace with hungry workers, or empty stores. */
 function shortOf(s: PopulationState, network: number): boolean {
-  if (pool(s, network).shortHouses > 0) return true;
+  if (pool(s, network).shortHouses > 0 || (pool(s, network).unfed ?? 0) > 0) return true;
   for (const site of s.hungry.keys()) if (s.sites.get(site)?.network === network) return true;
   return false;
 }
@@ -1027,26 +1242,25 @@ function rehouse(s: PopulationState, ctx: Ctx): void {
 export interface GrowthInfo {
   /** Settlers counted (living in a network or on their way to one). */
   settlers: number;
-  /** Workers of workplaces waiting for food. */
+  /** Workers of workplaces waiting for food, and people the depots had nothing for. */
   hungry: number;
   fedPercent: number;
   /** Growth weight in percent: 100 = full growth, 0 = none. */
   weightPercent: number;
-  /** Settlers a day at today's size and weight, in thousandths. */
+  /** Settlers a day at today's size, weight and reputation, in thousandths. 0 while the food reserve is too small. */
   perDayPermille: number;
+  /** Nobody comes: the depots hold fewer days of food than newcomers ask for. */
+  lowReserve?: true;
 }
 
 /** The player's fed share and growth weight, all in integers. */
-function growthInfo(s: PopulationState, cfg: PopulationConfig): GrowthInfo {
+function growthInfo(s: PopulationState, ctx: Ctx): GrowthInfo {
+  const cfg = ctx.config;
   let settlers = 0;
   for (const n of sortedKeys(s.nets)) if (n >= 0) settlers += s.nets.get(n)!.pop + s.nets.get(n)!.incoming;
   settlers += s.away ?? 0;
-  let hungry = 0;
-  for (const site of sortedKeys(s.hungry)) {
-    const rec = s.sites.get(site);
-    if (rec && rec.network >= 0) hungry += rec.workers;
-  }
-  hungry = Math.min(hungry, settlers);
+  const food = foodInfo(s, ctx);
+  const hungry = Math.min(food.hungryWorkers + food.unfed, settlers);
   // Permille, so the weight steps smoothly with one settler in a big town.
   const fed = settlers > 0 ? Math.floor(((settlers - hungry) * 1000) / settlers) : 1000;
   const full = cfg.growthFedFullPercent * 10;
@@ -1054,18 +1268,22 @@ function growthInfo(s: PopulationState, cfg: PopulationConfig): GrowthInfo {
   const weight =
     fed >= full ? 1000 : fed <= zero || full <= zero ? 0 : Math.floor(((fed - zero) * 1000) / (full - zero));
   const base = cfg.growthFlatPermille + settlers * cfg.growthPerSettlerPermille;
+  const lowReserve = food.reserveDays > 0 && food.days < food.reserveDays;
+  const renown = reputation(s, cfg).percent;
   return {
     settlers,
     hungry,
     fedPercent: Math.floor(fed / 10),
     weightPercent: Math.floor(weight / 10),
-    perDayPermille: Math.floor((base * weight) / 1000),
+    perDayPermille: lowReserve ? 0 : Math.floor((base * weight * renown) / 100_000),
+    ...(lowReserve ? { lowReserve } : {}),
   };
 }
 
 /**
  * Growth, per player: the flat part plus a part per settler, times the growth
- * weight from how many settlers are fed. Newcomers go to the network with the
+ * weight from how many settlers are fed, times the town's reputation; nobody
+ * comes while the food reserve is too small. Newcomers go to the network with the
  * most free homes and no shortage, else to the roomiest one without a cold
  * home. Nobody comes while no network qualifies. They arrive at the HQ and
  * walk on.
@@ -1078,7 +1296,7 @@ function grow(s: PopulationState, ctx: Ctx): void {
     s.growthAcc = 0;
     return;
   }
-  s.growthAcc += growthInfo(s, cfg).perDayPermille;
+  s.growthAcc += growthInfo(s, ctx).perDayPermille;
   const whole = Math.floor(s.growthAcc / 1000);
   s.growthAcc -= whole * 1000;
   const p = pool(s, to);
@@ -1099,14 +1317,17 @@ function grow(s: PopulationState, ctx: Ctx): void {
 /**
  * Settlers leave over shortages. Per network, those affected are the
  * residents of cold homes once the network has been cold for the grace days,
- * and the workers of workplaces hungry that long. A share of them goes each
+ * the workers of workplaces hungry that long, and those the depots have had
+ * nothing for that long. A share of them goes each
  * day: hungry workers first, then free settlers, then other workers; porters
  * last. They move to another network with room and no shortage if there is
- * one; the rest leave the settlement.
+ * one; the rest leave the settlement, which costs it reputation.
  */
 function leave(s: PopulationState, ctx: Ctx): void {
   const cfg = ctx.config;
   const grace = cfg.leaveGraceDays;
+  let town = 0;
+  for (const n of sortedKeys(s.nets)) if (n >= 0) town += s.nets.get(n)!.pop;
   for (const n of sortedKeys(s.nets)) {
     if (n < 0) continue;
     const p = s.nets.get(n)!;
@@ -1124,6 +1345,7 @@ function leave(s: PopulationState, ctx: Ctx): void {
       hungrySites.push(site);
       hungry += rec.workers;
     }
+    if ((p.unfedDays ?? 0) >= grace) hungry += p.unfed ?? 0;
     const affected = Math.min(p.pop, cold + hungry);
     if (affected === 0) continue;
     const idle = free(p);
@@ -1155,6 +1377,7 @@ function leave(s: PopulationState, ctx: Ctx): void {
       moved += k;
     }
     s.leftTotal += total - moved;
+    loseReputation(s, total - moved, Math.floor(((total - moved) * cold) / (cold + hungry)), town, ctx);
     ctx.emit('population/left', {
       network: n,
       count: total - moved,
@@ -1281,6 +1504,14 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       if (cfg.penaltySteps[i]!.days < cfg.penaltySteps[i - 1]!.days)
         throw new Error('penaltySteps must be sorted by days');
     }
+    const { mealDays, reserveDays, hungerSteps } = cfg.food;
+    if (!isInt(mealDays) || mealDays < 1) throw new Error('food.mealDays must be at least 1');
+    if (!isInt(reserveDays) || reserveDays < 0) throw new Error('food.reserveDays must be 0 or more');
+    for (let i = 1; i < hungerSteps.length; i++)
+      if (hungerSteps[i]!.days < hungerSteps[i - 1]!.days)
+        throw new Error('food.hungerSteps must be sorted by days');
+    for (const [key, v] of Object.entries(cfg.reputation))
+      if (!isInt(v) || v < (key === 'lossPoints' ? 0 : 1)) throw new Error(`reputation.${key} is too small`);
     if (!isInt(cfg.hqBuilders) || cfg.hqBuilders < 0)
       throw new Error('hqBuilders must be a whole number, 0 or more');
     const s: PopulationState = {
@@ -1347,6 +1578,10 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
         rec.unmet = count - given;
         p.employed += given;
         return given;
+      },
+      feedsWorkers(site) {
+        const rec = s.sites.get(site);
+        if (rec) rec.feeds = true;
       },
       release(site, count) {
         const rec = s.sites.get(site);
@@ -1427,8 +1662,11 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
           commute = commuteOf(s, rec, ctx);
           s.commute.set(site, commute);
         }
-        const penalty = s.nets.get(rec.network)?.penalty ?? 0;
-        return Math.floor(((100 - penalty) * commute) / 100);
+        const p = s.nets.get(rec.network);
+        const speed = Math.floor(((100 - (p?.penalty ?? 0)) * commute) / 100);
+        if (ctx.config.food.hungerSteps.length === 0) return speed;
+        const days = rec.feeds ? (s.hungry.get(site) ?? 0) : (p?.unfedDays ?? 0);
+        return Math.floor((speed * (100 - hungerSlowdown(days, ctx.config))) / 100);
       },
     } satisfies WorkforceService,
     people: {
@@ -1450,6 +1688,16 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
           burn += burnPerDay(s, h, s.nets.get(s.houseNetwork[h]!) ?? newPool(), ctx);
         }
         return ctx.config.winterNeeds ? Math.ceil(burn / 100) : 0;
+      },
+      food() {
+        if (!ctx.config.food.depotMeals) return null;
+        const { stock, days, hungryWorkers, unfed } = foodInfo(s, ctx);
+        return { stock, days, hungry: hungryWorkers + unfed };
+      },
+      working() {
+        let working = 0;
+        for (const p of s.nets.values()) working += p.employed;
+        return working + (s.away ?? 0);
       },
       heatingFuel() {
         const net = ctx.service('network');
@@ -1798,7 +2046,7 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       if (d.bunks === 0) s.depots.delete(site);
     },
 
-    'production/hungry'(s, { site, hungry }) {
+    'workforce/hungry'(s, { site, hungry }) {
       if (!hungry) s.hungry.delete(site);
       else if (!s.hungry.has(site)) s.hungry.set(site, 0);
     },
@@ -1896,6 +2144,23 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
     }
     // Only while a founding party is out.
     if (s.away) h.string('away').i32(s.away);
+    // Only games where people eat from the depots, or have left over hunger or cold.
+    const fed = sites.filter((site) => s.sites.get(site)!.feeds);
+    if (fed.length > 0) h.string('feeds').u32(fed.length);
+    for (const site of fed) h.i32(site);
+    for (const n of nets) {
+      const p = s.nets.get(n)!;
+      if (p.mealAcc === undefined) continue;
+      h.string('meals')
+        .i32(n)
+        .i32(p.mealAcc)
+        .i32(p.unfed ?? 0)
+        .i32(p.unfedDays ?? 0);
+    }
+    if (s.losses) {
+      h.string('losses').u32(s.losses.length);
+      for (const l of s.losses) h.i32(l.left).i32(l.cold).i32(l.hungry).i32(l.cost);
+    }
     // Settlers kept for a founding party.
     const promised = sites.filter((site) => s.sites.get(site)!.first);
     if (promised.length > 0) h.string('promised').u32(promised.length);
@@ -1977,6 +2242,16 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
         firewoodHave: Math.floor(
           ((have.get(n) ?? 0) + (n >= 0 ? stockHeat(s, n, net, ctx.config) : 0)) / 100,
         ),
+        ...(ctx.config.food.depotMeals && n >= 0
+          ? {
+              food: {
+                stock: foodIn(n, ctx),
+                days: foodDays(foodIn(n, ctx), p.pop, ctx.config),
+                unfed: p.unfed ?? 0,
+                unfedDays: p.unfedDays ?? 0,
+              },
+            }
+          : {}),
         ...(crew.total > 0 ? { builders: crew } : {}),
       };
     });
@@ -1989,7 +2264,9 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       houses,
       building,
       ...(hq.total > 0 ? { hqBuilders: hq } : {}),
-      growth: growthInfo(s, ctx.config),
+      growth: growthInfo(s, ctx),
+      ...(ctx.config.food.depotMeals ? { food: foodInfo(s, ctx) } : {}),
+      ...(ctx.config.reputation.lossPoints > 0 ? { reputation: reputation(s, ctx.config) } : {}),
     };
   },
 });

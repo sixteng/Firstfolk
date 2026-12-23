@@ -91,6 +91,8 @@ export interface HistoryState {
   /** Trade during the day being played: network, good index, units in (+) per network. */
   tradeIn?: Record<string, Record<string, number>>;
   tradeOut?: Record<string, Record<string, number>>;
+  /** Food eaten in depots and guard towers since the last day report: per network, good, units. */
+  ate?: Record<string, Record<string, number>>;
 }
 
 type Ctx = ModuleContext<HistoryConfig>;
@@ -165,9 +167,20 @@ function report(s: HistoryState, r: ProductionDayReport): void {
   const d = dayOf(s, r.day);
   if (!d) return;
   d.made = pack(s.goods, r.made);
-  d.used = pack(s.goods, r.used);
+  const used = { ...r.used };
+  for (const mine of Object.values(s.ate ?? {}))
+    for (const [good, n] of Object.entries(mine)) used[good] = (used[good] ?? 0) + n;
+  d.used = pack(s.goods, used);
   d.status = pack(s.statuses, r.status);
-  for (const key of Object.keys(r.byNetwork).sort()) {
+  const byNetwork = { ...r.byNetwork };
+  for (const [key, mine] of Object.entries(s.ate ?? {})) {
+    const at = byNetwork[key] ?? { made: {}, used: {} };
+    const sum = { ...at.used };
+    for (const [good, n] of Object.entries(mine)) sum[good] = (sum[good] ?? 0) + n;
+    byNetwork[key] = { made: at.made, used: sum };
+  }
+  delete s.ate;
+  for (const key of Object.keys(byNetwork).sort()) {
     const n = Number(key);
     if (n < 0) continue;
     const nets = (d.nets ??= []);
@@ -177,8 +190,8 @@ function report(s: HistoryState, r: ProductionDayReport): void {
       nets.push(net);
       nets.sort((a, b) => a.n - b.n);
     }
-    net.made = pack(s.goods, r.byNetwork[key]!.made);
-    net.used = pack(s.goods, r.byNetwork[key]!.used);
+    net.made = pack(s.goods, byNetwork[key]!.made);
+    net.used = pack(s.goods, byNetwork[key]!.used);
   }
 }
 
@@ -243,6 +256,9 @@ export const historyModule = defineModule<HistoryState, HistoryConfig>({
     },
     'production/dayReport'(s, r) {
       report(s, r);
+    },
+    'workforce/ate'(s, { network, good, amount }) {
+      addTo((s.ate ??= {}), network, good, amount);
     },
     'population/arrived'(s, { count }) {
       if (count > 0) s.arrived += count;

@@ -37,6 +37,8 @@ export interface Building {
   cost: Amount[];
   /** Builder-ticks of work to put it up. 0 = the game's default cost and time apply. */
   buildTicks: number;
+  /** Goods its doorstep holds before work stops, before extensions. 0 = the game's default. */
+  doorstep: number;
   /** Workers here need no tools: the woodworker carves its own, so tools can always be made. */
   noTools: boolean;
   /**
@@ -252,6 +254,7 @@ export function parseProduction(json: unknown): ParseResult {
       rations: r.bool(o, 'rations', at),
       cost: r.amounts(r.list(o, 'cost', at), `${at} cost`),
       buildTicks: r.int(o, 'buildTicks', at, 0),
+      doorstep: r.int(o, 'doorstep', at, 0),
       noTools: r.bool(o, 'noTools', at),
       builders: r.bool(o, 'builders', at),
       unlock: r.unlock(o, at),
@@ -311,6 +314,7 @@ export function serializeProduction(data: ProductionData): unknown {
       ...(b.rations ? { rations: true } : {}),
       ...(b.cost.length ? { cost: amounts(b.cost) } : {}),
       ...(b.buildTicks ? { buildTicks: b.buildTicks } : {}),
+      ...(b.doorstep ? { doorstep: b.doorstep } : {}),
       ...(b.noTools ? { noTools: true } : {}),
       ...(b.builders ? { builders: true } : {}),
       ...(b.unlock !== 'inputs' ? { unlock: b.unlock } : {}),

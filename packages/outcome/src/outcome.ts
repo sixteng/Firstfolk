@@ -12,9 +12,13 @@ export interface Supply {
   /**
    * "firewood": the stock is every fuel homes may burn, in depots and homes,
    * counted in firewood (`goods` is ignored), and days left are the winter
-   * days it heats today's homes. Otherwise days left follow the stock's daily trend.
+   * days it heats today's homes. "food": the food people eat, and the days it
+   * lasts everyone (`goods` only where people don't eat from the depots).
+   * Otherwise days left follow the stock's daily trend.
    */
-  forecast?: 'firewood';
+  forecast?: 'firewood' | 'food';
+  /** Warn below this many days instead of `warnDays`. */
+  warnDays?: number;
   /** Warn only in these seasons (all seasons when empty). */
   seasons?: string[];
 }
@@ -27,6 +31,11 @@ export interface OutcomeConfig {
   minPopulation: number;
   /** Defeat once nobody has lived in the HQ's network for this many days in a row. */
   hqEmptyDays: number;
+  /**
+   * Defeat once people have gone hungry, with nobody at work anywhere, for this
+   * many days in a row: the town can't feed itself again. 0 = never.
+   */
+  stalledDays: number;
   /** Warn when a supply lasts fewer days than this. */
   warnDays: number;
   /** Days of stock history the trend looks back over. */
@@ -38,6 +47,7 @@ export const OUTCOME_DEFAULTS: OutcomeConfig = {
   defeat: true,
   minPopulation: 5,
   hqEmptyDays: 8,
+  stalledDays: 0,
   warnDays: 8,
   trendDays: 4,
   supplies: [
@@ -68,12 +78,21 @@ export interface PeopleService {
   firewoodPerWinterDay(): number;
   /** Fuel homes may burn, in homes and in the networks' stock, counted in firewood (coal and charcoal last longer). */
   heatingFuel(): number;
+  /**
+   * Food in the networks' stock, the days it lasts everyone, and how many go
+   * without today. Null in games where people don't eat from the depots.
+   */
+  food(): { stock: number; days: number; hungry: number } | null;
+  /** Settlers with a job, porters left out. */
+  working(): number;
 }
 
-export type DefeatReason = 'population' | 'hq-empty' | 'hq-lost' | 'console';
+export type DefeatReason = 'population' | 'hq-empty' | 'hq-lost' | 'console' | 'stalled';
 
 export interface SupplySnapshot {
   id: string;
+  /** Food everyone eats: `daysLeft` is how long it feeds the whole town. */
+  feedsEveryone?: true;
   name: string;
   stock: number;
   /** Days the stock lasts; null while it isn't running down. */
@@ -91,6 +110,9 @@ export interface OutcomeSnapshot {
   /** Days in a row nobody lived in the HQ's network, and the limit. */
   hqEmptyDays: number;
   hqEmptyLimit: number;
+  /** Days in a row people went hungry with nobody at work, and the limit (0 = none). */
+  stalledDays: number;
+  stalledLimit: number;
   supplies: SupplySnapshot[];
   /** Settlers who gave up and left the settlement, and why. */
   left: { total: number; cold: number; hungry: number };
@@ -118,7 +140,7 @@ declare module '@game/sim' {
   }
 }
 
-const REASONS: readonly DefeatReason[] = ['population', 'hq-empty', 'hq-lost', 'console'];
+const REASONS: readonly DefeatReason[] = ['population', 'hq-empty', 'hq-lost', 'console', 'stalled'];
 
 export interface OutcomeState {
   /** 1 once an HQ has stood: no defeat before the player has placed it. */
@@ -133,6 +155,8 @@ export interface OutcomeState {
   /** Per supply: the day it first ran out, -1 if never. */
   ranOut: number[];
   hqEmpty: number;
+  /** Days in a row people went hungry with nobody at work. Absent until the first. */
+  stalled?: number;
   leftTotal: number;
   leftCold: number;
   leftHungry: number;
@@ -147,6 +171,8 @@ function supplyStock(supply: Supply, ctx: Ctx): number {
   const net: Pick<NetworkService, 'stock'> = ctx.service('network');
   const people = ctx.service('people');
   if (supply.forecast === 'firewood') return people.heatingFuel();
+  const food = supply.forecast === 'food' ? people.food() : null;
+  if (food) return food.stock;
   let total = 0;
   for (const n of people.networks()) for (const good of supply.goods) total += net.stock(n, good);
   return total;
@@ -177,6 +203,11 @@ function newDay(s: OutcomeState, day: number, ctx: Ctx): void {
       s.daysLeft[i] = burn > 0 ? Math.floor(stock / burn) : -1;
       return;
     }
+    const food = supply.forecast === 'food' ? people.food() : null;
+    if (food) {
+      s.daysLeft[i] = food.days;
+      return;
+    }
     const drop = samples[0]! - stock;
     const days = samples.length - 1;
     if (stock === 0) s.daysLeft[i] = s.hadStock[i] === 1 ? 0 : -1;
@@ -187,13 +218,18 @@ function newDay(s: OutcomeState, day: number, ctx: Ctx): void {
   if (hq >= 0) s.founded = 1;
   if (s.founded === 0 || s.defeatReason >= 0) return;
   s.hqEmpty = hq === 0 ? s.hqEmpty + 1 : 0;
+  const stuck = people.working() === 0 && (people.food()?.hungry ?? 0) > 0;
+  if (stuck) s.stalled = (s.stalled ?? 0) + 1;
+  else delete s.stalled;
   if (!cfg.defeat) return;
   if (hq < 0) defeat(s, 'hq-lost', ctx);
   else if (people.total() < cfg.minPopulation) defeat(s, 'population', ctx);
   else if (s.hqEmpty >= cfg.hqEmptyDays) defeat(s, 'hq-empty', ctx);
+  else if (cfg.stalledDays > 0 && (s.stalled ?? 0) >= cfg.stalledDays) defeat(s, 'stalled', ctx);
 }
 
 function snapshot(s: OutcomeState, ctx: Ctx): OutcomeSnapshot {
+  const food = ctx.service('people').food();
   const cfg = ctx.config;
   const season = ctx.service('time').date().seasonName;
   const people = ctx.service('people');
@@ -206,7 +242,8 @@ function snapshot(s: OutcomeState, ctx: Ctx): OutcomeSnapshot {
       name: supply.name,
       stock: samples.length > 0 ? samples[samples.length - 1]! : 0,
       daysLeft: left >= 0 ? left : null,
-      alert: s.founded === 1 && watched && left >= 0 && left < cfg.warnDays,
+      ...(supply.forecast === 'food' && food ? { feedsEveryone: true as const } : {}),
+      alert: s.founded === 1 && watched && left >= 0 && left < (supply.warnDays ?? cfg.warnDays),
       ranOutDay: s.ranOut[i]! >= 0 ? s.ranOut[i]! : null,
     };
   });
@@ -220,6 +257,8 @@ function snapshot(s: OutcomeState, ctx: Ctx): OutcomeSnapshot {
     minPopulation: cfg.minPopulation,
     hqEmptyDays: s.hqEmpty,
     hqEmptyLimit: cfg.hqEmptyDays,
+    stalledDays: s.stalled ?? 0,
+    stalledLimit: cfg.stalledDays,
     supplies,
     left: { total: s.leftTotal, cold: s.leftCold, hungry: s.leftHungry },
     defeat: s.defeatReason >= 0 ? { day: s.defeatDay, reason: REASONS[s.defeatReason]!, ranOut } : null,
@@ -236,10 +275,11 @@ export const outcomeModule = defineModule<OutcomeState, OutcomeConfig>({
     for (const [key, v] of Object.entries({
       minPopulation: cfg.minPopulation,
       hqEmptyDays: cfg.hqEmptyDays,
+      stalledDays: cfg.stalledDays,
       warnDays: cfg.warnDays,
       trendDays: cfg.trendDays,
     })) {
-      if (!Number.isInteger(v) || v < (key === 'minPopulation' ? 0 : 1))
+      if (!Number.isInteger(v) || v < (key === 'minPopulation' || key === 'stalledDays' ? 0 : 1))
         throw new Error(
           `outcome.${key} must be a whole number of at least ${key === 'minPopulation' ? 0 : 1}`,
         );
@@ -303,6 +343,7 @@ export const outcomeModule = defineModule<OutcomeState, OutcomeConfig>({
   hash(s, h: Hasher) {
     h.i32(s.founded).i32(s.day).i32(s.hqEmpty).i32(s.leftTotal).i32(s.leftCold).i32(s.leftHungry);
     h.i32(s.defeatDay).i32(s.defeatReason);
+    if (s.stalled) h.string('stalled').i32(s.stalled);
     h.u32(s.samples.length);
     s.samples.forEach((samples, i) => {
       h.u32(samples.length);

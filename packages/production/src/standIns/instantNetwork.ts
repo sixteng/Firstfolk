@@ -113,6 +113,12 @@ export const instantNetworkModule = defineModule<InstantNetworkState, InstantNet
         s.offerGood.push(good);
         s.offerAmount.push(amount);
       },
+      take(network, good, amount) {
+        const have = s.stock.get(key(network, good)) ?? 0;
+        const n = Math.max(0, Math.min(have, amount));
+        if (n > 0) s.stock.set(key(network, good), have - n);
+        return n;
+      },
     } satisfies NetworkService,
   }),
 

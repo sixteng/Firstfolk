@@ -93,7 +93,7 @@ function foundPost(bot: ScenarioBot, home: { col: number; row: number; network: 
     ['stone', 6],
     ['bricks', 2],
     ['wooden-tools', 2],
-    ['bread', 12],
+    ['bread', 80],
     ['firewood', 4],
   ] as const;
   for (const [good, n] of goods) bot.q(`add-stock ${good} ${n} ${home.network}`);

@@ -42,6 +42,8 @@ export interface CompiledBuilding {
   /** Construction: goods to deliver and builder-ticks of work (0 = the config's defaults). */
   cost: { good: string; amount: number }[];
   buildTicks: number;
+  /** Goods the doorstep holds, before extensions. Absent: the config's default. */
+  doorstep?: number;
 }
 
 export interface CompiledData {
@@ -58,14 +60,20 @@ export interface CompiledData {
 /**
  * Turn validated data into lookup tables the module ticks over. `toolGoods`:
  * the goods a worker can work with, best first; empty when no tools are needed.
+ * `everyoneEats`: every building takes rations, whatever its data says.
  */
-export function compileProduction(data: ProductionData, toolGoods: readonly string[]): CompiledData {
+export function compileProduction(
+  data: ProductionData,
+  toolGoods: readonly string[],
+  everyoneEats = false,
+): CompiledData {
   const tiers = [...data.rationTiers].sort((a, b) => a.rank - b.rank);
   const spoilDays = new Map<string, number>();
   for (const g of data.goods) if (g.spoilDays > 0) spoilDays.set(g.id, g.spoilDays);
 
   const buildings: CompiledBuilding[] = data.buildings.map((b) => {
     const recipes = data.recipes.filter((r) => r.building === b.id);
+    const rations = b.rations || everyoneEats;
     const inGoods = new Set<string>();
     const outGoods = new Set<string>();
     const addSlots = (slots: InputSlot[]) => {
@@ -75,7 +83,7 @@ export function compileProduction(data: ProductionData, toolGoods: readonly stri
       addSlots(r.inputs);
       for (const a of [...r.outputs, ...r.byproducts]) outGoods.add(a.good);
     }
-    if (b.rations) for (const t of tiers) addSlots(t.meal);
+    if (rations) for (const t of tiers) addSlots(t.meal);
     const tools = b.noTools ? [] : toolGoods;
     for (const tool of tools) inGoods.add(tool);
 
@@ -96,9 +104,10 @@ export function compileProduction(data: ProductionData, toolGoods: readonly stri
     return {
       id: b.id,
       maxWorkers: b.maxWorkers,
+      ...(b.doorstep > 0 ? { doorstep: b.doorstep } : {}),
       extraction: b.extraction,
       hasInputs: recipes.some((r) => r.inputs.length > 0),
-      rations: b.rations,
+      rations,
       builders: b.builders,
       recipes: recipes.map((r) => ({
         id: r.id,
@@ -111,7 +120,7 @@ export function compileProduction(data: ProductionData, toolGoods: readonly stri
       })),
       bufferGoods,
       doorstepGoods,
-      meals: b.rations ? tiers.map((t) => inLocal(t.meal)) : [],
+      meals: rations ? tiers.map((t) => inLocal(t.meal)) : [],
       toolLocals: tools.map((tool) => bufferGoods.indexOf(tool)),
       cost: b.cost.map((a) => ({ good: a.good, amount: a.amount })),
       buildTicks: b.buildTicks,

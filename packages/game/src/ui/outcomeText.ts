@@ -1,4 +1,5 @@
 import type { DefeatReason, OutcomeSnapshot, SupplySnapshot } from '@game/outcome';
+import type { FoodInfo, GrowthInfo, ReputationInfo } from '@game/population';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -55,9 +56,11 @@ export function supplyChip(s: SupplySnapshot, stopped = 0): SupplyChip {
         : 'The stock has not fallen over the last few days.'
       : days === 0
         ? 'None left.'
-        : fuel
-          ? `It heats today's homes for ${plural(days, 'winter day')}.`
-          : `At the last few days' rate it lasts ${plural(days, 'day')}.`;
+        : s.feedsEveryone
+          ? `It feeds everyone for ${plural(days, 'day')}.`
+          : fuel
+            ? `It heats today's homes for ${plural(days, 'winter day')}.`
+            : `At the last few days' rate it lasts ${plural(days, 'day')}.`;
   const title = [
     fuel
       ? `Fuel worth ${s.stock} firewood, in depots and homes, all networks.`
@@ -85,7 +88,9 @@ export function outcomeAlerts(o: OutcomeSnapshot): OutcomeAlert[] {
       title:
         s.id === 'firewood'
           ? `Fuel worth ${s.stock} firewood heats today's homes for ${plural(s.daysLeft ?? 0, 'winter day')}. Cold homes drive settlers away.`
-          : `${s.stock} in stock. At the last few days' rate it lasts ${plural(s.daysLeft ?? 0, 'day')}.`,
+          : s.feedsEveryone
+            ? `${s.stock} in stock feeds everyone for ${plural(s.daysLeft ?? 0, 'day')}. Hungry people work slower, then leave.`
+            : `${s.stock} in stock. At the last few days' rate it lasts ${plural(s.daysLeft ?? 0, 'day')}.`,
     }));
   if (o.hqEmptyDays > 0 && !o.defeat) {
     const left = o.hqEmptyLimit - o.hqEmptyDays;
@@ -98,6 +103,18 @@ export function outcomeAlerts(o: OutcomeSnapshot): OutcomeAlert[] {
         : 'Nobody lives around the headquarters.',
     });
   }
+  if (o.stalledDays > 0 && !o.defeat) {
+    const left = o.stalledLimit - o.stalledDays;
+    alerts.unshift({
+      id: 'stalled',
+      text: 'Hungry, and nobody works',
+      severity: 'danger',
+      title:
+        o.defeatEnabled && o.stalledLimit > 0
+          ? `Nobody has a job and there is no food. In ${plural(left, 'more day')} the settlement falls.`
+          : 'Nobody has a job and there is no food.',
+    });
+  }
   return alerts;
 }
 
@@ -106,15 +123,73 @@ const REASON_TEXT: Record<DefeatReason, string> = {
   'hq-empty': 'Nobody lived around the headquarters for a whole season.',
   'hq-lost': 'The headquarters was lost.',
   console: 'The settlement was given up.',
+  stalled: 'The food was gone and nobody was left at work to make more.',
 };
 
 export const defeatReasonText = (reason: DefeatReason): string => REASON_TEXT[reason];
 
 /** A toast for settlers who gave up today, e.g. "3 settlers left: cold homes". */
 export function leftText(count: number, cold: number, hungry: number): string {
-  const why =
-    cold > 0 && hungry > 0 ? 'cold homes and no food at work' : cold > 0 ? 'cold homes' : 'no food at work';
+  const why = cold > 0 && hungry > 0 ? 'cold homes and no food' : cold > 0 ? 'cold homes' : 'no food';
   return `${plural(count, 'settler')} left the settlement: ${why}`;
+}
+
+/** The reputation chip: how many newcomers still come, and why it fell. */
+export function reputationChip(r: ReputationInfo): SupplyChip {
+  const why = [
+    r.hungry > 0 ? `${r.hungry} over hunger` : '',
+    r.cold > 0 ? `${r.cold} over cold homes` : '',
+  ].filter(Boolean);
+  const title =
+    why.length === 0
+      ? 'Reputation: nobody has left in need lately, so newcomers come at the full rate.'
+      : `Reputation: people hear of those who left, ${why.join(' and ')}. Only ${r.percent}% of newcomers still come. ` +
+        `It is forgotten in ${plural(r.healsInDays, 'day')} if nobody else leaves.`;
+  const severity = r.percent < 50 ? 'danger' : r.percent < 90 ? 'warn' : 'ok';
+  return { text: `Reputation ${r.percent}%`, title, severity };
+}
+
+/** Warnings about food beyond its stock: who goes hungry, and that nobody comes. */
+export function foodAlerts(f: FoodInfo, g: GrowthInfo | undefined): OutcomeAlert[] {
+  const alerts: OutcomeAlert[] = [];
+  const hungry = f.hungryWorkers + f.unfed;
+  if (hungry > 0) {
+    const where = [
+      f.hungryWorkers > 0 ? `${f.hungryWorkers} at work, where no food has arrived` : '',
+      f.unfed > 0 ? `${f.unfed} who eat from the depots` : '',
+    ].filter(Boolean);
+    alerts.push({
+      id: 'hungry',
+      text: `${plural(hungry, 'settler')} hungry`,
+      title: `${where.join(', and ')}. They work ever slower, and after a few days they leave.`,
+      severity: hungry * 4 >= f.eaters ? 'danger' : 'warn',
+    });
+  }
+  if (g?.lowReserve)
+    alerts.push({
+      id: 'no-newcomers',
+      text: 'No newcomers: too little food',
+      title: `Newcomers come only while the depots hold food for ${plural(f.reserveDays, 'day')}. They hold ${plural(f.days, 'day')}.`,
+      severity: 'warn',
+    });
+  return alerts;
+}
+
+/** The settlers chip's lines on growth. */
+export function growthLines(g: GrowthInfo | undefined, f?: FoodInfo, r?: ReputationInfo): string[] {
+  if (!g) return [];
+  const perDay = (g.perDayPermille / 1000).toFixed(1);
+  const lines = [
+    '',
+    g.lowReserve && f
+      ? `Nobody comes: food for ${plural(f.days, 'day')} in the depots, newcomers want to see ${f.reserveDays}.`
+      : `About ${perDay} newcomers a day while homes are free.`,
+    g.hungry > 0
+      ? `${plural(g.hungry, 'settler')} hungry: ${g.fedPercent}% fed cuts growth to ${g.weightPercent}%. At half fed, nobody comes.`
+      : 'Everyone is fed.',
+  ];
+  if (r && r.percent < 100) lines.push(`Reputation cuts growth to ${r.percent}%.`);
+  return lines;
 }
 
 /** The defeat screen's lines on what ran out, first first. */

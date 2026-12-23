@@ -5,7 +5,6 @@ import { ROTATIONS, type Snapshot } from '@game/sim';
 import type { PartySnapshot, TradeHouseSnapshot } from '@game/trade';
 import type { UnlocksSnapshot } from '@game/unlocks';
 import type { ErasSnapshot } from '@game/eras';
-import type { GrowthInfo } from '@game/population';
 import { createGoalsPanel, eraName, GOALS_CSS } from './goalsPanel';
 import { charterBody, CHARTER_CSS } from './charterPanel';
 import { borderAlerts, ruinText } from './borderText';
@@ -52,7 +51,16 @@ import {
   type MovingArea,
 } from './workArea';
 import { needsText } from './unlockText';
-import { defeatReasonText, leftText, outcomeAlerts, ranOutLines, supplyChip } from './outcomeText';
+import {
+  defeatReasonText,
+  foodAlerts,
+  growthLines,
+  leftText,
+  outcomeAlerts,
+  ranOutLines,
+  reputationChip,
+  supplyChip,
+} from './outcomeText';
 import { stoppedAlert, StoppedTracker } from './stoppedBuildings';
 import { NETWORK_CSS, networkNamer, networkSwatch, networkTag, type NetworkNamer } from './networkNames';
 import type { BuildRejection, WorldSnapshot } from '@game/world';
@@ -835,19 +843,6 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   /** Goods a supply chip shows the picture of. */
   const SUPPLY_ICONS: Record<string, string> = { food: 'bread', firewood: 'firewood', tools: 'tools' };
 
-  /** The growth weight for the settlers chip's tooltip. */
-  function growthLines(g: GrowthInfo | undefined): string[] {
-    if (!g) return [];
-    const perDay = (g.perDayPermille / 1000).toFixed(1);
-    return [
-      '',
-      `Growth ${g.weightPercent}%: ${g.fedPercent}% of settlers fed, about ${perDay} newcomers a day while homes are free`,
-      g.hungry > 0
-        ? `${g.hungry} ${g.hungry === 1 ? 'worker waits' : 'workers wait'} for food. Full growth needs everyone fed; at half fed, nobody comes.`
-        : 'Everyone is fed: full growth.',
-    ];
-  }
-
   function renderTop(): void {
     const d = snap.time?.date;
     const perSeason = snap.time?.daysPerSeason ?? 0;
@@ -877,11 +872,13 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     const supplies = (index.founded ? (snap.outcome?.supplies ?? []) : []).map((x) =>
       supplyChip(x, x.id === 'tools' ? noTools : 0),
     );
+    const reputation = index.founded ? snap.population?.reputation : undefined;
+    const standing = reputation ? reputationChip(reputation) : null;
     const settlersTitle = [
       nets.length > 1 ? 'Settlers and home places, all networks:' : 'Settlers and home places:',
       ...nets.map((n) => `${netName(n.network)}: ${n.pop} / ${n.capacity}, ${n.free} free`),
       ...(away > 0 ? [`Away founding a trading post: ${away}`] : []),
-      ...growthLines(snap.population?.growth),
+      ...growthLines(snap.population?.growth, snap.population?.food, snap.population?.reputation),
     ].join('\n');
     const key = JSON.stringify([
       d && [d.year, d.season, d.day],
@@ -893,6 +890,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       onTheRoad,
       supplies,
       settlersTitle,
+      standing,
     ]);
     drawSpeeds();
     if (key === lastTop) return;
@@ -932,6 +930,11 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         () => openNetwork(network, 'overview'),
       ),
     );
+    // Only while it is worth a look: a good name needs no chip.
+    if (standing && standing.severity !== 'ok')
+      parts.push(
+        chip(standing.text, standing.title, [], standing.severity, () => openNetwork(network, 'overview')),
+      );
     const outcome = index.founded ? (snap.outcome?.supplies ?? []) : [];
     outcome.forEach((x, i) => {
       const c = supplies[i]!;
@@ -963,6 +966,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     renderer.lookAt(t.col, t.row);
     select(t);
   };
+  /** A workplace whose people have nothing to eat. */
+  const isHungry = (t: Thing) => (t.kind === 'building' || t.kind === 'guardTower') && t.info.hungry === true;
   /** The warnings: what runs low (outcome), an empty HQ, cold homes. A click goes to what it is about. */
   const stoppedTracker = new StoppedTracker();
   /** Which stopped building a click on the alert shows next. */
@@ -989,6 +994,19 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         },
       };
     });
+    const food = index.founded ? snap.population?.food : undefined;
+    for (const a of food ? foodAlerts(food, snap.population?.growth) : [])
+      items.push({
+        ...a,
+        detail: a.title,
+        actionLabel:
+          a.id === 'hungry' ? 'Show a hungry workplace' : 'Open the network panel: stock and stock lines',
+        action: () => {
+          const at = a.id === 'hungry' ? index.things.find(isHungry) : undefined;
+          if (at) showThing(at);
+          else openNetwork(network, 'lines');
+        },
+      });
     if (cold > 0)
       items.push({
         id: 'cold-homes',
@@ -2001,8 +2019,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         'Status',
         el(
           'span',
-          { class: b.status === Status.Working || b.status === Status.Ready ? 'good' : 'warn' },
-          buildingStatus(b),
+          {
+            class: !b.hungry && (b.status === Status.Working || b.status === Status.Ready) ? 'good' : 'warn',
+          },
+          b.hungry && b.status !== Status.WaitingForFood ? `${buildingStatus(b)}, hungry` : buildingStatus(b),
         ),
       );
       const making = row(
@@ -2026,7 +2046,14 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
                 void send(`recipe ${b.id} ${recipe} ${on ? 'on' : 'off'}`).then(() => pollDetail()),
             },
           ),
-          row('Fed', b.rationTier ? tierName(b.rationTier) : '—'),
+          row(
+            'Fed',
+            b.hungry
+              ? el('span', { class: 'warn' }, 'Hungry: no food here')
+              : b.rationTier
+                ? tierName(b.rationTier)
+                : '—',
+          ),
           row(
             'Ration cap',
             rationSelect(b.id, (detail?.['rationOverride'] as string | null | undefined) ?? null),
@@ -2171,6 +2198,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           ),
           el('span', { class: 'dim' }, ` max ${max}`),
         ),
+        ...(p.hungry ? [row('Fed', el('span', { class: 'warn' }, 'Hungry: no food here'))] : []),
         row(
           'Network',
           p.network >= 0
@@ -3406,7 +3434,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           'p',
           { class: 'left' },
           left > 0
-            ? `${left} settlers gave up and left: ${o.left.cold} over cold homes, ${o.left.hungry} over no food at work.`
+            ? `${left} settlers gave up and left: ${o.left.cold} over cold homes, ${o.left.hungry} over hunger.`
             : 'Nobody left over shortages.',
         ),
         actions,

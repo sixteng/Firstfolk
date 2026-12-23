@@ -53,6 +53,12 @@ export interface NetworkService {
    */
   offer(site: number, good: string, amount: number): void;
   /**
+   * Optional: take up to `amount` units of a good straight out of a network's
+   * stores (what nobody is fetching yet), for people who eat there. Returns
+   * the units taken.
+   */
+  take?(network: number, good: string, amount: number): number;
+  /**
    * Optional: a site's doorstep is full and its own worker offers to carry one
    * unit of a good into a store nearby (a warehouse a few tiles off). If the
    * network has one that takes it, the unit leaves the pile at once (a
@@ -76,6 +82,12 @@ export interface WorkforceService {
    * releases, free settlers go to no other site of the network.
    */
   claim(site: number, count: number, first?: boolean): number;
+  /**
+   * Optional: this workplace feeds its workers, and says when they go without
+   * ('workforce/hungry'). Everyone else eats from their network's depots. Say
+   * so while it has workers; it is forgotten once the last one goes.
+   */
+  feedsWorkers?(site: number): void;
   /** Return workers from a site to the pool. */
   release(site: number, count: number): void;
   /**
@@ -111,7 +123,8 @@ export interface WorkforceService {
   comeHome?(site: number, count: number, clothed: number): void;
   /**
    * How fast a site's workers work, in percent (100 = full speed). Long
-   * commutes, cold and winter shortages lower it. `col`, `row`: the site's tile.
+   * commutes, cold, winter shortages and hunger lower it; 0 = they stopped.
+   * `col`, `row`: the site's tile.
    */
   efficiency(site: number, col: number, row: number): number;
 }

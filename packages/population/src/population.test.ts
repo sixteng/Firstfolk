@@ -52,7 +52,7 @@ const probe = defineModule<
     },
     'probe/hungry'(_s, d, ctx) {
       const { site, hungry } = d as { site: number; hungry: boolean };
-      ctx.emit('production/hungry', { site, hungry });
+      ctx.emit('workforce/hungry', { site, hungry });
     },
   },
   on: {
@@ -620,6 +620,133 @@ describe('growth per player', () => {
     // 60% fed of 0..80: 75%.
     t.steps(4 * TICKS_PER_DAY);
     expect(t.pool().pop).toBe(13);
+  });
+});
+
+describe('eating from the depots', () => {
+  const people = { settlers: 10, quarters: 10, clothed: true };
+  const food = { depotMeals: true, goods: ['fish', 'bread'], mealDays: 2 };
+  const quiet = { start: people, winterNeeds: false };
+  const day = (n: number) => n * TICKS_PER_DAY + 1;
+  const snap = (t: ReturnType<typeof makeSim>) =>
+    t.sim.snapshot().modules['population'] as PopulationSnapshot;
+
+  it('feeds porters and people without a job, first choice first; workplaces feed their own', () => {
+    const t = makeSim({
+      population: { ...quiet, food },
+      stock: [
+        { good: 'fish', amount: 3 },
+        { good: 'bread', amount: 20 },
+      ],
+    });
+    t.run('population/found', { col: 5, row: 5 });
+    const work = t.site(6, 6);
+    expect(t.workforce.claim(work, 4)).toBe(4);
+    t.workforce.feedsWorkers?.(work);
+    const net = t.sim.stateOf<{ network: NetworkService }>('probe').network;
+    t.until(day(2));
+    // Six of ten eat here, one unit each two days: 3 a day over two days, less the rest of an odd one.
+    expect(net.stock(0, 'fish')).toBe(0);
+    expect(net.stock(0, 'bread')).toBe(17);
+    expect(snap(t).networks.find((n) => n.network === 0)!.food).toMatchObject({ stock: 17, unfed: 0 });
+    expect(snap(t).food).toMatchObject({ stock: 17, eaters: 10, days: 3, unfed: 0 });
+  });
+
+  it('those the depots have nothing for leave after the grace days, and it costs reputation', () => {
+    const t = makeSim({
+      population: {
+        ...quiet,
+        food,
+        leaveGraceDays: 2,
+        leavePercent: 50,
+        reputation: { lossPoints: 100, minTown: 1, healDays: 10 },
+      },
+    });
+    t.run('population/found', { col: 5, row: 5 });
+    t.until(day(1));
+    expect(t.pool()).toMatchObject({ pop: 10, unfed: 10, unfedDays: 1 });
+    expect(snap(t).reputation).toMatchObject({ percent: 100 });
+    t.until(day(2));
+    expect(t.pool().pop).toBe(5);
+    // Half the town left: half the reputation gone.
+    expect(snap(t).reputation).toEqual({ percent: 50, cold: 0, hungry: 5, healsInDays: 10 });
+  });
+
+  it('a loss fades over the healing days, across seasons, and losses add up', () => {
+    const t = makeSim({
+      population: { ...quiet, leavePercent: 100, reputation: { lossPoints: 100, minTown: 10, healDays: 5 } },
+    });
+    t.run('population/found', { col: 5, row: 5 });
+    const lose = (count: number) => {
+      const work = t.site(6, 6);
+      t.workforce.claim(work, count);
+      t.run('probe/hungry', { site: work, hungry: true });
+      const before = t.state().leftTotal;
+      while (t.state().leftTotal === before) t.steps(1);
+    };
+    const percent = () => snap(t).reputation!.percent;
+    lose(2);
+    expect(percent()).toBe(80);
+    t.steps(TICKS_PER_DAY);
+    expect(percent()).toBe(84);
+    lose(2);
+    // The first has faded for the three grace days more; the second is new.
+    const both = percent();
+    expect(both).toBeLessThan(80);
+    t.steps(5 * TICKS_PER_DAY);
+    expect(percent()).toBe(100);
+    expect(t.state().losses).toEqual([]);
+  });
+
+  it('newcomers wait for a food reserve, and a bad name keeps them away', () => {
+    const grown = (bread: number, extra: DeepPartial<PopulationConfig> = {}) => {
+      const t = makeSim({
+        population: {
+          ...quiet,
+          start: { settlers: 10, quarters: 40, clothed: true },
+          growthFlatPermille: 1000,
+          food: { ...food, reserveDays: 5 },
+          ...extra,
+        },
+        stock: [{ good: 'bread', amount: bread }],
+      });
+      t.run('population/found', { col: 5, row: 5 });
+      t.until(day(2));
+      return { arrived: t.pool().pop + t.pool().incoming - 10, growth: snap(t).growth! };
+    };
+    expect(grown(20)).toMatchObject({ arrived: 0, growth: { lowReserve: true, perDayPermille: 0 } });
+    expect(grown(200)).toMatchObject({ arrived: 2, growth: { perDayPermille: 1000 } });
+  });
+
+  it('hunger slows work in steps, by the workplace’s own hunger when it feeds its people', () => {
+    const t = makeSim({
+      population: {
+        ...quiet,
+        leaving: false,
+        commuteMaxLoss: 0,
+        food: {
+          ...food,
+          hungerSteps: [
+            { days: 1, percent: 30 },
+            { days: 3, percent: 100 },
+          ],
+        },
+      },
+      stock: [{ good: 'bread', amount: 100 }],
+    });
+    t.run('population/found', { col: 5, row: 5 });
+    const work = t.site(6, 6);
+    t.workforce.claim(work, 4);
+    t.workforce.feedsWorkers?.(work);
+    const speed = () => t.workforce.efficiency(work, 6, 6);
+    expect(speed()).toBe(100);
+    t.run('probe/hungry', { site: work, hungry: true });
+    t.until(day(1));
+    expect(speed()).toBe(70);
+    t.until(day(3));
+    expect(speed()).toBe(0);
+    t.run('probe/hungry', { site: work, hungry: false });
+    expect(speed()).toBe(100);
   });
 });
 

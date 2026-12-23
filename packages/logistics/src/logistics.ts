@@ -1140,7 +1140,7 @@ function found(s: LogisticsState, ctx: Ctx, col: number, row: number, rotation?:
   if (d < 0) return;
   // The start stock, as far as the HQ has room for it.
   let room = level(s, ctx, d).storage;
-  for (const { good, amount } of ctx.config.startStock) {
+  for (const { good, amount } of [...ctx.config.startFood, ...ctx.config.startStock]) {
     const n = Math.min(amount, room);
     add(s.dStock, d, goodId(s, good), n);
     room -= n;
@@ -1621,6 +1621,7 @@ function fairRelays(
   }
   const lacks = (x: number, g: number) => val(open, x, g) - groupStock(s, x, g) - val(s.dInbound, x, g) > 0;
   const spare = (e: number, g: number) => groupStock(s, e, g) - val(open, e, g) > 0 && staffOf(s, e) > 0;
+  const first = firstGoods(s, ctx);
   const send = (d: number): void => {
     const members = s.netAreas.get(s.dNetwork[d]!) ?? [];
     const n = members.length;
@@ -1631,8 +1632,8 @@ function fairRelays(
       .filter((x) => x !== d)
       .sort((a, b) => s.dPriority[b]! - s.dPriority[a]! || rank(a) - rank(b));
     for (const x of others) {
-      for (let k = 0; k < s.goods.length; k++) {
-        const g = (k + ctx.tick) % s.goods.length;
+      const turned = s.goods.map((_, k) => (k + ctx.tick) % s.goods.length);
+      for (const g of [...first, ...turned]) {
         if (!lacks(x, g) || groupStock(s, d, g) <= 0) continue;
         const paths = towardsCached(s, ctx, members, x);
         const cost = paths.cost.get(d);
@@ -1646,6 +1647,10 @@ function fairRelays(
   };
   for (const d of due) send(d);
 }
+
+/** The goods porters carry before all others. */
+const firstGoods = (s: LogisticsState, ctx: Ctx): number[] =>
+  ctx.config.firstGoods.map((good) => s.goodIndex.get(good) ?? -1).filter((g) => g >= 0);
 
 function assignJobs(s: LogisticsState, ctx: Ctx): void {
   // Idle porters by home: a depot or a porter lodge.
@@ -1750,12 +1755,127 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
     n[d] = Math.min(n[d]! + 1, ctx.config.relayTurn);
   };
 
+  /** Open units per area; `s.openByNet` gets those per network. */
+  const countOpen = (): number[][] => {
+    s.openByNet.clear();
+    const openAt: number[][] = s.dLevel.map(() => []);
+    for (let i = 0; i < s.rSite.length; i++) {
+      const d = s.sDepot[s.rSite[i]!]!;
+      if (s.rOpen[i] === 0 || d < 0) continue;
+      const key = s.dNetwork[d]! * 4096 + s.rGood[i]!;
+      s.openByNet.set(key, (s.openByNet.get(key) ?? 0) + s.rOpen[i]!);
+      add(openAt, d, s.rGood[i]!, s.rOpen[i]!);
+    }
+    return openAt;
+  };
+  /** Move units one hop at a time toward the areas that ask for them: these goods, or all. */
+  const relays = (openAt: number[][], only?: number[]): void => {
+    for (const [, members] of [...s.netAreas].sort((a, b) => a[0] - b[0])) {
+      if (members.length < 2) continue;
+      // Within a priority, the depot served first takes turns tick by tick, so one
+      // busy flow can't keep a shared porter forever (other goods would starve).
+      const turn = ctx.tick % members.length;
+      const rank = (d: number) => (members.indexOf(d) - turn + members.length) % members.length;
+      const byPriority = [...members].sort((a, b) => s.dPriority[b]! - s.dPriority[a]! || rank(a) - rank(b));
+      for (const x of byPriority) {
+        const goods = openAt[x]!;
+        let paths: Towards | null = null;
+        for (const g of only ?? goods.keys()) {
+          let deficit = (goods[g] ?? 0) - groupStock(s, x, g) - val(s.dInbound, x, g);
+          // Nothing to do unless some depot with spare stock has a porter in.
+          if (
+            deficit > 0 &&
+            !members.some((e) => e !== x && hasIdle(e) && groupStock(s, e, g) - val(openAt, e, g) > 0)
+          )
+            continue;
+          while (deficit > 0) {
+            paths ??= towardsCached(s, ctx, members, x);
+            let src = -1;
+            for (const e of members) {
+              if (e === x || !paths.next.has(e)) continue;
+              if (groupStock(s, e, g) - val(openAt, e, g) <= 0) continue;
+              // A depot with nobody in it can't send anything: its stock waits for porters.
+              if (staffOf(s, e) <= 0) continue;
+              if (src < 0 || paths.cost.get(e)! < paths.cost.get(src)!) src = e;
+            }
+            // Only ever from the nearest stock. If its porters are busy, wait for
+            // them: pulling from farther away instead leaves units mid-chain, they
+            // stop counting as inbound and the deficit pulls yet more.
+            if (src < 0 || !hasIdle(src)) break;
+            if (!relay(src, x, g, paths)) break;
+            deficit--;
+          }
+        }
+      }
+    }
+  };
+  /** Per area: how many of each good the network's other areas wait for and no store has to spare. */
+  const missing = (openAt: number[][]): number[][] => {
+    const out: number[][] = s.dLevel.map(() => []);
+    for (const members of s.netAreas.values()) {
+      if (members.length < 2) continue;
+      for (let g = 0; g < s.goods.length; g++) {
+        let lack = 0;
+        const own = members.map((x) => {
+          const short = val(openAt, x, g) - groupStock(s, x, g) - val(s.dInbound, x, g);
+          lack += short;
+          return Math.max(0, short);
+        });
+        members.forEach((x, k) => {
+          if (lack - own[k]! > 0) add(out, x, g, lack - own[k]!);
+        });
+      }
+    }
+    return out;
+  };
+  /**
+   * Bring doorstep piles into a store, when something pulls them: all of them,
+   * or only `these` goods and what other areas wait for (`due`, used up here).
+   */
+  const collect = (these?: number[], due?: number[][]): void => {
+    for (const d of order) {
+      const field = s.fields[d];
+      if (!field) continue;
+      for (const site of s.depotSites[d]!) {
+        if (!hasIdle(d)) break;
+        if (site === s.dSite[d] || field.costAt(s.sCol[site]!, s.sRow[site]!) < 0) continue;
+        const pile = s.sPile[site]!;
+        for (const g of pile.keys()) {
+          if (!hasIdle(d)) break;
+          let avail = pile[g]! - val(s.sTaken, site, g);
+          if (these && !these.includes(g)) avail = Math.min(avail, val(due!, d, g));
+          while (avail > 0 && hasIdle(d) && wanted(s, ctx, s.dNetwork[d]!, g)) {
+            // The nearest of the depot's own stores that takes it, else a neighbour that does.
+            const to = chooseStore(s, ctx, d, site, g);
+            if (to < 0) break;
+            const job = take(d, s.sCol[site]!, s.sRow[site]!);
+            if (!job) break;
+            startFetch(s, job.p, site, g, DEST_DEPOT, to, job.way);
+            if (due) add(due, d, g, -1);
+            avail--;
+          }
+        }
+      }
+    }
+  };
+
+  // Before anything else, food on its way to other areas and into the stores, and
+  // goods other areas wait for that lie on a doorstep here: a busy area would
+  // never get round to those.
+  const first = firstGoods(s, ctx);
+  const openBefore = countOpen();
+  if (first.length > 0) relays(openBefore, first);
+  collect(first, missing(openBefore));
+
   // 1. Requests in each depot's own area: from its stores' stock, or straight from a doorstep nearby.
   const openHere: number[][] = s.dLevel.map(() => []);
   for (let i = 0; i < s.rSite.length; i++) {
     const d = s.sDepot[s.rSite[i]!]!;
     if (s.rOpen[i] !== 0 && d >= 0 && (hasIdle(d) || s.rSite[i] === s.dSite[d])) openHere[d]!.push(i);
   }
+  if (first.length > 0)
+    for (const list of openHere)
+      list.sort((a, b) => +first.includes(s.rGood[b]!) - +first.includes(s.rGood[a]!) || a - b);
   for (const d of order) {
     const field = s.fields[d];
     if (!field) continue;
@@ -1810,79 +1930,12 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
     }
   }
 
-  // Open units per network and per depot, after local service.
-  s.openByNet.clear();
-  const openAt: number[][] = s.dLevel.map(() => []);
-  for (let i = 0; i < s.rSite.length; i++) {
-    const d = s.sDepot[s.rSite[i]!]!;
-    if (s.rOpen[i] === 0 || d < 0) continue;
-    const key = s.dNetwork[d]! * 4096 + s.rGood[i]!;
-    s.openByNet.set(key, (s.openByNet.get(key) ?? 0) + s.rOpen[i]!);
-    add(openAt, d, s.rGood[i]!, s.rOpen[i]!);
-  }
+  // 2. Relays, with what is still open after local service.
+  const openAt = countOpen();
+  relays(openAt);
 
-  // 2. Relays: move units one hop at a time toward depots whose areas ask for them.
-  for (const [, members] of [...s.netAreas].sort((a, b) => a[0] - b[0])) {
-    if (members.length < 2) continue;
-    // Within a priority, the depot served first takes turns tick by tick, so one
-    // busy flow can't keep a shared porter forever (other goods would starve).
-    const turn = ctx.tick % members.length;
-    const rank = (d: number) => (members.indexOf(d) - turn + members.length) % members.length;
-    const byPriority = [...members].sort((a, b) => s.dPriority[b]! - s.dPriority[a]! || rank(a) - rank(b));
-    for (const x of byPriority) {
-      const goods = openAt[x]!;
-      let paths: Towards | null = null;
-      for (let g = 0; g < goods.length; g++) {
-        let deficit = (goods[g] ?? 0) - groupStock(s, x, g) - val(s.dInbound, x, g);
-        // Nothing to do unless some depot with spare stock has a porter in.
-        if (
-          deficit > 0 &&
-          !members.some((e) => e !== x && hasIdle(e) && groupStock(s, e, g) - val(openAt, e, g) > 0)
-        )
-          continue;
-        while (deficit > 0) {
-          paths ??= towardsCached(s, ctx, members, x);
-          let src = -1;
-          for (const e of members) {
-            if (e === x || !paths.next.has(e)) continue;
-            if (groupStock(s, e, g) - val(openAt, e, g) <= 0) continue;
-            // A depot with nobody in it can't send anything: its stock waits for porters.
-            if (staffOf(s, e) <= 0) continue;
-            if (src < 0 || paths.cost.get(e)! < paths.cost.get(src)!) src = e;
-          }
-          // Only ever from the nearest stock. If its porters are busy, wait for
-          // them: pulling from farther away instead leaves units mid-chain, they
-          // stop counting as inbound and the deficit pulls yet more.
-          if (src < 0 || !hasIdle(src)) break;
-          if (!relay(src, x, g, paths)) break;
-          deficit--;
-        }
-      }
-    }
-  }
-
-  // 3. Doorstep piles into a store, when something pulls them.
-  for (const d of order) {
-    const field = s.fields[d];
-    if (!field) continue;
-    for (const site of s.depotSites[d]!) {
-      if (!hasIdle(d)) break;
-      if (site === s.dSite[d] || field.costAt(s.sCol[site]!, s.sRow[site]!) < 0) continue;
-      const pile = s.sPile[site]!;
-      for (let g = 0; g < pile.length && hasIdle(d); g++) {
-        let avail = pile[g]! - val(s.sTaken, site, g);
-        while (avail > 0 && hasIdle(d) && wanted(s, ctx, s.dNetwork[d]!, g)) {
-          // The nearest of the depot's own stores that takes it, else a neighbour that does.
-          const to = chooseStore(s, ctx, d, site, g);
-          if (to < 0) break;
-          const job = take(d, s.sCol[site]!, s.sRow[site]!);
-          if (!job) break;
-          startFetch(s, job.p, site, g, DEST_DEPOT, to, job.way);
-          avail--;
-        }
-      }
-    }
-  }
+  // 3. Doorstep piles into a store.
+  collect();
 
   // 4. Nothing else to do: more of a full store's surplus.
   if (s.dOver?.includes(1)) for (const d of order) if (hasIdle(d)) pushSurplus(d, Infinity);
@@ -2506,6 +2559,18 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
         offer(site, good, amount) {
           if (!s.sAlive[site] || !isInt(amount) || amount <= 0) return;
           add(s.sPile, site, goodId(s, good), amount);
+        },
+        take(network, good, amount) {
+          const g = s.goodIndex.get(good);
+          if (g === undefined || !isInt(amount)) return 0;
+          let left = Math.max(0, amount);
+          for (const d of s.netDepots.get(network) ?? []) {
+            const n = Math.min(left, Math.max(0, val(s.dStock, d, g)));
+            if (n === 0) continue;
+            add(s.dStock, d, g, -n);
+            left -= n;
+          }
+          return amount - left;
         },
         dropIn: (site, good) =>
           isInt(site) && site >= 0 && site < s.sCol.length ? dropIn(s, ctx, site, good) : 0,

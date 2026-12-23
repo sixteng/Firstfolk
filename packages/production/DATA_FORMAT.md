@@ -34,18 +34,19 @@ Code that reads and writes this format lives in `src/data.ts` (`parseProduction`
 
 ### Building
 
-| Field        | Type      | Default    | Meaning                                                                                                                     |
-| ------------ | --------- | ---------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `id`         | string    |            |                                                                                                                             |
-| `name`       | string    | id         |                                                                                                                             |
-| `maxWorkers` | integer   | 1          | Max workers, before an extra-workplace extension adds more                                                                  |
-| `extraction` | boolean   | false      | Limited by a resource area, not by inputs. Gets fewer extension slots                                                       |
-| `rations`    | boolean   | false      | Workers here eat rations delivered to the building, and work faster on better food                                          |
-| `cost`       | Amount[]  | []         | Goods porters bring to the construction site before it is finished. Count as a use of the good                              |
-| `buildTicks` | integer   | 0          | Builder-ticks of work to put it up. 0 = the defaults in `config.production` (`defaultBuildCost`, `defaultBuildTicks`) apply |
-| `noTools`    | boolean   | false      | Workers here need no tools (the woodworker), so tools can always be made again                                              |
-| `builders`   | boolean   | false      | A builders' hut: its workers are builders kept ready for the network's construction sites. Needs no recipe                  |
-| `unlock`     | see below | `"inputs"` | When a player may first build it                                                                                            |
+| Field        | Type      | Default    | Meaning                                                                                                                                                           |
+| ------------ | --------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`         | string    |            |                                                                                                                                                                   |
+| `name`       | string    | id         |                                                                                                                                                                   |
+| `maxWorkers` | integer   | 1          | Max workers, before an extra-workplace extension adds more                                                                                                        |
+| `extraction` | boolean   | false      | Limited by a resource area, not by inputs. Gets fewer extension slots                                                                                             |
+| `rations`    | boolean   | false      | Workers here eat rations delivered to the building, and work faster on better food. With `production.everyoneEats` on (the base game) every building's workers do |
+| `cost`       | Amount[]  | []         | Goods porters bring to the construction site before it is finished. Count as a use of the good                                                                    |
+| `buildTicks` | integer   | 0          | Builder-ticks of work to put it up. 0 = the defaults in `config.production` (`defaultBuildCost`, `defaultBuildTicks`) apply                                       |
+| `doorstep`   | integer   | 0          | Goods its doorstep holds before work stops, extensions apart. 0 = the game's `production.doorstepLimit`                                                           |
+| `noTools`    | boolean   | false      | Workers here need no tools (the woodworker), so tools can always be made again                                                                                    |
+| `builders`   | boolean   | false      | A builders' hut: its workers are builders kept ready for the network's construction sites. Needs no recipe                                                        |
+| `unlock`     | see below | `"inputs"` | When a player may first build it                                                                                                                                  |
 
 **Unlocks.** `unlock` is one of:
 

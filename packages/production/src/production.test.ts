@@ -635,7 +635,7 @@ describe('production', () => {
         defaults: {},
         init: () => ({}),
         on: {
-          'production/hungry'(_s, d) {
+          'workforce/hungry'(_s, d) {
             seen.push(d);
           },
         },
@@ -679,6 +679,63 @@ describe('production', () => {
       command(sim, 'recorder/leave', { site, count: 1 });
       sim.step();
       expect(sim.stateOf<ProductionState>('production').workers[0]).toBe(0);
+    });
+
+    describe('when everyone eats', () => {
+      const everyone = (food: { good: string; amount: number }[], mealTicks = 100) =>
+        new Simulation({
+          seed: 1,
+          modules: [
+            timeModule,
+            worldModule,
+            terrainResourcesModule,
+            fixedWorkforceModule,
+            instantNetworkModule,
+            createProductionModule(DATA),
+            hungerLog,
+          ],
+          config: [
+            {
+              time: { ticksPerDay: TICKS_PER_DAY, daysPerSeason: 10 },
+              world: { widthChunks: 1, heightChunks: 1, generator: 'flat' },
+              terrainResources: { everywhere: ['anywhere'] },
+              instantNetwork: { defaultMax: 1000, startStock: [g('tools', 5), ...food] },
+              production: { toolLifeTicks: 100_000, mealTicks, everyoneEats: true },
+            },
+          ],
+        });
+      const hungerLog = defineModule<{ seen: boolean[] }, object>({
+        id: 'hungerLog',
+        defaults: {},
+        init: () => ({ seen: [] }),
+        on: { 'workforce/hungry': (s, d) => void s.seen.push(d.hungry) },
+        hash: () => {},
+      });
+      const seen = (sim: Simulation) => sim.stateOf<{ seen: boolean[] }>('hungerLog').seen;
+
+      it('a building without rations in the data eats too, also while it has no work', () => {
+        const sim = everyone([g('bread', 10)]);
+        // No logs: the sawmill's worker waits, and eats.
+        place(sim, 'sawmill');
+        run(sim, 350);
+        expect(building(sim).status).toBe(Status.WaitingForInputs);
+        const eaten = 10 - stock(sim, 'bread') - (building(sim).hungry ? 0 : 1);
+        expect(eaten).toBeGreaterThanOrEqual(3);
+      });
+
+      it('hungry people go on working, and the hunger leaves with them', () => {
+        const sim = everyone([]);
+        place(sim, 'woodcutter');
+        run(sim, 100);
+        expect(building(sim)).toMatchObject({ status: Status.Working, hungry: true });
+        expect(stock(sim, 'logs')).toBeGreaterThan(0);
+        expect(seen(sim)).toEqual([true]);
+        command(sim, 'production/setWorkers', { id: 0, count: 0 });
+        run(sim, 5);
+        // Nobody works there any more: nobody is hungry there either.
+        expect(building(sim).hungry).toBeUndefined();
+        expect(seen(sim)).toEqual([true, false]);
+      });
     });
 
     it('lets one building override its network cap', () => {

@@ -288,7 +288,41 @@ const buildMenu = stories(
         d.push((m) => {
           m.outcome = { ...m.outcome, left: { total: 3, cold: 3, hungry: 0 } };
         }),
-      { notes: 'A toast when settlers give up over cold homes or no food at work.' },
+      { notes: 'A toast when settlers give up over cold homes or hunger.' },
+    ),
+    ui(
+      'Hungry town with a bad name',
+      (d) =>
+        d.push((m) => {
+          const eaters = 26;
+          m.population = {
+            ...m.population,
+            food: {
+              stock: 8,
+              eaters,
+              perTenDays: 33,
+              days: 2,
+              reserveDays: 5,
+              hungryWorkers: 3,
+              unfed: 4,
+            },
+            growth: {
+              settlers: eaters,
+              hungry: 7,
+              fedPercent: 73,
+              weightPercent: 46,
+              perDayPermille: 0,
+              lowReserve: true,
+            },
+            reputation: { percent: 62, cold: 1, hungry: 3, healsInDays: 27 },
+          };
+          const [first] = m.production.buildings.filter((b) => b.construction === undefined);
+          if (first) first.hungry = true;
+        }),
+      {
+        notes:
+          'The reputation chip shows only while it is below 90%. Alerts: who is hungry (click shows a hungry workplace), and that newcomers wait for a food reserve.',
+      },
     ),
     ui(
       'Defeat screen',

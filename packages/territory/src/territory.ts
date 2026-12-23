@@ -40,6 +40,11 @@ export interface TerritoryConfig {
   /** Guards a new guard tower asks for, and the most it takes. One is enough to hold its land. */
   towerGuards: number;
   towerMaxGuards: number;
+  /** Feature switch: guards eat at their tower, and porters bring the food. Hungry guards leave like hungry workers. */
+  guardMeals: boolean;
+  /** What they eat, first choice first, and the guard-ticks one unit lasts (keep it at `production.mealTicks`). */
+  guardFood: string[];
+  mealTicks: number;
   /** A placed guard tower is a construction site first ('construction/start', kind "guard-tower"). */
   construct: boolean;
   /** Buildings on lost land stand still this many days, then fall to ruin. */
@@ -56,6 +61,9 @@ export const TERRITORY_DEFAULTS: TerritoryConfig = {
   outpostRadius: 9,
   towerGuards: 1,
   towerMaxGuards: 2,
+  guardMeals: false,
+  guardFood: ['bread', 'fish', 'meat', 'preserved-food'],
+  mealTicks: 3_000,
   construct: false,
   ruinDays: 3,
   planEvery: 20,
@@ -81,6 +89,13 @@ export interface TerritoryState {
   guards: number[];
   /** 1 while it holds its land. */
   holding: number[];
+  /**
+   * Guards' food per tower: units there, units asked for and not yet here,
+   * and guard-ticks until the next one is eaten. Absent until a guard first eats.
+   */
+  food?: number[];
+  foodAsked?: number[];
+  fedTicks?: number[];
   /** Trading posts founding parties set up, each with its depot's site: they hold their land while they stand. Absent until the first. */
   outposts?: { site: number; col: number; row: number }[];
   /**
@@ -197,6 +212,45 @@ function man(s: TerritoryState, ctx: Ctx, p: number): void {
   else release(s, ctx, s.col[p]!, s.row[p]!, ctx.config.towerRadius);
 }
 
+/** A tick's food for a tower's guards. `ask`: also order what they need for the days ahead. */
+function feedGuards(s: TerritoryState, ctx: Ctx, p: number, ask: boolean): void {
+  const food = (s.food ??= []);
+  const asked = (s.foodAsked ??= []);
+  const fed = (s.fedTicks ??= []);
+  while (food.length < s.site.length) {
+    food.push(0);
+    asked.push(0);
+    fed.push(0);
+  }
+  const site = s.site[p]!;
+  const guards = s.guards[p]!;
+  const was = fed[p]! <= 0;
+  if (guards > 0) {
+    if (ask) {
+      workforce(ctx).feedsWorkers?.(site);
+      const short = guards - food[p]! - asked[p]!;
+      if (short > 0) {
+        const network = net(ctx).networkOf(site);
+        const { guardFood } = ctx.config;
+        const good = guardFood.find((g) => net(ctx).stock(network, g) > 0) ?? guardFood[0];
+        if (good) {
+          net(ctx).request(site, good, short);
+          asked[p]! += short;
+        }
+      }
+    }
+    fed[p]! -= guards;
+    while (fed[p]! <= 0 && food[p]! > 0) {
+      food[p]!--;
+      fed[p]! += ctx.config.mealTicks;
+    }
+    if (fed[p]! < 0) fed[p] = 0;
+  }
+  const hungry = guards > 0 && fed[p]! <= 0;
+  if (hungry) ctx.emit('workforce/hungry', { site, hungry });
+  else if (was) ctx.emit('workforce/hungry', { site, hungry: false });
+}
+
 function place(s: TerritoryState, ctx: Ctx, col: number, row: number, rotation?: number): void {
   const site = net(ctx).addSite(col, row, rotation);
   s.site.push(site);
@@ -246,6 +300,8 @@ export interface GuardTowerSnapshot {
   wanted: number;
   /** It has a guard, so the land around it is the player's. */
   holding: boolean;
+  /** Its guards have nothing to eat. Left out while they do. */
+  hungry?: true;
   /** The network it gets guards from, -1 if none. */
   network: number;
 }
@@ -281,6 +337,7 @@ function snapshotOf(s: TerritoryState, ctx: Ctx): TerritorySnapshot {
       wanted: s.wanted[p]!,
       holding: s.holding[p] === 1,
       network: net(ctx).networkOf(s.site[p]!),
+      ...(ctx.config.guardMeals && s.guards[p]! > 0 && (s.fedTicks?.[p] ?? 0) <= 0 ? { hungry: true } : {}),
     });
   }
   const tickOfDay = s.lostCol.length > 0 ? ctx.service('time').date().tickOfDay : 0;
@@ -358,6 +415,7 @@ export const territoryModule = defineModule<TerritoryState, TerritoryConfig>({
       // A tower without its first guard asks every tick, before the workplaces do
       // (see createGameSim): land comes before one more pair of hands.
       if (plan || (s.guards[p] === 0 && s.wanted[p]! > 0)) man(s, ctx, p);
+      if (ctx.config.guardMeals) feedGuards(s, ctx, p, plan);
     }
     if (plan) ruin(s, ctx);
   },
@@ -403,6 +461,13 @@ export const territoryModule = defineModule<TerritoryState, TerritoryConfig>({
     'construction/finished'(s, { site }) {
       const p = s.site.indexOf(site);
       if (p >= 0) s.built[p] = 1;
+    },
+    'network/delivered'(s, { site, good, amount }, ctx) {
+      const p = s.site.indexOf(site);
+      if (p < 0 || !s.built[p] || !s.food || !ctx.config.guardFood.includes(good)) return;
+      s.food[p]! += amount;
+      s.foodAsked![p] = Math.max(0, s.foodAsked![p]! - amount);
+      ctx.emit('workforce/ate', { network: net(ctx).networkOf(site), good, amount });
     },
     'construction/cancel'(s, { site }) {
       const p = s.site.indexOf(site);
@@ -495,6 +560,11 @@ export const territoryModule = defineModule<TerritoryState, TerritoryConfig>({
     ]) {
       h.u32(list.length);
       for (const v of list) h.i32(v);
+    }
+    // Only games where guards eat.
+    if (s.food) {
+      h.string('guardFood');
+      for (const list of [s.food, s.foodAsked!, s.fedTicks!]) for (const v of list) h.i32(v);
     }
     // Only games with a trading post far from home.
     if (s.outposts) {

@@ -236,7 +236,8 @@ export function checkSave(value: unknown): { save: SaveGame | null; problem: str
   const rules = v['rules'];
   if (rules !== undefined && (typeof rules !== 'object' || rules === null))
     return bad('The save has broken rules.');
-  v['rules'] = { borders: false, ...rules };
+  // One from before everyone ate keeps its old food rules: its farms were never meant to feed everyone.
+  v['rules'] = { borders: false, everyoneEats: false, ...rules };
   if (v['difficulty'] !== undefined && !isDifficulty(v['difficulty']))
     return bad('The save has an unknown difficulty.');
   const optional = v['optionalMods'];

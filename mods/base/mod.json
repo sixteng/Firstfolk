@@ -327,13 +327,19 @@
         { "good": "planks", "amount": 32 },
         { "good": "stone", "amount": 10 },
         { "good": "firewood", "amount": 12 },
-        { "good": "fish", "amount": 8 },
-        { "good": "bread", "amount": 8 },
         { "good": "cloth", "amount": 4 }
       ],
+      "startFood": [
+        { "good": "bread", "amount": 75 },
+        { "good": "fish", "amount": 20 }
+      ],
+      "firstGoods": ["fish", "bread", "meat", "preserved-food"],
       "defaultMin": 20,
       "defaultMax": 20,
-      "lineDefaults": [{ "good": "wheat", "min": 120, "max": 120 }],
+      "lineDefaults": [
+        { "good": "wheat", "min": 120, "max": 120 },
+        { "good": "bread", "min": 40, "max": 60 }
+      ],
       "porterSpeed": 10,
       "crowdPercent": 25,
       "backhaulRadius": 4,
@@ -379,7 +385,20 @@
       "start": { "settlers": 20, "quarters": 20, "clothed": true },
       "constructHouses": true,
       "hqBuilders": 2,
-      "levelMilestones": ["", "rank-hamlet", "rank-village"]
+      "levelMilestones": ["", "rank-hamlet", "rank-village"],
+      "food": {
+        "depotMeals": true,
+        "goods": ["fish", "bread", "meat", "preserved-food"],
+        "mealDays": 8,
+        "reserveDays": 5,
+        "hungerSteps": [
+          { "days": 2, "percent": 20 },
+          { "days": 4, "percent": 40 },
+          { "days": 7, "percent": 60 },
+          { "days": 12, "percent": 100 }
+        ]
+      },
+      "reputation": { "lossPoints": 250, "minTown": 20, "healDays": 32 }
     },
     "trade": {
       "caravan": { "profile": "porter", "speed": 10, "capacity": 6, "wearSteps": 3 },
@@ -422,7 +441,8 @@
       "toolLifeTicks": 24000,
       "fallbackTools": [{ "good": "wooden-tools", "lifeTicks": 7200 }],
       "spoilage": true,
-      "mealTicks": 3000,
+      "mealTicks": 4800,
+      "everyoneEats": true,
       "defaultRationCap": "simple",
       "bufferCycles": 2,
       "doorstepLimit": 6,
@@ -711,9 +731,31 @@
       "outpostRadius": 9,
       "towerGuards": 1,
       "towerMaxGuards": 2,
+      "guardMeals": true,
+      "mealTicks": 4800,
       "construct": true,
       "ruinDays": 3,
       "planEvery": 20
+    },
+    "outcome": {
+      "stalledDays": 8,
+      "supplies": [
+        { "id": "tools", "name": "Tools", "goods": ["tools", "wooden-tools"] },
+        {
+          "id": "firewood",
+          "name": "Fuel",
+          "goods": ["firewood"],
+          "forecast": "firewood",
+          "seasons": ["autumn", "winter"]
+        },
+        {
+          "id": "food",
+          "name": "Food",
+          "goods": ["bread", "fish", "meat", "preserved-food"],
+          "forecast": "food",
+          "warnDays": 5
+        }
+      ]
     },
     "roads": {
       "surfaces": [
