@@ -18,8 +18,8 @@ import { NORMAL_MAP } from '../sim/mapSettings';
  */
 export type WorldName = 'new' | 'settled';
 
-/** Seed 5 on a huge map grows a second network by day 20; seed 1 doesn't. */
-export const WORLD_SEED = 5;
+/** Seed 3 on a huge map has settlers to spare for a second network; on seeds 2, 5 and 6 the party never leaves. */
+export const WORLD_SEED = 3;
 const WORLD_MAP = { ...NORMAL_MAP, size: 3 };
 const SETTLED_DAYS = 20;
 
@@ -98,8 +98,12 @@ function foundPost(bot: ScenarioBot, home: { col: number; row: number; network: 
     ['firewood', 4],
   ] as const;
   for (const [good, n] of goods) bot.q(`add-stock ${good} ${n} ${home.network}`);
+  // The party needs settlers nobody else wants: the HQ lends some of its porters until it has left.
+  const hq = (bot.depots() as { id: number; hq?: boolean; wanted: number }[]).find((d) => d.hq);
+  if (hq) bot.act(`porters ${hq.id} 2`);
   bot.act(`found-post ${house.id} ${at.col} ${at.row}`);
   bot.waitForDepot(at, 20);
+  if (hq) bot.act(`porters ${hq.id} ${hq.wanted}`);
 }
 
 /** Play a world to its moment. Takes a second or two for `settled`. */

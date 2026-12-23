@@ -861,20 +861,21 @@ function refresh(s: PopulationState, ctx: Ctx): void {
     }
   }
   // Each network's porters, shared out over its depots: the HQ (and its
-  // add-ons) fills all its bunks first, then every other depot gets its floor,
-  // then the rest fill bunks in site order. When settlers are short it is far
+  // add-ons) fills all its bunks first, then every other depot gets one porter
+  // (goods brought to a depot with nobody in it only lie there), then its
+  // floor, then the rest fill bunks in site order. When settlers are short it is far
   // relays that wait; the player frees hands with the HQ's porter stepper.
   const targets = porterTargets(s, ctx);
   const plan = new Map<number, number>();
   const order = sortedKeys(s.depots);
   order.sort((a, b) => (s.depots.get(b)!.first ? 1 : 0) - (s.depots.get(a)!.first ? 1 : 0));
-  for (const pass of [0, 1]) {
+  for (const share of [1, cfg.portersPerDepotMin, Infinity]) {
     for (const site of order) {
       const d = s.depots.get(site)!;
       if (d.network < 0) continue;
       const left = targets.get(d.network) ?? 0;
       const have = plan.get(site) ?? 0;
-      const cap = pass === 0 && !d.first ? Math.min(d.bunks, cfg.portersPerDepotMin) : d.bunks;
+      const cap = d.first ? d.bunks : Math.min(d.bunks, share);
       const give = Math.max(0, Math.min(cap - have, left));
       plan.set(site, have + give);
       targets.set(d.network, left - give);

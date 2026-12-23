@@ -26,13 +26,13 @@ import { capital, el, UI_CSS } from './dom';
 import { icon } from './icons';
 import { statsBody, STATS_CSS, type BuildingStats } from './statsView';
 import { depotKind, depotName, kindOf, SPECIAL_KINDS } from './kinds';
-import type { DepotSnapshot } from '@game/logistics';
+import type { DepotSnapshot, SiteWait } from '@game/logistics';
 import { networkCss } from '@game/renderer/networkColours';
 import { createMinimap, MINIMAP_CSS, type MinimapPin } from './minimap';
 import { createMapLegend, LEGEND_CSS } from './mapLegend';
 import { createLineEditor, LINE_CSS, LINE_HELP, lineCommand, lineIn, type NetworkLines } from './lineEditor';
 import { createKeySheet, KEYS_CSS, type KeyHelp } from './keySheet';
-import { madeText, waitText } from './waitText';
+import { madeText, siteWaitText, waitText } from './waitText';
 import { foundingSection, newPosts, routeText, type PostRoute } from './foundingPanel';
 import { createMessageLog, MESSAGES_CSS, type MessageTone } from './messageLog';
 import { BUILDINGS_CSS, createBuildingsWindow, type BuildingRow } from './buildingsWindow';
@@ -1760,12 +1760,21 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       return;
     }
     if (!selected && marker) return refreshMarker();
+    if (selected?.kind === 'site') {
+      const { site, col, row: r } = selected.info;
+      const waits = await query<SiteWait[]>(`site-waits ${col} ${r}`);
+      if (selected?.kind === 'site' && selected.info.site === site) {
+        detail = { siteWaits: waits ?? [] };
+        renderInfo();
+      }
+      return;
+    }
     if (selected?.kind !== 'building') return;
     const id = selected.id;
     const { col, row: r, type } = selected.info;
     const res = resourceOfType(type, catalog, resourceInfo);
     const middle = selected.info.area ?? { col, row: r };
-    const [value, stats, area, survey, networks] = await Promise.all([
+    const [value, stats, area, survey, networks, siteWaits] = await Promise.all([
       query<Record<string, unknown>>(`building ${id}`),
       infoTab === 'stats' ? query<BuildingStats>(`building-stats ${id}`) : null,
       res?.kind === 'prospect' ? query<ProspectArea>(`prospect-area ${col} ${r} ${res.reach}`) : null,
@@ -1773,6 +1782,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         ? query<AreaSurvey>(`resource ${res.name} ${middle.col} ${middle.row}`)
         : null,
       selected.info.status === Status.AtMax ? query<NetworkLines[]>('networks') : null,
+      selected.info.construction !== undefined ? query<SiteWait[]>(`site-waits ${col} ${r}`) : null,
     ]);
     if (selected?.kind === 'building' && selected.id === id) {
       // Not `area`: that is the building's own work area in the `building` answer.
@@ -1780,6 +1790,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         ...(area ? { prospect: area } : {}),
         ...(survey ? { survey } : {}),
         ...(networks ? { networks } : {}),
+        ...(siteWaits ? { siteWaits } : {}),
       };
       // On the Statistics tab, `stats: null` means the query answered nothing (not "still loading").
       detail = value && infoTab === 'stats' ? { ...value, ...extra, stats } : value && { ...value, ...extra };
@@ -2055,6 +2066,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     return [
       row('Building', el('progress', { max: 100, value: construction }), ` ${construction}%`),
       row('Materials', materialsList(materials, { goodAmount })),
+      ...((detail?.['siteWaits'] as SiteWait[] | undefined) ?? []).map((w) =>
+        el('div', { class: w.why === 'coming' ? 'dim' : 'warn' }, siteWaitText(w, goodName)),
+      ),
       row(
         'Builder',
         !builders

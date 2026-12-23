@@ -16,5 +16,6 @@ export {
   type DepotSnapshot,
   type LogisticsSnapshot,
   type LogisticsState,
+  type SiteWait,
 } from './logistics';
 export { fullBunksModule } from './standInPorters';

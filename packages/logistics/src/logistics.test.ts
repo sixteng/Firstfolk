@@ -738,6 +738,34 @@ describe('logistics', () => {
     expect(s.dStock[1]![g]).toBe(4);
   });
 
+  it('says why a site still waits for its goods (site-waits)', () => {
+    const sim = makeSim({ logistics: { startStock: [] } });
+    for (const col of [20, 33]) command(sim, 'logistics/placeDepot', { col, row: 30 });
+    run(sim, 1);
+    for (const depot of [0, 1]) command(sim, 'logistics/setPorters', { depot, count: 0 });
+    run(sim, 2);
+    const { net } = p(sim);
+    const ore = goodId(sim, 'ore');
+    const waits = () => sim.query('site-waits', ['36', '31']);
+    net.request(net.addSite(36, 31), 'ore', 2);
+    expect(waits()).toEqual([{ good: 'ore', units: 2, why: 'no-porters' }]);
+    // One porter, and no ore anywhere.
+    command(sim, 'logistics/setPorters', { depot: 1, count: 1 });
+    run(sim, 2);
+    expect(waits()).toEqual([{ good: 'ore', units: 2, why: 'none' }]);
+    // Some at the other depot, where nobody can carry it.
+    add(log(sim).dStock, 0, ore, 1);
+    expect(waits()).toEqual([{ good: 'ore', units: 2, why: 'far' }]);
+    // Two at its own: the only porter takes one, the other waits for it.
+    add(log(sim).dStock, 1, ore, 2);
+    run(sim, 1);
+    expect(waits()).toEqual([
+      { good: 'ore', units: 1, why: 'coming' },
+      { good: 'ore', units: 1, why: 'busy' },
+    ]);
+    expect(sim.query('site-waits', ['5', '5'])).toEqual([]);
+  });
+
   describe('fetching from the next depot when nobody is in (relayFetch)', () => {
     /** Two depots with one porter each: ore in the first, wanted by a site of the second. */
     const setup = (logistics: object = {}, depots = [20, 33]) => {
