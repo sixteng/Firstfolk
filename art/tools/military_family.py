@@ -4,7 +4,8 @@ soldiers' buildings read as one family, the watchtower clearly outranks the guar
 is neither the lodge nor a house. An asset that isn't on this branch yet is left out with a warning.
 
 usage:
-  python art/tools/military_family.py [OUT.jpg]
+  python art/tools/military_family.py [OUT.jpg [ASSET_ID ...]]     (other ids: the same sheet for those)
+  e.g. ... art/reference/extra/barracks-vs-charter.jpg barracks charter
   default OUT = art/reference/extra/military-family.jpg (also copied to /mnt/project-files/art/review/)
 """
 import sys, os, math, shutil
@@ -17,10 +18,10 @@ import build
 ROW = ["guard-tower", "watchtower", "barracks", "porter-lodge", "house-0"]
 
 
-def main(out):
+def main(out, row=ROW):
     assets = build.load_assets()
-    ids = [i for i in ROW if i in assets]
-    for i in ROW:
+    ids = [i for i in row if i in assets]
+    for i in row:
         if i not in assets:
             print(f"   WARNING: no {i} on this branch, left out of the sheet")
     rows = []
@@ -58,4 +59,5 @@ def main(out):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else os.path.join(build.ROOT, "art", "reference", "extra", "military-family.jpg"))
+    default = os.path.join(build.ROOT, "art", "reference", "extra", "military-family.jpg")
+    main(sys.argv[1] if len(sys.argv) > 1 else default, sys.argv[2:] or ROW)

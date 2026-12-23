@@ -267,7 +267,55 @@ def pyramid_roof(p, half, rise, z0, kind="shingle", courses=5, sides=4):
     p.stage = s0
 
 
+def low_roof(p, w, d, rise, z0, oh=.22, kind="shingle", tone=0, cx=0.0, cy=0.0):
+    """A plain broad roof, ridge along x: lapped shingle courses, or boards running down the slope with a
+    batten over the lower half. Always dark wood; tone 0..2 picks the shade. Stage +0 .. +.9."""
+    lo, hi = ((C["beam"], C["plank_dark"]), SHINGLE, (C["bark_dark"], mix(C["bark"], C["plank_dark"], .6)))[tone % 3]
+    ang = math.atan2(rise, d / 2)
+    L = (d / 2 + oh) / math.cos(ang)
+    W = w + 2 * oh
+    s0 = p.stage
+
+    def moss(c):
+        return lambda co, n: mix(c, C["moss"], .55 * smooth(.1, .5, noise.noise(co * 1.5 + kit.NOISE_OFS)))
+    for side in (-1, 1):
+        def at(u, t, lift):      # t runs down the slope from the ridge
+            return (cx + u, cy + side * (t * math.cos(ang) + lift * math.sin(ang)),
+                    z0 + rise - t * math.sin(ang) + lift * math.cos(ang))
+        p.stage = s0
+        p.box((W - .04, L - .02, .06), loc=at(0, L / 2, .03), rot=(-side * ang, 0, 0), colour=lo, wobble=0)
+        if kind == "shingle":
+            n = 5
+            for i in range(n):
+                p.stage = s0 + .1 + .7 * (n - 1 - i) / n
+                p.box((W, L / n * 1.18, .06), loc=at(0, L * (i + .5) / n, .1), rot=(-side * (ang - .09), 0, 0),
+                      colour=moss(mix(lo, hi, .35 + .4 * (i % 2) + .1 * i / n)), wobble=.014, sag=.02)
+        else:
+            n = 10
+            for i in range(n):
+                p.stage = s0 + .1 + .7 * i / n
+                p.box((W / n - .015, L + .03 * (i % 2), .06), loc=at(-W / 2 + W * (i + .5) / n, L / 2 + .01, .08 + .025 * (i % 2)),
+                      rot=(-side * ang, 0, 0), colour=moss(mix(lo, hi, .3 + .6 * ((i * 7) % 5) / 4)), wobble=0)
+            p.box((W + .02, .1, .05), loc=at(0, L * .72, .15), rot=(-side * ang, 0, 0), colour=lo, wobble=0)
+    p.stage = s0 + .9
+    p.box((W + .06, .2, .12), loc=(cx, cy, z0 + rise + .13), colour=mul(lo, .85), wobble=0)
+    p.stage = s0
+
+
 # ---------------------------------------------------------------- arms and drill gear
+def straw_target(p, x, y, yaw=0.0, r=.36):
+    """A round straw butt on a leaning trestle with painted rings and a spear stuck in it."""
+    at = placer(x, y, yaw)
+    for s in (-1, 1):
+        p.limb(at(s * .3, .06, 0), at(s * .1, -.04, 1.12), .035, .03, seg=4, colour=C["beam"])
+    p.limb(at(0, -.45, 0), at(0, -.04, 1.05), .035, .03, seg=4, colour=C["beam"])
+    rot = (math.pi / 2 - .15, 0, yaw)
+    for k, (rr, col) in enumerate(((r, C["thatch"]), (r * .68, PALE), (r * .32, C["roof_tile_dark"]))):
+        p.cyl(rr, rr, .14 if k == 0 else .03, loc=at(0, .08 + (.075 + .015 * k if k else 0), .72), rot=rot, seg=10, colour=col,
+              smooth_shade=False)
+    p.limb(at(.06, .16, .76), at(.22, .75, 1.0), .018, .018, seg=4, colour=C["plank"])
+
+
 def spear(p, p0, p1):
     """A spear from butt p0 towards p1 with a leaf-shaped iron head."""
     p0, p1 = Vector(p0), Vector(p1)
