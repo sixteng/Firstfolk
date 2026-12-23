@@ -1,0 +1,80 @@
+import type { MilitarySnapshot, PostSnapshot } from '@game/military';
+import { describe, expect, it } from 'vitest';
+import { foodText, postProblem, recruitText, soldierAlerts } from './soldiersText';
+
+const post = (over: Partial<PostSnapshot>): PostSnapshot => ({
+  id: 1,
+  type: 'watchtower',
+  site: 9,
+  col: 5,
+  row: 6,
+  built: true,
+  soldiers: 2,
+  coming: 0,
+  wanted: 2,
+  holding: true,
+  network: 0,
+  ...over,
+});
+const army = (...posts: PostSnapshot[]): MilitarySnapshot => ({
+  enabled: true,
+  posts,
+  soldiers: posts.reduce((n, p) => n + p.soldiers, 0),
+  walking: new Int32Array(),
+  towerRadius: 15,
+  towerHold: 2,
+  towerMax: 4,
+  barracksBeds: 6,
+});
+const nothing = () => undefined;
+
+describe('soldier warnings', () => {
+  it('says nothing while all is well, or without soldiers', () => {
+    expect(soldierAlerts(undefined, nothing)).toEqual([]);
+    const idle = post({ id: 2, type: 'barracks', soldiers: 0, wanted: 0, holding: false });
+    expect(
+      soldierAlerts(army(post({}), idle, post({ id: 3, built: false, holding: false })), nothing),
+    ).toEqual([]);
+  });
+
+  it('warns of hunger before anyone deserts, and goes to the garrison with the least time', () => {
+    const seen: number[] = [];
+    const alerts = soldierAlerts(
+      army(post({ id: 1, desertsIn: 3 }), post({ id: 2, soldiers: 3, desertsIn: 1 })),
+      (id) => void seen.push(id),
+    );
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]!.severity).toBe('danger');
+    expect(alerts[0]!.text).toBe('5 soldiers hungry');
+    alerts[0]!.action!();
+    expect(seen).toEqual([2]);
+  });
+
+  it('says that the land goes too only when the next deserter costs it', () => {
+    const last = post({ desertsIn: 2 });
+    const spare = post({ soldiers: 3, desertsIn: 2 });
+    expect(postProblem(last, army(last))!.text).toContain('land is lost');
+    expect(postProblem(spare, army(spare))!.text).not.toContain('land');
+  });
+
+  it('says why a watchtower stands empty', () => {
+    const empty = post({ soldiers: 0, holding: false });
+    const detail = (...others: PostSnapshot[]) => soldierAlerts(army(empty, ...others), nothing)[0]!.detail;
+    expect(detail()).toContain('you have none');
+    const barracks = (state: 'weapon' | 'settler') =>
+      post({ id: 2, type: 'barracks', soldiers: 0, holding: false, recruit: { state } });
+    expect(detail(barracks('weapon'))).toContain('waits for weapons');
+    expect(detail(barracks('settler'))).toContain('free settler');
+  });
+});
+
+describe('soldier panel texts', () => {
+  it('counts days up for training and down for food', () => {
+    const training = post({ type: 'barracks', recruit: { state: 'training', ticksLeft: 700 } });
+    expect(recruitText(training, 600)).toBe('In training, 2 days left');
+    expect(foodText(post({ food: { units: 1, ticks: 1100 } }), 600)).toBe(
+      '1 unit in store, enough for 1 day',
+    );
+    expect(foodText(post({ food: { units: 0, ticks: 0 } }), 600)).toBe('None: hungry');
+  });
+});

@@ -130,6 +130,16 @@ export interface WorkforceService {
   /** Optional: a party is back: its settlers join the network of `site`, or the HQ's if that has none. */
   comeHome?(site: number, count: number, clothed: number): void;
   /**
+   * Optional: one of a site's workers becomes a soldier. Soldiers belong to no
+   * network and need no home, but count as the player's settlers and eat.
+   * Returns 1 if they are clothed, 0 if not, null if nobody works there.
+   */
+  enlist?(site: number): number | null;
+  /** Optional: a soldier is a settler again, in the network of `site`, or the HQ's if that has none. */
+  dismiss?(site: number, clothed: number): void;
+  /** Optional: a hungry soldier stationed at `site` leaves for good, which costs reputation like any settler lost. */
+  desert?(site: number): void;
+  /**
    * How fast a site's workers work, in percent (100 = full speed). Long
    * commutes, cold, winter shortages and hunger lower it; 0 = they stopped.
    * `col`, `row`: the site's tile.

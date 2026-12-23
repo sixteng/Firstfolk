@@ -65,6 +65,23 @@ export const KIND_LOOKS: Readonly<Record<string, KindLook>> = {
     home: false,
     residents: false,
   },
+  // A lantern shows while soldiers are there.
+  watchtower: {
+    levelled: false,
+    turned: true,
+    lit: 'working',
+    works: 'never',
+    home: false,
+    residents: false,
+  },
+  barracks: {
+    levelled: false,
+    turned: true,
+    lit: 'working',
+    works: 'never',
+    home: false,
+    residents: false,
+  },
   // Porters sleep here: lit and smoking like a depot.
   'porter-lodge': {
     levelled: false,

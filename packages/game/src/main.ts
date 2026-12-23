@@ -6,6 +6,7 @@ import { createThreeRenderer, type FrameSnapshot, type Renderer } from '@game/re
 import { TICKS_PER_SECOND, type Snapshot } from '@game/sim';
 import type { TimeSnapshot } from '@game/time';
 import type { CharterSnapshot } from '@game/charter';
+import type { MilitarySnapshot } from '@game/military';
 import type { TerritorySnapshot } from '@game/territory';
 import type { TradeSnapshot } from '@game/trade';
 import type { WorldSnapshot } from '@game/world';
@@ -55,6 +56,21 @@ const CHARTER_ID = 3_000_000;
 const TOWER_IDS = 4_000_000;
 /** Founding parties, on the road and at work, by trade house. */
 const PARTY_IDS = 5_000_000;
+/** Barracks and watchtowers; soldiers on the road, among the porters. */
+const POST_IDS = 6_000_000;
+const SOLDIER_IDS = 7_000_000;
+
+/** Everyone on the road: porters, and soldiers walking to their post with empty hands. */
+function walkersOf(porters?: Int32Array, military?: MilitarySnapshot): Int32Array | undefined {
+  const soldiers = military?.walking;
+  if (!soldiers || soldiers.length === 0) return porters;
+  const before = porters?.length ?? 0;
+  const out = new Int32Array(before + (soldiers.length / 3) * 4);
+  if (porters) out.set(porters);
+  for (let i = 0; i + 2 < soldiers.length; i += 3)
+    out.set([soldiers[i]!, soldiers[i + 1]!, -1, SOLDIER_IDS + soldiers[i + 2]!], before + (i / 3) * 4);
+  return out;
+}
 
 /** Caravans for the renderer, laid out like porters, their goods by logistics' index. */
 function caravansOf(logistics?: LogisticsSnapshot, trade?: TradeSnapshot): Int32Array | undefined {
@@ -93,6 +109,7 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
   const trade = m['trade'] as TradeSnapshot | undefined;
   const charter = m['charter'] as CharterSnapshot | undefined;
   const territory = m['territory'] as TerritorySnapshot | undefined;
+  const military = m['military'] as MilitarySnapshot | undefined;
   const knowledge = m['knowledge'] as KnowledgeSnapshot | undefined;
   // Where prospectors dig, by their hut's tile.
   const digs = new Map((knowledge?.digs ?? []).map((d) => [`${d.col},${d.row}`, d.at]));
@@ -174,6 +191,17 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
           working: p.holding,
           workers: 0,
         })) ?? []),
+      ...(military?.posts
+        .filter((p) => p.built)
+        .map((p) => ({
+          id: POST_IDS + p.id,
+          type: p.type,
+          col: p.col,
+          row: p.row,
+          level: 0,
+          working: p.type === 'watchtower' ? p.holding : p.soldiers > 0 || p.recruit?.state === 'training',
+          workers: 0,
+        })) ?? []),
       // The Charter: busy while porters bring it goods.
       ...(charter?.built
         ? [
@@ -210,7 +238,7 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
       ...(d.type ? { type: kindOf(d.type).art } : {}),
     })),
     goods: logistics?.goods,
-    porters: logistics?.porters,
+    porters: walkersOf(logistics?.porters, military),
     caravans: caravansOf(logistics, trade),
     piles: logistics?.piles,
     tradeLinks: tradeLinksOf(trade),

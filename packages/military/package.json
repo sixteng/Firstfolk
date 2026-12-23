@@ -1,0 +1,19 @@
+{
+  "name": "@game/military",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Military module: barracks turn settlers and weapons into soldiers, who man watchtowers and eat there; hungry ones desert.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@game/pathfinding": "*",
+    "@game/production": "*",
+    "@game/roads": "*",
+    "@game/sim": "*",
+    "@game/territory": "*",
+    "@game/time": "*",
+    "@game/world": "*"
+  }
+}

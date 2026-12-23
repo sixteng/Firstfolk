@@ -1,4 +1,5 @@
 import { LOGISTICS_DEFAULTS } from '@game/logistics';
+import { MILITARY_DEFAULTS } from '@game/military';
 import { TERRITORY_DEFAULTS } from '@game/territory';
 
 /**
@@ -155,6 +156,27 @@ export const SPECIAL_KINDS: Readonly<Record<string, BuildKind>> = {
     rule: 'building',
     place: (c, r) => `guard-tower ${c} ${r}`,
     claims: TERRITORY_DEFAULTS.towerRadius,
+    reach: 0,
+  },
+  watchtower: {
+    id: 'watchtower',
+    art: 'watchtower',
+    name: 'Watchtower',
+    hint: `Claims far more land than a guard tower, once ${MILITARY_DEFAULTS.towerHold} soldiers stand in it. They come from a barracks`,
+    siteNote: 'It claims the land around it once it is built and its soldiers have come from a barracks.',
+    rule: 'building',
+    place: (c, r) => `watchtower ${c} ${r}`,
+    claims: MILITARY_DEFAULTS.towerRadius,
+    reach: 0,
+  },
+  barracks: {
+    id: 'barracks',
+    art: 'barracks',
+    name: 'Barracks',
+    hint: 'Turns free settlers into soldiers, one weapon each. It trains for empty places in watchtowers, and for the soldiers you tell it to keep ready',
+    siteNote: 'It trains soldiers once it is built and porters bring weapons.',
+    rule: 'building',
+    place: (c, r) => `barracks ${c} ${r}`,
     reach: 0,
   },
   charter: {

@@ -23,7 +23,7 @@ describe('needsText', () => {
     expect(needsText({ deposit: 'clay' }, name)).toBe(
       'Needs a clay deposit near a depot (it shows on the ground)',
     );
-    expect(needsText({ event: 'military' }, name)).toBe('Needs the military (not in the game yet)');
+    expect(needsText({ event: 'military' }, name)).toBe('Needs the Hamlet era (see Goals)');
     expect(needsText({}, name)).toBe('');
   });
 });

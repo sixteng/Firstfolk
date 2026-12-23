@@ -1,5 +1,5 @@
 {
-  "$note": "How the player UI groups things. buildMenu: the build menu's tabs, in order, each listing what it places. Ids are production building ids, or headquarters, house, depot, trade-house, guard-tower and charter. A building type no tab lists (a mod's, say) shows under Other. alerts: when the HUD warns; depotFullPercent is how full a store must be, lowGoods warns when all stores together hold fewer than below; stoppedDays is how long a building must be stopped (no tools, no workers, waiting) before the HUD warns; digDays warns when a mine, quarry or clay pit has no more days of digging left than that (a season is 8). Pictures: mods/base/art/icons/<id>.png, rendered by art/tools/icons.py.",
+  "$note": "How the player UI groups things. buildMenu: the build menu's tabs, in order, each listing what it places. Ids are production building ids, or headquarters, house, depot, trade-house, guard-tower, watchtower, barracks and charter. A building type no tab lists (a mod's, say) shows under Other. alerts: when the HUD warns; depotFullPercent is how full a store must be, lowGoods warns when all stores together hold fewer than below; stoppedDays is how long a building must be stopped (no tools, no workers, waiting) before the HUD warns; digDays warns when a mine, quarry or clay pit has no more days of digging left than that (a season is 8). Pictures: mods/base/art/icons/<id>.png, rendered by art/tools/icons.py.",
   "alerts": {
     "depotFullPercent": 95,
     "stoppedDays": 1,
@@ -26,7 +26,7 @@
         "charter"
       ]
     },
-    { "id": "borders", "name": "Borders", "items": ["guard-tower"] },
+    { "id": "borders", "name": "Borders", "items": ["guard-tower", "watchtower", "barracks"] },
     { "id": "housing", "name": "Housing", "items": ["headquarters", "house"] },
     {
       "id": "gathering",

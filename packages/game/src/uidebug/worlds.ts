@@ -47,6 +47,7 @@ const UI_MODULES = [
   'outcome',
   'roads',
   'territory',
+  'military',
 ];
 /** Console names that only read, besides modules' queries. */
 const READ_ONLY = new Set(['help', 'tick', 'hash', 'history', 'stats']);

@@ -3,6 +3,7 @@
  * the real UI on a played world (see uidebug/worlds.ts) and gets to its state
  * the way a player would; patches make the rarer states.
  */
+import type { PostSnapshot } from '@game/military';
 import { Status } from '@game/production';
 import { gameCatalog, statusText } from '../catalog';
 import { mountPlayerUi, type UiDriver, type UiOptions } from '../uidebug/playerUiHarness';
@@ -1147,6 +1148,33 @@ async function openTower(d: UiDriver, tower: { guards: number; network?: number 
   await open(d, must(d.things('guardTower')[0], 'guard tower'));
 }
 
+/** Put a finished watchtower or barracks on the map, a few tiles from the HQ, and open it. */
+async function openPost(
+  d: UiDriver,
+  over: Partial<PostSnapshot> & Pick<PostSnapshot, 'type'>,
+): Promise<void> {
+  const at = hq(d);
+  const tower = over.type === 'watchtower';
+  d.push((m) => {
+    m.military.posts.push({
+      id: 80,
+      site: 9080,
+      col: at.col + 12,
+      row: at.row,
+      built: true,
+      soldiers: 2,
+      coming: 0,
+      wanted: 2,
+      holding: tower,
+      network: at.info.network,
+      food: { units: 4, ticks: 14 * 600 },
+      ...(tower ? {} : { weapons: 1 }),
+      ...over,
+    });
+  });
+  await open(d, must(d.things('post')[0], 'post'));
+}
+
 /** The land under a thing was lost: `daysLeft` days before it falls to ruin. */
 const loseLand = (d: UiDriver, at: Thing, daysLeft: number) =>
   d.push((m) => {
@@ -1168,6 +1196,28 @@ const bordersPanel = stories(
       notes: 'It claims nothing, and a warning on the right says so.',
     }),
     ui('Guard tower out of reach', (d) => openTower(d, { guards: 0, network: -1 })),
+    ui('Watchtower', (d) => openPost(d, { type: 'watchtower' }), {
+      notes:
+        'Its stepper goes from 2 straight to 0: one soldier can’t hold it. The land it holds is marked on the map.',
+    }),
+    ui(
+      'Watchtower going hungry',
+      (d) => openPost(d, { type: 'watchtower', food: { units: 0, ticks: 0 }, desertsIn: 3 }),
+      { notes: 'The warning comes days before the first soldier deserts, and says the land goes too.' },
+    ),
+    ui(
+      'Watchtower without soldiers',
+      (d) => openPost(d, { type: 'watchtower', soldiers: 0, holding: false }),
+      {
+        notes: 'The warning on the right says why nobody comes: here there is no barracks.',
+      },
+    ),
+    ui('Barracks training a soldier', (d) =>
+      openPost(d, { type: 'barracks', recruit: { state: 'training', ticksLeft: 900 } }),
+    ),
+    ui('Barracks waiting for a weapon', (d) =>
+      openPost(d, { type: 'barracks', soldiers: 0, weapons: 0, recruit: { state: 'weapon' } }),
+    ),
     ui(
       'Building on lost land',
       async (d) => {

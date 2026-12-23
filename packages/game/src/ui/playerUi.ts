@@ -16,6 +16,7 @@ import {
   type LevelNeeds,
 } from './homesText';
 import { charterBody, charterRemoveText, CHARTER_CSS } from './charterPanel';
+import { foodText, postNote, postProblem, recruitText, soldierAlerts } from './soldiersText';
 import { borderAlerts, ruinText } from './borderText';
 import { ALERTS_CSS, createAlertList, type AlertItem } from './alertList';
 import { gameCatalog, statusText, type Catalog } from '../catalog';
@@ -791,7 +792,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       catalog.buildMenu,
       buildingTypes.map((t) => t.id),
       index.founded,
-      snap.territory?.enabled ? [] : ['guard-tower'],
+      // Without borders there is no land to hold, and nobody to arm.
+      snap.territory?.enabled ? [] : ['guard-tower', 'watchtower', 'barracks', 'weaponsmith'],
     );
   }
   /** Number keys pick a tab while the build menu is open. */
@@ -874,7 +876,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     const away = (snap.trade?.parties ?? [])
       .filter((p) => p.state !== 'gathering')
       .reduce((n, p) => n + p.settlers.have, 0);
-    pop += away;
+    const soldiers = snap.military?.soldiers ?? 0;
+    pop += away + soldiers;
     const onTheRoad = Math.floor((snap.logistics?.porters.length ?? 0) / 4);
     const finished = index.things.filter((t) => t.kind === 'building' && !isUnderConstruction(t));
     const noTools = finished.filter((t) => t.kind === 'building' && t.info.status === Status.NoTools).length;
@@ -891,6 +894,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       nets.length > 1 ? 'Settlers and home places, all networks:' : 'Settlers and home places:',
       ...nets.map((n) => `${netName(n.network)}: ${n.pop} / ${n.capacity}, ${n.free} free`),
       ...(away > 0 ? [`Away founding a trading post: ${away}`] : []),
+      ...(soldiers > 0
+        ? [`Soldiers: ${soldiers}. They eat, and count toward the settlers your homes allow`]
+        : []),
       ...growthLines(snap.population?.growth, snap.population?.food, snap.population?.reputation),
       ...(snap.population?.homes ? homesAlerts(snap.population.homes, goodName).map((a) => a.title) : []),
     ].join('\n');
@@ -1111,6 +1117,12 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       const thing = index.at(at.col, at.row);
       if (thing) showThing(thing);
     });
+    borders.push(
+      ...soldierAlerts(snap.military, (id) => {
+        const thing = index.things.find((t) => t.kind === 'post' && t.id === id);
+        if (thing) showThing(thing);
+      }),
+    );
     items.unshift(...borders.filter((a) => a.severity === 'danger'));
     items.push(...borders.filter((a) => a.severity !== 'danger'));
     const idle = index.things.filter((t) => t.kind === 'building' && noSpace(t.info));
@@ -1173,6 +1185,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       ...index.things.flatMap((t) => {
         if (t.kind === 'guardTower')
           return t.info.holding ? [] : pinOf(t, 'Guard tower without a guard: it claims no land', 'warn');
+        if (t.kind === 'post') {
+          const problem = postProblem(t.info, snap.military!);
+          if (problem) return pinOf(t, `${buildingName(t.info.type)}: ${problem.text}`, problem.severity);
+        }
         const lost = lostAt(t);
         if (lost !== null) return pinOf(t, `Outside your borders: ${lost}`, 'danger');
         if (t.kind === 'house') return t.info.cold ? pinOf(t, 'Cold home', 'warn') : [];
@@ -1228,6 +1244,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     const claims = snap.territory;
     if (selected?.kind === 'guardTower' && claims && !placing)
       for (const t of tilesAround(selected.col, selected.row, claims.towerRadius))
+        list.push({ ...t, style: 'claim' });
+    if (selected?.kind === 'post' && selected.info.type === 'watchtower' && snap.military && !placing)
+      for (const t of tilesAround(selected.col, selected.row, snap.military.towerRadius))
         list.push({ ...t, style: 'claim' });
     // Where founding parties are going to build.
     for (const p of snap.trade?.parties ?? [])
@@ -2372,6 +2391,68 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           'div',
           { class: 'actions' },
           removeButton(`remove-guard-tower ${p.id}`, 'Its land is given up, and what stands on it stops'),
+        ),
+      );
+    } else if (t.kind === 'post') {
+      const p = t.info;
+      const army = snap.military!;
+      const tower = p.type === 'watchtower';
+      const problem = postProblem(p, army);
+      const max = tower ? army.towerMax : army.barracksBeds;
+      // One soldier can't hold a tower: its stepper goes from the fewest who can to none.
+      const step = (by: number) => {
+        const n = p.wanted + by;
+        const to = tower && n < army.towerHold ? (by < 0 ? 0 : army.towerHold) : n;
+        return to === p.wanted || to < 0 || to > max ? null : `soldiers ${p.id} ${to}`;
+      };
+      const ticksPerDay = snap.time?.ticksPerDay ?? 600;
+      body.push(
+        el('div', { class: 'ff-title' }, buildingName(p.type), close),
+        picture(t),
+        ...(tower || problem
+          ? [
+              row(
+                'Status',
+                problem
+                  ? el('span', { class: 'warn' }, problem.text)
+                  : el('span', { class: 'good' }, `Holds the land ${army.towerRadius} tiles around`),
+              ),
+            ]
+          : []),
+        row(
+          tower ? 'Soldiers' : 'Keep ready',
+          stepper(`${p.soldiers} / ${p.wanted}`, step(-1), step(1)),
+          el('span', { class: 'dim' }, ` max ${max}${p.coming > 0 ? `, ${p.coming} on the way` : ''}`),
+        ),
+        ...(tower
+          ? []
+          : [row('Recruit', recruitText(p, ticksPerDay)), row('Weapons', String(p.weapons ?? 0))]),
+        ...(p.food ? [row('Food', foodText(p, ticksPerDay))] : []),
+        row(
+          'Network',
+          p.network >= 0
+            ? netTag(p.network)
+            : el('span', { class: 'warn' }, 'none: no depot reaches it, so nothing is brought'),
+        ),
+        el('div', { class: 'dim' }, postNote(p, army)),
+        el(
+          'div',
+          { class: 'actions' },
+          ...(!tower && p.soldiers > 0
+            ? [
+                button(
+                  'Dismiss one',
+                  `dismiss-soldier ${p.id}`,
+                  'A soldier goes back to being a settler. The weapon stays here, the training is lost',
+                ),
+              ]
+            : []),
+          removeButton(
+            `remove-post ${p.id}`,
+            tower
+              ? 'Its land is given up, and its soldiers go to a barracks or tower with room'
+              : 'Its soldiers go to a barracks or tower with room, or become settlers again',
+          ),
         ),
       );
     } else if (t.kind === 'charter') {

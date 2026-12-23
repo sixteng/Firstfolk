@@ -22,6 +22,7 @@ import { preloadIcons } from '../ui/icons';
 import { MapIndex, type Thing } from '../ui/placement';
 import { createPlayerUi, type PlayerUi } from '../ui/playerUi';
 import type { KnowledgeSnapshot } from '@game/knowledge';
+import type { MilitarySnapshot } from '@game/military';
 import type { TerritorySnapshot } from '@game/territory';
 import type { StoryContext } from './stories';
 import type { World, WorldName } from './worlds';
@@ -38,6 +39,7 @@ export interface UiModules {
   outcome: OutcomeSnapshot;
   roads: RoadsSnapshot;
   territory: TerritorySnapshot;
+  military: MilitarySnapshot;
   world: { rejections: BuildRejection[] };
 }
 
