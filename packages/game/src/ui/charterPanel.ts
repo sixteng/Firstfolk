@@ -38,7 +38,7 @@ export interface CharterHelpers {
 }
 
 const PRIORITY_HELP: Record<string, string> = {
-  low: 'Low: only what is left after workshops, construction and trade have asked',
+  low: 'Low: only what is left after workshops, construction, trade and the next day’s meals',
   normal: 'Normal: shares the stock with what others ask for',
   high: 'High: before others',
 };

@@ -74,9 +74,11 @@ export const CHARTER_DEFAULTS: CharterConfig = {
   construct: false,
 };
 
-/** What the Charter reads about the HQ. Provided by population (declared by eras, its first consumer). */
-interface HqNetwork {
+/** What the Charter reads about the HQ and its people. Provided by population (declared by eras, its first consumer). */
+interface Homes {
   hqNetwork(): number;
+  /** Units of a good that people who eat from the depots may take next dawn. */
+  nextMeals(network: number, good: string): number;
 }
 
 /** What other modules read about the Charter. */
@@ -126,7 +128,8 @@ type Ctx = ModuleContext<CharterConfig>;
 
 const net = (ctx: Ctx): NetworkService => ctx.service('network');
 const stores = (ctx: Ctx): StoresService => ctx.service('stores');
-const hqNetwork = (ctx: Ctx): number => (ctx.service('homes') as HqNetwork).hqNetwork();
+const homes = (ctx: Ctx): Homes => ctx.service('homes');
+const hqNetwork = (ctx: Ctx): number => homes(ctx).hqNetwork();
 
 const tierOf = (s: CharterState, ctx: Ctx): CharterTier | undefined => ctx.config.tiers[s.tier];
 
@@ -150,9 +153,12 @@ function feedNetwork(s: CharterState, ctx: Ctx): number {
   return ctx.config.hqNetworkOnly && n !== hqNetwork(ctx) ? -1 : n;
 }
 
-/** Units of a good that sites other than the Charter wait for (`open` counts its own unserved ones too, up to `asked`). */
+/**
+ * Units of a good that others wait for: sites (`open` counts the Charter's own
+ * unserved ones too, up to `asked`), and people who eat from the depots at dawn.
+ */
 const othersWait = (ctx: Ctx, network: number, good: string, asked: number): number =>
-  Math.max(0, (net(ctx).open?.(network, good) ?? 0) - asked);
+  Math.max(0, (net(ctx).open?.(network, good) ?? 0) - asked) + homes(ctx).nextMeals(network, good);
 
 /**
  * Units the Charter may order: stock above the floor, less what other sites

@@ -89,6 +89,25 @@ describe('the Charter', () => {
     expect(good(c, 'stone')).toMatchObject({ have: 0, coming: 0 });
   });
 
+  it('at low priority leaves the next day’s meals of people who eat from the depots', () => {
+    const { c, hq } = start();
+    placeNearHq(c, hq);
+    // Nobody needs a meal each day alone: a day on which some eat.
+    let meals = 0;
+    for (let day = 0; day < 9 && meals < 2; day++) {
+      c.exec('step 600');
+      meals = good(c, 'bread').others;
+    }
+    expect(meals).toBeGreaterThanOrEqual(2);
+    // Every food they eat is held for the whole need; what nobody eats is not.
+    expect(good(c, 'planks').others).toBe(0);
+    c.exec(`add-stock bread ${charter(c).floor + meals - good(c, 'bread').stock} ${hq.network}`);
+    c.exec('charter-approve bread all; step 100');
+    expect(good(c, 'bread')).toMatchObject({ coming: 0, have: 0, stock: charter(c).floor + meals });
+    c.exec('charter-priority high; step 60');
+    expect(good(c, 'bread').coming).toBe(meals);
+  });
+
   it('stops at an approved amount, and when the approval is taken back', () => {
     const { c, hq } = start();
     placeNearHq(c, hq);

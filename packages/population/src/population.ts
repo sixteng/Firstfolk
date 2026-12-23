@@ -859,6 +859,17 @@ function dinersOf(s: PopulationState, network: number, ctx: Ctx): number {
   return Math.max(0, diners);
 }
 
+/** Units of food a network's depot eaters take next dawn, and the settler-days they are owed for. */
+function mealsDue(
+  s: PopulationState,
+  network: number,
+  ctx: Ctx,
+): { diners: number; owed: number; meals: number } {
+  const diners = dinersOf(s, network, ctx);
+  const owed = (s.nets.get(network)?.mealAcc ?? 0) + diners;
+  return { diners, owed, meals: Math.floor(owed / ctx.config.food.mealDays) };
+}
+
 /** Dawn: people without a workplace that feeds them eat from their network's depots, as far as the food goes. */
 function depotMeals(s: PopulationState, ctx: Ctx): void {
   const { goods, mealDays } = ctx.config.food;
@@ -866,9 +877,7 @@ function depotMeals(s: PopulationState, ctx: Ctx): void {
   for (const n of sortedKeys(s.nets)) {
     if (n < 0) continue;
     const p = s.nets.get(n)!;
-    const diners = dinersOf(s, n, ctx);
-    const owed = (p.mealAcc ?? 0) + diners;
-    const meals = Math.floor(owed / mealDays);
+    const { diners, owed, meals } = mealsDue(s, n, ctx);
     p.mealAcc = owed - meals * mealDays;
     // A few people don't need a whole unit every day: they are as well fed as at the last meal.
     if (meals > 0) {
@@ -1719,6 +1728,10 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       hqNetwork() {
         const hq = hqHouse(s);
         return hq < 0 ? -1 : s.houseNetwork[hq]!;
+      },
+      nextMeals(network, good) {
+        const { depotMeals, goods } = ctx.config.food;
+        return depotMeals && goods.includes(good) ? mealsDue(s, network, ctx).meals : 0;
       },
     } satisfies HomesService,
   }),

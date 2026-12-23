@@ -4,7 +4,7 @@ import {
   type NetworkService,
   type WorkforceService,
 } from '@game/production';
-import { defineModule, Simulation, type DeepPartial } from '@game/sim';
+import { defineModule, Simulation, type DeepPartial, type Services } from '@game/sim';
 import { timeModule } from '@game/time';
 import { worldModule } from '@game/world';
 import { describe, expect, it } from 'vitest';
@@ -18,6 +18,7 @@ import {
 /** Stands in for production and logistics: reaches Workforce and sends depot events, like they would. */
 const probe = defineModule<
   {
+    homes: Services['homes'];
     workforce: WorkforceService;
     network: NetworkService;
     porters: Map<number, number>;
@@ -26,9 +27,10 @@ const probe = defineModule<
   object
 >({
   id: 'probe',
-  needs: ['network', 'workforce'],
+  needs: ['network', 'workforce', 'homes'],
   defaults: {},
   init: (ctx) => ({
+    homes: ctx.service('homes'),
     workforce: ctx.service('workforce'),
     network: ctx.service('network'),
     porters: new Map(),
@@ -643,10 +645,16 @@ describe('eating from the depots', () => {
     const work = t.site(6, 6);
     expect(t.workforce.claim(work, 4)).toBe(4);
     t.workforce.feedsWorkers?.(work);
-    const net = t.sim.stateOf<{ network: NetworkService }>('probe').network;
+    const { network: net, homes } = t.sim.stateOf<{ network: NetworkService; homes: Services['homes'] }>(
+      'probe',
+    );
     t.until(day(2));
     // Six of ten eat here, one unit each two days: 3 a day over two days, less the rest of an odd one.
     expect(net.stock(0, 'fish')).toBe(0);
+    // Tomorrow's three meals may be either food; nobody eats logs.
+    expect(homes.nextMeals(0, 'fish')).toBe(3);
+    expect(homes.nextMeals(0, 'bread')).toBe(3);
+    expect(homes.nextMeals(0, 'logs')).toBe(0);
     expect(net.stock(0, 'bread')).toBe(17);
     expect(snap(t).networks.find((n) => n.network === 0)!.food).toMatchObject({ stock: 17, unfed: 0 });
     expect(snap(t).food).toMatchObject({ stock: 17, eaters: 10, days: 3, unfed: 0 });

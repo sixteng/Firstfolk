@@ -58,6 +58,11 @@ export interface HomesService {
   housesByLevel(): number[];
   /** The network the HQ stands in, -1 while there is none. */
   hqNetwork(): number;
+  /**
+   * Units of a good that people who eat from a network's depots may take next
+   * dawn. The whole need for each food they eat, not a share; 0 for the rest.
+   */
+  nextMeals(network: number, good: string): number;
 }
 
 /** What eras reads about rations. Declared here by its consumer and provided by production. */
