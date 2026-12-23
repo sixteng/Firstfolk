@@ -1,6 +1,5 @@
 // Type-only: these interfaces are declared by their first consumer.
 import type { NetworkService, WorkforceService } from '@game/production';
-import type { LandService } from '@game/raiders';
 import {
   defineModule,
   intArg,
@@ -70,6 +69,29 @@ export const TERRITORY_DEFAULTS: TerritoryConfig = {
   planEvery: 20,
 };
 
+/** The player's land, and other modules' buildings that claim some (a watchtower with its soldiers). Provided by territory. */
+export interface LandService {
+  /** Off: this game has no borders. */
+  readonly enabled: boolean;
+  /** Where the player holds land: every tile within `radius` steps of a tile. Empty in a game without borders. */
+  claims(): { col: number; row: number; radius: number }[];
+  /** Finished guard towers. */
+  towers(): { col: number; row: number }[];
+  /** The finished building on this tile, with the site `site`, holds the land within `radius` tiles. */
+  hold(site: number, col: number, row: number, radius: number): void;
+  /**
+   * It holds its land no longer. While it stands (`gone` left out) it may win
+   * the land back, so it does not fall to ruin itself.
+   */
+  giveUp(site: number, gone?: boolean): void;
+}
+
+declare module '@game/sim' {
+  interface Services {
+    land: LandService;
+  }
+}
+
 /** All territory state. Guard towers are parallel arrays by tower id; ids are never reused. */
 export interface TerritoryState {
   /** Whose land each tile is. */
@@ -101,6 +123,8 @@ export interface TerritoryState {
   foodOrder?: string[];
   /** Trading posts founding parties set up, each with its depot's site: they hold their land while they stand. Absent until the first. */
   outposts?: { site: number; col: number; row: number }[];
+  /** Other modules' buildings that hold land, or did and still stand. Absent until the first. */
+  forts?: { site: number; col: number; row: number; radius: number; holding: number }[];
   /**
    * Buildings on lost land, in the order lost: tile, the time of day it was
    * lost and the dawns since.
@@ -142,6 +166,7 @@ function eachWithin(
 function claimed(s: TerritoryState, ctx: Ctx, col: number, row: number): boolean {
   if (s.hqCol >= 0 && within(col, row, s.hqCol, s.hqRow, ctx.config.hqRadius)) return true;
   for (const o of s.outposts ?? []) if (within(col, row, o.col, o.row, ctx.config.outpostRadius)) return true;
+  for (const f of s.forts ?? []) if (f.holding && within(col, row, f.col, f.row, f.radius)) return true;
   for (let p = 0; p < s.site.length; p++)
     if (s.holding[p] && within(col, row, s.col[p]!, s.row[p]!, ctx.config.towerRadius)) return true;
   return false;
@@ -168,6 +193,7 @@ function release(s: TerritoryState, ctx: Ctx, col: number, row: number, radius: 
     if (!isCentre(s.footprint.get(c, r))) return;
     // A finished tower can always be manned again: it stays, and wins its land back.
     if (s.site.some((site, p) => site >= 0 && s.built[p] && s.col[p] === c && s.row[p] === r)) return;
+    if (s.forts?.some((f) => f.col === c && f.row === r)) return;
     s.lostCol.push(c);
     s.lostRow.push(r);
     s.lostAt.push(ctx.service('time').date().tickOfDay);
@@ -319,7 +345,7 @@ export interface GuardTowerSnapshot {
 
 export interface TerritorySnapshot {
   enabled: boolean;
-  /** Where land is claimed: the HQ first, then the outposts, then the guard towers that hold theirs. */
+  /** Where land is claimed: the HQ first, then the outposts, then watchtowers and guard towers that hold theirs. */
   claims: { col: number; row: number; radius: number }[];
   towers: GuardTowerSnapshot[];
   /** Buildings on lost land, and the days (rounded up) before they fall to ruin. */
@@ -335,6 +361,7 @@ function claimsOf(s: TerritoryState, ctx: Ctx): TerritorySnapshot['claims'] {
   const { hqRadius, outpostRadius, towerRadius } = ctx.config;
   const claims = s.hqCol >= 0 ? [{ col: s.hqCol, row: s.hqRow, radius: hqRadius }] : [];
   for (const o of s.outposts ?? []) claims.push({ col: o.col, row: o.row, radius: outpostRadius });
+  for (const f of s.forts ?? []) if (f.holding) claims.push({ col: f.col, row: f.row, radius: f.radius });
   for (let p = 0; p < s.site.length; p++)
     if (s.site[p]! >= 0 && s.holding[p]) claims.push({ col: s.col[p]!, row: s.row[p]!, radius: towerRadius });
   return claims;
@@ -433,6 +460,22 @@ export const territoryModule = defineModule<TerritoryState, TerritoryConfig>({
       claims: () => claimsOf(s, ctx),
       towers: () =>
         s.site.flatMap((site, p) => (site >= 0 && s.built[p] ? [{ col: s.col[p]!, row: s.row[p]! }] : [])),
+      enabled: ctx.config.enabled,
+      hold(site, col, row, radius) {
+        let f = s.forts?.find((x) => x.site === site);
+        if (!f) (s.forts ??= []).push((f = { site, col, row, radius, holding: 0 }));
+        if (f.holding) return;
+        f.holding = 1;
+        claim(s, ctx, col, row, radius);
+      },
+      giveUp(site, gone) {
+        const f = s.forts?.find((x) => x.site === site);
+        if (!f) return;
+        if (gone) s.forts = s.forts!.filter((x) => x !== f);
+        if (!f.holding) return;
+        f.holding = 0;
+        release(s, ctx, f.col, f.row, f.radius);
+      },
     } satisfies LandService,
   }),
 
@@ -606,6 +649,11 @@ export const territoryModule = defineModule<TerritoryState, TerritoryConfig>({
     if (s.outposts) {
       h.string('outposts').u32(s.outposts.length);
       for (const o of s.outposts) h.i32(o.site).i32(o.col).i32(o.row);
+    }
+    // Only games with a watchtower that has held land.
+    if (s.forts) {
+      h.string('forts').u32(s.forts.length);
+      for (const f of s.forts) h.i32(f.site).i32(f.col).i32(f.row).i32(f.radius).i32(f.holding);
     }
   },
 

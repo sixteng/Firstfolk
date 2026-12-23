@@ -9,7 +9,7 @@ function either(words: readonly string[], joiner: string): string {
 /** Milestones in words: what reaching them takes. */
 const EVENTS: Record<string, string> = {
   'second-network': 'a second depot network (a depot whose area touches none of the others)',
-  military: 'the military (not in the game yet)',
+  military: 'the Hamlet era (see Goals)',
 };
 
 const capitalized = (id: string) => `${id.charAt(0).toUpperCase()}${id.slice(1)}`;

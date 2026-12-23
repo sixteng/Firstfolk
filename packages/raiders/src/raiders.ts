@@ -3,6 +3,7 @@ import type { PathfindingService } from '@game/pathfinding';
 import type {} from '@game/production';
 import type { MilestoneService } from '@game/roads';
 import { defineModule, isInt, maxArgs, type Hasher, type ModuleContext } from '@game/sim';
+import type { LandService } from '@game/territory';
 import type {} from '@game/time';
 import {
   FOOTPRINT_LAYER,
@@ -12,7 +13,7 @@ import {
   type DenseLayerReader,
   type Offset,
 } from '@game/world';
-import type { LandService, Storeroom, StoreroomService, WorkplaceService } from './interfaces';
+import type { Storeroom, StoreroomService, WorkplaceService } from './interfaces';
 
 /** Every number is data (mods/base/mod.json `raiders`). */
 export interface RaidersConfig {

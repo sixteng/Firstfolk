@@ -249,7 +249,7 @@ export const RULE_OPTIONS: readonly RuleOption[] = [
   {
     key: 'borders',
     label: 'Borders',
-    help: 'You build only on your own land: around the headquarters, and around guard towers with a guard in them. Off: build anywhere, no guard towers.',
+    help: 'You build only on your own land: around the headquarters, around guard towers with a guard in them, and around watchtowers with soldiers. Off: build anywhere, no towers and no soldiers.',
   },
   {
     key: 'spoilage',
@@ -283,6 +283,7 @@ export function rulesConfig(rules: Partial<GameRules> | undefined): ConfigLayer 
       reputation: { lossPoints: 0 },
     };
     layer['territory'] = { ...layer['territory'], guardMeals: false };
+    layer['military'] = { meals: false };
   }
   if (!r.risingNeeds)
     layer['population'] = {

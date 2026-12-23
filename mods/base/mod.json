@@ -113,7 +113,8 @@
             "salt-works",
             "prospector",
             "mountain-depot",
-            "guard-tower"
+            "guard-tower",
+            "watchtower"
           ],
           "only": ["mountain-depot"],
           "maxSlope": 4
@@ -336,12 +337,13 @@
         { "good": "bread", "amount": 75 },
         { "good": "fish", "amount": 20 }
       ],
-      "firstGoods": ["fish", "bread", "meat", "preserved-food"],
+      "firstGoods": ["fish", "bread", "meat", "preserved-food", "weapons"],
       "defaultMin": 20,
       "defaultMax": 20,
       "lineDefaults": [
         { "good": "wheat", "min": 120, "max": 120 },
-        { "good": "bread", "min": 40, "max": 60 }
+        { "good": "bread", "min": 40, "max": 60 },
+        { "good": "weapons", "min": 2, "max": 4 }
       ],
       "porterSpeed": 10,
       "crowdPercent": 25,
@@ -512,6 +514,23 @@
           "ticks": 240
         },
         {
+          "kind": "barracks",
+          "cost": [
+            { "good": "planks", "amount": 4 },
+            { "good": "stone", "amount": 4 },
+            { "good": "bricks", "amount": 2 }
+          ],
+          "ticks": 480
+        },
+        {
+          "kind": "watchtower",
+          "cost": [
+            { "good": "planks", "amount": 4 },
+            { "good": "stone", "amount": 4 }
+          ],
+          "ticks": 420
+        },
+        {
           "kind": "trade-house",
           "cost": [
             { "good": "planks", "amount": 3 },
@@ -628,7 +647,9 @@
     "unlocks": {
       "rules": [
         { "building": "trade-house", "event": "rank-hamlet" },
-        { "building": "trading-post", "event": "rank-hamlet" }
+        { "building": "trading-post", "event": "rank-hamlet" },
+        { "building": "barracks", "event": "military" },
+        { "building": "watchtower", "event": "military" }
       ]
     },
     "charter": {
@@ -778,6 +799,23 @@
       "wreckFrom": 3,
       "wreckRadius": 8,
       "speed": 10
+    },
+    "military": {
+      "after": "rank-hamlet",
+      "weapon": "weapons",
+      "trainTicks": 1800,
+      "barracksBeds": 6,
+      "towerRadius": 15,
+      "towerHold": 2,
+      "towerWanted": 2,
+      "towerMax": 4,
+      "meals": true,
+      "food": ["bread", "fish", "meat", "preserved-food"],
+      "mealTicks": 4800,
+      "larder": 2,
+      "desertDays": 3,
+      "speed": 10,
+      "construct": true
     },
     "outcome": {
       "stalledDays": 8,

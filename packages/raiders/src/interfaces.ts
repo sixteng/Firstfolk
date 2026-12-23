@@ -1,13 +1,5 @@
 /** What the raiders module needs from the rest of the game, declared by its one consumer. */
 
-/** Provided by territory. */
-export interface LandService {
-  /** Where the player holds land: every tile within `radius` steps of a tile. Empty in a game without borders. */
-  claims(): { col: number; row: number; radius: number }[];
-  /** Finished guard towers. */
-  towers(): { col: number; row: number }[];
-}
-
 /** A depot or warehouse as someone outside sees it. */
 export interface Storeroom {
   site: number;
@@ -33,7 +25,6 @@ export interface WorkplaceService {
 
 declare module '@game/sim' {
   interface Services {
-    land: LandService;
     storerooms: StoreroomService;
     workplaces: WorkplaceService;
   }

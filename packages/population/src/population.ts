@@ -406,6 +406,8 @@ export interface PopulationState {
   homeless?: { col: number; row: number; dawns: number };
   /** Settlers out with founding parties: in no network until they move in or come home. Absent when none are. */
   away?: number;
+  /** Settlers serving as soldiers: in no network until dismissed. Absent when none do. */
+  soldiers?: number;
   /** Losses not yet forgotten, oldest first. Absent until the first. */
   losses?: ReputationLoss[];
   /** Rising needs, per house. Absent in games without them. */
@@ -641,9 +643,9 @@ function bedsByLevel(s: PopulationState, ctx: Ctx): number[] {
   return out;
 }
 
-/** The player's settlers: in networks, walking to one, or out with a founding party. */
+/** The player's settlers: in networks, walking to one, out with a founding party, or soldiers. */
 function townSize(s: PopulationState): number {
-  let settlers = s.away ?? 0;
+  let settlers = outside(s);
   for (const [n, p] of s.nets) if (n >= 0) settlers += p.pop + p.incoming;
   return settlers;
 }
@@ -1066,7 +1068,8 @@ const foodDays = (stock: number, eaters: number, cfg: PopulationConfig): number 
 function foodInfo(s: PopulationState, ctx: Ctx): FoodInfo {
   const cfg = ctx.config;
   let stock = 0;
-  let eaters = hqHouse(s) < 0 ? 0 : cfg.hqBuilders;
+  // Soldiers eat out of the same depots, though not in them.
+  let eaters = (hqHouse(s) < 0 ? 0 : cfg.hqBuilders) + (s.soldiers ?? 0);
   let unfed = 0;
   for (const n of sortedKeys(s.nets)) {
     if (n < 0) continue;
@@ -1738,6 +1741,15 @@ function firstHouse(s: PopulationState, network: number): number {
   return -1;
 }
 
+/** Settlers of the player's who belong to no network: founding parties and soldiers. */
+const outside = (s: PopulationState): number => (s.away ?? 0) + (s.soldiers ?? 0);
+
+/** Soldiers no longer serve. */
+function stopServing(s: PopulationState, count: number): void {
+  s.soldiers = Math.max(0, (s.soldiers ?? 0) - count);
+  if (s.soldiers === 0) delete s.soldiers;
+}
+
 /** A founding party's settlers belong to a network again. */
 function backFromAway(s: PopulationState, network: number, count: number, clothed: number): void {
   const p = pool(s, network);
@@ -2036,6 +2048,34 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
         s.away = (s.away ?? 0) + going;
         return clothed;
       },
+      enlist(site) {
+        const rec = s.sites.get(site);
+        if (!rec || rec.workers === 0) return null;
+        const p = pool(s, rec.network);
+        const clothed = p.pop > 0 && p.clothed * 2 >= p.pop ? 1 : 0;
+        this.release(site, 1);
+        p.pop--;
+        p.clothed = Math.min(p.pop, p.clothed - clothed);
+        s.soldiers = (s.soldiers ?? 0) + 1;
+        return clothed;
+      },
+      dismiss(site, clothed) {
+        stopServing(s, 1);
+        const own = ctx.service('network').networkOf(site);
+        const hq = hqHouse(s);
+        const p = pool(s, own >= 0 || hq < 0 ? own : s.houseNetwork[hq]!);
+        p.pop++;
+        p.clothed += clothed;
+      },
+      desert(site) {
+        let town = outside(s);
+        for (const n of sortedKeys(s.nets)) if (n >= 0) town += s.nets.get(n)!.pop;
+        stopServing(s, 1);
+        s.leftTotal++;
+        loseReputation(s, { hungry: 1 }, town, ctx);
+        const network = ctx.service('network').networkOf(site);
+        ctx.emit('population/left', { network, count: 1, moved: 0, cold: 0, hungry: 1 });
+      },
       settle({ site, col, row, beds, count, clothed }) {
         const h = addHouse(s, col, row, Math.max(1, beds), ctx, site);
         backFromAway(s, s.houseNetwork[h]!, count, clothed);
@@ -2071,7 +2111,7 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
         let total = 0;
         for (const p of s.nets.values()) total += p.pop;
         for (const c of s.migrantCount) total += c;
-        return total + (s.away ?? 0);
+        return total + outside(s);
       },
       networks: () => sortedKeys(s.nets).filter((n) => n >= 0 && firstHouse(s, n) >= 0),
       hqPeople() {
@@ -2546,6 +2586,7 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
     }
     // Only while a founding party is out.
     if (s.away) h.string('away').i32(s.away);
+    if (s.soldiers) h.string('soldiers').i32(s.soldiers);
     // Only games where people eat from the depots, or have left over hunger or cold.
     const fed = sites.filter((site) => s.sites.get(site)!.feeds);
     if (fed.length > 0) h.string('feeds').u32(fed.length);

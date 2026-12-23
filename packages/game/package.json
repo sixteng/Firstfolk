@@ -15,6 +15,7 @@
     "@game/history": "*",
     "@game/knowledge": "*",
     "@game/logistics": "*",
+    "@game/military": "*",
     "@game/mod-base": "*",
     "@game/outcome": "*",
     "@game/pathfinding": "*",

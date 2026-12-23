@@ -269,6 +269,16 @@
     "hash": "c46ecf9618aa320d",
     "placeholder": false
   },
+  "watchtower": {
+    "kind": "building",
+    "hash": "stand-in",
+    "placeholder": true
+  },
+  "barracks": {
+    "kind": "building",
+    "hash": "stand-in",
+    "placeholder": true
+  },
   "guard-tower": {
     "kind": "building",
     "hash": "stand-in",

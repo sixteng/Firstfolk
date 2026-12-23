@@ -12,6 +12,7 @@
     "@game/production": "*",
     "@game/roads": "*",
     "@game/sim": "*",
+    "@game/territory": "*",
     "@game/time": "*",
     "@game/world": "*"
   }

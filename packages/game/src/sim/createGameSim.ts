@@ -1,6 +1,7 @@
 import { historyModule } from '@game/history';
 import { knowledgeModule } from '@game/knowledge';
 import { logisticsModule } from '@game/logistics';
+import { militaryModule } from '@game/military';
 import { outcomeModule } from '@game/outcome';
 import { pathfindingModule } from '@game/pathfinding';
 import { populationModule } from '@game/population';
@@ -46,6 +47,9 @@ export { baseGameMods, type GameMod } from './gameMods';
  * Milestones (from unlocks) says the era has come.
  * Territory right after Population: it mans guard towers (Network, Workforce)
  * and tells the modules whose buildings stand on lost land through events.
+ * Military late: it orders weapons and food from Network, takes recruits from
+ * Workforce, claims land for watchtowers through Land (from territory) and
+ * opens once Milestones says so.
  * Raiders last: they look at the player's land, stores and workplaces (Land,
  * Storerooms, Workplaces) and grow once Milestones says the town has.
  */
@@ -76,6 +80,7 @@ export function gameModules(mods: readonly GameMod[]): AnyModule[] {
     historyModule,
     erasModule,
     roadsModule,
+    militaryModule,
     raidersModule,
   ];
 }

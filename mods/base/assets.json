@@ -123,6 +123,24 @@
         "size": [2.2, 0.7, 2]
       }
     },
+    "watchtower": {
+      "$note": "Stand-in: a taller, broader tower than the guard tower's until it has a model of its own.",
+      "placeholder": {
+        "shape": "house",
+        "roof": "roof_tile",
+        "sign": "log_end",
+        "size": [2, 4.6, 2]
+      }
+    },
+    "barracks": {
+      "$note": "Stand-in: a long low house until it has a model of its own.",
+      "placeholder": {
+        "shape": "house",
+        "roof": "roof_tile",
+        "sign": "plank_dark",
+        "size": [3, 1.7, 2.2]
+      }
+    },
     "trade-house": {
       "placeholder": {
         "shape": "house",

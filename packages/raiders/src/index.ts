@@ -6,4 +6,4 @@ export {
   type RaidersState,
   type RaidNews,
 } from './raiders';
-export type { LandService, StoreroomService, WorkplaceService } from './interfaces';
+export type { StoreroomService, WorkplaceService } from './interfaces';

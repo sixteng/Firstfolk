@@ -9,7 +9,6 @@
   },
   "dependencies": {
     "@game/production": "*",
-    "@game/raiders": "*",
     "@game/sim": "*",
     "@game/time": "*",
     "@game/world": "*"

@@ -17,7 +17,7 @@ export function borderAlerts(
     out.push({
       id: 'lost-land',
       text: `${lost.length} ${lost.length === 1 ? 'building' : 'buildings'} outside your borders`,
-      detail: `Stopped. ${lost.length === 1 ? 'It' : 'The first'} ${ruinText(first.daysLeft)}, unless a guard tower wins the land back.`,
+      detail: `Stopped. ${lost.length === 1 ? 'It' : 'The first'} ${ruinText(first.daysLeft)}, unless a tower wins the land back.`,
       severity: 'danger',
       actionLabel: 'Show the building',
       action: () => show(first),
