@@ -343,6 +343,8 @@ export interface BuildingSnapshot {
   area?: { col: number; row: number };
   /** Recipes the player switched off, by id. Left out when none. */
   recipesOff?: string[];
+  /** A finished mine, quarry or pit: digs left in its reach before the deposit is used up. */
+  digsLeft?: number;
 }
 
 /** Another module's site while it is being built. */
@@ -2061,7 +2063,11 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     snapshot(s, ctx): ProductionSnapshot {
       const buildings: BuildingSnapshot[] = [];
       for (let b = 0; b < s.type.length; b++)
-        if (s.type[b] !== REMOVED) buildings.push(buildingInfo(s, b, ctx.config));
+        if (s.type[b] !== REMOVED) {
+          const info = buildingInfo(s, b, ctx.config);
+          const left = s.built[b]! < 0 ? digsLeft(s, b, ctx) : null;
+          buildings.push(left === null ? info : { ...info, digsLeft: left });
+        }
       const sites: SiteSnapshot[] = [];
       for (let c = 0; c < s.cSite.length; c++) if (s.cSite[c]! >= 0) sites.push(siteInfo(s, c, ctx.config));
       const extensionsOpen = ctx.config.extensions
@@ -2073,6 +2079,17 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
       return { buildings, extensionsOpen, sites };
     },
   });
+}
+
+/** Digs left in reach of a building that works a deposit, or null for any other. */
+function digsLeft(s: ProductionState, b: number, ctx: Ctx): number | null {
+  const resources = ctx.service('resources');
+  const at = s.areas?.get(b) ?? { col: s.col[b]!, row: s.row[b]! };
+  for (const r of s.tables.buildings[s.type[b]!]!.recipes) {
+    const left = r.resource ? (resources.left?.(r.resource, at.col, at.row) ?? null) : null;
+    if (left !== null) return left;
+  }
+  return null;
 }
 
 type Cost = { goods: { good: string; amount: number }[]; ticks: number };

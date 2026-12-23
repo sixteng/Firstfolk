@@ -115,7 +115,9 @@ packages/
              status, goods in stock, made and used) for the Statistics window
              (query `daily-stats`). Unhashed: statistics never change a hash.
   resources/ Resources module: gives production the map's resources (deposits that
-             run dry, trees to fell, fish stocks per water body, winter ice). A
+             run dry, trees to fell, fish stocks per water body, winter ice). How
+             much deposits hold is World's `generation.depositPercent` (difficulty
+             changes it); a save keeps the size it started with (`startedWith`). A
              source's areaRange says how far a work area may move (`work-area`).
   renderer/  Renderer interface and the three.js implementation: terrain with
              worn paths, buildings with construction stages, porters and their

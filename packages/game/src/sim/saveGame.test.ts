@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { WorldSnapshot } from '@game/world';
+import type { TerritorySnapshot } from '@game/territory';
+import type { WorldSnapshot, WorldState } from '@game/world';
 import { hashHex } from '../console/simConsole';
 import { runHeadless } from '../headless/runHeadless';
 import { encodeMapCode, MAP_OPTIONS, NORMAL_MAP, parseMapCode, type MapSettings } from './mapSettings';
+import { difficultyConfig, type Difficulty } from './difficulty';
+import { worldFingerprint } from './worldFingerprint';
 import { checkSave, restoreGame, saveGame, startGame, type GameSetup, type SaveGame } from './saveGame';
 
 const SMALL: MapSettings = { ...NORMAL_MAP, size: 0 };
@@ -147,6 +150,74 @@ describe('save and load', () => {
     expect(checkSave(save).problem).toBeNull();
     expect(checkSave({ ...save, map: { ...SMALL, size: 9 } }).problem).toContain('map settings');
     expect(checkSave({ ...save, commands: [{ type: 'x' }] }).problem).toContain('broken command');
+  });
+});
+
+describe('the land a game was made with', () => {
+  const landOf = (save: SaveGame) => {
+    const { game } = restoreGame(save);
+    const { hqRadius } = game.sim.snapshot().modules['territory'] as TerritorySnapshot;
+    const world = game.sim.stateOf<WorldState>('world');
+    const start = world.starts[0]!;
+    let stone = 0;
+    for (let row = start.row - 12; row <= start.row + 12; row++)
+      for (let col = start.col - 12; col <= start.col + 12; col++) {
+        const d = world.deposits.get(col, row);
+        if (d !== undefined && d >>> 16 === 0) stone += d & 0xffff;
+      }
+    return { hqRadius, stone };
+  };
+
+  it('is smaller deposits and a smaller home today, and stays in the save', () => {
+    const setup = { seed: 4242, map: SMALL };
+    const { game, console } = playSome(setup, 10);
+    const save = saveGame(setup, game, console);
+    expect(save.startedWith).toEqual({ depositPercent: 20, startStonePercent: 25, hqRadius: 19 });
+    expect(landOf(save).hqRadius).toBe(19);
+  });
+
+  it('comes back as it was for a save from before the change', () => {
+    const setup = { seed: 4242, map: SMALL };
+    const before = { ...setup, startedWith: { depositPercent: 100, startStonePercent: 100, hqRadius: 30 } };
+    const { game, console } = playSome(before, 10);
+    const { startedWith: _, ...old } = JSON.parse(
+      JSON.stringify(saveGame(before, game, console)),
+    ) as SaveGame;
+    const { save, problem } = checkSave(old);
+    expect(problem).toBeNull();
+    expect(save!.startedWith).toEqual({ depositPercent: 100, startStonePercent: 100, hqRadius: 30 });
+    const restored = restoreGame(save!);
+    expect(restored.mode).toBe('state');
+    expect(restored.hash).toBe(save!.hash);
+    const now = startGame(setup);
+    const then = landOf(save!);
+    const today = landOf(saveGame(setup, now.game, now.console));
+    expect(then.hqRadius).toBe(30);
+    expect(then.stone).toBeGreaterThan(today.stone * 10);
+    // Saved again, it still knows.
+    expect(saveGame(save!, restored.game, restored.console).startedWith).toEqual(save!.startedWith);
+  });
+
+  it('is the very map those saves were made on (the map pinned before the change)', () => {
+    const startedWith = { depositPercent: 100, startStonePercent: 100, hqRadius: 30 };
+    const map = worldFingerprint({ seed: 1, map: { ...NORMAL_MAP }, startedWith }, 0);
+    expect(map.chunks).toBe('df9b6d44');
+  }, 30_000);
+
+  it('rejects broken sizes', () => {
+    const setup = { seed: 1, map: SMALL };
+    const { game, console } = startGame(setup);
+    const save = saveGame(setup, game, console);
+    for (const startedWith of [null, {}, { ...save.startedWith, depositPercent: 0 }, { depositPercent: 20 }])
+      expect(checkSave({ ...save, startedWith }).problem).toContain('deposit or border');
+  });
+
+  it('holds more on Easy than on Normal, and less on Hard', () => {
+    const percent = (d: Difficulty) =>
+      (difficultyConfig(d)['world'] as { generation?: { depositPercent: number } } | undefined)?.generation
+        ?.depositPercent ?? 20;
+    expect(percent('easy')).toBeGreaterThan(percent('normal'));
+    expect(percent('hard')).toBeLessThan(percent('normal'));
   });
 });
 

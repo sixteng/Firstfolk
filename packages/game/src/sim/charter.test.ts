@@ -14,6 +14,8 @@ const flat = {
     population: { constructHouses: false },
     logistics: { constructDepots: false, connectDepots: false },
     charter: { construct: false },
+    // Room on the player's land for a second network.
+    territory: { hqRadius: 30 },
   },
 };
 
