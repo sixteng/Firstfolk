@@ -140,6 +140,12 @@ export interface LogisticsState {
    */
   dOver?: number[];
   /**
+   * Depot sites that a search found no way to: site * 65536 + the depot it
+   * started from → the tick to look again. A failed search covers half the
+   * land around, so it must not run every tick. Absent until one first fails.
+   */
+  noWay?: Map<number, number>;
+  /**
    * Per depot while it waits for its upgrade's goods: units still to come, per
    * entry of the next level's upgradeCost. Empty otherwise. Absent until the
    * first upgrade that costs something.
@@ -570,6 +576,9 @@ function depotPath(s: LogisticsState, ctx: Ctx, from: number, to: number): Int32
   return pf(ctx).route(profileOf(ctx), s.dCol[from]!, s.dRow[from]!, col, row);
 }
 
+/** Ticks before looking again for a way to a depot site that had none: a day. */
+const NO_WAY_TICKS = 600;
+
 /** The way from depot d to a site: its cost field, or a route when the site lies beyond it. */
 function pathToSite(s: LogisticsState, ctx: Ctx, d: number, site: number): Int32Array | null {
   const field = s.fields[d];
@@ -577,7 +586,16 @@ function pathToSite(s: LogisticsState, ctx: Ctx, d: number, site: number): Int32
   const row = s.sRow[site]!;
   if (field && field.costAt(col, row) >= 0) return field.pathFromOrigin(col, row);
   if (!buildingDepot(s, site)) return null;
-  return pf(ctx).route(profileOf(ctx), s.dCol[d]!, s.dRow[d]!, col, row);
+  const key = site * 65536 + d;
+  if ((s.noWay?.get(key) ?? 0) > ctx.tick) return null;
+  const way = pf(ctx).route(profileOf(ctx), s.dCol[d]!, s.dRow[d]!, col, row);
+  if (way) s.noWay?.delete(key);
+  else {
+    const failed = (s.noWay ??= new Map());
+    for (const k of [...failed.keys()]) if (!buildingDepot(s, Math.floor(k / 65536))) failed.delete(k);
+    failed.set(key, ctx.tick + NO_WAY_TICKS);
+  }
+  return way;
 }
 
 /** Longest network name the player may give. */
@@ -1490,7 +1508,10 @@ function startFetch(
 function linkCost(s: LogisticsState, a: number, b: number): number {
   const ab = s.fields[a]?.costAt(s.dCol[b]!, s.dRow[b]!) ?? -1;
   const ba = s.fields[b]?.costAt(s.dCol[a]!, s.dRow[a]!) ?? -1;
-  if (ab < 0 || ba < 0) return -1;
+  // A way that goes round something may lie outside the smaller depot's field
+  // only; it can be walked both ways all the same.
+  if (ab < 0) return ba;
+  if (ba < 0) return ab;
   return Math.floor((ab + ba) / 2);
 }
 
@@ -3203,6 +3224,11 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       }),
     );
     if (rules.length > 0) ints(rules);
+    // Likewise only depot sites nobody found a way to.
+    if (s.noWay && s.noWay.size > 0) {
+      h.string('noWay');
+      for (const k of [...s.noWay.keys()].sort((a, b) => a - b)) h.f64(k).i32(s.noWay.get(k)!);
+    }
     // Likewise only stores being emptied because they got too full.
     if (s.dOver?.includes(1)) {
       h.string('over');

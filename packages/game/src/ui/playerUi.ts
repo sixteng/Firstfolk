@@ -62,6 +62,7 @@ import {
   reputationChip,
   supplyChip,
 } from './outcomeText';
+import { digDaysLeft, diggingAlerts, digText, runningOut, type Digger } from './digging';
 import { stoppedAlert, StoppedTracker } from './stoppedBuildings';
 import { NETWORK_CSS, networkNamer, networkSwatch, networkTag, type NetworkNamer } from './networkNames';
 import type { BuildRejection, WorldSnapshot } from '@game/world';
@@ -973,6 +974,30 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   const isHungry = (t: Thing) => (t.kind === 'building' || t.kind === 'guardTower') && t.info.hungry === true;
   /** The warnings: what runs low (outcome), an empty HQ, cold homes. A click goes to what it is about. */
   const stoppedTracker = new StoppedTracker();
+  /** Every mine, quarry and pit that digs a deposit which runs out. */
+  function diggers(): Digger[] {
+    return index.things.flatMap((t) => {
+      if (t.kind !== 'building' || t.info.digsLeft === undefined) return [];
+      const b = t.info;
+      const res = resourceOfType(b.type, catalog, resourceInfo);
+      const recipe = catalog.recipes(b.type).find((r) => r.resource === res?.name);
+      if (!res || !recipe) return [];
+      const at = b.area ?? { col: b.col, row: b.row };
+      return [
+        {
+          id: b.id,
+          name: buildingName(b.type),
+          col: at.col,
+          row: at.row,
+          resource: res.name,
+          reach: res.reach,
+          digsLeft: b.digsLeft!,
+          workersWanted: b.workersWanted,
+          workTicks: recipe.workTicks,
+        },
+      ];
+    });
+  }
   /** Which stopped building a click on the alert shows next. */
   let stoppedCursor = 0;
   function renderAlerts(cold: number, finished: number): void {
@@ -1063,6 +1088,16 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       });
     const ticksPerDay = snap.time?.ticksPerDay ?? 600;
     const tick = snap.time?.tick ?? 0;
+    const digging = diggers();
+    items.push(
+      ...diggingAlerts(digging, ticksPerDay, rules.digDays, (id) => {
+        const thing = index.things.find((t) => t.kind === 'building' && t.id === id);
+        if (thing) showThing(thing);
+      }),
+    );
+    const dugOutSoon = new Map(
+      runningOut(digging, ticksPerDay, rules.digDays).map((r) => [r.digger.id, r.days]),
+    );
     stoppedTracker.update(
       index.things.flatMap((t) =>
         // Buildings on lost land have a warning of their own.
@@ -1106,6 +1141,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         if (t.kind === 'house') return t.info.cold ? pinOf(t, 'Cold home', 'warn') : [];
         if (t.kind !== 'building') return [];
         if (noSpace(t.info)) return pinOf(t, 'Forester: no space to plant', 'warn');
+        const days = dugOutSoon.get(t.id);
+        if (days !== undefined && !stoppedIds.has(t.id))
+          return pinOf(t, `${buildingName(t.info.type)}: ${digText(t.info.digsLeft ?? 0, days)}`, 'warn');
         return stoppedIds.has(t.id)
           ? pinOf(
               t,
@@ -1204,6 +1242,13 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           radius === null ? null : { ...hover, radius, unserved: reachAt(hover.col, hover.row, radius) },
         ),
       );
+      // The headquarters: the edge of the land it would claim, so the player sees what lies inside.
+      if (placing.id === 'headquarters' && claims?.enabled) {
+        const here = offsetToAxial(hover.col, hover.row);
+        for (const t of tilesAround(hover.col, hover.row, claims.hqRadius))
+          if (hexDistance(here, offsetToAxial(t.col, t.row)) === claims.hqRadius)
+            list.push({ ...t, style: 'claim' });
+      }
       // A trading post far away: the land it would claim.
       if (placing.house !== undefined && claims) {
         for (const t of tilesAround(hover.col, hover.row, claims.outpostRadius))
@@ -1698,12 +1743,14 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   }
 
   /** A building's status in words: a prospector's hut with nothing left to search says so. */
-  const buildingStatus = (b: { type: string; status: number }) =>
+  const buildingStatus = (b: { type: string; status: number; digsLeft?: number }) =>
     b.status === Status.NoResource && resourceOfType(b.type, catalog, resourceInfo)?.kind === 'prospect'
       ? 'Area searched'
       : noSpace(b)
         ? 'No space to plant'
-        : statusText(b.status);
+        : b.status === Status.NoResource && b.digsLeft === 0
+          ? 'Deposit used up'
+          : statusText(b.status);
   /** A forester with no free tile left in its area. */
   function noSpace(b: { type: string; status: number }): boolean {
     return b.status === Status.NoResource && resourceOfType(b.type, catalog, resourceInfo)?.kind === 'plant';
@@ -1712,14 +1759,26 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   const isHut = (type: string) => catalog.buildings.find((b) => b.id === type)?.builders === true;
 
   /** A gatherer's area: what is in it, and the buttons that move it. */
-  const areaRows = (b: { id: number; type: string; col: number; row: number; area?: Offset }): Node[] => {
+  const areaRows = (b: {
+    id: number;
+    type: string;
+    col: number;
+    row: number;
+    area?: Offset;
+    digsLeft?: number;
+  }): Node[] => {
     const res = resourceOfType(b.type, catalog, resourceInfo);
     if (!res) return [];
     const survey = detail?.['survey'] as AreaSurvey | undefined;
     const range = res.areaRange ?? 0;
     const label = range > 0 ? areaName(res.kind) : 'Left in reach';
     const out: Node[] = [];
-    if (survey) out.push(row(label, range > 0 ? surveyText(survey) : String(survey.left)));
+    if (b.digsLeft !== undefined) {
+      const all = diggers();
+      const me = all.find((d) => d.id === b.id);
+      const days = me ? digDaysLeft(me, all, snap.time?.ticksPerDay ?? 600) : null;
+      out.push(row(label, digText(b.digsLeft, days)));
+    } else if (survey) out.push(row(label, range > 0 ? surveyText(survey) : String(survey.left)));
     if (survey?.kind === 'plant' && survey.workableTiles === 0)
       out.push(
         el(

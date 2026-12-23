@@ -23,6 +23,8 @@
         "riverThreshold": 120,
         "lakeMinDepth": 3,
         "mineralScarcity": 100,
+        "depositPercent": 20,
+        "startStonePercent": 25,
         "starts": 1,
         "startIronDistance": 30,
         "ruggedness": 100
@@ -726,7 +728,7 @@
     },
     "territory": {
       "enabled": true,
-      "hqRadius": 30,
+      "hqRadius": 19,
       "towerRadius": 9,
       "outposts": ["trading-post"],
       "outpostRadius": 9,

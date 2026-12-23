@@ -584,6 +584,27 @@ const buildingPanel = stories(
       },
       { notes: 'Says why it stands still, what its area holds, and moves the area. The HUD warns too.' },
     ),
+    ui(
+      'Quarry nearly dug out',
+      async (d) => {
+        const id = producer(d).id;
+        patchBuilding(
+          () => id,
+          (b) => {
+            b.type = 'quarry';
+            b.recipe = 'stone';
+            b.status = Status.Working;
+            b.workers = b.workersWanted = b.maxWorkers = 2;
+            b.digsLeft = 21;
+          },
+        )(d);
+        await open(
+          d,
+          building(d, (b) => b.id === id, 'quarry'),
+        );
+      },
+      { notes: 'What is left and how many days it lasts. Within two seasons of the end the HUD warns too.' },
+    ),
     recipeStory('farm', 'Recipe: one season', 'The season it runs in under the recipe.'),
     // Every status a finished building can show, from @game/production: a new one gets its story.
     ...Object.values(Status)

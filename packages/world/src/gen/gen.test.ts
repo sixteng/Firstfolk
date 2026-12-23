@@ -63,6 +63,7 @@ function inputFor(seed: number, plan: Plan): ChunkGenInput {
     mineralScarcity: 100,
     trees: { stages: 4, ticksPerStage: 100, reseedPercent: 50 },
     cliffStep: 4,
+    startStonePercent: 100,
     ruggedness: 100,
   };
 }
@@ -281,6 +282,49 @@ describe('chunk detail', () => {
       expect(fields).toBeGreaterThanOrEqual(20);
       expect(clayTiles).toBeGreaterThanOrEqual(5);
     }
+  });
+
+  it("thins a start's stone outcrop by startStonePercent, on the same tiles", () => {
+    const stone = {
+      name: 'stone',
+      terrains: ['mountain'] as GeneratedTerrain[],
+      weight: 1,
+      northBias: 0,
+      nearWater: false,
+      minAmount: 40,
+      maxAmount: 80,
+      minRadius: 1,
+      maxRadius: 2,
+    };
+    const base = inputFor(42, plan);
+    const kit: ChunkGenInput = {
+      ...base,
+      deposits: [...base.deposits, stone],
+      depositTerrains: [...base.depositTerrains, [TERRAIN.mountain]],
+    };
+    const start = plan.starts[0]!;
+    const outcrop = (startStonePercent: number) => {
+      const tiles: [number, number][] = [];
+      for (let cy = (start.row - 12) >> 6; cy <= (start.row + 12) >> 6; cy++) {
+        for (let cx = (start.col - 12) >> 6; cx <= (start.col + 12) >> 6; cx++) {
+          const index = cy * (SIZE / CHUNK_SIZE) + cx;
+          for (const [i, deposit] of generateChunk({ ...kit, startStonePercent }, index).deposits) {
+            const row = cy * CHUNK_SIZE + Math.floor(i / CHUNK_SIZE);
+            const col = cx * CHUNK_SIZE + (i % CHUNK_SIZE);
+            if (deposit >>> 16 !== 2 || Math.abs(col - start.col) > 12 || Math.abs(row - start.row) > 12)
+              continue;
+            tiles.push([row * SIZE + col, deposit & 0xffff]);
+          }
+        }
+      }
+      return tiles;
+    };
+    const total = (tiles: [number, number][]) => tiles.reduce((sum, [, amount]) => sum + amount, 0);
+    const full = outcrop(100);
+    const thin = outcrop(40);
+    expect(thin.map(([tile]) => tile)).toEqual(full.map(([tile]) => tile));
+    expect(total(thin)).toBeGreaterThan(total(full) * 0.35);
+    expect(total(thin)).toBeLessThan(total(full) * 0.45);
   });
 
   it('grows trees in groves: clearings in the forest, copses in the open', () => {

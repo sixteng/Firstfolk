@@ -87,6 +87,8 @@ export interface WorldService {
   readonly depositKinds: readonly string[];
   /** Per deposit kind: lies underground, so players only learn of it by prospecting. */
   readonly hiddenDeposits: readonly boolean[];
+  /** How much deposits hold in this game, in percent of the listed amounts (GenerationSettings.depositPercent). */
+  readonly depositPercent: number;
   /** The hidden deposit at a tile, or null. */
   deposit(col: number, row: number): DepositInfo | null;
   /** Whether deposits of a kind can be seen without prospecting: they show above ground (config `visible`) or the game doesn't hide them. */
@@ -301,6 +303,8 @@ function terrainId(config: WorldConfig, name: string): number {
   return id;
 }
 
+const depositPercentOf = (config: WorldConfig): number => config.generation.depositPercent ?? 100;
+
 function checkConfig(config: WorldConfig): void {
   const { widthChunks, heightChunks, generation: g, trees, fish } = config;
   const posInt = (v: number) => Number.isInteger(v) && v >= 1;
@@ -323,6 +327,10 @@ function checkConfig(config: WorldConfig): void {
   }
   if (trees.stumpTicks !== undefined && !(Number.isInteger(trees.stumpTicks) && trees.stumpTicks >= 0)) {
     throw new Error('trees.stumpTicks must be a non-negative integer');
+  }
+  for (const key of ['depositPercent', 'startStonePercent'] as const) {
+    const v = g[key];
+    if (v !== undefined && !(posInt(v) && v <= 1000)) throw new Error(`${key} must be 1..1000`);
   }
   if (!pct(fish.recoverPercentPerDay) || fish.stockPerTile < 0) throw new Error('Bad fish config');
   if (!Number.isInteger(config.build.maxSlope) || config.build.maxSlope < 0) {
@@ -386,8 +394,12 @@ function generateFlatChunk(state: WorldState, config: WorldConfig, seed: number,
   }
 }
 
+/** An amount the deposit list gives, at the game's deposit size. Never 0: a deposit tile holds something. */
+const scaledAmount = (amount: number, percent: number): number =>
+  Math.min(0xffff, Math.max(1, Math.floor((amount * percent) / 100)));
+
 /** Write a generated chunk into the layers. */
-function fillChunk(state: WorldState, input: ChunkGenInput, index: number): void {
+function fillChunk(state: WorldState, input: ChunkGenInput, index: number, depositPercent: number): void {
   const data = generateChunk(input, index);
   const baseCol = (index % input.widthChunks) << CHUNK_SHIFT;
   const baseRow = Math.floor(index / input.widthChunks) << CHUNK_SHIFT;
@@ -401,7 +413,12 @@ function fillChunk(state: WorldState, input: ChunkGenInput, index: number): void
     state.waterBody.set(col, row, data.body[i]!);
   }
   for (const [i, value] of data.deposits) {
-    state.deposits.set(baseCol + (i & (CHUNK_SIZE - 1)), baseRow + (i >> CHUNK_SHIFT), value);
+    const amount = scaledAmount(value & 0xffff, depositPercent);
+    state.deposits.set(
+      baseCol + (i & (CHUNK_SIZE - 1)),
+      baseRow + (i >> CHUNK_SHIFT),
+      (value & ~0xffff) | amount,
+    );
   }
 }
 
@@ -840,6 +857,8 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
       riverThreshold: 120,
       lakeMinDepth: 3,
       mineralScarcity: 100,
+      depositPercent: 100,
+      startStonePercent: 100,
       starts: 1,
       startIronDistance: 0,
       ruggedness: 100,
@@ -874,7 +893,7 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
       treeGrowth: layers.registerSparse({ id: 'tree-growth', owner: 'world' }),
       stumps: layers.registerDense({ id: 'stumps', type: 'u8', owner: 'world', shown: true }),
       visibleDeposits: config.deposits.map((d) => d.visible === true),
-      depositMin: config.deposits.map((d) => d.minAmount),
+      depositMin: config.deposits.map((d) => scaledAmount(d.minAmount, depositPercentOf(config))),
       hiddenDeposits: config.deposits.map((d) => d.hidden === true),
       hintPercent: config.surfaceHintPercent,
       hintSalt: 0,
@@ -914,6 +933,7 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
       deposits: config.deposits,
       depositTerrains: config.deposits.map((d) => d.terrains.map((t) => terrainId(config, t))),
       mineralScarcity: config.generation.mineralScarcity,
+      startStonePercent: config.generation.startStonePercent ?? 100,
       trees: config.trees,
       cliffStep: config.cliffStep,
       ruggedness: config.generation.ruggedness,
@@ -953,7 +973,7 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
     }
 
     const input = inputFor(plan);
-    layers.setGenerator((index) => fillChunk(state, input, index));
+    layers.setGenerator((index) => fillChunk(state, input, index, depositPercentOf(config)));
     return state;
   },
 
@@ -985,6 +1005,7 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
         terrainId: (name) => terrainId(config, name),
         starts: state.starts,
         climate: (col, row) => climateAt(state, col, row),
+        depositPercent: depositPercentOf(config),
         depositKinds: config.deposits.map((d) => d.name),
         hiddenDeposits: [...state.hiddenDeposits],
         // Seen on the surface, or simply on the map in a game that doesn't hide it.

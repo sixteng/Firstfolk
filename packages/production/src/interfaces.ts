@@ -163,6 +163,11 @@ export interface ResourceService {
    */
   areaRange?(resource: string): number;
   /**
+   * Optional: cycles of work left in reach of (col, row) for a resource that
+   * runs out for good (a deposit). Null for one that never does.
+   */
+  left?(resource: string, col: number, row: number): number | null;
+  /**
    * Optional: the tile a building at (col, row) working this resource should
    * face: the nearest deposit or water in its reach, whatever the season. Null
    * when there is none, or for resources spread all around (trees, fields).
