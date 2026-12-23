@@ -55,3 +55,27 @@ Soldiers and guards are settlers in the code, so they use the one settler rig an
 - Emuel's rule: every asset has an up-to-date reference image (build.py), plus the `-alive` and `-turns` pictures build.py makes, plus the sheets named above. Copy all review pictures to `/mnt/project-files/art/review/`.
 - In-game check for G and H: `/debug.html` with the building flat and on the steep preset, day and night, manned and empty. Save `art/reference/extra/<id>-ingame.png`. Stop the dev server when done.
 - Branches: `art/b10-g-guard-tower`, `art/b10-h-watchtower-barracks`, `art/b10-s-soldier`. Report to the coordinator: branch + commit, ids, tri counts, sockets, effects, the sheets, anything the code side must wire up. Merging to main needs Emuel's OK, via the art director.
+
+# Batch 10b: raiders (from the art director thread, after the raiders code thread's answer)
+
+The raiders code (thread "Build wild raiders", branch `claude/raiders`, not merged) adds wild raider camps that raid the player's town from year 4, and soldiers that fight them. Design: https://claude.ai/artifact/6TTMEeqydQ5rPjRoMsu2E5. What the code looks up:
+
+## Worker C: `raider-camp` and `raider-camp-burnt`
+
+- `raider-camp`: one building on one tile, **not turned** (no rotation, but still make it read from every side), no levels, no construction stages needed (camps appear whole: set the whole model at stage 5 and say so in META with a note; if build.py insists on stages, ask the art director rather than faking them). A rough, menacing camp that is clearly *not* the player's: two or three hide-and-pole tents or lean-tos, a crude stake palisade on part of the edge, a central fire pit (`a.fire` + `glow_0` + `smoke_0`, kind `hearth`, a bit dense), a skull-less but hostile marker: a tall pole with tattered dark-red rags and antlers. Dark, weathered palette: smoke-blackened hide, grey-brown poles, no player colour, no glowing windows (`no_windows: True`).
+- The fire is lit only while raiders are home: the renderer drives it like a working state.
+- **Leave room for the stolen heap**: the code draws normal goods piles on the camp's tile. Keep the middle-front clear and give `out_0`..`out_5` pile sockets there, on bare ground.
+- `raider-camp-burnt`: the same camp after soldiers burnt it: collapsed black tent frames, charred stakes, scattered ash patch, a thin last wisp of `smoke_0` (low rate), no fire, no glow. It stays on the ground a while, so it must read as dead at a glance.
+- Sockets: `door` and `entry` (raiders go in and out: use the camp's open side), `glow_0`, `smoke_0`, `out_<n>`. 6 variants each. Must not be mistaken for any player building at play zoom, by day or by night. Save `art/reference/extra/raider-camp-ingame.png` (camp lit, camp unlit, burnt, near a forest edge) and `art/reference/extra/raider-camp-vs-town.jpg` (camp next to a house-0, a guard tower and a porter lodge).
+- Icons: `raider-camp` in `ICONS` (for the alert list and map legend).
+- Branch `art/b10-c-raider-camp` from `origin/art/director-military`.
+
+## Worker F: the raider figure and combat clips (settler rig, AFTER worker S lands)
+
+Start from the art director's branch once S's soldier is merged into it (the coordinator tells you), because both of you touch `art/tools/vat.py` and the settler sockets.
+- `hat-raider`: a shaggy fur hood or a horned leather cap, dark, no player colour. `tool-club`: a knotted wooden club with an iron band (or a rough axe-club), clearly unlike `tool-spear` at play zoom. Optionally a dark hide cloak on the `back` socket (S adds it). Job `raider` in `mods/base/assets.json` → `hat-raider` + `tool-club` (replace the stand-in hat-woodcutter/tool-axe).
+- Clips (keep the rest mesh unchanged, rerun the bake): `attack` (loop, about 1 s, a two-handed overhead or side swing that reads with both a spear thrust and a club; check both), `fall` (once, 1 s, ends lying on the ground, origin stays on the ground, nothing below it), `hit` (once, about 0.4 s, a flinch back; nice to have). Raiders reuse `walk`, `walk-carry` and `idle`; soldiers reuse `stand-guard` and `walk`.
+- Sheet: `art/reference/extra/combat-sheet.png` via `art/tools/settler_shots.mjs`: soldier vs raider, attack, hit and fall frames for both, plus a raider walking with loot, day and night. Stop the dev server when done.
+- Branch `art/b10-f-raider` from `origin/art/director-military` (after S).
+
+Common rules as for batch 10 above. Report to the coordinator.
