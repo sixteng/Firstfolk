@@ -1255,7 +1255,7 @@ export class Entities {
       const job = w.squad ? this.job(w.squad) : porterJob;
       const clip =
         w.fighting && !walking
-          ? (job.work ?? 'idle')
+          ? (job.fight ?? job.work ?? 'idle')
           : walking
             ? good !== undefined
               ? 'walk-carry'
