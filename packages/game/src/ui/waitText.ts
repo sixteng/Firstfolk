@@ -37,10 +37,10 @@ export function waitText(w: TradeWait, networkName: (n: number) => string): stri
 const SITE_WAITS: Readonly<Record<SiteWait['why'], string>> = {
   coming: 'on the way',
   none: 'none in this network',
-  busy: 'in this area, the porters are busy',
-  far: 'in another area, waiting for a porter',
-  'no-porters': 'no porters at this area’s depot',
-  'no-depot': 'no depot reaches this place',
+  busy: 'porters busy',
+  far: 'only in another area',
+  'no-porters': 'no porters at the depot here',
+  'no-depot': 'no depot in reach',
 };
 
 /** Why a building site's goods aren't there yet: "3 planks: on the way". */

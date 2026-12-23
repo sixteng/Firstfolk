@@ -36,6 +36,6 @@ describe('why a building site waits', () => {
     const say = (why: Parameters<typeof siteWaitText>[0]['why']) =>
       siteWaitText({ good: 'planks', units: 3, why }, () => 'Planks');
     expect(say('coming')).toBe('3 planks: on the way');
-    expect(say('no-porters')).toBe('3 planks: no porters at this area’s depot');
+    expect(say('no-porters')).toBe('3 planks: no porters at the depot here');
   });
 });
