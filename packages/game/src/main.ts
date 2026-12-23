@@ -57,20 +57,15 @@ const CHARTER_ID = 3_000_000;
 const TOWER_IDS = 4_000_000;
 /** Founding parties, on the road and at work, by trade house. */
 const PARTY_IDS = 5_000_000;
-/** Barracks and watchtowers; soldiers on the road, among the porters. */
+/** Barracks and watchtowers, and soldiers outside them. */
 const POST_IDS = 6_000_000;
 const SOLDIER_IDS = 7_000_000;
 
-/** Everyone on the road: porters, and soldiers walking to their post with empty hands. */
-function walkersOf(porters?: Int32Array, military?: MilitarySnapshot): Int32Array | undefined {
-  const soldiers = military?.walking;
-  if (!soldiers || soldiers.length === 0) return porters;
-  const before = porters?.length ?? 0;
-  const out = new Int32Array(before + (soldiers.length / 3) * 4);
-  if (porters) out.set(porters);
-  for (let i = 0; i + 2 < soldiers.length; i += 3)
-    out.set([soldiers[i]!, soldiers[i + 1]!, -1, SOLDIER_IDS + soldiers[i + 2]!], before + (i / 3) * 4);
-  return out;
+/** Soldiers outside, for the renderer. Those in a building are part of its look. */
+function soldiersOf(military?: MilitarySnapshot): Int32Array | undefined {
+  const out = (military?.men ?? []).filter((x) => x.duty !== undefined);
+  if (out.length === 0) return undefined;
+  return Int32Array.from(out.flatMap((x) => [x.col, x.row, x.fighting ? 1 : 0, SOLDIER_IDS + x.id]));
 }
 
 /** The raiders' camp and its band. */
@@ -225,7 +220,7 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
               col: raiders.camp.col,
               row: raiders.camp.row,
               level: 0,
-              working: !raiders.band || raiders.band.state === 'gathering',
+              working: raiders.camp.raiders > 0,
               workers: 0,
             },
           ]
@@ -277,9 +272,11 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
       ...(d.type ? { type: kindOf(d.type).art } : {}),
     })),
     goods: logistics?.goods,
-    porters: walkersOf(logistics?.porters, military),
+    porters: logistics?.porters,
     caravans: caravansOf(logistics, trade),
     raiders: raidersOf(logistics, raiders),
+    raidersFight: raiders?.band?.fighting ?? false,
+    soldiers: soldiersOf(military),
     piles: pilesOf(logistics, raiders),
     tradeLinks: tradeLinksOf(trade),
     ...(territory ? { claims: territory.claims } : {}),
@@ -340,6 +337,8 @@ function setupInput(target: HTMLCanvasElement, renderer: Renderer, prefs: Prefs)
   let lastX = 0;
   let lastY = 0;
   target.addEventListener('pointerdown', (e) => {
+    // Shift and drag draws a box around soldiers instead.
+    if (e.shiftKey && e.button === 0) return;
     dragging = true;
     lastX = e.clientX;
     lastY = e.clientY;
@@ -658,7 +657,11 @@ function startGame(launch: Launch, shell: Shell, prefs: Prefs, params: URLSearch
       sim: exec,
       isKey: (action, e) => isKey(prefs, action, e),
       keyName: (action) => keyName(prefs.controls.keys[action]),
-      keyList: () => KEY_ACTIONS.map((a) => ({ label: a.label, key: keyName(prefs.controls.keys[a.id]) })),
+      keyList: () => [
+        ...KEY_ACTIONS.map((a) => ({ label: a.label, key: keyName(prefs.controls.keys[a.id]) })),
+        { label: 'Select the soldiers in a box you draw', key: 'Shift + drag' },
+        { label: 'Send the selected soldiers somewhere, or after raiders', key: 'Right-click' },
+      ],
       openMenu: () => shell.openMenu(),
     });
     window.playerUi = ui;

@@ -389,7 +389,8 @@
     "porter": {
       "hat": "hat-carrier"
     },
-    "raider": { "hat": "hat-woodcutter", "tool": "tool-axe" },
+    "raider": { "hat": "hat-woodcutter", "tool": "tool-axe", "work": "work" },
+    "soldier": { "hat": "hat-miner", "tool": "tool-pick", "work": "work" },
     "builder": {
       "hat": "hat-builder",
       "tool": "tool-hammer",

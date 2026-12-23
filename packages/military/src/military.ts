@@ -671,6 +671,8 @@ export interface SoldierSnapshot {
   strength: number;
   /** Ticks until they are hungry outside, on the food they have or would take along. */
   fieldTicks: number;
+  /** Raiders are beside them, and they fight. */
+  fighting: boolean;
   /** Units of won goods they carry home. */
   haul: number;
 }
@@ -682,7 +684,8 @@ export interface MilitarySnapshot {
   /** Every soldier, in id order. */
   men: SoldierSnapshot[];
   wounds: number;
-  /** Strength a fed soldier has away from own land, and a hungry one. */
+  /** Strength of a fed soldier on own land and off it, and of a hungry one. */
+  strengthHome: number;
   strengthAway: number;
   strengthHungry: number;
   /** How far soldiers go for raiders by themselves. */
@@ -745,13 +748,23 @@ function soldierSnapshot(s: MilitaryState, ctx: Ctx, x: Soldier): SoldierSnapsho
     hits: x.hits,
     strength: strength(s, ctx, x),
     fieldTicks: Math.floor((x.fed + food * mealTicks) / fieldHunger),
+    fighting: s.enemy !== undefined && ready(x) && apart(at(s, x.walk!.tile), at(s, s.enemy.tile)) <= 1,
     haul: (x.haul ?? []).reduce((n, g) => n + g.amount, 0),
   };
 }
 
 function snapshotOf(s: MilitaryState, ctx: Ctx): MilitarySnapshot {
-  const { towerRadius, towerHold, towerMax, barracksBeds, wounds, strengthAway, strengthHungry, sight } =
-    ctx.config;
+  const {
+    towerRadius,
+    towerHold,
+    towerMax,
+    barracksBeds,
+    wounds,
+    strengthHome,
+    strengthAway,
+    strengthHungry,
+    sight,
+  } = ctx.config;
   const walking = s.soldiers.flatMap((x) =>
     x.walk ? [x.walk.tile % s.width, Math.floor(x.walk.tile / s.width), x.id] : [],
   );
@@ -761,6 +774,7 @@ function snapshotOf(s: MilitaryState, ctx: Ctx): MilitarySnapshot {
     soldiers: s.soldiers.length,
     men: s.soldiers.map((x) => soldierSnapshot(s, ctx, x)),
     wounds,
+    strengthHome,
     strengthAway,
     strengthHungry,
     sight,

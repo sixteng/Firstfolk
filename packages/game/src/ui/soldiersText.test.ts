@@ -23,6 +23,7 @@ const army = (...posts: PostSnapshot[]): MilitarySnapshot => ({
   soldiers: posts.reduce((n, p) => n + p.soldiers, 0),
   men: [],
   wounds: 3,
+  strengthHome: 100,
   strengthAway: 80,
   strengthHungry: 50,
   sight: 12,
