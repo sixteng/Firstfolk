@@ -44,7 +44,7 @@ Scripted playtests (`packages/game/src/headless/scenario.ts`) play the game with
 
 ```sh
 npm run headless -- --scenario settlement --seed 3              # about two years: homes, wood, bread, cloth, a fishing
-                                                                # outpost with trade houses, a reach for iron
+                                                                # outpost founded by a party, a reach for iron
 npm run headless -- --scenario settlement --seed 3 --days 20 --exec requests   # stop on day 20 and look around
 npm run headless -- --scenario stress --mod <dir>               # 7×7 busy depot areas, for timing
 npm run headless -- --scenario progression --seed 3 --years 3   # one of every building as it unlocks, and the day
@@ -87,6 +87,13 @@ packages/
              line's Min (or Max, for a hub) from stock other networks hold
              above their Min; caravans walk goods between trade houses and
              wear the route in. Trade links, priorities.
+             A trade house (shown as "Trading post") also sends founding parties:
+             it gathers goods and settlers, they walk to a tile clear of every
+             network and build a trading post there: a small depot, homes, a trade
+             house and land of its own (`trade.founding`, depot type `trading-post`,
+             `territory.outpostRadius`). With `logistics.connectDepots` that is the
+             only way to start a network: every other depot must touch one. Console:
+             `can-found`, `found-post`, `recall-party`, `founding-parties`.
   territory/ Territory module: who owns each tile. The HQ and guard towers with a guard
              claim land; everything the player places needs it (reason
              "not-your-land"). Buildings on lost land stop, and fall to ruin after

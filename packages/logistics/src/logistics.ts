@@ -5,7 +5,7 @@ import type { NetworkService } from '@game/production';
 // Type-only: declared by roads, which paves the links goods are relayed over.
 import type { RelayLink, RelayService } from '@game/roads';
 // Type-only: declared by trade, which reads the stock lines (and wears trade routes).
-import type { StockLine, StockLineService } from '@game/trade';
+import type { OutpostService, StockLine, StockLineService } from '@game/trade';
 // Type-only: declared by unlocks, which watches what the player holds.
 import type { StoresService } from '@game/unlocks';
 import {
@@ -155,12 +155,6 @@ export interface LogisticsState {
   sPile: number[][];
   /** Units of each pile a porter is already on the way for. */
   sTaken: number[][];
-  /**
-   * Construction sites (SiteBuild): 0 = not one, 1 = supplied by its own area,
-   * 2 = supplied from afar: by the nearest depot of another network with
-   * porters, goods, builder and all. Saves from before it lack it.
-   */
-  sBuild?: number[];
 
   // Requests, oldest first. `rOpen` = units nobody is bringing yet.
   rSite: number[];
@@ -289,6 +283,9 @@ const levelsOf = (ctx: Ctx, type: number) =>
 const typeOf = (s: LogisticsState, d: number) => s.dType?.[d] ?? 0;
 /** Is a depot type an add-on (warehouse, porter lodge): no area, joins the depot it stands by? */
 const addOnType = (ctx: Ctx, type: number) => type > 0 && ctx.config.depotTypes[type - 1]!.addOn === true;
+/** A type that starts a network of its own (the trading post): only a founding party builds it. */
+const foundsNetwork = (ctx: Ctx, type: number) =>
+  type > 0 && ctx.config.depotTypes[type - 1]!.founds === true;
 const isAddOn = (s: LogisticsState, ctx: Ctx, d: number) => addOnType(ctx, typeOf(s, d));
 /** The depot with an area that depot d belongs to (itself unless an add-on); -1 = none. */
 const parentOf = (s: LogisticsState, d: number) => s.dParent[d] ?? d;
@@ -473,58 +470,14 @@ function landDrops(s: LogisticsState, ctx: Ctx): void {
 /** Is this site a depot being built? */
 const buildingDepot = (s: LogisticsState, site: number): boolean => s.bSite.includes(site);
 
-/** What a construction site is, for the network (see `sBuild`). */
-export const enum SiteBuild {
-  None = 0,
-  Local = 1,
-  Afar = 2,
-}
-
-/** Is this construction site supplied from another network? */
-const fromAfar = (s: LogisticsState, site: number): boolean => s.sBuild?.[site] === SiteBuild.Afar;
-
-/** Sites that may be served from beyond their depot's area: depots being built and sites supplied from afar. */
-const servedFar = (s: LogisticsState, site: number): boolean => buildingDepot(s, site) || fromAfar(s, site);
-
-/** Does any depot of this network have porters at home or at work? */
-function staffed(s: LogisticsState, network: number): boolean {
-  return (s.netDepots.get(network) ?? []).some((d) => s.dStaff[d]! > 0);
-}
-
-/**
- * For a site supplied from afar: the nearest depot, however far, of a network
- * other than `own` with porters of its own (ties to the lowest id): its
- * porters carry everything there. A nearer depot with nobody in it (a new
- * outpost) would leave the site waiting. -1 = none.
- */
-function afarDepot(s: LogisticsState, ctx: Ctx, col: number, row: number, own: number): number {
-  let best = -1;
-  let bestDist = Infinity;
-  for (const d of liveAreas(s, ctx)) {
-    if (s.dNetwork[d] === own || staffOf(s, d) <= 0) continue;
-    const k = dist(col, row, s.dCol[d]!, s.dRow[d]!);
-    if (k < bestDist) {
-      best = d;
-      bestDist = k;
-    }
-  }
-  return best;
-}
-
 /**
  * The depot that serves a site: the nearest whose area covers it; for a depot
  * being built outside every area, the nearest at all, so its goods and its
- * builder can still come. A site supplied from afar is served by the nearest
- * depot of another network with porters, while there is one. Nobody serves a
- * site on lost land.
+ * builder can still come. Nobody serves a site on lost land.
  */
 function serveDepot(s: LogisticsState, ctx: Ctx, site: number): number {
   if (halted(s, site)) return -1;
   const d = coverDepot(s, ctx, s.sCol[site]!, s.sRow[site]!);
-  if (fromAfar(s, site)) {
-    const e = afarDepot(s, ctx, s.sCol[site]!, s.sRow[site]!, d >= 0 ? s.dNetwork[d]! : -1);
-    if (e >= 0) return e;
-  }
   if (d >= 0 || !buildingDepot(s, site)) return d;
   return coverDepot(s, ctx, s.sCol[site]!, s.sRow[site]!, true);
 }
@@ -547,7 +500,7 @@ function pathToSite(s: LogisticsState, ctx: Ctx, d: number, site: number): Int32
   const col = s.sCol[site]!;
   const row = s.sRow[site]!;
   if (field && field.costAt(col, row) >= 0) return field.pathFromOrigin(col, row);
-  if (!servedFar(s, site)) return null;
+  if (!buildingDepot(s, site)) return null;
   return pf(ctx).route(profileOf(ctx), s.dCol[d]!, s.dRow[d]!, col, row);
 }
 
@@ -716,38 +669,6 @@ function reserve(s: LogisticsState, ctx: Ctx, site: number): void {
   if (d >= 0) s.depotSites[d]!.push(site);
 }
 
-/** Does a network hold nothing at all, in store or on its way in? */
-function emptyStores(s: LogisticsState, network: number): boolean {
-  return (s.netDepots.get(network) ?? []).every((d) => sum(s.dStock[d]) + sum(s.dIncoming[d]) === 0);
-}
-
-/**
- * A site became a construction site, or stopped being one. A new one is
- * supplied from afar when its own network has no porters to bring anything
- * or nothing to bring (a fresh outpost): otherwise nothing there could be built.
- */
-function constructing(s: LogisticsState, ctx: Ctx, site: number, on: boolean): void {
-  if (!isInt(site) || site < 0 || site >= s.sCol.length || !s.sAlive[site]) return;
-  const build = (s.sBuild ??= []);
-  while (build.length < s.sCol.length) build.push(SiteBuild.None);
-  const was = build[site]!;
-  if (on) {
-    if (was !== SiteBuild.None) return;
-    const d = coverDepot(s, ctx, s.sCol[site]!, s.sRow[site]!);
-    const own = d >= 0 ? s.dNetwork[d]! : -1;
-    build[site] = own >= 0 && (!staffed(s, own) || emptyStores(s, own)) ? SiteBuild.Afar : SiteBuild.Local;
-  } else build[site] = SiteBuild.None;
-  if ((was === SiteBuild.Afar) !== (build[site] === SiteBuild.Afar)) reserve(s, ctx, site);
-}
-
-/** The player's choice for a construction site: supplied from afar, or by its own area. */
-function supplyFromAfar(s: LogisticsState, ctx: Ctx, site: number, on: boolean): void {
-  const was = s.sBuild?.[site] ?? SiteBuild.None;
-  if (was === SiteBuild.None) return;
-  s.sBuild![site] = on ? SiteBuild.Afar : SiteBuild.Local;
-  if (s.sBuild![site] !== was) reserve(s, ctx, site);
-}
-
 /** Tell population how many porters the depot houses (0 = gone). */
 function emitBunks(s: LogisticsState, ctx: Ctx, d: number): void {
   ctx.emit('workforce/depotBunks', {
@@ -775,9 +696,33 @@ function siteAt(s: LogisticsState, col: number, row: number): number {
   return -1;
 }
 
+/** Would a depot with this radius touch the area of one that stands (or, with `building`, one being built)? */
+function touches(
+  s: LogisticsState,
+  ctx: Ctx,
+  col: number,
+  row: number,
+  radius: number,
+  building: boolean,
+): boolean {
+  const near = (c: number, r: number, reach: number) => dist(col, row, c, r) <= radius + reach + 1;
+  if (liveAreas(s, ctx).some((d) => near(s.dCol[d]!, s.dRow[d]!, level(s, ctx, d).radius))) return true;
+  return (
+    building &&
+    s.bSite.some((site, b) => {
+      const type = s.bType?.[b] ?? 0;
+      return (
+        site >= 0 && !addOnType(ctx, type) && near(s.bCol[b]!, s.bRow[b]!, levelsOf(ctx, type)[0]!.radius)
+      );
+    })
+  );
+}
+
 /**
  * Logistics' build rules: one thing per tile; houses and buildings inside a
- * depot area; depots and the HQ on walkable ground; one HQ.
+ * depot area; depots and the HQ on walkable ground; one HQ. A type that founds
+ * a network keeps clear of the others; with `connectDepots`, every other depot
+ * touches one that stands.
  */
 function addBuildVeto(s: LogisticsState, ctx: Ctx): void {
   ctx.service('world').addBuildVeto({
@@ -788,10 +733,14 @@ function addBuildVeto(s: LogisticsState, ctx: Ctx): void {
       if (kind === 'hq' && s.hq >= 0) return 'already-founded';
       if (kind === 'depot' || kind === 'hq') {
         if (!walkable(ctx, col, row)) return 'not-walkable';
+        if (kind === 'hq') return null;
+        const t = typeNumber(ctx, type);
         // An add-on (warehouse, porter lodge) stands inside a depot's area.
-        if (kind === 'depot' && addOnType(ctx, typeNumber(ctx, type)) && coverDepot(s, ctx, col, row) < 0)
-          return 'no-depot';
-        return null;
+        if (addOnType(ctx, t)) return coverDepot(s, ctx, col, row) < 0 ? 'no-depot' : null;
+        const radius = t >= 0 ? levelsOf(ctx, t)[0]!.radius : 0;
+        if (foundsNetwork(ctx, t)) return touches(s, ctx, col, row, radius, true) ? 'too-close' : null;
+        if (!ctx.config.connectDepots || touches(s, ctx, col, row, radius, false)) return null;
+        return 'not-connected';
       }
       if (kind === 'house' || kind === 'building')
         return coverDepot(s, ctx, col, row) >= 0 ? null : 'no-depot';
@@ -1153,7 +1102,6 @@ function redirectHome(s: LogisticsState, ctx: Ctx, p: number, g: number): void {
 function removeSite(s: LogisticsState, ctx: Ctx, site: number): void {
   if (!s.sAlive[site]) return;
   s.sAlive[site] = 0;
-  if (s.sBuild?.[site]) s.sBuild[site] = SiteBuild.None;
   if (halted(s, site)) s.sHalt = s.sHalt!.filter((x) => x !== site);
   if (s.sOpen?.includes(site)) s.sOpen = s.sOpen.filter((x) => x !== site);
   else ctx.service('world').vacate(s.sCol[site]!, s.sRow[site]!);
@@ -1200,6 +1148,24 @@ function found(s: LogisticsState, ctx: Ctx, col: number, row: number, rotation?:
   ctx.emit('settlement/founded', { site: s.dSite[d]!, col, row });
 }
 
+/**
+ * A founding party's depot, finished at once: it starts a network with these
+ * goods in store and these stock lines. Returns the sites it needs (see
+ * OutpostService), or null if the ground doesn't take it.
+ */
+function foundOutpost(
+  s: LogisticsState,
+  ctx: Ctx,
+  { type, col, row, rotation, goods, lines }: Parameters<OutpostService['found']>[0],
+): { site: number; doorstep: number } | null {
+  const d = placeDepot(s, ctx, col, row, -1, false, rotation, typeNumber(ctx, type));
+  if (d < 0) return null;
+  for (const { good, amount } of goods) add(s.dStock, d, goodId(s, good), amount);
+  const n = s.dNetwork[d]!;
+  for (const { good, min, max } of lines) setLine(s, n, goodId(s, good), min, max);
+  return { site: s.dSite[d]!, doorstep: openSite(s, ctx, col, row) };
+}
+
 /** The depot goes, and its stock with it; a ruin leaves the stock on the ground, with part of its cost. */
 function removeDepot(s: LogisticsState, ctx: Ctx, d: number, ruin = false): void {
   if (s.dLevel[d] === undefined || s.dLevel[d]! < 0 || d === s.hq) return;
@@ -1243,6 +1209,7 @@ function removeDepot(s: LogisticsState, ctx: Ctx, d: number, ruin = false): void
   s.dWanted[d] = 0;
   s.dLevel[d] = -1;
   emitBunks(s, ctx, d);
+  ctx.emit('network/depotRemoved', { site: s.dSite[d]! });
   const left = s.dStock[d]!;
   s.dStock[d] = [];
   s.dIncoming[d] = [];
@@ -1321,6 +1288,21 @@ function setToMax(s: LogisticsState, network: number, g: number, on: boolean): v
     if (!s.available.has(network)) s.available.set(network, new Set());
     s.available.get(network)!.add(g);
   } else s.available.get(network)?.delete(g);
+}
+
+function setLine(
+  s: LogisticsState,
+  network: number,
+  g: number,
+  min: number,
+  max: number,
+  toMax = false,
+): void {
+  setMax(s, network, g, max);
+  setToMax(s, network, g, toMax);
+  if (!s.min) s.min = new Map();
+  if (!s.min.has(network)) s.min.set(network, new Map());
+  s.min.get(network)!.set(g, min);
 }
 
 /** A good's stock line in a network: the player's, or the default one. */
@@ -1791,7 +1773,7 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
       if (!hasIdle(d)) break;
       const site = s.rSite[i]!;
       const far = field.costAt(s.sCol[site]!, s.sRow[site]!) < 0;
-      if (far && !servedFar(s, site)) continue;
+      if (far && !buildingDepot(s, site)) continue;
       const g = s.rGood[i]!;
       while (s.rOpen[i]! > 0 && hasIdle(d)) {
         const store = storeWith(s, d, g, s.sCol[site]!, s.sRow[site]!);
@@ -2309,8 +2291,6 @@ export interface LogisticsSnapshot {
   depots: DepotSnapshot[];
   /** Depots being built: col, row, and the area radius they will have. */
   building?: { col: number; row: number; radius: number; type?: string }[];
-  /** Construction sites and whether each is supplied from afar (see 'logistics/supplyFromAfar'). */
-  constructing?: { col: number; row: number; afar: boolean }[];
   /** Walking porters: col, row, good index (-1 = empty hands), porter id, per porter. */
   porters: Int32Array;
   goods: string[];
@@ -2400,7 +2380,7 @@ function unservedIn(ctx: Ctx, field: CostField, radius: number): number[] {
 export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
   id: 'logistics',
   needs: ['time', 'world', 'pathfinding'],
-  provides: ['network', 'stockLines', 'stores', 'ledger', 'relays'],
+  provides: ['network', 'stockLines', 'stores', 'ledger', 'relays', 'outposts'],
   defaults: LOGISTICS_DEFAULTS,
 
   init(ctx) {
@@ -2433,7 +2413,6 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       sDepot: [],
       sPile: [],
       sTaken: [],
-      sBuild: [],
       rSite: [],
       rGood: [],
       rOpen: [],
@@ -2528,7 +2507,6 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
           if (!s.sAlive[site] || !isInt(amount) || amount <= 0) return;
           add(s.sPile, site, goodId(s, good), amount);
         },
-        constructing: (site, on) => constructing(s, ctx, site, on),
         dropIn: (site, good) =>
           isInt(site) && site >= 0 && site < s.sCol.length ? dropIn(s, ctx, site, good) : 0,
         stationPorters(site, count) {
@@ -2616,6 +2594,11 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
         route: (from, to, as) => relayRoute(s, ctx, from, to, as),
         openSite: (col, row) => openSite(s, ctx, col, row),
       } satisfies RelayService,
+      outposts: {
+        connected: (type, col, row) =>
+          touches(s, ctx, col, row, levelsOf(ctx, Math.max(0, typeNumber(ctx, type)))[0]!.radius, true),
+        found: (order) => foundOutpost(s, ctx, order),
+      } satisfies OutpostService,
     };
   },
 
@@ -2672,7 +2655,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       const rotation = rotationOf(o);
       if (rotation === null) return;
       const type = typeNumber(ctx, o['type']);
-      if (type < 0) return;
+      if (type < 0 || foundsNetwork(ctx, type)) return;
       // A typed depot names its type to the build rules (mountain ground takes only some).
       const ruleType = type > 0 ? typeName(ctx, type) : undefined;
       if (!ctx.service('world').permitBuild(o['col'], o['row'], 'depot', ruleType, rotation)) return;
@@ -2695,16 +2678,6 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       }
       // The site's kind is its type: a mountain depot costs what its own line says.
       ctx.emit('construction/start', { site, kind: typeName(ctx, type), col: o['col'], row: o['row'] });
-    },
-    /**
-     * { col, row, on }: a construction site's goods and builder come from the
-     * nearest depot of another network with porters (on), or from its own area (off).
-     */
-    'logistics/supplyFromAfar'(s, d, ctx) {
-      const o = obj(d);
-      if (!o || !isInt(o['col']) || !isInt(o['row']) || typeof o['on'] !== 'boolean') return;
-      const site = siteAt(s, o['col'], o['row']);
-      if (site >= 0) supplyFromAfar(s, ctx, site, o['on']);
     },
     /** { col, row }: found the settlement with the HQ. Once per game. */
     'logistics/found'(s, d, ctx) {
@@ -2798,11 +2771,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       if (!s.netDepots.has(network)) return;
       const g = goodId(s, o['good']);
       const flag = toMax ?? s.available.get(network)?.has(g) ?? false;
-      setMax(s, network, g, max);
-      setToMax(s, network, g, flag);
-      if (!s.min) s.min = new Map();
-      if (!s.min.has(network)) s.min.set(network, new Map());
-      s.min.get(network)!.set(g, min);
+      setLine(s, network, g, min, max, flag);
     },
     /**
      * Older saves' command, kept so they replay: { network, good, amount, flag? }
@@ -2899,8 +2868,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
         list.sort();
       }
     },
-    'construction/cancel'(s, { site }, ctx) {
-      constructing(s, ctx, site, false);
+    'construction/cancel'(s, { site }) {
       const b = s.bSite.indexOf(site);
       if (b >= 0) s.bSite[b] = -1;
     },
@@ -3061,15 +3029,6 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       h.string('over');
       ints(s.dOver.map((v, d) => (v === 1 ? d : -1)).filter((d) => d >= 0));
     }
-    // Likewise only sites supplied from afar, so games without any keep their hashes.
-    const afar: number[] = [];
-    s.sBuild?.forEach((b, site) => {
-      if (b === SiteBuild.Afar) afar.push(site);
-    });
-    if (afar.length > 0) {
-      h.string('afar');
-      ints(afar);
-    }
     // Likewise only Mins that differ from the older rule (Min = Max, or 0 when
     // importing to Max), so games and saves from before Min / Max keep their hashes.
     const mins: number[] = [];
@@ -3102,17 +3061,6 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
   },
 
   console: {
-    'supply-from-afar': {
-      help: "A construction site's goods and builder come from the nearest other network with porters (on), or its own area (off)",
-      usage: '<col> <row> <on|off>',
-      command: 'logistics/supplyFromAfar',
-      parse(args) {
-        maxArgs(args, 3);
-        const flag = wordArg(args, 2, 'on|off');
-        if (flag !== 'on' && flag !== 'off') throw new Error('Third argument must be on or off');
-        return { col: intArg(args, 0, 'col'), row: intArg(args, 1, 'row'), on: flag === 'on' };
-      },
-    },
     depot: {
       help: 'Place a depot: a porter station and store; depots whose areas touch form a network. A type first (mountain-depot) places that kind of depot',
       usage: '[type] <col> <row> [rotation 0..5]',
@@ -3486,15 +3434,9 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
         ...(type > 0 ? { type: typeName(ctx, type) } : {}),
       });
     }
-    const constructing: { col: number; row: number; afar: boolean }[] = [];
-    s.sBuild?.forEach((b, site) => {
-      if (b !== SiteBuild.None && s.sAlive[site] === 1)
-        constructing.push({ col: s.sCol[site]!, row: s.sRow[site]!, afar: b === SiteBuild.Afar });
-    });
     return {
       depots,
       building,
-      constructing,
       porters: Int32Array.from(walking),
       goods: [...s.goods],
       piles: Int32Array.from(piles),

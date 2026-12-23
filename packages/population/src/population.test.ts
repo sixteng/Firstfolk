@@ -141,6 +141,24 @@ describe('population pool', () => {
     expect(t.pool().employed).toBe(5);
   });
 
+  it('keeps the next free settlers for a site that asked for them first', () => {
+    const t = makeSim({ population: { start: { settlers: 8, quarters: 10, clothed: true } } });
+    t.run('population/found', { col: 5, row: 5 });
+    const [work, party, other] = [t.site(1, 1), t.site(2, 2), t.site(3, 3)];
+    expect(t.workforce.claim(work, 7)).toBe(7);
+    expect(t.workforce.claim(party, 4, true)).toBe(1);
+    t.workforce.release(work, 4);
+    // Three are still promised to the party: one is left for anyone.
+    expect(t.workforce.claim(other, 4)).toBe(1);
+    expect(t.workforce.claim(party, 3, true)).toBe(3);
+    t.workforce.release(work, 1);
+    expect(t.workforce.claim(other, 1)).toBe(1);
+    // Called off: nothing is kept any more.
+    expect(t.workforce.claim(party, 2, true)).toBe(0);
+    t.workforce.release(party, 4);
+    expect(t.workforce.claim(other, 4)).toBe(4);
+  });
+
   it('a removed house no longer counts as a home', () => {
     const t = makeSim({ population: { start: { settlers: 4, quarters: 4, clothed: true } } });
     t.run('population/found', { col: 5, row: 5 });

@@ -14,6 +14,29 @@ export interface CaravanConfig {
   wearSteps: number;
 }
 
+/**
+ * A founding party: what a trade house gathers and sends off to start a
+ * trading post, with a network of its own, far from every other.
+ */
+export interface FoundingConfig {
+  /** The depot type it builds (logistics' depotTypes, with `founds`). "" = no parties are sent. */
+  type: string;
+  /** What the building costs. */
+  cost: { good: string; amount: number }[];
+  /** What the party puts into the new store. */
+  supplies: { good: string; amount: number }[];
+  /** Settlers who go and stay. */
+  settlers: number;
+  /** Homes in the post itself. */
+  beds: number;
+  /** Building time once they are there, in ticks. */
+  buildTicks: number;
+  /** Caravans the new trade house asks for. */
+  caravans: number;
+  /** Stock lines the new network starts with, so trade brings what it lives on. */
+  lines: { good: string; min: number; max: number }[];
+}
+
 export interface TradeConfig {
   caravan: CaravanConfig;
   /** Caravans a new trade house asks for. Each needs a driver from the workforce. */
@@ -27,6 +50,7 @@ export interface TradeConfig {
    * kind "trade-house"): no caravans or links until it is finished.
    */
   constructHouses: boolean;
+  founding: FoundingConfig;
 }
 
 export const TRADE_DEFAULTS: TradeConfig = {
@@ -35,6 +59,16 @@ export const TRADE_DEFAULTS: TradeConfig = {
   maxCaravans: 6,
   planEvery: 50,
   constructHouses: false,
+  founding: {
+    type: '',
+    cost: [],
+    supplies: [],
+    settlers: 8,
+    beds: 8,
+    buildTicks: 600,
+    caravans: 1,
+    lines: [],
+  },
 };
 
 export function checkConfig(c: TradeConfig): void {
@@ -46,5 +80,14 @@ export function checkConfig(c: TradeConfig): void {
   if (!natural(c.caravansPerHouse) || !natural(c.maxCaravans) || c.caravansPerHouse > c.maxCaravans) {
     throw new Error('trade: caravansPerHouse must be a non-negative integer, at most maxCaravans');
   }
+  const f = c.founding;
+  if (![f.settlers, f.beds, f.buildTicks].every(posInt) || !natural(f.caravans))
+    throw new Error(
+      'trade: founding needs whole settlers, beds and buildTicks of 1 or more, and caravans of 0 or more',
+    );
+  if (![...f.cost, ...f.supplies].every((g) => g.good !== '' && posInt(g.amount)))
+    throw new Error('trade: founding cost and supplies need a good and a whole amount of 1 or more');
+  if (!f.lines.every((l) => l.good !== '' && natural(l.min) && natural(l.max) && l.min <= l.max))
+    throw new Error('trade: founding lines need a good and whole 0 <= min <= max');
   if (!posInt(c.planEvery)) throw new Error('trade: planEvery must be a positive integer');
 }

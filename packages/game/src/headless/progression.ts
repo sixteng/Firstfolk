@@ -116,23 +116,6 @@ function progress(bot: ScenarioBot, toppedUp: Record<string, number>): void {
       lastHouse = day;
       bot.house(start);
     }
-    // A second network, apart from home: opens the trade house.
-    if (day === 4) {
-      const homeDepots = bot.depots().filter((d) => d.network === home);
-      for (let k = 0; k < 6; k++) {
-        const aim = {
-          col: start.col + [26, -26, 0, 0, 18, -18][k]!,
-          row: start.row + [0, 0, 26, -26, 18, -18][k]!,
-        };
-        const at = bot.spot('depot', aim, 4);
-        if (
-          at &&
-          homeDepots.every((d) => dist(d, at) > d.radius + 6 + 2) &&
-          bot.act(`depot ${at.col} ${at.row}`)
-        )
-          break;
-      }
-    }
     // A prospector's stand-in: one hidden deposit every few days, nearest first.
     const found = (bot.q('unlocks') as UnlocksReport).deposits;
     const next = HIDDEN.find((k) => !found.includes(k));

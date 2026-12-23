@@ -31,6 +31,11 @@ export interface DepotType {
    * add-on. Outside every area it stands idle: stock stays, porters leave.
    */
   addOn?: boolean;
+  /**
+   * It starts a network of its own (the trading post): it may not touch
+   * another depot's area, and only a founding party builds it (see trade).
+   */
+  founds?: boolean;
 }
 
 export interface WearConfig {
@@ -81,6 +86,11 @@ export interface LogisticsConfig {
    * HQ is always finished.
    */
   constructDepots: boolean;
+  /**
+   * A new depot must touch the area of one that stands, so it joins that
+   * network: only types that found networks stand apart.
+   */
+  connectDepots: boolean;
   /** Goods the HQ holds when it is founded. */
   startStock: { good: string; amount: number }[];
   /**
@@ -147,6 +157,7 @@ export const LOGISTICS_DEFAULTS: LogisticsConfig = {
   hq: { radius: 6, storage: 400, porterSlots: 8 },
   foundAtStart: false,
   constructDepots: false,
+  connectDepots: false,
   startStock: [],
   defaultMin: 0,
   defaultMax: 0,
@@ -182,6 +193,10 @@ export function checkConfig(c: LogisticsConfig): void {
     if (t.levels.length === 0) throw new Error(`logistics: depot type "${t.type}" needs at least one level`);
     if (t.addOn !== undefined && typeof t.addOn !== 'boolean')
       throw new Error(`logistics: depot type "${t.type}": addOn must be true or false`);
+    if (t.founds !== undefined && (typeof t.founds !== 'boolean' || (t.founds && t.addOn)))
+      throw new Error(
+        `logistics: depot type "${t.type}": founds must be true or false, and not for an add-on`,
+      );
     if (t.addOn && t.levels.some((l) => l.radius !== 0))
       throw new Error(`logistics: add-on "${t.type}" has no area: its radius must be 0`);
     types.add(t.type);

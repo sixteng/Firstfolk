@@ -67,7 +67,7 @@ describe('construction of houses, depots and trade houses', () => {
 
   it('builds a depot outside every area with goods and a builder from the nearest depot', () => {
     const { c, depot } = start();
-    const far = { col: depot.col + depot.radius + 10, row: depot.row };
+    const far = { col: depot.col + depot.radius + 6, row: depot.row };
     expect(c.exec(`depot ${far.col} ${far.row}; step`).ok).toBe(true);
     // A site, not a depot: no porters, stock or area yet.
     expect(c.exec('depots').value).toHaveLength(1);
@@ -89,7 +89,7 @@ describe('construction of houses, depots and trade houses', () => {
     const { c, depot } = start();
     const tradeHouses = () => (c.exec('trade-stats').value as { tradeHouses: number }).tradeHouses;
     const at = c.exec(`build-spot building ${depot.col} ${depot.row} ${depot.radius}`).value as Tile;
-    // A trade house is locked until there is a second network, and costs bricks.
+    // A trade house is locked until the Hamlet era, and costs bricks.
     c.exec(`trade-house ${at.col} ${at.row}; step`);
     expect(c.exec('rejections').value).toMatchObject([{ reason: 'locked' }]);
     expect(c.exec('unlock trade-house; add-stock bricks 2; step').ok).toBe(true);
@@ -108,7 +108,7 @@ describe('construction of houses, depots and trade houses', () => {
     expect(c.exec(`house ${house.col} ${house.row}; step`).ok).toBe(true);
     const trade = c.exec(`build-spot building ${depot.col} ${depot.row} ${depot.radius}`).value as Tile;
     expect(c.exec(`unlock trade-house; step; trade-house ${trade.col} ${trade.row}; step`).ok).toBe(true);
-    const far = { col: depot.col + depot.radius + 10, row: depot.row };
+    const far = { col: depot.col + depot.radius + 6, row: depot.row };
     expect(c.exec(`depot ${far.col} ${far.row}; step 200`).ok).toBe(true);
     expect(
       sites(c)

@@ -53,12 +53,6 @@ export interface NetworkService {
    */
   offer(site: number, good: string, amount: number): void;
   /**
-   * Optional: a site became a construction site (true) or stopped being one,
-   * finished or removed (false). The network may supply a construction site
-   * differently, e.g. from another network while its own can't.
-   */
-  constructing?(site: number, on: boolean): void;
-  /**
    * Optional: a site's doorstep is full and its own worker offers to carry one
    * unit of a good into a store nearby (a warehouse a few tiles off). If the
    * network has one that takes it, the unit leaves the pile at once (a
@@ -76,8 +70,12 @@ export interface NetworkService {
 
 /** Provided by housing and population. */
 export interface WorkforceService {
-  /** Ask for up to `count` workers for a site. Returns how many were given. */
-  claim(site: number, count: number): number;
+  /**
+   * Ask for up to `count` workers for a site. Returns how many were given.
+   * With `first`, those it didn't get are kept for it: until it asks again or
+   * releases, free settlers go to no other site of the network.
+   */
+  claim(site: number, count: number, first?: boolean): number;
   /** Return workers from a site to the pool. */
   release(site: number, count: number): void;
   /**
@@ -94,6 +92,23 @@ export interface WorkforceService {
    * network (a builders' hut). 0 = none, or the hut is gone.
    */
   keepBuilders?(site: number, count: number): void;
+  /**
+   * Optional: `count` of a site's workers leave its network for good with a
+   * founding party. Until `settle` or `comeHome` they belong to no network.
+   * Returns how many of them are clothed.
+   */
+  setOut?(site: number, count: number): number;
+  /** Optional: a party moves in at a new outpost: `beds` homes on the depot at `site`, and the settlers. */
+  settle?(home: {
+    site: number;
+    col: number;
+    row: number;
+    beds: number;
+    count: number;
+    clothed: number;
+  }): void;
+  /** Optional: a party is back: its settlers join the network of `site`, or the HQ's if that has none. */
+  comeHome?(site: number, count: number, clothed: number): void;
   /**
    * How fast a site's workers work, in percent (100 = full speed). Long
    * commutes, cold and winter shortages lower it. `col`, `row`: the site's tile.
@@ -149,6 +164,8 @@ declare module '@game/sim' {
   interface SimEvents {
     /** Goods arrived at a site that requested them. */
     'network/delivered': SiteGoods;
+    /** Logistics: the depot that stood at a site is gone, for whoever shares its building. */
+    'network/depotRemoved': { site: number };
     /** Goods were taken from a site's doorstep. */
     'network/pickedUp': SiteGoods;
     /**

@@ -246,6 +246,8 @@ export interface SiteRecord {
   workers: number;
   /** Workers the site asked for at its last claim and did not get. */
   unmet: number;
+  /** Of those, how many the next free settlers are kept for (see `claim`). Absent when none. */
+  first?: number;
   /** Where the workplace is, -1 until efficiency is first asked. */
   col: number;
   row: number;
@@ -279,7 +281,7 @@ export interface PopulationState {
   houseSite: number[];
   /** Level index, or -1 once removed. */
   houseLevel: number[];
-  /** > 0: HQ quarters with a fixed capacity that never upgrade. */
+  /** > 0: quarters in the HQ or a trading post, with a fixed capacity that never upgrade. The HQ's come first. */
   houseQuarters: number[];
   houseNetwork: number[];
   /** Settlers living there, set each day. */
@@ -323,6 +325,8 @@ export interface PopulationState {
    * a home set off to other networks (see `rehouse`). Absent when nobody has to.
    */
   homeless?: { col: number; row: number; dawns: number };
+  /** Settlers out with founding parties: in no network until they move in or come home. Absent when none are. */
+  away?: number;
   /** site → house id. Derived, not hashed. */
   bySite: Map<number, number>;
   /** site → commute efficiency in percent. Derived from houses, cleared when they change. Not hashed. */
@@ -1036,6 +1040,7 @@ export interface GrowthInfo {
 function growthInfo(s: PopulationState, cfg: PopulationConfig): GrowthInfo {
   let settlers = 0;
   for (const n of sortedKeys(s.nets)) if (n >= 0) settlers += s.nets.get(n)!.pop + s.nets.get(n)!.incoming;
+  settlers += s.away ?? 0;
   let hungry = 0;
   for (const site of sortedKeys(s.hungry)) {
     const rec = s.sites.get(site);
@@ -1182,6 +1187,15 @@ function firstHouse(s: PopulationState, network: number): number {
   return -1;
 }
 
+/** A founding party's settlers belong to a network again. */
+function backFromAway(s: PopulationState, network: number, count: number, clothed: number): void {
+  const p = pool(s, network);
+  p.pop += count;
+  p.clothed += clothed;
+  s.away = Math.max(0, (s.away ?? 0) - count);
+  if (s.away === 0) delete s.away;
+}
+
 /** The HQ: quarters for the first settlers, who arrive with it. `site`: the HQ's own, if it has one. */
 function found(s: PopulationState, col: number, row: number, ctx: Ctx, site = -1, rotation?: number): void {
   const { settlers, quarters, clothed } = ctx.config.start;
@@ -1313,7 +1327,7 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
 
   provide: (s, ctx) => ({
     workforce: {
-      claim(site, count) {
+      claim(site, count, first) {
         const net = ctx.service('network');
         const rec = siteRecord(s, site, net);
         syncSite(s, site, rec, net);
@@ -1323,7 +1337,12 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
         // off. Above it, workplaces come before more porters, and porters
         // above the floor step down for them (see refresh).
         const reserved = Math.max(0, porterFloor(s, rec.network, ctx) - p.porters);
-        const given = Math.max(0, Math.min(count, free(p) - reserved));
+        // Settlers another site was promised first.
+        let kept = 0;
+        for (const r of s.sites.values()) if (r !== rec && r.network === rec.network) kept += r.first ?? 0;
+        const given = Math.max(0, Math.min(count, free(p) - reserved - kept));
+        if (first && given < count) rec.first = count - given;
+        else if (first) delete rec.first;
         rec.workers += given;
         rec.unmet = count - given;
         p.employed += given;
@@ -1333,6 +1352,7 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
         const rec = s.sites.get(site);
         if (!rec) return;
         rec.unmet = 0;
+        delete rec.first;
         const n = Math.max(0, Math.min(count, rec.workers));
         rec.workers -= n;
         pool(s, rec.network).employed -= n;
@@ -1372,6 +1392,29 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
         if (count > 0) (s.crews ??= new Map()).set(site, count);
         else s.crews?.delete(site);
       },
+      setOut(site, count) {
+        const rec = s.sites.get(site);
+        const going = Math.max(0, Math.min(count, rec?.workers ?? 0));
+        if (!rec || going === 0) return 0;
+        const p = pool(s, rec.network);
+        const clothed = Math.floor((going * p.clothed) / p.pop);
+        this.release(site, going);
+        p.pop -= going;
+        p.clothed -= clothed;
+        s.away = (s.away ?? 0) + going;
+        return clothed;
+      },
+      settle({ site, col, row, beds, count, clothed }) {
+        const h = addHouse(s, col, row, Math.max(1, beds), ctx, site);
+        backFromAway(s, s.houseNetwork[h]!, count, clothed);
+        s.houseResidents[h] = Math.min(Math.max(1, beds), count);
+        recountCapacity(s, ctx);
+      },
+      comeHome(site, count, clothed) {
+        const own = ctx.service('network').networkOf(site);
+        const hq = hqHouse(s);
+        backFromAway(s, own >= 0 || hq < 0 ? own : s.houseNetwork[hq]!, count, clothed);
+      },
       efficiency(site, col, row) {
         const rec = siteRecord(s, site, ctx.service('network'));
         if (rec.col !== col || rec.row !== row) {
@@ -1393,7 +1436,7 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
         let total = 0;
         for (const p of s.nets.values()) total += p.pop;
         for (const c of s.migrantCount) total += c;
-        return total;
+        return total + (s.away ?? 0);
       },
       networks: () => sortedKeys(s.nets).filter((n) => n >= 0 && firstHouse(s, n) >= 0),
       hqPeople() {
@@ -1691,6 +1734,13 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       ctx.emit('construction/demolished', { site, kind: 'house' });
       forgetHouse(s, h, ctx);
     },
+    /** A trading post was torn down: its quarters go with it, and the people move on. */
+    'network/depotRemoved'(s, { site }, ctx) {
+      const h = s.bySite.get(site);
+      if (h === undefined) return;
+      s.homeless = { col: s.houseCol[h]!, row: s.houseRow[h]!, dawns: 2 };
+      forgetHouse(s, h, ctx);
+    },
     'network/delivered'(s, { site, good, amount }, ctx) {
       const h = s.bySite.get(site);
       if (h === undefined) return;
@@ -1844,6 +1894,12 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       h.u32(s.milestones.length);
       for (const m of s.milestones) h.string(m);
     }
+    // Only while a founding party is out.
+    if (s.away) h.string('away').i32(s.away);
+    // Settlers kept for a founding party.
+    const promised = sites.filter((site) => s.sites.get(site)!.first);
+    if (promised.length > 0) h.string('promised').u32(promised.length);
+    for (const site of promised) h.i32(site).i32(s.sites.get(site)!.first!);
     // Only games that lost land.
     if (s.lost && s.lost.length > 0) {
       h.string('lost').u32(s.lost.length);

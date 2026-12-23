@@ -255,7 +255,7 @@ export function createStockWindow(
             'td',
             { class: `num${own ? '' : ' dim keepdef'}`, title: own ? '' : 'Default line' },
             lines ? range(line) : '…',
-            line.toMax ? el('span', { class: 'avail', title: 'Trade houses import up to Max' }, '↑') : '',
+            line.toMax ? el('span', { class: 'avail', title: 'Trading posts import up to Max' }, '↑') : '',
           ),
           el('td', { class: 'r' }, badge(ruleOf(d, g))),
         );

@@ -588,6 +588,33 @@ export function runSettlementScenario(options: ScenarioOptions): ScenarioReport 
   return bot.report();
 }
 
+/** Where a trading post by the nearest water can stand, its area clear of every home depot's. */
+function fishingSpot(bot: ScenarioBot, start: Tile, home: number): Tile | null {
+  const water = bot.findResource('water-body', start, 64);
+  if (!water) return null;
+  const homeDepots = bot.depots().filter((d) => d.network === home);
+  // Home's depots may grow to radius 10; the post's own area is 6.
+  const clear = (t: Tile) => homeDepots.every((d) => dist(d, t) > Math.max(d.radius, 10) + 6 + 2);
+  const spot = (near: Tile, radius: number) => {
+    const at = bot.spot('depot:trading-post', near, radius);
+    return at && clear(at) ? at : null;
+  };
+  for (let r = 2; r <= 22; r += 2) {
+    const at = spot(water, r);
+    if (at) return at;
+  }
+  // Water too close to home: past it, on the far side.
+  for (const k of [1, 2, 3])
+    for (const r of [6, 12]) {
+      const at = spot(
+        { col: water.col + k * (water.col - start.col), row: water.row + k * (water.row - start.row) },
+        r,
+      );
+      if (at) return at;
+    }
+  return null;
+}
+
 /** Thrown when a scenario reaches its `stopDay`. */
 export class StopScenario extends Error {}
 
@@ -632,67 +659,49 @@ export function settle(bot: ScenarioBot): void {
   bot.act(`line wooden-tools 4 4 ${home}`);
   bot.advanceDays(4);
 
-  // A fishing outpost: its own network by the nearest water, not touching home.
-  const water = bot.findResource('water-body', start, 64);
-  let outpost: number | null = null;
-  if (water) {
-    const homeDepots = bot.depots().filter((d) => d.network === home);
-    const clear = (t: Tile) => homeDepots.every((d) => dist(d, t) > d.radius + 10 + 2);
-    // Walk from the water away from home until the outpost's area can't touch it.
-    let at: Tile | null = null;
-    for (let r = 0; r <= 20 && !at; r += 2) {
-      const cand = bot.spot('depot', water, r + 2);
-      if (cand && clear(cand)) at = cand;
-    }
-    if (!at) {
-      // Water too close to home: put the outpost past it, on the far side.
-      const far = { col: water.col + (water.col - start.col), row: water.row + (water.row - start.row) };
-      const cand = bot.spot('depot', far, 10);
-      if (cand && clear(cand)) at = cand;
-    }
-    // A new depot is a construction site first: home's porters bring its goods and a builder.
-    const built = at && bot.act(`depot ${at.col} ${at.row}`) ? bot.waitForDepot(at) : null;
-    if (at && built) {
-      outpost = built.network;
-      bot.house(at);
-      bot.house(at);
-      bot.buildFor('fisher', 'water-body', outpost, at, 12);
-      bot.buildFor('fisher', 'water-body', outpost, at, 12);
-      // People first: a guard tower the outpost needs has to have someone to stand guard.
-      bot.advance(1);
-      bot.act(`migrate ${home} ${outpost} 6`);
-      const outCutter = bot.buildFor('woodcutter', 'forest', outpost, at, 12);
-      if (outCutter) bot.build('forester', outCutter, 4);
-      bot.build('sawmill', at);
-    } else if (!at) {
-      bot.finding('build', 'no place for a fishing outpost apart from home');
-    }
+  // A fishing outpost: a trading post by the nearest water, clear of home. A
+  // party from home's own trading post founds it, once there are bricks for both.
+  // They wait for the Hamlet era; the bot tests trade before it, as with the military.
+  bot.act('milestone rank-hamlet');
+  const postAt = fishingSpot(bot, start, home);
+  if (!postAt) bot.finding('build', 'no place for a fishing outpost apart from home');
+  // By the HQ and its porters: a small depot takes weeks to bring a party's goods.
+  const homeHouse = postAt && (bot.spot('building', start, 5) ?? bot.spot('building', start, 8));
+  if (homeHouse) {
+    // Bricks for the building and its party: this early there is no kiln yet.
+    bot.q(`add-stock bricks 4 ${home}`);
+    bot.act(`trade-house ${homeHouse.col} ${homeHouse.row}`);
   }
-  bot.advanceDays(2);
-
-  // Trade: home imports fish, the outpost imports planks and firewood.
-  if (outpost !== null) {
-    const homeHouse = bot.spot('building', start, 8);
-    const outHouse = bot.spot('building', bot.nearestDepot(outpost, start)!, 8);
-    if (homeHouse && outHouse) {
-      // Trade houses wait for the Hamlet era; the bot tests trade before it, as with the military.
-      bot.act('milestone rank-hamlet');
-      bot.act(`trade-house ${homeHouse.col} ${homeHouse.row}`);
-      bot.act(`trade-house ${outHouse.col} ${outHouse.row}`);
-      bot.act('trade-link 0 1');
-      bot.act(`line fish 16 16 ${home}`);
-      bot.act(`line fish 0 6 ${outpost} to-max`);
-      bot.act(`line planks 10 10 ${outpost}`);
-      // The outpost builds with planks it cannot make yet: home sends what it holds past 6.
-      bot.act(`line planks 6 6 ${home}`);
-      bot.act(`line firewood 12 12 ${outpost}`);
-      bot.act(`line tools 3 3 ${outpost}`);
-      bot.act(`line wooden-tools 2 2 ${outpost}`);
-      bot.act(`line bread 4 4 ${outpost}`);
-      bot.act(`line tools 0 6 ${home} to-max`);
-      bot.act(`line wooden-tools 0 4 ${home} to-max`);
+  let outpost: 'waiting' | 'sent' | 'done' = homeHouse ? 'waiting' : 'done';
+  /** Send the party once the trade house stands, then settle the post. */
+  const fishing = () => {
+    if (outpost === 'waiting') {
+      if ((bot.q('trade-houses') as unknown[]).length === 0) return;
+      if (bot.act(`found-post 0 ${postAt!.col} ${postAt!.row}`)) outpost = 'sent';
+      bot.log(`[day ${bot.day()}] party ordered`);
+      return;
     }
-  }
+    const post = bot.depots().find((d) => d.col === postAt!.col && d.row === postAt!.row);
+    if (outpost !== 'sent' || !post) return;
+    outpost = 'done';
+    bot.log(`[day ${bot.day()}] trading post founded ${dist(start, post)} tiles from the start`);
+    bot.house(post);
+    bot.buildFor('fisher', 'water-body', post.network, post, 12);
+    bot.buildFor('fisher', 'water-body', post.network, post, 12);
+    const cutter = bot.buildFor('woodcutter', 'forest', post.network, post, 12);
+    if (cutter) bot.build('forester', cutter, 4);
+    bot.build('sawmill', post);
+    // Home imports fish; the outpost keeps the lines it was founded with, and wooden tools.
+    bot.act('trade-link 0 1');
+    bot.act(`line fish 16 16 ${home}`);
+    bot.act(`line fish 0 6 ${post.network} to-max`);
+    bot.act(`line wooden-tools 2 2 ${post.network}`);
+    // The outpost builds with planks it cannot make yet: home sends what it holds past 6.
+    bot.act(`line planks 6 6 ${home}`);
+    bot.act(`line tools 0 6 ${home} to-max`);
+    bot.act(`line wooden-tools 0 4 ${home} to-max`);
+  };
+  bot.advanceDays(4);
 
   // The Charter, next to the HQ: it only takes stock above Min, at low priority.
   const charterAt = bot.spot('building', start, 8);
@@ -730,6 +739,7 @@ export function settle(bot: ScenarioBot): void {
   };
   for (;;) {
     bot.advanceDays(1);
+    fishing();
     // Tools wear out: once there are people to spare, reach the nearest iron
     // with a chain of one-porter depots, smelt with firewood, make tools at home.
     // With hidden deposits a prospector's hut finds the ore first.
@@ -766,11 +776,12 @@ export function settle(bot: ScenarioBot): void {
       for (const b of all) {
         if (b.type !== 'woodcutter' || b.status !== 'NoResource') continue;
         if (foresters.some((f) => dist(f, b) <= 6)) continue;
-        const network =
-          bot.nearestDepot(home, b) && dist(bot.nearestDepot(home, b)!, b) <= 8 ? home : outpost;
-        if (network === null) continue;
+        const near = bot
+          .depots()
+          .sort((x, y) => dist(x, b) - x.radius - (dist(y, b) - y.radius) || x.id - y.id)[0];
+        if (!near) continue;
         bot.act(`remove ${b.id}`);
-        bot.buildFor('woodcutter', 'forest', network, b, 30);
+        bot.buildFor('woodcutter', 'forest', near.network, b, 30);
       }
     }
     // Keep building homes while people keep coming and there is room to grow.

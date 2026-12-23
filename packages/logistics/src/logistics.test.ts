@@ -186,7 +186,8 @@ describe('logistics', () => {
       const s = log(sim);
       expect(s.dLevel[0]).toBe(0);
       const snap = () =>
-        (sim.snapshot().modules['logistics'] as { depots: { upgrading?: unknown; radius: number }[] }).depots[0]!;
+        (sim.snapshot().modules['logistics'] as { depots: { upgrading?: unknown; radius: number }[] })
+          .depots[0]!;
       expect(snap().upgrading).toEqual({ planks: { have: 0, need: 3 }, stone: { have: 0, need: 2 } });
       // Asking again while it waits changes nothing.
       command(sim, 'logistics/upgradeDepot', { depot: 0 });
@@ -408,7 +409,11 @@ describe('logistics', () => {
       run(sim, 3000);
       const got = (site: number) => units(p(sim).delivered, site, 'tools');
       expect(got(near)).toBeGreaterThan(10);
-      expect(log(sim).dInbound.flat().every((n) => n === 0)).toBe(true);
+      expect(
+        log(sim)
+          .dInbound.flat()
+          .every((n) => n === 0),
+      ).toBe(true);
       return got(hut);
     };
     expect(far(0)).toBe(0);
@@ -571,54 +576,6 @@ describe('logistics', () => {
     expect(net.networkOf(site)).toBe(-1);
   });
 
-  it('supplies a construction site in a network without porters from another network', () => {
-    const sim = makeSim({ logistics: { startStock: [] } });
-    command(sim, 'logistics/placeDepot', { col: 20, row: 30 });
-    command(sim, 'logistics/placeDepot', { col: 50, row: 30 });
-    run(sim, 1);
-    command(sim, 'logistics/setPorters', { depot: 1, count: 0 });
-    command(sim, 'network/addStock', { network: 0, good: 'planks', amount: 4 });
-    run(sim, 2);
-    const s = log(sim);
-    expect(s.dNetwork).toEqual([0, 1]);
-    const { net } = p(sim);
-    // An outpost site: its own network has nobody to bring anything.
-    const site = net.addSite(52, 31);
-    expect(net.networkOf(site)).toBe(1);
-    net.constructing!(site, true);
-    expect(net.networkOf(site)).toBe(0);
-    net.request(site, 'planks', 3);
-    run(sim, 1500);
-    expect(units(p(sim).delivered, site, 'planks')).toBe(3);
-    expect(s.dStock[0]![s.goods.indexOf('planks')]).toBe(1);
-    // Finished: it belongs to its own network again.
-    net.constructing!(site, false);
-    expect(net.networkOf(site)).toBe(1);
-  });
-
-  it('supplies a site from afar by a depot with porters of its own, not an empty one nearer by', () => {
-    const sim = makeSim({ logistics: { startStock: [] } });
-    command(sim, 'logistics/placeDepot', { col: 20, row: 30 });
-    command(sim, 'logistics/placeDepot', { col: 33, row: 30 });
-    command(sim, 'logistics/placeDepot', { col: 60, row: 30 });
-    run(sim, 1);
-    // The home network's outer depot (1) and the outpost (2) have nobody.
-    command(sim, 'logistics/setPorters', { depot: 1, count: 0 });
-    command(sim, 'logistics/setPorters', { depot: 2, count: 0 });
-    command(sim, 'network/addStock', { network: 0, good: 'stone', amount: 4 });
-    run(sim, 2);
-    const s = log(sim);
-    expect(s.dNetwork).toEqual([0, 0, 2]);
-    expect(s.dStock[0]![s.goods.indexOf('stone')]).toBe(4);
-    const { net } = p(sim);
-    const site = net.addSite(56, 30);
-    expect(net.networkOf(site)).toBe(2);
-    net.constructing!(site, true);
-    net.request(site, 'stone', 3);
-    run(sim, 3000);
-    expect(units(p(sim).delivered, site, 'stone')).toBe(3);
-  });
-
   it('serves a site from a staffed depot whose area reaches it before a nearer empty one', () => {
     const sim = makeSim({ logistics: { startStock: [] } });
     command(sim, 'logistics/placeDepot', { col: 20, row: 30 });
@@ -660,32 +617,6 @@ describe('logistics', () => {
     expect(units(p(sim).delivered, site, 'stone')).toBe(3);
     // The empty depot's stock waits for porters of its own.
     expect(s.dStock[1]![g]).toBe(4);
-  });
-
-  it('lets the player switch a construction site between its own area and afar', () => {
-    const sim = makeSim({ logistics: { startStock: [] } });
-    command(sim, 'logistics/placeDepot', { col: 20, row: 30 });
-    command(sim, 'logistics/placeDepot', { col: 50, row: 30 });
-    run(sim, 2);
-    const { net } = p(sim);
-    const plain = net.addSite(53, 30);
-    expect(net.networkOf(plain)).toBe(1);
-    // Not a construction site: the switch does nothing.
-    command(sim, 'logistics/supplyFromAfar', { col: 53, row: 30, on: true });
-    run(sim, 1);
-    expect(net.networkOf(plain)).toBe(1);
-    // A site in a network with porters and goods starts supplied by its own area.
-    command(sim, 'network/addStock', { network: 1, good: 'planks', amount: 2 });
-    run(sim, 1);
-    const site = net.addSite(52, 31);
-    net.constructing!(site, true);
-    expect(net.networkOf(site)).toBe(1);
-    command(sim, 'logistics/supplyFromAfar', { col: 52, row: 31, on: true });
-    run(sim, 1);
-    expect(net.networkOf(site)).toBe(0);
-    command(sim, 'logistics/supplyFromAfar', { col: 52, row: 31, on: false });
-    run(sim, 1);
-    expect(net.networkOf(site)).toBe(1);
   });
 
   it('stores a good a depot denies at a neighbour that allows it', () => {

@@ -78,6 +78,29 @@ function wrap(name: WorldName, con: SimConsole): World {
   return world;
 }
 
+/** A second network: a party from home founds a trading post far away, with goods handed to it. */
+function foundPost(bot: ScenarioBot, home: { col: number; row: number; network: number }): void {
+  type House = { id: number; network: number };
+  const from = () => (bot.q('trade-houses') as House[]).find((h) => h.network === home.network);
+  for (let day = 0; day < 10 && !from(); day++) bot.advanceDays(1);
+  const house = from();
+  const at = [30, -30, 40, -40]
+    .map((d) => bot.spot('depot:trading-post', { col: home.col + d, row: home.row }, 8))
+    .find((t) => t && (bot.q(`can-found ${house?.id ?? 0} ${t.col} ${t.row}`) as { ok: boolean }).ok);
+  if (!house || !at) return;
+  const goods = [
+    ['planks', 14],
+    ['stone', 6],
+    ['bricks', 2],
+    ['wooden-tools', 2],
+    ['bread', 12],
+    ['firewood', 4],
+  ] as const;
+  for (const [good, n] of goods) bot.q(`add-stock ${good} ${n} ${home.network}`);
+  bot.act(`found-post ${house.id} ${at.col} ${at.row}`);
+  bot.waitForDepot(at, 20);
+}
+
 /** Play a world to its moment. Takes a second or two for `settled`. */
 export function buildWorld(name: WorldName): World {
   const bot = new ScenarioBot({ seed: WORLD_SEED, map: WORLD_MAP });
@@ -89,7 +112,7 @@ export function buildWorld(name: WorldName): World {
       if (!(error instanceof StopScenario)) throw error;
     }
     bot.stopDay = Infinity;
-    // What the scenario hasn't done by then: a trade house, stock lines, store rules.
+    // What the scenario hasn't done by then: a second trade house, stock lines, store rules.
     // The `depots` query also says which is the HQ.
     const depots = bot.depots() as (ReturnType<ScenarioBot['depots']>[number] & { hq: boolean })[];
     const home = depots.find((d) => d.hq)!;
@@ -97,10 +120,8 @@ export function buildWorld(name: WorldName): World {
     if (at) {
       bot.q(`add-stock planks 12 ${home.network}`);
       bot.q(`add-stock stone 4 ${home.network}`);
-      // Enough for the scenario's own two trade houses as well: sites share what there is.
+      // Enough for the scenario's own trade house as well: sites share what there is.
       bot.q(`add-stock bricks 6 ${home.network}`);
-      // Trade houses wait for the Hamlet era.
-      bot.act('milestone rank-hamlet');
       bot.act(`trade-house ${at.col} ${at.row}`);
     }
     // A warehouse and a porter lodge by the HQ: the depot add-ons.
@@ -125,6 +146,7 @@ export function buildWorld(name: WorldName): World {
       if (sites.length === 0) break;
       bot.advanceDays(1);
     }
+    foundPost(bot, home);
     // A building site to show, if the town has finished them all by now.
     const building = bot.q('buildings') as { construction?: number }[];
     if (!building.some((b) => b.construction !== undefined)) {

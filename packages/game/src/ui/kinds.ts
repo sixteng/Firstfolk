@@ -9,7 +9,7 @@ import { TERRITORY_DEFAULTS } from '@game/territory';
  * answers for both.
  */
 export interface BuildKind {
-  /** Id the build menu, names and pictures use: headquarters, house, depot, trade-house, or a building type. */
+  /** Id the build menu and names use: headquarters, house, depot, trade-house, or a building type. */
   id: string;
   /** The building type the renderer and the art know it by (hq for the headquarters). */
   art: string;
@@ -36,6 +36,8 @@ export interface BuildKind {
   radius?: number;
   /** Radius of the land it claims, in tiles (the base game's number); shown while placing. */
   claims?: number;
+  /** The picture it shares, where it has none of its own. */
+  picture?: string;
   /** Tiles around its own that its model covers: a click there selects it. */
   reach: number;
   /** Placed once, and the tool closes after it. */
@@ -73,7 +75,7 @@ export const SPECIAL_KINDS: Readonly<Record<string, BuildKind>> = {
     id: 'depot',
     art: 'depot',
     name: 'Depot',
-    hint: 'Porters and storage. Depots whose areas touch form a network',
+    hint: 'Porters and storage. Its area must touch another depot’s: together they form a network',
     siteNote: 'Its area, porters and storage start once it is built. Until then it is no part of a network.',
     rule: 'depot',
     place: (c, r) => `depot ${c} ${r}`,
@@ -120,13 +122,29 @@ export const SPECIAL_KINDS: Readonly<Record<string, BuildKind>> = {
   'trade-house': {
     id: 'trade-house',
     art: 'trade-house',
-    name: 'Trade house',
-    hint: 'Caravans bring what this network lacks below Min (or Max, for hubs) from other networks',
-    siteNote: 'Caravans start once it is built.',
+    name: 'Trading post',
+    hint: 'Sends parties that found trading posts far away, each with a network of its own. Its caravans bring what this network lacks below Min (or Max, for hubs) from other networks',
+    siteNote: 'Caravans and founding parties can leave once it is built.',
     // A trade house follows the same rules as a production building.
     rule: 'building',
     place: (c, r) => `trade-house ${c} ${r}`,
     reach: 0,
+  },
+  // Not in the build menu: a party from a trade house builds it (see `Blueprint.house`).
+  'trading-post': {
+    id: 'trading-post',
+    art: 'trade-house',
+    name: 'Trading post',
+    hint: 'A small depot, homes and trade in one, founded by a party from another trading post',
+    siteNote: '',
+    rule: 'depot',
+    depotType: 'trading-post',
+    place: () => '',
+    radius: NEW_DEPOT_RADIUS,
+    claims: TERRITORY_DEFAULTS.outpostRadius,
+    picture: 'trade-house',
+    reach: 0,
+    once: true,
   },
   'guard-tower': {
     id: 'guard-tower',

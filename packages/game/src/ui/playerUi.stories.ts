@@ -64,8 +64,14 @@ const house = (d: UiDriver) =>
   );
 const tradeHouse = (d: UiDriver) => must(d.things('tradeHouse')[0], 'trade house');
 
+const farPost = (d: UiDriver) =>
+  must(
+    d.things('depot').find((t) => t.trade),
+    'trading post far away',
+  );
+
 /** Open a thing's panel, then a tab of it. */
-async function open(d: UiDriver, thing: Thing, tab?: 'storage' | 'stats'): Promise<void> {
+async function open(d: UiDriver, thing: Thing, tab?: 'storage' | 'stats' | 'trade'): Promise<void> {
   d.select(thing);
   await d.settle();
   if (tab) {
@@ -435,14 +441,14 @@ const placement = stories(
       { notes: 'When the simulation refuses a place command, the player hears why.' },
     ),
     ui(
-      'Linking trade houses',
+      'Linking trading posts',
       async (d) => {
         await open(d, tradeHouse(d));
         d.click('Link…');
         const t = hq(d);
         d.hover(t.col, t.row, 420, 300);
       },
-      { notes: 'After Link…, the tip asks for another trade house.' },
+      { notes: 'After Link…, the tip asks for another trading post.' },
     ),
   ],
 );
@@ -886,7 +892,8 @@ const sitePanel = stories(
   [
     // Every kind that is built as a site of its own (all but the HQ), in three stages.
     ...Object.values(SPECIAL_KINDS)
-      .filter((k) => k.rule !== 'hq')
+      // The HQ stands at once, and a trading post far away is built by its party.
+      .filter((k) => k.rule !== 'hq' && k.id !== 'trading-post')
       .flatMap((k) => [
         siteStory(k.id, `${k.name}, just staked out`, 0, { planks: [0, 3], stone: [0, 2] }),
         siteStory(k.id, `${k.name}, half built`, 50, { planks: [2, 2] }),
@@ -900,8 +907,8 @@ const sitePanel = stories(
 // ---------------------------------------------------------------- Trade house
 
 const tradePanel = stories(
-  'Trade house',
-  [PLAYER_UI],
+  'Trading post',
+  [PLAYER_UI, 'ui/foundingPanel.ts'],
   [
     ui('Unlinked', (d) => open(d, tradeHouse(d)), {
       notes: 'Trades with any unlinked house; stock lines from the network.',
@@ -930,6 +937,53 @@ const tradePanel = stories(
       d.push((m) => (m.trade.houses[0]!.network = -1));
       await open(d, tradeHouse(d));
     }),
+    ui('Goods and settlers to spare for a party', async (d) => {
+      const id = tradeHouse(d).info.network;
+      d.push((m) => {
+        for (const g of m.trade.founding!.goods)
+          m.logistics.depots.find((x) => x.network === id)!.stock[g.good] = 2 * g.amount;
+        m.population.networks.find((n) => n.network === id)!.free = 9;
+      });
+      await open(d, tradeHouse(d));
+    }),
+    ...(['gathering', 'travelling', 'building', 'returning'] as const).map((state) =>
+      ui(`Its party is ${state}`, async (d) => {
+        const from = tradeHouse(d);
+        d.push((m) => {
+          const goods = Object.fromEntries(
+            m.trade.founding!.goods.map((g) => [
+              g.good,
+              { have: state === 'gathering' ? Math.floor(g.amount / 2) : g.amount, need: g.amount },
+            ]),
+          );
+          m.trade.parties = [
+            {
+              house: from.id,
+              col: from.col + 9,
+              row: from.row,
+              atCol: from.col + 4,
+              atRow: from.row,
+              state,
+              settlers: { have: state === 'gathering' ? 0 : 8, need: 8 },
+              goods,
+              ticksLeft: state === 'gathering' ? 0 : 380,
+            },
+          ];
+        });
+        await open(d, tradeHouse(d));
+      }),
+    ),
+    ui('Picking a place, too close to home', async (d) => {
+      await open(d, tradeHouse(d));
+      d.click('Pick a place…');
+      const t = hq(d);
+      d.hover(t.col + 9, t.row, 520, 300);
+      await d.settle();
+    }),
+    ui('Far away: one building with a depot', (d) => open(d, farPost(d)), {
+      notes: 'A small depot, homes and trade in one. The Trade tab has its caravans and links.',
+    }),
+    ui('Far away: the Trade tab', (d) => open(d, farPost(d), 'trade')),
   ],
 );
 

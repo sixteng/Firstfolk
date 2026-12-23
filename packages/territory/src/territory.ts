@@ -34,6 +34,9 @@ export interface TerritoryConfig {
   hqRadius: number;
   /** A manned guard tower claims the land within this many tiles. */
   towerRadius: number;
+  /** Depot types that may stand on nobody's land and claim it, unguarded, within `outpostRadius` tiles. */
+  outposts: string[];
+  outpostRadius: number;
   /** Guards a new guard tower asks for, and the most it takes. One is enough to hold its land. */
   towerGuards: number;
   towerMaxGuards: number;
@@ -49,6 +52,8 @@ export const TERRITORY_DEFAULTS: TerritoryConfig = {
   enabled: true,
   hqRadius: 30,
   towerRadius: 9,
+  outposts: [],
+  outpostRadius: 9,
   towerGuards: 1,
   towerMaxGuards: 2,
   construct: false,
@@ -76,6 +81,8 @@ export interface TerritoryState {
   guards: number[];
   /** 1 while it holds its land. */
   holding: number[];
+  /** Trading posts founding parties set up, each with its depot's site: they hold their land while they stand. Absent until the first. */
+  outposts?: { site: number; col: number; row: number }[];
   /**
    * Buildings on lost land, in the order lost: tile, the time of day it was
    * lost and the dawns since.
@@ -113,9 +120,10 @@ function eachWithin(
       if (layers.inBounds(c, r) && within(col, row, c, r, radius)) each(c, r);
 }
 
-/** Does the HQ or a tower holding its land claim this tile? */
+/** Does the HQ, an outpost or a tower holding its land claim this tile? */
 function claimed(s: TerritoryState, ctx: Ctx, col: number, row: number): boolean {
   if (s.hqCol >= 0 && within(col, row, s.hqCol, s.hqRow, ctx.config.hqRadius)) return true;
+  for (const o of s.outposts ?? []) if (within(col, row, o.col, o.row, ctx.config.outpostRadius)) return true;
   for (let p = 0; p < s.site.length; p++)
     if (s.holding[p] && within(col, row, s.col[p]!, s.row[p]!, ctx.config.towerRadius)) return true;
   return false;
@@ -215,7 +223,14 @@ function remove(s: TerritoryState, ctx: Ctx, p: number): void {
 }
 
 function validate(cfg: TerritoryConfig): void {
-  for (const key of ['hqRadius', 'towerRadius', 'towerMaxGuards', 'planEvery', 'ruinDays'] as const)
+  for (const key of [
+    'hqRadius',
+    'towerRadius',
+    'outpostRadius',
+    'towerMaxGuards',
+    'planEvery',
+    'ruinDays',
+  ] as const)
     if (!isInt(cfg[key]) || cfg[key] < 1) throw new Error(`territory: ${key} must be 1 or more`);
   if (!isInt(cfg.towerGuards) || cfg.towerGuards < 0 || cfg.towerGuards > cfg.towerMaxGuards)
     throw new Error('territory: towerGuards must be 0..towerMaxGuards');
@@ -237,19 +252,21 @@ export interface GuardTowerSnapshot {
 
 export interface TerritorySnapshot {
   enabled: boolean;
-  /** Where land is claimed: the HQ first, then the guard towers that hold theirs. */
+  /** Where land is claimed: the HQ first, then the outposts, then the guard towers that hold theirs. */
   claims: { col: number; row: number; radius: number }[];
   towers: GuardTowerSnapshot[];
   /** Buildings on lost land, and the days (rounded up) before they fall to ruin. */
   lost: { col: number; row: number; daysLeft: number }[];
   hqRadius: number;
+  outpostRadius: number;
   towerRadius: number;
   towerMaxGuards: number;
 }
 
 function snapshotOf(s: TerritoryState, ctx: Ctx): TerritorySnapshot {
-  const { hqRadius, towerRadius, towerMaxGuards, ruinDays, enabled } = ctx.config;
+  const { hqRadius, outpostRadius, towerRadius, towerMaxGuards, ruinDays, enabled } = ctx.config;
   const claims = s.hqCol >= 0 ? [{ col: s.hqCol, row: s.hqRow, radius: hqRadius }] : [];
+  for (const o of s.outposts ?? []) claims.push({ col: o.col, row: o.row, radius: outpostRadius });
   const towers: GuardTowerSnapshot[] = [];
   for (let p = 0; p < s.site.length; p++) {
     if (s.site[p]! < 0) continue;
@@ -272,12 +289,12 @@ function snapshotOf(s: TerritoryState, ctx: Ctx): TerritorySnapshot {
     row: s.lostRow[i]!,
     daysLeft: Math.max(1, ruinDays - daysLost(s, i, tickOfDay)),
   }));
-  return { enabled, claims, towers, lost, hqRadius, towerRadius, towerMaxGuards };
+  return { enabled, claims, towers, lost, hqRadius, outpostRadius, towerRadius, towerMaxGuards };
 }
 
 /**
  * Whose land is whose. The HQ claims the land around it, and so does every
- * guard tower with a guard in it; the first claim on a tile keeps it. Players
+ * trading post founded far away and every guard tower with a guard in it; the first claim on a tile keeps it. Players
  * build only on their own land (walking, trails, surveys and work areas go
  * anywhere). When a tower is torn down or its last guard leaves, its land is
  * nobody's again: buildings there stop ('territory/lost'), go on if the land is
@@ -324,7 +341,11 @@ export const territoryModule = defineModule<TerritoryState, TerritoryConfig>({
         if (!ctx.config.enabled) return type === TOWER ? 'no-borders' : null;
         // Nobody owns anything before the HQ stands; other rules have their say then.
         if (kind === 'hq' || s.hqCol < 0) return null;
-        return s.owner.get(col, row) === PLAYER ? null : 'not-your-land';
+        const owner = s.owner.get(col, row);
+        if (owner === PLAYER) return null;
+        // A founding party settles on land nobody owns.
+        const settles = owner === 0 && kind === 'depot' && ctx.config.outposts.includes(type ?? '');
+        return settles ? null : 'not-your-land';
       },
     });
     return s;
@@ -367,6 +388,17 @@ export const territoryModule = defineModule<TerritoryState, TerritoryConfig>({
       s.hqCol = col;
       s.hqRow = row;
       claim(s, ctx, col, row, ctx.config.hqRadius);
+    },
+    'trade/founded'(s, { site, col, row }, ctx) {
+      if (!ctx.config.enabled) return;
+      (s.outposts ??= []).push({ site, col, row });
+      claim(s, ctx, col, row, ctx.config.outpostRadius);
+    },
+    'network/depotRemoved'(s, { site }, ctx) {
+      const o = s.outposts?.find((x) => x.site === site);
+      if (!o) return;
+      s.outposts = s.outposts!.filter((x) => x !== o);
+      release(s, ctx, o.col, o.row, ctx.config.outpostRadius);
     },
     'construction/finished'(s, { site }) {
       const p = s.site.indexOf(site);
@@ -463,6 +495,11 @@ export const territoryModule = defineModule<TerritoryState, TerritoryConfig>({
     ]) {
       h.u32(list.length);
       for (const v of list) h.i32(v);
+    }
+    // Only games with a trading post far from home.
+    if (s.outposts) {
+      h.string('outposts').u32(s.outposts.length);
+      for (const o of s.outposts) h.i32(o.site).i32(o.col).i32(o.row);
     }
   },
 

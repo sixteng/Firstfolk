@@ -29,6 +29,25 @@ export interface StockLineService {
   line(network: number, good: string): StockLine;
 }
 
+/** Provided by logistics: depots that start a network of their own. */
+export interface OutpostService {
+  /** Would a depot of this type on a tile touch another depot's area, standing or being built? */
+  connected(type: string, col: number, row: number): boolean;
+  /**
+   * Put up a finished depot with goods in store and stock lines set. Returns
+   * its site and a doorstep of its own on the same tile for the trade house in
+   * it, so neither takes the other's goods. Null if the ground doesn't take it.
+   */
+  found(order: {
+    type: string;
+    col: number;
+    row: number;
+    rotation?: number;
+    goods: readonly { good: string; amount: number }[];
+    lines: readonly { good: string; min: number; max: number }[];
+  }): { site: number; doorstep: number } | null;
+}
+
 /** Caravans walked these tiles (row * mapWidth + col) this tick; each step wears like `amount` footsteps. */
 export interface TradeTraffic {
   tiles: number[];
@@ -38,10 +57,13 @@ export interface TradeTraffic {
 declare module '@game/sim' {
   interface Services {
     stockLines: StockLineService;
+    outposts: OutpostService;
   }
   interface SimEvents {
     /** Trade → logistics: caravan footsteps, so trade routes wear in like porter paths. */
     'trade/traffic': TradeTraffic;
+    /** A founding party set up a trading post: the depot at `site` starts a network. */
+    'trade/founded': { site: number; col: number; row: number };
     /** A caravan unloaded an order at the buyer's trade house (sites of both houses). For statistics. */
     'trade/arrived': { fromSite: number; toSite: number; good: string; amount: number };
   }

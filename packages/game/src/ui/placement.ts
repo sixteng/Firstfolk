@@ -28,6 +28,8 @@ export type Thing =
       info: DepotSnapshot;
       /** The HQ's quarters, on the same tile. */
       quarters?: HouseSnapshot;
+      /** The trade house in it, for a trading post founded far away. */
+      trade?: TradeHouseSnapshot;
     }
   | { kind: 'tradeHouse'; id: number; col: number; row: number; info: TradeHouseSnapshot }
   | { kind: 'charter'; id: number; col: number; row: number; info: CharterSnapshot }
@@ -41,6 +43,8 @@ export type Thing =
  */
 export interface Blueprint {
   id: string;
+  /** The trade house whose party builds it, for a trading post far away. */
+  house?: number;
 }
 
 /** The parts of a snapshot the UI reads, by module id. */
@@ -98,6 +102,11 @@ export function thingKind(t: Thing): string {
   }
 }
 
+/** The trade house a thing is or holds (a trading post founded far away), if any. */
+export function tradeHouseOf(t: Thing | null | undefined): TradeHouseSnapshot | undefined {
+  return t?.kind === 'tradeHouse' ? t.info : t?.kind === 'depot' ? t.trade : undefined;
+}
+
 /** Whether a thing is still being built: a house/depot/trade-house site, or a production building under construction. */
 export function isUnderConstruction(t: Thing): boolean {
   return t.kind === 'site' || (t.kind === 'building' && t.info.construction !== undefined);
@@ -127,14 +136,26 @@ export class MapIndex {
         this.founded = true;
       } else this.add({ kind: 'house', id: h.id, col: h.col, row: h.row, info: h });
     }
+    // A trading post founded far away is one building too: a depot, a trade house and quarters.
+    const posts = new Map<string, TradeHouseSnapshot>();
+    for (const h of snapshot.trade?.houses ?? []) if (h.post) posts.set(key(h.col, h.row), h);
     for (const d of snapshot.logistics?.depots ?? []) {
-      const q = d.hq ? quarters.get(key(d.col, d.row)) : undefined;
-      this.add({ kind: 'depot', id: d.id, col: d.col, row: d.row, info: d, ...(q ? { quarters: q } : {}) });
+      const q = quarters.get(key(d.col, d.row));
+      const trade = posts.get(key(d.col, d.row));
+      this.add({
+        kind: 'depot',
+        id: d.id,
+        col: d.col,
+        row: d.row,
+        info: d,
+        ...(q ? { quarters: q } : {}),
+        ...(trade ? { trade } : {}),
+      });
       this.depots.push(d);
       if (d.hq) this.founded = true;
     }
     for (const h of snapshot.trade?.houses ?? [])
-      this.add({ kind: 'tradeHouse', id: h.id, col: h.col, row: h.row, info: h });
+      if (!h.post) this.add({ kind: 'tradeHouse', id: h.id, col: h.col, row: h.row, info: h });
     const charter = snapshot.charter;
     if (charter?.built)
       this.add({ kind: 'charter', id: 0, col: charter.col, row: charter.row, info: charter });
@@ -228,6 +249,11 @@ const REASONS: Record<string, string> = {
   'no-find': "No known find of this mineral in reach: a prospector's hut must find it first",
   'not-your-land': 'Not your land: a guard tower near the border claims more',
   'no-borders': 'This game has no borders: every place is yours to build on',
+  'not-connected': 'Too far from your depots: only a party from a trading post can start a new network',
+  'too-close': 'Too close: a new trading post stands clear of every network',
+  'party-out': 'This trading post already has a party out',
+  'no-way': 'No way to walk there',
+  'no-parties': 'No parties are sent in this game',
   locked: 'Not unlocked yet',
 };
 export const reasonText = (code: string): string => REASONS[code] ?? code;
@@ -248,7 +274,11 @@ export function placeCommand(
   row: number,
   rotation: number | null = null,
 ): string {
-  return kindOf(blueprint.id).place(col, row) + rotationWord(rotation);
+  const line =
+    blueprint.house === undefined
+      ? kindOf(blueprint.id).place(col, row)
+      : `found-post ${blueprint.house} ${col} ${row}`;
+  return line + rotationWord(rotation);
 }
 
 /** Tiles within `radius` steps of a tile, for drawing a depot's area. */

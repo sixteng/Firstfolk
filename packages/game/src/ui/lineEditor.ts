@@ -17,7 +17,7 @@ export interface StockLine {
 export const LINE_HELP = {
   min: 'Min: kept for this network. Trade never takes stock below it',
   max: 'Max: workshops stop here. Stock above Min is free for other networks',
-  to: 'How far trade houses here import: up to Min (what this network needs), or up to Max to stock up for other networks (a hub)',
+  to: 'How far trading posts here import: up to Min (what this network needs), or up to Max to stock up for other networks (a hub)',
 } as const;
 
 /** A typed amount as a whole number from 0 up; what it was before if it isn't a number. */

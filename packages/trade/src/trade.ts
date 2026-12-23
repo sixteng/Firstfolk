@@ -1,153 +1,49 @@
-import type { PathfindingService } from '@game/pathfinding';
-// Type-only: these interfaces are declared by production, their first consumer.
-import type { NetworkService, WorkforceService } from '@game/production';
-import { defineModule, intArg, isInt, maxArgs, placeArgs, rotationOf, type ModuleContext } from '@game/sim';
-import { hexDistance, offsetSteps, offsetToAxial } from '@game/world';
+import { defineModule, intArg, isInt, maxArgs, placeArgs, rotationOf } from '@game/sim';
+import { offsetSteps } from '@game/world';
 import { checkConfig, TRADE_DEFAULTS, type TradeConfig } from './config';
+import {
+  dropParty,
+  foundingInfo,
+  handsLeft,
+  hashParties,
+  partySnapshots,
+  recall,
+  reroute,
+  sendParty,
+  surveyPost,
+  takeForParty,
+  tickParties,
+  type FoundingInfo,
+  type PartySnapshot,
+} from './founding';
 import type { StockLine } from './interfaces';
 import './interfaces';
-
-/** Caravan states. */
-export const enum Caravan {
-  Gone = -1,
-  /** At its trade house, waiting for a load. */
-  Idle = 0,
-  /** Carrying a load to another trade house. */
-  Out = 1,
-  /** Walking home, usually empty. */
-  Back = 2,
-}
-
-/**
- * All trade state, as parallel arrays indexed by id. Nested arrays are per
- * good, by index into `goods`.
- *
- * How goods move: an importer's stock line falls short of its import target
- * (Min, or Max for a hub), so it orders goods from a trade house in a network
- * with stock above its Min. That supplier asks its own network
- * for the goods (porters bring them to its doorstep), then one of its caravans
- * walks them to the importer's trade house and leaves them on the doorstep,
- * where the importer's porters take them into its network.
- */
-export interface TradeState {
-  width: number;
-  goods: string[];
-
-  /** Trade houses being built: their site and tile; -1 once finished or removed. */
-  bSite: number[];
-  bCol: number[];
-  bRow: number[];
-
-  // Trade houses. hAlive 0 = removed.
-  hCol: number[];
-  hRow: number[];
-  /** The house's site in the logistics network. */
-  hSite: number[];
-  hAlive: number[];
-  /** Higher priority importers are served first. */
-  hPriority: number[];
-  /** Caravans the player wants. */
-  hWanted: number[];
-  /** Drivers the workforce gave: one per caravan. */
-  hDrivers: number[];
-  /** Units left on the doorstep for the network (imports, returns) that porters haven't picked up yet. */
-  hPile: number[][];
-
-  /** Trade links between houses, a < b. */
-  lA: number[];
-  lB: number[];
-
-  // Orders the supplier is gathering, oldest first. Removed once a caravan loads them.
-  oFrom: number[];
-  oTo: number[];
-  oGood: number[];
-  oAmount: number[];
-  /** Units porters have delivered to the supplier's doorstep for this order. */
-  oGathered: number[];
-  /** 1 = the importer is gone: what arrives goes back to the supplier's network. */
-  oCancelled: number[];
-
-  // Caravans.
-  cHouse: number[];
-  cState: number[];
-  /** Tile index (row * width + col). */
-  cTile: number[];
-  cPath: Int32Array[];
-  cStep: number[];
-  cProgress: number[];
-  /** Good carried, -1 = none. */
-  cGood: number[];
-  cAmount: number[];
-  /** House an Out caravan is heading to. */
-  cTarget: number[];
-
-  // Derived, not hashed.
-  goodIndex: Map<string, number>;
-  /** Tiles caravans stepped on this tick, for wear. */
-  steps: number[];
-}
-
-type Ctx = ModuleContext<TradeConfig>;
-
-const val = (a: number[][], i: number, g: number): number => a[i]?.[g] ?? 0;
-function add(a: number[][], i: number, g: number, d: number): void {
-  const row = a[i]!;
-  while (row.length <= g) row.push(0);
-  row[g]! += d;
-}
-
-function goodId(s: TradeState, good: string): number {
-  let g = s.goodIndex.get(good);
-  if (g === undefined) {
-    g = s.goods.length;
-    s.goods.push(good);
-    s.goodIndex.set(good, g);
-  }
-  return g;
-}
-
-const net = (ctx: Ctx): NetworkService => ctx.service('network');
-const workforce = (ctx: Ctx): WorkforceService => ctx.service('workforce');
-const pf = (ctx: Ctx): PathfindingService => ctx.service('pathfinding');
-const profileOf = (ctx: Ctx) => pf(ctx).profile(ctx.config.caravan.profile);
-const tileCol = (s: TradeState, t: number) => t % s.width;
-const tileRow = (s: TradeState, t: number) => (t - (t % s.width)) / s.width;
-const houseTile = (s: TradeState, h: number) => s.hRow[h]! * s.width + s.hCol[h]!;
-const dist = (s: TradeState, a: number, b: number) =>
-  hexDistance(offsetToAxial(s.hCol[a]!, s.hRow[a]!), offsetToAxial(s.hCol[b]!, s.hRow[b]!));
-
-function liveHouses(s: TradeState): number[] {
-  const out: number[] = [];
-  for (let h = 0; h < s.hAlive.length; h++) if (s.hAlive[h]) out.push(h);
-  return out;
-}
-
-const networkOf = (s: TradeState, ctx: Ctx, h: number) =>
-  s.hAlive[h] ? net(ctx).networkOf(s.hSite[h]!) : -1;
-
-function linked(s: TradeState, a: number, b: number): boolean {
-  const lo = Math.min(a, b);
-  const hi = Math.max(a, b);
-  for (let i = 0; i < s.lA.length; i++) if (s.lA[i] === lo && s.lB[i] === hi) return true;
-  return false;
-}
-const hasLinks = (s: TradeState, h: number) => s.lA.includes(h) || s.lB.includes(h);
-
-/** Two trade houses may trade if they are linked, or if neither has any links yet. */
-const allowed = (s: TradeState, a: number, b: number) =>
-  linked(s, a, b) || (!hasLinks(s, a) && !hasLinks(s, b));
-
-/** Route for a caravan between two tiles, or null if there is no way. */
-function route(s: TradeState, ctx: Ctx, from: number, to: number): Int32Array | null {
-  return pf(ctx).route(profileOf(ctx), tileCol(s, from), tileRow(s, from), tileCol(s, to), tileRow(s, to));
-}
-
-/** Leave units on a house's doorstep for its network's porters. */
-function unload(s: TradeState, ctx: Ctx, h: number, g: number, amount: number): void {
-  if (amount <= 0 || !s.hAlive[h]) return;
-  net(ctx).offer(s.hSite[h]!, s.goods[g]!, amount);
-  add(s.hPile, h, g, amount);
-}
+import {
+  add,
+  advance,
+  allowed,
+  Caravan,
+  crosses,
+  dist,
+  goodId,
+  hasLinks,
+  houseTile,
+  linked,
+  liveHouses,
+  net,
+  networkOf,
+  pf,
+  profileOf,
+  route,
+  tileCol,
+  tileRow,
+  unload,
+  val,
+  workforce,
+  type Ctx,
+  type TradeState,
+  type Walk,
+} from './state';
 
 // --- Counting goods (the anti ping-pong rules) --------------------------------
 
@@ -405,36 +301,24 @@ function arrive(s: TradeState, ctx: Ctx, c: number): void {
   s.cProgress[c] = 0;
 }
 
+/** A caravan's walk, as `advance` takes it. */
+const walkOf = (s: TradeState, c: number): Walk => ({
+  tile: s.cTile[c]!,
+  path: s.cPath[c]!,
+  step: s.cStep[c]!,
+  progress: s.cProgress[c]!,
+});
+
 function move(s: TradeState, ctx: Ctx): void {
-  const pathfinding = pf(ctx);
-  const profile = profileOf(ctx);
-  const { speed } = ctx.config.caravan;
   for (let c = 0; c < s.cState.length; c++) {
     const st = s.cState[c]!;
     if (st !== Caravan.Out && st !== Caravan.Back) continue;
-    s.cProgress[c]! += speed;
-    const path = s.cPath[c]!;
-    while (s.cStep[c]! < path.length) {
-      const cur = s.cTile[c]!;
-      const next = path[s.cStep[c]!]!;
-      let cost = pathfinding.stepCost(
-        profile,
-        tileCol(s, cur),
-        tileRow(s, cur),
-        tileCol(s, next),
-        tileRow(s, next),
-      );
-      if (cost === 0) cost = 1000;
-      if (s.cProgress[c]! < cost) break;
-      s.cProgress[c]! -= cost;
-      s.cTile[c] = next;
-      s.cStep[c]!++;
-      s.steps.push(next);
-    }
-    if (s.cStep[c]! >= path.length) {
-      s.cProgress[c] = 0;
-      arrive(s, ctx, c);
-    }
+    const w = walkOf(s, c);
+    const there = advance(s, ctx, w);
+    s.cTile[c] = w.tile;
+    s.cStep[c] = w.step;
+    s.cProgress[c] = w.progress;
+    if (there) arrive(s, ctx, c);
   }
 }
 
@@ -445,17 +329,15 @@ function footprintChanged(s: TradeState, ctx: Ctx, col: number, row: number): vo
   for (let c = 0; c < s.cState.length; c++) {
     const st = s.cState[c]!;
     if (st !== Caravan.Out && st !== Caravan.Back) continue;
-    const path = s.cPath[c]!;
-    const end = path.length - 1;
-    let crosses = blocked.has(s.cTile[c]!);
-    for (let k = s.cStep[c]!; k < end && !crosses; k++) crosses = blocked.has(path[k]!);
-    if (!crosses || end < 0) continue;
-    const way = route(s, ctx, s.cTile[c]!, path[end]!);
+    const w = walkOf(s, c);
+    if (!crosses(w, blocked)) continue;
+    const way = route(s, ctx, w.tile, w.path[w.path.length - 1]!);
     if (way) {
       s.cPath[c] = way;
       s.cStep[c] = 0;
     }
   }
+  reroute(s, ctx, blocked);
 }
 
 // --- Houses ------------------------------------------------------------------------
@@ -494,13 +376,25 @@ function placeHouse(
       return -1;
     }
   }
+  return openHouse(s, ctx, col, row, site, ctx.config.caravansPerHouse);
+}
+
+/** A finished trade house at `site`. */
+function openHouse(
+  s: TradeState,
+  ctx: Ctx,
+  col: number,
+  row: number,
+  site: number,
+  caravans: number,
+): number {
   const h = s.hAlive.length;
   s.hCol.push(col);
   s.hRow.push(row);
   s.hSite.push(site);
   s.hAlive.push(1);
   s.hPriority.push(0);
-  s.hWanted.push(ctx.config.caravansPerHouse);
+  s.hWanted.push(Math.min(caravans, ctx.config.maxCaravans));
   s.hDrivers.push(0);
   s.hPile.push([]);
   return h;
@@ -515,6 +409,7 @@ function removeHouse(s: TradeState, ctx: Ctx, h: number, ruin = false): void {
     if (s.cHouse[c] === h) s.cState[c] = Caravan.Gone;
     else if (s.cState[c] === Caravan.Out && s.cTarget[c] === h) sendHome(s, ctx, c);
   }
+  dropParty(s, ctx, h);
   workforce(ctx).release(s.hSite[h]!, s.hDrivers[h]!);
   s.hDrivers[h] = 0;
   for (let o = s.oFrom.length - 1; o >= 0; o--) {
@@ -554,10 +449,16 @@ export interface TradeHouseSnapshot {
   wanted: number;
   /** Houses this one is linked to. */
   links: number[];
+  /** The trading post a founding party set up: it is a depot too, and comes down with it. */
+  post?: boolean;
 }
 
 export interface TradeSnapshot {
   houses: TradeHouseSnapshot[];
+  /** Founding parties that are getting ready, travelling or building. Left out when there are none. */
+  parties?: PartySnapshot[];
+  /** What a founding party takes along and founds. Left out where no parties are sent. */
+  founding?: FoundingInfo;
   /** Trade houses being built: col, row. */
   building?: { col: number; row: number }[];
   goods: string[];
@@ -581,15 +482,18 @@ function houseSnapshots(s: TradeState, ctx: Ctx): TradeHouseSnapshot[] {
       caravans: s.hDrivers[h]!,
       wanted: s.hWanted[h]!,
       links: links.sort((a, b) => a - b),
+      ...(isPost(s, h) ? { post: true } : {}),
     };
   });
 }
+
+const isPost = (s: TradeState, h: number) => s.posts?.some((p) => p.house === h) ?? false;
 
 const STATE_NAMES = ['idle', 'out', 'back'];
 
 export const tradeModule = defineModule<TradeState, TradeConfig>({
   id: 'trade',
-  needs: ['world', 'pathfinding', 'network', 'stockLines', 'workforce'],
+  needs: ['world', 'pathfinding', 'network', 'stockLines', 'outposts', 'workforce'],
   defaults: TRADE_DEFAULTS,
 
   init(ctx) {
@@ -638,6 +542,15 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
     }
     dispatch(s, ctx);
     move(s, ctx);
+    tickParties(s, ctx, (p, site, doorstep) => {
+      const h = openHouse(s, ctx, p.col, p.row, doorstep, ctx.config.founding.caravans);
+      (s.posts ??= []).push({ house: h, site });
+      // A home that trades only with its links gets one to its new post.
+      if (s.hAlive[p.house] && hasLinks(s, p.house)) {
+        s.lA.push(p.house);
+        s.lB.push(h);
+      }
+    });
     if (s.steps.length > 0 && ctx.config.caravan.wearSteps > 0) {
       ctx.emit('trade/traffic', { tiles: s.steps, amount: ctx.config.caravan.wearSteps });
     }
@@ -658,7 +571,21 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
     /** { house } */
     'trade/removeHouse'(s, d, ctx) {
       const h = houseArg(s, d);
-      if (h >= 0) removeHouse(s, ctx, h);
+      // A trading post comes down as the depot it is.
+      if (h >= 0 && !isPost(s, h)) removeHouse(s, ctx, h);
+    },
+    /** { house, col, row, rotation? }: send a party from a trade house to found a trading post on that tile. */
+    'trade/found'(s, d, ctx) {
+      const o = obj(d);
+      const h = houseArg(s, d);
+      if (h < 0 || !o || !isInt(o['col']) || !isInt(o['row'])) return;
+      const rotation = rotationOf(o);
+      if (rotation !== null) sendParty(s, ctx, h, o['col'], o['row'], rotation);
+    },
+    /** { house }: its party unpacks, or turns back if it has left. Not once the post stands. */
+    'trade/recall'(s, d, ctx) {
+      const h = houseArg(s, d);
+      if (h >= 0) recall(s, ctx, h);
     },
     /** { house, count }: caravans wanted, up to maxCaravans. */
     'trade/setCaravans'(s, d, ctx) {
@@ -706,7 +633,18 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
       placeHouse(s, ctx, s.bCol[b]!, s.bRow[b]!, site);
     },
     'territory/ruined'(s, { col, row }, ctx) {
-      for (const h of liveHouses(s)) if (s.hCol[h] === col && s.hRow[h] === row) removeHouse(s, ctx, h, true);
+      for (const h of liveHouses(s))
+        if (s.hCol[h] === col && s.hRow[h] === row && !isPost(s, h)) removeHouse(s, ctx, h, true);
+    },
+    /** A trading post's depot is gone: its trade house goes too. */
+    'network/depotRemoved'(s, { site }, ctx) {
+      const post = s.posts?.find((p) => p.site === site);
+      if (!post) return;
+      s.posts = s.posts!.filter((p) => p !== post);
+      removeHouse(s, ctx, post.house);
+    },
+    'workforce/leave'(s, { site, count }) {
+      handsLeft(s, s.hSite.indexOf(site), count);
     },
     'world/footprint'(s, { col, row, occupied }, ctx) {
       if (occupied) footprintChanged(s, ctx, col, row);
@@ -724,6 +662,7 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
         )
           o++;
         if (o < s.oFrom.length) s.oGathered[o]!++;
+        else if (takeForParty(s, ctx, h, good)) continue;
         // Nobody wants it any more: back to the network.
         if (o >= s.oFrom.length || s.oCancelled[o]) unload(s, ctx, h, g, 1);
       }
@@ -776,6 +715,7 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
     h.u32(s.hPile.length);
     for (const row of s.hPile) ints(row);
     for (const path of s.cPath) h.bytes(path);
+    hashParties(s, h);
   },
 
   console: {
@@ -789,6 +729,18 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
       help: 'Remove a trade house. Its caravans and what they carry are lost',
       usage: '<house>',
       command: 'trade/removeHouse',
+      parse: (args) => (maxArgs(args, 1), { house: intArg(args, 0, 'house') }),
+    },
+    'found-post': {
+      help: 'Send a party from a trade house to found a trading post far away: a depot, trade house and homes with a network of its own',
+      usage: '<house> <col> <row> [rotation 0..5]',
+      command: 'trade/found',
+      parse: (args) => ({ house: intArg(args, 0, 'house'), ...placeArgs(args.slice(1)) }),
+    },
+    'recall-party': {
+      help: "Call a trade house's founding party back, with all it carries",
+      usage: '<house>',
+      command: 'trade/recall',
       parse: (args) => (maxArgs(args, 1), { house: intArg(args, 0, 'house') }),
     },
     caravans: {
@@ -835,6 +787,23 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
           });
           return { ...house, doorstep };
         });
+      },
+    },
+    'founding-parties': {
+      help: 'Founding parties: from which trade house, to where, what they still wait for',
+      run: (s, args, ctx) => (maxArgs(args, 0), partySnapshots(s, ctx)),
+    },
+    'can-found': {
+      help: 'Whether a party from a trade house could found a trading post on a tile, and the way there in tiles and ticks',
+      usage: '<house> <col> <row>',
+      run(s, args, ctx) {
+        maxArgs(args, 3);
+        const house = houseArg(s, { house: intArg(args, 0, 'house') });
+        if (house < 0) throw new Error(`No trade house ${args[0]}`);
+        const col = intArg(args, 1, 'col');
+        const row = intArg(args, 2, 'row');
+        const { reason, tiles, ticks } = surveyPost(s, ctx, house, col, row);
+        return { ok: reason === null, reason, tiles, ticks };
       },
     },
     'trade-orders': {
@@ -933,8 +902,11 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
     const building: { col: number; row: number }[] = [];
     for (let b = 0; b < s.bSite.length; b++)
       if (s.bSite[b]! >= 0) building.push({ col: s.bCol[b]!, row: s.bRow[b]! });
+    const founding = foundingInfo(ctx);
     return {
       houses: houseSnapshots(s, ctx),
+      ...(s.parties ? { parties: partySnapshots(s, ctx) } : {}),
+      ...(founding ? { founding } : {}),
       building,
       goods: [...s.goods],
       caravans: Int32Array.from(caravans),

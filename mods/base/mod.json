@@ -214,7 +214,7 @@
       ]
     },
     "pathfinding": {
-      "maxSearchTiles": 20000,
+      "maxSearchTiles": 100000,
       "profiles": [
         {
           "name": "porter",
@@ -310,10 +310,16 @@
           "type": "porter-lodge",
           "addOn": true,
           "levels": [{ "radius": 0, "storage": 0, "porterSlots": 4 }]
+        },
+        {
+          "type": "trading-post",
+          "founds": true,
+          "levels": [{ "radius": 6, "storage": 40, "porterSlots": 2 }]
         }
       ],
       "hq": { "radius": 6, "storage": 400, "porterSlots": 8 },
       "constructDepots": true,
+      "connectDepots": true,
       "dropIn": { "radius": 3, "types": ["warehouse"] },
       "overflow": { "atPercent": 90, "toPercent": 75, "types": ["warehouse"], "hq": true },
       "startStock": [
@@ -380,7 +386,34 @@
       "caravansPerHouse": 2,
       "maxCaravans": 6,
       "planEvery": 50,
-      "constructHouses": true
+      "constructHouses": true,
+      "founding": {
+        "type": "trading-post",
+        "cost": [
+          { "good": "planks", "amount": 4 },
+          { "good": "stone", "amount": 2 },
+          { "good": "bricks", "amount": 2 }
+        ],
+        "supplies": [
+          { "good": "planks", "amount": 10 },
+          { "good": "stone", "amount": 4 },
+          { "good": "wooden-tools", "amount": 2 },
+          { "good": "bread", "amount": 12 },
+          { "good": "firewood", "amount": 4 }
+        ],
+        "settlers": 8,
+        "beds": 8,
+        "buildTicks": 600,
+        "caravans": 1,
+        "lines": [
+          { "good": "planks", "min": 8, "max": 8 },
+          { "good": "stone", "min": 5, "max": 5 },
+          { "good": "tools", "min": 2, "max": 2 },
+          { "good": "wooden-tools", "min": 2, "max": 2 },
+          { "good": "bread", "min": 8, "max": 8 },
+          { "good": "firewood", "min": 8, "max": 8 }
+        ]
+      }
     },
     "production": {
       "maxChainSteps": 4,
@@ -556,7 +589,10 @@
       ]
     },
     "unlocks": {
-      "rules": [{ "building": "trade-house", "event": ["second-network", "rank-hamlet"] }]
+      "rules": [
+        { "building": "trade-house", "event": "rank-hamlet" },
+        { "building": "trading-post", "event": "rank-hamlet" }
+      ]
     },
     "charter": {
       "tiers": [
@@ -671,6 +707,8 @@
       "enabled": true,
       "hqRadius": 30,
       "towerRadius": 9,
+      "outposts": ["trading-post"],
+      "outpostRadius": 9,
       "towerGuards": 1,
       "towerMaxGuards": 2,
       "construct": true,

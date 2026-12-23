@@ -20,6 +20,7 @@ const land = (over: Partial<TerritorySnapshot>): TerritorySnapshot => ({
   towers: [],
   lost: [],
   hqRadius: 30,
+  outpostRadius: 9,
   towerRadius: 9,
   towerMaxGuards: 2,
   ...over,

@@ -22,6 +22,7 @@ import { getSave, type SaveRecord } from './shell/saveStore';
 import { createShell, type Launch, type Shell } from './shell/shell';
 import './ui/theme.css';
 import { preloadIcons } from './ui/icons';
+import { kindOf } from './ui/kinds';
 import { createPerfOverlay } from './ui/perfOverlay';
 import { createPlayerUi, type PlayerUi } from './ui/playerUi';
 
@@ -51,12 +52,20 @@ const SITE_IDS = 2_000_000;
 /** Frame id for the Charter (one per player). */
 const CHARTER_ID = 3_000_000;
 /** Guard towers likewise. */
-const POST_IDS = 4_000_000;
+const TOWER_IDS = 4_000_000;
+/** Founding parties, on the road and at work, by trade house. */
+const PARTY_IDS = 5_000_000;
 
 /** Caravans for the renderer, laid out like porters, their goods by logistics' index. */
 function caravansOf(logistics?: LogisticsSnapshot, trade?: TradeSnapshot): Int32Array | undefined {
-  if (!logistics || !trade || trade.caravans.length === 0) return undefined;
-  const out = new Int32Array(trade.caravans.length);
+  // Founding parties walk as caravans, with the planks for their post on top.
+  const parties = (trade?.parties ?? []).filter((p) => p.state === 'travelling' || p.state === 'returning');
+  if (!logistics || !trade || trade.caravans.length + parties.length === 0) return undefined;
+  const out = new Int32Array(trade.caravans.length + 4 * parties.length);
+  parties.forEach((p, i) => {
+    const good = logistics.goods.indexOf(trade.founding?.goods[0]?.good ?? '');
+    out.set([p.atCol, p.atRow, good, PARTY_IDS + p.house], trade.caravans.length + 4 * i);
+  });
   for (let i = 0; i + 3 < trade.caravans.length; i += 4) {
     const good = trade.caravans[i + 2]!;
     out[i] = trade.caravans[i]!;
@@ -125,22 +134,39 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
         construction: c.construction,
         builders: c.builders,
       })) ?? []),
+      // A founding party at work on its trading post, far away: a site like any other.
+      ...(trade?.parties ?? [])
+        .filter((p) => p.state === 'building')
+        .map((p) => ({
+          id: PARTY_IDS + p.house,
+          type: kindOf('trading-post').art,
+          col: p.col,
+          row: p.row,
+          level: 0,
+          working: false,
+          workers: 0,
+          construction: Math.floor(100 - (100 * p.ticksLeft) / Math.max(1, trade?.founding?.buildTicks ?? 1)),
+          builders: 2,
+        })),
       // Trade houses draw as a building type until they have their own art.
-      ...(trade?.houses.map((h) => ({
-        id: TRADE_IDS + h.id,
-        type: 'trade-house',
-        col: h.col,
-        row: h.row,
-        level: 0,
-        working: h.caravans > 0,
-        // Caravans, not a worker, are what makes it busy.
-        workers: 0,
-      })) ?? []),
+      // One in a trading post founded far away is drawn with its depot.
+      ...(trade?.houses
+        .filter((h) => !h.post)
+        .map((h) => ({
+          id: TRADE_IDS + h.id,
+          type: 'trade-house',
+          col: h.col,
+          row: h.row,
+          level: 0,
+          working: h.caravans > 0,
+          // Caravans, not a worker, are what makes it busy.
+          workers: 0,
+        })) ?? []),
       // Guard towers, once built: until then they are sites above.
       ...(territory?.towers
         .filter((p) => p.built)
         .map((p) => ({
-          id: POST_IDS + p.id,
+          id: TOWER_IDS + p.id,
           type: 'guard-tower',
           col: p.col,
           row: p.row,
@@ -181,7 +207,7 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
       radius: d.radius,
       network: d.network,
       hq: d.hq,
-      ...(d.type ? { type: d.type } : {}),
+      ...(d.type ? { type: kindOf(d.type).art } : {}),
     })),
     goods: logistics?.goods,
     porters: logistics?.porters,

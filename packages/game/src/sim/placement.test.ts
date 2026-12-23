@@ -12,7 +12,8 @@ const flat = {
   config: {
     world: { widthChunks: 2, heightChunks: 2, generator: 'flat' },
     // Rules only: placed houses and depots stand at once (construction.test.ts builds them).
-    logistics: { constructDepots: false },
+    // Far depots stand alone; tradingPost.test.ts has the rule that joins them.
+    logistics: { constructDepots: false, connectDepots: false },
     population: { constructHouses: false },
   },
 };

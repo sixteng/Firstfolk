@@ -63,7 +63,7 @@ describe('building unlocks', () => {
     expect(needs['iron-mine']).toEqual({ deposit: 'iron-ore', hidden: true });
     expect(needs['clay-pit']).toEqual({ deposit: 'clay' });
     expect(needs['weaponsmith']).toEqual({ event: 'military' });
-    expect(needs['trade-house']).toEqual({ event: 'second-network' });
+    expect(needs['trade-house']).toEqual({ event: 'rank-hamlet' });
   });
 
   it('refuses to place a locked building, and opens it for good once its input arrives', () => {
@@ -99,17 +99,12 @@ describe('building unlocks', () => {
     expect(lockedSet(c).has('weaponsmith')).toBe(false);
   });
 
-  it('opens the trade house once a second depot network stands (and the Hamlet era is reached)', () => {
-    const { c, depot } = start();
-    c.exec('milestone rank-hamlet');
-    const far = { col: depot.col + depot.radius * 2 + 10, row: depot.row };
-    c.exec(`depot ${far.col} ${far.row}; step`);
-    for (let t = 0; t < 6000 && (c.exec('depots').value as unknown[]).length < 2; t += 100)
-      c.exec('step 100');
+  it('opens trading posts, at home and far away, with the Hamlet era', () => {
+    const { c } = start();
     c.exec('step 10');
-    const nets = new Set((c.exec('depots').value as { network: number }[]).map((d) => d.network));
-    expect(nets.size).toBe(2);
-    expect(lockedSet(c).has('trade-house')).toBe(false);
+    for (const type of ['trade-house', 'trading-post']) expect(lockedSet(c).has(type)).toBe(true);
+    c.exec('milestone rank-hamlet; step');
+    for (const type of ['trade-house', 'trading-post']) expect(lockedSet(c).has(type)).toBe(false);
   });
 
   it('plays the same with unlocks off: everything open from the start', () => {

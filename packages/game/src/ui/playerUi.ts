@@ -2,7 +2,7 @@ import type { ProspectArea } from '@game/knowledge';
 import { Status } from '@game/production';
 import type { Highlight, Renderer } from '@game/renderer';
 import { ROTATIONS, type Snapshot } from '@game/sim';
-import type { TradeHouseSnapshot } from '@game/trade';
+import type { PartySnapshot, TradeHouseSnapshot } from '@game/trade';
 import type { UnlocksSnapshot } from '@game/unlocks';
 import type { ErasSnapshot } from '@game/eras';
 import type { GrowthInfo } from '@game/population';
@@ -23,6 +23,7 @@ import { createMinimap, MINIMAP_CSS, type MinimapPin } from './minimap';
 import { createMapLegend, LEGEND_CSS } from './mapLegend';
 import { createLineEditor, LINE_CSS, LINE_HELP, lineCommand } from './lineEditor';
 import { createKeySheet, KEYS_CSS, type KeyHelp } from './keySheet';
+import { foundingSection, newPosts, routeText, type PostRoute } from './foundingPanel';
 import { createMessageLog, MESSAGES_CSS, type MessageTone } from './messageLog';
 import { BUILDINGS_CSS, createBuildingsWindow, type BuildingRow } from './buildingsWindow';
 import { createStatsWindow, STATS_WINDOW_CSS } from './statsWindow';
@@ -75,6 +76,7 @@ import {
   placementVerdict,
   reasonText,
   thingKind,
+  tradeHouseOf,
   tilesAround,
   uiSnapshot,
   type Blueprint,
@@ -159,12 +161,13 @@ interface LineData {
   toMax: boolean;
 }
 
-type PanelTab = 'general' | 'production' | 'extensions' | 'storage' | 'stats';
+type PanelTab = 'general' | 'production' | 'extensions' | 'storage' | 'trade' | 'stats';
 const TAB_LABELS: Record<PanelTab, { label: string; title: string }> = {
   general: { label: 'General', title: 'Status, workers, what it makes now' },
   production: { label: 'Recipes', title: 'Recipes, inputs, doorstep and rations' },
   extensions: { label: 'Extensions', title: 'Add-ons that make it better' },
   storage: { label: 'Storage', title: 'Stock and store rules' },
+  trade: { label: 'Trade', title: 'Caravans, links and parties that found new trading posts' },
   stats: { label: 'Stats', title: 'Statistics: what it made and how its time was spent, day by day' },
 };
 
@@ -469,6 +472,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   let eras: ErasSnapshot | undefined;
   /** The last rank-up the player was told about; -1 before the first snapshot. */
   let lastRank = -1;
+  /** Founding parties at the last snapshot. */
+  let parties: readonly PartySnapshot[] = [];
   /** The newest filled charter tier told about; -1 until the first snapshot. */
   let lastCharter = -1;
   uiRoot.append(
@@ -857,6 +862,11 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       freeSettlers += n.free;
       porters += n.porters;
     }
+    // Founding parties are between networks, but still the player's settlers.
+    const away = (snap.trade?.parties ?? [])
+      .filter((p) => p.state !== 'gathering')
+      .reduce((n, p) => n + p.settlers.have, 0);
+    pop += away;
     const onTheRoad = Math.floor((snap.logistics?.porters.length ?? 0) / 4);
     const finished = index.things.filter((t) => t.kind === 'building' && !isUnderConstruction(t));
     const noTools = finished.filter((t) => t.kind === 'building' && t.info.status === Status.NoTools).length;
@@ -870,6 +880,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     const settlersTitle = [
       nets.length > 1 ? 'Settlers and home places, all networks:' : 'Settlers and home places:',
       ...nets.map((n) => `${netName(n.network)}: ${n.pop} / ${n.capacity}, ${n.free} free`),
+      ...(away > 0 ? [`Away founding a trading post: ${away}`] : []),
       ...growthLines(snap.population?.growth),
     ].join('\n');
     const key = JSON.stringify([
@@ -1122,8 +1133,12 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     if (selected?.kind === 'guardTower' && claims && !placing)
       for (const t of tilesAround(selected.col, selected.row, claims.towerRadius))
         list.push({ ...t, style: 'claim' });
-    if (selected?.kind === 'tradeHouse') {
-      for (const id of selected.info.links) {
+    // Where founding parties are going to build.
+    for (const p of snap.trade?.parties ?? [])
+      if (p.state !== 'returning') list.push({ col: p.col, row: p.row, style: 'site' });
+    const trading = tradeHouseOf(selected);
+    if (trading) {
+      for (const id of trading.links) {
         const other = snap.trade?.houses.find((h) => h.id === id);
         if (other) list.push({ col: other.col, row: other.row, style: 'valid' });
       }
@@ -1168,8 +1183,13 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           radius === null ? null : { ...hover, radius, unserved: reachAt(hover.col, hover.row, radius) },
         ),
       );
+      // A trading post far away: the land it would claim.
+      if (placing.house !== undefined && claims) {
+        for (const t of tilesAround(hover.col, hover.row, claims.outpostRadius))
+          list.push({ ...t, style: 'claim' });
+      }
       // A guard tower: the land it would claim, and what the towers being built will.
-      if (kindOf(placing.id).claims !== undefined && claims) {
+      else if (kindOf(placing.id).claims !== undefined && claims) {
         for (const p of [hover, ...claims.towers.filter((p) => !p.built)])
           for (const t of tilesAround(p.col, p.row, claims.towerRadius)) list.push({ ...t, style: 'claim' });
       }
@@ -1286,6 +1306,39 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     rotation = (from + (back ? 1 : ROTATIONS - 1)) % ROTATIONS;
     onHover();
   }
+  /** Ways from a trade house to where a party could build, by query; cleared like the verdicts. */
+  const routes = new Map<string, Promise<PostRoute | null>>();
+  const routesFound = new Map<string, PostRoute>();
+  const routeKey = (house: number, col: number, row: number) => `can-found ${house} ${col} ${row}`;
+  function routeTo(house: number, col: number, row: number): Promise<PostRoute | null> {
+    const k = routeKey(house, col, row);
+    let asked = routes.get(k);
+    if (!asked) {
+      asked = query<PostRoute>(k).then((v) => {
+        if (v && routes.get(k) === asked) routesFound.set(k, v);
+        if (placing && hover?.col === col && hover.row === row) onHover();
+        return v;
+      });
+      routes.set(k, asked);
+    }
+    return asked;
+  }
+  let routeTimer = 0;
+  /** The way the timer is about, so that redrawing the same hover doesn't put it off. */
+  let routeWaiting = '';
+  /** The way there, asked for once the pointer rests: a far search takes the simulation a moment. */
+  function routeAt(house: number, col: number, row: number): PostRoute | undefined {
+    const k = routeKey(house, col, row);
+    const known = routesFound.get(k);
+    if (known || k === routeWaiting) return known;
+    clearTimeout(routeTimer);
+    routeWaiting = k;
+    routeTimer = window.setTimeout(() => {
+      routeWaiting = '';
+      if (hover?.col === col && hover.row === row) void routeTo(house, col, row);
+    }, 150);
+    return undefined;
+  }
   function placementAt(col: number, row: number) {
     const k = canBuildQuery(placing!, col, row, rotation);
     if (!verdicts.has(k)) void askRules(placing!, col, row);
@@ -1309,6 +1362,14 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       say(check.reason);
       return;
     }
+    if (blueprint.house !== undefined) {
+      const route = await routeTo(blueprint.house, col, row);
+      if (placing !== blueprint) return;
+      if (!route?.ok) {
+        say(reasonText(route?.reason ?? 'no-way'));
+        return;
+      }
+    }
     void send(placeCommand(blueprint, col, row, rotation));
     // Shift keeps the tool for placing more; the HQ is placed once.
     if (!keepTool || kindOf(blueprint.id).once) stopPlacing();
@@ -1326,7 +1387,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     const rect = canvas.getBoundingClientRect();
     hover = pointerOnMap ? renderer.pickTile(pointer.x - rect.left, pointer.y - rect.top) : null;
     if (placing && hover) {
-      const check = placementAt(hover.col, hover.row);
+      const { house } = placing;
+      const ground = placementAt(hover.col, hover.row);
+      const route = house !== undefined && ground.ok ? routeAt(house, hover.col, hover.row) : undefined;
+      const check = route && !route.ok ? placementVerdict(route.reason) : ground;
       const radius = blueprintRadius(placing, depotRadius);
       // A depot says what it does to the networks: the coloured areas show the same.
       const joins = kindOf(placing.id).addOn ? depotJoined(index.depots, hover.col, hover.row) : null;
@@ -1336,7 +1400,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
               networksTouched(index.depots, hover.col, hover.row, radius),
               touchesPlanned(snap.logistics?.building ?? [], hover.col, hover.row, radius),
               netName,
-            )}`
+            )}${house !== undefined ? ` · ${routeText(route, snap.time?.ticksPerDay ?? 600)}` : ''}`
           : joins
             ? ` · joins ${depotName(joins)}`
             : '';
@@ -1353,11 +1417,11 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         tip.style.top = `${pointer.y + 18}px`;
       } else placeTipOutside(hover, radius, rect);
     } else if (linking !== null && hover) {
-      const t = index.at(hover.col, hover.row);
-      const ok = t?.kind === 'tradeHouse' && t.id !== linking;
+      const other = tradeHouseOf(index.at(hover.col, hover.row));
+      const ok = other !== undefined && other.id !== linking;
       tip.textContent = ok
-        ? 'Click to link these trade houses'
-        : 'Click another trade house to link it · Esc to stop';
+        ? 'Click to link these trading posts'
+        : 'Click another trading post to link it · Esc to stop';
       tip.className = `ff-tip ${ok ? 'ok' : 'bad'}`;
       tip.style.left = `${Math.min(pointer.x + 16, window.innerWidth - 300)}px`;
       tip.style.top = `${pointer.y + 18}px`;
@@ -1434,10 +1498,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     if (start.button !== 0 || !tile) return;
     if (linking !== null) {
       const from = linking;
-      const t = index.at(tile.col, tile.row);
+      const to = tradeHouseOf(index.at(tile.col, tile.row));
       stopLinking();
-      if (t?.kind === 'tradeHouse' && t.id !== from) void send(`trade-link ${from} ${t.id}`);
-      else say('Not linked: click another trade house');
+      if (to && to.id !== from) void send(`trade-link ${from} ${to.id}`);
+      else say('Not linked: click another trading post');
       return;
     }
     if (moving) {
@@ -1502,7 +1566,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   function startLinking(house: number): void {
     linking = house;
     stopPlacing();
-    say('Click the trade house to link with');
+    say('Click the trading post to link with');
   }
   function stopLinking(): void {
     linking = null;
@@ -1555,14 +1619,14 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   }
 
   async function pollDetail(): Promise<void> {
-    if (selected?.kind === 'tradeHouse') {
-      const id = selected.id;
-      const n = selected.info.network;
+    const trading = tradeHouseOf(selected);
+    if (trading) {
+      const { id, network: n } = trading;
       const [houses, balance] = await Promise.all([
         query<{ id: number; doorstep: Record<string, number> }[]>('trade-houses'),
         query<TradeLine[]>(`trade-balance ${n}`),
       ]);
-      if (selected?.kind === 'tradeHouse' && selected.id === id) {
+      if (tradeHouseOf(selected)?.id === id) {
         detail = { doorstep: houses?.find((h) => h.id === id)?.doorstep ?? {}, balance: balance ?? [] };
         renderInfo();
       }
@@ -1667,7 +1731,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   /** The selected thing's picture under the panel's title. */
   const picture = (t: Thing | string) => {
     const id = typeof t === 'string' ? t : thingKind(t);
-    return el('div', { class: 'info-pic' }, icon(id, buildingName(id), 'ff-info-pic'));
+    return el('div', { class: 'info-pic' }, icon(kindOf(id).picture ?? id, buildingName(id), 'ff-info-pic'));
   };
   const row = (label: string, ...value: (Node | string)[]) =>
     el('div', { class: 'row' }, el('span', { class: 'label' }, label), el('span', {}, ...value));
@@ -1733,7 +1797,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       counts.set(b.type, (counts.get(b.type) ?? 0) + 1);
     }
     const parts = [...counts].map(([type, n]) => `${buildingName(type)}${n > 1 ? ` ×${n}` : ''}`);
-    if ((snap.trade?.houses ?? []).some((h) => h.network === network)) parts.push('trade houses');
+    if ((snap.trade?.houses ?? []).some((h) => h.network === network)) parts.push('trading posts');
     return parts.join(', ');
   };
   /** A panel's upgrade rows and button, with this panel's row and button makers. */
@@ -1758,10 +1822,6 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     return d ? d.network : -1;
   };
 
-  /** Whether the construction site on a tile is supplied from another network; undefined if it isn't one. */
-  const afarAt = (col: number, r: number): boolean | undefined =>
-    snap.logistics?.constructing?.find((x) => x.col === col && x.row === r)?.afar;
-
   /**
    * After the porters stepper: why a depot has fewer porters than it wants.
    * Settlers go to the HQ first, then to the other depots in the order they
@@ -1779,30 +1839,6 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           ' short of settlers',
         )
       : el('span', {});
-
-  /** The "supplied from another network" switch of a construction site. */
-  const supplyRow = (col: number, r: number): Node[] => {
-    const afar = afarAt(col, r);
-    if (afar === undefined) return [];
-    const box = el('input', { type: 'checkbox' }) as HTMLInputElement;
-    box.checked = afar;
-    box.onchange = () => void send(`supply-from-afar ${col} ${r} ${box.checked ? 'on' : 'off'}`);
-    return [
-      row(
-        'Supply',
-        el(
-          'label',
-          {
-            class: 'check',
-            title:
-              'Goods and a builder come from the nearest depot of another network, e.g. for an outpost without settlers yet',
-          },
-          box,
-          ' From another network',
-        ),
-      ),
-    ];
-  };
 
   /**
    * A network's settlers, and a button that walks one free settler over from
@@ -1845,7 +1881,6 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     construction: number,
     materials: Record<string, { have: number; need: number }> | undefined,
     builders: number | undefined,
-    at?: { col: number; row: number },
   ): Node[] => {
     const list = Object.entries(materials ?? {});
     // Builders work only as far as the goods on site allow (the share delivered).
@@ -1872,7 +1907,6 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
             ),
           ]
         : []),
-      ...(at ? supplyRow(at.col, at.row) : []),
     ];
   };
 
@@ -1924,7 +1958,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       confirmRemove,
       network,
       infoTab,
-      afarAt(selected.col, selected.row),
+      // A trade house shows its founding party, or what one would take.
+      tradeHouseOf(selected)
+        ? [snap.trade?.parties, snap.population?.networks, networkStock(tradeHouseOf(selected)!.network)]
+        : null,
       // A depot shows its network's settlers and where one could move from.
       selected.kind === 'depot' || (selected.kind === 'building' && isHut(selected.info.type))
         ? [snap.population?.networks, snap.population?.hqBuilders]
@@ -2020,7 +2057,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         );
       } else {
         body.push(picture(t), statusRow);
-        if (b.construction !== undefined) body.push(...siteRows(b.construction, b.materials, b.builders, t));
+        if (b.construction !== undefined) body.push(...siteRows(b.construction, b.materials, b.builders));
         // Prospector's hut: what it searched; other gatherers: what is left in their area.
         if (detail?.['prospect']) body.push(...prospectRows(detail['prospect'] as ProspectArea, row));
         body.push(...areaRows(b));
@@ -2104,7 +2141,14 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       actions.append(removeButton(`remove-house ${h.id}`, 'Residents without a home leave'));
       body.push(actions);
     } else if (t.kind === 'tradeHouse') {
-      body.push(...tradeHouseInfo(t.info, close));
+      body.push(
+        el('div', { class: 'ff-title' }, buildingName('trade-house'), close),
+        picture('trade-house'),
+        ...tradeHouseInfo(
+          t.info,
+          removeButton(`remove-trade-house ${t.id}`, 'Its caravans and their loads are lost'),
+        ),
+      );
     } else if (t.kind === 'guardTower') {
       const p = t.info;
       const max = snap.territory?.towerMaxGuards ?? p.wanted;
@@ -2175,13 +2219,19 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         el('div', { class: 'ff-title' }, buildingName(c.kind), close),
         picture(t),
         row('Status', el('span', { class: 'warn' }, 'Under construction')),
-        ...siteRows(c.construction, c.materials, c.builders, t),
+        ...siteRows(c.construction, c.materials, c.builders),
         el('div', { class: 'dim' }, kindOf(c.kind).siteNote),
         el(
           'div',
           { class: 'actions' },
           removeButton(`remove-site ${c.site}`, 'Goods delivered to it are lost'),
         ),
+      );
+    } else if (t.trade && infoTab === 'trade') {
+      body.push(
+        el('div', { class: 'ff-title' }, depotName(t.info), close),
+        panelTabs('trade', t),
+        ...tradeHouseInfo(t.trade),
       );
     } else if (t.info.parent !== undefined) {
       body.push(...addOnInfo(t.info, close));
@@ -2225,6 +2275,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
               levelRow(d.level, Math.max(depotLevels[d.type ?? 'depot']?.length ?? 0, d.level + 1), { row }),
               row('Network', netTag(d.network)),
               ...settlersRow(d.network),
+              ...(q ? [row('Homes', `${q.residents} / ${q.capacity}`), row('Fuel', fuelText(q))] : []),
             ]),
         row(
           'Porters',
@@ -2284,7 +2335,13 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       net.onclick = () => openNetwork(d.network);
       actions.append(net);
       // The HQ stays for the whole game.
-      if (!d.hq) actions.append(removeButton(`remove-depot ${d.id}`, 'Its stock is lost'));
+      if (!d.hq)
+        actions.append(
+          removeButton(
+            `remove-depot ${d.id}`,
+            t.trade ? 'Its stock, homes and caravans are lost' : 'Its stock is lost',
+          ),
+        );
       body.push(actions);
     }
     const lost = lostAt(t);
@@ -2395,7 +2452,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   function tabsOf(t: Thing | null): PanelTab[] {
     // A porter lodge stores nothing: no Storage tab.
     if (t?.kind === 'depot' && t.info.storage <= 0) return ['general'];
-    if (t?.kind === 'depot') return ['general', 'storage'];
+    if (t?.kind === 'depot') return t.trade ? ['general', 'storage', 'trade'] : ['general', 'storage'];
     if (t?.kind === 'building' && t.info.construction === undefined) {
       const tabs: PanelTab[] = ['general'];
       const hut = isHut(t.info.type);
@@ -2452,7 +2509,28 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     else void pollNetwork();
   }
 
-  function tradeHouseInfo(h: TradeHouseSnapshot, close: HTMLElement): Node[] {
+  /** The founding part of a trade house's panel; nothing where no parties are sent. */
+  function foundingRows(h: TradeHouseSnapshot): Node[] {
+    const founding = snap.trade?.founding;
+    if (!founding || h.network < 0) return [];
+    const party = snap.trade?.parties?.find((p) => p.house === h.id);
+    return foundingSection(
+      {
+        house: h.id,
+        founding,
+        ...(party ? { party } : {}),
+        ...withStock(networkStock(h.network)),
+        freeSettlers: snap.population?.networks.find((n) => n.network === h.network)?.free ?? 0,
+        locked: lockedNeeds(founding.type),
+        pick: () => startPlacing({ id: founding.type, house: h.id }),
+        show: (col, r) => renderer.lookAt(col, r),
+      },
+      { row, button, goodAmount, ticksPerDay: snap.time?.ticksPerDay ?? 600 },
+    );
+  }
+
+  /** What a trade house does and trades: its own panel, and the Trade tab of a trading post far away. */
+  function tradeHouseInfo(h: TradeHouseSnapshot, remove?: HTMLElement): Node[] {
     const houses = snap.trade?.houses ?? [];
     const links = el('div', { class: 'links' });
     for (const id of h.links) {
@@ -2464,14 +2542,14 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           'div',
           {},
           ...(other && other.network >= 0
-            ? ['Trade house in ', netTag(other.network), ' ']
-            : [`Trade house ${id} `]),
+            ? ['Trading post in ', netTag(other.network), ' ']
+            : [`Trading post ${id} `]),
           unlink,
         ),
       );
     }
     if (h.links.length === 0)
-      links.append(el('span', { class: 'dim' }, 'none: trades with any unlinked house'));
+      links.append(el('span', { class: 'dim' }, 'none: trades with any unlinked trading post'));
     const balance = (detail?.['balance'] as TradeLine[] | undefined) ?? [];
     const lines = el(
       'table',
@@ -2502,7 +2580,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       );
     }
     const actions = el('div', { class: 'actions' });
-    const link = el('button', { title: 'Then click another trade house' }, 'Link…');
+    const link = el('button', { title: 'Then click another trading post' }, 'Link…');
     link.onclick = () => startLinking(h.id);
     const lineList = el(
       'button',
@@ -2510,14 +2588,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       'Stock lines…',
     );
     lineList.onclick = () => openNetwork(h.network, 'lines');
-    actions.append(
-      link,
-      lineList,
-      removeButton(`remove-trade-house ${h.id}`, 'Its caravans and their loads are lost'),
-    );
+    actions.append(link, lineList, ...(remove ? [remove] : []));
     return [
-      el('div', { class: 'ff-title' }, 'Trade house', close),
-      picture('trade-house'),
       row('Network', h.network >= 0 ? netTag(h.network) : el('span', { class: 'warn' }, 'none')),
       row(
         'Caravans',
@@ -2536,6 +2608,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         ),
       ),
       row('Doorstep', goodsList(detail?.['doorstep'] as Record<string, number> | undefined)),
+      ...foundingRows(h),
       el('h3', {}, 'Links'),
       links,
       el(
@@ -2977,7 +3050,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           'div',
           { class: 'dim' },
           trading
-            ? 'Below Min stays here. Stock between Min and Max may go to other networks. Workshops stop at Max. Trade houses import up to Min, or up to Max for a hub.'
+            ? 'Below Min stays here. Stock between Min and Max may go to other networks. Workshops stop at Max. Trading posts import up to Min, or up to Max for a hub.'
             : 'Below Min stays here; stock between Min and Max may go to other networks by trade. Workshops stop at Max.',
         ),
       );
@@ -3131,7 +3204,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         head('Fuel', 'Fuel homes may burn, counted in firewood, and the winter days it lasts'),
         head('Cold', 'Cold homes, and how much slower settlers work'),
         head('Working', 'Buildings at work, of all finished ones'),
-        head('Trade', 'Trade houses'),
+        head('Trade', 'Trading posts'),
       ),
     );
     for (const r of networksCompared(networks)) {
@@ -3280,6 +3353,14 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     }
   }
 
+  /** Say when a founding party has built its trading post. */
+  function tellParties(): void {
+    const now = snap.trade?.parties ?? [];
+    for (const d of newPosts(parties, now, index.depots))
+      goodNews(`Trading post founded: ${netName(d.network)}`);
+    parties = now;
+  }
+
   /** Say when settlers give up and leave, once per change. */
   function tellLeaving(): void {
     const left = snap.outcome?.left;
@@ -3343,7 +3424,13 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     lastRejection = newest;
     if (quiet) return;
     const r = rejections.at(-1)!;
-    say(`Not built at ${r.col}, ${r.row}: ${reasonText(r.reason)}`);
+    // A party that turned back is far from what the player looks at: into the log too.
+    if (parties.some((p) => p.col === r.col && p.row === r.row)) {
+      const text = `A founding party turned back: ${reasonText(r.reason)}`;
+      say(text);
+      messages.add({ day: today(), text, tone: 'warn' });
+      renderBuildBar();
+    } else say(`Not built at ${r.col}, ${r.row}: ${reasonText(r.reason)}`);
   }
 
   return {
@@ -3383,6 +3470,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         verdictsAsked.clear();
         facings.clear();
         reaches.clear();
+        routes.clear();
+        routesFound.clear();
       }
       const world = m['world'] as WorldSnapshot | undefined;
       startZone = world?.startZone ?? null;
@@ -3393,6 +3482,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       tellRank();
       tellCharter();
       tellRoads();
+      tellParties();
       tellLeaving();
       showDefeat();
       if (selected) {

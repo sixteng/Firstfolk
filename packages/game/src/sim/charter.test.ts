@@ -12,7 +12,7 @@ const flat = {
   config: {
     world: { widthChunks: 2, heightChunks: 2, generator: 'flat' },
     population: { constructHouses: false },
-    logistics: { constructDepots: false },
+    logistics: { constructDepots: false, connectDepots: false },
     charter: { construct: false },
   },
 };
