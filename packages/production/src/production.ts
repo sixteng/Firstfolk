@@ -38,6 +38,8 @@ export interface ProductionConfig {
   fallbackTools: FallbackTool[];
   /** Feature switch: goods with spoilDays rot in building buffers. */
   spoilage: boolean;
+  /** With `spoilage`: they rot in the network's stores and on doorsteps too. */
+  storesSpoil: boolean;
   /** Worker-ticks one meal lasts. */
   mealTicks: number;
   /**
@@ -142,6 +144,7 @@ export const PRODUCTION_DEFAULTS: ProductionConfig = {
   toolLifeTicks: 12_000,
   fallbackTools: [],
   spoilage: true,
+  storesSpoil: false,
   mealTicks: 3_000,
   everyoneEats: false,
   defaultRationCap: 'simple',
@@ -1967,13 +1970,20 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
           days.fill(0, (day % HISTORY_DAYS) * stride, ((day % HISTORY_DAYS) + 1) * stride);
         });
         if (!ctx.config.spoilage) return;
+        const network = ctx.service('network');
+        if (ctx.config.storesSpoil) network.spoil?.(s.tables.spoilDays, day);
         for (let b = 0; b < s.type.length; b++) {
           if (s.type[b] === REMOVED) continue;
           const def = s.tables.buildings[s.type[b]!]!;
           const batches = s.batches[b]!;
           for (let i = batches.length - 3; i >= 0; i -= 3) {
-            const days = s.tables.spoilDays.get(def.bufferGoods[batches[i]!]!)!;
-            if (day - batches[i + 1]! >= days) {
+            const good = def.bufferGoods[batches[i]!]!;
+            if (day - batches[i + 1]! >= s.tables.spoilDays.get(good)!) {
+              ctx.emit('network/spoiled', {
+                network: network.networkOf(s.site[b]!),
+                good,
+                amount: batches[i + 2]!,
+              });
               s.buffer[b]![batches[i]!]! -= batches[i + 2]!;
               batches.splice(i, 3);
             }

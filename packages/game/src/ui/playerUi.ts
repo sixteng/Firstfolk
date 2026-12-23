@@ -353,6 +353,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       close: () => select(null),
       tabs: () => panelTabs('storage', selected),
       networkName: (n) => netName(n),
+      keeps: (good) => snap.logistics?.keeps?.[good],
+      spoiledDays: () => snap.time?.daysPerSeason ?? 8,
+      spoiled: spoiledLately,
     },
     () => snap.logistics?.goods ?? [],
     catalog,
@@ -2765,6 +2768,20 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     refreshHighlights();
   }
 
+  /** What went bad in a network over the last season, by good. */
+  async function spoiledLately(n: number): Promise<Record<string, number>> {
+    const out: Record<string, number> = {};
+    if (!snap.time || !snap.logistics?.keeps) return out;
+    const today = Math.floor(snap.time.tick / Math.max(1, snap.time.ticksPerDay));
+    const answer = await query<HistorySnapshot>(
+      `daily-stats ${Math.max(0, today - snap.time.daysPerSeason)}`,
+    );
+    for (const d of answer?.days ?? [])
+      for (const [good, amount] of Object.entries(d.networks[String(n)]?.spoiled ?? {}))
+        out[good] = (out[good] ?? 0) + amount;
+    return out;
+  }
+
   /** Read the last season's days for the Flow tab, once per new day. */
   async function pollFlow(): Promise<void> {
     if (!networkOpen || netTab !== 'flow' || !snap.time) return;
@@ -2995,7 +3012,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       ...(
         [
           ['overview', 'Overview', 'All networks side by side, and this one'],
-          ['flow', 'Flow', 'Goods made, used and traded a day, over the last season'],
+          ['flow', 'Flow', 'Goods made, used, spoiled and traded a day, over the last season'],
           ['roads', 'Roads', 'Pave the ways porters relay goods over between depots'],
           ['lines', 'Stock lines', 'Keep and Make up to for each good'],
           ['rations', 'Rations', 'The best meal each building type may eat'],
@@ -3164,7 +3181,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     const n = days.length;
     const goods = new Set<string>();
     for (const d of days)
-      for (const r of [d.stock, d.made, d.used, d.tradeIn, d.tradeOut])
+      for (const r of [d.stock, d.made, d.used, d.spoiled, d.tradeIn, d.tradeOut])
         for (const g of Object.keys(r)) goods.add(g);
     const avg = (pick: (d: NetworkDay) => Record<string, number>, g: string) =>
       days.reduce((a, d) => a + (pick(d)[g] ?? 0), 0) / n;
@@ -3179,6 +3196,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         stock: last,
         made: avg((d) => d.made, g),
         used: avg((d) => d.used, g),
+        spoiled: avg((d) => d.spoiled, g),
         tin: avg((d) => d.tradeIn, g),
         tout: avg((d) => d.tradeOut, g),
         change,
@@ -3198,6 +3216,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         head('Stock', 'In its depots and on the way in, at the end of the last day'),
         head('Made', 'Made a day by its workshops'),
         head('Used', 'Taken in a day by its workshops'),
+        head('Spoiled', 'Went bad a day'),
         head('Trade in', 'Brought in a day by trade caravans'),
         head('Trade out', 'Taken out a day by trade caravans'),
         head('Change', 'How the stock changed a day: building and the Charter count here too'),
@@ -3212,6 +3231,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           el('td', {}, String(r.stock)),
           el('td', {}, fmt(r.made)),
           el('td', {}, fmt(r.used)),
+          el('td', { class: r.spoiled > 0 ? 'bad' : '' }, fmt(r.spoiled)),
           el('td', {}, fmt(r.tin)),
           el('td', {}, fmt(r.tout)),
           el('td', { class: r.change <= -0.05 ? 'bad' : '' }, n > 1 ? signed(r.change) : '—'),

@@ -173,6 +173,14 @@ export interface GameRules {
    * a save from before it goes on without.
    */
   everyoneEats: boolean;
+  /** Fish and meat go bad. Off: all goods keep for ever. */
+  spoilage: boolean;
+  /**
+   * With `spoilage`: they go bad in depots and on doorsteps, not only in
+   * workplaces. Always on in a new game (not a choice on the New Game screen);
+   * a save from before it goes on without.
+   */
+  storesSpoil: boolean;
 }
 
 export const NORMAL_RULES: GameRules = {
@@ -180,6 +188,8 @@ export const NORMAL_RULES: GameRules = {
   surfaceHints: true,
   borders: true,
   everyoneEats: true,
+  spoilage: true,
+  storesSpoil: true,
 };
 
 export interface RuleOption {
@@ -205,6 +215,11 @@ export const RULE_OPTIONS: readonly RuleOption[] = [
     label: 'Borders',
     help: 'You build only on your own land: around the headquarters, and around guard towers with a guard in them. Off: build anywhere, no guard towers.',
   },
+  {
+    key: 'spoilage',
+    label: 'Food spoils',
+    help: 'Fish and meat go bad after some days in store; bread and preserved food keep. Off: all food keeps for ever.',
+  },
 ];
 
 /** Rules with anything missing filled in from the normal ones (older saves have none). */
@@ -222,8 +237,10 @@ export function rulesConfig(rules: Partial<GameRules> | undefined): ConfigLayer 
   if (!r.hiddenDeposits) layer['knowledge'] = { hiddenDeposits: false };
   if (!r.surfaceHints) layer['world'] = { surfaceHintPercent: 0 };
   if (!r.borders) layer['territory'] = { enabled: false };
+  if (!r.spoilage) layer['production'] = { spoilage: false };
+  if (!r.storesSpoil) layer['production'] = { ...layer['production'], storesSpoil: false };
   if (!r.everyoneEats) {
-    layer['production'] = { everyoneEats: false };
+    layer['production'] = { ...layer['production'], everyoneEats: false };
     layer['population'] = {
       food: { depotMeals: false, reserveDays: 0, hungerSteps: [] },
       reputation: { lossPoints: 0 },

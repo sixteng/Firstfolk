@@ -60,6 +60,13 @@ export interface NetworkService {
    */
   take?(network: number, good: string, amount: number): number;
   /**
+   * Optional: a new day began. Units of these goods that have lain in stores
+   * and on doorsteps for as many days as given go bad: they are gone, and each
+   * loss is a 'network/spoiled' event (and 'network/pickedUp' for a doorstep).
+   * Until it is first called, nothing in the network goes bad.
+   */
+  spoil?(keeps: ReadonlyMap<string, number>, day: number): void;
+  /**
    * Optional: a site's doorstep is full and its own worker offers to carry one
    * unit of a good into a store nearby (a warehouse a few tiles off). If the
    * network has one that takes it, the unit leaves the pile at once (a
@@ -182,6 +189,8 @@ declare module '@game/sim' {
     'network/depotRemoved': { site: number };
     /** Goods were taken from a site's doorstep. */
     'network/pickedUp': SiteGoods;
+    /** Goods went bad in a network's stores, on its doorsteps or in its workplaces (-1 = in no network). */
+    'network/spoiled': { network: number; good: string; amount: number };
     /**
      * Another module put up a site that must be built first (a house, depot or
      * trade house). `kind` picks its cost in `production.siteCosts`. Production

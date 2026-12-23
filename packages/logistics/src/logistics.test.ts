@@ -130,6 +130,96 @@ describe('logistics', () => {
     expect(net.stock(0, 'logs')).toBe(0);
   });
 
+  describe('goods that go bad', () => {
+    const KEEPS = new Map([['fish', 3]]);
+    /** A depot with one site beside it. Days are told by hand: `dawn(day)`. */
+    const setup = (defaultMax = 100) => {
+      const sim = makeSim({ logistics: { defaultMax } });
+      command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+      run(sim, 2);
+      const { net } = p(sim);
+      const dawn = (day: number) => {
+        net.spoil!(KEEPS, day);
+        run(sim, 1);
+      };
+      const give = (good: string, amount: number) => {
+        command(sim, 'network/addStock', { network: 0, good, amount });
+        run(sim, 1);
+      };
+      return { sim, net, dawn, give, site: net.addSite(33, 31) };
+    };
+
+    it('go after their days in a depot, oldest first, and others keep', () => {
+      const { net, dawn, give } = setup();
+      dawn(0);
+      give('fish', 5);
+      give('bread', 5);
+      dawn(1);
+      give('fish', 4);
+      // Eaten from the oldest: two of the first five are left.
+      expect(net.take!(0, 'fish', 3)).toBe(3);
+      dawn(2);
+      expect(net.stock(0, 'fish')).toBe(6);
+      dawn(3);
+      expect(net.stock(0, 'fish')).toBe(4);
+      dawn(4);
+      expect(net.stock(0, 'fish')).toBe(0);
+      expect(net.stock(0, 'bread')).toBe(5);
+    });
+
+    it('never go in a game that does not ask for it', () => {
+      const { sim, net, give } = setup();
+      give('fish', 5);
+      run(sim, 2000);
+      expect(net.stock(0, 'fish')).toBe(5);
+      expect(log(sim).fresh).toBeUndefined();
+    });
+
+    it('count from the first day they can go bad, when they were there before', () => {
+      const { net, dawn, give } = setup();
+      give('fish', 5);
+      dawn(7);
+      dawn(9);
+      expect(net.stock(0, 'fish')).toBe(5);
+      dawn(10);
+      expect(net.stock(0, 'fish')).toBe(0);
+    });
+
+    it('go on a doorstep nobody clears, and the doorstep has room again', () => {
+      const { sim, net, dawn, site } = setup(0);
+      dawn(0);
+      net.offer(site, 'fish', 4);
+      dawn(3);
+      expect(log(sim).sPile[site]![log(sim).goodIndex.get('fish')!]).toBe(0);
+      expect(units(p(sim).pickedUp, site, 'fish')).toBe(4);
+    });
+
+    it('stay as old as they are when porters carry them', () => {
+      const { sim, net, dawn, site } = setup();
+      dawn(0);
+      net.offer(site, 'fish', 2);
+      dawn(2);
+      run(sim, 300);
+      expect(log(sim).dStock[0]![log(sim).goodIndex.get('fish')!]).toBe(2);
+      dawn(3);
+      expect(net.stock(0, 'fish')).toBe(0);
+    });
+
+    it('stay as old as they are when carried between depots', () => {
+      const { sim, net, dawn, give } = setup();
+      command(sim, 'logistics/placeDepot', { col: 42, row: 30 });
+      run(sim, 2);
+      dawn(0);
+      give('fish', 2);
+      dawn(2);
+      command(sim, 'logistics/setStoreRule', { depot: 0, good: 'fish', rule: 'clear' });
+      run(sim, 1500);
+      expect(log(sim).dStock[1]![log(sim).goodIndex.get('fish')!]).toBe(2);
+      dawn(3);
+      expect(net.stock(0, 'fish')).toBe(0);
+    });
+  });
+
   it('carries food before anything else', () => {
     const first = (firstGoods: string[]) => {
       const sim = makeSim({ logistics: { firstGoods } });

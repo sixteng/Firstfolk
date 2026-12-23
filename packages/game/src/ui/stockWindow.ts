@@ -32,6 +32,12 @@ export interface StockWindowHost {
   tabs(): Node;
   /** What a network is called. */
   networkName(network: number): string;
+  /** Days a good keeps in store before it goes bad, or undefined if it never does. */
+  keeps(good: string): number | undefined;
+  /** What went bad in a network over the last season, by good. */
+  spoiled(network: number): Promise<Record<string, number>>;
+  /** Days `spoiled` looks back. */
+  spoiledDays(): number;
 }
 
 export interface StockWindow {
@@ -81,6 +87,7 @@ export function createStockWindow(
   let members: DepotSnapshot[] = [];
   let lines: NetworkLines | null = null;
   let waits: TradeWait[] = [];
+  let spoiled: Record<string, number> = {};
   let chosen: string | null = null;
   let sort: 'name' | 'here' = 'name';
   let last = '';
@@ -119,13 +126,15 @@ export function createStockWindow(
   async function poll(): Promise<void> {
     if (!depot) return;
     const n = depot.network;
-    const [all, waiting] = await Promise.all([
+    const [all, waiting, bad] = await Promise.all([
       host.query<NetworkLines[]>('networks'),
       host.query<TradeWait[]>(`trade-waits ${n}`),
+      host.spoiled(n),
     ]);
     if (depot?.network !== n) return;
     lines = all?.find((x) => x.network === n) ?? null;
     waits = waiting ?? [];
+    spoiled = bad;
     draw();
   }
 
@@ -141,6 +150,7 @@ export function createStockWindow(
     if (changed) {
       lines = null;
       waits = [];
+      spoiled = {};
       chosen = null;
       void poll();
     }
@@ -152,7 +162,16 @@ export function createStockWindow(
     element.hidden = !d;
     if (!d) return;
     const query = search.value.trim().toLowerCase();
-    const signature = JSON.stringify([members, lines, waits, chosen, sort, onlyStock.checked, query]);
+    const signature = JSON.stringify([
+      members,
+      lines,
+      waits,
+      spoiled,
+      chosen,
+      sort,
+      onlyStock.checked,
+      query,
+    ]);
     if (signature === last || editing || pressing) return;
     last = signature;
 
@@ -181,6 +200,8 @@ export function createStockWindow(
     storeBar.max = Math.max(1, d.storage);
     storeBar.value = used;
     storeText.textContent = `${used} / ${d.storage}`;
+
+    const lately = `in the last ${host.spoiledDays()} days`;
 
     // The ledger: every good, in two columns.
     const goods = [...new Set([...catalog.goods.map((g) => g.id), ...goodsSeen()])];
@@ -245,7 +266,18 @@ export function createStockWindow(
             'data-good': g,
           },
           el('td', { class: 'i' }, icon(g, goodName(g))),
-          el('td', { class: 'n' }, goodName(g)),
+          el(
+            'td',
+            { class: 'n' },
+            goodName(g),
+            (spoiled[g] ?? 0) > 0
+              ? el(
+                  'small',
+                  { class: 'bad', title: `${spoiled[g]} went bad ${lately} in this network` },
+                  ` −${spoiled[g]} bad`,
+                )
+              : '',
+          ),
           el(
             'td',
             { class: 'num' },
@@ -323,6 +355,8 @@ export function createStockWindow(
     );
     everywhere.onclick = () => send(`store ${d.id} ${g} ${rule} network`);
 
+    const keeps = host.keeps(g);
+    const lost = spoiled[g] ?? 0;
     const own = lines !== null && g in lines.lines;
     const line = lineOf(g);
     const made = lines ? madeText(line.max, net(g)) : null;
@@ -371,6 +405,18 @@ export function createStockWindow(
           el('small', {}, `${capital(catalog.goodGroup(g))} · ${d.stock[g] ?? 0} here`),
         ),
       ),
+      ...(keeps !== undefined || lost > 0
+        ? [
+            el(
+              'div',
+              { class: 'note' },
+              keeps !== undefined ? `Goes bad after ${keeps} days in store. ` : '',
+              lost > 0
+                ? el('span', { class: 'warn' }, `${lost} went bad ${lately} in this network.`)
+                : `None went bad ${lately}.`,
+            ),
+          ]
+        : []),
       el('h3', {}, 'This depot'),
       el('div', { class: 'ctl' }, ...ctl),
       el(
@@ -446,6 +492,7 @@ export const STOCK_CSS = `
 #ui-stock td.n { font-weight: 700; }
 #ui-stock td.r { text-align: center; }
 #ui-stock td small { font-size: 11px; }
+#ui-stock td small.bad { color: var(--ff-tile-dark); }
 #ui-stock td.keepdef { font-style: italic; }
 #ui-stock tbody tr { cursor: pointer; }
 #ui-stock tbody tr:hover td { background: rgb(227 195 90 / .14); }

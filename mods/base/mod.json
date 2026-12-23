@@ -441,6 +441,7 @@
       "toolLifeTicks": 24000,
       "fallbackTools": [{ "good": "wooden-tools", "lifeTicks": 7200 }],
       "spoilage": true,
+      "storesSpoil": true,
       "mealTicks": 4800,
       "everyoneEats": true,
       "defaultRationCap": "simple",

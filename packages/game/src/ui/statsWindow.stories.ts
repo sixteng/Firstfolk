@@ -47,6 +47,7 @@ export function madeUpHistory(days = 64): HistorySnapshot {
         logs: 10 + (day % 6),
         stone: Math.max(0, 14 - Math.floor(day / 5)),
         wheat: day > 20 ? 30 + (day % 8) : 0,
+        fish: 12 + (day % 5),
       },
       made: {
         planks: stalled ? 1 : 4,
@@ -55,6 +56,7 @@ export function madeUpHistory(days = 64): HistorySnapshot {
         ...(day < 12 ? { tools: 1 } : {}),
       },
       used: { logs: stalled ? 2 : 5, wheat: day > 20 ? 3 : 0, ...(day < 12 ? { iron: 1 } : {}) },
+      spoiled: day > 8 && day % 4 === 0 ? { fish: 2 } : {},
       networks: {},
     });
   }
