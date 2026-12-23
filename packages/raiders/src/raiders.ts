@@ -38,15 +38,19 @@ export interface RaidersConfig {
   firstBand: number;
   maxBand: number;
   growth: number;
-  /** Bands grow only once this milestone is reached. '' = always. */
-  growAfter: string;
-  /** Units one raider carries off. */
+  /**
+   * Bands are bold once this milestone is reached ('' = always): only those
+   * wreck buildings, and only their raids make the next band bigger.
+   */
+  boldAfter: string;
+  /** Units one raider of a bold band carries off, and one of a band before that. */
   carry: number;
+  shyCarry: number;
   /** What they come for, first choice first. With too little of it in a store they fill their hands with anything. */
   loot: string[];
   /** Ticks they spend at a depot. */
   robTicks: number;
-  /** A band this big also wrecks the nearest guard tower or workplace within `wreckRadius` tiles of the depot. */
+  /** A bold band this big also wrecks the nearest guard tower or workplace within `wreckRadius` tiles of the depot. */
   wreckFrom: number;
   wreckRadius: number;
   /** How they walk: a travel profile, and the cost they cover per tick. */
@@ -68,11 +72,12 @@ export const RAIDERS_DEFAULTS: RaidersConfig = {
   firstBand: 2,
   maxBand: 8,
   growth: 1,
-  growAfter: '',
-  carry: 4,
+  boldAfter: '',
+  carry: 8,
+  shyCarry: 4,
   loot: ['bread', 'fish', 'meat', 'preserved-food', 'tools', 'wooden-tools', 'weapons'],
   robTicks: 150,
-  wreckFrom: 4,
+  wreckFrom: 3,
   wreckRadius: 8,
   profile: 'porter',
   speed: 10,
@@ -97,6 +102,8 @@ interface Goods {
 interface Band {
   state: BandState;
   raiders: number;
+  /** 1 = bold, settled as they start to gather (see RaidersConfig.boldAfter). */
+  bold: number;
   /** The site and tile of the store they are after. */
   site: number;
   col: number;
@@ -281,13 +288,17 @@ const doorOf = (ctx: Ctx, at: Offset): Offset => ctx.service('world').doorOf(at.
 /** Soldiers near a store. None until there are any: the soldiers module will answer here. */
 const guardsNear = (_ctx: Ctx, _at: Offset): number => 0;
 
+/** Units a band can carry in all. */
+const roomOf = (ctx: Ctx, band: Band): number =>
+  band.raiders * (band.bold ? ctx.config.carry : ctx.config.shyCarry);
+
 /**
  * The stores worth a visit, best first: as much of what they want as the band
  * can carry, for the fewest soldiers nearby; then the most of it. When no
  * store holds any of it, whatever there is to take.
  */
-function targets(ctx: Ctx, raiders: number): Storeroom[] {
-  const room = raiders * ctx.config.carry;
+function targets(ctx: Ctx, band: Band): Storeroom[] {
+  const room = roomOf(ctx, band);
   const all = stores(ctx).storerooms();
   const { loot } = ctx.config;
   const wanted = (r: Storeroom) => total(r.held.filter((g) => loot.includes(g.good)));
@@ -317,7 +328,7 @@ function follow(band: Band, path: Int32Array): void {
 
 /** Set the band on its way to the store it is after, or the next best it can get to. False if there is none. */
 function setOut(s: RaidersState, ctx: Ctx, band: Band): boolean {
-  const all = targets(ctx, band.raiders);
+  const all = targets(ctx, band);
   const first = all.find((r) => r.site === band.site);
   const tries = first ? [first, ...all.filter((r) => r !== first)] : all;
   for (const at of tries.slice(0, WAYS_PER_DAY)) {
@@ -333,11 +344,12 @@ function setOut(s: RaidersState, ctx: Ctx, band: Band): boolean {
 function gather(s: RaidersState, ctx: Ctx): void {
   const { camp } = s;
   if (!camp) return;
-  const { intervalDays, gatherDays } = ctx.config;
+  const { intervalDays, gatherDays, boldAfter } = ctx.config;
   s.next = s.day + intervalDays;
   const band: Band = {
     state: BandState.Gathering,
     raiders: s.size,
+    bold: boldAfter === '' || milestones(ctx).reached(boldAfter) ? 1 : 0,
     site: -1,
     col: camp.col,
     row: camp.row,
@@ -402,13 +414,13 @@ function rob(ctx: Ctx, band: Band): void {
     .storerooms()
     .find((r) => r.site === band.site);
   if (!store) return;
-  const { loot, carry } = ctx.config;
+  const { loot } = ctx.config;
   const rank = (good: string) => (loot.includes(good) ? loot.indexOf(good) : loot.length);
   const heaps = [...store.held].sort((a, b) => {
     const by = rank(a.good) - rank(b.good);
     return by || (rank(a.good) === loot.length ? b.amount - a.amount : 0) || (a.good < b.good ? -1 : 1);
   });
-  let room = band.raiders * carry - total(band.loot);
+  let room = roomOf(ctx, band) - total(band.loot);
   for (const { good, amount } of heaps) {
     if (room <= 0) break;
     const took = stores(ctx).rob(store.site, good, Math.min(room, amount));
@@ -420,7 +432,7 @@ function rob(ctx: Ctx, band: Band): void {
 /** The guard tower or workplace nearest to the depot comes down. */
 function wreck(s: RaidersState, ctx: Ctx, band: Band): void {
   const { wreckFrom, wreckRadius } = ctx.config;
-  if (band.raiders < wreckFrom) return;
+  if (!band.bold || band.raiders < wreckFrom) return;
   const near = [
     ...land(ctx)
       .towers()
@@ -447,10 +459,9 @@ function atDepot(s: RaidersState, ctx: Ctx, band: Band): void {
 
 /** They are back: the goods go on the heap, and word gets round if it paid. */
 function comeHome(s: RaidersState, ctx: Ctx, band: Band): void {
-  const { growAfter, growth, maxBand } = ctx.config;
+  const { growth, maxBand } = ctx.config;
   for (const { good, amount } of band.loot) addGoods(s.camp!.goods, good, amount);
-  if (band.loot.length > 0 && (growAfter === '' || milestones(ctx).reached(growAfter)))
-    s.size = Math.min(maxBand, band.raiders + growth);
+  if (band.loot.length > 0 && band.bold) s.size = Math.min(maxBand, band.raiders + growth);
   s.band = null;
 }
 
@@ -548,6 +559,7 @@ function validate(cfg: RaidersConfig): void {
     maxBand: cfg.firstBand,
     growth: 0,
     carry: 1,
+    shyCarry: 1,
     robTicks: 1,
     wreckFrom: 1,
     wreckRadius: 0,
@@ -660,6 +672,7 @@ export const raidersModule = defineModule<RaidersState, RaidersConfig>({
     for (const v of [
       band.state,
       band.raiders,
+      band.bold,
       band.site,
       band.col,
       band.row,

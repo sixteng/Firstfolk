@@ -86,16 +86,22 @@ describe('raiders', () => {
     expect(raiders(c).camp!.goods).toEqual(loot);
   });
 
-  it('stay few until the town is a Hamlet, then grow by one a raid up to the most', () => {
+  it('stay few until the town is a Hamlet, then carry more and grow by one a raid up to the most', () => {
     const { c } = start({ raiders: { maxBand: 4 } });
+    const had = () => units(raiders(c).camp!.goods);
     expect([raid(c), raid(c), raid(c)]).toEqual([2, 2, 2]);
-    ask(c, 'milestone rank-hamlet; step');
-    ask(c, 'add-stock bread 60; step');
+    expect(had()).toBe(24);
+    // Word of the Hamlet comes too late for a band that has already gathered.
+    until(c, () => raiders(c).band !== undefined, 5 * DAY);
+    ask(c, 'milestone rank-hamlet; step; add-stock bread 150; step');
+    expect(raid(c)).toBe(2);
+    expect(had()).toBe(32);
     expect([raid(c), raid(c), raid(c), raid(c)]).toEqual([2, 3, 4, 4]);
+    expect(had()).toBe(32 + 8 * (2 + 3 + 4 + 4));
   });
 
   it('do not come for empty stores', () => {
-    const { c, hq } = start({ logistics: { startStock: [], startFood: [] }, raiders: { growAfter: '' } });
+    const { c, hq } = start({ logistics: { startStock: [], startFood: [] }, raiders: { boldAfter: '' } });
     expect(units(Object.values(hq.stock).map((amount) => ({ amount })))).toBe(0);
     // An empty store is not worth the walk: no band gathers at all.
     ask(c, `step ${8 * DAY}`);
@@ -112,7 +118,8 @@ describe('raiders', () => {
   });
 
   it('wreck the nearest building when they are many: a guard tower takes its land with it', () => {
-    const { c, hq } = start({ raiders: { firstBand: 4 } });
+    const { c, hq } = start({ raiders: { firstBand: 3, boldAfter: '' } });
+    ask(c, 'add-stock bread 100; step');
     const at = ask(c, `build-spot building:guard-tower ${hq.col + 3} ${hq.row} 2`) as Tile;
     ask(c, `guard-tower ${at.col} ${at.row}; step 40`);
     expect(land(c).towers).toHaveLength(1);
@@ -127,6 +134,14 @@ describe('raiders', () => {
     raid(c);
     expect(raiders(c).news.at(-1)).toMatchObject({ kind: 'wrecked', building: 'woodcutter', ...cutter });
     expect((ask(c, `can-build house ${cutter.col} ${cutter.row}`) as { reason: string }).reason).toBeNull();
+  });
+
+  it('wreck nothing before the town is a Hamlet, however many they are', () => {
+    const { c, hq } = start({ raiders: { firstBand: 8 } });
+    const at = ask(c, `build-spot building:guard-tower ${hq.col + 3} ${hq.row} 2`) as Tile;
+    ask(c, `guard-tower ${at.col} ${at.row}; step 40`);
+    expect(raid(c)).toBe(8);
+    expect(land(c).towers).toHaveLength(1);
   });
 
   it('go round what is built in their way, also where there are no borders', () => {
