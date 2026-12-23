@@ -24,6 +24,8 @@ export interface FrameBuilding {
   working: boolean;
   /** Workers assigned, whether or not they work right now (they still commute). */
   workers?: number;
+  /** Guards or soldiers on duty here, dressed as `job`; `training`: a recruit practises outside. */
+  garrison?: { job: string; count: number; training?: boolean };
   /**
    * Construction progress in percent, 0 (staked out) to 100 (finished).
    * Left out for finished buildings.

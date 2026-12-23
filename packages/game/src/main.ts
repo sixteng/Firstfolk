@@ -233,6 +233,7 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
           level: 0,
           working: p.holding,
           workers: 0,
+          garrison: { job: 'guard', count: p.guards },
         })) ?? []),
       // The raiders' camp: its fire burns while someone is there.
       ...(raiders?.camp
@@ -262,6 +263,7 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
           level: 0,
           working: p.type === 'watchtower' ? p.holding : p.soldiers > 0 || p.recruit?.state === 'training',
           workers: 0,
+          garrison: { job: 'soldier', count: p.soldiers, training: p.recruit?.state === 'training' },
         })) ?? []),
       // The Charter: busy while porters bring it goods.
       ...(charter?.built

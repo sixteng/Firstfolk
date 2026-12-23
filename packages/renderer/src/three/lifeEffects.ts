@@ -41,6 +41,8 @@ export const MAX_SPARK_EMITTERS = 160;
 const WISP_RATE = 0.4;
 /** Homes smoke a little thinner than workshops. */
 const HOME_SMOKE = 0.8;
+/** A wide pool isn't drawn where the ground drops further than this under it. */
+const POOL_MAX_DROP = 0.35;
 /** Pools sit this far above the floor, so they don't fight the ground for depth. */
 const POOL_LIFT = 0.04;
 
@@ -386,12 +388,23 @@ export class LifeEffects {
             e.rate,
           );
       } else if (e.type === 'glow') {
-        if (this.lod.pools > 0 && lit) {
+        if (this.lod.pools > 0 && lit && !(e.wide && this.fallsAway(wx, wz, e.radius, base))) {
           const floor = poolFloor(e, hx, hz, base, this.ground(wx, wz));
           this.poolC.push(wx, floor + e.y + POOL_LIFT, wz, e.radius, seedAt(wx, wz));
         }
       } else if (this.lod.sparks > 0 && working) this.sparkC.push(wx, wy, wz, seedAt(wx, wz), e.rate);
     }
+  }
+
+  /** Does the ground drop below a floor at `base` within `reach`? A flat pool there would hang in the air. */
+  private fallsAway(x: number, z: number, reach: number, base: number): boolean {
+    const low = base - POOL_MAX_DROP;
+    return (
+      this.ground(x - reach, z) < low ||
+      this.ground(x + reach, z) < low ||
+      this.ground(x, z - reach) < low ||
+      this.ground(x, z + reach) < low
+    );
   }
 
   /**
