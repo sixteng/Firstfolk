@@ -1426,7 +1426,10 @@ function startFetch(
 function linkCost(s: LogisticsState, a: number, b: number): number {
   const ab = s.fields[a]?.costAt(s.dCol[b]!, s.dRow[b]!) ?? -1;
   const ba = s.fields[b]?.costAt(s.dCol[a]!, s.dRow[a]!) ?? -1;
-  if (ab < 0 || ba < 0) return -1;
+  // A way that goes round something may lie outside the smaller depot's field
+  // only; it can be walked both ways all the same.
+  if (ab < 0) return ba;
+  if (ba < 0) return ab;
   return Math.floor((ab + ba) / 2);
 }
 

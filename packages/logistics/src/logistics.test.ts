@@ -858,6 +858,37 @@ describe('logistics', () => {
       expect(s.noWay?.size).toBe(0);
     });
 
+    it('keeps two depots linked when the way round lies outside the smaller one’s field', () => {
+      const sim = makeSim({
+        world: { cliffStep: 4 },
+        logistics: {
+          depotLevels: [
+            { radius: 6, storage: 80, porterSlots: 4 },
+            { radius: 10, storage: 80, porterSlots: 4 },
+          ],
+        },
+      });
+      // A wall between the depots, 19 tiles to either side: only the bigger field reaches its ends.
+      const { height } = sim.stateOf<{ height: DenseLayerWriter }>('world');
+      for (let row = 11; row <= 49; row++) height.set(37, row, 40);
+      command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+      command(sim, 'logistics/placeDepot', { col: 42, row: 30 });
+      run(sim, 2);
+      command(sim, 'logistics/upgradeDepot', { depot: 0 });
+      run(sim, 2);
+      const s = log(sim);
+      expect(s.dLevel).toEqual([1, 0]);
+      expect(s.fields[0]!.costAt(42, 30)).toBeGreaterThan(0);
+      expect(s.fields[1]!.costAt(30, 30)).toBe(-1);
+
+      add(s.dStock, 0, goodId(sim, 'planks'), 5);
+      const { net } = p(sim);
+      const site = net.addSite(44, 30);
+      net.request(site, 'planks', 2);
+      run(sim, 2000);
+      expect(units(p(sim).delivered, site, 'planks')).toBe(2);
+    });
+
     it('hashes games without typed depots as before', () => {
       const sim = makeSim({ logistics: MOUNTAIN });
       command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
