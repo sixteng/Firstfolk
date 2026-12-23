@@ -28,6 +28,7 @@ META = {
         "sawyer":      {"hat": "hat-builder",     "tool": "tool-saw"},
         "soldier":     {"hat": "hat-soldier",     "tool": "tool-spear", "back": "shield-round"},
         "guard":       {"hat": "hat-guard",       "tool": "tool-horn"},
+        "raider":      {"hat": "hat-raider",      "tool": "tool-club", "back": "cloak-hide"},
     },
 }
 

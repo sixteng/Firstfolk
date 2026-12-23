@@ -499,7 +499,19 @@
       "hat": "hat-soldier",
       "tool": "tool-spear",
       "back": "shield-round",
-      "work": "stand-guard"
+      "work": "stand-guard",
+      "fight": "attack",
+      "hit": "hit",
+      "fall": "fall"
+    },
+    "raider": {
+      "hat": "hat-raider",
+      "tool": "tool-club",
+      "back": "cloak-hide",
+      "work": "attack",
+      "fight": "attack",
+      "hit": "hit",
+      "fall": "fall"
     },
     "guard": {
       "hat": "hat-guard",

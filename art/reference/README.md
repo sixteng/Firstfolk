@@ -607,6 +607,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![charter-pennant](charter-pennant.jpg)
 
+### Cloak (hide) (`cloak-hide`)
+
+![cloak-hide](cloak-hide.jpg)
+
 ### Terrace capstones (`foundation-cap`)
 
 ![foundation-cap](foundation-cap.jpg)
@@ -651,6 +655,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![hat-miner](hat-miner.jpg)
 
+### Hat (raider) (`hat-raider`)
+
+![hat-raider](hat-raider.jpg)
+
 ### Hat (smith) (`hat-smith`)
 
 ![hat-smith](hat-smith.jpg)
@@ -678,6 +686,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 ### Tool (axe) (`tool-axe`)
 
 ![tool-axe](tool-axe.jpg)
+
+### Tool (club) (`tool-club`)
+
+![tool-club](tool-club.jpg)
 
 ### Tool (hammer) (`tool-hammer`)
 

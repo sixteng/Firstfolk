@@ -91,6 +91,17 @@ Call `a.socket(name, (x, y, z), yaw)` in kit metres. Exported as empty nodes and
 | `carry`, `hat`, `tool` | settler: the carried good, the hat, the tool in hand (`carry` required) |
 | `back` | settler, in `vat.json` only (per clip row, not a node in the glb): between the shoulder blades, following the torso, not the head. For slung things such as `shield-round`, whose painted face points backwards. A job names it with `"back"`. |
 
+A job in `mods/base/assets.json` (`jobs`) names its props (`hat`, `tool`, `back`) and its clips from `vat.json`:
+
+| field | clip |
+| --- | --- |
+| `work` | while working or on duty (loops) |
+| `fight` | while fighting (loops; without it, `work`) |
+| `hit` | struck but still standing: play once, then back to `fight` |
+| `fall` | killed: play once and stay on the last frame, which is the body lying on the ground |
+
+Clips with `"loop": false` in `vat.json` (`hit`, `fall`) end on their last row: clamp there, don't blend back to the first. `attack`, `hit` and `fall` all start from the same guard stance. Weapons (`tool-spear`, `tool-club`) have their business end at -z of the grip, so one `attack` clip serves both.
+
 ## Custom vertex attributes (written by the kit, used by the game's shader)
 
 | attribute | meaning |

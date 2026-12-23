@@ -269,7 +269,7 @@ def pose_hold():
 # A positive `lean` bends the upper body forward, a positive `head` tilts the face down.
 def _lerp(a, b, k):
     if isinstance(a, (tuple, list)):
-        return tuple(x + (y - x) * k for x, y in zip(a, b))
+        return tuple(_lerp(x, y, k) for x, y in zip(a, b))
     return a + (b - a) * k
 
 
@@ -460,6 +460,82 @@ def pose_march(t):
     return ps
 
 
+# ---------------------------------------------------------------- fighting
+# Both weapons have their business end at -z of the tool frame, so one clip serves a spear and a club.
+# `b` is the direction that end points in the world frame. The clips start and end in the same guard stance
+# (ATTACK at 0), so attack -> hit -> attack doesn't jump; `fall` starts there too.
+GUARD = {"rz": -.035, "lean": .1, "twist": -.25, "head": .0, "r": (-.17, -.17, .13), "b": (.08, -.8, .6)}
+ATTACK = [  # guard; draw up and back over the right shoulder; throw the weight in; hold; recover
+    (0.0,  GUARD),
+    (.38,  {"rz": .0,   "lean": -.16, "twist": -.55, "head": -.05, "r": (-.27, .0, .4), "b": (-.05, -.42, .9)}),
+    (.47,  {"rz": .0,   "lean": -.18, "twist": -.58, "head": -.05, "r": (-.27, .01, .41), "b": (-.05, -.36, .93)}),
+    (.62,  {"rz": -.075, "lean": .42, "twist": .3, "head": -.12, "r": (-.07, -.4, .15), "b": (.02, -.97, -.2)}),
+    (.72,  {"rz": -.08, "lean": .44, "twist": .32, "head": -.12, "r": (-.07, -.41, .13), "b": (.02, -.96, -.26)}),
+]
+
+
+def _fight(ps, k):
+    """Two hands on the weapon: the right at the grip, the left behind it toward the butt."""
+    Ri = _body(ps, k)
+    r, b = Vector(k["r"]), Vector(k["b"]).normalized()
+    _set_hands(ps, Ri, r, r - b * .12 + Vector((.02, 0, 0)), r - b)
+    ps["elbow"] = [(-1, .4, -.4), (1, .3, -.7)]
+
+
+def pose_attack(t):
+    """Overhead strike from the right shoulder: a club smashes down, a spear drives forward."""
+    k = _keys(t, ATTACK)
+    ps = pose_rest()
+    step = _ease((t - .47) / .13) * (1 - _ease((t - .76) / .24))      # the left foot steps into the blow
+    ps["feet"] = [(-.12, .09, 0, 0), (.11, -.08 - .07 * step, 0, 0)]
+    _fight(ps, k)
+    return ps
+
+
+HIT = [  # knocked back at once, then back into the guard
+    (0.0, GUARD),
+    (.3,  {"rz": -.05, "lean": -.34, "twist": .3, "head": -.3, "r": (-.24, -.17, .22), "b": (-.35, -.35, .9)}),
+    (1.0, GUARD),
+]
+
+
+def pose_hit(t):
+    """A flinch from a blow to the chest, once."""
+    ps = pose_rest()
+    k = _keys(min(t, .9999), HIT)
+    back = _ease(t / .3) * (1 - _ease((t - .45) / .55))
+    ps["feet"] = [(-.12, .09 + .06 * back, .02 * back, 0), (.11, -.08, .025 * back, -.2 * back)]
+    _fight(ps, k)
+    return ps
+
+
+DOWN = {"rz": -.17, "lean": 1.5, "twist": .12, "head": -.1, "r": (-.3, -.36, -.1), "l": (.22, -.42, -.105),
+        "b": (-.62, -.78, .06), "f": (0, 0, -1), "feet": ((-.12, .29, .06, 1.35), (.12, .27, .06, 1.35))}
+FALL = [  # struck; the knees give; topple forward; flat on the face, one arm out, the weapon beside it
+    (0.0,  {**GUARD, "l": (-.13, -.08, .06), "f": (0, -1, 0), "feet": ((-.12, .09, 0, 0), (.11, -.08, 0, 0))}),
+    (.18,  {"rz": -.03, "lean": -.26, "twist": .2, "head": -.3, "r": (-.27, -.14, .2), "l": (.12, -.2, .1),
+            "b": (-.4, -.35, .85), "f": (0, -1, 0), "feet": ((-.12, .1, 0, 0), (.11, -.06, 0, 0))}),
+    (.46,  {"rz": -.2, "lean": .32, "twist": .1, "head": .35, "r": (-.27, -.22, .02), "l": (.1, -.22, .06),
+            "b": (-.6, -.7, .4), "f": (0, -.6, -.8), "feet": ((-.11, .2, .075, .9), (.11, .16, .075, .9))}),
+    (.76,  DOWN),
+    (.86,  {**DOWN, "rz": -.16, "lean": 1.44, "head": -.14}),      # a small bounce
+    (1.0,  DOWN),
+]
+
+
+def pose_fall(t):
+    """Killed: once, ending face down on the ground (whatever is slung on the back stays on top).
+    The last frame is the body lying there: hold it."""
+    ps = pose_rest()
+    k = _keys(min(t, .9999), FALL)
+    ps["feet"] = list(k["feet"])
+    Ri = _body(ps, k)
+    r = Vector(k["r"])
+    _set_hands(ps, Ri, r, k["l"], r - Vector(k["b"]), k["f"])
+    ps["elbow"] = [(-1, .4, .1), (1, .4, .1)]
+    return ps
+
+
 def pose_saw(t=0.0):
     """Sawing a log in front with a frame saw: push and pull along the blade (sawmill).
     Hands and blade are kept where the first (static) saw pose had them in the world; the body now
@@ -486,7 +562,8 @@ POSES = {"rest": lambda t: pose_rest(), "idle": pose_idle, "walk": pose_walk, "w
          "work": pose_chop, "work-hammer": pose_hammer, "work-prospect": pose_prospect,
          "work-dig": pose_dig, "work-stir": pose_stir, "work-knead": pose_knead,
          "work-carry-sack": pose_carry_sack, "work-tend": pose_tend, "work-mow": pose_mow, "work-saw": pose_saw,
-         "stand-guard": pose_stand_guard, "march": pose_march}
+         "stand-guard": pose_stand_guard, "march": pose_march,
+         "attack": pose_attack, "hit": pose_hit, "fall": pose_fall}
 
 
 # ---------------------------------------------------------------- body
