@@ -2493,6 +2493,55 @@ export interface LogisticsSnapshot {
   upgradeNeeds?: string[];
 }
 
+/**
+ * Why units a site asked for aren't there yet:
+ * - `coming`: a porter is bringing them, or bringing them to the site's area;
+ * - `none`: its network has none left to send;
+ * - `busy`: its area has some, and its porters have other work first;
+ * - `far`: only other areas have some, and nobody has set out with it yet;
+ * - `no-porters`: its area has nobody to carry anything, though its depot wants porters;
+ * - `porters-off`: the same, because the player set its depot to no porters;
+ * - `no-depot`: no depot's area reaches it.
+ */
+export interface SiteWait {
+  good: string;
+  units: number;
+  why: 'coming' | 'none' | 'busy' | 'far' | 'no-porters' | 'porters-off' | 'no-depot';
+}
+
+/** What a site still waits for, one entry per good and reason, in the order it was asked for. */
+function siteWaits(s: LogisticsState, site: number): SiteWait[] {
+  const d = s.sDepot[site]!;
+  const open = new Map<number, number>();
+  const coming = new Map<number, number>();
+  const count = (m: Map<number, number>, g: number, n: number) => m.set(g, (m.get(g) ?? 0) + n);
+  for (let i = 0; i < s.rSite.length; i++)
+    if (s.rSite[i] === site && s.rOpen[i]! > 0) count(open, s.rGood[i]!, s.rOpen[i]!);
+  for (let p = 0; p < s.pState.length; p++) {
+    const st = s.pState[p]!;
+    if (st !== Porter.Fetch && st !== Porter.Carry && st !== Porter.Collect) continue;
+    if (s.pDestKind[p] === DEST_SITE && s.pDest[p] === site) count(coming, s.pGood[p]!, 1);
+  }
+  const out: SiteWait[] = [...coming].map(([g, units]) => ({ good: s.goods[g]!, units, why: 'coming' }));
+  /** Units on the doorsteps of an area that nobody is on the way for. */
+  const piled = (area: number, g: number) =>
+    (s.depotSites[area] ?? []).reduce((n, x) => n + val(s.sPile, x, g) - val(s.sTaken, x, g), 0);
+  const has = (area: number, g: number) => groupStock(s, area, g) + piled(area, g) > 0;
+  for (const [g, units] of open) {
+    const others = d < 0 ? [] : (s.netAreas.get(s.dNetwork[d]!) ?? []).filter((e) => e !== d);
+    const why = ((): SiteWait['why'] => {
+      if (d < 0) return 'no-depot';
+      if (staffOf(s, d) === 0)
+        return groupOf(s, d).some((e) => s.dWanted[e]! > 0) ? 'no-porters' : 'porters-off';
+      if (has(d, g)) return 'busy';
+      if (val(s.dInbound, d, g) > 0) return 'coming';
+      return others.some((e) => has(e, g)) ? 'far' : 'none';
+    })();
+    out.push({ good: s.goods[g]!, units, why });
+  }
+  return out;
+}
+
 /** The milestone an upgrade to `level` still waits for, or undefined. */
 function levelWaitsFor(s: LogisticsState, ctx: Ctx, level: number): string | undefined {
   const name = ctx.config.upgradeMilestones[level];
@@ -3564,6 +3613,15 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
             units: s.rOpen[i]!,
           }))
           .filter((r) => r.units > 0);
+      },
+    },
+    'site-waits': {
+      help: 'What the building or site on a tile still waits for, and why: good, units, reason',
+      usage: '<col> <row>',
+      run(s, args) {
+        maxArgs(args, 2);
+        const site = siteAt(s, intArg(args, 0, 'col'), intArg(args, 1, 'row'));
+        return site < 0 ? [] : siteWaits(s, site);
       },
     },
     jobs: {

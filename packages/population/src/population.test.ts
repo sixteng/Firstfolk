@@ -897,6 +897,22 @@ describe('porters', () => {
     for (const site of relays) expect(probe.porters.get(site)).toBe(2);
   });
 
+  it('move to a depot with nobody in it when the player lowers another depot', () => {
+    // The panel of a waiting building site tells the player to do this.
+    const t = makeSim({ population: { start: { settlers: 10, quarters: 10, clothed: true } } });
+    t.run('population/found', { col: 1, row: 1 });
+    expect(t.workforce.claim(t.site(7, 7), 6)).toBe(6);
+    const probe = t.sim.stateOf<{ porters: Map<number, number> }>('probe');
+    const depots = [t.site(2, 2), t.site(3, 3), t.site(4, 4)];
+    for (const site of depots) t.run('probe/bunks', { site, bunks: 2 });
+    t.steps(2);
+    const got = () => depots.map((site) => probe.porters.get(site) ?? 0);
+    expect(got()).toEqual([2, 2, 0]);
+    t.run('probe/bunks', { site: depots[0]!, bunks: 1 });
+    t.steps(2);
+    expect(got()).toEqual([1, 2, 1]);
+  });
+
   /** Workplaces asking for hands every refresh, as production's buildings do. */
   function staff(t: ReturnType<typeof makeSim>, wants: { site: number; count: number }[], ticks: number) {
     const got = wants.map(() => 0);
