@@ -12,7 +12,6 @@ import {
 import type { FrameBuilding, FrameFigure, FrameSnapshot, GhostBuilding, ViewOverrides } from '../renderer';
 import type { SharedUniforms } from './materials';
 import { drape, subdivideGround, type DrapeItem } from './drape';
-import { buildingInstZ } from './life';
 import { fightLines } from './fightLines';
 import { buildingInstZ, poolFloor } from './life';
 import {
