@@ -129,9 +129,15 @@ const REASON_TEXT: Record<DefeatReason, string> = {
 export const defeatReasonText = (reason: DefeatReason): string => REASON_TEXT[reason];
 
 /** A toast for settlers who gave up today, e.g. "3 settlers left: cold homes". */
-export function leftText(count: number, cold: number, hungry: number): string {
-  const why = cold > 0 && hungry > 0 ? 'cold homes and no food' : cold > 0 ? 'cold homes' : 'no food';
-  return `${plural(count, 'settler')} left the settlement: ${why}`;
+export function leftText(count: number, cold: number, hungry: number, homes = 0): string {
+  const why = [
+    cold > 0 ? 'cold homes' : '',
+    homes > 0 ? 'homes that fell a level' : '',
+    hungry > 0 ? 'no food' : '',
+  ]
+    .filter(Boolean)
+    .join(' and ');
+  return `${plural(count, 'settler')} left the settlement: ${why || 'no food'}`;
 }
 
 /** The reputation chip: how many newcomers still come, and why it fell. */
@@ -139,6 +145,7 @@ export function reputationChip(r: ReputationInfo): SupplyChip {
   const why = [
     r.hungry > 0 ? `${r.hungry} over hunger` : '',
     r.cold > 0 ? `${r.cold} over cold homes` : '',
+    r.homes ? `${r.homes} when homes fell a level` : '',
   ].filter(Boolean);
   const title =
     why.length === 0

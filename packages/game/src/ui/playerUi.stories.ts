@@ -812,6 +812,42 @@ const housePanel = stories(
       patchHouse((h) => ((h.cold = true), (h.firewood = 0), (h.fuel = []))),
     ),
     ui(
+      'Level 2, goes without',
+      patchHouse((h) => {
+        Object.assign(h, { level: 1, capacity: 10, residents: 10, fallsIn: 3 });
+        h.needs = [
+          { good: 'cloth', clothed: { percent: 68, need: 75 }, missing: true },
+          { good: 'bricks', uses: { amount: 1, days: 8, stock: 1 }, missing: false },
+        ];
+      }),
+      { notes: 'What the home needs, what it misses, and the days until it falls a level.' },
+    ),
+    ui(
+      'Fell a level',
+      patchHouse((h) => {
+        h.restoreCost = ['planks', 'bricks', 'leather', 'cloth'].map((good) => ({ good, amount: 1 }));
+      }),
+      { notes: 'Restoring it costs half of the upgrade.' },
+    ),
+    ui(
+      'Beds stay empty at the limit',
+      (d) => {
+        d.push((m) => {
+          m.population.homes = {
+            beds: 62,
+            usable: 50,
+            limitedBy: 0,
+            limit: 50,
+            settlers: 50,
+            wanting: 0,
+            missing: [],
+          };
+        });
+        return patchHouse((h) => (h.residents = 0))(d);
+      },
+      { notes: 'The panel says why nobody moves in; the alert says newcomers want better homes.' },
+    ),
+    ui(
       'Mixed fuel',
       patchHouse(
         (h) => (

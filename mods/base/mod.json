@@ -398,7 +398,19 @@
           { "days": 12, "percent": 100 }
         ]
       },
-      "reputation": { "lossPoints": 250, "minTown": 20, "healDays": 32 }
+      "reputation": { "lossPoints": 250, "minTown": 20, "healDays": 32 },
+      "homeNeeds": {
+        "limits": [50, 120],
+        "clothedPercent": [0, 75, 75],
+        "goods": [
+          { "good": "bricks", "per": "home", "amount": [0, 1, 2], "days": 8 },
+          { "good": "leather", "per": "resident", "amount": [0, 0, 1], "days": 64 }
+        ],
+        "falls": true,
+        "graceDays": 4,
+        "fallEveryDays": 2,
+        "restorePercent": 50
+      }
     },
     "trade": {
       "caravan": { "profile": "porter", "speed": 10, "capacity": 6, "wearSteps": 3 },

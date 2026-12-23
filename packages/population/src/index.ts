@@ -5,6 +5,7 @@ export {
   type FoodInfo,
   type GrowthInfo,
   type ReputationInfo,
+  type HomeNeedSnapshot,
   type HouseLevel,
   type HouseSite,
   type HouseSnapshot,
@@ -15,4 +16,6 @@ export {
   type PopulationSnapshot,
   type PopulationState,
   type SiteRecord,
+  type TownHomesInfo,
 } from './population';
+export type { HomeGood, HomeNeedsConfig } from './homeNeeds';

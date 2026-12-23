@@ -115,7 +115,7 @@ export interface OutcomeSnapshot {
   stalledLimit: number;
   supplies: SupplySnapshot[];
   /** Settlers who gave up and left the settlement, and why. */
-  left: { total: number; cold: number; hungry: number };
+  left: { total: number; cold: number; hungry: number; homes?: number };
   defeat: {
     day: number;
     reason: DefeatReason;
@@ -133,8 +133,16 @@ declare module '@game/sim' {
      * Population: settlers of `network` gave up over shortages: `count` left
      * the settlement, `moved` walked to another network. `cold` and `hungry`:
      * how many of those affected had a cold home or a hungry workplace.
+     * `homes`: all of `count` left because their home fell a level, not over those.
      */
-    'population/left': { network: number; count: number; moved: number; cold: number; hungry: number };
+    'population/left': {
+      network: number;
+      count: number;
+      moved: number;
+      cold: number;
+      hungry: number;
+      homes?: number;
+    };
     /** The settlement fell. Sent once. */
     'outcome/defeat': { reason: DefeatReason; day: number };
   }
@@ -160,6 +168,8 @@ export interface OutcomeState {
   leftTotal: number;
   leftCold: number;
   leftHungry: number;
+  /** Left because their home fell a level. Absent until the first. */
+  leftHomes?: number;
   defeatDay: number;
   /** Index into REASONS, -1 while standing. */
   defeatReason: number;
@@ -260,7 +270,12 @@ function snapshot(s: OutcomeState, ctx: Ctx): OutcomeSnapshot {
     stalledDays: s.stalled ?? 0,
     stalledLimit: cfg.stalledDays,
     supplies,
-    left: { total: s.leftTotal, cold: s.leftCold, hungry: s.leftHungry },
+    left: {
+      total: s.leftTotal,
+      cold: s.leftCold,
+      hungry: s.leftHungry,
+      ...(s.leftHomes ? { homes: s.leftHomes } : {}),
+    },
     defeat: s.defeatReason >= 0 ? { day: s.defeatDay, reason: REASONS[s.defeatReason]!, ranOut } : null,
   };
 }
@@ -305,9 +320,13 @@ export const outcomeModule = defineModule<OutcomeState, OutcomeConfig>({
     'time/dayStarted'(s, { day }, ctx) {
       newDay(s, day, ctx);
     },
-    'population/left'(s, { count, cold, hungry }) {
+    'population/left'(s, { count, cold, hungry, homes }) {
       if (count <= 0) return;
       s.leftTotal += count;
+      if (homes) {
+        s.leftHomes = (s.leftHomes ?? 0) + homes;
+        return;
+      }
       // Split those who left by why, in proportion to who was affected.
       const c = cold + hungry > 0 ? Math.floor((count * cold) / (cold + hungry)) : 0;
       s.leftCold += c;
@@ -343,6 +362,7 @@ export const outcomeModule = defineModule<OutcomeState, OutcomeConfig>({
   hash(s, h: Hasher) {
     h.i32(s.founded).i32(s.day).i32(s.hqEmpty).i32(s.leftTotal).i32(s.leftCold).i32(s.leftHungry);
     h.i32(s.defeatDay).i32(s.defeatReason);
+    if (s.leftHomes) h.string('homes').i32(s.leftHomes);
     if (s.stalled) h.string('stalled').i32(s.stalled);
     h.u32(s.samples.length);
     s.samples.forEach((samples, i) => {

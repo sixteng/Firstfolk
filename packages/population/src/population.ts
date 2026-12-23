@@ -14,6 +14,18 @@ import type { PeopleService } from '@game/outcome';
 import type { NetworkService, WorkforceService } from '@game/production';
 import type {} from '@game/time';
 import { hexDistance, offsetToAxial } from '@game/world';
+import {
+  checkHomeNeeds,
+  fallForecast,
+  fallOrder,
+  needsOn,
+  NO_HOME_NEEDS,
+  townBeds,
+  useOf,
+  type HomeNeedsConfig,
+  type HomeNeedsState,
+  type TownBeds,
+} from './homeNeeds';
 
 /** One level of the single house type. Houses start at level 0 and upgrade in place. */
 export interface HouseLevel {
@@ -185,6 +197,8 @@ export interface PopulationConfig {
    * eras mod sets these.
    */
   levelMilestones: string[];
+  /** Rising needs: what better homes use up, and how far plain ones take a town. */
+  homeNeeds: HomeNeedsConfig;
 }
 
 export const POPULATION_DEFAULTS: PopulationConfig = {
@@ -261,6 +275,7 @@ export const POPULATION_DEFAULTS: PopulationConfig = {
   constructHouses: false,
   hqBuilders: 0,
   levelMilestones: [],
+  homeNeeds: NO_HOME_NEEDS,
 };
 
 /** The pooled population of one depot network. Every field is game state. */
@@ -297,6 +312,8 @@ export interface ReputationLoss {
   left: number;
   cold: number;
   hungry: number;
+  /** Left because their home fell a level. Absent when none. */
+  homes?: number;
   /** Hundredths of a point, before any of it healed. */
   cost: number;
 }
@@ -391,6 +408,8 @@ export interface PopulationState {
   away?: number;
   /** Losses not yet forgotten, oldest first. Absent until the first. */
   losses?: ReputationLoss[];
+  /** Rising needs, per house. Absent in games without them. */
+  needs?: HomeNeedsState;
   /** site → house id. Derived, not hashed. */
   bySite: Map<number, number>;
   /** site → commute efficiency in percent. Derived from houses, cleared when they change. Not hashed. */
@@ -418,6 +437,35 @@ export interface HouseSnapshot {
   upgradeGoods?: Record<string, { have: number; need: number }>;
   /** The milestone the next level waits for, if it has not been reached. */
   nextNeeds?: string;
+  /** With rising needs: what the home needs at its level. Left out when nothing. */
+  needs?: HomeNeedSnapshot[];
+  /** Days until it falls a level, if it keeps going without. */
+  fallsIn?: number;
+  /** It fell from the next level: what restoring it costs. */
+  restoreCost?: { good: string; amount: number }[];
+}
+
+/** One thing a home needs all the time. */
+export interface HomeNeedSnapshot {
+  good: string;
+  /** Clothing: the share of its network's settlers who are clothed, and must be. */
+  clothed?: { percent: number; need: number };
+  /** Other goods: `amount` used up every `days` days by today's residents, and units in the home. */
+  uses?: { amount: number; days: number; stock: number };
+  /** The home goes without it. */
+  missing: boolean;
+}
+
+/** With rising needs: how far the player's homes take the town. */
+export interface TownHomesInfo extends TownBeds {
+  /** Settlers counted against `usable`. */
+  settlers: number;
+  /** The limit that leaves beds empty, when `limitedBy` is 0 or more. */
+  limit: number;
+  /** Homes that go without something, the goods they miss, and days until the first falls. */
+  wanting: number;
+  missing: string[];
+  fallsIn?: number;
 }
 
 /** A house still being built, as the `houses` query lists it after the finished ones. */
@@ -464,6 +512,8 @@ export interface PopulationSnapshot {
   food?: FoodInfo;
   /** With reputation on. */
   reputation?: ReputationInfo;
+  /** With rising needs on. */
+  homes?: TownHomesInfo;
 }
 
 declare module '@game/sim' {
@@ -481,6 +531,8 @@ declare module '@game/sim' {
     'population/arrived': { network: number; count: number };
     /** Population: how many porters now live at a depot. Sent whenever the number changes. */
     'workforce/porters': { site: number; porters: number };
+    /** Population: a home that went without fell to `level`, and `left` settlers left the settlement over it. */
+    'population/homeFell': { house: number; level: number; left: number };
     /**
      * Population: settlers walked between two places, as a flow. Daily commutes
      * and migrations. For worn paths.
@@ -573,6 +625,84 @@ function siteRecord(s: PopulationState, site: number, net: NetworkService): Site
     s.sites.set(site, rec);
   }
   return rec;
+}
+
+/** Beds the player's networks have at each house level; the HQ, trading posts and bunks count as level 0. */
+function bedsByLevel(s: PopulationState, ctx: Ctx): number[] {
+  const out = ctx.config.levels.map(() => 0);
+  for (const d of s.depots.values()) if (d.network >= 0) out[0]! += d.bunks;
+  for (let h = 0; h < s.houseLevel.length; h++)
+    if (s.houseLevel[h] !== REMOVED && s.houseNetwork[h]! >= 0)
+      out[s.houseLevel[h]!]! += capacityOf(s, h, ctx);
+  return out;
+}
+
+/** The player's settlers: in networks, walking to one, or out with a founding party. */
+function townSize(s: PopulationState): number {
+  let settlers = s.away ?? 0;
+  for (const [n, p] of s.nets) if (n >= 0) settlers += p.pop + p.incoming;
+  return settlers;
+}
+
+/** Settlers more than the limits on plain homes allow, though they have a bed. */
+function overLimit(s: PopulationState, ctx: Ctx): number {
+  const { beds, usable } = townBeds(bedsByLevel(s, ctx), ctx.config.homeNeeds.limits);
+  return Math.max(0, Math.min(townSize(s), beds) - usable);
+}
+
+/** The state of rising needs, with a slot for every good and house; null in games without them. */
+function needsOf(s: PopulationState, ctx: Ctx): HomeNeedsState | null {
+  const cfg = ctx.config.homeNeeds;
+  if (!needsOn(cfg)) return null;
+  const r = (s.needs ??= { stock: [], out: [], credit: [], lacks: [], days: [], best: [], wait: 0 });
+  for (const lists of [r.stock, r.out, r.credit]) while (lists.length < cfg.goods.length) lists.push([]);
+  for (const list of [...r.stock, ...r.out, ...r.credit, r.lacks, r.days, r.best])
+    while (list.length < s.houseLevel.length) list.push(0);
+  return r;
+}
+
+/** Some home in the network goes without what its level needs. */
+const homesWanting = (s: PopulationState, network: number): boolean =>
+  s.needs?.days.some((d, h) => d > 0 && s.houseNetwork[h] === network) ?? false;
+
+/** What a house's next level costs: less when it had that level and fell from it. */
+function nextCost(s: PopulationState, h: number, ctx: Ctx): { good: string; amount: number }[] {
+  const next = s.houseLevel[h]! + 1;
+  const cost = ctx.config.levels[next]!.upgradeCost;
+  if ((s.needs?.best[h] ?? 0) < next) return cost;
+  const percent = ctx.config.homeNeeds.restorePercent;
+  return cost.map((c) => ({ good: c.good, amount: Math.ceil((c.amount * percent) / 100) }));
+}
+
+/** The upgrade is done. A home fresh from the builders needs no repairs yet. */
+function raiseHouse(s: PopulationState, h: number, ctx: Ctx): void {
+  const level = ++s.houseLevel[h]!;
+  s.upgradeNeed[h] = [];
+  const r = needsOf(s, ctx);
+  if (!r) return;
+  r.days[h] = 0;
+  r.lacks[h] = 0;
+  ctx.config.homeNeeds.goods.forEach((g, k) => {
+    if ((g.amount[level] ?? 0) > 0) r.credit[k]![h] = Math.max(r.credit[k]![h]!, g.days);
+  });
+}
+
+/**
+ * Stop a house upgrade that waits for goods: what has come goes back out as a
+ * pile, what nobody is bringing yet is no longer asked for.
+ */
+function stopUpgrade(s: PopulationState, h: number, ctx: Ctx): void {
+  const need = s.upgradeNeed[h]!;
+  if (need.length === 0) return;
+  const cfg = ctx.config;
+  const net = ctx.service('network');
+  const site = s.houseSite[h]!;
+  nextCost(s, h, ctx).forEach((c, i) => {
+    if (c.amount - need[i]! > 0) net.offer(site, c.good, c.amount - need[i]!);
+    if (!cfg.fuels.some((f) => f.good === c.good) && c.good !== cfg.clothingGood)
+      net.withdraw?.(site, c.good, need[i]!);
+  });
+  s.upgradeNeed[h] = [];
 }
 
 /** Heat a house burns per winter day, in hundredths of a firewood, given its network's clothing. */
@@ -766,6 +896,7 @@ function refresh(s: PopulationState, ctx: Ctx): void {
     if (clothingWanted.has(n)) clothingWanted.set(n, clothingWanted.get(n)! - s.cloth[h]! - s.clothOut[h]!);
   }
 
+  const needs = needsOf(s, ctx);
   for (let h = 0; h < s.houseLevel.length; h++) {
     if (s.houseLevel[h] === REMOVED || s.houseNetwork[h]! < 0) continue;
     const site = s.houseSite[h]!;
@@ -778,6 +909,14 @@ function refresh(s: PopulationState, ctx: Ctx): void {
       s.clothOut[h]! += ask;
       clothingWanted.set(n, wanted - ask);
     }
+    if (!needs) continue;
+    // One unit in hand, besides the one in use.
+    cfg.homeNeeds.goods.forEach((g, k) => {
+      if (s.houseQuarters[h]! > 0 || needs.stock[k]![h]! + needs.out[k]![h]! > 0) return;
+      if (useOf(g, s.houseLevel[h]!, s.houseResidents[h]!) === 0 || s.houseResidents[h] === 0) return;
+      net.request(site, g.good, 1);
+      needs.out[k]![h] = 1;
+    });
   }
 }
 
@@ -967,6 +1106,8 @@ export interface ReputationInfo {
   /** Settlers not yet forgotten who left cold and hungry. */
   cold: number;
   hungry: number;
+  /** And because their home fell a level. Absent when none. */
+  homes?: number;
   /** Days until the last loss is forgotten, if nobody else leaves. */
   healsInDays: number;
 }
@@ -979,21 +1120,29 @@ function reputation(s: PopulationState, cfg: PopulationConfig): ReputationInfo {
     lost += Math.floor((l.cost * l.left) / healDays);
     out.cold += l.cold;
     out.hungry += l.hungry;
+    if (l.homes) out.homes = (out.homes ?? 0) + l.homes;
     out.healsInDays = Math.max(out.healsInDays, l.left);
   }
   out.percent = Math.max(0, 100 - Math.ceil(lost / 100));
   return out;
 }
 
-/** `count` settlers of a town of `town` left for good, `cold` of them over cold homes. */
-function loseReputation(s: PopulationState, count: number, cold: number, town: number, ctx: Ctx): void {
+/** Settlers left for good, by why, out of a town of `town`. */
+function loseReputation(
+  s: PopulationState,
+  { cold = 0, hungry = 0, homes = 0 }: { cold?: number; hungry?: number; homes?: number },
+  town: number,
+  ctx: Ctx,
+): void {
+  const count = cold + hungry + homes;
   const { lossPoints, minTown, healDays } = ctx.config.reputation;
   if (lossPoints === 0 || count <= 0) return;
   const losses = (s.losses ??= []);
   let today = losses.find((l) => l.left === healDays);
   if (!today) losses.push((today = { left: healDays, cold: 0, hungry: 0, cost: 0 }));
   today.cold += cold;
-  today.hungry += count - cold;
+  today.hungry += hungry;
+  if (homes > 0) today.homes = (today.homes ?? 0) + homes;
   today.cost += Math.floor((count * lossPoints * 100) / Math.max(1, minTown, town));
 }
 
@@ -1012,8 +1161,15 @@ function newDay(s: PopulationState, ctx: Ctx): void {
     residentsLeft.set(n, p.pop - p.porters);
   }
 
-  // Fill houses in id order, then heat the occupied ones.
-  for (let h = 0; h < s.houseLevel.length; h++) {
+  // Fill houses in id order, then heat the occupied ones. With rising needs
+  // the better homes fill first (after the HQ and trading posts), so nobody
+  // lives in plain ones on the strength of better ones that stand empty.
+  const order = s.houseLevel.map((_, h) => h);
+  if (needsOn(cfg.homeNeeds)) {
+    const rank = (h: number) => (s.houseQuarters[h]! > 0 ? cfg.levels.length : s.houseLevel[h]!);
+    order.sort((a, b) => rank(b) - rank(a) || a - b);
+  }
+  for (const h of order) {
     s.houseShort[h] = 0;
     if (s.houseLevel[h] === REMOVED) continue;
     const n = s.houseNetwork[h]!;
@@ -1090,6 +1246,7 @@ function newDay(s: PopulationState, ctx: Ctx): void {
     for (const l of s.losses) l.left--;
     s.losses = s.losses.filter((l) => l.left > 0);
   }
+  homeNeeds(s, ctx);
   if (cfg.leaving) leave(s, ctx);
   grow(s, ctx);
 
@@ -1112,12 +1269,14 @@ function newDay(s: PopulationState, ctx: Ctx): void {
 /** Settlers in a network short of something: a cold home, a workplace with hungry workers, or empty stores. */
 function shortOf(s: PopulationState, network: number): boolean {
   if (pool(s, network).shortHouses > 0 || (pool(s, network).unfed ?? 0) > 0) return true;
+  if (homesWanting(s, network)) return true;
   for (const site of s.hungry.keys()) if (s.sites.get(site)?.network === network) return true;
   return false;
 }
 
-/** Homes in a network went cold today. */
-const coldIn = (s: PopulationState, network: number): boolean => pool(s, network).shortHouses > 0;
+/** Homes in a network went cold today, or without what their level needs: no newcomer moves there. */
+const homesShort = (s: PopulationState, network: number): boolean =>
+  pool(s, network).shortHouses > 0 || homesWanting(s, network);
 
 /**
  * The player's network with the most free homes and no shortage, or -1. Ties
@@ -1265,9 +1424,7 @@ export interface GrowthInfo {
 /** The player's fed share and growth weight, all in integers. */
 function growthInfo(s: PopulationState, ctx: Ctx): GrowthInfo {
   const cfg = ctx.config;
-  let settlers = 0;
-  for (const n of sortedKeys(s.nets)) if (n >= 0) settlers += s.nets.get(n)!.pop + s.nets.get(n)!.incoming;
-  settlers += s.away ?? 0;
+  const settlers = townSize(s);
   const food = foodInfo(s, ctx);
   const hungry = Math.min(food.hungryWorkers + food.unfed, settlers);
   // Permille, so the weight steps smoothly with one settler in a big town.
@@ -1295,13 +1452,16 @@ function growthInfo(s: PopulationState, ctx: Ctx): GrowthInfo {
  * comes while the food reserve is too small. Newcomers go to the network with the
  * most free homes and no shortage, else to the roomiest one without a cold
  * home. Nobody comes while no network qualifies. They arrive at the HQ and
- * walk on.
+ * walk on. With rising needs the town never grows past what its homes allow.
  */
 function grow(s: PopulationState, ctx: Ctx): void {
   const cfg = ctx.config;
   let to = roomiest(s);
-  if (to < 0) to = roomiest(s, -1, coldIn);
-  if (to < 0) {
+  if (to < 0) to = roomiest(s, -1, homesShort);
+  // Beds past the limit on plain homes stay empty.
+  const { usable } = townBeds(bedsByLevel(s, ctx), cfg.homeNeeds.limits);
+  const townRoom = usable - townSize(s);
+  if (to < 0 || townRoom <= 0) {
     s.growthAcc = 0;
     return;
   }
@@ -1309,7 +1469,7 @@ function grow(s: PopulationState, ctx: Ctx): void {
   const whole = Math.floor(s.growthAcc / 1000);
   s.growthAcc -= whole * 1000;
   const p = pool(s, to);
-  const arrivals = Math.min(roomIn(p), whole);
+  const arrivals = Math.min(roomIn(p), townRoom, whole);
   if (arrivals <= 0) return;
   s.arrivedTotal += arrivals;
   const clothed = cfg.arrivalsClothed ? arrivals : 0;
@@ -1321,6 +1481,143 @@ function grow(s: PopulationState, ctx: Ctx): void {
     walk(s, hq, to, arrivals, clothed, ctx);
   }
   ctx.emit('population/arrived', { network: to, count: arrivals });
+}
+
+/**
+ * `total` settlers give up their home in network `n`, `clothed` of them
+ * clothed: the workers of `sites` first, then free settlers, other workers,
+ * and porters last. Up to `movable` walk to another network with room and no
+ * shortage; the rest leave the settlement. Returns how many moved.
+ */
+function moveOut(
+  s: PopulationState,
+  n: number,
+  total: number,
+  clothed: number,
+  movable: number,
+  sites: number[],
+  ctx: Ctx,
+): number {
+  const p = s.nets.get(n)!;
+  const idle = free(p);
+  let count = total;
+  for (const site of sites) if (count > 0) count -= quit(s, site, count, ctx);
+  count -= Math.min(count, idle);
+  for (const site of sortedKeys(s.sites).reverse()) {
+    if (count === 0) break;
+    if (s.sites.get(site)!.network === n) count -= quit(s, site, count, ctx);
+  }
+  // Whoever is still to go is a porter: refresh sends them out of the depots.
+  p.pop -= total;
+  p.clothed = Math.max(0, Math.min(p.pop, p.clothed - clothed));
+
+  let moved = 0;
+  const home = firstHouse(s, n);
+  while (moved < movable && home >= 0) {
+    const to = roomiest(s, n);
+    if (to < 0) break;
+    const k = Math.min(movable - moved, roomIn(pool(s, to)));
+    walk(s, home, to, k, Math.floor((k * clothed) / total), ctx);
+    moved += k;
+  }
+  s.leftTotal += total - moved;
+  return moved;
+}
+
+/**
+ * Beds are gone, or no longer count: up to `most` settlers of network `n` who
+ * have none move out, those without clothes first. Moving to another network
+ * helps only those the town still has a place for. Returns how many left the
+ * settlement, which costs it reputation.
+ */
+function loseBeds(s: PopulationState, n: number, most: number, ctx: Ctx): number {
+  const p = pool(s, n);
+  const over = overLimit(s, ctx);
+  const total = Math.min(most, p.pop, Math.max(over, p.pop - p.capacity));
+  if (total <= 0) return 0;
+  let town = 0;
+  for (const m of sortedKeys(s.nets)) if (m >= 0) town += s.nets.get(m)!.pop;
+  const clothed = Math.max(0, total - (p.pop - p.clothed));
+  const moved = moveOut(s, n, total, clothed, Math.max(0, total - over), [], ctx);
+  const left = total - moved;
+  loseReputation(s, { homes: left }, town, ctx);
+  ctx.emit('population/left', { network: n, count: left, moved, cold: 0, hungry: 0, homes: left });
+  return left;
+}
+
+/**
+ * Dawn, with rising needs: homes people live in use up what their level needs.
+ * One that has gone without for longer than the grace days falls a level, one
+ * home at a time, and people without a bed leave.
+ */
+function homeNeeds(s: PopulationState, ctx: Ctx): void {
+  const cfg = ctx.config.homeNeeds;
+  const r = needsOf(s, ctx);
+  if (!r) return;
+  for (let h = 0; h < s.houseLevel.length; h++) {
+    r.lacks[h] = 0;
+    const level = s.houseLevel[h]!;
+    const residents = s.houseResidents[h]!;
+    if (level > 0 && residents > 0) {
+      const p = pool(s, s.houseNetwork[h]!);
+      if (p.clothed * 100 < (cfg.clothedPercent[level] ?? 0) * p.pop) r.lacks[h] = 1;
+      cfg.goods.forEach((g, k) => {
+        r.credit[k]![h]! -= useOf(g, level, residents);
+        while (r.credit[k]![h]! < 0) {
+          if (r.stock[k]![h] === 0) {
+            // Going without leaves no debt.
+            r.credit[k]![h] = 0;
+            r.lacks[h]! |= 2 << k;
+            break;
+          }
+          r.stock[k]![h]!--;
+          r.credit[k]![h]! += g.days;
+        }
+      });
+    }
+    r.days[h] = r.lacks[h] === 0 ? 0 : r.days[h]! + 1;
+  }
+
+  if (r.wait > 0) r.wait--;
+  const [first] = fallOrder(r);
+  if (cfg.falls && r.wait === 0 && first !== undefined && r.days[first]! > cfg.graceDays) {
+    dropHouse(s, r, first, ctx);
+    r.wait = cfg.fallEveryDays;
+  }
+  // Better homes torn down or lost: those only they had made room for go too.
+  for (;;) {
+    const over = overLimit(s, ctx);
+    const [n] = sortedKeys(s.nets)
+      .filter((m) => m >= 0)
+      .sort((a, b) => s.nets.get(b)!.pop - s.nets.get(a)!.pop || a - b);
+    if (over === 0 || n === undefined || s.nets.get(n)!.pop === 0) return;
+    loseBeds(s, n, over, ctx);
+  }
+}
+
+/** A home falls one level. */
+function dropHouse(s: PopulationState, r: HomeNeedsState, h: number, ctx: Ctx): void {
+  const net = ctx.service('network');
+  const site = s.houseSite[h]!;
+  const beds = capacityOf(s, h, ctx);
+  stopUpgrade(s, h, ctx);
+  const level = s.houseLevel[h]! - 1;
+  r.best[h] = Math.max(r.best[h]!, level + 1);
+  s.houseLevel[h] = level;
+  r.days[h] = 0;
+  r.lacks[h] = 0;
+  ctx.config.homeNeeds.goods.forEach((g, k) => {
+    if ((g.amount[level] ?? 0) > 0) return;
+    net.offer(site, g.good, r.stock[k]![h]!);
+    net.withdraw?.(site, g.good, r.out[k]![h]!);
+    r.stock[k]![h] = 0;
+    r.out[k]![h] = 0;
+    r.credit[k]![h] = 0;
+  });
+  recountCapacity(s, ctx);
+  s.houseResidents[h] = Math.min(s.houseResidents[h]!, capacityOf(s, h, ctx));
+  const left = loseBeds(s, s.houseNetwork[h]!, beds, ctx);
+  ctx.emit('population/homeFell', { house: h, level, left });
 }
 
 /**
@@ -1357,36 +1654,14 @@ function leave(s: PopulationState, ctx: Ctx): void {
     if ((p.unfedDays ?? 0) >= grace) hungry += p.unfed ?? 0;
     const affected = Math.min(p.pop, cold + hungry);
     if (affected === 0) continue;
-    const idle = free(p);
-    let count = Math.min(
+    const total = Math.min(
       affected,
       Math.max(cfg.leaveMinPerDay, Math.floor((affected * cfg.leavePercent) / 100)),
     );
-    const total = count;
-
-    // Who goes: workers of hungry workplaces, free settlers, other workers, porters.
-    for (const site of hungrySites) if (count > 0) count -= quit(s, site, count, ctx);
-    count -= Math.min(count, idle);
-    for (const site of sortedKeys(s.sites).reverse()) {
-      if (count === 0) break;
-      if (s.sites.get(site)!.network === n) count -= quit(s, site, count, ctx);
-    }
-    // Whoever is still to go is a porter: refresh sends them out of the depots.
     const clothed = Math.floor((total * p.clothed) / Math.max(1, p.pop));
-    p.pop -= total;
-    p.clothed = Math.max(0, Math.min(p.pop, p.clothed - clothed));
-
-    let moved = 0;
-    const home = firstHouse(s, n);
-    while (moved < total && home >= 0) {
-      const to = roomiest(s, n);
-      if (to < 0) break;
-      const k = Math.min(total - moved, roomIn(pool(s, to)));
-      walk(s, home, to, k, Math.floor((k * clothed) / total), ctx);
-      moved += k;
-    }
-    s.leftTotal += total - moved;
-    loseReputation(s, total - moved, Math.floor(((total - moved) * cold) / (cold + hungry)), town, ctx);
+    const moved = moveOut(s, n, total, clothed, total, hungrySites, ctx);
+    const overCold = Math.floor(((total - moved) * cold) / (cold + hungry));
+    loseReputation(s, { cold: overCold, hungry: total - moved - overCold }, town, ctx);
     ctx.emit('population/left', {
       network: n,
       count: total - moved,
@@ -1457,6 +1732,10 @@ function forgetHouse(s: PopulationState, h: number, ctx: Ctx): void {
   s.clothOut[h] = 0;
   s.burnAcc[h] = 0;
   s.upgradeNeed[h] = [];
+  if (s.needs) {
+    const { stock, out, credit, lacks, days, best } = s.needs;
+    for (const list of [...stock, ...out, ...credit, lacks, days, best]) list[h] = 0;
+  }
   s.commute.clear();
   recountCapacity(s, ctx);
 }
@@ -1468,7 +1747,7 @@ function upgradeGoods(
   ctx: Ctx,
 ): Record<string, { have: number; need: number }> {
   const out: Record<string, { have: number; need: number }> = {};
-  ctx.config.levels[s.houseLevel[h]! + 1]!.upgradeCost.forEach((c, i) => {
+  nextCost(s, h, ctx).forEach((c, i) => {
     if (c.amount <= 0) return;
     const m = (out[c.good] ??= { have: 0, need: 0 });
     m.need += c.amount;
@@ -1481,6 +1760,63 @@ function upgradeGoods(
 function levelWaits(s: PopulationState, level: number, ctx: Ctx): string | undefined {
   const name = ctx.config.levelMilestones[level];
   return name && !s.milestones.includes(name) ? name : undefined;
+}
+
+/** What homes of a level need all the time, and the settlers they take the town to, for the panels. */
+function levelNeeds(cfg: PopulationConfig, level: number) {
+  const { limits, clothedPercent, goods } = cfg.homeNeeds;
+  const clothed = clothedPercent[level] ?? 0;
+  const uses = goods
+    .filter((g) => (g.amount[level] ?? 0) > 0)
+    .map((g) => ({ good: g.good, per: g.per, amount: g.amount[level]!, days: g.days }));
+  return {
+    ...(limits[level] ? { townLimit: limits[level] } : {}),
+    ...(clothed > 0 ? { clothedPercent: clothed } : {}),
+    ...(uses.length > 0 ? { uses } : {}),
+  };
+}
+
+/** What a home needs now, and what of it is missing. */
+function needsNow(s: PopulationState, h: number, ctx: Ctx): { needs?: HomeNeedSnapshot[] } {
+  const cfg = ctx.config.homeNeeds;
+  const level = s.houseLevel[h]!;
+  if (level === 0) return {};
+  const lacks = s.needs?.lacks[h] ?? 0;
+  const needs: HomeNeedSnapshot[] = [];
+  const share = cfg.clothedPercent[level] ?? 0;
+  if (share > 0) {
+    const p = s.nets.get(s.houseNetwork[h]!) ?? newPool();
+    const percent = p.pop > 0 ? Math.floor((p.clothed * 100) / p.pop) : 100;
+    needs.push({
+      good: ctx.config.clothingGood,
+      clothed: { percent, need: share },
+      missing: (lacks & 1) > 0,
+    });
+  }
+  cfg.goods.forEach((g, k) => {
+    if ((g.amount[level] ?? 0) === 0) return;
+    const amount = useOf(g, level, s.houseResidents[h]!);
+    const stock = s.needs?.stock[k]?.[h] ?? 0;
+    needs.push({ good: g.good, uses: { amount, days: g.days, stock }, missing: (lacks & (2 << k)) > 0 });
+  });
+  return needs.length > 0 ? { needs } : {};
+}
+
+function townHomes(s: PopulationState, falls: number[], ctx: Ctx): TownHomesInfo {
+  const cfg = ctx.config.homeNeeds;
+  const beds = townBeds(bedsByLevel(s, ctx), cfg.limits);
+  const lacks = (s.needs?.lacks ?? []).filter((v) => v > 0);
+  const all = lacks.reduce((a, v) => a | v, 0);
+  return {
+    ...beds,
+    settlers: townSize(s),
+    limit: cfg.limits[beds.limitedBy] ?? 0,
+    wanting: lacks.length,
+    missing: [ctx.config.clothingGood, ...cfg.goods.map((g) => g.good)].filter(
+      (_, i) => (all & (1 << i)) > 0,
+    ),
+    ...(falls.length > 0 ? { fallsIn: Math.min(...falls) } : {}),
+  };
 }
 
 /** True while an HQ stands. */
@@ -1521,6 +1857,7 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
         throw new Error('food.hungerSteps must be sorted by days');
     for (const [key, v] of Object.entries(cfg.reputation))
       if (!isInt(v) || v < (key === 'lossPoints' ? 0 : 1)) throw new Error(`reputation.${key} is too small`);
+    checkHomeNeeds(cfg.homeNeeds);
     if (!isInt(cfg.hqBuilders) || cfg.hqBuilders < 0)
       throw new Error('hqBuilders must be a whole number, 0 or more');
     const s: PopulationState = {
@@ -1789,14 +2126,11 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       const next = s.houseLevel[h]! + 1;
       if (s.houseQuarters[h]! > 0 || next >= ctx.config.levels.length || s.upgradeNeed[h]!.length > 0) return;
       if (levelWaits(s, next, ctx) !== undefined) return;
-      const cost = ctx.config.levels[next]!.upgradeCost.filter((c) => c.amount > 0);
-      if (cost.length === 0) {
-        s.houseLevel[h] = next;
-        return;
-      }
-      s.upgradeNeed[h] = ctx.config.levels[next]!.upgradeCost.map((c) => Math.max(0, c.amount));
+      const cost = nextCost(s, h, ctx);
+      if (!cost.some((c) => c.amount > 0)) return raiseHouse(s, h, ctx);
+      s.upgradeNeed[h] = cost.map((c) => Math.max(0, c.amount));
       const net = ctx.service('network');
-      for (const c of cost) net.request(s.houseSite[h]!, c.good, c.amount);
+      for (const c of cost) if (c.amount > 0) net.request(s.houseSite[h]!, c.good, c.amount);
     },
 
     /**
@@ -1806,26 +2140,22 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
      */
     'population/cancelHouseUpgrade'(s, d, ctx) {
       if (!isObj(d) || !alive(s, d['id'])) return;
-      const h = d['id'];
-      const need = s.upgradeNeed[h]!;
-      if (need.length === 0) return;
-      const cfg = ctx.config;
-      const net = ctx.service('network');
-      const site = s.houseSite[h]!;
-      cfg.levels[s.houseLevel[h]! + 1]!.upgradeCost.forEach((c, i) => {
-        if (c.amount - need[i]! > 0) net.offer(site, c.good, c.amount - need[i]!);
-        if (!cfg.fuels.some((f) => f.good === c.good) && c.good !== cfg.clothingGood)
-          net.withdraw?.(site, c.good, need[i]!);
-      });
-      s.upgradeNeed[h] = [];
+      stopUpgrade(s, d['id'], ctx);
     },
 
-    /** { id } — residents without another home leave at the next day; goods in the house are lost. The HQ's quarters stay. */
+    /**
+     * { id } — residents without another home leave at the next day; goods in
+     * the house are lost. The HQ's quarters stay. Tearing down a home that goes
+     * without is no way around its fall: its people leave as they would have.
+     */
     'population/removeHouse'(s, d, ctx) {
       if (!isObj(d) || !alive(s, d['id']) || s.houseQuarters[d['id']]! > 0) return;
       const h = d['id'];
+      const beds = capacityOf(s, h, ctx);
+      const wanting = (s.needs?.days[h] ?? 0) > 0;
       ctx.service('network').removeSite(s.houseSite[h]!);
       forgetHouse(s, h, ctx);
+      if (wanting) loseBeds(s, s.houseNetwork[h]!, beds, ctx);
     },
 
     /** { network, good, blocked } — e.g. "homes here burn no charcoal". Fuel already in a house still burns. */
@@ -1921,13 +2251,14 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       },
     },
     'house-levels': {
-      help: 'House levels: capacity, firewood per day, what reaching each costs and the milestone it waits for',
+      help: 'House levels: capacity, firewood per day, what reaching each costs, uses up and waits for',
       run: (_s, args, ctx) => (
         maxArgs(args, 0),
         ctx.config.levels.map((l, i) => ({
           capacity: l.capacity,
           firewoodPerDay: l.firewoodPerDay,
           upgradeCost: l.upgradeCost.filter((c) => c.amount > 0).map((c) => ({ ...c })),
+          ...levelNeeds(ctx.config, i),
           ...(ctx.config.levelMilestones[i] ? { needs: ctx.config.levelMilestones[i] } : {}),
         }))
       ),
@@ -1988,8 +2319,9 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       const site = s.houseSite[h]!;
       ctx.config.fuels.forEach((f, k) => net.offer(site, f.good, s.fuel[k]?.[h] ?? 0));
       net.offer(site, ctx.config.clothingGood, s.cloth[h]!);
+      ctx.config.homeNeeds.goods.forEach((g, k) => net.offer(site, g.good, s.needs?.stock[k]?.[h] ?? 0));
       if (s.upgradeNeed[h]!.length > 0)
-        ctx.config.levels[s.houseLevel[h]! + 1]!.upgradeCost.forEach((c, i) =>
+        nextCost(s, h, ctx).forEach((c, i) =>
           net.offer(site, c.good, Math.max(0, c.amount) - s.upgradeNeed[h]![i]!),
         );
       ctx.emit('construction/demolished', { site, kind: 'house' });
@@ -2010,7 +2342,7 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       // Upgrade goods first. A home need in the cost (cloth) was asked for
       // twice, once for each, so the rest still arrive for the home.
       if (s.upgradeNeed[h]!.length > 0) {
-        const cost = cfg.levels[s.houseLevel[h]! + 1]!.upgradeCost;
+        const cost = nextCost(s, h, ctx);
         const need = s.upgradeNeed[h]!;
         for (let i = 0; i < cost.length && left > 0; i++) {
           if (cost[i]!.good !== good) continue;
@@ -2018,10 +2350,7 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
           need[i]! -= n;
           left -= n;
         }
-        if (need.every((n) => n === 0)) {
-          s.houseLevel[h]!++;
-          s.upgradeNeed[h] = [];
-        }
+        if (need.every((n) => n === 0)) raiseHouse(s, h, ctx);
       }
       if (left === 0) return;
       const k = cfg.fuels.findIndex((f) => f.good === good);
@@ -2032,6 +2361,15 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
         s.cloth[h]! += left;
         s.clothOut[h] = Math.max(0, s.clothOut[h]! - left);
       } else {
+        const needs = needsOf(s, ctx);
+        const i = cfg.homeNeeds.goods.findIndex(
+          (g) => g.good === good && s.houseQuarters[h] === 0 && (g.amount[s.houseLevel[h]!] ?? 0) > 0,
+        );
+        if (needs && i >= 0) {
+          needs.stock[i]![h]! += left;
+          needs.out[i]![h] = Math.max(0, needs.out[i]![h]! - left);
+          return;
+        }
         // Late goods for a cancelled upgrade: back out as a pile, not lost.
         ctx.service('network').offer(site, good, left);
       }
@@ -2173,6 +2511,15 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
     if (s.losses) {
       h.string('losses').u32(s.losses.length);
       for (const l of s.losses) h.i32(l.left).i32(l.cold).i32(l.hungry).i32(l.cost);
+      if (s.losses.some((l) => l.homes)) for (const l of s.losses) h.i32(l.homes ?? 0);
+    }
+    if (s.needs) {
+      const { stock, out, credit, lacks, days, best, wait } = s.needs;
+      h.string('needs').i32(wait);
+      for (const list of [...stock, ...out, ...credit, lacks, days, best]) {
+        h.u32(list.length);
+        for (const v of list) h.i32(v);
+      }
     }
     // Settlers kept for a founding party.
     const promised = sites.filter((site) => s.sites.get(site)!.first);
@@ -2202,6 +2549,7 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
 
   snapshot(s, ctx): PopulationSnapshot {
     const net = ctx.service('network');
+    const falls = s.needs ? fallForecast(s.needs, ctx.config.homeNeeds) : new Map<number, number>();
     const houses: HouseSnapshot[] = [];
     const burn = new Map<number, number>();
     const have = new Map<number, number>();
@@ -2233,6 +2581,11 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
         ...(s.upgradeNeed[h]!.length > 0 ? { upgradeGoods: upgradeGoods(s, h, ctx) } : {}),
         ...(s.houseQuarters[h] === 0 && levelWaits(s, s.houseLevel[h]! + 1, ctx)
           ? { nextNeeds: levelWaits(s, s.houseLevel[h]! + 1, ctx)! }
+          : {}),
+        ...needsNow(s, h, ctx),
+        ...(falls.has(h) ? { fallsIn: falls.get(h)! } : {}),
+        ...((s.needs?.best[h] ?? 0) > s.houseLevel[h]!
+          ? { restoreCost: nextCost(s, h, ctx).map((c) => ({ ...c })) }
           : {}),
       });
     }
@@ -2279,6 +2632,7 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       ...(hq.total > 0 ? { hqBuilders: hq } : {}),
       growth: growthInfo(s, ctx),
       ...(ctx.config.food.depotMeals ? { food: foodInfo(s, ctx) } : {}),
+      ...(needsOn(ctx.config.homeNeeds) ? { homes: townHomes(s, [...falls.values()], ctx) } : {}),
       ...(ctx.config.reputation.lossPoints > 0 ? { reputation: reputation(s, ctx.config) } : {}),
     };
   },

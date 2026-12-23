@@ -6,6 +6,14 @@ import type { ImportTo, PartySnapshot, TradeHouseSnapshot, TradeWait } from '@ga
 import type { UnlocksSnapshot } from '@game/unlocks';
 import type { ErasSnapshot } from '@game/eras';
 import { createGoalsPanel, eraName, GOALS_CSS } from './goalsPanel';
+import {
+  emptyBedsText,
+  homeMissingText,
+  homeNeedText,
+  homesAlerts,
+  levelNeedsText,
+  type LevelNeeds,
+} from './homesText';
 import { charterBody, charterRemoveText, CHARTER_CSS } from './charterPanel';
 import { borderAlerts, ruinText } from './borderText';
 import { ALERTS_CSS, createAlertList, type AlertItem } from './alertList';
@@ -288,11 +296,11 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   /** Extension types (the `extension-types` query). */
   let extensionTypes: ExtensionTypeInfo[] = [];
   /** House levels (the `house-levels` query): what each holds and costs to reach. */
-  let houseLevels: {
+  let houseLevels: ({
     capacity: number;
     firewoodPerDay: number;
     upgradeCost: { good: string; amount: number }[];
-  }[] = [];
+  } & LevelNeeds)[] = [];
   /** Depot sizes per depot type (the `depot-types` query; "depot" = the plain one), from level 0 up. */
   let depotLevels: Record<
     string,
@@ -1005,6 +1013,24 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           const at = a.id === 'hungry' ? index.things.find(isHungry) : undefined;
           if (at) showThing(at);
           else openNetwork(network, 'lines');
+        },
+      });
+    const homes = index.founded ? snap.population?.homes : undefined;
+    for (const a of homes ? homesAlerts(homes, goodName) : [])
+      items.push({
+        ...a,
+        detail: a.title,
+        actionLabel: a.id === 'homes-wanting' ? 'Show the home that falls first' : 'Show a home to upgrade',
+        action: () => {
+          const list = index.things.flatMap((t) => (t.kind === 'house' && !t.info.quarters ? [t] : []));
+          const [home] =
+            a.id === 'homes-wanting'
+              ? list
+                  .filter((t) => t.info.needs?.some((n) => n.missing))
+                  .sort((x, y) => (x.info.fallsIn ?? 0) - (y.info.fallsIn ?? 0))
+              : list.filter((t) => t.info.level === homes!.limitedBy);
+          if (home) showThing(home);
+          else openNetwork(network);
         },
       });
     if (cold > 0)
@@ -2176,16 +2202,26 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
               ),
         ),
       );
+      for (const n of h.needs ?? [])
+        body.push(row(goodName(n.good), el('span', { class: n.missing ? 'warn' : '' }, homeNeedText(n))));
       if (h.cold) body.push(el('div', { class: 'warn' }, 'Cold: out of fuel'));
+      const missing = homeMissingText(h, goodName);
+      if (missing) body.push(el('div', { class: 'warn' }, missing));
+      const empty =
+        !h.quarters && h.residents < h.capacity ? emptyBedsText(snap.population?.homes, h.level) : null;
+      if (empty) body.push(el('div', { class: 'warn' }, empty));
       const waits = h.nextNeeds ? (eraName(eras, h.nextNeeds) ?? milestoneWord(h.nextNeeds)) : null;
       const next = houseLevels[h.level + 1];
       const actions = el('div', { class: 'actions' });
       if (!h.quarters && !h.lost && houseLevels.length > 0) {
+        const takes = levelNeedsText(next, goodName);
         const up = upgradeParts({
           level: h.level,
           levels: houseLevels.length,
-          cost: next?.upgradeCost ?? [],
-          gives: `Room for ${h.capacity} → ${next?.capacity ?? h.capacity} settlers`,
+          cost: h.restoreCost ?? next?.upgradeCost ?? [],
+          gives:
+            `${h.restoreCost ? 'Restores the home. ' : ''}Room for ${h.capacity} → ${next?.capacity ?? h.capacity} settlers` +
+            (takes ? `. From then on it needs ${takes}, or it falls back` : ''),
           ...(waits ? { waits: `Level ${h.level + 2} needs the ${waits} era` } : {}),
           ...(h.upgrading ? { progress: h.upgradeGoods ?? {} } : {}),
           ...withStock(networkStock(h.network)),
@@ -3439,7 +3475,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     lastLeft = left.total;
     if (quiet || left.total <= before) return;
     // Why, roughly: whichever reasons have grown since the game began.
-    say(leftText(left.total - before, left.cold, left.hungry));
+    say(leftText(left.total - before, left.cold, left.hungry, left.homes));
   }
 
   /** The defeat screen, once, when the settlement falls. */
@@ -3475,7 +3511,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           'p',
           { class: 'left' },
           left > 0
-            ? `${left} settlers gave up and left: ${o.left.cold} over cold homes, ${o.left.hungry} over hunger.`
+            ? `${left} settlers gave up and left: ${o.left.cold} over cold homes, ${o.left.hungry} over hunger${o.left.homes ? `, ${o.left.homes} when their home fell a level` : ''}.`
             : 'Nobody left over shortages.',
         ),
         actions,

@@ -173,6 +173,11 @@ export interface GameRules {
    * a save from before it goes on without.
    */
   everyoneEats: boolean;
+  /**
+   * Better homes need cloth, bricks and leather all the time, and a town grows
+   * past 50 only with them. Always on in a new game, off in a save from before it.
+   */
+  risingNeeds: boolean;
 }
 
 export const NORMAL_RULES: GameRules = {
@@ -180,6 +185,7 @@ export const NORMAL_RULES: GameRules = {
   surfaceHints: true,
   borders: true,
   everyoneEats: true,
+  risingNeeds: true,
 };
 
 export interface RuleOption {
@@ -230,6 +236,11 @@ export function rulesConfig(rules: Partial<GameRules> | undefined): ConfigLayer 
     };
     layer['territory'] = { ...layer['territory'], guardMeals: false };
   }
+  if (!r.risingNeeds)
+    layer['population'] = {
+      ...layer['population'],
+      homeNeeds: { limits: [], clothedPercent: [], goods: [] },
+    };
   return layer as ConfigLayer;
 }
 
