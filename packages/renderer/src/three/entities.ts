@@ -12,7 +12,7 @@ import {
 import type { FrameBuilding, FrameFigure, FrameSnapshot, GhostBuilding, ViewOverrides } from '../renderer';
 import type { SharedUniforms } from './materials';
 import { drape, subdivideGround, type DrapeItem } from './drape';
-import { buildingInstZ } from './life';
+import { buildingInstZ, poolFloor } from './life';
 import {
   courseCount,
   courseScale,
@@ -22,6 +22,7 @@ import {
   groundLean,
   terraceSteps,
 } from './footing';
+import { garrisonPosts, type Post } from './garrison';
 import type { Model, ModelLibrary } from './models';
 import type { LifeEffects } from './lifeEffects';
 import { PoolSet } from './pool';
@@ -1058,8 +1059,10 @@ export class Entities {
     this.settlers.begin();
     if (f && !map) {
       for (const p of this.placed) {
-        if (p.finished) this.drawWorker(p.standing.building, p.site, now, clock);
-        else this.drawBuilder(p.standing.building, p.site, now);
+        if (p.finished) {
+          this.drawWorker(p.standing.building, p.site, now, clock);
+          this.drawGarrison(p.standing.building, p.site, now);
+        } else this.drawBuilder(p.standing.building, p.site, now);
       }
       this.drawWalkers(f.goods ?? [], now);
       for (const [k, fig] of (f.figures ?? []).entries()) this.drawFigure(fig, k, now);
@@ -1403,6 +1406,41 @@ export class Entities {
       hat: job.hat,
       tool: job.tool,
     });
+  }
+
+  /** Guards and soldiers on duty: on a tower's platform or before the barracks, and a recruit at `work_0`. */
+  private drawGarrison(b: FrameBuilding, site: Site, now: number): void {
+    const g = b.garrison;
+    if (!g) return;
+    const job = this.job(g.job);
+    const stand = (post: Post, k: number, clip: string) => {
+      const p = offsetToWorld(site.col, site.row);
+      const c = Math.cos(site.yaw);
+      const s = Math.sin(site.yaw);
+      const x = p.x + post.x * c + post.z * s;
+      const z = p.y + post.z * c - post.x * s;
+      const look = tileHash(b.col * 5 + k, b.row + 13) >>> 4;
+      this.settlers.add({
+        ...workDress(job),
+        x,
+        y: poolFloor(post, site.hx, site.hz, site.base, this.groundAt(x, z)) + post.y,
+        z,
+        yaw: site.yaw + post.yaw,
+        clip,
+        phase: now / 1000 / this.settlers.loop(clip).seconds + (look & 1023) * 0.01,
+        look,
+        role: 'worker',
+      });
+    };
+    const posts = garrisonPosts(site.sockets, g.count, site.yaw);
+    for (const [k, post] of posts.entries()) stand(post, k, job.work ?? 'idle');
+    const yard = site.sockets?.['work_0'];
+    if (g.training && yard)
+      stand(
+        { x: yard.pos[0], y: yard.pos[1], z: yard.pos[2], yaw: yard.yaw },
+        posts.length,
+        job.fight ?? job.work ?? 'idle',
+      );
   }
 
   /**

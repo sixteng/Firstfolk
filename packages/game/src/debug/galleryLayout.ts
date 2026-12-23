@@ -52,6 +52,19 @@ export const STATES: { label: string; construction: number | null; working: bool
   { label: 'working', construction: null, working: true, builders: 0 },
 ];
 
+/** Who stands on duty at the military buildings while they are manned. */
+const GARRISONS: Readonly<Record<string, NonNullable<Building['garrison']>>> = {
+  'guard-tower': { job: 'guard', count: 1 },
+  watchtower: { job: 'soldier', count: 4 },
+  barracks: { job: 'soldier', count: 2, training: true },
+};
+/** The people of a finished building: its garrison if it is a military one and manned, else one worker. */
+function crewOf(type: string, working: boolean): { workers: number; garrison?: Building['garrison'] } {
+  const garrison = GARRISONS[type];
+  if (!garrison) return { workers: 1 };
+  return working ? { workers: 0, garrison } : { workers: 0 };
+}
+
 /** Something in the gallery: where it stands and what its label says. */
 export interface GalleryItem {
   id: string;
@@ -156,6 +169,7 @@ export const PRESETS: Record<string, (e: TerrainEdit) => TerrainEdit> = {
 
 interface Building {
   id: number;
+  garrison?: { job: string; count: number; training?: boolean };
   type: string;
   col: number;
   row: number;
@@ -258,7 +272,7 @@ export class Gallery {
           row,
           level: 0,
           working: s.working,
-          workers: 1,
+          ...crewOf(type, s.working),
           variant: o.variant % count,
         };
         if (s.construction !== null) {
@@ -270,7 +284,16 @@ export class Gallery {
       });
       for (let v = 0; v < Math.min(count, MAX_VARIANTS); v++) {
         const col = variantsCol + v * GAP_COL;
-        buildings.push({ id: nextId++, type, col, row, level: 0, working: true, workers: 1, variant: v });
+        buildings.push({
+          id: nextId++,
+          type,
+          col,
+          row,
+          level: 0,
+          working: true,
+          ...crewOf(type, true),
+          variant: v,
+        });
         add('variants', `v:${type}:${v}`, `${type} · v${v}`, col, row);
       }
       row += GAP_ROW;

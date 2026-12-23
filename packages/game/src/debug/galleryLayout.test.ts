@@ -117,6 +117,15 @@ describe('graphics gallery layout', () => {
     }
   });
 
+  it('mans the towers and the barracks only while they are held', () => {
+    const { frame } = make();
+    for (const type of ['guard-tower', 'watchtower', 'barracks']) {
+      const all = frame.buildings!.filter((b) => b.type === type && b.construction === undefined);
+      expect(all.length, type).toBeGreaterThan(1);
+      for (const b of all) expect(b.garrison !== undefined, type).toBe(b.working);
+    }
+  });
+
   it('gives stand-in life effects only to buildings whose art has none', () => {
     const m = withStandInLife(MANIFEST);
     for (const [id, spec] of Object.entries(m.buildings)) {

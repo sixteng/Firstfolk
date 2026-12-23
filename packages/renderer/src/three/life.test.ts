@@ -178,6 +178,13 @@ describe('the effect cap', () => {
 });
 
 describe('light pools', () => {
+  it('light the ground too from a platform, where a roof can hide them', () => {
+    const glows = emittersOf({ glow_0: sock(0, 1.8, 0) }, { glow_0: { radius: 0.5 } });
+    expect(glows.map((g) => g.y)).toEqual([1.8, 0]);
+    expect(glows[1]!.radius).toBeGreaterThan(1);
+    expect(emittersOf({ glow_0: sock(0, 0.4, 0) }, undefined)).toHaveLength(1);
+  });
+
   it('lie on the floor over the footprint and on the ground outside it', () => {
     // A house 1 either side, its floor at 5 on a slope falling to 3.2 at its door.
     expect(poolFloor({ x: 0.6, z: 0.5 }, 1, 1, 5, 3.2)).toBe(5);

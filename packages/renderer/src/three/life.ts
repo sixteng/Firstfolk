@@ -30,7 +30,16 @@ export interface Emitter {
   rate: number;
   /** Light pool radius in model units. */
   radius: number;
+  /** A pool reaching past the footprint: only drawn where the ground around is level with the floor. */
+  wide?: boolean;
 }
+
+/**
+ * A glow higher than this is a light up on a platform, where a roof can hide
+ * its pool: it also lights the ground round the foot of the tower.
+ */
+const LIFTED_GLOW = 1;
+const LIFTED_GLOW_RADIUS = 1.5;
 
 const NUMBERED = /^(smoke|glow|spark)_\d+$/;
 
@@ -67,7 +76,7 @@ export function emittersOf(
     const e = effects?.[name] ?? {};
     const type = name.slice(0, name.indexOf('_')) as Emitter['type'];
     const kind: SmokeKind = e.kind && e.kind in SMOKE_KINDS ? e.kind : 'hearth';
-    out.push({
+    const emitter: Emitter = {
       type,
       x: s.pos[0],
       y: s.pos[1],
@@ -75,7 +84,10 @@ export function emittersOf(
       kind,
       rate: e.rate !== undefined && e.rate > 0 ? e.rate : 1,
       radius: e.radius !== undefined && e.radius > 0 ? e.radius : 1,
-    });
+    };
+    out.push(emitter);
+    if (type === 'glow' && emitter.y > LIFTED_GLOW)
+      out.push({ ...emitter, y: 0, radius: LIFTED_GLOW_RADIUS, wide: true });
   }
   return out;
 }
