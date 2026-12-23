@@ -124,6 +124,13 @@ export interface LogisticsConfig {
    */
   relayTurn: number;
   /**
+   * When nobody is in at the depot that holds a unit wanted further on, an idle
+   * porter of the next depot on the way walks over and fetches it to its own
+   * depot. Off: goods between depots only go with the porters of the one that
+   * has them.
+   */
+  relayFetch: boolean;
+  /**
    * Drop-in: a building whose doorstep is full may have its own worker carry a
    * unit into a store this many tiles away or nearer, of one of these depot
    * types (the warehouse), in its own network, that takes the good and has
@@ -174,6 +181,7 @@ export const LOGISTICS_DEFAULTS: LogisticsConfig = {
   backhaulRadius: 4,
   fieldsPerTick: 1,
   relayTurn: 5,
+  relayFetch: false,
   dropIn: { radius: 3, types: [] },
   overflow: { atPercent: 90, toPercent: 75, types: [], hq: false },
   wear: {
@@ -228,6 +236,7 @@ export function checkConfig(c: LogisticsConfig): void {
       'logistics: porterSpeed and fieldsPerTick must be positive, crowdPercent, backhaulRadius and relayTurn non-negative',
     );
   }
+  if (typeof c.relayFetch !== 'boolean') throw new Error('logistics: relayFetch must be true or false');
   const w = c.wear;
   if (
     ![w.perStep, w.decayPercent, w.hysteresis].every(natural) ||

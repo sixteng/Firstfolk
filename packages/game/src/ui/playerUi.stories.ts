@@ -584,6 +584,27 @@ const buildingPanel = stories(
       },
       { notes: 'Says why it stands still, what its area holds, and moves the area. The HUD warns too.' },
     ),
+    ui(
+      'Quarry nearly dug out',
+      async (d) => {
+        const id = producer(d).id;
+        patchBuilding(
+          () => id,
+          (b) => {
+            b.type = 'quarry';
+            b.recipe = 'stone';
+            b.status = Status.Working;
+            b.workers = b.workersWanted = b.maxWorkers = 2;
+            b.digsLeft = 21;
+          },
+        )(d);
+        await open(
+          d,
+          building(d, (b) => b.id === id, 'quarry'),
+        );
+      },
+      { notes: 'What is left and how many days it lasts. Within two seasons of the end the HUD warns too.' },
+    ),
     recipeStory('farm', 'Recipe: one season', 'The season it runs in under the recipe.'),
     // Every status a finished building can show, from @game/production: a new one gets its story.
     ...Object.values(Status)
@@ -648,6 +669,22 @@ const hqPanel = stories(
       notes: 'Residents are settlers in the quarters plus porters. No Upgrade or Remove.',
     }),
     ui('Storage tab', (d) => open(d, hq(d), 'storage')),
+    ui(
+      'Storage tab: food went bad',
+      async (d) => {
+        d.push((m) => {
+          const x = m.logistics.depots.find((y) => y.id === hq(d).id);
+          if (x) Object.assign(x.stock, { fish: 14, meat: 8 });
+        });
+        await open(d, hq(d), 'storage');
+        d.click('#ui-stock [data-good=fish]');
+      },
+      {
+        answers: { 'daily-stats': { days: [{ networks: { 0: { spoiled: { fish: 9, meat: 3 } } } }] } },
+        notes:
+          'Fish and meat show what the network lost over the last season; the inspector says how long they keep.',
+      },
+    ),
     ui('Cold', async (d) => {
       d.push((m) => {
         const q = m.population.houses.find((h) => h.quarters);
@@ -731,6 +768,18 @@ const depotPanel = stories(
     ui('General', (d) => open(d, depot(d)), {
       notes: 'This depot denies stone and clears out logs: the Rules row counts them.',
     }),
+    ui(
+      'Porters fetching from a neighbour',
+      async (d) => {
+        const { id } = depot(d);
+        d.push((m) => {
+          const x = m.logistics.depots.find((y) => y.id === id);
+          if (x) x.fetching = 1;
+        });
+        await open(d, depot(d));
+      },
+      { notes: 'Nobody was free at the depot that has the goods, so one of these porters went for them.' },
+    ),
     ui('Storage tab', (d) => open(d, depot(d), 'storage'), {
       notes: 'Ledger on the left, inspector for one good on the right.',
     }),

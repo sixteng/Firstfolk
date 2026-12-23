@@ -468,13 +468,14 @@ export function createStatsWindow(host: StatsWindowHost): StatsWindow {
     const n = samples.length;
     const seen = new Set<string>();
     for (const s of samples)
-      for (const r of [s.stock, s.made, s.used]) for (const g of Object.keys(r)) seen.add(g);
+      for (const r of [s.stock, s.made, s.used, s.spoiled]) for (const g of Object.keys(r)) seen.add(g);
     const rows = [...seen].map((g) => {
       const made = samples.reduce((a, s) => a + (s.made[g] ?? 0), 0) / n;
       const used = samples.reduce((a, s) => a + (s.used[g] ?? 0), 0) / n;
+      const spoiled = samples.reduce((a, s) => a + (s.spoiled[g] ?? 0), 0) / n;
       // The stock's own change: counts building, trade and the Charter too.
       const change = n > 1 ? ((last.stock[g] ?? 0) - (samples[0]!.stock[g] ?? 0)) / (n - 1) : 0;
-      return { g, stock: last.stock[g] ?? 0, made, used, change };
+      return { g, stock: last.stock[g] ?? 0, made, used, spoiled, change };
     });
     rows.sort((a, b) => b.stock - a.stock || b.made - a.made || a.g.localeCompare(b.g));
     if (!good || !seen.has(good)) good = rows[0]?.g ?? null;
@@ -490,6 +491,7 @@ export function createStatsWindow(host: StatsWindowHost): StatsWindow {
         el('th', { title: 'Stock over these days' }, 'Lately'),
         el('th', { title: 'Units made a day, on average' }, 'Made'),
         el('th', { title: 'Units workshops used a day, on average' }, 'Used'),
+        el('th', { title: 'Units that went bad a day, on average' }, 'Spoiled'),
         el(
           'th',
           { title: 'How the stock changed a day over these days: building, trade and the Charter count too' },
@@ -506,6 +508,7 @@ export function createStatsWindow(host: StatsWindowHost): StatsWindow {
         el('td', { class: 'spark' }),
         el('td', {}, r.made > 0 ? fmt(r.made) : '—'),
         el('td', {}, r.used > 0 ? fmt(r.used) : '—'),
+        el('td', { class: r.spoiled > 0 ? 'neg' : '' }, r.spoiled > 0 ? fmt(r.spoiled) : '—'),
         el('td', { class: r.change < 0 ? 'neg' : '' }, n > 1 ? signed(r.change) : '—'),
       );
       (tr.children[2] as HTMLElement).innerHTML = sparkline(samples.map((s) => s.stock[r.g] ?? 0));

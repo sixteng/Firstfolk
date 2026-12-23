@@ -1,4 +1,4 @@
-import { pathfindingModule } from '@game/pathfinding';
+import { pathfindingModule, type PathfindingState } from '@game/pathfinding';
 import type { NetworkService, SiteGoods } from '@game/production';
 import { defineModule, Simulation, type ConfigLayer } from '@game/sim';
 import { timeModule } from '@game/time';
@@ -12,12 +12,19 @@ interface Probe {
   world: WorldService;
   delivered: SiteGoods[];
   pickedUp: SiteGoods[];
+  ruin: (at: { col: number; row: number }) => void;
 }
 const probe = defineModule<Probe, object>({
   id: 'probe',
   needs: ['network', 'world'],
   defaults: {},
-  init: (ctx) => ({ net: ctx.service('network'), world: ctx.service('world'), delivered: [], pickedUp: [] }),
+  init: (ctx) => ({
+    net: ctx.service('network'),
+    world: ctx.service('world'),
+    delivered: [],
+    pickedUp: [],
+    ruin: (at) => ctx.emit('territory/ruined', at),
+  }),
   on: {
     'network/delivered': (s, e) => void s.delivered.push(e),
     'network/pickedUp': (s, e) => void s.pickedUp.push(e),
@@ -128,6 +135,96 @@ describe('logistics', () => {
     // Nothing pulls the third log: Max is 0 and nobody asked.
     expect(log(sim).sPile[woodcutter]![0]).toBe(1);
     expect(net.stock(0, 'logs')).toBe(0);
+  });
+
+  describe('goods that go bad', () => {
+    const KEEPS = new Map([['fish', 3]]);
+    /** A depot with one site beside it. Days are told by hand: `dawn(day)`. */
+    const setup = (defaultMax = 100) => {
+      const sim = makeSim({ logistics: { defaultMax } });
+      command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+      run(sim, 2);
+      const { net } = p(sim);
+      const dawn = (day: number) => {
+        net.spoil!(KEEPS, day);
+        run(sim, 1);
+      };
+      const give = (good: string, amount: number) => {
+        command(sim, 'network/addStock', { network: 0, good, amount });
+        run(sim, 1);
+      };
+      return { sim, net, dawn, give, site: net.addSite(33, 31) };
+    };
+
+    it('go after their days in a depot, oldest first, and others keep', () => {
+      const { net, dawn, give } = setup();
+      dawn(0);
+      give('fish', 5);
+      give('bread', 5);
+      dawn(1);
+      give('fish', 4);
+      // Eaten from the oldest: two of the first five are left.
+      expect(net.take!(0, 'fish', 3)).toBe(3);
+      dawn(2);
+      expect(net.stock(0, 'fish')).toBe(6);
+      dawn(3);
+      expect(net.stock(0, 'fish')).toBe(4);
+      dawn(4);
+      expect(net.stock(0, 'fish')).toBe(0);
+      expect(net.stock(0, 'bread')).toBe(5);
+    });
+
+    it('never go in a game that does not ask for it', () => {
+      const { sim, net, give } = setup();
+      give('fish', 5);
+      run(sim, 2000);
+      expect(net.stock(0, 'fish')).toBe(5);
+      expect(log(sim).fresh).toBeUndefined();
+    });
+
+    it('count from the first day they can go bad, when they were there before', () => {
+      const { net, dawn, give } = setup();
+      give('fish', 5);
+      dawn(7);
+      dawn(9);
+      expect(net.stock(0, 'fish')).toBe(5);
+      dawn(10);
+      expect(net.stock(0, 'fish')).toBe(0);
+    });
+
+    it('go on a doorstep nobody clears, and the doorstep has room again', () => {
+      const { sim, net, dawn, site } = setup(0);
+      dawn(0);
+      net.offer(site, 'fish', 4);
+      dawn(3);
+      expect(log(sim).sPile[site]![log(sim).goodIndex.get('fish')!]).toBe(0);
+      expect(units(p(sim).pickedUp, site, 'fish')).toBe(4);
+    });
+
+    it('stay as old as they are when porters carry them', () => {
+      const { sim, net, dawn, site } = setup();
+      dawn(0);
+      net.offer(site, 'fish', 2);
+      dawn(2);
+      run(sim, 300);
+      expect(log(sim).dStock[0]![log(sim).goodIndex.get('fish')!]).toBe(2);
+      dawn(3);
+      expect(net.stock(0, 'fish')).toBe(0);
+    });
+
+    it('stay as old as they are when carried between depots', () => {
+      const { sim, net, dawn, give } = setup();
+      command(sim, 'logistics/placeDepot', { col: 42, row: 30 });
+      run(sim, 2);
+      dawn(0);
+      give('fish', 2);
+      dawn(2);
+      command(sim, 'logistics/setStoreRule', { depot: 0, good: 'fish', rule: 'clear' });
+      run(sim, 1500);
+      expect(log(sim).dStock[1]![log(sim).goodIndex.get('fish')!]).toBe(2);
+      dawn(3);
+      expect(net.stock(0, 'fish')).toBe(0);
+    });
   });
 
   it('carries food before anything else', () => {
@@ -641,6 +738,158 @@ describe('logistics', () => {
     expect(s.dStock[1]![g]).toBe(4);
   });
 
+  describe('fetching from the next depot when nobody is in (relayFetch)', () => {
+    /** Two depots with one porter each: ore in the first, wanted by a site of the second. */
+    const setup = (logistics: object = {}, depots = [20, 33]) => {
+      const sim = makeSim({ logistics: { startStock: [], relayFetch: true, relayTurn: 0, ...logistics } });
+      for (const col of depots) command(sim, 'logistics/placeDepot', { col, row: 30 });
+      run(sim, 1);
+      depots.forEach((_, depot) => command(sim, 'logistics/setPorters', { depot, count: 1 }));
+      run(sim, 1);
+      const s = log(sim);
+      const ore = goodId(sim, 'ore');
+      const { net } = p(sim);
+      add(s.dStock, 0, ore, 200);
+      // The first depot's porter always has work of its own.
+      net.request(net.addSite(15, 31), 'ore', 150);
+      run(sim, 1);
+      return { sim, s, ore, net };
+    };
+    const porterOf = (s: LogisticsState, d: number) =>
+      s.pState.findIndex((st, i) => st !== Porter.Gone && s.pDepot[i] === d);
+    const until = (sim: Simulation, done: () => boolean) => {
+      for (let i = 0; i < 2000 && !done(); i++) sim.step();
+      expect(done()).toBe(true);
+    };
+    /** Every unit there is: in stock, in piles, in hands or set aside, and delivered. */
+    const all = (sim: Simulation, g: number) => {
+      const s = log(sim);
+      const held = s.pState.filter(
+        (st, i) => (st === Porter.Carry || st === Porter.Collect) && s.pGood[i] === g,
+      ).length;
+      const inStock = [...s.dStock, ...s.sPile].reduce((n, row) => n + (row[g] ?? 0), 0);
+      const given = p(sim).delivered.reduce((n, e) => n + (e.good === s.goods[g] ? e.amount : 0), 0);
+      return held + inStock + given;
+    };
+    const settled = (s: LogisticsState) => [...s.dInbound, ...s.dIncoming].flat().every((n) => n === 0);
+
+    it('brings goods a busy depot has no porter for, and only then', () => {
+      const got = (relayFetch: boolean) => {
+        const { sim, net } = setup({ relayFetch });
+        const site = net.addSite(36, 31);
+        net.request(site, 'ore', 2);
+        run(sim, 1500);
+        return units(p(sim).delivered, site, 'ore');
+      };
+      expect(got(false)).toBe(0);
+      expect(got(true)).toBe(2);
+    });
+
+    it('leaves it to the porters of the depot that has the goods while one is in', () => {
+      const { sim, s, net } = setup();
+      command(sim, 'logistics/setPorters', { depot: 0, count: 2 });
+      run(sim, 1);
+      // Nothing left to do at home: both of its porters come in.
+      s.rOpen.fill(0);
+      until(sim, () => s.pState.every((st) => st === Porter.Idle || st === Porter.Gone));
+      net.request(net.addSite(36, 31), 'ore', 1);
+      run(sim, 1);
+      expect(s.pState[porterOf(s, 1)]).toBe(Porter.Idle);
+      expect(s.dInbound[1]).toContain(1);
+    });
+
+    it('goes one depot at a time, each fetching to its own', () => {
+      const { sim, s, net } = setup({}, [20, 33, 46]);
+      const site = net.addSite(49, 31);
+      net.request(site, 'ore', 1);
+      run(sim, 1);
+      // The next depot on the way sends its porter, not the one that asked.
+      expect(s.pState[porterOf(s, 1)]).toBe(Porter.Collect);
+      expect(s.pDest[porterOf(s, 1)]).toBe(1);
+      expect(s.pState[porterOf(s, 2)]).toBe(Porter.Idle);
+      run(sim, 1500);
+      expect(units(p(sim).delivered, site, 'ore')).toBe(1);
+      expect(settled(s)).toBe(true);
+    });
+
+    it('says how many of a depot’s porters are out fetching', () => {
+      const { sim, s, net } = setup();
+      const fetching = () => (sim.query('depots', []) as { fetching?: number }[]).map((d) => d.fetching ?? 0);
+      expect(fetching()).toEqual([0, 0]);
+      net.request(net.addSite(36, 31), 'ore', 1);
+      run(sim, 1);
+      expect(fetching()).toEqual([0, 1]);
+      until(sim, () => s.pState[porterOf(s, 1)] === Porter.Carry);
+      expect(fetching()).toEqual([0, 1]);
+      until(sim, () => s.pDestKind[porterOf(s, 1)] !== 2);
+      expect(fetching()).toEqual([0, 0]);
+    });
+
+    it('loses and doubles nothing when a depot goes or is cut off while someone is fetching', () => {
+      for (const when of [Porter.Collect, Porter.Carry]) {
+        // The depot in the middle goes: its porter, with whatever it carried.
+        const mid = setup({}, [20, 33, 46]);
+        const site = mid.net.addSite(49, 31);
+        mid.net.request(site, 'ore', 1);
+        until(mid.sim, () => mid.s.pState[porterOf(mid.s, 1)] === when);
+        const before = all(mid.sim, mid.ore);
+        command(mid.sim, 'logistics/removeDepot', { depot: 1 });
+        run(mid.sim, 1);
+        // A unit still on the shelf stays; one in hand goes with the porter, as ever.
+        expect(all(mid.sim, mid.ore)).toBe(before - (when === Porter.Carry ? 1 : 0));
+        expect(settled(mid.s)).toBe(true);
+        // Cut off now, and served again when a depot joins them.
+        command(mid.sim, 'logistics/placeDepot', { col: 33, row: 30 });
+        run(mid.sim, 3000);
+        expect(units(p(mid.sim).delivered, site, 'ore')).toBe(1);
+        expect(settled(mid.s)).toBe(true);
+
+        // The depot that asked goes: the unit still comes in where it was bound for.
+        const end = setup({}, [20, 33, 46]);
+        end.net.request(end.net.addSite(49, 31), 'ore', 1);
+        until(end.sim, () => end.s.pState[porterOf(end.s, 1)] === when);
+        const there = all(end.sim, end.ore);
+        command(end.sim, 'logistics/removeDepot', { depot: 2 });
+        run(end.sim, 1500);
+        expect(all(end.sim, end.ore)).toBe(there);
+        expect(end.s.dStock[1]![end.ore]).toBe(1);
+        expect(settled(end.s)).toBe(true);
+      }
+    });
+
+    it('leaves a unit set aside with the rest when its depot falls to ruin', () => {
+      const { sim, s, ore, net } = setup();
+      net.request(net.addSite(36, 31), 'ore', 1);
+      run(sim, 1);
+      expect(s.pState[porterOf(s, 1)]).toBe(Porter.Collect);
+      const carried = s.pState[porterOf(s, 0)] === Porter.Carry ? 1 : 0;
+      const before = all(sim, ore);
+      p(sim).ruin({ col: 20, row: 30 });
+      run(sim, 1);
+      expect(s.dLevel[0]).toBe(-1);
+      expect(all(sim, ore)).toBe(before - carried);
+      expect(s.pState[porterOf(s, 1)]).toBe(Porter.Home);
+    });
+
+    it('leaves food set aside in the ruin too, as old as it was', () => {
+      const { sim, s, net } = setup();
+      const fish = goodId(sim, 'fish');
+      add(s.dStock, 0, fish, 3);
+      net.spoil!(new Map([['fish', 8]]), 5);
+      net.request(net.addSite(36, 31), 'fish', 1);
+      run(sim, 1);
+      expect(s.pGood[porterOf(s, 1)]).toBe(fish);
+      expect(s.dStock[0]![fish]).toBe(2);
+      net.spoil!(new Map([['fish', 8]]), 6);
+      p(sim).ruin({ col: 20, row: 30 });
+      run(sim, 1);
+      expect(all(sim, fish)).toBe(3);
+      // In store since day 5, so all of it goes bad together.
+      net.spoil!(new Map([['fish', 8]]), 13);
+      expect(all(sim, fish)).toBe(0);
+    });
+  });
+
   it('stores a good a depot denies at a neighbour that allows it', () => {
     const sim = makeSim({ logistics: { startStock: [] } });
     command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
@@ -807,6 +1056,86 @@ describe('logistics', () => {
       sim.enqueue({ tick: sim.tick, player: 0, type: 'sites/finish', data: starts[0]!.site });
       run(sim, 2);
       expect(log(sim).dType).toEqual([1, 0]);
+    });
+
+    it('looks for a way to a depot site it cannot reach once a day, not every tick', () => {
+      starts.length = 0;
+      const sim = new Simulation({
+        seed: 1,
+        modules: [timeModule, worldModule, pathfindingModule, fullBunksModule, logisticsModule, probe, sites],
+        config: [
+          {
+            time: { ticksPerDay: 200, daysPerSeason: 5 },
+            world: { widthChunks: 2, heightChunks: 2, generator: 'flat', cliffStep: 4 },
+            pathfinding: { profiles: [PORTER] },
+            logistics: { constructDepots: true },
+          },
+        ],
+      });
+      // A plateau with no way up, from column 50 on.
+      const { height } = sim.stateOf<{ height: DenseLayerWriter }>('world');
+      const plateau = (h: number) => {
+        for (let row = 0; row < 128; row++) for (let col = 50; col < 128; col++) height.set(col, row, h);
+      };
+      plateau(8);
+      command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+      run(sim, 1);
+      sim.enqueue({ tick: sim.tick, player: 0, type: 'sites/finish', data: starts[0]!.site });
+      run(sim, 2);
+      const s = log(sim);
+      add(s.dStock, 0, goodId(sim, 'planks'), 5);
+      command(sim, 'logistics/placeDepot', { col: 70, row: 30 });
+      run(sim, 2);
+      const far = starts[1]!.site;
+
+      const { service } = sim.stateOf<PathfindingState>('pathfinding');
+      const route = service!.route.bind(service);
+      let searches = 0;
+      service!.route = (...args) => (searches++, route(...args));
+      p(sim).net.request(far, 'planks', 2);
+      run(sim, 500);
+      expect(searches).toBe(1);
+      run(sim, 600);
+      expect(searches).toBe(2);
+      expect(units(p(sim).delivered, far, 'planks')).toBe(0);
+
+      // A way up opens: the goods come.
+      plateau(0);
+      for (let c = 0; c < 4; c++) service!.invalidate(c);
+      run(sim, 1500);
+      expect(units(p(sim).delivered, far, 'planks')).toBe(2);
+      expect(s.noWay?.size).toBe(0);
+    });
+
+    it('keeps two depots linked when the way round lies outside the smaller one’s field', () => {
+      const sim = makeSim({
+        world: { cliffStep: 4 },
+        logistics: {
+          depotLevels: [
+            { radius: 6, storage: 80, porterSlots: 4 },
+            { radius: 10, storage: 80, porterSlots: 4 },
+          ],
+        },
+      });
+      // A wall between the depots, 19 tiles to either side: only the bigger field reaches its ends.
+      const { height } = sim.stateOf<{ height: DenseLayerWriter }>('world');
+      for (let row = 11; row <= 49; row++) height.set(37, row, 40);
+      command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+      command(sim, 'logistics/placeDepot', { col: 42, row: 30 });
+      run(sim, 2);
+      command(sim, 'logistics/upgradeDepot', { depot: 0 });
+      run(sim, 2);
+      const s = log(sim);
+      expect(s.dLevel).toEqual([1, 0]);
+      expect(s.fields[0]!.costAt(42, 30)).toBeGreaterThan(0);
+      expect(s.fields[1]!.costAt(30, 30)).toBe(-1);
+
+      add(s.dStock, 0, goodId(sim, 'planks'), 5);
+      const { net } = p(sim);
+      const site = net.addSite(44, 30);
+      net.request(site, 'planks', 2);
+      run(sim, 2000);
+      expect(units(p(sim).delivered, site, 'planks')).toBe(2);
     });
 
     it('hashes games without typed depots as before', () => {

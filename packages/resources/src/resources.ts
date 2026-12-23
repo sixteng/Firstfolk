@@ -474,6 +474,17 @@ export const resourcesModule = defineModule<ResourcesState, ResourcesConfig>({
         }
       },
       areaRange: (resource) => s.sources.get(resource)?.areaRange ?? 0,
+      left(resource, col, row) {
+        const source = s.sources.get(resource);
+        if (source?.kind !== 'deposit' || !ctx.config.depositsRunOut || source.perCycle === 0) return null;
+        let cycles = 0;
+        f.around(col, row, source.reach, (x, y) => {
+          const d = world.deposit(x, y);
+          // Each cycle works one tile, so a tile's last bit still takes a whole cycle.
+          if (d && source.depositKinds[d.kind]) cycles += Math.ceil(d.amount / source.perCycle);
+        });
+        return cycles;
+      },
       facing(resource, col, row) {
         const source = s.sources.get(resource);
         if (source?.kind !== 'deposit' && source?.kind !== 'fish') return null;

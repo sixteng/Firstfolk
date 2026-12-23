@@ -80,7 +80,12 @@ packages/
   logistics/ Depots with porter pools, doorstep piles, depot networks, relays
              between depots, stock lines (Keep / Make up to), worn paths and mud.
              A depot past logistics.overflow.atPercent full sends surplus to the
-             nearest warehouse (or the HQ) with room. Provides Network.
+             nearest warehouse (or the HQ) with room. When nobody is in at the
+             depot that has goods wanted further on, an idle porter of the next
+             depot fetches them (logistics.relayFetch). Goods with spoilDays go
+             bad in stores and on doorsteps, oldest first (production.storesSpoil;
+             the New Game switch "Food spoils" turns all spoilage off). Provides
+             Network.
   roads/     Paved roads: the player picks a depot-to-depot link and the way
              porters have worn in gets paved. Tune it under "roads" in
              mods/base/mod.json; what a paved tile costs to walk is in the
@@ -117,7 +122,9 @@ packages/
              status, goods in stock, made and used) for the Statistics window
              (query `daily-stats`). Unhashed: statistics never change a hash.
   resources/ Resources module: gives production the map's resources (deposits that
-             run dry, trees to fell, fish stocks per water body, winter ice). A
+             run dry, trees to fell, fish stocks per water body, winter ice). How
+             much deposits hold is World's `generation.depositPercent` (difficulty
+             changes it); a save keeps the size it started with (`startedWith`). A
              source's areaRange says how far a work area may move (`work-area`).
   renderer/  Renderer interface and the three.js implementation: terrain with
              worn paths, buildings with construction stages, porters and their

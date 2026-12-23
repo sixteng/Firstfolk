@@ -1,3 +1,4 @@
+import type { HistorySnapshot } from '@game/history';
 import type { PopulationConfig, PopulationSnapshot } from '@game/population';
 import type { ProductionConfig, ProductionSnapshot } from '@game/production';
 import type { TerritoryConfig, TerritorySnapshot } from '@game/territory';
@@ -5,7 +6,7 @@ import type { ConfigLayer } from '@game/sim';
 import { describe, expect, it } from 'vitest';
 import { SimConsole } from '../console/simConsole';
 import { createGameSim, FOUND_AT_START } from './createGameSim';
-import { NORMAL_MAP, NORMAL_RULES } from './mapSettings';
+import { NORMAL_MAP, NORMAL_RULES, rulesConfig } from './mapSettings';
 import { checkSave, restoreGame, saveGame, startGame } from './saveGame';
 
 const flat = {
@@ -122,5 +123,57 @@ describe('everyone eats, in the base game', () => {
     expect(settlers(back.console)).toBeGreaterThanOrEqual(before);
     const { buildings } = back.console.sim.snapshot().modules['production'] as ProductionSnapshot;
     expect(buildings.some((b) => b.hungry)).toBe(false);
+  });
+});
+
+describe('fish and meat go bad in the stores, in the base game', () => {
+  const held = (c: SimConsole, good: string) =>
+    (c.exec('stock').value as { good: string; stock: number }[]).find((x) => x.good === good)?.stock ?? 0;
+  const fill = 'add-stock fish 100; add-stock meat 100; add-stock preserved-food 50';
+
+  it('fish after 8 days, meat after 12; preserved food keeps, and the statistics count the loss', () => {
+    const { c } = start();
+    c.exec(`${fill}; step ${7 * DAY}`);
+    expect(held(c, 'fish')).toBeGreaterThan(50);
+    c.exec(`step ${2 * DAY}`);
+    expect(held(c, 'fish')).toBe(0);
+    expect(held(c, 'meat')).toBeGreaterThan(50);
+    c.exec(`step ${4 * DAY}`);
+    expect(held(c, 'meat')).toBe(0);
+    expect(held(c, 'preserved-food')).toBeGreaterThan(30);
+    const { days } = c.exec('daily-stats').value as HistorySnapshot;
+    const lost = (of: (d: HistorySnapshot['days'][number]) => Record<string, number>, good: string) =>
+      days.reduce((n, d) => n + (of(d)[good] ?? 0), 0);
+    expect(lost((d) => d.spoiled, 'fish')).toBeGreaterThan(50);
+    expect(lost((d) => d.networks['0']!.spoiled, 'fish')).toBe(lost((d) => d.spoiled, 'fish'));
+    expect(lost((d) => d.spoiled, 'preserved-food')).toBe(0);
+  });
+
+  it('not with Food spoils off', () => {
+    const { c } = start(rulesConfig({ spoilage: false }));
+    c.exec(`${fill}; step ${14 * DAY}`);
+    expect(held(c, 'fish') + held(c, 'meat')).toBeGreaterThan(100);
+  });
+
+  it('is saved with the game, and off in saves from before it', () => {
+    const setup = { seed: 3, map: { ...NORMAL_MAP, size: 0 }, rules: NORMAL_RULES };
+    const made = startGame(setup, {}, []);
+    made.console.exec('step 5');
+    const [spot] = made.console.sim.stateOf<{ starts: Tile[] }>('world').starts;
+    made.console.exec(`found ${spot!.col} ${spot!.row}; step 5; ${fill}; step ${3 * DAY}`);
+    const save = JSON.parse(JSON.stringify(saveGame(setup, made.game, made.console)));
+    const back = restoreGame(checkSave(structuredClone(save)).save!);
+    expect(back).toMatchObject({ mode: 'state', hash: save.hash });
+    for (const x of [made.console, back.console]) x.exec(`step ${6 * DAY}`);
+    expect(held(back.console, 'fish')).toBe(0);
+    expect(back.console.sim.hash()).toBe(made.console.sim.hash());
+
+    // A save from before knows nothing of ages in store.
+    delete save.rules.storesSpoil;
+    delete save.rules.spoilage;
+    const old = checkSave(save).save!;
+    expect(old.rules).toMatchObject({ storesSpoil: false });
+    const config = rulesConfig(old.rules) as { production: unknown };
+    expect(config.production).toEqual({ storesSpoil: false });
   });
 });

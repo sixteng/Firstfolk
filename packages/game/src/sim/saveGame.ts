@@ -1,5 +1,5 @@
 import { CostField } from '@game/pathfinding';
-import type { EncodedState, SnapshotClasses } from '@game/sim';
+import type { ConfigLayer, EncodedState, SnapshotClasses } from '@game/sim';
 import { hashHex, SimConsole, type SimConsoleOptions } from '../console/simConsole';
 import { createGameSim, type GameMod, type GameSim } from './createGameSim';
 import { difficultyConfig, isDifficulty, type Difficulty } from './difficulty';
@@ -24,11 +24,54 @@ export interface GameSetup {
   difficulty?: Difficulty;
   /** Ids of optional mods ticked for this game (see `optionalGameMods`). None when left out. */
   optionalMods?: string[];
+  /** Only for a game loaded from a save: the land it was made with (see `StartedWith`). */
+  startedWith?: StartedWith;
 }
 
 /**
- * Just the setup of a game or a save: seed, map, rules, difficulty and
- * optional mods. What a running game keeps so its saves carry all of it.
+ * The numbers a game's land was made with. Untouched land comes again from the
+ * seed on load, so a game keeps these even when the base game's change:
+ * otherwise its deposits would shrink where nobody had been yet, and its
+ * borders would move under standing buildings.
+ */
+export interface StartedWith {
+  /** World's generation.depositPercent. */
+  depositPercent: number;
+  /** World's generation.startStonePercent. */
+  startStonePercent: number;
+  /** Territory's hqRadius. */
+  hqRadius: number;
+}
+
+/** Saves from before `startedWith`: full-size deposits and the first headquarters land. */
+const STARTED_BEFORE: StartedWith = { depositPercent: 100, startStonePercent: 100, hqRadius: 30 };
+
+const startedWithConfig = (s: StartedWith | undefined): ConfigLayer =>
+  s
+    ? {
+        world: {
+          generation: { depositPercent: s.depositPercent, startStonePercent: s.startStonePercent },
+        },
+        territory: { hqRadius: s.hqRadius },
+      }
+    : {};
+
+/** What a running game was made with, read from the config it runs on. */
+function startedWithOf(game: GameSim): StartedWith {
+  const out = { ...STARTED_BEFORE };
+  for (const layer of game.sim.options.config ?? []) {
+    const { generation } = (layer['world'] ?? {}) as { generation?: Partial<StartedWith> };
+    const { hqRadius } = (layer['territory'] ?? {}) as { hqRadius?: number };
+    out.depositPercent = generation?.depositPercent ?? out.depositPercent;
+    out.startStonePercent = generation?.startStonePercent ?? out.startStonePercent;
+    out.hqRadius = hqRadius ?? out.hqRadius;
+  }
+  return out;
+}
+
+/**
+ * Just the setup of a game or a save: seed, map, rules, difficulty,
+ * optional mods and the land it was made with. What a running game keeps so its saves carry all of it.
  */
 export function setupOf(s: GameSetup): GameSetup {
   return {
@@ -37,6 +80,7 @@ export function setupOf(s: GameSetup): GameSetup {
     ...(s.rules ? { rules: { ...s.rules } } : {}),
     ...(s.difficulty ? { difficulty: s.difficulty } : {}),
     ...(s.optionalMods?.length ? { optionalMods: [...s.optionalMods] } : {}),
+    ...(s.startedWith ? { startedWith: { ...s.startedWith } } : {}),
   };
 }
 
@@ -101,7 +145,12 @@ export function startGame(
   const game = createGameSim(
     setup.seed,
     [...optionalModsById(setup.optionalMods ?? []), ...mods],
-    [mapConfig(setup.map), rulesConfig(setup.rules), difficultyConfig(setup.difficulty)],
+    [
+      mapConfig(setup.map),
+      rulesConfig(setup.rules),
+      difficultyConfig(setup.difficulty),
+      startedWithConfig(setup.startedWith),
+    ],
   );
   const code = encodeMapCode(setup.seed, setup.map);
   return { game, console: new SimConsole(game.sim, { ...options, seed: setup.seed, code }) };
@@ -117,6 +166,7 @@ export function saveGame(setup: GameSetup, game: GameSim, console: SimConsole): 
     rules: rulesOf(setup.rules),
     ...(setup.difficulty && setup.difficulty !== 'normal' ? { difficulty: setup.difficulty } : {}),
     ...(setup.optionalMods?.length ? { optionalMods: [...setup.optionalMods] } : {}),
+    startedWith: startedWithOf(game),
     mods: game.mods.map((m) => ({ id: m.id, version: m.version })),
     modHash: hashHex(game.modHash),
     tick: game.sim.tick,
@@ -237,10 +287,17 @@ export function checkSave(value: unknown): { save: SaveGame | null; problem: str
   if (rules !== undefined && (typeof rules !== 'object' || rules === null))
     return bad('The save has broken rules.');
   // One from before everyone ate keeps its old food rules: its farms were never meant to feed everyone.
+  // One from before food went bad in depots keeps its stores: its larders were filled to last.
   // One from before homes had rising needs keeps its homes as they were.
-  v['rules'] = { borders: false, everyoneEats: false, risingNeeds: false, ...rules };
+  v['rules'] = { borders: false, everyoneEats: false, storesSpoil: false, risingNeeds: false, ...rules };
   if (v['difficulty'] !== undefined && !isDifficulty(v['difficulty']))
     return bad('The save has an unknown difficulty.');
+  if (v['startedWith'] === undefined) v['startedWith'] = { ...STARTED_BEFORE };
+  const land = v['startedWith'] as Partial<StartedWith> | null;
+  const sizes = typeof land === 'object' && land !== null ? land : {};
+  const percent = (x: unknown) => int(x) && (x as number) >= 1 && (x as number) <= 1000;
+  if (!percent(sizes.depositPercent) || !percent(sizes.startStonePercent) || !int(sizes.hqRadius))
+    return bad('The save has broken deposit or border sizes.');
   const optional = v['optionalMods'];
   if (optional !== undefined) {
     if (!Array.isArray(optional) || !optional.every((id) => typeof id === 'string'))

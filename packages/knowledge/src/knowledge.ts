@@ -63,7 +63,7 @@ export interface KnowledgeConfig {
   players: number;
   /** Terrains a prospector searches: where hidden deposits lie. */
   terrains: string[];
-  /** Total amount from which a whole deposit counts as medium, then large. */
+  /** Total amount from which a whole deposit counts as medium, then large, where deposits hold their listed amounts (World's depositPercent 100). */
   bands: number[];
   /** Prospecting cycles a deeper survey takes. */
   surveyDigs: number;
@@ -244,9 +244,12 @@ function depositTiles(
   return out.sort((a, b) => a.row * width + a.col - (b.row * width + b.col));
 }
 
-function bandOf(config: KnowledgeConfig, total: number): number {
+/** A whole deposit's size band. The bands are for full-size deposits: in a game with smaller ones they shrink along. */
+function bandOf(ctx: Ctx, total: number): number {
+  const { bands } = ctx.config;
+  const percent = ctx.service('world').depositPercent;
   let band = 0;
-  for (const limit of config.bands) if (total >= limit) band++;
+  for (const limit of bands) if (total * 100 >= limit * percent) band++;
   return Math.min(band, SIZE_BANDS.length - 1);
 }
 
@@ -274,7 +277,7 @@ function reveal(s: KnowledgeState, ctx: Ctx, player: number, col: number, row: n
     }
   }
   const total = depositTiles(world, col, row).reduce((n, t) => n + t.amount, 0);
-  layer.set(col, row, encodeFind(d.kind, bandOf(ctx.config, total), false));
+  layer.set(col, row, encodeFind(d.kind, bandOf(ctx, total), false));
   ctx.emit('deposit/found', { kind: world.depositKinds[d.kind]!, col, row });
 }
 
@@ -338,7 +341,7 @@ function finishSurvey(s: KnowledgeState, ctx: Ctx, order: SurveyOrder): void {
   const tiles = depositTiles(world, order.col, order.row);
   const kind = tiles.length > 0 ? world.deposit(order.col, order.row)!.kind : (marker?.kind ?? 0);
   const total = tiles.reduce((n, t) => n + t.amount, 0);
-  const band = marker?.band ?? bandOf(ctx.config, total);
+  const band = marker?.band ?? bandOf(ctx, total);
   // The whole deposit is known now, measured.
   for (const t of tiles) layer.set(t.col, t.row, encodeFind(kind, band, true));
   if (marker && tiles.length === 0)
