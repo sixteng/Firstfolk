@@ -603,7 +603,7 @@ const buildingPanel = stories(
           building(d, (b) => b.id === id, 'quarry'),
         );
       },
-      { notes: 'What is left and how many days it lasts. Within a season of the end the HUD warns too.' },
+      { notes: 'What is left and how many days it lasts. Within two seasons of the end the HUD warns too.' },
     ),
     recipeStory('farm', 'Recipe: one season', 'The season it runs in under the recipe.'),
     // Every status a finished building can show, from @game/production: a new one gets its story.

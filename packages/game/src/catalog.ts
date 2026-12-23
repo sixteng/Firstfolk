@@ -125,7 +125,7 @@ export function catalogOf(data: ProductionData, uis: readonly ModUi[] = [baseUi]
     buildMenu: [...menu.values()],
     // A later mod's `alerts` replaces an earlier one's, key by key.
     alerts: Object.assign(
-      { depotFullPercent: 100, lowGoods: [], stoppedDays: 1, digDays: 8 },
+      { depotFullPercent: 100, lowGoods: [], stoppedDays: 1, digDays: 16 },
       ...uis.map((ui) => ui.alerts),
     ) as AlertRules,
     goodName: (id) => goodById.get(id)?.name ?? id,

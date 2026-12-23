@@ -3,7 +3,7 @@
   "alerts": {
     "depotFullPercent": 95,
     "stoppedDays": 1,
-    "digDays": 8,
+    "digDays": 16,
     "lowGoods": [
       {
         "good": "planks",
