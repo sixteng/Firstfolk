@@ -48,6 +48,8 @@ export interface DaySample {
   stock: Record<string, number>;
   made: Record<string, number>;
   used: Record<string, number>;
+  /** Went bad in stores, on doorsteps and in workplaces as the day ended. */
+  spoiled: Record<string, number>;
   /** Per network (key: network id, as it was that day). */
   networks: Record<string, NetworkDay>;
 }
@@ -57,6 +59,7 @@ export interface NetworkDay {
   stock: Record<string, number>;
   made: Record<string, number>;
   used: Record<string, number>;
+  spoiled: Record<string, number>;
   /** Units trade caravans brought in, and took out to other networks. */
   tradeIn: Record<string, number>;
   tradeOut: Record<string, number>;
@@ -82,8 +85,18 @@ export interface HistoryState {
     stock: number[];
     made: number[];
     used: number[];
+    /** Missing on days nothing went bad. */
+    spoiled?: number[];
     /** Per network: id, then stock, made, used, trade in, trade out (by `goods`). Missing in older saves. */
-    nets?: { n: number; stock: number[]; made: number[]; used: number[]; tin: number[]; tout: number[] }[];
+    nets?: {
+      n: number;
+      stock: number[];
+      made: number[];
+      used: number[];
+      tin: number[];
+      tout: number[];
+      spoiled?: number[];
+    }[];
   }[];
   /** Counted during the day being played. */
   arrived: number;
@@ -195,6 +208,19 @@ function report(s: HistoryState, r: ProductionDayReport): void {
   }
 }
 
+/** Goods went bad at the dawn after the last day kept: that day's loss. */
+function spoiled(s: HistoryState, network: number, good: string, amount: number): void {
+  const d = s.days[s.days.length - 1];
+  if (!d) return;
+  const g = indexOf(s.goods, good);
+  for (const to of [d, d.nets?.find((x) => x.n === network)]) {
+    if (!to) continue;
+    const list = (to.spoiled ??= []);
+    while (list.length <= g) list.push(0);
+    list[g]! += amount;
+  }
+}
+
 function addTo(
   to: Record<string, Record<string, number>>,
   network: number,
@@ -223,6 +249,7 @@ export function historySnapshot(s: HistoryState, fromDay = 0): HistorySnapshot {
         stock: unpack(s.goods, d.stock),
         made: unpack(s.goods, d.made),
         used: unpack(s.goods, d.used),
+        spoiled: unpack(s.goods, d.spoiled ?? []),
         networks: Object.fromEntries(
           (d.nets ?? []).map((x) => [
             String(x.n),
@@ -230,6 +257,7 @@ export function historySnapshot(s: HistoryState, fromDay = 0): HistorySnapshot {
               stock: unpack(s.goods, x.stock),
               made: unpack(s.goods, x.made),
               used: unpack(s.goods, x.used),
+              spoiled: unpack(s.goods, x.spoiled ?? []),
               tradeIn: unpack(s.goods, x.tin),
               tradeOut: unpack(s.goods, x.tout),
             },
@@ -256,6 +284,9 @@ export const historyModule = defineModule<HistoryState, HistoryConfig>({
     },
     'production/dayReport'(s, r) {
       report(s, r);
+    },
+    'network/spoiled'(s, { network, good, amount }) {
+      spoiled(s, network, good, amount);
     },
     'workforce/ate'(s, { network, good, amount }) {
       addTo((s.ate ??= {}), network, good, amount);

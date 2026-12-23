@@ -16,6 +16,17 @@ export interface GenerationSettings {
   lakeMinDepth: number;
   /** Mineral scarcity in percent: 100 is normal, 200 halves the number of deposits. */
   mineralScarcity: number;
+  /**
+   * How much every deposit holds, in percent of the amounts `deposits` lists
+   * (default 100). Only the amounts change: the deposits lie on the same tiles.
+   */
+  depositPercent?: number;
+  /**
+   * How much the stone outcrop beside every start holds, in percent of a full
+   * one (default 100), on top of `depositPercent`. Less makes a town look for
+   * its next stone sooner, without thinning the deposits it finds.
+   */
+  startStonePercent?: number;
   /** Start positions to place. */
   starts: number;
   /**

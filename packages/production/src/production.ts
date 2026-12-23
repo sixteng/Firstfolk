@@ -38,6 +38,8 @@ export interface ProductionConfig {
   fallbackTools: FallbackTool[];
   /** Feature switch: goods with spoilDays rot in building buffers. */
   spoilage: boolean;
+  /** With `spoilage`: they rot in the network's stores and on doorsteps too. */
+  storesSpoil: boolean;
   /** Worker-ticks one meal lasts. */
   mealTicks: number;
   /**
@@ -142,6 +144,7 @@ export const PRODUCTION_DEFAULTS: ProductionConfig = {
   toolLifeTicks: 12_000,
   fallbackTools: [],
   spoilage: true,
+  storesSpoil: false,
   mealTicks: 3_000,
   everyoneEats: false,
   defaultRationCap: 'simple',
@@ -343,6 +346,8 @@ export interface BuildingSnapshot {
   area?: { col: number; row: number };
   /** Recipes the player switched off, by id. Left out when none. */
   recipesOff?: string[];
+  /** A finished mine, quarry or pit: digs left in its reach before the deposit is used up. */
+  digsLeft?: number;
 }
 
 /** Another module's site while it is being built. */
@@ -1967,13 +1972,20 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
           days.fill(0, (day % HISTORY_DAYS) * stride, ((day % HISTORY_DAYS) + 1) * stride);
         });
         if (!ctx.config.spoilage) return;
+        const network = ctx.service('network');
+        if (ctx.config.storesSpoil) network.spoil?.(s.tables.spoilDays, day);
         for (let b = 0; b < s.type.length; b++) {
           if (s.type[b] === REMOVED) continue;
           const def = s.tables.buildings[s.type[b]!]!;
           const batches = s.batches[b]!;
           for (let i = batches.length - 3; i >= 0; i -= 3) {
-            const days = s.tables.spoilDays.get(def.bufferGoods[batches[i]!]!)!;
-            if (day - batches[i + 1]! >= days) {
+            const good = def.bufferGoods[batches[i]!]!;
+            if (day - batches[i + 1]! >= s.tables.spoilDays.get(good)!) {
+              ctx.emit('network/spoiled', {
+                network: network.networkOf(s.site[b]!),
+                good,
+                amount: batches[i + 2]!,
+              });
               s.buffer[b]![batches[i]!]! -= batches[i + 2]!;
               batches.splice(i, 3);
             }
@@ -2061,7 +2073,11 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     snapshot(s, ctx): ProductionSnapshot {
       const buildings: BuildingSnapshot[] = [];
       for (let b = 0; b < s.type.length; b++)
-        if (s.type[b] !== REMOVED) buildings.push(buildingInfo(s, b, ctx.config));
+        if (s.type[b] !== REMOVED) {
+          const info = buildingInfo(s, b, ctx.config);
+          const left = s.built[b]! < 0 ? digsLeft(s, b, ctx) : null;
+          buildings.push(left === null ? info : { ...info, digsLeft: left });
+        }
       const sites: SiteSnapshot[] = [];
       for (let c = 0; c < s.cSite.length; c++) if (s.cSite[c]! >= 0) sites.push(siteInfo(s, c, ctx.config));
       const extensionsOpen = ctx.config.extensions
@@ -2073,6 +2089,17 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
       return { buildings, extensionsOpen, sites };
     },
   });
+}
+
+/** Digs left in reach of a building that works a deposit, or null for any other. */
+function digsLeft(s: ProductionState, b: number, ctx: Ctx): number | null {
+  const resources = ctx.service('resources');
+  const at = s.areas?.get(b) ?? { col: s.col[b]!, row: s.row[b]! };
+  for (const r of s.tables.buildings[s.type[b]!]!.recipes) {
+    const left = r.resource ? (resources.left?.(r.resource, at.col, at.row) ?? null) : null;
+    if (left !== null) return left;
+  }
+  return null;
 }
 
 type Cost = { goods: { good: string; amount: number }[]; ticks: number };

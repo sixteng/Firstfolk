@@ -116,6 +116,8 @@ export function buildWorld(name: WorldName): World {
     // The `depots` query also says which is the HQ.
     const depots = bot.depots() as (ReturnType<ScenarioBot['depots']>[number] & { hq: boolean })[];
     const home = depots.find((d) => d.hq)!;
+    // The scenario catches no fish and its first bread is late: a town at work, not a starving one.
+    bot.q(`add-stock bread 60 ${home.network}`);
     const at = bot.spot('building', home, 8);
     if (at) {
       bot.q(`add-stock planks 12 ${home.network}`);

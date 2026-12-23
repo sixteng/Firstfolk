@@ -149,7 +149,7 @@ describe('turning buildings', () => {
     const { col, row } = c.exec('build-spot hq').value as { col: number; row: number };
     c.exec(`found ${col} ${row} 2; step`);
     expect(rotationAt(c, col, row)).toBe(2);
-    const far = col + 20;
+    const far = col + 14;
     c.exec(`depot ${far} ${row} 5; step`);
     expect(rotationAt(c, far, row)).toBe(5);
     c.exec(`house ${far} ${row + 4} 1; step`);

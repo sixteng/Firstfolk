@@ -18,6 +18,8 @@ export interface ChunkGenInput {
   deposits: readonly DepositConfig[];
   depositTerrains: readonly (readonly number[])[];
   mineralScarcity: number;
+  /** What a start's stone outcrop holds, in percent of a full one. */
+  startStonePercent: number;
   trees: TreeConfig;
   /** Height step above which nobody can walk (World's cliffStep). Cliffs and ramps are made to fit it. */
   cliffStep: number;
@@ -584,10 +586,9 @@ function stampPatch(
           out.terrain[i] = ground;
         if (deposit >= 0) {
           const d = input.deposits[deposit]!;
-          const amount = Math.max(
-            1,
-            Math.floor((d.maxAmount * (patch.radius + 1 - dist)) / (patch.radius + 1)),
-          );
+          const full = Math.floor((d.maxAmount * (patch.radius + 1 - dist)) / (patch.radius + 1));
+          const percent = patch.kind === 'stone' ? input.startStonePercent : 100;
+          const amount = Math.max(1, Math.floor((full * percent) / 100));
           added.push([i, (deposit << 16) | Math.min(0xffff, amount)]);
         }
       } else if (patch.kind === 'grove') {

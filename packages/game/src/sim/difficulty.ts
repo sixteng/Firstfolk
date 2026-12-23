@@ -18,7 +18,7 @@ export const DIFFICULTIES: readonly DifficultyOption[] = [
   {
     id: 'easy',
     label: 'Easy',
-    help: 'Plenty of food to start with. Settlers put up with shortages for 5 days, then 2% of those affected leave each day. People forget it within half a year.',
+    help: 'Plenty of food to start with. Settlers put up with shortages for 5 days, then 2% of those affected leave each day. People forget it within half a year. Deposits hold half as much again.',
     layer: {
       population: { leaveGraceDays: 5, leavePercent: 2, reputation: { healDays: 16 } },
       logistics: {
@@ -27,6 +27,7 @@ export const DIFFICULTIES: readonly DifficultyOption[] = [
           { good: 'fish', amount: 30 },
         ],
       },
+      world: { generation: { depositPercent: 30 } },
     },
   },
   {
@@ -38,7 +39,7 @@ export const DIFFICULTIES: readonly DifficultyOption[] = [
   {
     id: 'hard',
     label: 'Hard',
-    help: 'Little food to start with. Settlers put up with shortages for 2 days, then 10% of those affected leave each day. For a year and a half, fewer newcomers come.',
+    help: 'Little food to start with. Settlers put up with shortages for 2 days, then 10% of those affected leave each day. For a year and a half, fewer newcomers come. Deposits hold a quarter less.',
     layer: {
       population: { leaveGraceDays: 2, leavePercent: 10, reputation: { healDays: 48 } },
       logistics: {
@@ -47,6 +48,7 @@ export const DIFFICULTIES: readonly DifficultyOption[] = [
           { good: 'fish', amount: 15 },
         ],
       },
+      world: { generation: { depositPercent: 15 } },
     },
   },
   {

@@ -30,6 +30,7 @@ import {
 } from '@game/world';
 import { checkConfig, LOGISTICS_DEFAULTS, type LogisticsConfig } from './config';
 import './events';
+import { expire, newFreshness, pullBatch, putBatch, type Batches, type Freshness } from './freshness';
 
 /** Porter states. */
 /** A depot's store rule for a good. */
@@ -139,6 +140,12 @@ export interface LogisticsState {
    */
   dOver?: number[];
   /**
+   * Depot sites that a search found no way to: site * 65536 + the depot it
+   * started from → the tick to look again. A failed search covers half the
+   * land around, so it must not run every tick. Absent until one first fails.
+   */
+  noWay?: Map<number, number>;
+  /**
    * Per depot while it waits for its upgrade's goods: units still to come, per
    * entry of the next level's upgradeCost. Empty otherwise. Absent until the
    * first upgrade that costs something.
@@ -209,6 +216,8 @@ export interface LogisticsState {
    * [tick it arrives, store, good] triples. Absent in games that never had one.
    */
   drops?: number[];
+  /** How old the goods that go bad are. Absent in games where nothing in store does. */
+  fresh?: Freshness;
   /** Raw path wear per chunk, only where traffic has been. */
   wear: Map<number, Uint16Array>;
   /** Tiles whose wear band may have changed since the last batch. */
@@ -266,6 +275,35 @@ function add(a: number[][], i: number, g: number, d: number): void {
   while (row.length <= g) row.push(0);
   row[g]! += d;
 }
+/** Units come into a depot's stock; `day` = since when they have been in store (left out: today). */
+function stockIn(s: LogisticsState, d: number, g: number, n: number, day?: number): void {
+  add(s.dStock, d, g, n);
+  if (s.fresh?.keeps[g]) putBatch(s.fresh.stores, d, g, n, day ?? s.fresh.day);
+}
+/** Units leave a depot's stock, oldest first. Returns since when the oldest has been in store. */
+function stockOut(s: LogisticsState, d: number, g: number, n = 1): number {
+  add(s.dStock, d, g, -n);
+  return s.fresh?.keeps[g] ? pullBatch(s.fresh.stores, d, g, n, s.fresh.day) : 0;
+}
+/** As stockIn, for a doorstep pile. */
+function pileIn(s: LogisticsState, site: number, g: number, n: number, day?: number): void {
+  add(s.sPile, site, g, n);
+  if (s.fresh?.keeps[g]) putBatch(s.fresh.piles, site, g, n, day ?? s.fresh.day);
+}
+/** As stockOut, for a doorstep pile. */
+function pileOut(s: LogisticsState, site: number, g: number, n = 1): number {
+  add(s.sPile, site, g, -n);
+  return s.fresh?.keeps[g] ? pullBatch(s.fresh.piles, site, g, n, s.fresh.day) : 0;
+}
+/** Porter p takes up a unit that has been in store since `day`. */
+function carry(s: LogisticsState, p: number, day: number): void {
+  if (!s.fresh) return;
+  while (s.fresh.carried.length <= p) s.fresh.carried.push(0);
+  s.fresh.carried[p] = day;
+}
+/** Since when porter p's unit has been in store. */
+const carriedDay = (s: LogisticsState, p: number): number | undefined => s.fresh?.carried[p];
+
 const sum = (row: number[] | undefined): number => (row ?? []).reduce((x, y) => x + y, 0);
 
 function goodId(s: LogisticsState, good: string): number {
@@ -444,10 +482,11 @@ function dropIn(s: LogisticsState, ctx: Ctx, site: number, good: string): number
   }
   if (best < 0) return 0;
   const there = Math.max(1, Math.ceil(cost / ctx.config.porterSpeed));
-  add(s.sPile, site, g, -1);
+  const day = pileOut(s, site, g);
   ctx.emit('network/pickedUp', { site, good, amount: 1 });
   add(s.dIncoming, best, g, 1);
   (s.drops ??= []).push(ctx.tick + there, best, g);
+  s.fresh?.drops.push(day);
   return 2 * there;
 }
 
@@ -456,17 +495,58 @@ function landDrops(s: LogisticsState, ctx: Ctx): void {
   const drops = s.drops;
   if (!drops || drops.length === 0) return;
   const left: number[] = [];
+  const leftDays: number[] = [];
   for (let i = 0; i + 2 < drops.length; i += 3) {
     const [due, store, g] = [drops[i]!, drops[i + 1]!, drops[i + 2]!];
+    const day = s.fresh?.drops[i / 3];
     if (due > ctx.tick) {
       left.push(due, store, g);
+      if (day !== undefined) leftDays.push(day);
       continue;
     }
     if (s.dLevel[store]! < 0) continue;
     add(s.dIncoming, store, g, -1);
-    add(s.dStock, store, g, 1);
+    stockIn(s, store, g, 1, day);
   }
   s.drops = left;
+  if (s.fresh) s.fresh.drops = leftDays;
+}
+
+/**
+ * A new day: food that has been in store or on doorsteps for longer than it
+ * keeps goes bad. Goods seen here for the first time are counted from today.
+ */
+function spoil(s: LogisticsState, ctx: Ctx, keeps: ReadonlyMap<string, number>, day: number): void {
+  const fresh = (s.fresh ??= newFreshness(day));
+  fresh.day = day;
+  fresh.keeps = [];
+  for (const good of [...keeps.keys()].sort()) {
+    const g = goodId(s, good);
+    while (fresh.keeps.length <= g) fresh.keeps.push(0);
+    fresh.keeps[g] = keeps.get(good)!;
+  }
+  /** Take the bad units out of every place's stock; `lost` hears about each loss. */
+  const clear = (batches: Batches, stock: number[][], lost: (at: number, g: number, n: number) => void) => {
+    for (let at = 0; at < stock.length; at++)
+      fresh.keeps.forEach((days, g) => {
+        if (days <= 0) return;
+        const n = expire(batches, at, g, val(stock, at, g), day - days + 1, day);
+        if (n === 0) return;
+        add(stock, at, g, -n);
+        lost(at, g, n);
+      });
+  };
+  clear(fresh.stores, s.dStock, (d, g, amount) =>
+    ctx.emit('network/spoiled', { network: s.dNetwork[d]!, good: s.goods[g]!, amount }),
+  );
+  clear(fresh.piles, s.sPile, (site, g, amount) => {
+    const d = s.sDepot[site]!;
+    ctx.emit('network/spoiled', { network: d >= 0 ? s.dNetwork[d]! : -1, good: s.goods[g]!, amount });
+    // Gone from the doorstep: whoever put it there has room again.
+    ctx.emit('network/pickedUp', { site, good: s.goods[g]!, amount });
+    // The last of a torn-down building's pile: the site goes.
+    if (s.sAlive[site] === 2 && sum(s.sPile[site]) <= 0) removeSite(s, ctx, site);
+  });
 }
 
 /** Is this site a depot being built? */
@@ -496,6 +576,9 @@ function depotPath(s: LogisticsState, ctx: Ctx, from: number, to: number): Int32
   return pf(ctx).route(profileOf(ctx), s.dCol[from]!, s.dRow[from]!, col, row);
 }
 
+/** Ticks before looking again for a way to a depot site that had none: a day. */
+const NO_WAY_TICKS = 600;
+
 /** The way from depot d to a site: its cost field, or a route when the site lies beyond it. */
 function pathToSite(s: LogisticsState, ctx: Ctx, d: number, site: number): Int32Array | null {
   const field = s.fields[d];
@@ -503,7 +586,16 @@ function pathToSite(s: LogisticsState, ctx: Ctx, d: number, site: number): Int32
   const row = s.sRow[site]!;
   if (field && field.costAt(col, row) >= 0) return field.pathFromOrigin(col, row);
   if (!buildingDepot(s, site)) return null;
-  return pf(ctx).route(profileOf(ctx), s.dCol[d]!, s.dRow[d]!, col, row);
+  const key = site * 65536 + d;
+  if ((s.noWay?.get(key) ?? 0) > ctx.tick) return null;
+  const way = pf(ctx).route(profileOf(ctx), s.dCol[d]!, s.dRow[d]!, col, row);
+  if (way) s.noWay?.delete(key);
+  else {
+    const failed = (s.noWay ??= new Map());
+    for (const k of [...failed.keys()]) if (!buildingDepot(s, Math.floor(k / 65536))) failed.delete(k);
+    failed.set(key, ctx.tick + NO_WAY_TICKS);
+  }
+  return way;
 }
 
 /** Longest network name the player may give. */
@@ -1012,7 +1104,7 @@ function stationJob(s: LogisticsState, ctx: Ctx, p: number): void {
     const way = pathToSite(s, ctx, d, site);
     if (!way) return;
     leaveDepot(s, p);
-    add(s.dStock, d, g, -1);
+    carry(s, p, stockOut(s, d, g));
     s.pState[p] = Porter.Carry;
     s.pGood[p] = g;
     s.pDestKind[p] = DEST_SITE;
@@ -1042,7 +1134,8 @@ function dropJob(s: LogisticsState, p: number): void {
     else add(s.dIncoming, s.pDest[p]!, g, -1);
   } else if (st === Porter.Carry || st === Porter.Collect) {
     // A unit set aside in a store and not picked up yet goes back on the shelf.
-    if (st === Porter.Collect && s.dLevel[s.pSource[p]!]! >= 0) add(s.dStock, s.pSource[p]!, g, 1);
+    if (st === Porter.Collect && s.dLevel[s.pSource[p]!]! >= 0)
+      stockIn(s, s.pSource[p]!, g, 1, carriedDay(s, p));
     if (s.pDestKind[p] === DEST_SITE) reopen(s, s.pDest[p]!, g);
     else {
       add(s.dIncoming, s.pDest[p]!, g, -1);
@@ -1053,7 +1146,7 @@ function dropJob(s: LogisticsState, p: number): void {
 
 /** Put a unit set aside for a Collect job back in its store (when the job's site goes). */
 function unCollect(s: LogisticsState, p: number): void {
-  if (s.dLevel[s.pSource[p]!]! >= 0) add(s.dStock, s.pSource[p]!, s.pGood[p]!, 1);
+  if (s.dLevel[s.pSource[p]!]! >= 0) stockIn(s, s.pSource[p]!, s.pGood[p]!, 1, carriedDay(s, p));
 }
 
 /**
@@ -1115,6 +1208,7 @@ function removeSite(s: LogisticsState, ctx: Ctx, site: number): void {
   else ctx.service('world').vacate(s.sCol[site]!, s.sRow[site]!);
   for (let i = 0; i < s.rSite.length; i++) if (s.rSite[i] === site) s.rOpen[i] = 0;
   s.sPile[site] = [];
+  if (s.fresh?.piles[site]) s.fresh.piles[site] = [];
   s.sTaken[site] = [];
   const d = s.sDepot[site]!;
   if (d >= 0) s.depotSites[d] = s.depotSites[d]!.filter((x) => x !== site);
@@ -1150,7 +1244,7 @@ function found(s: LogisticsState, ctx: Ctx, col: number, row: number, rotation?:
   let room = level(s, ctx, d).storage;
   for (const { good, amount } of [...ctx.config.startFood, ...ctx.config.startStock]) {
     const n = Math.min(amount, room);
-    add(s.dStock, d, goodId(s, good), n);
+    stockIn(s, d, goodId(s, good), n);
     room -= n;
   }
   ctx.emit('settlement/founded', { site: s.dSite[d]!, col, row });
@@ -1168,7 +1262,7 @@ function foundOutpost(
 ): { site: number; doorstep: number } | null {
   const d = placeDepot(s, ctx, col, row, -1, false, rotation, typeNumber(ctx, type));
   if (d < 0) return null;
-  for (const { good, amount } of goods) add(s.dStock, d, goodId(s, good), amount);
+  for (const { good, amount } of goods) stockIn(s, d, goodId(s, good), amount);
   const n = s.dNetwork[d]!;
   for (const { good, min, max } of lines) setLine(s, n, goodId(s, good), min, max);
   return { site: s.dSite[d]!, doorstep: openSite(s, ctx, col, row) };
@@ -1188,7 +1282,7 @@ function removeDepot(s: LogisticsState, ctx: Ctx, d: number, ruin = false): void
       s.pState[p] = Porter.Gone;
     } else if (st === Porter.Collect && s.pSource[p] === d) {
       // On the way to a unit in the removed store: back on the shelf, to go where the rest of the stock goes.
-      add(s.dStock, d, s.pGood[p]!, 1);
+      stockIn(s, d, s.pGood[p]!, 1, carriedDay(s, p));
       s.pSource[p] = -1;
       if (s.pDestKind[p] === DEST_SITE) reopen(s, s.pDest[p]!, s.pGood[p]!);
       else {
@@ -1221,6 +1315,8 @@ function removeDepot(s: LogisticsState, ctx: Ctx, d: number, ruin = false): void
   ctx.emit('network/depotRemoved', { site: s.dSite[d]! });
   const left = s.dStock[d]!;
   s.dStock[d] = [];
+  const batches = s.fresh?.stores[d] ?? [];
+  if (s.fresh?.stores[d]) s.fresh.stores[d] = [];
   s.dIncoming[d] = [];
   if (s.dRule) s.dRule[d] = [];
   if (s.dOver?.[d]) s.dOver[d] = 0;
@@ -1229,7 +1325,11 @@ function removeDepot(s: LogisticsState, ctx: Ctx, d: number, ruin = false): void
   const site = s.dSite[d]!;
   if (ruin) {
     left.forEach((n, g) => {
-      if (n > 0) add(s.sPile, site, g, n);
+      if (n <= 0) return;
+      if (!s.fresh?.keeps[g]) add(s.sPile, site, g, n);
+      else
+        for (let i = 0; i < (batches[g]?.length ?? 0); i += 2)
+          pileIn(s, site, g, batches[g]![i + 1]!, batches[g]![i]);
     });
     ctx.emit('construction/demolished', { site, kind });
   } else removeSite(s, ctx, site);
@@ -1258,7 +1358,7 @@ function cancelUpgrade(s: LogisticsState, ctx: Ctx, d: number): void {
   if (!need || need.length === 0 || s.dLevel[d]! < 0) return;
   upgradeCostOf(s, ctx, d).forEach((c, i) => {
     const g = goodId(s, c.good);
-    if (c.amount - need[i]! > 0) add(s.dStock, d, g, c.amount - need[i]!);
+    if (c.amount - need[i]! > 0) stockIn(s, d, g, c.amount - need[i]!);
     let left = need[i]!;
     for (let r = s.rSite.length - 1; r >= 0 && left > 0; r--) {
       if (s.rSite[r] !== s.dSite[d] || s.rGood[r] !== g) continue;
@@ -1409,7 +1509,10 @@ function startFetch(
 function linkCost(s: LogisticsState, a: number, b: number): number {
   const ab = s.fields[a]?.costAt(s.dCol[b]!, s.dRow[b]!) ?? -1;
   const ba = s.fields[b]?.costAt(s.dCol[a]!, s.dRow[a]!) ?? -1;
-  if (ab < 0 || ba < 0) return -1;
+  // A way that goes round something may lie outside the smaller depot's field
+  // only; it can be walked both ways all the same.
+  if (ab < 0) return ba;
+  if (ba < 0) return ab;
   return Math.floor((ab + ba) / 2);
 }
 
@@ -1609,7 +1712,7 @@ function dispatch(
   final: number,
   leg: Int32Array,
 ): void {
-  add(s.dStock, store, g, -1);
+  carry(s, p, stockOut(s, store, g));
   s.pGood[p] = g;
   s.pDestKind[p] = destKind;
   s.pDest[p] = dest;
@@ -1917,7 +2020,7 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
       if (s.rSite[i] === s.dSite[d]) {
         const g = s.rGood[i]!;
         while (s.rOpen[i]! > 0 && val(s.dStock, d, g) > 0) {
-          add(s.dStock, d, g, -1);
+          stockOut(s, d, g);
           s.rOpen[i]!--;
           ctx.emit('network/delivered', { site: s.dSite[d]!, good: s.goods[g]!, amount: 1 });
         }
@@ -2101,7 +2204,7 @@ function arrive(s: LogisticsState, ctx: Ctx, p: number): void {
         goHome(s, ctx, p);
         return;
       }
-      add(s.sPile, src, g, -1);
+      carry(s, p, pileOut(s, src, g));
       ctx.emit('network/pickedUp', { site: src, good: s.goods[g]!, amount: 1 });
       // The last of a torn-down building's pile: the site goes.
       if (s.sAlive[src] === 2 && sum(s.sPile[src]!) <= 0) removeSite(s, ctx, src);
@@ -2133,7 +2236,7 @@ function arrive(s: LogisticsState, ctx: Ctx, p: number): void {
         return;
       }
       add(s.dIncoming, dest, g, -1);
-      add(s.dStock, dest, g, 1);
+      stockIn(s, dest, g, 1, carriedDay(s, p));
       if (s.pFinal[p]! >= 0) add(s.dInbound, s.pFinal[p]!, g, -1);
       if (dest === s.pDepot[p]) goIdle(s, p);
       else goHome(s, ctx, p);
@@ -2382,6 +2485,8 @@ export interface LogisticsSnapshot {
   /** Walking porters: col, row, good index (-1 = empty hands), porter id, per porter. */
   porters: Int32Array;
   goods: string[];
+  /** Goods that go bad in store, and after how many days. */
+  keeps?: Record<string, number>;
   /** Doorstep piles: col, row, good index, amount. */
   piles: Int32Array;
   /** Per depot level (index = level reached): the milestone it still waits for, or "". */
@@ -2609,7 +2714,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
         },
         offer(site, good, amount) {
           if (!s.sAlive[site] || !isInt(amount) || amount <= 0) return;
-          add(s.sPile, site, goodId(s, good), amount);
+          pileIn(s, site, goodId(s, good), amount);
         },
         take(network, good, amount) {
           const g = s.goodIndex.get(good);
@@ -2618,11 +2723,12 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
           for (const d of s.netDepots.get(network) ?? []) {
             const n = Math.min(left, Math.max(0, val(s.dStock, d, g)));
             if (n === 0) continue;
-            add(s.dStock, d, g, -n);
+            stockOut(s, d, g, n);
             left -= n;
           }
           return amount - left;
         },
+        spoil: (keeps, day) => spoil(s, ctx, keeps, day),
         dropIn: (site, good) =>
           isInt(site) && site >= 0 && site < s.sCol.length ? dropIn(s, ctx, site, good) : 0,
         stationPorters(site, count) {
@@ -2943,14 +3049,14 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       const g = goodId(s, o['good']);
       let left = o['amount'];
       if (left < 0) {
-        add(s.dStock, members[0]!, g, Math.max(-val(s.dStock, members[0]!, g), left));
+        stockOut(s, members[0]!, g, Math.min(val(s.dStock, members[0]!, g), -left));
         return;
       }
       for (const e of members) {
         if (left === 0) break;
         const room = level(s, ctx, e).storage - sum(s.dStock[e]) - sum(s.dIncoming[e]);
         const n = Math.min(left, Math.max(0, room));
-        add(s.dStock, e, g, n);
+        stockIn(s, e, g, n);
         left -= n;
       }
     },
@@ -2971,7 +3077,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
         left -= n;
       });
       // More than was asked for (it can't be, but never lose a unit): into stock.
-      if (left > 0) add(s.dStock, d, goodId(s, good), left);
+      if (left > 0) stockIn(s, d, goodId(s, good), left);
       if (need.every((n) => n === 0)) {
         s.dUp[d] = [];
         levelUp(s, ctx, d);
@@ -3142,6 +3248,11 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       }),
     );
     if (rules.length > 0) ints(rules);
+    // Likewise only depot sites nobody found a way to.
+    if (s.noWay && s.noWay.size > 0) {
+      h.string('noWay');
+      for (const k of [...s.noWay.keys()].sort((a, b) => a - b)) h.f64(k).i32(s.noWay.get(k)!);
+    }
     // Likewise only stores being emptied because they got too full.
     if (s.dOver?.includes(1)) {
       h.string('over');
@@ -3172,6 +3283,18 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
     if (s.drops && s.drops.length > 0) {
       h.string('drops');
       ints(s.drops);
+    }
+    // Only games where goods in store go bad.
+    if (s.fresh) {
+      h.string('fresh').i32(s.fresh.day);
+      for (const list of [s.fresh.keeps, s.fresh.carried, s.fresh.drops]) ints(list);
+      for (const batches of [s.fresh.stores, s.fresh.piles]) {
+        h.u32(batches.length);
+        for (const goods of batches) {
+          h.u32(goods.length);
+          for (const row of goods) ints(row);
+        }
+      }
     }
     // Only games with sites on lost land.
     if (s.sHalt && s.sHalt.length > 0) {
@@ -3566,6 +3689,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       building,
       porters: Int32Array.from(walking),
       goods: [...s.goods],
+      keeps: Object.fromEntries((s.fresh?.keeps ?? []).flatMap((n, g) => (n > 0 ? [[s.goods[g]!, n]] : []))),
       piles: Int32Array.from(piles),
       upgradeNeeds: ctx.config.upgradeMilestones.map((_, level) => levelWaitsFor(s, ctx, level) ?? ''),
     };
