@@ -5,6 +5,8 @@ hat(p, kind, rng, v):  origin = the settler socket `hat` (head centre + HAT_Z, a
     Every hat carries a player-colour part (band, trim or the whole cap) so the owner reads in a crowd.
 tool(p, kind, rng, v): origin = the right-hand grip, handle along +z, the working edge toward -y.
 shield(p, kind, rng, v): origin = its inner side, against the wearer's back, the painted face toward +y.
+cloak(p, rng, v): origin as the shield's; hangs from a fur collar round the neck.
+Raiders belong to nobody: their hat, club and cloak are the only props without a player colour.
 """
 import math
 from mathutils import Vector
@@ -146,8 +148,50 @@ def _hat(p, kind, r, v):
                 for i in range(n)]
         for i in range(n):
             p.limb(ring[i], ring[(i + 1) % n], .019, .019, seg=5, colour=PLAYER)
+    elif kind == "raider":      # no player colour: a horned leather cap with a fur brim, or a shaggy fur hood
+        fur = raider_fur(j(0, 1))
+        hc = Vector((0, 0, -HAT_LIFT + .02))     # the head's centre in this frame
+        if v % 2 == 0:
+            lth = mix(C["boots"], C["soot"], j(.35, .6))
+            p.sphere(HAT_R + .03, loc=(0, .008, .005), scale=(1, 1.04, .88), colour=lth, u=12, vv=7)
+            p.limb((0, -.155, .02), (0, .0, .155), .02, .02, seg=5, colour=C["iron"])           # iron strap
+            n = 11                               # shaggy brim, open over the eyes
+            for i in range(n):
+                a = i / n * math.tau
+                d = Vector((math.sin(a), math.cos(a), 0))
+                front = d.y < -.7
+                p.limb(d * (HAT_R + .02) + Vector((0, 0, .035)),
+                       d * (HAT_R + .065) + Vector((0, 0, .0 if front else -.075 - .02 * (i % 2))),
+                       .05, .012, seg=5, colour=mul(fur, .9 + .2 * (i % 2)))
+            for sx in (-1, 1):                   # horns: out, then up
+                pts = [((sx * .13, 0, .05), .042), ((sx * .215, -.005, .085), .036),
+                       ((sx * .262, -.015, .16), .024), ((sx * .258, -.03, .245), .004)]
+                for i, ((a, ra), (b, rb)) in enumerate(zip(pts, pts[1:])):
+                    p.limb(a, b, ra, rb, seg=6, colour=mix(C["hide"], C["plaster"], .35 + .25 * i))
+        else:
+            p.sphere(.188, loc=hc + Vector((0, .05, .005)), scale=(1.06, 1, 1.05), colour=fur, u=12, vv=8)
+            for ring, (z, rad, k) in enumerate(((.13, .15, 6), (.02, .195, 8), (-.09, .18, 7))):   # hanging tufts
+                for i in range(k):
+                    a = (i + .5 * (ring % 2)) / k * math.pi * 1.3 - math.pi * .65
+                    d = Vector((math.sin(a), math.cos(a), 0))
+                    top = hc + Vector((0, .05, z)) + d * (rad - .03)
+                    p.limb(top, top + d * .055 + Vector((0, 0, -.085)), .05, .006, seg=5,
+                           colour=mul(fur, .82 + .16 * ((i + ring) % 3)))
+            for i in range(9):                   # ragged edge round the face
+                a = (i / 8 - .5) * math.pi * 1.45
+                q = hc + Vector((.165 * math.sin(a), -.06, .01 + .172 * math.cos(a)))
+                p.limb(q, q + Vector((.05 * math.sin(a), -.045, .045 * math.cos(a) - .015)), .04, .006, seg=5,
+                       colour=mul(fur, 1.25))
+            for sx in (-1, 1):                   # the animal's ears
+                p.limb(hc + Vector((sx * .105, .0, .15)), hc + Vector((sx * .15, -.01, .265)), .05, .008, seg=5,
+                       colour=mul(fur, .85))
     else:
         raise ValueError(kind)
+
+
+def raider_fur(k):
+    """Dark, dirty fur, between brown and grey."""
+    return mix(mix(C["boots"], C["soot"], .35), C["stone_dark"], .1 + .22 * k)
 
 
 def tool(p, kind, r, v):
@@ -270,6 +314,25 @@ def tool(p, kind, r, v):
                  (w, -.014, tip + L * m)], (0, .028, 0), steel)
         if v % 2:
             p.limb((-.07, 0, tip + L + .03), (.07, 0, tip + L + .03), .013, .013, seg=5, colour=C["iron"])
+    elif kind == "club":    # a crooked, knotted club. The head is at -z like the spear's, so both fight with one
+        # clip and it is carried head up. It bends toward +x (away from the wearer's head) as it goes up.
+        bark = mix(C["bark"], C["beam"], j(.2, .7))
+        pts = [((0, 0, .17), .026), ((0, 0, -.1), .03), ((.035, .0, -.25), .05), ((.075, .012, -.38), .078),
+               ((.09, .0, -.5), .072)]
+        for (a, ra), (b, rb) in zip(pts, pts[1:]):
+            p.limb(a, b, ra, rb, seg=8, colour=bark)
+        p.sphere(.074, loc=pts[-1][0], scale=(1, 1, .6), colour=mul(bark, .85), u=8, vv=5)
+        p.sphere(.034, loc=(0, 0, .17), colour=mul(bark, .85), u=6, vv=4)                         # pommel knot
+        p.limb((0, 0, .06), (0, 0, -.07), .036, .036, seg=6, colour=C["leather"])                 # grip wrap
+        for a, z, x, rad in ((.6, -.3, .05, .05), (2.7, -.41, .082, .068), (4.6, -.35, .066, .06)):   # knots
+            p.sphere(.034, loc=(x + rad * math.cos(a), rad * math.sin(a), z), colour=mul(bark, .8), u=6, vv=4)
+        p.limb((.079, .009, -.41), (.087, .004, -.46), .088, .086, seg=8, colour=C["iron"])       # iron band
+        if v % 2:       # spikes through the band
+            for i in range(5):
+                a = i / 5 * math.tau
+                d = Vector((math.cos(a), math.sin(a), 0))
+                c = Vector((.083, .006, -.435))
+                p.limb(c + d * .07, c + d * .12, .02, .003, seg=5, colour=C["iron_light"])
     elif kind == "horn":    # watchman's signal horn, held by the middle: bell forward and up, strap hanging
         bone = mix(C["plaster"], C["hide"], j(.15, .4))
         curl = .03 * (v % 2)                                  # odd variants curl up more
@@ -307,6 +370,40 @@ def shield(p, kind, r, v):
                        colour=C["iron"])
     p.sphere(.052, loc=(0, .06, 0), scale=(1, .8, 1), colour=C["iron_light"], u=10, vv=6)      # boss
     p.limb((-.09, -.006, 0), (.09, -.006, 0), .012, .012, seg=4, colour=C["leather"])          # inner strap
+
+
+def cloak(p, r, v):
+    """Raider's hide cloak: a fur collar round the neck, a ragged hide down the back to the thighs.
+    Origin = between the shoulder blades (`back` socket), +y away from the wearer."""
+    from parts.raiders import rag_red, sheet
+    fur = raider_fur(r.uniform(0, 1))
+    hide = mix(mix(C["hide"], C["boots"], r.uniform(.5, .75)), C["stone_dark"], .15)
+    ax = Vector((0, -.15, 0))                    # the torso's axis
+    jag = [r.uniform(-.035, .035) for _ in range(9)]
+    nu = 8
+
+    def f(u, w):
+        a = (u - .5) * 2.75
+        rad = .185 + .075 * w
+        z = .1 - .37 * w
+        if w > .99:
+            z += jag[round(u * nu)] + (.03 if round(u * nu) % 2 else -.02)
+        return ax + Vector((rad * math.sin(a) * 1.12, rad * math.cos(a), z))
+    sheet(p, f, nu, 3, lambda co, n: mix(hide, C["soot"], .35 * kit.smooth(-.1, -.3, co.z)), inner=C["soot"], th=.018)
+    n = 9                                        # collar: thick fur rolls, closed at the throat
+    pts = [ax + Vector((.165 * math.sin(i / n * math.tau), .135 * math.cos(i / n * math.tau),
+                        .1 + .012 * math.cos(i / n * math.tau))) for i in range(n)]
+    for i in range(n):
+        p.limb(pts[i], pts[(i + 1) % n], .056, .05, seg=6, colour=mul(fur, .85 + .2 * (i % 2)))
+    for i in range(6):                           # tufts over the shoulders and back
+        a = (i / 5 - .5) * 2.9
+        d = Vector((math.sin(a), math.cos(a) * .85, 0))
+        q = ax + d * .175 + Vector((0, 0, .105))
+        p.limb(q, q + d * .055 + Vector((0, 0, -.1)), .05, .006, seg=5, colour=mul(fur, .8 + .2 * (i % 2)))
+    if v % 2:                                    # a dark-red patch, the camp's rag colour
+        p.box((.12, .012, .1), loc=(.03, .1, -.1), rot=(-.2, 0, .12), colour=rag_red(.3), wobble=W)
+    else:                                        # bone toggle at the throat
+        p.limb((-.05, -.34, .09), (.05, -.34, .1), .016, .016, seg=5, colour=C["plaster"])
 
 
 def _lift(b):

@@ -43,7 +43,16 @@ CLIPS = [  # name, pose fn of t in [0,1), frames, fps, loop, world units travell
     ("work-saw",    S.pose_saw,        10, 10, True, 0.0),
     ("stand-guard", S.pose_stand_guard, 24, 6, True, 0.0),
     ("march",       S.pose_march,      16, 16, True, 4 * .13 * build.SCALE),
+    ("attack",      S.pose_attack,     20, 20, True, 0.0),
+    ("hit",         S.pose_hit,        8,  20, False, 0.0),
+    ("fall",        S.pose_fall,       20, 20, False, 0.0),
 ]
+
+
+def clip_time(k, frames, loop):
+    """Pose time of frame k. A loop's last frame leads back into its first; a clip played once ends on its end pose."""
+    return k / frames if loop else k / (frames - 1)
+
 P = Matrix(((1, 0, 0), (0, 0, 1), (0, -1, 0)))   # Blender (z up) -> glTF (y up)
 
 
@@ -107,7 +116,7 @@ def bake(meta, v, out):
         clips.append({"name": name, "firstRow": row, "frames": frames, "fps": fps, "loop": loop,
                       **({"unitsPerLoop": round(travel, 4)} if travel else {})})
         for k in range(frames):
-            bm, sk = frame_mesh(meta, v, fn(k / frames))
+            bm, sk = frame_mesh(meta, v, fn(clip_time(k, frames, loop)))
             assert len(bm.verts) == len(rest.verts), f"{name} frame {k}: topology changed"
             rp = np.ones((n, 4), "<f4"); rn = np.zeros((n, 4), "<f4")
             for g in range(n):
@@ -148,7 +157,9 @@ def sheet(meta, out, sheet_dir):
     files = []
     for c in js["clips"]:
         results = []
-        for k in range(0, c["frames"], max(1, c["frames"] // 6))[:6]:
+        shown = range(0, c["frames"], max(1, c["frames"] // 6))[:6] if c["loop"] else \
+            [round(i * (c["frames"] - 1) / 5) for i in range(6)]      # a clip played once: up to its end pose
+        for k in shown:
             b = bm0.copy()
             b.verts.ensure_lookup_table()
             fr = pos[c["firstRow"] + k]

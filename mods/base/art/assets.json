@@ -3710,6 +3710,35 @@
    "meshHash": "eda9378779c761c8",
    "maxStage": 5
   },
+  "cloak-hide": {
+   "id": "cloak-hide",
+   "kind": "prop",
+   "variants": [
+    {
+     "file": "models/cloak-hide/v0.glb",
+     "tris": 432,
+     "bounds": {
+      "min": [-0.1428, -0.1583, -0.055],
+      "max": [0.1428, 0.084, 0.1776]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/cloak-hide/v1.glb",
+     "tris": 428,
+     "bounds": {
+      "min": [-0.1428, -0.1575, -0.0614],
+      "max": [0.1428, 0.084, 0.1627]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Cloak (hide)",
+   "attach": "back",
+   "source": "art/assets/settlers/tools/cloak-hide.py",
+   "reference": "art/reference/cloak-hide.jpg",
+   "meshHash": "4a7952d32e80c33d"
+  },
   "cloth": {
    "id": "cloth",
    "kind": "good",
@@ -7835,6 +7864,35 @@
    "source": "art/assets/settlers/hats/hat-miner.py",
    "reference": "art/reference/hat-miner.jpg",
    "meshHash": "32fd56a6cf914dfe"
+  },
+  "hat-raider": {
+   "id": "hat-raider",
+   "kind": "prop",
+   "variants": [
+    {
+     "file": "models/hat-raider/v0.glb",
+     "tris": 456,
+     "bounds": {
+      "min": [-0.1426, -0.0063, -0.1041],
+      "max": [0.1426, 0.1854, 0.098]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/hat-raider/v1.glb",
+     "tris": 680,
+     "bounds": {
+      "min": [-0.1099, -0.0862, -0.1339],
+      "max": [0.1099, 0.144, 0.069]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Hat (raider)",
+   "attach": "hat",
+   "source": "art/assets/settlers/hats/hat-raider.py",
+   "reference": "art/reference/hat-raider.jpg",
+   "meshHash": "0caead1f7370709c"
   },
   "hat-smith": {
    "id": "hat-smith",
@@ -17759,6 +17817,35 @@
    "source": "art/assets/settlers/tools/tool-axe.py",
    "reference": "art/reference/tool-axe.jpg",
    "meshHash": "cb5cd4e87ad276d5"
+  },
+  "tool-club": {
+   "id": "tool-club",
+   "kind": "prop",
+   "variants": [
+    {
+     "file": "models/tool-club/v0.glb",
+     "tris": 368,
+     "bounds": {
+      "min": [-0.0156, -0.2722, -0.0471],
+      "max": [0.085, 0.102, 0.0468]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tool-club/v1.glb",
+     "tris": 448,
+     "bounds": {
+      "min": [-0.0156, -0.2722, -0.0605],
+      "max": [0.1015, 0.102, 0.0545]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Tool (club)",
+   "attach": "tool",
+   "source": "art/assets/settlers/tools/tool-club.py",
+   "reference": "art/reference/tool-club.jpg",
+   "meshHash": "0a2ed97f9458058d"
   },
   "tool-hammer": {
    "id": "tool-hammer",

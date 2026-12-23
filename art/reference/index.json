@@ -103,6 +103,10 @@
   "meshHash": "eda9378779c761c8",
   "image": "clay-pit.jpg"
  },
+ "cloak-hide": {
+  "meshHash": "4a7952d32e80c33d",
+  "image": "cloak-hide.jpg"
+ },
  "cloth": {
   "meshHash": "125d7442c43dc8d8",
   "image": "cloth.jpg"
@@ -254,6 +258,10 @@
  "hat-miner": {
   "meshHash": "32fd56a6cf914dfe",
   "image": "hat-miner.jpg"
+ },
+ "hat-raider": {
+  "meshHash": "0caead1f7370709c",
+  "image": "hat-raider.jpg"
  },
  "hat-smith": {
   "meshHash": "279fab031860c969",
@@ -546,6 +554,10 @@
  "tool-axe": {
   "meshHash": "cb5cd4e87ad276d5",
   "image": "tool-axe.jpg"
+ },
+ "tool-club": {
+  "meshHash": "0a2ed97f9458058d",
+  "image": "tool-club.jpg"
  },
  "tool-hammer": {
   "meshHash": "5a2608482d0764f6",
