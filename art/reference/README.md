@@ -101,6 +101,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![forester](forester.jpg)
 
+### Guard tower (`guard-tower`)
+
+![guard-tower](guard-tower.jpg)
+
 ### House (level 0) (`house-0`)
 
 ![house-0](house-0.jpg)

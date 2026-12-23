@@ -105,15 +105,6 @@
         "sign": "log_end"
       }
     },
-    "guard-tower": {
-      "$note": "Stand-in: a tall narrow hut until the guard tower has a model of its own (with an icon).",
-      "placeholder": {
-        "shape": "house",
-        "roof": "thatch",
-        "sign": "log_end",
-        "size": [1.5, 3.4, 1.5]
-      }
-    },
     "watchtower": {
       "$note": "Stand-in: a taller, broader tower than the guard tower's until it has a model of its own.",
       "placeholder": {

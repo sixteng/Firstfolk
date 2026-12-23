@@ -7077,6 +7077,232 @@
    "reference": "art/reference/grass-tuft.jpg",
    "meshHash": "786bea5ab59c439b"
   },
+  "guard-tower": {
+   "id": "guard-tower",
+   "kind": "building",
+   "size": "small",
+   "variants": [
+    {
+     "file": "models/guard-tower/v0.glb",
+     "tris": 5544,
+     "bounds": {
+      "min": [-1.0077, -0.0409, -0.7809],
+      "max": [0.8979, 3.8278, 1.0975]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.12, 0.0, 0.5755],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.12, 0.0, 1.0755],
+       "yaw": 0.0
+      },
+      "socket_glow_0": {
+       "pos": [0.0, 1.8236, -0.0],
+       "yaw": 0.0
+      },
+      "socket_guard_0": {
+       "pos": [-0.15, 1.8186, 0.38],
+       "yaw": 0.0
+      },
+      "socket_guard_1": {
+       "pos": [0.15, 1.8186, -0.38],
+       "yaw": 3.1416
+      },
+      "socket_hub_0": {
+       "pos": [0.0, 3.6903, -0.0],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/guard-tower/v1.glb",
+     "tris": 5432,
+     "bounds": {
+      "min": [-0.8972, -0.0404, -0.9487],
+      "max": [1.0094, 3.7342, 1.0999]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.12, 0.0, 0.5772],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.12, 0.0, 1.0772],
+       "yaw": -0.0
+      },
+      "socket_glow_0": {
+       "pos": [-0.0, 1.7559, -0.0],
+       "yaw": -0.0
+      },
+      "socket_guard_0": {
+       "pos": [0.15, 1.7509, 0.38],
+       "yaw": -0.0
+      },
+      "socket_guard_1": {
+       "pos": [-0.15, 1.7509, -0.38],
+       "yaw": -3.1416
+      },
+      "socket_hub_0": {
+       "pos": [-0.0, 3.5967, -0.0],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/guard-tower/v2.glb",
+     "tris": 5804,
+     "bounds": {
+      "min": [-1.0251, -0.0494, -0.7983],
+      "max": [0.9128, 3.7803, 1.106]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.12, 0.0, 0.5929],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.12, 0.0, 1.0929],
+       "yaw": 0.0
+      },
+      "socket_glow_0": {
+       "pos": [0.0, 1.7841, -0.0],
+       "yaw": 0.0
+      },
+      "socket_guard_0": {
+       "pos": [-0.15, 1.7791, 0.38],
+       "yaw": 0.0
+      },
+      "socket_guard_1": {
+       "pos": [0.15, 1.7791, -0.38],
+       "yaw": 3.1416
+      },
+      "socket_hub_0": {
+       "pos": [0.0, 3.6428, -0.0],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/guard-tower/v3.glb",
+     "tris": 5520,
+     "bounds": {
+      "min": [-0.8975, -0.0447, -0.8325],
+      "max": [1.0097, 3.7616, 1.098]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.12, 0.0, 0.5775],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.12, 0.0, 1.0775],
+       "yaw": -0.0
+      },
+      "socket_glow_0": {
+       "pos": [-0.0, 1.7561, -0.0],
+       "yaw": -0.0
+      },
+      "socket_guard_0": {
+       "pos": [0.15, 1.7511, 0.38],
+       "yaw": -0.0
+      },
+      "socket_guard_1": {
+       "pos": [-0.15, 1.7511, -0.38],
+       "yaw": -3.1416
+      },
+      "socket_hub_0": {
+       "pos": [-0.0, 3.6241, -0.0],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/guard-tower/v4.glb",
+     "tris": 5456,
+     "bounds": {
+      "min": [-1.0167, -0.0355, -0.7899],
+      "max": [0.9053, 3.8119, 1.1066]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.12, 0.0, 0.5845],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.12, 0.0, 1.0845],
+       "yaw": 0.0
+      },
+      "socket_glow_0": {
+       "pos": [0.0, 1.7935, -0.0],
+       "yaw": 0.0
+      },
+      "socket_guard_0": {
+       "pos": [-0.15, 1.7885, 0.38],
+       "yaw": 0.0
+      },
+      "socket_guard_1": {
+       "pos": [0.15, 1.7885, -0.38],
+       "yaw": 3.1416
+      },
+      "socket_hub_0": {
+       "pos": [0.0, 3.6744, -0.0],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/guard-tower/v5.glb",
+     "tris": 5780,
+     "bounds": {
+      "min": [-0.9074, -0.0388, -0.8445],
+      "max": [1.0217, 3.8021, 1.1081]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.12, 0.0, 0.5895],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.12, 0.0, 1.0895],
+       "yaw": -0.0
+      },
+      "socket_glow_0": {
+       "pos": [-0.0, 1.7977, -0.0],
+       "yaw": -0.0
+      },
+      "socket_guard_0": {
+       "pos": [0.15, 1.7927, 0.38],
+       "yaw": -0.0
+      },
+      "socket_guard_1": {
+       "pos": [-0.15, 1.7927, -0.38],
+       "yaw": -3.1416
+      },
+      "socket_hub_0": {
+       "pos": [-0.0, 3.6646, -0.0],
+       "yaw": -0.0
+      }
+     }
+    }
+   ],
+   "name": "Guard tower",
+   "no_stock": true,
+   "effects": {
+    "glow_0": {
+     "radius": 0.5
+    },
+    "hub_0": {
+     "motion": "windward",
+     "sway": 0.3
+    }
+   },
+   "source": "art/assets/buildings/guard-tower.py",
+   "reference": "art/reference/guard-tower.jpg",
+   "meshHash": "b4a4032b9b957156",
+   "maxStage": 5
+  },
   "hat-baker": {
    "id": "hat-baker",
    "kind": "prop",
