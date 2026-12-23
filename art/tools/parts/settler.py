@@ -12,6 +12,8 @@ position-dependent noise (no box wobble, no sphere jitter): a frame must differ 
 Hats and tools are separate props (hat-*, tool-*). Their origin is the attach point:
   hat:  origin = the `hat` socket (head centre + HAT_Z), crown up (+z), front -y; band at HAT_LIFT.
   tool: origin = the right-hand grip, handle along +z, the working edge/face toward -y.
+  back: origin = between the shoulder blades, on the torso; things slung there face +y (backwards).
+        Only in the VAT json: the exported settler.glb has no node for it.
 """
 import math
 from mathutils import Vector, Matrix, Quaternion
@@ -422,6 +424,42 @@ def pose_mow(t):
     return ps
 
 
+STAND_GUARD = [  # the head only: ahead, a slow look left, a slow look right, back
+    (0.0, {"look": 0.0}), (.1, {"look": 0.0}), (.3, {"look": .7}), (.45, {"look": .7}),
+    (.75, {"look": -.7}), (.9, {"look": -.7}),
+]
+
+
+def pose_stand_guard(t):
+    """Standing watch: feet apart, the spear upright at the right side with its butt on the ground, the left
+    fist on the belt, the head slowly turning. The tool grip stays put, so a grounded spear doesn't slide."""
+    ps = pose_rest()
+    b = math.sin(2 * math.pi * t)
+    ps["feet"] = [(-.11, .01, 0, 0), (.11, -.02, 0, 0)]
+    ps["lean"] = -.02
+    ps["look"] = _keys(t, STAND_GUARD)["look"]
+    ps["head"] = -.03 + .02 * b
+    ps["hands"] = [(-.24, -.08, -.02), (.2, -.09, .04 + .004 * b)]
+    ps["elbow"] = [(-1, .5, -.2), (1, .5, .1)]
+    ps["tool"] = ((0, 0, -1), (0, -1, 0))
+    return ps
+
+
+def pose_march(t):
+    """Walking upright with a spear sloped over the right shoulder, the left arm swinging."""
+    ps = pose_rest()
+    ph = 2 * math.pi * t
+    _walk_legs(ps, ph)
+    sw = math.cos(ph)
+    bob = .006 * math.sin(2 * ph)
+    ps["lean"] = .02
+    ps["twist"] = .04 * sw
+    ps["hands"] = [(-.21, -.17, .2 + bob), (.19, -.15 * sw - .02, .04 * abs(sw))]
+    ps["elbow"] = [(-.7, .6, -.8), (.3, 1, -.2)]
+    ps["tool"] = ((.1, -.75, -.72), (0, -.7, .7))
+    return ps
+
+
 def pose_saw(t=0.0):
     """Sawing a log in front with a frame saw: push and pull along the blade (sawmill).
     Hands and blade are kept where the first (static) saw pose had them in the world; the body now
@@ -447,7 +485,8 @@ def pose_saw(t=0.0):
 POSES = {"rest": lambda t: pose_rest(), "idle": pose_idle, "walk": pose_walk, "walk-carry": pose_walk_carry,
          "work": pose_chop, "work-hammer": pose_hammer, "work-prospect": pose_prospect,
          "work-dig": pose_dig, "work-stir": pose_stir, "work-knead": pose_knead,
-         "work-carry-sack": pose_carry_sack, "work-tend": pose_tend, "work-mow": pose_mow, "work-saw": pose_saw}
+         "work-carry-sack": pose_carry_sack, "work-tend": pose_tend, "work-mow": pose_mow, "work-saw": pose_saw,
+         "stand-guard": pose_stand_guard, "march": pose_march}
 
 
 # ---------------------------------------------------------------- body
@@ -516,7 +555,7 @@ def draw(p, lk, ps, extra=None):
     hc = hip + Vector((0, 0, shz + .19))
     _head(p, lk, hc)
     head_verts = since(p, hb)
-    Hm = Matrix.Translation(neck) @ rot_x(ps["head"]).to_4x4() @ Matrix.Translation(-neck)
+    Hm = Matrix.Translation(neck) @ (rot_z(ps.get("look", 0.0)) @ rot_x(ps["head"])).to_4x4() @ Matrix.Translation(-neck)
     xform(p, head_verts, Hm)
 
     socks = {}
@@ -535,6 +574,7 @@ def draw(p, lk, ps, extra=None):
     hands = [Vector(x) for x in ps["hands"]]
     mid = hip + (hands[0] + hands[1]) / 2
     socks["carry"] = (mid + Vector((0, -.03, -.05)), Matrix.Identity(3))
+    socks["back"] = (hip + Vector((0, .15 * ws, .15 * hs)), rot_x(-.12))   # between the shoulder blades, on the torso
     socks["hat"] = (Hm @ (hc + Vector((0, 0, HAT_Z))), Hm.to_3x3())
     if extra:
         extra(p, socks)

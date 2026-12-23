@@ -503,6 +503,17 @@
     },
     "fisher": {
       "work": "work-tend"
+    },
+    "soldier": {
+      "hat": "hat-soldier",
+      "tool": "tool-spear",
+      "back": "shield-round",
+      "work": "stand-guard"
+    },
+    "guard": {
+      "hat": "hat-guard",
+      "tool": "tool-horn",
+      "work": "stand-guard"
     }
   },
   "goods": {

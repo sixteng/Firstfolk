@@ -627,6 +627,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![hat-farmer](hat-farmer.jpg)
 
+### Hat (guard) (`hat-guard`)
+
+![hat-guard](hat-guard.jpg)
+
 ### Hat (miller) (`hat-miller`)
 
 ![hat-miller](hat-miller.jpg)
@@ -638,6 +642,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 ### Hat (smith) (`hat-smith`)
 
 ![hat-smith](hat-smith.jpg)
+
+### Hat (soldier) (`hat-soldier`)
+
+![hat-soldier](hat-soldier.jpg)
 
 ### Hat (stonecutter) (`hat-stonecutter`)
 
@@ -651,6 +659,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![lantern](lantern.jpg)
 
+### Shield (round) (`shield-round`)
+
+![shield-round](shield-round.jpg)
+
 ### Tool (axe) (`tool-axe`)
 
 ![tool-axe](tool-axe.jpg)
@@ -658,6 +670,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 ### Tool (hammer) (`tool-hammer`)
 
 ![tool-hammer](tool-hammer.jpg)
+
+### Tool (horn) (`tool-horn`)
+
+![tool-horn](tool-horn.jpg)
 
 ### Tool (paddle) (`tool-paddle`)
 
@@ -682,6 +698,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 ### Tool (spade) (`tool-spade`)
 
 ![tool-spade](tool-spade.jpg)
+
+### Tool (spear) (`tool-spear`)
+
+![tool-spear](tool-spear.jpg)
 
 ### Tool (tongs) (`tool-tongs`)
 

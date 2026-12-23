@@ -7,7 +7,7 @@
   through after_export whenever it exports the settler. After changing only poses or clips (the rest
   mesh unchanged, so build.py skips the export), run `python art/tools/vat.py` or build with --force-export.
 - Sockets: `carry` (bottom of a good held in both hands in front), `hat` (top of the head),
-  `tool` (right-hand grip). Their per-frame positions and rotations are in the VAT json.
+  `tool` (right-hand grip); in the VAT json also `back` (a slung shield). Their per-frame positions and rotations are in the VAT json.
 """
 import parts.settler as S
 
@@ -26,6 +26,8 @@ META = {
         "miner":       {"hat": "hat-miner",       "tool": "tool-pick"},
         "baker":       {"hat": "hat-baker",       "tool": None},
         "sawyer":      {"hat": "hat-builder",     "tool": "tool-saw"},
+        "soldier":     {"hat": "hat-soldier",     "tool": "tool-spear", "back": "shield-round"},
+        "guard":       {"hat": "hat-guard",       "tool": "tool-horn"},
     },
 }
 
@@ -34,6 +36,8 @@ def build(a, pose=None):
     lk = S.look(a.variant, a.rng)
     socks = S.draw(a.p, lk, pose or S.pose_idle(0))
     for k, (pos, rot) in socks.items():
+        if k == "back":      # baked into vat.json only (see parts/settler.py)
+            continue
         a.socket(k, pos, S.yaw_of(rot))
     S.mark_vids(a.p)
     return socks

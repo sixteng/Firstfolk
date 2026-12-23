@@ -235,6 +235,10 @@
   "meshHash": "dd507eb7d67b59a7",
   "image": "hat-farmer.jpg"
  },
+ "hat-guard": {
+  "meshHash": "310dabe436597843",
+  "image": "hat-guard.jpg"
+ },
  "hat-miller": {
   "meshHash": "9b6c4e2cda0bd746",
   "image": "hat-miller.jpg"
@@ -246,6 +250,10 @@
  "hat-smith": {
   "meshHash": "279fab031860c969",
   "image": "hat-smith.jpg"
+ },
+ "hat-soldier": {
+  "meshHash": "0e57bf6dd8950605",
+  "image": "hat-soldier.jpg"
  },
  "hat-stonecutter": {
   "meshHash": "640b8c83414c030c",
@@ -423,6 +431,10 @@
   "meshHash": "92aa07ae6345fa2e",
   "image": "sheep-farm.jpg"
  },
+ "shield-round": {
+  "meshHash": "7aa696a33431bb0b",
+  "image": "shield-round.jpg"
+ },
  "smelter": {
   "meshHash": "ec2d53860d633b98",
   "image": "smelter.jpg"
@@ -523,6 +535,10 @@
   "meshHash": "5a2608482d0764f6",
   "image": "tool-hammer.jpg"
  },
+ "tool-horn": {
+  "meshHash": "6546845c6cb08f8d",
+  "image": "tool-horn.jpg"
+ },
  "tool-paddle": {
   "meshHash": "a3f1d06ef29da8a0",
   "image": "tool-paddle.jpg"
@@ -546,6 +562,10 @@
  "tool-spade": {
   "meshHash": "e03722c048e82561",
   "image": "tool-spade.jpg"
+ },
+ "tool-spear": {
+  "meshHash": "e714f8e482585654",
+  "image": "tool-spear.jpg"
  },
  "tool-tongs": {
   "meshHash": "c563d9007cdbec28",
