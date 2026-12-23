@@ -59,7 +59,11 @@ export function soldierAlerts(army: MilitarySnapshot | undefined, show: (post: n
         hungry.reduce((n, p) => n + p.soldiers, 0),
         'soldier',
       )} hungry`,
-      detail: `${postProblem(first, army)!.text}. Bring food to a depot near them.`,
+      detail: `${postProblem(first, army)!.text}. ${
+        first.foodInTown
+          ? 'The town has food, but porters aren’t getting it there.'
+          : 'Bring food to a depot near them.'
+      }`,
       severity: 'danger',
       actionLabel: 'Show the hungry soldiers',
       action: () => show(first.id),
@@ -92,6 +96,7 @@ export function recruitText(p: PostSnapshot, ticksPerDay: number): string {
 /** A post's larder: "3 units, lasts 12 days". */
 export function foodText(p: PostSnapshot, ticksPerDay: number): string {
   const { units, ticks } = p.food!;
+  if (p.soldiers === 0) return `${plural(units, 'unit')}, for when soldiers come`;
   return ticks <= 0
     ? 'None: hungry'
     : `${plural(units, 'unit')}, lasts ${plural(Math.floor(ticks / ticksPerDay), 'day')}`;

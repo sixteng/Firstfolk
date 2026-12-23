@@ -1202,7 +1202,8 @@ const bordersPanel = stories(
     }),
     ui(
       'Watchtower going hungry',
-      (d) => openPost(d, { type: 'watchtower', food: { units: 0, ticks: 0 }, desertsIn: 3 }),
+      (d) =>
+        openPost(d, { type: 'watchtower', food: { units: 0, ticks: 0 }, desertsIn: 3, foodInTown: true }),
       { notes: 'The warning comes days before the first soldier deserts, and says the land goes too.' },
     ),
     ui(
