@@ -37,13 +37,16 @@ export function lanternLod(zoom: number, night: number): { mesh: number; pools: 
   };
 }
 
+/** A clip that covers ground. */
+export const isWalk = (clip: string): boolean => clip.startsWith('walk') || clip === 'march';
+
 /**
  * Does this settler carry a lantern at night? Porters always (they stand at
  * flags between legs, outdoors), everyone else while walking. Settlers at
  * work or at home are inside or at their bench, and aren't drawn walking.
  */
 export function carriesLantern(role: 'porter' | 'worker', clip: string): boolean {
-  return role === 'porter' || clip.startsWith('walk');
+  return role === 'porter' || isWalk(clip);
 }
 
 /**

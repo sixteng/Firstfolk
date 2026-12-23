@@ -89,8 +89,15 @@ export interface JobSpec {
   tool?: string;
   /** Animation clip while working, such as "work" or "work-hammer". */
   work?: string;
+  /** Clip while walking with nothing in the hands but a tool; "walk" when left out. */
+  walk?: string;
   /** Clip while fighting (raiders, soldiers); `work` when left out. */
   fight?: string;
+  /** One-off clips for a wound and for a death; the last is held for a while. None when left out. */
+  hit?: string;
+  fall?: string;
+  /** Prop id worn on the back (a shield, a cloak). */
+  back?: string;
   /** Good held on the carry socket while working (the miller's sack in work-carry-sack). */
   carry?: string;
 }
