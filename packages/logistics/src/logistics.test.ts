@@ -459,7 +459,9 @@ describe('logistics', () => {
     ]);
     expect(now.hash()).toBe(legacy.hash());
     expect(now.query('networks', [])).toMatchObject([
-      { lines: { coal: { min: 30, max: 30, toMax: false }, iron: { min: 0, max: 20, toMax: true } } },
+      {
+        lines: { coal: { min: 30, max: 30, importTo: 'keep' }, iron: { min: 0, max: 20, importTo: 'make' } },
+      },
     ]);
 
     // A real gap between Min and Max is new state, whichever is higher.
@@ -477,7 +479,7 @@ describe('logistics', () => {
     // Without a toMax flag an existing line keeps its own.
     command(gap, 'network/setLine', { network: 0, good: 'iron', min: 2, max: 20 });
     run(gap, 1);
-    expect(gap.query('networks', [])).toMatchObject([{ lines: { iron: { min: 2, toMax: true } } }]);
+    expect(gap.query('networks', [])).toMatchObject([{ lines: { iron: { min: 2, importTo: 'make' } } }]);
   });
 
   it("merges stock lines when networks join, keeping the lowest depot's lines", () => {

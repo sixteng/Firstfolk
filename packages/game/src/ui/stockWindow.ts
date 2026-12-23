@@ -111,7 +111,8 @@ export function createStockWindow(
 
   const ruleOf = (d: DepotSnapshot, good: string): RuleName => d.rules[good] ?? 'allow';
   const held = (d: DepotSnapshot, good: string) => (d.stock[good] ?? 0) + (d.incoming[good] ?? 0);
-  const lineOf = (good: string): StockLine => (lines ? lineIn(lines, good) : { min: 0, max: 0 });
+  const lineOf = (good: string): StockLine =>
+    lines ? lineIn(lines, good) : { min: 0, max: 0, importTo: 'nothing' };
   const range = (l: StockLine) => `${l.min} / ${l.max}`;
   const send = (line: string) => void host.send(line).then(() => poll());
 
@@ -256,7 +257,7 @@ export function createStockWindow(
             'td',
             { class: `num${own ? '' : ' dim keepdef'}`, title: own ? '' : 'Default line' },
             lines ? range(line) : '…',
-            line.toMax
+            line.importTo === 'make'
               ? el('span', { class: 'avail', title: 'Trading posts import up to Make up to' }, '↑')
               : '',
           ),
@@ -330,8 +331,7 @@ export function createStockWindow(
       ...waits.filter((w) => w.good === g).map((w) => waitText(w, host.networkName)),
     ];
     const edit = createLineEditor({
-      line: { ...line, toMax: line.toMax ?? false },
-      unset: !own,
+      line,
       label: `${goodName(g)}, ${host.networkName(d.network)}`,
       longChoices: true,
       onSet: (next) => send(lineCommand(g, d.network, next)),
@@ -389,12 +389,7 @@ export function createStockWindow(
       el('h3', {}, `${host.networkName(d.network)} stock line`),
       el('div', { class: 'ctl' }, el('span', {}, 'Keep'), edit.min, el('span', {}, 'Make up to'), edit.max),
       el('div', { class: 'ctl' }, edit.to),
-      el(
-        'div',
-        { class: 'note' },
-        own ? '' : 'Default line: imports nothing. Once set, it imports up to Keep. ',
-        'Shared by every depot in the network.',
-      ),
+      el('div', { class: 'note' }, own ? '' : 'Default line. ', 'Shared by every depot in the network.'),
       ...stops.map((text) => el('div', { class: 'note warn' }, text)),
       el('h3', {}, `Where it is · ${net(g)} in network`),
       ...where,

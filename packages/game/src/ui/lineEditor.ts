@@ -1,3 +1,4 @@
+import type { ImportTo } from '@game/trade';
 import { el } from './dom';
 
 /**
@@ -11,8 +12,8 @@ export interface StockLine {
   min: number;
   /** Make up to: workshops stop there. It may be below Keep. */
   max: number;
-  /** Trade houses import up to Make up to instead of Keep (a hub). */
-  toMax?: boolean;
+  /** How far trade houses import: nothing, up to Keep, or up to Make up to (a hub). */
+  importTo: ImportTo;
 }
 
 /** One network's stock lines, from the `networks` query. */
@@ -32,7 +33,7 @@ export const lineIn = (n: NetworkLines, good: string): StockLine =>
 export const LINE_HELP = {
   min: 'Keep: other networks only get stock above it. It never stops workshops',
   max: 'Make up to: workshops stop here. It never stops goods from leaving',
-  to: 'How far trading posts here import: up to Keep, or up to Make up to, to stock up for other networks (a hub)',
+  to: 'How far trading posts here import: nothing, up to Keep, or up to Make up to, to stock up for other networks (a hub)',
 } as const;
 
 /** A typed amount as a whole number from 0 up; what it was before if it isn't a number. */
@@ -50,17 +51,14 @@ export const settleLine = (
   max: amount(typed.max, before.max),
 });
 
-/** The console line that sets a stock line. Without `toMax` the line keeps how far it imports. */
+/** The console line that sets a stock line. */
 export const lineCommand = (good: string, network: number, line: StockLine): string =>
-  `line ${good} ${line.min} ${line.max} ${network}` +
-  (line.toMax === undefined ? '' : line.toMax ? ' to-make' : ' to-keep');
+  `line ${good} ${line.min} ${line.max} ${network} to-${line.importTo}`;
 
 export interface LineEditorOptions {
   line: StockLine;
   /** What the line is for, for screen readers: "Planks". */
   label: string;
-  /** Nobody set this line: it imports nothing until someone does. */
-  unset?: boolean;
   /** The player set the line (Enter, or leaving the box). */
   onSet(line: StockLine): void;
   /** Longer choices for a roomy layout: "Import to Keep". */
@@ -105,14 +103,13 @@ export function createLineEditor(o: LineEditorOptions): LineEditor {
   const to = el(
     'select',
     { class: 'line-to', title: LINE_HELP.to, 'aria-label': `Import ${o.label} up to` },
-    ...(o.unset ? [el('option', { value: '' }, o.longChoices ? 'Import nothing' : 'Nothing')] : []),
-    el('option', { value: 'to-keep' }, `${prefix}Keep`),
-    el('option', { value: 'to-make' }, `${prefix}Make up to${o.longChoices ? ' (hub)' : ''}`),
+    el('option', { value: 'nothing' }, o.longChoices ? 'Import nothing' : 'Nothing'),
+    el('option', { value: 'keep' }, `${prefix}Keep`),
+    el('option', { value: 'make' }, `${prefix}Make up to${o.longChoices ? ' (hub)' : ''}`),
   );
-  to.value = o.unset ? '' : line.toMax ? 'to-make' : 'to-keep';
+  to.value = line.importTo;
   to.onchange = () => {
-    if (to.value === '') return;
-    line = { ...line, toMax: to.value === 'to-make' };
+    line = { ...line, importTo: to.value as ImportTo };
     o.onSet(line);
   };
   return { min, max, to, value: () => line };
