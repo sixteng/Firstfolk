@@ -26,7 +26,7 @@ META = {
     "size": "small",
     "variants": 6,
     "name": "Watchtower",
-    "effects": {"smoke_0": {"kind": "hearth", "rate": 0.6}, "glow_0": {"radius": 0.8},
+    "effects": {"smoke_0": {"kind": "hearth", "rate": 0.6}, "glow_0": {"radius": 0.45},
                 "hub_0": {"motion": "windward", "sway": 0.3}},
 }
 

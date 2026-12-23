@@ -10,7 +10,7 @@ usage:
 import sys, os, math, shutil
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import bmesh
+import bpy, bmesh
 from mathutils import Matrix
 import build
 
@@ -33,21 +33,22 @@ def main(out):
             verts = [v for v in b.verts if int(round(v[mv])) not in wind]     # flags keep facing the wind
             bmesh.ops.rotate(b, cent=(0, 0, 0), matrix=Matrix.Rotation(math.radians(turn), 3, 'Z'), verts=verts)
             rows.append((b, turn, aid))
-    # one mesh per building; render_sheet lays a single row out, so put the turned row in front of it by hand
+    # render_sheet lays out one row: join each building with its turned copy, which stands in front of it
     span = 3.5
     results = []
     for k, aid in enumerate(ids):
         front = next(b for b, t, a in rows if t == 60 and a == aid)
         back = next(b for b, t, a in rows if t == 0 and a == aid)
-        bmesh.ops.translate(back, vec=(0, span * 1.1, 0), verts=back.verts[:])
-        me = build.bpy.data.meshes.new("tmp")
+        bmesh.ops.translate(back, vec=(0, 4.6, 0), verts=back.verts[:])
+        bmesh.ops.translate(front, vec=(0, -.6, 0), verts=front.verts[:])
+        me = bpy.data.meshes.new("tmp")
         back.to_mesh(me)
         front.from_mesh(me)
         results.append((k, None, front, {}, build.stats(front)))
     # the grid step comes from the widest extent, so lay the sheet out with a fixed span
     for r in results:
         r[4]["lo"].x, r[4]["hi"].x, r[4]["lo"].y, r[4]["hi"].y = -span / 2, span / 2, -span / 2, span / 2
-        r[4]["hi"].z = 5.6
+        r[4]["hi"].z = 8
     d = os.path.dirname(os.path.abspath(out))
     stem = os.path.splitext(os.path.basename(out))[0]
     build.render_sheet({"id": stem, "kind": "family"}, results, d)

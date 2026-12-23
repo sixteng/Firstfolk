@@ -835,7 +835,7 @@
    },
    "source": "art/assets/buildings/barracks.py",
    "reference": "art/reference/barracks.jpg",
-   "meshHash": "5860cb9cea77d38f",
+   "meshHash": "291862297e207024",
    "maxStage": 5
   },
   "beer": {
@@ -20969,7 +20969,7 @@
      "rate": 0.6
     },
     "glow_0": {
-     "radius": 0.8
+     "radius": 0.45
     },
     "hub_0": {
      "motion": "windward",

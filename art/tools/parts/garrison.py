@@ -311,7 +311,7 @@ def straw_dummy(p, x, y, yaw=0.0):
     p.sphere(.17, loc=(x, y, 1.18), u=8, vv=6, colour=C["sack"])
     p.cyl(.09, .09, .05, loc=(x, y, 1.02), seg=6, colour=C["sack_tie"])
     for s in (-1, 1):                                                       # stitched eyes
-        p.box((.05, .02, .05), loc=at(s * .06, .16, 1.2), rot=(0, .7, yaw), colour=C["eye"], wobble=0)
+        p.box((.032, .02, .032), loc=at(s * .06, .162, 1.2), rot=(0, .7, yaw), colour=C["eye"], wobble=0)
     p.cyl(.18, .02, .16, loc=(x, y, 1.36), seg=8, colour=C["iron"])         # dented iron cap
     round_shield(p, *at(-.44, .06, .84), yaw=yaw, r=.2, face=C["plank"])
 
