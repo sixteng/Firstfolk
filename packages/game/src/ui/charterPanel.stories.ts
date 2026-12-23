@@ -132,7 +132,7 @@ export default stories(
           good('planks', 120, 120, 0, 40),
           good('stone', 90, 61, 4, 52),
           good('bread', 50, 12, 0, 18),
-          good('fish', 40, 40, 0, 25),
+          good('preserved-food', 40, 40, 0, 25),
           good('cloth', 20, 4, 0, 4, 4),
           good('tools', 10, 0, 0, 14),
         ],
