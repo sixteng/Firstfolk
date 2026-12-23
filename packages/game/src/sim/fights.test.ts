@@ -43,9 +43,9 @@ function until(c: SimConsole, done: () => boolean, ticks: number): void {
 }
 
 /** An HQ with a barracks beside it that holds `count` soldiers. */
-function start(count: number, settings: ConfigLayer = {}) {
-  const { sim } = createGameSim(5, [flat], [FOUND_AT_START, settings]);
-  const c = new SimConsole(sim, { seed: 5 });
+function start(count: number, settings: ConfigLayer = {}, seed = 5) {
+  const { sim } = createGameSim(seed, [flat], [FOUND_AT_START, settings]);
+  const c = new SimConsole(sim, { seed });
   ask(c, 'step 10; milestone military; step 11; add-stock bread 150 0; add-stock weapons 6 0');
   const hq = (ask(c, 'depots') as Tile[])[0]!;
   const at = ask(c, `build-spot building:barracks ${hq.col + 3} ${hq.row} 5`) as Tile;
@@ -118,7 +118,7 @@ describe('soldiers against raiders', () => {
   });
 
   it('come out of a fight on orders, wounded, and heal at their post', () => {
-    const { c, hq, barracks } = start(4, { raiders: { firstBand: 8 } });
+    const { c, hq, barracks } = start(4, { raiders: { firstBand: 8 }, military: { wounds: 6 } });
     bandOut(c);
     until(c, () => army(c).men.some((x) => x.hits > 0), 4 * DAY);
     const men = ids(c);
@@ -131,6 +131,40 @@ describe('soldiers against raiders', () => {
     until(c, () => army(c).men.every((x) => x.duty === undefined), 3 * DAY);
     expect(apart(army(c).men[0]!, barracks)).toBe(0);
     until(c, () => army(c).men.every((x) => x.hits === 0), 8 * DAY);
+  });
+
+  it('take one last blow from raiders beside them as they walk away, and only one', () => {
+    let hits = 0;
+    const count = 4;
+    for (const seed of [5, 6, 7]) {
+      const { c, hq } = start(count, { raiders: { firstBand: 8, blowTicks: 1000 } }, seed);
+      bandOut(c);
+      until(c, () => army(c).men.every((x) => x.fighting), 5 * DAY);
+      const wounds = () => army(c).men.reduce((n, x) => n + x.hits, 0);
+      expect(wounds()).toBe(0);
+      const away = `${hq.col} ${hq.row + 20} ${ids(c).join(' ')}`;
+      ask(c, `move-soldiers ${away}; step 2`);
+      const after = wounds();
+      hits += after;
+      expect(after).toBeLessThanOrEqual(count);
+      ask(c, `move-soldiers ${away}; step 2; enter-post -1 ${ids(c).join(' ')}; step 2`);
+      expect(wounds()).toBe(after);
+      expect(raiders(c).band!.hits).toBe(0);
+    }
+    // 12 chances of about one in two.
+    expect(hits).toBeGreaterThan(0);
+    expect(hits).toBeLessThan(12);
+  });
+
+  it('can die of the last blow, and the raiders take the weapon', () => {
+    const { c, hq } = start(4, { raiders: { firstBand: 8, blowTicks: 1000 }, military: { wounds: 1 } });
+    bandOut(c);
+    until(c, () => army(c).men.every((x) => x.fighting), 5 * DAY);
+    ask(c, `move-soldiers ${hq.col} ${hq.row + 20} ${ids(c).join(' ')}; step 5`);
+    const fell = 4 - ids(c).length;
+    expect(fell).toBeGreaterThan(0);
+    expect(raiders(c).news.at(-1)).toMatchObject({ kind: 'won', soldiers: fell });
+    expect(raiders(c).band!.loot).toContainEqual({ good: 'weapons', amount: fell });
   });
 
   it('get hungry on the march and turn back by themselves', () => {
@@ -162,13 +196,19 @@ describe('soldiers against raiders', () => {
     expect(raiders(c).burnt).toBeUndefined();
   });
 
-  it('find the camp empty while the band is out robbing, and take home what was stolen', () => {
+  it('beat the two guards while the band is out robbing, and take home what was stolen', () => {
     const { c, hq } = start(4, { raiders: { maxBand: 2, growth: 0 }, military: { sight: 1 } });
     const { camp } = raiders(c);
     until(c, () => units(raiders(c).camp!.goods) > 0, 30 * DAY);
     until(c, () => raiders(c).band?.state === 'marching', 20 * DAY);
     ask(c, `move-soldiers ${camp!.col} ${camp!.row} ${ids(c).join(' ')}`);
+    expect(raiders(c).camp!.raiders).toBe(2);
     until(c, () => raiders(c).camp === undefined, 4 * DAY);
+    expect(
+      kinds(c)
+        .filter((k) => k !== 'robbed')
+        .slice(-2),
+    ).toEqual(['beaten', 'burned']);
     const burned = raiders(c).news.find((n) => n.kind === 'burned')!;
     expect(units(burned.goods)).toBeGreaterThan(0);
     expect(army(c).men.reduce((n, x) => n + x.haul, 0)).toBe(units(burned.goods));

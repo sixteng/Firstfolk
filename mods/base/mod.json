@@ -788,6 +788,7 @@
       "gatherDays": 3,
       "firstBand": 2,
       "maxBand": 8,
+      "guards": 2,
       "growth": 2,
       "boldAfter": "rank-hamlet",
       "carry": 8,

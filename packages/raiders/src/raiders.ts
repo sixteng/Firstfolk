@@ -40,6 +40,8 @@ export interface RaidersConfig {
   firstBand: number;
   maxBand: number;
   growth: number;
+  /** Raiders who stay at the camp while a band is out, on top of the band. */
+  guards: number;
   /**
    * Bands are bold once this milestone is reached ('' = always): only those
    * wreck buildings, and only their raids make the next band bigger.
@@ -89,6 +91,7 @@ export const RAIDERS_DEFAULTS: RaidersConfig = {
   gatherDays: 3,
   firstBand: 2,
   maxBand: 8,
+  guards: 2,
   growth: 2,
   boldAfter: '',
   carry: 8,
@@ -196,9 +199,9 @@ export interface RaidersState {
     row: number;
     /** All they carried off and still hold, in the order it first came. */
     goods: Goods[];
-    /** Those at home while no band is about, once soldiers fight them there. Absent otherwise: then there are `size`, unhurt. */
+    /** Those at home, once soldiers fight them there. Absent otherwise: then nobody there is hurt (see `defenders`). */
     home?: Party;
-    /** 1 once those at home were beaten: nobody defends it until the next band gathers. */
+    /** 1 once those at home were beaten: nobody defends it until a band is back or gathers. */
     routed: number;
     /** Ticks soldiers have spent burning it down. */
     burning: number;
@@ -227,6 +230,8 @@ export interface RaidersSnapshot {
     goods: Goods[];
     /** Raiders there now, who would defend it. */
     raiders: number;
+    /** Wounds they have between them. */
+    hits: number;
     fighting: boolean;
     /** Soldiers are burning it down: how far along, in percent. */
     burning?: number;
@@ -361,6 +366,11 @@ function settle(s: RaidersState, ctx: Ctx): void {
 
 /** Where to stand to get at a building: its door, or its tile if it has none. */
 const doorOf = (ctx: Ctx, at: Offset): Offset => ctx.service('world').doorOf(at.col, at.row) ?? at;
+
+const tileAt = (s: RaidersState, tile: number): Offset => ({
+  col: tile % s.width,
+  row: Math.floor(tile / s.width),
+});
 
 /** Units a band can carry in all. */
 const roomOf = (ctx: Ctx, band: Band): number =>
@@ -556,6 +566,8 @@ function comeHome(s: RaidersState, ctx: Ctx, band: Band): void {
   s.band = null;
   // Nothing left to come home to: they scatter.
   if (!s.camp) return;
+  s.camp.routed = 0;
+  delete s.camp.home;
   for (const { good, amount } of band.loot) addGoods(s.camp.goods, good, amount);
   if (band.loot.length > 0 && band.bold) s.size = Math.min(maxBand, band.start + growth);
 }
@@ -603,8 +615,8 @@ function fight(s: RaidersState, ctx: Ctx, party: Party, at: Offset): 'none' | 'o
   return 'beaten';
 }
 
-/** They lost: what they carried and the weapons of the fallen are the soldiers', and the next band is smaller and later. */
-function beaten(s: RaidersState, ctx: Ctx, party: Party, at: Offset, size: number, loot: Goods[]): void {
+/** They lost: what they carried and the weapons of the fallen are the soldiers'. */
+function beaten(s: RaidersState, ctx: Ctx, party: Party, at: Offset, loot: Goods[]): void {
   const { fallen, start } = party.fight!;
   const spoils = loot.map((g) => ({ ...g }));
   addGoods(spoils, 'weapons', fallen);
@@ -614,31 +626,47 @@ function beaten(s: RaidersState, ctx: Ctx, party: Party, at: Offset, size: numbe
   const goods = soldiers(ctx).take(ids, spoils);
   tell(s, { kind: 'beaten', ...at, goods, raiders: start - party.hits.length, soldiers: fallen });
   delete party.fight;
+}
+
+/** A band of this size was beaten: the next is smaller and later. */
+function setBack(s: RaidersState, ctx: Ctx, size: number): void {
   s.size = Math.max(ctx.config.firstBand, size - ctx.config.beatenLoss);
   s.next += ctx.config.beatenDays;
 }
 
 /** Raiders out on the road: they stand and fight whoever stops them. True while they do. */
 function fightOnRoad(s: RaidersState, ctx: Ctx, band: Band): boolean {
-  const at = { col: band.tile % s.width, row: Math.floor(band.tile / s.width) };
+  const at = tileAt(s, band.tile);
   const fallen = band.fight?.fallen ?? 0;
   const how = fight(s, ctx, band, at);
   if (how === 'none') addGoods(band.loot, 'weapons', fallen);
   if (how !== 'beaten') return how === 'on';
-  beaten(s, ctx, band, at, band.start, band.loot);
+  beaten(s, ctx, band, at, band.loot);
+  setBack(s, ctx, band.start);
   band.loot = [];
   if (band.hits.length === 0) s.band = null;
   else goHome(s, ctx, band, BandState.Fleeing);
   return true;
 }
 
+/** Whoever defends the camp: the band that gathers there, those who guard it while a band is out, or all of them. */
+function defenders(s: RaidersState, ctx: Ctx): Party | null {
+  const { band, camp } = s;
+  if (band?.state === BandState.Gathering) return band;
+  if (!camp || camp.routed) return null;
+  return camp.home ?? { hits: new Array<number>(band ? ctx.config.guards : s.size).fill(0) };
+}
+
 /** Soldiers at the camp fight whoever is home, then burn it down. */
 function siege(s: RaidersState, ctx: Ctx): void {
   const camp = s.camp!;
   const at = { col: camp.col, row: camp.row };
-  const gathering = s.band?.state === BandState.Gathering ? s.band : null;
-  if (gathering || (!s.band && !camp.routed)) {
-    const party = gathering ?? camp.home ?? { hits: new Array<number>(s.size).fill(0) };
+  const { band } = s;
+  const gathering = band?.state === BandState.Gathering;
+  // A band on the camp's doorstep does the fighting.
+  if (band?.fight && !gathering && apart(at, tileAt(s, band.tile)) <= 1) return;
+  const party = defenders(s, ctx);
+  if (party && party.hits.length > 0) {
     const fallen = party.fight?.fallen ?? 0;
     const how = fight(s, ctx, party, at);
     if (how === 'on' && !gathering) camp.home = party;
@@ -647,9 +675,11 @@ function siege(s: RaidersState, ctx: Ctx): void {
       delete camp.home;
     }
     if (how === 'beaten') {
-      beaten(s, ctx, party, at, s.size, []);
+      beaten(s, ctx, party, at, []);
+      // Beating a few guards doesn't set the band back: burning the camp does.
+      if (gathering || !band) setBack(s, ctx, s.size);
       delete camp.home;
-      s.band = null;
+      if (gathering) s.band = null;
       camp.routed = 1;
     }
     camp.burning = 0;
@@ -674,9 +704,26 @@ function siege(s: RaidersState, ctx: Ctx): void {
 /** Tell the soldiers where the raiders are. Those who run are let go. */
 function show(s: RaidersState, ctx: Ctx): void {
   const { band, camp } = s;
-  const out = band && band.state !== BandState.Gathering;
-  if (out) soldiers(ctx).enemyAt(band.state === BandState.Fleeing ? -1 : band.tile, true);
-  else soldiers(ctx).enemyAt(camp && !camp.routed ? camp.row * s.width + camp.col : -1, false);
+  const home = camp && defenders(s, ctx)?.hits.length ? camp.row * s.width + camp.col : -1;
+  if (band && band.state !== BandState.Gathering)
+    soldiers(ctx).enemyAt(band.state === BandState.Fleeing ? -1 : band.tile, true, home);
+  else soldiers(ctx).enemyAt(home, false, home);
+}
+
+/** A soldier walks away from raiders beside them: one of those lands a last blow, at the usual odds, and takes none. */
+function lastBlow(s: RaidersState, ctx: Ctx, left: { id: number; strength: number } & Offset): void {
+  const { band, camp } = s;
+  const onRoad = band && band.state !== BandState.Gathering && band.state !== BandState.Fleeing;
+  let party: Party | null = null;
+  if (onRoad && apart(tileAt(s, band.tile), left) <= 1) party = band;
+  else if (camp && apart(camp, left) <= 1) party = defenders(s, ctx);
+  if (!party || party.hits.length === 0) return;
+  const { blowTicks, strength } = ctx.config;
+  if (ctx.rng.nextInt(left.strength + strength) < left.strength || !soldiers(ctx).hit(left.id)) return;
+  // The fallen count for the fight, so their weapon is the winner's.
+  party.fight ??= { left: blowTicks, start: party.hits.length, fallen: 0 };
+  party.fight.fallen++;
+  if (camp && party !== band) camp.home = party;
 }
 
 function dawn(s: RaidersState, ctx: Ctx): void {
@@ -723,6 +770,8 @@ function ticksAhead(s: RaidersState, ctx: Ctx, band: Band): number {
   return Math.max(0, Math.ceil(cost / ctx.config.speed));
 }
 
+const wounds = (party: Party): number => party.hits.reduce((n, h) => n + h, 0);
+
 function snapshotOf(s: RaidersState, ctx: Ctx): RaidersSnapshot {
   const { band, camp } = s;
   const out: RaidersSnapshot = {
@@ -735,13 +784,13 @@ function snapshotOf(s: RaidersState, ctx: Ctx): RaidersSnapshot {
     ...(s.burnt ? { burnt: { ...s.burnt } } : {}),
   };
   if (camp) {
-    const gathering = band?.state === BandState.Gathering ? band : null;
-    const party = gathering ?? camp.home;
+    const party = defenders(s, ctx);
     out.camp = {
       col: camp.col,
       row: camp.row,
       goods: camp.goods.map((g) => ({ ...g })),
-      raiders: party ? party.hits.length : band || camp.routed ? 0 : s.size,
+      raiders: party?.hits.length ?? 0,
+      hits: party ? wounds(party) : 0,
       fighting: party?.fight !== undefined,
       ...(camp.burning > 0 ? { burning: Math.floor((camp.burning * 100) / ctx.config.burnTicks) } : {}),
     };
@@ -755,7 +804,7 @@ function snapshotOf(s: RaidersState, ctx: Ctx): RaidersSnapshot {
     out.band = {
       state: STATE_NAMES[band.state]!,
       raiders: band.hits.length,
-      hits: total(band.hits.map((amount) => ({ good: '', amount }))),
+      hits: wounds(band),
       fighting: band.fight !== undefined,
       site: band.site,
       col: band.col,
@@ -786,6 +835,7 @@ function validate(cfg: RaidersConfig): void {
     gatherDays: 1,
     firstBand: 1,
     maxBand: cfg.firstBand,
+    guards: 0,
     growth: 0,
     carry: 1,
     shyCarry: 1,
@@ -816,8 +866,8 @@ function validate(cfg: RaidersConfig): void {
  * fewest soldiers nearby, and brings what it takes back to the camp. A raid
  * that paid makes the next band bigger, and a big one also wrecks a building.
  * Soldiers beside them make them stand and fight: beaten, they run, and the
- * next band is smaller and later. Soldiers who find the camp empty, or beat
- * those at home, burn it down, which buys a long quiet.
+ * next band is smaller and later. Soldiers who beat those at the camp (a few
+ * guards, while a band is out) burn it down, which buys a long quiet.
  */
 export const raidersModule = defineModule<RaidersState, RaidersConfig>({
   id: 'raiders',
@@ -888,6 +938,7 @@ export const raidersModule = defineModule<RaidersState, RaidersConfig>({
       s.day = day;
       dawn(s, ctx);
     },
+    'soldiers/left': (s, left, ctx) => lastBlow(s, ctx, left),
   },
 
   console: {

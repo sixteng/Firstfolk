@@ -68,8 +68,11 @@ export function targetText(
   claims: Claims,
   ticksPerDay: number,
 ): string {
-  if (target.kind === 'post') return `Right-click: into the ${target.name.toLowerCase()}`;
-  if (target.kind === 'tile') return 'Right-click: go there and stand guard';
+  const leave = men.some((x) => x.fighting)
+    ? '. Leaving the fight, each may take one last blow without hitting back'
+    : '';
+  if (target.kind === 'post') return `Right-click: into the ${target.name.toLowerCase()}${leave}`;
+  if (target.kind === 'tile') return `Right-click: go there and stand guard${leave}`;
   const camp = target.kind === 'camp' ? raiders?.camp : undefined;
   const band = raiders?.band;
   const count = camp ? camp.raiders : (band?.raiders ?? 0);
@@ -88,7 +91,7 @@ export function targetText(
       life: army.wounds - x.hits,
     })),
     raiders: count,
-    hits: band && (!camp || band.state === 'gathering') ? band.hits : 0,
+    hits: (camp ?? band)?.hits ?? 0,
     strength: raiders!.strength,
     wounds: raiders!.wounds,
     fleePercent: raiders!.fleePercent,

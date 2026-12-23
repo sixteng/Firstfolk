@@ -207,8 +207,7 @@ export function restoreGame(
     const { game, console } = startGame(save, options);
     let problem: string | null = null;
     try {
-      game.sim.loadState(save.state, SNAPSHOT_CLASSES);
-      const hash = hashHex(game.sim.hash());
+      const hash = hashHex(game.sim.loadState(save.state, SNAPSHOT_CLASSES));
       if (hash !== save.hash) problem = `its state hash is ${hash}, saved ${save.hash}`;
     } catch (error) {
       problem = error instanceof Error ? error.message : String(error);

@@ -2214,7 +2214,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       el(
         'div',
         { class: 'dim' },
-        'Right-click the map to send them there. On the way they fight nobody, so that also pulls them out of a fight. In a building with food their wounds heal.',
+        'Right-click the map to send them there. On the way they fight nobody, so that also pulls them out of a fight, but the raiders may land one last blow on each as they turn. In a building with food their wounds heal.',
       ),
       el(
         'div',

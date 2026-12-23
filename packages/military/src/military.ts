@@ -124,6 +124,9 @@ interface Post {
   trainLeft: number;
   /** 1 once a soldier found no way to or from here: tried again next dawn, as looking is slow. */
   noWay: number;
+  /** Only in saves from when a building's soldiers ate as one (see `upgrade`): soldier-ticks of food, and hungry dawns. */
+  fedTicks?: number;
+  hungryDays?: number;
 }
 
 /** Why a soldier is outside. */
@@ -179,6 +182,8 @@ export interface MilitaryState {
   nextId: number;
   /** Where raiders are (row * map width + col), and whether they are out to rob or at their camp. Absent when none are about. */
   enemy?: { tile: number; raiding: boolean };
+  /** The tile of their camp while someone there would defend it. Absent otherwise. */
+  camp?: number;
 }
 
 type Ctx = ModuleContext<MilitaryConfig>;
@@ -245,11 +250,29 @@ function setOut(
   x.walk = { duty, goal, there: 0, tile: whereIs(s, x), path, step: 0, progress: 0, food };
 }
 
+/** Outside and ready to fight whoever is beside them: not those walking somewhere on orders. */
+const ready = (x: Soldier): boolean => {
+  const w = x.walk;
+  return !!w && w.duty !== Duty.Post && (w.duty !== Duty.Order || w.there === 1);
+};
+
+/** Beside raiders who fight, and ready to fight back. */
+const fighting = (s: MilitaryState, x: Soldier): boolean =>
+  ready(x) &&
+  [s.enemy?.tile, s.camp].some((t) => t !== undefined && apart(at(s, x.walk!.tile), at(s, t)) <= 1);
+
+/** They walk away from whatever is beside them: raiders there get a last blow in. */
+function turnBack(s: MilitaryState, ctx: Ctx, x: Soldier): void {
+  if (!fighting(s, x)) return;
+  ctx.emit('soldiers/left', { id: x.id, ...at(s, x.walk!.tile), strength: strength(s, ctx, x) });
+}
+
 /** Send a soldier to a post, their own or another. False if there is no way. */
 function send(s: MilitaryState, ctx: Ctx, x: Soldier, to: number): boolean {
   const goal = tileOf(s, s.posts[to]!);
   const path = wayTo(s, ctx, whereIs(s, x), goal);
   if (!path) return false;
+  turnBack(s, ctx, x);
   setOut(s, x, Duty.Post, goal, path, 1);
   x.post = to;
   return true;
@@ -460,12 +483,6 @@ function dawn(s: MilitaryState, ctx: Ctx): void {
 
 // --- Fighting --------------------------------------------------------------------
 
-/** Outside and ready to fight whoever is beside them: not those walking somewhere on orders. */
-const ready = (x: Soldier): boolean => {
-  const w = x.walk;
-  return !!w && w.duty !== Duty.Post && (w.duty !== Duty.Order || w.there === 1);
-};
-
 /** Who goes for the raiders, who is back from it, and the way each takes. */
 function duties(s: MilitaryState, ctx: Ctx): void {
   const { sight, pack } = ctx.config;
@@ -479,6 +496,12 @@ function duties(s: MilitaryState, ctx: Ctx): void {
   for (const x of s.soldiers) {
     const w = x.walk;
     if (!w || !ready(x)) continue;
+    // Those defending their camp are beside them: that fight first.
+    if (s.camp !== undefined && apart(at(s, w.tile), at(s, s.camp)) <= 1) {
+      w.path = new Int32Array(0);
+      w.step = 0;
+      continue;
+    }
     const near = enemy && (w.duty === Duty.Attack || apart(at(s, w.goal), enemy) <= sight);
     if (w.duty === Duty.Attack && !near) {
       // Whoever they were after is gone: they stand where they are.
@@ -523,7 +546,9 @@ function named(s: MilitaryState, d: unknown): Soldier[] {
 
 function order(s: MilitaryState, ctx: Ctx, x: Soldier, duty: Duty, goal: number): void {
   const path = wayTo(s, ctx, whereIs(s, x), goal);
-  if (path) setOut(s, x, duty, goal, path, ctx.config.pack);
+  if (!path) return;
+  if (duty === Duty.Order) turnBack(s, ctx, x);
+  setOut(s, x, duty, goal, path, ctx.config.pack);
 }
 
 /** A watchtower gains its land with enough soldiers, and loses it with fewer. */
@@ -748,7 +773,7 @@ function soldierSnapshot(s: MilitaryState, ctx: Ctx, x: Soldier): SoldierSnapsho
     hits: x.hits,
     strength: strength(s, ctx, x),
     fieldTicks: Math.floor((x.fed + food * mealTicks) / fieldHunger),
-    fighting: s.enemy !== undefined && ready(x) && apart(at(s, x.walk!.tile), at(s, s.enemy.tile)) <= 1,
+    fighting: fighting(s, x),
     haul: (x.haul ?? []).reduce((n, g) => n + g.amount, 0),
   };
 }
@@ -786,6 +811,30 @@ function snapshotOf(s: MilitaryState, ctx: Ctx): MilitarySnapshot {
   };
 }
 
+// --- Older saves -----------------------------------------------------------------
+
+/** Loaded from a save from before the raiders, and not brought up to date yet. */
+const isOld = (s: MilitaryState): boolean => s.posts.some((p) => p.fedTicks !== undefined);
+
+/** The hash as it was before the raiders, to check such a save with. */
+function hashOld(s: MilitaryState, h: Hasher): void {
+  h.i32(s.nextId).u32(s.posts.length);
+  for (const p of s.posts) {
+    h.string(p.type).string(p.foodOrder);
+    for (const v of [p.site, p.col, p.row, p.built, p.lost, p.wanted, p.food, p.foodAsked]) h.i32(v);
+    for (const v of [p.fedTicks!, p.hungryDays!, p.weapons, p.weaponAsked, p.recruit, p.trainLeft, p.noWay])
+      h.i32(v);
+  }
+  h.u32(s.soldiers.length);
+  for (const { id, post, clothed, walk } of s.soldiers) {
+    h.i32(id)
+      .i32(post)
+      .i32(clothed)
+      .i32(walk ? 1 : 0);
+    if (walk) h.i32(walk.tile).i32(walk.step).i32(walk.progress).i32(walk.food).bytes(walk.path);
+  }
+}
+
 /**
  * Soldiers. A barracks turns a free settler and a weapon into a soldier, but
  * only for a reason: an empty place in a watchtower, or the soldiers it keeps
@@ -820,9 +869,11 @@ export const militaryModule = defineModule<MilitaryState, MilitaryConfig>({
 
   provide: (s, ctx) => ({
     soldiers: {
-      enemyAt(tile, raiding) {
+      enemyAt(tile, raiding, camp) {
         if (tile < 0) delete s.enemy;
         else s.enemy = { tile, raiding };
+        if (camp < 0) delete s.camp;
+        else s.camp = camp;
       },
       guards: (col, row) =>
         s.soldiers.filter((x) => {
@@ -934,7 +985,7 @@ export const militaryModule = defineModule<MilitaryState, MilitaryConfig>({
       p.wanted = Math.min(p.wanted, all.length - 1);
       workforce(ctx).dismiss?.(p.site, x.clothed);
     },
-    /** { soldiers: id[], col, row }: go there and stand guard. On the way they fight nobody, so this also pulls them out of a fight. */
+    /** { soldiers: id[], col, row }: go there and stand guard. On the way they fight nobody, so this also pulls them out of a fight, at the price of one last blow. */
     'military/move'(s, d, ctx) {
       if (!isObj(d) || !isInt(d['col']) || !isInt(d['row'])) return;
       const to = { col: d['col'], row: d['row'] };
@@ -1072,7 +1123,33 @@ export const militaryModule = defineModule<MilitaryState, MilitaryConfig>({
   // Games without soldiers hash as they did before there were any.
   untouched: (s) => s.posts.length === 0,
 
+  /** Until the raiders came, a building's soldiers ate as one and had no wounds. Those walking weren't hungry. */
+  upgrade(s, ctx) {
+    if (!isOld(s)) return;
+    for (const x of s.soldiers) {
+      const p = s.posts[x.post]!;
+      const { length } = here(s, x.post);
+      x.fed = x.walk ? ctx.config.mealTicks : Math.floor((p.fedTicks ?? 0) / length);
+      x.hungryDays = x.walk ? 0 : (p.hungryDays ?? 0);
+      x.hits = 0;
+      x.heal = 0;
+      if (x.walk) {
+        x.walk.duty = Duty.Post;
+        x.walk.goal = tileOf(s, p);
+        x.walk.there = 0;
+      }
+    }
+    for (const p of s.posts) {
+      delete p.fedTicks;
+      delete p.hungryDays;
+    }
+  },
+
   hash(s, h: Hasher) {
+    if (isOld(s)) {
+      hashOld(s, h);
+      return;
+    }
     h.i32(s.nextId).u32(s.posts.length);
     for (const p of s.posts) {
       h.string(p.type).string(p.foodOrder);
@@ -1090,7 +1167,9 @@ export const militaryModule = defineModule<MilitaryState, MilitaryConfig>({
       for (const v of [w.duty, w.goal, w.there, w.tile, w.step, w.progress, w.food]) h.i32(v);
       h.bytes(w.path);
     }
-    h.i32(s.enemy ? s.enemy.tile : -1).i32(s.enemy?.raiding ? 1 : 0);
+    h.i32(s.enemy ? s.enemy.tile : -1)
+      .i32(s.enemy?.raiding ? 1 : 0)
+      .i32(s.camp ?? -1);
   },
 
   snapshot: (s, ctx) => snapshotOf(s, ctx),

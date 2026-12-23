@@ -116,7 +116,7 @@ packages/
              and orders (`move-soldiers`, `attack-raiders`, `enter-post`), and
              goes for raiders within `sight` tiles by themselves.
   raiders/   Raiders module: a camp on nobody's land sends bands that rob the least
-             guarded depot; from Hamlet on they grow with every raid that pays and
+             guarded depot, while two guard the camp; from Hamlet on they grow with every raid that pays and
              wreck buildings. It also decides the blows in a fight (`blows.ts`,
              which the odds shown to the player use too). A New Game choice (off,
              year 3 or 4). All numbers are config. Console: `raid`, `raiders`.

@@ -25,8 +25,12 @@ export interface WorkplaceService {
 
 /** Provided by military. */
 export interface SoldiersService {
-  /** Where raiders are now (row * map width + col), -1 for nowhere. Soldiers leave their posts by themselves only for `raiding` ones. */
-  enemyAt(tile: number, raiding: boolean): void;
+  /**
+   * Where the raiders to go after are now (row * map width + col), -1 for
+   * nowhere, and their camp while someone defends it, else -1. Soldiers leave
+   * their posts by themselves only for `raiding` ones.
+   */
+  enemyAt(tile: number, raiding: boolean, camp: number): void;
   /** Soldiers who would come to a fight on this tile. */
   guards(col: number, row: number): number;
   /** Soldiers beside this tile and ready to fight, in id order, with their strength in percent. */
@@ -45,5 +49,9 @@ declare module '@game/sim' {
     soldiers: SoldiersService;
     storerooms: StoreroomService;
     workplaces: WorkplaceService;
+  }
+  interface SimEvents {
+    /** A soldier turned their back on raiders beside them. `strength` in percent. */
+    'soldiers/left': { id: number; col: number; row: number; strength: number };
   }
 }

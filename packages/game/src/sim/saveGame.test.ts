@@ -1,3 +1,4 @@
+import type { MilitarySnapshot } from '@game/military';
 import { describe, expect, it } from 'vitest';
 import type { TerritorySnapshot } from '@game/territory';
 import type { WorldSnapshot, WorldState } from '@game/world';
@@ -6,6 +7,7 @@ import { runHeadless } from '../headless/runHeadless';
 import { encodeMapCode, MAP_OPTIONS, NORMAL_MAP, parseMapCode, type MapSettings } from './mapSettings';
 import { difficultyConfig, type Difficulty } from './difficulty';
 import { worldFingerprint } from './worldFingerprint';
+import soldiersSave from './saves/soldiers-before-raiders.json';
 import { checkSave, restoreGame, saveGame, startGame, type GameSetup, type SaveGame } from './saveGame';
 
 const SMALL: MapSettings = { ...NORMAL_MAP, size: 0 };
@@ -36,6 +38,34 @@ function playSome(setup: GameSetup, ticks: number) {
 }
 
 describe('save and load', () => {
+  it('brings soldiers from before the raiders up to date', () => {
+    // Made with main afef1a8: two soldiers in a barracks, two walking to a watchtower.
+    const { save, problem } = checkSave(structuredClone(soldiersSave));
+    expect(problem).toBeNull();
+    const { game, console, mode, hash } = restoreGame(save!);
+    expect(mode).toBe('state');
+    expect(hash).toBe(save!.hash);
+    const army = () => game.sim.snapshot().modules['military'] as MilitarySnapshot;
+    expect(army().men).toMatchObject([
+      { id: 0, duty: 'posting', hits: 0 },
+      { id: 1, duty: 'posting', hits: 0 },
+      { id: 2, hits: 0 },
+      { id: 3, hits: 0 },
+    ]);
+    // Nobody went hungry in the save, and nobody does now.
+    for (const x of army().men) expect(x.fieldTicks).toBeGreaterThan(0);
+    const soldiers = game.sim.stateOf<{ soldiers: { fed: number }[] }>('military').soldiers;
+    for (const x of soldiers) expect(x.fed).toBeGreaterThan(0);
+    // It saves and loads again as a game of today.
+    const again = restoreGame(JSON.parse(JSON.stringify(saveGame(save!, game, console))) as SaveGame);
+    expect(again.mode).toBe('state');
+    console.step(3000);
+    again.console.step(3000);
+    expect(hashHex(again.game.sim.hash())).toBe(hashHex(game.sim.hash()));
+    expect(army().posts[1]).toMatchObject({ type: 'watchtower', soldiers: 2, holding: true });
+    for (const x of soldiers) expect(Number.isInteger(x.fed)).toBe(true);
+  });
+
   it('replays a saved game to the same state hash', () => {
     const setup = { seed: 4242, map: SMALL };
     const { game, console } = playSome(setup, 800);
