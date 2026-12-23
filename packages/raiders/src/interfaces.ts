@@ -1,0 +1,57 @@
+/** What the raiders module needs from the rest of the game, declared by its one consumer. */
+
+/** A depot or warehouse as someone outside sees it. */
+export interface Storeroom {
+  site: number;
+  col: number;
+  row: number;
+  /** Units on its shelves by good, sorted by good. Goods on their way in are not there yet. */
+  held: { good: string; amount: number }[];
+}
+
+/** Provided by logistics. */
+export interface StoreroomService {
+  /** Every standing store, the HQ's first. */
+  storerooms(): Storeroom[];
+  /** Take up to `amount` units of a good off one store's shelves, for good. Returns how many there were. */
+  rob(site: number, good: string, amount: number): number;
+}
+
+/** Provided by production. */
+export interface WorkplaceService {
+  /** Finished workplaces. */
+  standing(): { type: string; col: number; row: number }[];
+}
+
+/** Provided by military. */
+export interface SoldiersService {
+  /**
+   * Where the raiders to go after are now (row * map width + col), -1 for
+   * nowhere, and their camp while someone defends it, else -1. Soldiers leave
+   * their posts by themselves only for `raiding` ones.
+   */
+  enemyAt(tile: number, raiding: boolean, camp: number): void;
+  /** Soldiers who would come to a fight on this tile. */
+  guards(col: number, row: number): number;
+  /** Soldiers beside this tile and ready to fight, in id order, with their strength in percent. */
+  fighters(col: number, row: number): { id: number; strength: number }[];
+  /** Wound a soldier. True if they die of it. */
+  hit(id: number): boolean;
+  /** Give won goods to these soldiers to carry home. Returns what they had hands for. */
+  take(
+    ids: readonly number[],
+    goods: readonly { good: string; amount: number }[],
+  ): { good: string; amount: number }[];
+}
+
+declare module '@game/sim' {
+  interface Services {
+    soldiers: SoldiersService;
+    storerooms: StoreroomService;
+    workplaces: WorkplaceService;
+  }
+  interface SimEvents {
+    /** A soldier turned their back on raiders beside them. `strength` in percent. */
+    'soldiers/left': { id: number; col: number; row: number; strength: number };
+  }
+}

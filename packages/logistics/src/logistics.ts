@@ -2,6 +2,8 @@ import type { CostField, PathfindingService } from '@game/pathfinding';
 // Type-only: the Network interface is declared by its consumer, production.
 import type { LedgerService } from '@game/history';
 import type { NetworkService } from '@game/production';
+// Type-only: declared by raiders, who rob the stores.
+import type { StoreroomService } from '@game/raiders';
 // Type-only: declared by roads, which paves the links goods are relayed over.
 import type { RelayLink, RelayService } from '@game/roads';
 // Type-only: declared by trade, which reads the stock lines (and wears trade routes).
@@ -2637,7 +2639,7 @@ function unservedIn(ctx: Ctx, field: CostField, radius: number): number[] {
 export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
   id: 'logistics',
   needs: ['time', 'world', 'pathfinding'],
-  provides: ['network', 'stockLines', 'stores', 'ledger', 'relays', 'outposts'],
+  provides: ['network', 'stockLines', 'stores', 'ledger', 'relays', 'outposts', 'storerooms'],
   defaults: LOGISTICS_DEFAULTS,
 
   init(ctx) {
@@ -2870,6 +2872,28 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
           touches(s, ctx, col, row, levelsOf(ctx, Math.max(0, typeNumber(ctx, type)))[0]!.radius, true),
         found: (order) => foundOutpost(s, ctx, order),
       } satisfies OutpostService,
+      storerooms: {
+        storerooms: () =>
+          [...liveDepots(s)]
+            .sort((a, b) => Number(b === s.hq) - Number(a === s.hq) || a - b)
+            .map((d) => ({
+              site: s.dSite[d]!,
+              col: s.dCol[d]!,
+              row: s.dRow[d]!,
+              held: s.goods
+                .map((good, g) => ({ good, amount: Math.max(0, val(s.dStock, d, g)) }))
+                .filter((x) => x.amount > 0)
+                .sort((a, b) => (a.good < b.good ? -1 : 1)),
+            })),
+        rob(site, good, amount) {
+          const d = liveDepots(s).find((x) => s.dSite[x] === site);
+          const g = s.goodIndex.get(good);
+          if (d === undefined || g === undefined || !isInt(amount)) return 0;
+          const n = Math.min(Math.max(0, amount), Math.max(0, val(s.dStock, d, g)));
+          if (n > 0) stockOut(s, d, g, n);
+          return n;
+        },
+      } satisfies StoreroomService,
     };
   },
 

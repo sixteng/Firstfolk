@@ -1163,6 +1163,7 @@ async function openPost(
       row: at.row,
       built: true,
       soldiers: 2,
+      away: 0,
       coming: 0,
       wanted: 2,
       holding: tower,

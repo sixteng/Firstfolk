@@ -42,6 +42,19 @@ export function footing(
   return { base, low };
 }
 
+/** How steeply the ground around (x, z) rises along the world's x and z, measured `reach` to either side. */
+export function groundLean(
+  ground: (x: number, z: number) => number,
+  x: number,
+  z: number,
+  reach: number,
+): { gx: number; gz: number } {
+  return {
+    gx: (ground(x + reach, z) - ground(x - reach, z)) / (2 * reach),
+    gz: (ground(x, z + reach) - ground(x, z - reach)) / (2 * reach),
+  };
+}
+
 /** Height of one dry-stone course of a terrace (the foundation-* props), world units. */
 export const COURSE_HEIGHT = 0.15;
 /** Each lower course is this much wider than the one above (in x and z)... */

@@ -329,9 +329,10 @@ export class Simulation {
   /**
    * Put saved state into this simulation, which must be freshly made with the
    * same seed, modules and config. State is written into the existing objects,
-   * so services keep working. Check `hash()` against the saved hash afterwards.
+   * so services keep working. Returns the hash of the state as it was saved, to
+   * check against the saved one; after that, modules bring older state up to date.
    */
-  loadState(data: EncodedState, classes: SnapshotClasses = {}): void {
+  loadState(data: EncodedState, classes: SnapshotClasses = {}): number {
     if (this._tick !== 0) throw new Error('Load state only into a new simulation');
     // A module that is newer than the save starts as in a new game, if it may be unused.
     const saved = new Set(savedModuleIds(data));
@@ -357,6 +358,9 @@ export class Simulation {
     }
     this.pending = loaded.pending;
     this._tick = loaded.tick;
+    const hash = this.hash();
+    for (const entry of this.entries) entry.module.upgrade?.(entry.state, entry.ctx);
+    return hash;
   }
 
   /** A module's state, for tests and debugging tools. Game code goes through services. */

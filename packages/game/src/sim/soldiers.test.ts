@@ -128,8 +128,8 @@ describe('soldiers', () => {
     c.exec(`step ${4 * DAY}`);
     const food = post(c, 1).food!;
     expect(food.units).toBeGreaterThanOrEqual(2);
-    // At most: four units and the ones begun, for two.
-    expect(food.ticks).toBeLessThanOrEqual((5 * 4800) / 2);
+    // At most: four units and the two begun, for two.
+    expect(food.ticks).toBeLessThanOrEqual((6 * 4800) / 2);
     expect(post(c, 1).desertsIn).toBeUndefined();
   });
 
@@ -165,7 +165,11 @@ describe('soldiers', () => {
     expect(claims(c)).toBe(held - 1);
     expect(settlers(c)).toBe(people - 1);
     expect(stock(c, 'weapons')).toBe(0);
-    c.exec(`step ${DAY}`);
+    // The other ate later, so they last a little longer.
+    for (let d = 0; d < 8 && army(c).soldiers > 0; d++) {
+      c.exec(`step ${DAY}`);
+      starve(c);
+    }
     expect(army(c).soldiers).toBe(0);
   });
 

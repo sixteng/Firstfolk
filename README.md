@@ -112,7 +112,14 @@ packages/
              hungry days one deserts each dawn, weapon and all. Opens with the
              milestone `after` (Hamlet). All numbers are config. Console:
              `barracks`, `watchtower`, `soldiers`, `dismiss-soldier`,
-             `remove-post`, `military`.
+             `remove-post`, `military`. Each soldier has their own hunger, wounds
+             and orders (`move-soldiers`, `attack-raiders`, `enter-post`), and
+             goes for raiders within `sight` tiles by themselves.
+  raiders/   Raiders module: a camp on nobody's land sends bands that rob the least
+             guarded depot, while two guard the camp; from Hamlet on they grow with every raid that pays and
+             wreck buildings. It also decides the blows in a fight (`blows.ts`,
+             which the odds shown to the player use too). A New Game choice (off,
+             year 3 or 4). All numbers are config. Console: `raid`, `raiders`.
   production/ Production module: data-driven goods, buildings and recipes, plus
              stand-ins (instant network, fixed worker pool) for testing it on
              its own. Data format: DATA_FORMAT.md.
