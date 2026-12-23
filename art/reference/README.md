@@ -17,6 +17,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![bakery.extra-workplace](bakery.extra-workplace.jpg)
 
+### Barracks (`barracks`)
+
+![barracks](barracks.jpg)
+
 ### Brewery (`brewery`)
 
 ![brewery](brewery.jpg)
@@ -240,6 +244,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 ### Warehouse (`warehouse`)
 
 ![warehouse](warehouse.jpg)
+
+### Watchtower (`watchtower`)
+
+![watchtower](watchtower.jpg)
 
 ### Weaponsmith (`weaponsmith`)
 
