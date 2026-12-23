@@ -133,6 +133,16 @@ describe('soldiers', () => {
     expect(post(c, 1).desertsIn).toBeUndefined();
   });
 
+  it('find food waiting in a new watchtower, which orders none once it wants nobody', () => {
+    const { c, hq } = start(0);
+    put(c, 'watchtower', hq);
+    c.exec(`step ${3 * DAY}`);
+    expect(post(c, 0)).toMatchObject({ soldiers: 0, food: { units: 4 } });
+    put(c, 'watchtower', { col: hq.col + 5, row: hq.row });
+    c.exec(`soldiers 1 0; step ${3 * DAY}`);
+    expect(post(c, 1).food).toBeUndefined();
+  });
+
   it('desert when hungry, with their weapon, and the land goes with the first', () => {
     const { c } = garrison(2, NO_FOOD);
     const held = claims(c);
