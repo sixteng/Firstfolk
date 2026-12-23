@@ -7,7 +7,7 @@ import type { UnlocksSnapshot } from '@game/unlocks';
 import type { ErasSnapshot } from '@game/eras';
 import type { GrowthInfo } from '@game/population';
 import { createGoalsPanel, eraName, GOALS_CSS } from './goalsPanel';
-import { charterBody, CHARTER_CSS } from './charterPanel';
+import { charterBody, charterRemoveText, CHARTER_CSS } from './charterPanel';
 import { borderAlerts, ruinText } from './borderText';
 import { ALERTS_CSS, createAlertList, type AlertItem } from './alertList';
 import { gameCatalog, statusText, type Catalog } from '../catalog';
@@ -1765,8 +1765,13 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       ? '—'
       : el('span', { class: 'goods' }, ...entries.map(([g, n]) => goodAmount(g, n)));
   };
-  const removeButton = (line: string, what: string) => {
-    const b = el('button', { class: 'danger' }, confirmRemove ? `Really remove? ${what}` : 'Remove');
+  /** `warn`: the first button says what is lost too. */
+  const removeButton = (line: string, what: string, warn = false) => {
+    const b = el(
+      'button',
+      { class: 'danger', ...(warn ? { title: what } : {}) },
+      confirmRemove ? `Really remove? ${what}` : 'Remove',
+    );
     b.onclick = () => {
       if (!confirmRemove) {
         confirmRemove = true;
@@ -2230,14 +2235,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
               .filter((b) => catalog.makes(b.id).includes(good))
               .map((b) => b.name.toLowerCase()),
         }),
-        el(
-          'div',
-          { class: 'actions' },
-          removeButton(
-            'remove-charter',
-            'The unfinished charter gives its goods back; filled ones stay filled',
-          ),
-        ),
+        el('div', { class: 'actions' }, removeButton('remove-charter', charterRemoveText(t.info), true)),
       );
     } else if (t.kind === 'site') {
       const c = t.info;
@@ -3035,6 +3033,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       const mine = own[line.good];
       const edit = createLineEditor({
         line: { min: line.min, max: line.max, toMax: mine?.toMax ?? false },
+        unset: !mine,
         label: goodName(line.good),
         onSet: (next) => void send(lineCommand(line.good, network, next)).then(pollNetwork),
       });
@@ -3044,7 +3043,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           'tr',
           {
             class: mine ? '' : 'default-line',
-            title: mine ? '' : 'Default line: trading posts import nothing by it',
+            title: mine
+              ? ''
+              : 'Default line: imports nothing. Once you set it, trading posts import up to Keep',
           },
           el('td', {}, goodLabel(line.good)),
           el('td', {}, String(line.stock), coming > 0 ? el('span', { class: 'good' }, ` +${coming}`) : ''),

@@ -51,6 +51,12 @@ export interface CharterConfig {
    * It may go below the network's own Keep, never below this.
    */
   floor: number;
+  /**
+   * Percent of the unfinished tier's goods that come back when the player takes
+   * them back or the Charter goes, rounded down per good. Below 100, so the
+   * Charter is no second store.
+   */
+  refundPercent: number;
   /** Only placeable in the HQ's network (far networks feed it through trade). */
   hqNetworkOnly: boolean;
   /** A placed Charter is a construction site first ('construction/start', kind "charter"). */
@@ -63,6 +69,7 @@ export const CHARTER_DEFAULTS: CharterConfig = {
   batch: 4,
   priority: 'low',
   floor: 5,
+  refundPercent: 50,
   hqNetworkOnly: true,
   construct: false,
 };
@@ -109,7 +116,7 @@ export interface CharterState {
   approved?: number[];
   /** Per good (`goods`): units given back that wait on the doorstep for porters. */
   pile: number[];
-  /** Units given back over the game. */
+  /** Units that came back over the game. */
   released: number;
   /** Tick each tier was finished, in order. */
   log: number[];
@@ -196,15 +203,19 @@ function approve(s: CharterState, ctx: Ctx, i: number, amount: number): void {
   if (s.site >= 0) trim(s, ctx, i);
 }
 
-/** The player takes goods back from the unfinished tier. They are no longer approved, so they stay back. */
+/** Units that come back of `n` taken out of the unfinished tier; the rest is lost. */
+const refund = (ctx: Ctx, n: number): number => Math.floor((n * ctx.config.refundPercent) / 100);
+
+/** The player takes goods back from the unfinished tier, at a loss. They are no longer approved, so they stay back. */
 function giveBack(s: CharterState, ctx: Ctx, i: number, amount: number): void {
   const k = Math.min(amount, s.delivered[i]!);
   if (k <= 0) return;
   const { good } = tierOf(s, ctx)!.goods[i]!;
+  const back = refund(ctx, k);
   s.delivered[i]! -= k;
-  s.released += k;
-  addPile(s, good, k);
-  net(ctx).offer(s.site, good, k);
+  s.released += back;
+  addPile(s, good, back);
+  net(ctx).offer(s.site, good, back);
   approve(s, ctx, i, Math.min(s.approved?.[i] ?? 0, s.delivered[i]!));
 }
 
@@ -228,14 +239,14 @@ function place(s: CharterState, ctx: Ctx, col: number, row: number, rotation?: n
 }
 
 /**
- * The building goes. What the unfinished tier holds goes back out as a pile;
- * finished tiers stay done. A ruin leaves part of its cost as well.
+ * The building goes. refundPercent of what the unfinished tier holds goes back
+ * out as a pile; finished tiers stay done. A ruin leaves part of its cost as well.
  */
 function remove(s: CharterState, ctx: Ctx, ruin = false): void {
   if (s.site < 0 || !s.built) return;
   const tier = tierOf(s, ctx);
   tier?.goods.forEach(({ good }, i) => {
-    if (s.delivered[i]! > 0) net(ctx).offer(s.site, good, s.delivered[i]!);
+    net(ctx).offer(s.site, good, refund(ctx, s.delivered[i]!));
   });
   const network = net(ctx);
   if (ruin) ctx.emit('construction/demolished', { site: s.site, kind: 'charter' });
@@ -265,6 +276,8 @@ function validate(cfg: CharterConfig): void {
   if (!PRIORITIES.includes(cfg.priority))
     throw new Error(`charter: unknown priority "${String(cfg.priority)}"`);
   if (!Number.isInteger(cfg.floor) || cfg.floor < 0) throw new Error('charter: floor must be 0 or more');
+  if (!Number.isInteger(cfg.refundPercent) || cfg.refundPercent < 0 || cfg.refundPercent > 100)
+    throw new Error('charter: refundPercent must be 0..100');
   const ids = new Set<string>();
   for (const t of cfg.tiers) {
     if (!/^[a-z][a-z0-9-]*$/.test(t.id))
@@ -286,6 +299,8 @@ export interface CharterGoodSnapshot {
   need: number;
   /** Delivered to the Charter (not counted as stock). */
   have: number;
+  /** Of those, units that come back if the player takes them out or removes the Charter. */
+  back: number;
   /** On order, not here yet. */
   coming: number;
   /** Units the player lets it have for this tier in all, those delivered included. */
@@ -338,6 +353,7 @@ function snapshotOf(s: CharterState, ctx: Ctx): CharterSnapshot {
         good,
         need: amount,
         have: s.delivered[i]!,
+        back: refund(ctx, s.delivered[i]!),
         coming: s.asked[i]!,
         approved: s.approved?.[i] ?? 0,
         stock: network >= 0 ? net(ctx).stock(network, good) : 0,
@@ -413,7 +429,7 @@ export const charterModule = defineModule<CharterState, CharterConfig>({
       if (ctx.service('world').permitBuild(d['col'], d['row'], 'building', 'charter', rotation))
         place(s, ctx, d['col'], d['row'], rotation);
     },
-    /** {}: tear the Charter down. The unfinished tier's goods go back out as a pile. */
+    /** {}: tear the Charter down. refundPercent of the unfinished tier's goods goes back out as a pile. */
     'charter/remove'(s, _d, ctx) {
       remove(s, ctx);
     },
@@ -428,7 +444,7 @@ export const charterModule = defineModule<CharterState, CharterConfig>({
       const i = goodAt(s, ctx, d['good']);
       if (i >= 0) approve(s, ctx, i, d['amount']);
     },
-    /** { good, amount }: units of the unfinished tier go back to the network, and are no longer approved. */
+    /** { good, amount }: units leave the unfinished tier and are no longer approved; refundPercent of them go back to the network. */
     'charter/giveBack'(s, d, ctx) {
       if (!isObj(d) || !isInt(d['amount']) || s.site < 0) return;
       const i = goodAt(s, ctx, d['good']);
@@ -473,7 +489,7 @@ export const charterModule = defineModule<CharterState, CharterConfig>({
       parse: placeArgs,
     },
     'remove-charter': {
-      help: "Tear the Charter down. Its unfinished tier's goods go back out; finished tiers stay done",
+      help: "Tear the Charter down. Part of its unfinished tier's goods goes back out, the rest is lost; finished tiers stay done",
       usage: '',
       command: 'charter/remove',
       parse: (args) => (maxArgs(args, 0), {}),
@@ -491,7 +507,7 @@ export const charterModule = defineModule<CharterState, CharterConfig>({
       parse: (args) => (maxArgs(args, 2), { good: wordArg(args, 0, 'good'), amount: unitsArg(args, 1) }),
     },
     'charter-give-back': {
-      help: 'Take goods back from the tier being filled. They are no longer approved',
+      help: 'Take goods out of the tier being filled. Part of them comes back, the rest is lost; they are no longer approved',
       usage: '<good> <amount|all>',
       command: 'charter/giveBack',
       parse: (args) => (maxArgs(args, 2), { good: wordArg(args, 0, 'good'), amount: unitsArg(args, 1) }),

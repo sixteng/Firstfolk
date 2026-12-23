@@ -639,6 +639,7 @@
       "batch": 4,
       "priority": "low",
       "floor": 5,
+      "refundPercent": 50,
       "hqNetworkOnly": true,
       "construct": true
     },

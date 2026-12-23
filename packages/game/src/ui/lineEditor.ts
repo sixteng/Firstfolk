@@ -59,6 +59,8 @@ export interface LineEditorOptions {
   line: StockLine;
   /** What the line is for, for screen readers: "Planks". */
   label: string;
+  /** Nobody set this line: it imports nothing until someone does. */
+  unset?: boolean;
   /** The player set the line (Enter, or leaving the box). */
   onSet(line: StockLine): void;
   /** Longer choices for a roomy layout: "Import to Keep". */
@@ -103,11 +105,13 @@ export function createLineEditor(o: LineEditorOptions): LineEditor {
   const to = el(
     'select',
     { class: 'line-to', title: LINE_HELP.to, 'aria-label': `Import ${o.label} up to` },
+    ...(o.unset ? [el('option', { value: '' }, o.longChoices ? 'Import nothing' : 'Nothing')] : []),
     el('option', { value: 'to-keep' }, `${prefix}Keep`),
     el('option', { value: 'to-make' }, `${prefix}Make up to${o.longChoices ? ' (hub)' : ''}`),
   );
-  to.value = line.toMax ? 'to-make' : 'to-keep';
+  to.value = o.unset ? '' : line.toMax ? 'to-make' : 'to-keep';
   to.onchange = () => {
+    if (to.value === '') return;
     line = { ...line, toMax: to.value === 'to-make' };
     o.onSet(line);
   };

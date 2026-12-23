@@ -18,7 +18,7 @@ export const CHARTER_CSS = `
 .charter-good .approve { display: flex; align-items: center; gap: 6px; font-size: 12px; margin: 2px 0; }
 .charter-good .approve { white-space: nowrap; }
 .charter-good .approve button { padding: 3px 9px 4px; font-size: 12px; }
-.charter-good.done { opacity: .6; }
+.charter-good.done .line, .charter-good.done progress { opacity: .6; }
 .charter-rewards { margin: 2px 0 4px 16px; padding: 0; font-size: 13px; }
 `;
 
@@ -105,21 +105,34 @@ function goodRow(c: CharterSnapshot, g: CharterGoodSnapshot, h: CharterHelpers):
         ...(g.approved < g.need
           ? [h.button('All', `charter-approve ${g.good} all`, `Approve all ${g.need}`)]
           : []),
-        ...(g.have > 0
-          ? [
-              h.button(
-                'Give back',
-                `charter-give-back ${g.good} all`,
-                `The ${g.have} here go back to the network, and are no longer approved`,
-              ),
-            ]
-          : []),
       ),
     );
     const wait = c.feeding ? charterWait(c, g) : null;
     if (wait) parts.push(el('div', { class: `hint ${wait.startsWith('Blocked') ? 'warn' : 'dim'}` }, wait));
   }
+  // A good that is all here can be taken back too, until the whole charter is filled.
+  if (g.have > 0 && c.network >= 0)
+    parts.push(
+      el(
+        'div',
+        { class: 'approve' },
+        h.button(
+          `Take back ${g.back}, lose ${g.have - g.back}`,
+          `charter-give-back ${g.good} all`,
+          `Of the ${g.have} here, ${g.back} go back to the network and ${g.have - g.back} are lost. None stay approved`,
+        ),
+      ),
+    );
   return el('div', { class: `charter-good${done ? ' done' : ''}` }, ...parts);
+}
+
+/** What removing the Charter costs, for its Remove button. */
+export function charterRemoveText(c: CharterSnapshot): string {
+  const have = c.goods.reduce((n, g) => n + g.have, 0);
+  const back = c.goods.reduce((n, g) => n + g.back, 0);
+  return have === 0
+    ? 'Filled charters stay filled'
+    : `Of the ${have} goods in the unfinished charter, ${back} come back and ${have - back} are lost. Filled ones stay filled`;
 }
 
 /** The panel body under its title. */
@@ -167,7 +180,7 @@ export function charterBody(c: CharterSnapshot, h: CharterHelpers): Node[] {
       `Only what you approve comes here, even below Keep; at least ${c.floor} of each good stay in the network. Goods here no longer count as stock.`,
     ),
   );
-  if (c.released > 0) body.push(h.row('Given back', String(c.released)));
+  if (c.released > 0) body.push(h.row('Taken back', String(c.released)));
   const finished = c.finished.map((f) => c.tiers[f.tier]?.name).filter((n): n is string => !!n);
   if (finished.length > 0) body.push(h.row('Filled', finished.join(', ')));
   return body;

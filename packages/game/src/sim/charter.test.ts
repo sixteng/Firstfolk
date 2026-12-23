@@ -103,7 +103,7 @@ describe('the Charter', () => {
     expect(c.exec('charter-approve planks -1').ok).toBe(false);
   });
 
-  it('gives goods back only when told to, and leaves them there', () => {
+  it('gives goods back only when told to, half of them, and leaves them there', () => {
     const { c, hq } = start();
     placeNearHq(c, hq);
     c.exec('charter-approve planks all; step 6000');
@@ -115,8 +115,22 @@ describe('the Charter', () => {
 
     c.exec('charter-give-back planks 10; step 3000');
     expect(good(c, 'planks')).toMatchObject({ have: before - 10, approved: before - 10, coming: 0 });
-    expect(good(c, 'planks').stock).toBe(charter(c).floor + 10);
-    expect(charter(c).released).toBe(10);
+    expect(good(c, 'planks').stock).toBe(charter(c).floor + 5);
+    expect(charter(c).released).toBe(5);
+  });
+
+  it('is no store: removing it unfinished loses half of what it holds too', () => {
+    const { c, hq } = start();
+    placeNearHq(c, hq);
+    c.exec('charter-approve planks all; step 6000');
+    const { have, back, stock } = good(c, 'planks');
+    expect(back).toBe(Math.floor(have / 2));
+    c.exec('remove-charter; step 3000');
+    const planks = (c.exec('stock').value as { good: string; stock: number }[]).find(
+      (l) => l.good === 'planks',
+    )!;
+    // No refund of its own cost here: this Charter was never built.
+    expect(planks.stock).toBe(stock + back);
   });
 
   it('loads a game from before approvals: same hash rules, nothing approved, orders taken back', () => {

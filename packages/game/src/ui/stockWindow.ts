@@ -331,6 +331,7 @@ export function createStockWindow(
     ];
     const edit = createLineEditor({
       line: { ...line, toMax: line.toMax ?? false },
+      unset: !own,
       label: `${goodName(g)}, ${host.networkName(d.network)}`,
       longChoices: true,
       onSet: (next) => send(lineCommand(g, d.network, next)),
@@ -388,7 +389,12 @@ export function createStockWindow(
       el('h3', {}, `${host.networkName(d.network)} stock line`),
       el('div', { class: 'ctl' }, el('span', {}, 'Keep'), edit.min, el('span', {}, 'Make up to'), edit.max),
       el('div', { class: 'ctl' }, edit.to),
-      el('div', { class: 'note' }, own ? '' : 'Default line. ', 'Shared by every depot in the network.'),
+      el(
+        'div',
+        { class: 'note' },
+        own ? '' : 'Default line: imports nothing. Once set, it imports up to Keep. ',
+        'Shared by every depot in the network.',
+      ),
       ...stops.map((text) => el('div', { class: 'note warn' }, text)),
       el('h3', {}, `Where it is · ${net(g)} in network`),
       ...where,

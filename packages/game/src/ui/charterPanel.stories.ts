@@ -29,7 +29,17 @@ const good = (
   stock: number,
   approved = need,
   others = 0,
-) => ({ good, need, have, coming, stock, approved, others }) satisfies CharterGoodSnapshot;
+) =>
+  ({
+    good,
+    need,
+    have,
+    back: Math.floor(have / 2),
+    coming,
+    stock,
+    approved,
+    others,
+  }) satisfies CharterGoodSnapshot;
 
 const base: CharterSnapshot = {
   placed: true,
@@ -111,7 +121,7 @@ export default stories(
     ),
     panel(
       'Market charter, priority high, goods given back',
-      'One tier filled; the player took 6 units back (the row "Given back"). Done goods are dimmed.',
+      'One tier filled; the player took 6 units back (the row "Taken back"). Done goods are dimmed.',
       {
         ...base,
         priority: 'high',
