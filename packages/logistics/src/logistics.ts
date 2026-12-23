@@ -2090,10 +2090,13 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
     const d = s.sDepot[s.rSite[i]!]!;
     if (s.rOpen[i] !== 0 && d >= 0 && (hasIdle(d) || s.rSite[i] === s.dSite[d])) openHere[d]!.push(i);
   }
-  // Food and the like, then what First sites want, then the oldest.
+  // Food and the like, then what First sites want, then the oldest. A First
+  // site gets what it asks the least of first: its one tool must not wait for
+  // eight units of flour that are no use without it.
   const rank = (i: number) => (first.includes(s.rGood[i]!) ? 0 : s.sFirst?.includes(s.rSite[i]!) ? 1 : 2);
   if (first.length > 0 || marked)
-    for (const list of openHere) list.sort((a, b) => rank(a) - rank(b) || a - b);
+    for (const list of openHere)
+      list.sort((a, b) => rank(a) - rank(b) || (rank(a) === 1 ? s.rOpen[a]! - s.rOpen[b]! : 0) || a - b);
   for (const d of order) {
     const field = s.fields[d];
     if (!field) continue;
@@ -2596,12 +2599,13 @@ export interface FirstSnapshot {
  * - `far`: only other areas have some, and nobody has set out with it yet;
  * - `no-porters`: its area has nobody to carry anything, though its depot wants porters;
  * - `porters-off`: the same, because the player set its depot to no porters;
- * - `no-depot`: no depot's area reaches it.
+ * - `no-depot`: no depot's area reaches it;
+ * - `no-way`: porters can't walk to it, its depot's area or not (walled in, or across water).
  */
 export interface SiteWait {
   good: string;
   units: number;
-  why: 'coming' | 'none' | 'busy' | 'far' | 'no-porters' | 'porters-off' | 'no-depot';
+  why: 'coming' | 'none' | 'busy' | 'far' | 'no-porters' | 'porters-off' | 'no-depot' | 'no-way';
   /** With `busy` and `far`: units its network has, in stores and on doorsteps nobody is on the way to. */
   stock?: number;
   /** With `busy`: units the area's porters bring before these: older requests, or only First ones if it is First. */
@@ -2627,6 +2631,13 @@ function siteWaits(s: LogisticsState, site: number): SiteWait[] {
     (s.depotSites[area] ?? []).reduce((n, x) => n + val(s.sPile, x, g) - val(s.sTaken, x, g), 0);
   const held = (area: number, g: number) => groupStock(s, area, g) + piled(area, g);
   const has = (area: number, g: number) => held(area, g) > 0;
+  // A depot being built, or the depot itself, may lie outside the field.
+  const field = d < 0 ? null : s.fields[d];
+  const cutOff =
+    !!field &&
+    !buildingDepot(s, site) &&
+    site !== s.dSite[d] &&
+    field.costAt(s.sCol[site]!, s.sRow[site]!) < 0;
   const isFirst = (x: number) => s.sFirst?.includes(x) ?? false;
   /** Units asked for in area d that come before the site's first request for a good. */
   const ahead = (g: number): number => {
@@ -2641,6 +2652,7 @@ function siteWaits(s: LogisticsState, site: number): SiteWait[] {
     const others = d < 0 ? [] : (s.netAreas.get(s.dNetwork[d]!) ?? []).filter((e) => e !== d);
     const why = ((): SiteWait['why'] => {
       if (d < 0) return 'no-depot';
+      if (cutOff) return 'no-way';
       if (staffOf(s, d) === 0)
         return groupOf(s, d).some((e) => s.dWanted[e]! > 0) ? 'no-porters' : 'porters-off';
       if (has(d, g)) return 'busy';

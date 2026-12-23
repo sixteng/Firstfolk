@@ -787,6 +787,22 @@ describe('logistics', () => {
     expect(sim.query('site-waits', ['5', '5'])).toEqual([]);
   });
 
+  it('says when a site got walled in, so porters can’t walk to it (site-waits)', () => {
+    const sim = makeSim({ world: { cliffStep: 4 }, logistics: { startStock: [] } });
+    command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+    run(sim, 1);
+    const site = p(sim).net.addSite(34, 30);
+    p(sim).net.request(site, 'ore', 1);
+    add(log(sim).dStock, 0, goodId(sim, 'ore'), 1);
+    const { height } = sim.stateOf<{ height: DenseLayerWriter }>('world');
+    for (let row = 28; row <= 32; row++)
+      for (let col = 32; col <= 36; col++)
+        if (row === 28 || row === 32 || col === 32 || col === 36) height.set(col, row, 40);
+    log(sim).dFieldStale[0] = 1;
+    run(sim, 1);
+    expect(sim.query('site-waits', ['34', '30'])).toEqual([{ good: 'ore', units: 1, why: 'no-way' }]);
+  });
+
   describe('First: what the player wants supplied before the rest', () => {
     const first = (sim: Simulation, col: number, row: number, on = true) =>
       command(sim, 'logistics/setFirst', { col, row, on });
@@ -815,6 +831,18 @@ describe('logistics', () => {
       const got = p(sim).delivered.map((e) => e.site);
       expect(got.slice(0, 3)).toEqual([eaters, marked, marked]);
       expect(got.slice(3)).toContain(old);
+    });
+
+    it('brings a marked site the good it asks the least of first', () => {
+      const { sim, s, net, ore } = setup([20]);
+      const site = net.addSite(17, 31);
+      net.request(site, 'ore', 4);
+      net.request(site, 'tools', 1);
+      add(s.dStock, 0, ore, 4);
+      add(s.dStock, 0, goodId(sim, 'tools'), 1);
+      first(sim, 17, 31);
+      run(sim, 1000);
+      expect(p(sim).delivered.map((e) => e.good)).toEqual(['tools', 'ore', 'ore', 'ore', 'ore']);
     });
 
     it('takes at most three marks, on buildings and sites only, until one is freed', () => {
