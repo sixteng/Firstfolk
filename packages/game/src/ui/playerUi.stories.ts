@@ -567,6 +567,26 @@ const buildingPanel = stories(
       'No recipe or rations: how many builders it keeps ready, and how many are out building.',
     ),
     ui(
+      'Stopped for want of a tool',
+      async (d) => {
+        const { id } = producer(d);
+        patchBuilding(
+          () => id,
+          (b) => {
+            b.status = Status.NoTools;
+          },
+        )(d);
+        await open(
+          d,
+          building(d, (b) => b.id === id, 'building'),
+        );
+      },
+      {
+        answers: { 'site-waits': [{ good: 'tools', units: 1, why: 'busy', stock: 5, ahead: 14 }] },
+        notes: 'Under the status: how many tools the town has, and why nobody has brought one.',
+      },
+    ),
+    ui(
       'Forester without space',
       async (d) => {
         const id = producer(d).id;

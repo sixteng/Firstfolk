@@ -1,6 +1,6 @@
 import type { TradeWait } from '@game/trade';
 import { describe, expect, it } from 'vitest';
-import { madeText, siteWaitText, waitText } from './waitText';
+import { buildingWaits, madeText, siteWaitText, waitText } from './waitText';
 
 const name = (n: number) => ['Riverside', 'Hillfoot'][n]!;
 const wait: TradeWait = {
@@ -36,8 +36,18 @@ describe('why a building site waits', () => {
     const say = (why: Parameters<typeof siteWaitText>[0]['why']) =>
       siteWaitText({ good: 'planks', units: 3, why }, () => 'Planks');
     expect(say('coming')).toBe('3 planks: on the way');
+    const busy = { good: 'tools', units: 1, why: 'busy' as const, stock: 5 };
+    expect(siteWaitText({ ...busy, ahead: 14 }, () => 'Tools')).toBe(
+      '1 tools: 5 in the town, porters busy with 14 older orders',
+    );
+    expect(siteWaitText({ ...busy, ahead: 0 }, () => 'Tools')).toBe('1 tools: 5 in the town, porters busy');
     expect(say('no-porters')).toBe(
       '3 planks: no porters at the depot here. Lower the porters at another depot to free some',
     );
+  });
+
+  it('leaves out goods a stopped building still has some of', () => {
+    const waits = ['tools', 'water'].map((good) => ({ good, units: 1, why: 'busy' as const }));
+    expect(buildingWaits(waits, { water: 2, tools: 0 }).map((w) => w.good)).toEqual(['tools']);
   });
 });

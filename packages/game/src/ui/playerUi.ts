@@ -33,7 +33,7 @@ import { createMinimap, MINIMAP_CSS, type MinimapPin } from './minimap';
 import { createMapLegend, LEGEND_CSS } from './mapLegend';
 import { createLineEditor, LINE_CSS, LINE_HELP, lineCommand, lineIn, type NetworkLines } from './lineEditor';
 import { createKeySheet, KEYS_CSS, type KeyHelp } from './keySheet';
-import { madeText, siteWaitText, waitText } from './waitText';
+import { buildingWaits, madeText, siteWaitText, waitText } from './waitText';
 import { foundingSection, newPosts, routeText, type PostRoute } from './foundingPanel';
 import { createMessageLog, MESSAGES_CSS, type MessageTone } from './messageLog';
 import { BUILDINGS_CSS, createBuildingsWindow, type BuildingRow } from './buildingsWindow';
@@ -1790,7 +1790,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         ? query<AreaSurvey>(`resource ${res.name} ${middle.col} ${middle.row}`)
         : null,
       selected.info.status === Status.AtMax ? query<NetworkLines[]>('networks') : null,
-      selected.info.construction !== undefined ? query<SiteWait[]>(`site-waits ${col} ${r}`) : null,
+      selected.info.construction !== undefined || lacksGoods(selected.info.status)
+        ? query<SiteWait[]>(`site-waits ${col} ${r}`)
+        : null,
     ]);
     if (selected?.kind === 'building' && selected.id === id) {
       // Not `area`: that is the building's own work area in the `building` answer.
@@ -1816,6 +1818,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     renderInfo();
     refreshHighlights();
   }
+
+  /** Has a finished building stopped because goods it asked for aren't there? */
+  const lacksGoods = (status: number): boolean =>
+    status === Status.NoTools || status === Status.WaitingForInputs || status === Status.WaitingForFood;
 
   /** A building's status in words: a prospector's hut with nothing left to search says so. */
   const buildingStatus = (b: { type: string; status: number; digsLeft?: number }) =>
@@ -2133,6 +2139,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     ];
   };
 
+  /** What a building or site waits for, a line per good and reason. */
+  const waitRows = (waits: readonly SiteWait[]): HTMLElement[] =>
+    waits.map((w) => el('div', { class: w.why === 'coming' ? 'dim' : 'warn' }, siteWaitText(w, goodName)));
+
   /** Progress, materials and builders of a construction site. */
   const siteRows = (
     construction: number,
@@ -2147,9 +2157,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     return [
       row('Building', el('progress', { max: 100, value: construction }), ` ${construction}%`),
       row('Materials', materialsList(materials, { goodAmount })),
-      ...((detail?.['siteWaits'] as SiteWait[] | undefined) ?? []).map((w) =>
-        el('div', { class: w.why === 'coming' ? 'dim' : 'warn' }, siteWaitText(w, goodName)),
-      ),
+      ...waitRows((detail?.['siteWaits'] as SiteWait[] | undefined) ?? []),
       row(
         'Builder',
         !builders
@@ -2277,10 +2285,20 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         .recipes(b.type)
         .filter((r) => !(b.recipesOff ?? []).includes(r.id))
         .flatMap((r) => r.outputs.slice(0, 1).map((o) => o.good));
-      const stops = [...new Set(own ? outputs : [])].flatMap((good) => {
+      const stops: HTMLElement[] = [...new Set(own ? outputs : [])].flatMap((good) => {
         const text = madeText(lineIn(own!, good).max, held[good] ?? 0);
         return text ? [el('div', { class: 'dim' }, `${goodName(good)}: ${text}`)] : [];
       });
+      // It stands still for want of tools or goods: where those are, and why nobody brings them.
+      if (lacksGoods(b.status))
+        stops.push(
+          ...waitRows(
+            buildingWaits(
+              (detail?.['siteWaits'] as SiteWait[] | undefined) ?? [],
+              (detail?.['buffer'] as Record<string, number> | undefined) ?? {},
+            ),
+          ),
+        );
       const making = row(
         'Making',
         b.recipe

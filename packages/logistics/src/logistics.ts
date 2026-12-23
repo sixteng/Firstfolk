@@ -2600,6 +2600,10 @@ export interface SiteWait {
   good: string;
   units: number;
   why: 'coming' | 'none' | 'busy' | 'far' | 'no-porters' | 'porters-off' | 'no-depot';
+  /** With `busy` and `far`: units its network has, in stores and on doorsteps nobody is on the way to. */
+  stock?: number;
+  /** With `busy`: units the area's porters bring before these: older requests, or only First ones if it is First. */
+  ahead?: number;
 }
 
 /** What a site still waits for, one entry per good and reason, in the order it was asked for. */
@@ -2619,7 +2623,18 @@ function siteWaits(s: LogisticsState, site: number): SiteWait[] {
   /** Units on the doorsteps of an area that nobody is on the way for. */
   const piled = (area: number, g: number) =>
     (s.depotSites[area] ?? []).reduce((n, x) => n + val(s.sPile, x, g) - val(s.sTaken, x, g), 0);
-  const has = (area: number, g: number) => groupStock(s, area, g) + piled(area, g) > 0;
+  const held = (area: number, g: number) => groupStock(s, area, g) + piled(area, g);
+  const has = (area: number, g: number) => held(area, g) > 0;
+  const isFirst = (x: number) => s.sFirst?.includes(x) ?? false;
+  /** Units asked for in area d that come before the site's first request for a good. */
+  const ahead = (g: number): number => {
+    const mine = s.rSite.findIndex((x, i) => x === site && s.rGood[i] === g && s.rOpen[i]! > 0);
+    return s.rSite.reduce((n, x, i) => {
+      if (x === site || s.sDepot[x] !== d) return n;
+      const before = isFirst(x) === isFirst(site) ? i < mine : isFirst(x);
+      return before ? n + s.rOpen[i]! : n;
+    }, 0);
+  };
   for (const [g, units] of open) {
     const others = d < 0 ? [] : (s.netAreas.get(s.dNetwork[d]!) ?? []).filter((e) => e !== d);
     const why = ((): SiteWait['why'] => {
@@ -2630,7 +2645,15 @@ function siteWaits(s: LogisticsState, site: number): SiteWait[] {
       if (val(s.dInbound, d, g) > 0) return 'coming';
       return others.some((e) => has(e, g)) ? 'far' : 'none';
     })();
-    out.push({ good: s.goods[g]!, units, why });
+    out.push({
+      good: s.goods[g]!,
+      units,
+      why,
+      ...(why === 'busy' || why === 'far'
+        ? { stock: [d, ...others].reduce((n, e) => n + held(e, g), 0) }
+        : {}),
+      ...(why === 'busy' ? { ahead: ahead(g) } : {}),
+    });
   }
   return out;
 }

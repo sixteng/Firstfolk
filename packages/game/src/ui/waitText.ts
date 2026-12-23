@@ -44,6 +44,21 @@ const SITE_WAITS: Readonly<Record<SiteWait['why'], string>> = {
   'no-depot': 'no depot in reach',
 };
 
-/** Why a building site's goods aren't there yet: "3 planks: on the way". */
-export const siteWaitText = (w: SiteWait, goodName: (good: string) => string): string =>
-  `${w.units} ${goodName(w.good).toLowerCase()}: ${SITE_WAITS[w.why]}`;
+/**
+ * Why goods a building or site asked for aren't there yet: "3 planks: on the
+ * way", "1 tools: 5 in the town, porters busy with 14 older orders".
+ */
+export function siteWaitText(w: SiteWait, goodName: (good: string) => string): string {
+  const why =
+    w.why === 'busy' && w.ahead
+      ? `porters busy with ${w.ahead} older ${w.ahead === 1 ? 'order' : 'orders'}`
+      : SITE_WAITS[w.why];
+  const stock = w.stock ? `${w.stock} in the town, ` : '';
+  return `${w.units} ${goodName(w.good).toLowerCase()}: ${stock}${why}`;
+}
+
+/** What a stopped building waits for: only goods it has none of, not its top-ups. */
+export const buildingWaits = (
+  waits: readonly SiteWait[],
+  buffer: Readonly<Record<string, number>>,
+): SiteWait[] => waits.filter((w) => !((buffer[w.good] ?? 0) > 0));

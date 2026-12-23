@@ -769,14 +769,21 @@ describe('logistics', () => {
     expect(waits()).toEqual([{ good: 'ore', units: 2, why: 'none' }]);
     // Some at the other depot, where nobody can carry it.
     add(log(sim).dStock, 0, ore, 1);
-    expect(waits()).toEqual([{ good: 'ore', units: 2, why: 'far' }]);
+    expect(waits()).toEqual([{ good: 'ore', units: 2, why: 'far', stock: 1 }]);
     // Two at its own: the only porter takes one, the other waits for it.
     add(log(sim).dStock, 1, ore, 2);
     run(sim, 1);
     expect(waits()).toEqual([
       { good: 'ore', units: 1, why: 'coming' },
-      { good: 'ore', units: 1, why: 'busy' },
+      { good: 'ore', units: 1, why: 'busy', stock: 2, ahead: 0 },
     ]);
+    // Older orders come before a new one, unless it is marked First.
+    net.request(net.addSite(34, 32), 'ore', 1);
+    const ahead = () => (sim.query('site-waits', ['34', '32']) as { ahead?: number }[]).map((w) => w.ahead);
+    expect(ahead()).toEqual([1]);
+    command(sim, 'logistics/setFirst', { col: 34, row: 32, on: true });
+    run(sim, 1);
+    expect(ahead()).toEqual([0]);
     expect(sim.query('site-waits', ['5', '5'])).toEqual([]);
   });
 
