@@ -262,6 +262,55 @@ describe('homes that go without', () => {
     expect([1, 2, 3].map((h) => level(t, h))).toEqual([1, 1, 0]);
   });
 
+  describe('newcomers', () => {
+    const clothes = {
+      homeNeeds: { ...NEEDS, limits: [], goods: [], clothedPercent: [0, 75] },
+      clothingWearDays: 100_000,
+    };
+    const grown = (extra: DeepPartial<PopulationConfig> = {}, width = 0) => {
+      const t = town({ ...clothes, ...extra }, { planks: 3 }, width);
+      for (const col of [10, 15, 20]) t.house(col, 5);
+      t.upgrade(1);
+      return t;
+    };
+
+    it('come only while enough people stay clothed for the better homes', () => {
+      const t = grown();
+      t.days(12);
+      // Eight sets of clothes are three quarters of ten people's.
+      expect(t.pop()).toBe(10);
+      expect(level(t, 1)).toBe(1);
+      expect(t.snap().homes).toMatchObject({ wanting: 0, clothesWait: true });
+      expect(t.snap().networks[0]!.clothesWait).toEqual({ percent: 80, need: 75 });
+      t.add('cloth', 4);
+      t.days(12);
+      expect(t.pop()).toBe(16);
+      t.add('cloth', 50);
+      t.days(20);
+      expect(t.pop()).toBe(24);
+      expect(t.snap().homes!.clothesWait).toBeUndefined();
+    });
+
+    it('come freely when they bring clothes, or when no home asks for them', () => {
+      const clothed = grown({ arrivalsClothed: true });
+      clothed.days(20);
+      expect(clothed.pop()).toBe(24);
+      const plain = town(clothes);
+      for (const col of [10, 15]) plain.house(col, 5);
+      plain.days(12);
+      expect(plain.pop()).toBe(16);
+    });
+
+    it('go to another network when only this one waits for clothes', () => {
+      const t = grown({}, 30);
+      t.house(50, 5);
+      t.days(30);
+      expect(t.pop(0)).toBe(10);
+      const other = t.state().nets.get(1)!;
+      expect(other.pop + other.incoming).toBe(4);
+    });
+  });
+
   it('is off without a word in the config, and leaves no state', () => {
     const t = town({ homeNeeds: { ...NEEDS, limits: [], goods: [] } }, { planks: 3 });
     t.house(10, 5);

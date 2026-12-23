@@ -7,6 +7,7 @@ import type { UnlocksSnapshot } from '@game/unlocks';
 import type { ErasSnapshot } from '@game/eras';
 import { createGoalsPanel, eraName, GOALS_CSS } from './goalsPanel';
 import {
+  clothesWaitText,
   emptyBedsText,
   homeMissingText,
   homeNeedText,
@@ -887,6 +888,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       ...nets.map((n) => `${netName(n.network)}: ${n.pop} / ${n.capacity}, ${n.free} free`),
       ...(away > 0 ? [`Away founding a trading post: ${away}`] : []),
       ...growthLines(snap.population?.growth, snap.population?.food, snap.population?.reputation),
+      ...(snap.population?.homes ? homesAlerts(snap.population.homes, goodName).map((a) => a.title) : []),
     ].join('\n');
     const key = JSON.stringify([
       d && [d.year, d.season, d.day],
@@ -1020,8 +1022,17 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       items.push({
         ...a,
         detail: a.title,
-        actionLabel: a.id === 'homes-wanting' ? 'Show the home that falls first' : 'Show a home to upgrade',
+        actionLabel:
+          a.id === 'homes-wanting'
+            ? 'Show the home that falls first'
+            : a.id === 'homes-clothes'
+              ? 'Open the network panel: stock and stock lines'
+              : 'Show a home to upgrade',
         action: () => {
+          if (a.id === 'homes-clothes') {
+            const waiting = snap.population?.networks.find((n) => n.clothesWait);
+            return openNetwork(waiting?.network ?? network, 'lines');
+          }
           const list = index.things.flatMap((t) => (t.kind === 'house' && !t.info.quarters ? [t] : []));
           const [home] =
             a.id === 'homes-wanting'
@@ -2210,6 +2221,11 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       const empty =
         !h.quarters && h.residents < h.capacity ? emptyBedsText(snap.population?.homes, h.level) : null;
       if (empty) body.push(el('div', { class: 'warn' }, empty));
+      const clothes = clothesWaitText(
+        snap.population?.networks.find((n) => n.network === h.network)?.clothesWait,
+      );
+      if (clothes && !empty && !h.quarters && h.residents < h.capacity)
+        body.push(el('div', { class: 'warn' }, clothes));
       const waits = h.nextNeeds ? (eraName(eras, h.nextNeeds) ?? milestoneWord(h.nextNeeds)) : null;
       const next = houseLevels[h.level + 1];
       const actions = el('div', { class: 'actions' });

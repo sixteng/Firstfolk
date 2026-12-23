@@ -466,6 +466,8 @@ export interface TownHomesInfo extends TownBeds {
   wanting: number;
   missing: string[];
   fallsIn?: number;
+  /** There are free homes, but nobody comes until more people are clothed. Absent when not so. */
+  clothesWait?: true;
 }
 
 /** A house still being built, as the `houses` query lists it after the finished ones. */
@@ -495,6 +497,8 @@ export interface NetworkSnapshot {
   firewoodHave: number;
   /** With depot meals: food in its depots, the days that lasts everyone there, and how many went without today. */
   food?: { stock: number; days: number; unfed: number; unfedDays: number };
+  /** Its free homes wait for clothes: newcomers bring none, and `need` percent must be clothed. Absent when not. */
+  clothesWait?: { percent: number; need: number };
   /** Builders kept ready in the network's huts, and how many of them are out building. Left out without a hut. */
   builders?: { total: number; busy: number };
 }
@@ -1281,15 +1285,20 @@ const homesShort = (s: PopulationState, network: number): boolean =>
 /**
  * The player's network with the most free homes and no shortage, or -1. Ties
  * go to the lower network id. `except`: a network to leave out. `short`: what
- * counts as a shortage.
+ * counts as a shortage. `most`: how many a network takes, whatever its free homes.
  */
-function roomiest(s: PopulationState, except = -1, short = shortOf): number {
+function roomiest(
+  s: PopulationState,
+  except = -1,
+  short = shortOf,
+  most: (network: number) => number = () => Infinity,
+): number {
   let best = -1;
   let bestRoom = 0;
   for (const n of sortedKeys(s.nets)) {
     if (n < 0 || n === except || firstHouse(s, n) < 0) continue;
     const p = s.nets.get(n)!;
-    const room = p.capacity - p.pop - p.incoming;
+    const room = Math.min(p.capacity - p.pop - p.incoming, most(n));
     if (room > bestRoom && !short(s, n)) {
       best = n;
       bestRoom = room;
@@ -1446,18 +1455,53 @@ function growthInfo(s: PopulationState, ctx: Ctx): GrowthInfo {
   };
 }
 
+/** The share of a network's settlers its best lived-in home wants clothed, in percent; 0 = none does. */
+function clothedNeed(s: PopulationState, network: number, ctx: Ctx): number {
+  const { clothedPercent } = ctx.config.homeNeeds;
+  let need = 0;
+  for (let h = 0; h < s.houseLevel.length; h++)
+    if (s.houseLevel[h]! > 0 && s.houseNetwork[h] === network && s.houseResidents[h]! > 0)
+      need = Math.max(need, clothedPercent[s.houseLevel[h]!] ?? 0);
+  return need;
+}
+
+/**
+ * Newcomers a network can take before too few of its settlers are clothed for
+ * its homes: they bring no clothes, and the player can't choose who comes.
+ */
+function clothesRoom(s: PopulationState, network: number, ctx: Ctx): number {
+  const need = ctx.config.arrivalsClothed ? 0 : clothedNeed(s, network, ctx);
+  if (need === 0) return Infinity;
+  const p = pool(s, network);
+  let clothed = p.clothed;
+  s.migrantTo.forEach((to, i) => {
+    if (to === network) clothed += s.migrantClothed[i]!;
+  });
+  return Math.max(0, Math.floor((clothed * 100) / need) - p.pop - p.incoming);
+}
+
+/**
+ * The network newcomers go to, or -1: the roomiest without a shortage, else
+ * the roomiest whose homes have what they need. `most`: as for `roomiest`.
+ */
+function newcomersTo(s: PopulationState, most?: (network: number) => number): number {
+  const to = roomiest(s, -1, shortOf, most);
+  return to >= 0 ? to : roomiest(s, -1, homesShort, most);
+}
+
 /**
  * Growth, per player: the flat part plus a part per settler, times the growth
  * weight from how many settlers are fed, times the town's reputation; nobody
  * comes while the food reserve is too small. Newcomers go to the network with the
  * most free homes and no shortage, else to the roomiest one without a cold
  * home. Nobody comes while no network qualifies. They arrive at the HQ and
- * walk on. With rising needs the town never grows past what its homes allow.
+ * walk on. With rising needs the town never grows past what its homes allow,
+ * nor faster than its better homes can clothe people.
  */
 function grow(s: PopulationState, ctx: Ctx): void {
   const cfg = ctx.config;
-  let to = roomiest(s);
-  if (to < 0) to = roomiest(s, -1, homesShort);
+  const most = (n: number) => clothesRoom(s, n, ctx);
+  const to = newcomersTo(s, most);
   // Beds past the limit on plain homes stay empty.
   const { usable } = townBeds(bedsByLevel(s, ctx), cfg.homeNeeds.limits);
   const townRoom = usable - townSize(s);
@@ -1469,7 +1513,7 @@ function grow(s: PopulationState, ctx: Ctx): void {
   const whole = Math.floor(s.growthAcc / 1000);
   s.growthAcc -= whole * 1000;
   const p = pool(s, to);
-  const arrivals = Math.min(roomIn(p), townRoom, whole);
+  const arrivals = Math.min(roomIn(p), townRoom, most(to), whole);
   if (arrivals <= 0) return;
   s.arrivedTotal += arrivals;
   const clothed = cfg.arrivalsClothed ? arrivals : 0;
@@ -1776,6 +1820,9 @@ function levelNeeds(cfg: PopulationConfig, level: number) {
   };
 }
 
+/** Settlers of a network who are clothed, in percent. */
+const clothedShare = (p: NetworkPool): number => (p.pop > 0 ? Math.floor((p.clothed * 100) / p.pop) : 100);
+
 /** What a home needs now, and what of it is missing. */
 function needsNow(s: PopulationState, h: number, ctx: Ctx): { needs?: HomeNeedSnapshot[] } {
   const cfg = ctx.config.homeNeeds;
@@ -1786,7 +1833,7 @@ function needsNow(s: PopulationState, h: number, ctx: Ctx): { needs?: HomeNeedSn
   const share = cfg.clothedPercent[level] ?? 0;
   if (share > 0) {
     const p = s.nets.get(s.houseNetwork[h]!) ?? newPool();
-    const percent = p.pop > 0 ? Math.floor((p.clothed * 100) / p.pop) : 100;
+    const percent = clothedShare(p);
     needs.push({
       good: ctx.config.clothingGood,
       clothed: { percent, need: share },
@@ -1807,15 +1854,19 @@ function townHomes(s: PopulationState, falls: number[], ctx: Ctx): TownHomesInfo
   const beds = townBeds(bedsByLevel(s, ctx), cfg.limits);
   const lacks = (s.needs?.lacks ?? []).filter((v) => v > 0);
   const all = lacks.reduce((a, v) => a | v, 0);
+  const settlers = townSize(s);
+  const clothesWait =
+    settlers < beds.usable && newcomersTo(s) >= 0 && newcomersTo(s, (n) => clothesRoom(s, n, ctx)) < 0;
   return {
     ...beds,
-    settlers: townSize(s),
+    settlers,
     limit: cfg.limits[beds.limitedBy] ?? 0,
     wanting: lacks.length,
     missing: [ctx.config.clothingGood, ...cfg.goods.map((g) => g.good)].filter(
       (_, i) => (all & (1 << i)) > 0,
     ),
     ...(falls.length > 0 ? { fallsIn: Math.min(...falls) } : {}),
+    ...(clothesWait ? { clothesWait } : {}),
   };
 }
 
@@ -2617,6 +2668,9 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
                 unfedDays: p.unfedDays ?? 0,
               },
             }
+          : {}),
+        ...(n >= 0 && roomIn(p) > 0 && !homesShort(s, n) && clothesRoom(s, n, ctx) === 0
+          ? { clothesWait: { percent: clothedShare(p), need: clothedNeed(s, n, ctx) } }
           : {}),
         ...(crew.total > 0 ? { builders: crew } : {}),
       };

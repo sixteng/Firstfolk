@@ -82,6 +82,15 @@ export function emptyBedsText(t: TownHomesInfo | undefined, level: number): stri
   );
 }
 
+/** Why free homes of a network wait for clothes, or null when they don't. */
+export function clothesWaitText(wait: { percent: number; need: number } | undefined): string | null {
+  if (!wait) return null;
+  return (
+    `Beds stay empty: newcomers bring no clothes, and the better homes here need ${wait.need}% of settlers ` +
+    `clothed (now ${wait.percent}%). More people come as cloth does.`
+  );
+}
+
 /** Homes that go without, and a town that has outgrown its homes. */
 export function homesAlerts(t: TownHomesInfo, goodName: GoodName): OutcomeAlert[] {
   const alerts: OutcomeAlert[] = [];
@@ -101,5 +110,14 @@ export function homesAlerts(t: TownHomesInfo, goodName: GoodName): OutcomeAlert[
   const full = emptyBedsText(t, t.limitedBy);
   if (t.limitedBy >= 0 && full)
     alerts.push({ id: 'homes-limit', text: 'No newcomers: homes too simple', title: full, severity: 'warn' });
+  if (t.clothesWait)
+    alerts.push({
+      id: 'homes-clothes',
+      text: 'No newcomers: too few clothes',
+      title:
+        'Newcomers bring no clothes. One more would leave too few people clothed for the better homes. ' +
+        'Make more cloth to grow.',
+      severity: 'warn',
+    });
   return alerts;
 }

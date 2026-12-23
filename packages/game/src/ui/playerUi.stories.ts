@@ -848,6 +848,26 @@ const housePanel = stories(
       { notes: 'The panel says why nobody moves in; the alert says newcomers want better homes.' },
     ),
     ui(
+      'Beds wait for clothes',
+      (d) => {
+        d.push((m) => {
+          m.population.homes = {
+            beds: 72,
+            usable: 72,
+            limitedBy: -1,
+            limit: 0,
+            settlers: 60,
+            wanting: 0,
+            missing: [],
+            clothesWait: true,
+          };
+          for (const n of m.population.networks) n.clothesWait = { percent: 75, need: 75 };
+        });
+        return patchHouse((h) => (h.residents = 2))(d);
+      },
+      { notes: 'Newcomers bring no clothes: the panel and an alert say why they stay away.' },
+    ),
+    ui(
       'Mixed fuel',
       patchHouse(
         (h) => (

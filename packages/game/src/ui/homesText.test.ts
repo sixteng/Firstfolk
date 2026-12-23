@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { emptyBedsText, homeMissingText, homeNeedText, homesAlerts, levelNeedsText } from './homesText';
+import {
+  clothesWaitText,
+  emptyBedsText,
+  homeMissingText,
+  homeNeedText,
+  homesAlerts,
+  levelNeedsText,
+} from './homesText';
 
 const name = (good: string) => good.charAt(0).toUpperCase() + good.slice(1);
 const town = { beds: 62, usable: 50, limitedBy: 0, limit: 50, settlers: 50, wanting: 0, missing: [] };
@@ -51,5 +58,12 @@ describe('words for rising needs', () => {
       'No newcomers: homes too simple',
     ]);
     expect(alerts[0]!.severity).toBe('danger');
+  });
+
+  it('says when newcomers wait for clothes', () => {
+    const [alert] = homesAlerts({ ...town, settlers: 40, clothesWait: true }, name);
+    expect(alert!.text).toBe('No newcomers: too few clothes');
+    expect(clothesWaitText({ percent: 76, need: 75 })).toContain('need 75% of settlers clothed (now 76%)');
+    expect(clothesWaitText(undefined)).toBeNull();
   });
 });
