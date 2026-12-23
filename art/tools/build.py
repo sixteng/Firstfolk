@@ -250,12 +250,16 @@ def check(meta, results):
             if size in REACH and s["reach"] > REACH[size]:
                 E.append(f"{tag}: reaches {s['reach']:.2f} units from the centre, {size} allows {REACH[size]}")
             st = [x for x in s["stages"] if x <= 5]
-            if len({int(x) for x in st}) < 4 or max(st) < 5 or min(st) > 1:
+            whole = meta.get("whole")   # appears whole, nobody builds it (raider camps): no stages, site or player colour
+            if whole:
+                if s["stages"] != [5]:
+                    E.append(f"{tag}: a whole building has every part at stage 5, found stages {s['stages']}")
+            elif len({int(x) for x in st}) < 4 or max(st) < 5 or min(st) > 1:
                 E.append(f"{tag}: construction stages {st} must span 0/1 to 5 with at least 4 whole stages")
             ext = size == "extension"   # a building's add-on prop (<type>.<ext> or ext.<ext>): no door, stock or site
-            if not any(u < 99 for u in s["untils"]) and not ext:
+            if not any(u < 99 for u in s["untils"]) and not ext and not whole:
                 E.append(f"{tag}: no construction-site parts (_UNTIL < 99): stakes, scaffolding, material piles")
-            if s["player"] == 0 and not ext:
+            if s["player"] == 0 and not ext and not whole:
                 E.append(f"{tag}: no player-colour parts (banner, sign or trim)")
             if s["emit"] == 0 and not meta.get("no_windows"):
                 W.append(f"{tag}: no glowing windows (set no_windows in META if intended)")
@@ -343,7 +347,7 @@ def render_sheet(meta, results, out_dir, samples=48):
     kind = meta["kind"]
     summer = [r for r in results if r[1] in (None, "summer")]
     rows = [[(f"v{v}", filtered(bm, 5) if kind == "building" else bm.copy()) for v, _, bm, _, _ in summer]]
-    if kind == "building":
+    if kind == "building" and not meta.get("whole"):
         bm0 = summer[0][2]
         rows.append([(f"stage {s}", filtered(bm0, s)) for s in STAGES_SHOWN])
     seasons = [r for r in results if r[1] not in (None, "summer")]

@@ -26,6 +26,7 @@ Every game asset follows these rules. `art/tools/build.py` enforces the ones mar
 | `seasons` | Optional, vegetation only: e.g. `["summer", "autumn", "winter"]` makes `v<k>_<season>.glb` |
 | `name` | Display name |
 | `no_windows`, `no_stock` | Opt out of those building checks when it is intended |
+| `whole` | Buildings nobody builds (raider camps): every part at stage 5. Skips the construction stages, site parts and player-colour checks, and the stages row in the picture |
 
 Anything else in META is copied into `assets.json` (for example a good's `stack` layout or a tree's `growthStage`).
 

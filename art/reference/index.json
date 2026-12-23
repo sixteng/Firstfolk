@@ -379,6 +379,14 @@
   "meshHash": "ac97a6ee79c709d0",
   "image": "quarry.jpg"
  },
+ "raider-camp": {
+  "meshHash": "75ddda43f49c9522",
+  "image": "raider-camp.jpg"
+ },
+ "raider-camp-burnt": {
+  "meshHash": "a23324ad7b7a8fdd",
+  "image": "raider-camp-burnt.jpg"
+ },
  "reeds": {
   "meshHash": "946bfa968b355b38",
   "image": "reeds.jpg"
