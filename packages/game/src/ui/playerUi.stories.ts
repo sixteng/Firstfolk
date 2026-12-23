@@ -731,6 +731,18 @@ const depotPanel = stories(
     ui('General', (d) => open(d, depot(d)), {
       notes: 'This depot denies stone and clears out logs: the Rules row counts them.',
     }),
+    ui(
+      'Porters fetching from a neighbour',
+      async (d) => {
+        const { id } = depot(d);
+        d.push((m) => {
+          const x = m.logistics.depots.find((y) => y.id === id);
+          if (x) x.fetching = 1;
+        });
+        await open(d, depot(d));
+      },
+      { notes: 'Nobody was free at the depot that has the goods, so one of these porters went for them.' },
+    ),
     ui('Storage tab', (d) => open(d, depot(d), 'storage'), {
       notes: 'Ledger on the left, inspector for one good on the right.',
     }),

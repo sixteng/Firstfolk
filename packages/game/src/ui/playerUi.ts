@@ -1873,6 +1873,20 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         )
       : el('span', {});
 
+  /** After the porters stepper: how many are out fetching from a neighbouring depot. */
+  const porterFetching = (d: { fetching?: number }): HTMLElement =>
+    d.fetching
+      ? el(
+          'span',
+          {
+            class: 'dim',
+            title:
+              'Nobody was free at the depot that has the goods, so idle porters from here walk over and fetch them.',
+          },
+          ` ${d.fetching} fetching from a neighbour`,
+        )
+      : el('span', {});
+
   /**
    * A network's settlers, and a button that walks one free settler over from
    * the network with the most free ones: e.g. to start or revive an outpost.
@@ -2336,6 +2350,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
             `porters ${d.id} ${d.wanted + 1}`,
           ),
           porterShort(d),
+          porterFetching(d),
         ),
         row(
           'Priority',
@@ -2469,6 +2484,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
             `porters ${d.id} ${d.wanted + 1}`,
           ),
           porterShort(d),
+          porterFetching(d),
         ),
       );
     }

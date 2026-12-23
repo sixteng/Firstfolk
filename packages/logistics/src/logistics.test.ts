@@ -12,12 +12,19 @@ interface Probe {
   world: WorldService;
   delivered: SiteGoods[];
   pickedUp: SiteGoods[];
+  ruin: (at: { col: number; row: number }) => void;
 }
 const probe = defineModule<Probe, object>({
   id: 'probe',
   needs: ['network', 'world'],
   defaults: {},
-  init: (ctx) => ({ net: ctx.service('network'), world: ctx.service('world'), delivered: [], pickedUp: [] }),
+  init: (ctx) => ({
+    net: ctx.service('network'),
+    world: ctx.service('world'),
+    delivered: [],
+    pickedUp: [],
+    ruin: (at) => ctx.emit('territory/ruined', at),
+  }),
   on: {
     'network/delivered': (s, e) => void s.delivered.push(e),
     'network/pickedUp': (s, e) => void s.pickedUp.push(e),
@@ -639,6 +646,140 @@ describe('logistics', () => {
     expect(units(p(sim).delivered, site, 'stone')).toBe(3);
     // The empty depot's stock waits for porters of its own.
     expect(s.dStock[1]![g]).toBe(4);
+  });
+
+  describe('fetching from the next depot when nobody is in (relayFetch)', () => {
+    /** Two depots with one porter each: ore in the first, wanted by a site of the second. */
+    const setup = (logistics: object = {}, depots = [20, 33]) => {
+      const sim = makeSim({ logistics: { startStock: [], relayFetch: true, relayTurn: 0, ...logistics } });
+      for (const col of depots) command(sim, 'logistics/placeDepot', { col, row: 30 });
+      run(sim, 1);
+      depots.forEach((_, depot) => command(sim, 'logistics/setPorters', { depot, count: 1 }));
+      run(sim, 1);
+      const s = log(sim);
+      const ore = goodId(sim, 'ore');
+      const { net } = p(sim);
+      add(s.dStock, 0, ore, 200);
+      // The first depot's porter always has work of its own.
+      net.request(net.addSite(15, 31), 'ore', 150);
+      run(sim, 1);
+      return { sim, s, ore, net };
+    };
+    const porterOf = (s: LogisticsState, d: number) =>
+      s.pState.findIndex((st, i) => st !== Porter.Gone && s.pDepot[i] === d);
+    const until = (sim: Simulation, done: () => boolean) => {
+      for (let i = 0; i < 2000 && !done(); i++) sim.step();
+      expect(done()).toBe(true);
+    };
+    /** Every unit there is: in stock, in piles, in hands or set aside, and delivered. */
+    const all = (sim: Simulation, g: number) => {
+      const s = log(sim);
+      const held = s.pState.filter(
+        (st, i) => (st === Porter.Carry || st === Porter.Collect) && s.pGood[i] === g,
+      ).length;
+      const inStock = [...s.dStock, ...s.sPile].reduce((n, row) => n + (row[g] ?? 0), 0);
+      const given = p(sim).delivered.reduce((n, e) => n + (e.good === s.goods[g] ? e.amount : 0), 0);
+      return held + inStock + given;
+    };
+    const settled = (s: LogisticsState) => [...s.dInbound, ...s.dIncoming].flat().every((n) => n === 0);
+
+    it('brings goods a busy depot has no porter for, and only then', () => {
+      const got = (relayFetch: boolean) => {
+        const { sim, net } = setup({ relayFetch });
+        const site = net.addSite(36, 31);
+        net.request(site, 'ore', 2);
+        run(sim, 1500);
+        return units(p(sim).delivered, site, 'ore');
+      };
+      expect(got(false)).toBe(0);
+      expect(got(true)).toBe(2);
+    });
+
+    it('leaves it to the porters of the depot that has the goods while one is in', () => {
+      const { sim, s, net } = setup();
+      command(sim, 'logistics/setPorters', { depot: 0, count: 2 });
+      run(sim, 1);
+      // Nothing left to do at home: both of its porters come in.
+      s.rOpen.fill(0);
+      until(sim, () => s.pState.every((st) => st === Porter.Idle || st === Porter.Gone));
+      net.request(net.addSite(36, 31), 'ore', 1);
+      run(sim, 1);
+      expect(s.pState[porterOf(s, 1)]).toBe(Porter.Idle);
+      expect(s.dInbound[1]).toContain(1);
+    });
+
+    it('goes one depot at a time, each fetching to its own', () => {
+      const { sim, s, net } = setup({}, [20, 33, 46]);
+      const site = net.addSite(49, 31);
+      net.request(site, 'ore', 1);
+      run(sim, 1);
+      // The next depot on the way sends its porter, not the one that asked.
+      expect(s.pState[porterOf(s, 1)]).toBe(Porter.Collect);
+      expect(s.pDest[porterOf(s, 1)]).toBe(1);
+      expect(s.pState[porterOf(s, 2)]).toBe(Porter.Idle);
+      run(sim, 1500);
+      expect(units(p(sim).delivered, site, 'ore')).toBe(1);
+      expect(settled(s)).toBe(true);
+    });
+
+    it('says how many of a depot’s porters are out fetching', () => {
+      const { sim, s, net } = setup();
+      const fetching = () => (sim.query('depots', []) as { fetching?: number }[]).map((d) => d.fetching ?? 0);
+      expect(fetching()).toEqual([0, 0]);
+      net.request(net.addSite(36, 31), 'ore', 1);
+      run(sim, 1);
+      expect(fetching()).toEqual([0, 1]);
+      until(sim, () => s.pState[porterOf(s, 1)] === Porter.Carry);
+      expect(fetching()).toEqual([0, 1]);
+      until(sim, () => s.pDestKind[porterOf(s, 1)] !== 2);
+      expect(fetching()).toEqual([0, 0]);
+    });
+
+    it('loses and doubles nothing when a depot goes or is cut off while someone is fetching', () => {
+      for (const when of [Porter.Collect, Porter.Carry]) {
+        // The depot in the middle goes: its porter, with whatever it carried.
+        const mid = setup({}, [20, 33, 46]);
+        const site = mid.net.addSite(49, 31);
+        mid.net.request(site, 'ore', 1);
+        until(mid.sim, () => mid.s.pState[porterOf(mid.s, 1)] === when);
+        const before = all(mid.sim, mid.ore);
+        command(mid.sim, 'logistics/removeDepot', { depot: 1 });
+        run(mid.sim, 1);
+        // A unit still on the shelf stays; one in hand goes with the porter, as ever.
+        expect(all(mid.sim, mid.ore)).toBe(before - (when === Porter.Carry ? 1 : 0));
+        expect(settled(mid.s)).toBe(true);
+        // Cut off now, and served again when a depot joins them.
+        command(mid.sim, 'logistics/placeDepot', { col: 33, row: 30 });
+        run(mid.sim, 3000);
+        expect(units(p(mid.sim).delivered, site, 'ore')).toBe(1);
+        expect(settled(mid.s)).toBe(true);
+
+        // The depot that asked goes: the unit still comes in where it was bound for.
+        const end = setup({}, [20, 33, 46]);
+        end.net.request(end.net.addSite(49, 31), 'ore', 1);
+        until(end.sim, () => end.s.pState[porterOf(end.s, 1)] === when);
+        const there = all(end.sim, end.ore);
+        command(end.sim, 'logistics/removeDepot', { depot: 2 });
+        run(end.sim, 1500);
+        expect(all(end.sim, end.ore)).toBe(there);
+        expect(end.s.dStock[1]![end.ore]).toBe(1);
+        expect(settled(end.s)).toBe(true);
+      }
+    });
+
+    it('leaves a unit set aside with the rest when its depot falls to ruin', () => {
+      const { sim, s, ore, net } = setup();
+      net.request(net.addSite(36, 31), 'ore', 1);
+      run(sim, 1);
+      expect(s.pState[porterOf(s, 1)]).toBe(Porter.Collect);
+      const carried = s.pState[porterOf(s, 0)] === Porter.Carry ? 1 : 0;
+      const before = all(sim, ore);
+      p(sim).ruin({ col: 20, row: 30 });
+      run(sim, 1);
+      expect(s.dLevel[0]).toBe(-1);
+      expect(all(sim, ore)).toBe(before - carried);
+      expect(s.pState[porterOf(s, 1)]).toBe(Porter.Home);
+    });
   });
 
   it('stores a good a depot denies at a neighbour that allows it', () => {

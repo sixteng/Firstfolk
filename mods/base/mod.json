@@ -320,6 +320,7 @@
       "hq": { "radius": 6, "storage": 400, "porterSlots": 8 },
       "constructDepots": true,
       "connectDepots": true,
+      "relayFetch": true,
       "dropIn": { "radius": 3, "types": ["warehouse"] },
       "overflow": { "atPercent": 90, "toPercent": 75, "types": ["warehouse"], "hq": true },
       "startStock": [

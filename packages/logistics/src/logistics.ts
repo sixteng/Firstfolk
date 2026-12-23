@@ -1187,7 +1187,8 @@ function removeDepot(s: LogisticsState, ctx: Ctx, d: number, ruin = false): void
       if (st !== Porter.Idle) occ(s, s.pTile[p]!, -1);
       s.pState[p] = Porter.Gone;
     } else if (st === Porter.Collect && s.pSource[p] === d) {
-      // On the way to a unit in the removed store: it is lost with the store.
+      // On the way to a unit in the removed store: back on the shelf, to go where the rest of the stock goes.
+      add(s.dStock, d, s.pGood[p]!, 1);
       s.pSource[p] = -1;
       if (s.pDestKind[p] === DEST_SITE) reopen(s, s.pDest[p]!, s.pGood[p]!);
       else {
@@ -1763,13 +1764,16 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
     if (store < 0) return false;
     const leg = depotPath(s, ctx, store, hop);
     if (!leg) return false;
-    const job = take(src, s.dCol[store]!, s.dRow[store]!);
+    const own = take(src, s.dCol[store]!, s.dRow[store]!);
+    // With everybody out, someone idle at the next depot walks over and fetches it.
+    const job = own ?? (ctx.config.relayFetch ? take(hop, s.dCol[store]!, s.dRow[store]!) : null);
     if (!job) return false;
     add(s.dIncoming, hop, g, 1);
     add(s.dInbound, x, g, 1);
     dispatch(s, job.p, job.way, store, g, DEST_DEPOT, hop, x, leg);
     countTrip(s, src, hop);
-    if (s.dLocal) s.dLocal[src] = 0;
+    // A fetched unit is no trip of the source's own porters: they still owe one.
+    if (own && s.dLocal) s.dLocal[src] = 0;
     return true;
   };
   fairRelays(s, ctx, order, hasIdle, relay);
@@ -1796,8 +1800,16 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
   };
   /** Move units one hop at a time toward the areas that ask for them: these goods, or all. */
   const relays = (openAt: number[][], only?: number[]): void => {
+    const { relayFetch } = ctx.config;
     for (const [, members] of [...s.netAreas].sort((a, b) => a[0] - b[0])) {
       if (members.length < 2) continue;
+      if (relayFetch && !members.some(hasIdle)) continue;
+      const spare = (e: number, g: number): boolean => groupStock(s, e, g) - val(openAt, e, g) > 0;
+      // Per good: the staffed areas that had some to spare when first asked.
+      // Relays only ever take from stock, so no other can come to have any.
+      const spares: number[][] = [];
+      const sparing = (g: number): number[] =>
+        (spares[g] ??= members.filter((e) => spare(e, g) && staffOf(s, e) > 0));
       // Within a priority, the depot served first takes turns tick by tick, so one
       // busy flow can't keep a shared porter forever (other goods would starve).
       const turn = ctx.tick % members.length;
@@ -1808,26 +1820,21 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
         let paths: Towards | null = null;
         for (const g of only ?? goods.keys()) {
           let deficit = (goods[g] ?? 0) - groupStock(s, x, g) - val(s.dInbound, x, g);
-          // Nothing to do unless some depot with spare stock has a porter in.
-          if (
-            deficit > 0 &&
-            !members.some((e) => e !== x && hasIdle(e) && groupStock(s, e, g) - val(openAt, e, g) > 0)
-          )
-            continue;
+          if (deficit <= 0) continue;
+          // Nothing to do unless some depot has spare stock and, where only its own porters go, one of them in.
+          if (!sparing(g).some((e) => e !== x && (relayFetch || hasIdle(e)) && spare(e, g))) continue;
           while (deficit > 0) {
             paths ??= towardsCached(s, ctx, members, x);
             let src = -1;
-            for (const e of members) {
-              if (e === x || !paths.next.has(e)) continue;
-              if (groupStock(s, e, g) - val(openAt, e, g) <= 0) continue;
-              // A depot with nobody in it can't send anything: its stock waits for porters.
-              if (staffOf(s, e) <= 0) continue;
+            // A depot with nobody in it can't send anything: its stock waits for porters.
+            for (const e of sparing(g)) {
+              if (e === x || !paths.next.has(e) || !spare(e, g)) continue;
               if (src < 0 || paths.cost.get(e)! < paths.cost.get(src)!) src = e;
             }
-            // Only ever from the nearest stock. If its porters are busy, wait for
-            // them: pulling from farther away instead leaves units mid-chain, they
+            // Only ever from the nearest stock. If its porters are busy (and the
+            // next depot's too, where those fetch), wait for them: pulling from farther away instead leaves units mid-chain, they
             // stop counting as inbound and the deficit pulls yet more.
-            if (src < 0 || !hasIdle(src)) break;
+            if (src < 0 || !(hasIdle(src) || (relayFetch && hasIdle(paths.next.get(src)!)))) break;
             if (!relay(src, x, g, paths)) break;
             deficit--;
           }
@@ -2347,6 +2354,8 @@ export interface DepotSnapshot {
   /** The name the player gave the depot's network, if any. */
   networkName?: string;
   staff: number;
+  /** Porters of its own out to fetch a unit from another depot, or on the way back with it. Left out when none. */
+  fetching?: number;
   granted: number;
   wanted: number;
   priority: number;
@@ -2385,7 +2394,21 @@ function levelWaitsFor(s: LogisticsState, ctx: Ctx, level: number): string | und
   return name && !(s.milestones ?? []).includes(name) ? name : undefined;
 }
 
+/** Porters per home (a depot or a lodge) bringing their own area a unit from another depot (see `relayFetch`). */
+function fetchers(s: LogisticsState): number[] {
+  const out = s.dLevel.map(() => 0);
+  for (let p = 0; p < s.pState.length; p++) {
+    const st = s.pState[p]!;
+    if ((st !== Porter.Collect && st !== Porter.Carry) || s.pDestKind[p] !== DEST_DEPOT) continue;
+    // Only relays have a final depot, and one sent from its own area ends in another.
+    const home = s.pDepot[p]!;
+    if (s.pFinal[p]! >= 0 && s.pDest[p] === parentOf(s, home)) out[home]!++;
+  }
+  return out;
+}
+
 function depotSnapshots(s: LogisticsState, ctx: Ctx): DepotSnapshot[] {
+  const fetching = fetchers(s);
   return liveDepots(s).map((d) => {
     const stock: Record<string, number> = {};
     s.dStock[d]!.forEach((n, g) => {
@@ -2417,6 +2440,7 @@ function depotSnapshots(s: LogisticsState, ctx: Ctx): DepotSnapshot[] {
       network: s.dNetwork[d]!,
       ...(halted(s, s.dSite[d]!) ? { lost: true } : {}),
       staff: s.dStaff[d]!,
+      ...(fetching[d]! > 0 ? { fetching: fetching[d]! } : {}),
       granted: s.dGranted[d]!,
       wanted: s.dWanted[d]!,
       priority: s.dPriority[d]!,
