@@ -3,7 +3,7 @@ import { stories, type Story } from '../uidebug/stories';
 import { el, UI_CSS } from './dom';
 import { createLineEditor, LINE_CSS, lineCommand, type StockLine } from './lineEditor';
 
-function editor(name: string, notes: string, line: StockLine, longChoices = false, unset = false): Story {
+function editor(name: string, notes: string, line: StockLine, longChoices = false): Story {
   return {
     name,
     notes,
@@ -14,7 +14,6 @@ function editor(name: string, notes: string, line: StockLine, longChoices = fals
         line,
         label: 'Planks',
         longChoices,
-        unset,
         onSet: (next) => action(lineCommand('planks', 0, next)),
       });
       root.append(
@@ -36,8 +35,13 @@ export default stories(
     editor('Compact', 'As in the network panel. Keep above Make up to: neither moves the other.', {
       min: 40,
       max: 20,
+      importTo: 'keep',
     }),
-    editor('Nobody set it', 'Imports nothing until the player sets it.', { min: 20, max: 20 }, false, true),
-    editor('Roomy, a hub', 'As in the Storage tab.', { min: 0, max: 40, toMax: true }, true),
+    editor('Imports nothing', 'What a line nobody has set does, too.', {
+      min: 20,
+      max: 20,
+      importTo: 'nothing',
+    }),
+    editor('Roomy, a hub', 'As in the Storage tab.', { min: 0, max: 40, importTo: 'make' }, true),
   ],
 );

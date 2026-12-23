@@ -195,6 +195,27 @@ describe('trade', () => {
     expect(waits(A)).toMatchObject([{ why: 'no-post', short: 10 }]);
   });
 
+  it('imports nothing when the line says so, whatever its numbers, and still exports', () => {
+    const sim = makeSim();
+    twoNetworks(sim);
+    command(sim, 'network/addStock', { network: B, good: 'iron', amount: 60 });
+    command(sim, 'network/setLine', { network: A, good: 'iron', min: 20, max: 40, importTo: 'nothing' });
+    // A new number without a word on imports leaves them off.
+    run(sim, 1);
+    command(sim, 'network/setLine', { network: A, good: 'iron', min: 20, max: 90 });
+    run(sim, 1500);
+    expect(stock(sim, A, 'iron')).toBe(0);
+    expect(sim.query('trade-waits', [String(A)])).toEqual([]);
+    expect(sim.query('trade-balance', [String(A)])).toMatchObject([{ importTo: 'nothing', max: 90 }]);
+    const off = sim.hash();
+    command(sim, 'network/setLine', { network: A, good: 'iron', min: 5, max: 90, importTo: 'keep' });
+    command(sim, 'network/setLine', { network: B, good: 'iron', min: 10, max: 0, importTo: 'nothing' });
+    run(sim, 1500);
+    expect(sim.hash()).not.toBe(off);
+    expect(stock(sim, A, 'iron')).toBe(5);
+    expect(stock(sim, B, 'iron')).toBe(55);
+  });
+
   it('evens out two hubs instead of passing goods back and forth', () => {
     const sim = makeSim();
     twoNetworks(sim);

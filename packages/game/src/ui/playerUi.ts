@@ -2,7 +2,7 @@ import type { ProspectArea } from '@game/knowledge';
 import { Status } from '@game/production';
 import type { Highlight, Renderer } from '@game/renderer';
 import { ROTATIONS, type Snapshot } from '@game/sim';
-import type { PartySnapshot, TradeHouseSnapshot, TradeWait } from '@game/trade';
+import type { ImportTo, PartySnapshot, TradeHouseSnapshot, TradeWait } from '@game/trade';
 import type { UnlocksSnapshot } from '@game/unlocks';
 import type { ErasSnapshot } from '@game/eras';
 import type { GrowthInfo } from '@game/population';
@@ -149,8 +149,7 @@ interface TradeLine {
   good: string;
   min: number;
   max: number;
-  /** How far trade houses import: 'keep' or 'make'. */
-  importTo: string;
+  importTo: ImportTo;
   stock: number;
   inbound: number;
 }
@@ -159,7 +158,7 @@ interface TradeLine {
 interface LineData {
   min: number;
   max: number;
-  toMax: boolean;
+  importTo: ImportTo;
 }
 
 type PanelTab = 'general' | 'production' | 'extensions' | 'storage' | 'trade' | 'stats';
@@ -2592,7 +2591,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         el(
           'tr',
           {},
-          el('td', {}, importChip(l.good, l.importTo === 'make')),
+          el('td', {}, importChip(l.good, l.importTo)),
           el('td', {}, `${l.min} / ${l.max}`),
           el('td', {}, String(l.stock)),
           el('td', {}, l.inbound > 0 ? `+${l.inbound}` : '—'),
@@ -2651,16 +2650,20 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   }
 
   /** A good, marked when its line imports up to Make up to (a hub) instead of Keep. */
-  const importChip = (good: string, toMax: boolean) =>
+  const importChip = (good: string, to: ImportTo) =>
     el(
       'span',
       {
-        class: `ff-chip flag${toMax ? ' available' : ''}`,
-        title: toMax ? 'Imports up to Make up to, to stock up for other networks' : 'Imports up to Keep',
+        class: `ff-chip flag${to === 'make' ? ' available' : ''}`,
+        title: {
+          nothing: 'Imports nothing',
+          keep: 'Imports up to Keep',
+          make: 'Imports up to Make up to, to stock up for other networks',
+        }[to],
       },
       icon(good, goodName(good)),
       goodName(good),
-      toMax ? ' ↑' : '',
+      to === 'make' ? ' ↑' : '',
     );
 
   function rationSelect(id: number, override: string | null): HTMLSelectElement {
@@ -3032,8 +3035,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     for (const line of rows) {
       const mine = own[line.good];
       const edit = createLineEditor({
-        line: { min: line.min, max: line.max, toMax: mine?.toMax ?? false },
-        unset: !mine,
+        line: { min: line.min, max: line.max, importTo: mine?.importTo ?? 'nothing' },
         label: goodName(line.good),
         onSet: (next) => void send(lineCommand(line.good, network, next)).then(pollNetwork),
       });
@@ -3043,9 +3045,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           'tr',
           {
             class: mine ? '' : 'default-line',
-            title: mine
-              ? ''
-              : 'Default line: imports nothing. Once you set it, trading posts import up to Keep',
+            title: mine ? '' : 'Default line',
           },
           el('td', {}, goodLabel(line.good)),
           el('td', {}, String(line.stock), coming > 0 ? el('span', { class: 'good' }, ` +${coming}`) : ''),
@@ -3071,7 +3071,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         ...goods.map((g) => el('option', { value: g }, goodName(g))),
       );
       const edit = createLineEditor({
-        line: { min: 10, max: 10, toMax: false },
+        line: { min: 10, max: 10, importTo: 'nothing' },
         label: 'the new line',
         onSet: () => undefined,
       });
@@ -3091,7 +3091,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           'div',
           { class: 'dim' },
           trading
-            ? 'Only stock above Keep may go to other networks. Workshops stop at Make up to. Neither number limits the other. Trading posts import up to Keep, or up to Make up to for a hub.'
+            ? 'Only stock above Keep may go to other networks. Workshops stop at Make up to. Neither number limits the other. Trading posts import nothing, up to Keep, or up to Make up to for a hub.'
             : 'Only stock above Keep may go to other networks by trade. Workshops stop at Make up to. Neither number limits the other.',
         ),
       );

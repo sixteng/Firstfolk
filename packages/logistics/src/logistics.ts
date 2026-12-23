@@ -5,7 +5,7 @@ import type { NetworkService } from '@game/production';
 // Type-only: declared by roads, which paves the links goods are relayed over.
 import type { RelayLink, RelayService } from '@game/roads';
 // Type-only: declared by trade, which reads the stock lines (and wears trade routes).
-import type { OutpostService, StockLine, StockLineService } from '@game/trade';
+import type { ImportTo, OutpostService, StockLine, StockLineService } from '@game/trade';
 // Type-only: declared by unlocks, which watches what the player holds.
 import type { StoresService } from '@game/unlocks';
 import {
@@ -196,6 +196,8 @@ export interface LogisticsState {
    * (Named after the older "available" flag, which did the same.)
    */
   available: Map<number, Set<number>>;
+  /** Lines whose trade houses import nothing: network → goods. Absent until there is one. */
+  noImport?: Map<number, Set<number>>;
   /**
    * Stock lines' Min (Keep on screen): network → good → Min. A line without one comes from an
    * older save: its Min is its Max, or 0 if it imports to Max (was "available").
@@ -594,10 +596,12 @@ function recomputeNetworks(s: LogisticsState, ctx: Ctx): void {
 
   const keep = new Map<number, Map<number, number>>();
   const available = new Map<number, Set<number>>();
+  const noImport = new Map<number, Set<number>>();
   const min = new Map<number, Map<number, number>>();
   for (const [n, members] of [...s.netDepots].sort((a, b) => a[0] - b[0])) {
     const merged = new Map<number, number>();
     const flags = new Set<number>();
+    const none = new Set<number>();
     const mins = new Map<number, number>();
     for (const m of members) {
       const lines = s.keep.get(old[m] ?? -1);
@@ -606,16 +610,20 @@ function recomputeNetworks(s: LogisticsState, ctx: Ctx): void {
         if (merged.has(g)) continue;
         merged.set(g, lines.get(g)!);
         if (s.available.get(old[m]!)?.has(g)) flags.add(g);
+        if (s.noImport?.get(old[m]!)?.has(g)) none.add(g);
         const low = s.min?.get(old[m]!)?.get(g);
         if (low !== undefined) mins.set(g, low);
       }
     }
     if (merged.size > 0) keep.set(n, merged);
     if (flags.size > 0) available.set(n, flags);
+    if (none.size > 0) noImport.set(n, none);
     if (mins.size > 0) min.set(n, mins);
   }
   s.keep = keep;
   s.available = available;
+  if (noImport.size > 0) s.noImport = noImport;
+  else delete s.noImport;
   s.min = min;
 
   reassignSites(s, ctx);
@@ -1283,12 +1291,29 @@ function setMax(s: LogisticsState, network: number, g: number, max: number): voi
   s.keep.get(network)!.set(g, max);
 }
 
-function setToMax(s: LogisticsState, network: number, g: number, on: boolean): void {
-  if (on) {
-    if (!s.available.has(network)) s.available.set(network, new Set());
-    s.available.get(network)!.add(g);
-  } else s.available.get(network)?.delete(g);
+const IMPORTS: readonly ImportTo[] = ['nothing', 'keep', 'make'];
+/** The console's words; to-min and to-max are older ones. */
+const IMPORT_WORDS: Readonly<Record<string, ImportTo>> = {
+  'to-nothing': 'nothing',
+  'to-keep': 'keep',
+  'to-make': 'make',
+  'to-min': 'keep',
+  'to-max': 'make',
+};
+
+function setImport(s: LogisticsState, network: number, g: number, to: ImportTo): void {
+  const mark = (sets: Map<number, Set<number>>, on: boolean) => {
+    if (!on) sets.get(network)?.delete(g);
+    else if (sets.has(network)) sets.get(network)!.add(g);
+    else sets.set(network, new Set([g]));
+  };
+  mark(s.available, to === 'make');
+  if (to === 'nothing' || s.noImport) mark((s.noImport ??= new Map()), to === 'nothing');
 }
+
+/** How far the player's line for a good imports; a line that says nothing else imports to Keep. */
+const importOf = (s: LogisticsState, network: number, g: number): ImportTo =>
+  s.available.get(network)?.has(g) ? 'make' : s.noImport?.get(network)?.has(g) ? 'nothing' : 'keep';
 
 function setLine(
   s: LogisticsState,
@@ -1296,10 +1321,10 @@ function setLine(
   g: number,
   min: number,
   max: number,
-  toMax = false,
+  importTo: ImportTo = 'keep',
 ): void {
   setMax(s, network, g, max);
-  setToMax(s, network, g, toMax);
+  setImport(s, network, g, importTo);
   if (!s.min) s.min = new Map();
   if (!s.min.has(network)) s.min.set(network, new Map());
   s.min.get(network)!.set(g, min);
@@ -1310,15 +1335,15 @@ function lineOf(s: LogisticsState, ctx: Ctx, network: number, g: number): StockL
   const good = s.goods[g]!;
   const max = s.keep.get(network)?.get(g);
   if (max === undefined) return defaultLineOf(ctx, good);
-  const toMax = s.available.get(network)?.has(g) ?? false;
-  return { good, min: s.min?.get(network)?.get(g) ?? (toMax ? 0 : max), max, toMax };
+  const importTo = importOf(s, network, g);
+  return { good, min: s.min?.get(network)?.get(g) ?? (importTo === 'make' ? 0 : max), max, importTo };
 }
 
-/** The stock line a good has until the player sets one: it imports to Min. */
+/** The stock line a good has until the player sets one: it imports nothing. */
 function defaultLineOf(ctx: Ctx, good: string): StockLine {
   for (const k of ctx.config.lineDefaults)
-    if (k.good === good) return { good, min: k.min, max: k.max, toMax: false };
-  return { good, min: ctx.config.defaultMin, max: ctx.config.defaultMax, toMax: false };
+    if (k.good === good) return { good, min: k.min, max: k.max, importTo: 'nothing' };
+  return { good, min: ctx.config.defaultMin, max: ctx.config.defaultMax, importTo: 'nothing' };
 }
 
 /** The network's Max for a good: where production stops. */
@@ -2757,23 +2782,25 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       if (id >= 0 && isInt(priority)) s.dPriority[id] = Math.max(-9, Math.min(9, priority));
     },
     /**
-     * { network, good, min, max, toMax? }: the network's stock line for a good.
+     * { network, good, min, max, importTo? }: the network's stock line for a good.
      * Two numbers that don't limit each other: trade never takes stock below
-     * min (Keep on screen), and workshops stop at max (Make up to). toMax:
-     * trade houses import up to max instead of min (a hub). Without it an existing line
-     * keeps its own; a new one imports to Min.
+     * min (Keep on screen), and workshops stop at max (Make up to). importTo:
+     * trade houses import nothing, up to min ('keep') or up to max ('make', a
+     * hub). Without it an existing line keeps its own; a new one imports to
+     * 'keep'. Older saves say toMax: true for 'make', false for 'keep'.
      */
     'network/setLine'(s, d) {
       const o = obj(d);
       if (!o || !isInt(o['network']) || typeof o['good'] !== 'string') return;
       const { min, max, toMax } = o;
+      const to = o['importTo'] ?? (toMax === undefined ? undefined : toMax ? 'make' : 'keep');
       if (!isInt(min) || !isInt(max) || min < 0 || max < 0) return;
       if (toMax !== undefined && typeof toMax !== 'boolean') return;
+      if (to !== undefined && !IMPORTS.includes(to as ImportTo)) return;
       const network = o['network'];
       if (!s.netDepots.has(network)) return;
       const g = goodId(s, o['good']);
-      const flag = toMax ?? s.available.get(network)?.has(g) ?? false;
-      setLine(s, network, g, min, max, flag);
+      setLine(s, network, g, min, max, (to as ImportTo | undefined) ?? importOf(s, network, g));
     },
     /**
      * Older saves' command, kept so they replay: { network, good, amount, flag? }
@@ -2790,7 +2817,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       const network = o['network'];
       const g = goodId(s, o['good']);
       setMax(s, network, g, o['amount']);
-      if (flag !== undefined) setToMax(s, network, g, flag === 'available');
+      if (flag !== undefined) setImport(s, network, g, flag === 'available' ? 'make' : 'keep');
       // Back to the older rule: Min follows Max and the flag.
       s.min?.get(network)?.delete(g);
     },
@@ -3045,6 +3072,14 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       h.string('min');
       ints(mins);
     }
+    // Likewise only lines that import nothing.
+    const none = networks.flatMap((n) =>
+      [...(s.noImport?.get(n) ?? [])].sort((a, b) => a - b).flatMap((g) => [n, g]),
+    );
+    if (none.length > 0) {
+      h.string('no-import');
+      ints(none);
+    }
     if (s.drops && s.drops.length > 0) {
       h.string('drops');
       ints(s.drops);
@@ -3122,16 +3157,15 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       ),
     },
     line: {
-      help: 'Set the stock line for a good. keep: other networks only get stock above it. make-up-to: workshops stop there. Trading posts import up to keep (default) or up to make-up-to (a hub)',
-      usage: '<good> <keep> <make-up-to> [network=0] [to-keep|to-make]',
+      help: 'Set the stock line for a good. keep: other networks only get stock above it. make-up-to: workshops stop there. Trading posts import nothing, up to keep (a new line does) or up to make-up-to (a hub)',
+      usage: '<good> <keep> <make-up-to> [network=0] [to-nothing|to-keep|to-make]',
       command: 'network/setLine',
       parse(args) {
         maxArgs(args, 5);
         const to = args[4];
-        // to-min and to-max are the older words for the same.
-        const toMax = to === 'to-make' || to === 'to-max';
-        if (to !== undefined && !toMax && to !== 'to-keep' && to !== 'to-min')
-          throw new Error(`the last word must be to-keep or to-make, got "${to}"`);
+        const importTo = to === undefined ? undefined : IMPORT_WORDS[to];
+        if (to !== undefined && !importTo)
+          throw new Error(`the last word must be to-nothing, to-keep or to-make, got "${to}"`);
         const min = intArg(args, 1, 'keep');
         const max = intArg(args, 2, 'make-up-to');
         if (min < 0 || max < 0) throw new Error('<keep> and <make-up-to> must be 0 or more');
@@ -3140,7 +3174,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
           min,
           max,
           network: intArg(args, 3, 'network', 0),
-          ...(to ? { toMax } : {}),
+          ...(importTo ? { importTo } : {}),
         };
       },
     },
@@ -3254,19 +3288,19 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
               const o = s.openByNet.get(network * 4096 + g) ?? 0;
               if (o > 0) open[s.goods[g]!] = o;
             }
-            const lines: Record<string, { min: number; max: number; toMax: boolean }> = {};
+            const lines: Record<string, Omit<StockLine, 'good'>> = {};
             for (const g of [...(s.keep.get(network)?.keys() ?? [])].sort((a, b) => a - b)) {
-              const { min, max, toMax } = lineOf(s, ctx, network, g);
-              lines[s.goods[g]!] = { min, max, toMax };
+              const { min, max, importTo } = lineOf(s, ctx, network, g);
+              lines[s.goods[g]!] = { min, max, importTo };
             }
             return {
               network,
               depots,
               stock,
               lines,
-              defaultLine: { min: ctx.config.defaultMin, max: ctx.config.defaultMax },
+              defaultLine: { min: ctx.config.defaultMin, max: ctx.config.defaultMax, importTo: 'nothing' },
               lineDefaults: Object.fromEntries(
-                ctx.config.lineDefaults.map((k) => [k.good, { min: k.min, max: k.max }]),
+                ctx.config.lineDefaults.map((k) => [k.good, { min: k.min, max: k.max, importTo: 'nothing' }]),
               ),
               openRequests: open,
             };

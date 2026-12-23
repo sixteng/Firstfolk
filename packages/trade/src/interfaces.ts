@@ -4,6 +4,8 @@
  * and only as wide as trade needs today.
  */
 
+export type ImportTo = 'nothing' | 'keep' | 'make';
+
 /**
  * One stock line of a network, for the whole network. Its two numbers don't
  * limit each other, and either may be the higher one:
@@ -15,10 +17,10 @@ export interface StockLine {
   min: number;
   max: number;
   /**
-   * How far trade houses import: false (the default) up to `min`, what the
-   * network needs for itself; true up to `max`, to stock up for others (a hub).
+   * How far trade houses import: nothing at all, up to `min` (keep), what the
+   * network needs for itself, or up to `max` (make), to stock up for others (a hub).
    */
-  toMax: boolean;
+  importTo: ImportTo;
 }
 
 /** Provided by logistics, which owns the stock lines. */

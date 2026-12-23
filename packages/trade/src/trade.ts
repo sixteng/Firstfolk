@@ -76,8 +76,9 @@ function outgoing(s: TradeState, ctx: Ctx, n: number, g: number): number {
   return units;
 }
 
-/** How far a line imports: its Keep (min), or its Make up to (max) for a hub. */
-const importTarget = (line: StockLine) => (line.toMax ? line.max : line.min);
+/** How far a line imports: its Keep (min), its Make up to (max) for a hub, or not at all. */
+const importTarget = ({ importTo, min, max }: StockLine) =>
+  importTo === 'nothing' ? 0 : importTo === 'make' ? max : min;
 
 /**
  * Units a network can export that has `stock` units nobody else was promised
@@ -92,7 +93,7 @@ const importTarget = (line: StockLine) => (line.toMax ? line.max : line.min);
  */
 function exportable(line: StockLine, stock: number, importer: StockLine, position: number): number {
   const above = stock - line.min;
-  if (!line.toMax || !importer.toMax || line.max === 0) return above;
+  if (line.importTo !== 'make' || importer.importTo !== 'make' || line.max === 0) return above;
   const total = line.max + importer.max;
   return Math.min(above, Math.floor((stock * importer.max - position * line.max) / total));
 }
@@ -956,7 +957,7 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
               good: line.good,
               min: line.min,
               max: line.max,
-              importTo: line.toMax ? 'make' : 'keep',
+              importTo: line.importTo,
               stock,
               inbound: incoming,
               promised,
