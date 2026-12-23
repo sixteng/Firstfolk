@@ -106,6 +106,13 @@ packages/
              "not-your-land"). Buildings on lost land stop, and fall to ruin after
              `ruinDays`. All numbers are config; the New Game switch "Borders" turns
              it off. Console: `guard-tower`, `guards`, `territory`, `tile-owner`.
+  military/  Soldiers module: a barracks turns a free settler and one weapon into a
+             soldier; watchtowers with `towerHold` of them claim land through the
+             `land` service. Soldiers eat at their post, and after `desertDays`
+             hungry days one deserts each dawn, weapon and all. Opens with the
+             milestone `after` (Hamlet). All numbers are config. Console:
+             `barracks`, `watchtower`, `soldiers`, `dismiss-soldier`,
+             `remove-post`, `military`.
   production/ Production module: data-driven goods, buildings and recipes, plus
              stand-ins (instant network, fixed worker pool) for testing it on
              its own. Data format: DATA_FORMAT.md.

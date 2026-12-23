@@ -72,9 +72,7 @@ describe('soldier panel texts', () => {
   it('counts days up for training and down for food', () => {
     const training = post({ type: 'barracks', recruit: { state: 'training', ticksLeft: 700 } });
     expect(recruitText(training, 600)).toBe('In training, 2 days left');
-    expect(foodText(post({ food: { units: 1, ticks: 1100 } }), 600)).toBe(
-      '1 unit in store, enough for 1 day',
-    );
+    expect(foodText(post({ food: { units: 1, ticks: 1100 } }), 600)).toBe('1 unit, lasts 1 day');
     expect(foodText(post({ food: { units: 0, ticks: 0 } }), 600)).toBe('None: hungry');
   });
 });

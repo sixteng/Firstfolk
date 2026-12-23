@@ -87,12 +87,12 @@ export function recruitText(p: PostSnapshot, ticksPerDay: number): string {
   return r.state === 'weapon' ? 'Waits for a weapon' : 'Waits for a free settler';
 }
 
-/** A post's larder: "3 units, 12 days". */
+/** A post's larder: "3 units, lasts 12 days". */
 export function foodText(p: PostSnapshot, ticksPerDay: number): string {
   const { units, ticks } = p.food!;
   return ticks <= 0
     ? 'None: hungry'
-    : `${plural(units, 'unit')} in store, enough for ${plural(Math.floor(ticks / ticksPerDay), 'day')}`;
+    : `${plural(units, 'unit')}, lasts ${plural(Math.floor(ticks / ticksPerDay), 'day')}`;
 }
 
 export const postNote = (p: PostSnapshot, army: MilitarySnapshot): string =>

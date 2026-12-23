@@ -567,9 +567,8 @@ export const militaryModule = defineModule<MilitaryState, MilitaryConfig>({
     const plan = ctx.tick % ctx.config.planEvery === 0;
     if (
       plan &&
-      ctx.config.after &&
       !milestones(ctx).reached('military') &&
-      milestones(ctx).reached(ctx.config.after)
+      (ctx.config.after === '' || milestones(ctx).reached(ctx.config.after))
     )
       ctx.emit('unlocks/milestone', { name: 'military' });
     if (s.posts.length === 0) return;
