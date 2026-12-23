@@ -61,6 +61,8 @@ import {
   type AreaSurvey,
   type MovingArea,
 } from './workArea';
+import { campText, raidersAlerts, raidNewsText, type RaidersTextHost } from './raidersText';
+import { orderLine, soldiersAt, squadLines, targetAt, targetText } from './squad';
 import { needsText } from './unlockText';
 import {
   defeatReasonText,
@@ -262,6 +264,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   let findsAsked = '';
   let knowledgeVersion = -1;
   let selected: Thing | null = null;
+  /** Selected soldiers, by id. Never together with a selected thing or marker. */
+  let squad: number[] = [];
+  const squadMen = () => (snap.military?.men ?? []).filter((x) => squad.includes(x.id));
   let hover: { col: number; row: number } | null = null;
   /** A trade house waiting for the player to click the house to link it with. */
   let linking: number | null = null;
@@ -349,6 +354,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   const info = el('div', { id: 'ui-info', class: 'ui-panel ff-panel', hidden: true });
   const netPanel = el('div', { id: 'ui-network', class: 'ui-panel ff-panel', hidden: true });
   const tip = el('div', { id: 'ui-tip', class: 'ff-tip', hidden: true });
+  const boxEl = el('div', { id: 'ui-box', hidden: true });
   const toast = el('div', { id: 'ui-toast', class: 'ff-toast bad', hidden: true });
   const defeatScreen = el('div', { id: 'ui-defeat', hidden: true });
   /** The building panel's tab: Storage for depots, Statistics for producers. */
@@ -496,6 +502,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   let lastRank = -1;
   /** Founding parties at the last snapshot. */
   let parties: readonly PartySnapshot[] = [];
+  /** The last raiders' news the player was told; -1 before the first snapshot. */
+  let lastRaid = -1;
   /** The newest filled charter tier told about; -1 until the first snapshot. */
   let lastCharter = -1;
   uiRoot.append(
@@ -515,6 +523,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     minimap.element,
     alertList.element,
     tip,
+    boxEl,
     toast,
     defeatScreen,
   );
@@ -1124,6 +1133,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       }),
     );
     items.unshift(...borders.filter((a) => a.severity === 'danger'));
+    const raids = raidersAlerts(snap.raiders, raidersHost);
+    items.unshift(...raids.filter((a) => a.severity === 'danger'));
+    items.push(...raids.filter((a) => a.severity !== 'danger'));
     items.push(...borders.filter((a) => a.severity !== 'danger'));
     const idle = index.things.filter((t) => t.kind === 'building' && noSpace(t.info));
     if (idle.length > 0)
@@ -1174,7 +1186,12 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     const stoppedIds = new Set(stopped.map((x) => x.id));
     const pinOf = (t: Thing | null | undefined, text: string, severity: MinimapPin['severity']) =>
       t ? [{ col: t.col, row: t.row, text, severity }] : [];
+    const { camp, band } = snap.raiders ?? {};
     pins = [
+      ...(camp ? [{ col: camp.col, row: camp.row, text: campText(camp), severity: 'danger' as const }] : []),
+      ...(band && band.state !== 'gathering'
+        ? [{ col: band.atCol, row: band.atRow, text: 'Raiders', severity: 'danger' as const }]
+        : []),
       ...full.flatMap((d) =>
         pinOf(
           index.things.find((t) => t.kind === 'depot' && t.id === d.id),
@@ -1261,6 +1278,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     if (networkOpen && netTab === 'roads' && pickedWay && !placing)
       for (const t of wayTiles(pickedWay)) list.push({ ...t, style: 'route' });
     if (selected) list.push({ col: selected.col, row: selected.row, style: 'selected' });
+    for (const x of squadMen()) list.push({ col: x.col, row: x.row, style: 'selected' });
+    if (squad.length > 0 && hover && !placing) list.push({ ...hover, style: 'valid' });
     // A selected building that works the map (prospector, woodcutter, mine): its reach.
     if (selected?.kind === 'building' && !placing) {
       const work = workOf(selected.info.type, catalog, resourceInfo, snap.knowledge);
@@ -1558,10 +1577,59 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       tip.style.left = `${Math.min(pointer.x + 16, window.innerWidth - 300)}px`;
       tip.style.top = `${pointer.y + 18}px`;
       tip.hidden = false;
+    } else if (squad.length > 0 && hover && snap.military && !box) {
+      const men = squadMen();
+      const target = squadTarget(hover);
+      tip.textContent = targetText(
+        target,
+        men,
+        snap.military,
+        snap.raiders,
+        snap.territory?.claims ?? [],
+        snap.time?.ticksPerDay ?? 600,
+      );
+      tip.className = 'ff-tip ok';
+      tip.style.left = `${Math.min(pointer.x + 16, window.innerWidth - 300)}px`;
+      tip.style.top = `${pointer.y + 18}px`;
+      tip.hidden = false;
     } else {
       tip.hidden = true;
     }
     refreshHighlights();
+  }
+
+  function squadTarget(at: { col: number; row: number }) {
+    const thing = index.at(at.col, at.row);
+    const post =
+      thing?.kind === 'post' && thing.info.built
+        ? { id: thing.id, name: buildingName(thing.info.type) }
+        : undefined;
+    return targetAt(at, snap.raiders, post);
+  }
+
+  /** Shift and drag: the box drawn around soldiers, from where it began. */
+  let box: { x: number; y: number } | null = null;
+  function drawBox(e: PointerEvent): void {
+    if (!box) return;
+    boxEl.hidden = false;
+    boxEl.style.left = `${Math.min(box.x, e.clientX)}px`;
+    boxEl.style.top = `${Math.min(box.y, e.clientY)}px`;
+    boxEl.style.width = `${Math.abs(e.clientX - box.x)}px`;
+    boxEl.style.height = `${Math.abs(e.clientY - box.y)}px`;
+  }
+  /** Everyone outside whose tile shows inside the box. */
+  function takeBox(from: { x: number; y: number }, to: PointerEvent): void {
+    const rect = canvas.getBoundingClientRect();
+    const [x0, x1] = [Math.min(from.x, to.clientX), Math.max(from.x, to.clientX)];
+    const [y0, y1] = [Math.min(from.y, to.clientY), Math.max(from.y, to.clientY)];
+    const inside = (snap.military?.men ?? []).filter((x) => {
+      const p = x.duty === undefined ? null : renderer.tileToScreen(x.col, x.row);
+      if (!p) return false;
+      const [x2, y2] = [rect.left + p.x, rect.top + p.y];
+      return x2 >= x0 && x2 <= x1 && y2 >= y0 && y2 <= y1;
+    });
+    if (inside.length > 0) selectSquad(inside.map((x) => x.id));
+    else say('No soldiers outside a building in there');
   }
 
   /**
@@ -1603,10 +1671,26 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   });
   canvas.addEventListener('pointerdown', (e) => {
     down = { x: e.clientX, y: e.clientY, button: e.button };
+    if (e.shiftKey && e.button === 0 && !placing && !moving && linking === null && snap.military?.soldiers) {
+      box = { x: e.clientX, y: e.clientY };
+      canvas.setPointerCapture(e.pointerId);
+    }
+  });
+  canvas.addEventListener('pointermove', drawBox);
+  canvas.addEventListener('pointercancel', () => {
+    box = null;
+    boxEl.hidden = true;
   });
   canvas.addEventListener('pointerup', (e) => {
     const start = down;
     down = null;
+    const from = box;
+    box = null;
+    boxEl.hidden = true;
+    if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > CLICK_SLOP) {
+      takeBox(from, e);
+      return;
+    }
     if (!start || Math.hypot(e.clientX - start.x, e.clientY - start.y) > CLICK_SLOP) return;
     const rect = canvas.getBoundingClientRect();
     const tile = renderer.pickTile(e.clientX - rect.left, e.clientY - rect.top);
@@ -1614,6 +1698,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       if (linking !== null) stopLinking();
       else if (moving) stopMoving();
       else if (placing) stopPlacing();
+      else if (squad.length > 0 && tile) void send(orderLine(squadTarget(tile), squad));
       else select(null);
       return;
     }
@@ -1641,6 +1726,14 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       return;
     }
     const thing = index.at(tile.col, tile.row) ?? null;
+    const men = thing ? [] : soldiersAt(snap.military, tile);
+    if (men.length > 0) {
+      selectSquad(
+        men.map((x) => x.id),
+        e.shiftKey,
+      );
+      return;
+    }
     select(thing);
     // Nothing built there: maybe a marker stake.
     if (!thing) void openMarker(tile.col, tile.row);
@@ -1730,6 +1823,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     const selected0 = selected;
     selected = thing;
     marker = null;
+    squad = [];
     if (thing?.kind !== selected0?.kind || !tabsOf(thing).includes(infoTab)) infoTab = 'general';
     detail = null;
     confirmRemove = false;
@@ -1884,6 +1978,11 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   const button = (label: string, line: string, title = '') => {
     const b = el('button', { title }, label);
     b.onclick = () => void send(line);
+    return b;
+  };
+  const callOut = (ids: readonly number[], title: string) => {
+    const b = el('button', { title }, 'Select soldiers');
+    b.onclick = () => selectSquad(ids);
     return b;
   };
   const stepper = (value: string, minus: string | null, plus: string | null) =>
@@ -2084,6 +2183,56 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   const typingInfo = () => document.activeElement?.matches('#ui-info input.line-amount') ?? false;
   info.addEventListener('change', (e) => (e.target as HTMLElement).blur(), true);
 
+  /** Select soldiers instead of whatever is selected. `add`: keep those already selected. */
+  function selectSquad(ids: readonly number[], add = false): void {
+    const all = add ? [...new Set([...squad, ...ids])] : [...ids];
+    select(null);
+    squad = all;
+    lastInfo = '';
+    renderInfo();
+    refreshHighlights();
+  }
+
+  /** The selected soldiers' panel. */
+  function renderSquad(): void {
+    const army = snap.military!;
+    const men = squadMen();
+    const lines = squadLines(men, army, snap.time?.ticksPerDay ?? 600);
+    const band = snap.raiders?.band;
+    const chase = band !== undefined && !['gathering', 'fleeing'].includes(band.state);
+    const signature = JSON.stringify(['squad', squad, lines, chase]);
+    if (signature === lastInfo || pressingInfo) return;
+    lastInfo = signature;
+    info.hidden = false;
+    info.classList.remove('wide');
+    const close = el('button', { class: 'close', title: 'Let them be (Esc)' }, '✕');
+    close.onclick = () => select(null);
+    const ids = squad.join(' ');
+    info.replaceChildren(
+      el('div', { class: 'ff-title' }, men.length === 1 ? '1 soldier' : `${men.length} soldiers`, close),
+      ...lines.map((l) => row(l.label, l.warn ? el('span', { class: 'warn' }, l.text) : l.text)),
+      el(
+        'div',
+        { class: 'dim' },
+        'Right-click the map to send them there. On the way they fight nobody, so that also pulls them out of a fight, but the raiders may land one last blow on each as they turn. In a building with food their wounds heal.',
+      ),
+      el(
+        'div',
+        { class: 'actions' },
+        ...(chase
+          ? [
+              button(
+                'After the raiders',
+                `attack-raiders ${ids}`,
+                'They follow the raiders wherever those go',
+              ),
+            ]
+          : []),
+        button('Back to their building', `enter-post -1 ${ids}`),
+      ),
+    );
+  }
+
   function renderInfo(): void {
     if (!selected && marker) {
       const signature = JSON.stringify(['marker', marker]);
@@ -2112,6 +2261,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       );
       return;
     }
+    if (!selected && squad.length > 0) return renderSquad();
     if (!selected) {
       info.hidden = true;
       return;
@@ -2422,7 +2572,11 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         row(
           tower ? 'Soldiers' : 'Keep ready',
           stepper(`${p.soldiers} / ${p.wanted}`, step(-1), step(1)),
-          el('span', { class: 'dim' }, ` max ${max}${p.coming > 0 ? `, ${p.coming} on the way` : ''}`),
+          el(
+            'span',
+            { class: 'dim' },
+            ` max ${max}${p.away > 0 ? `, ${p.away} outside` : ''}${p.coming > 0 ? `, ${p.coming} on the way` : ''}`,
+          ),
         ),
         ...(tower
           ? []
@@ -2438,6 +2592,16 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         el(
           'div',
           { class: 'actions' },
+          ...(p.soldiers > 0
+            ? [
+                callOut(
+                  army.men.filter((x) => x.post === p.id && x.duty === undefined).map((x) => x.id),
+                  tower
+                    ? `Select them, to send them somewhere. With fewer than ${army.towerHold} left here the land is lost`
+                    : 'Select them, to send them somewhere',
+                ),
+              ]
+            : []),
           ...(!tower && p.soldiers > 0
             ? [
                 button(
@@ -3658,6 +3822,40 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     parties = now;
   }
 
+  const raidersHost: RaidersTextHost = {
+    get ticksPerDay() {
+      return snap.time?.ticksPerDay ?? 600;
+    },
+    depot(at) {
+      const d = index.depots.find((x) => x.col === at.col && x.row === at.row);
+      return d ? depotName(d) : 'a depot that is gone';
+    },
+    goodName,
+    buildingName,
+    show: (at) => renderer.lookAt(at.col, at.row),
+  };
+
+  /** Write what raiders did into the message log, once each. */
+  function tellRaids(): void {
+    const news = snap.raiders?.news ?? [];
+    const before = lastRaid;
+    lastRaid = news.at(-1)?.seq ?? 0;
+    // The first snapshot may carry news from before this page loaded.
+    if (before < 0) return;
+    for (const n of news) {
+      const told = n.seq > before ? raidNewsText(n, raidersHost) : null;
+      if (!told) continue;
+      say(told.text);
+      messages.add({
+        ...told,
+        day: n.day,
+        actionLabel: 'Show where',
+        action: () => raidersHost.show(n),
+      });
+      renderBuildBar();
+    }
+  }
+
   /** Say when settlers give up and leave, once per change. */
   function tellLeaving(): void {
     const left = snap.outcome?.left;
@@ -3756,6 +3954,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       const signature = index.things
         .map((t) => `${t.kind}:${t.id}:${t.col},${t.row}`)
         .sort()
+        .concat(snap.raiders?.camp ? [`camp:${snap.raiders.camp.col},${snap.raiders.camp.row}`] : [])
         .join(';');
       // New finds change where mines may go, too.
       const version = snap.knowledge?.version ?? 0;
@@ -3780,6 +3979,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       tellCharter();
       tellRoads();
       tellParties();
+      tellRaids();
       tellLeaving();
       showDefeat();
       if (selected) {
@@ -3788,6 +3988,13 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           detail = null;
           if (moving) stopMoving();
         }
+      }
+      // The fallen leave the selection.
+      if (squad.length > 0) {
+        const alive = squadMen().map((x) => x.id);
+        if (alive.length === 0) select(null);
+        else squad = alive;
+        if (pointerOnMap) queueHover();
       }
       renderTop();
       renderInfo();
@@ -3807,7 +4014,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       else if (placing) stopPlacing();
       else if (!palette.hidden) togglePalette();
       else if (infoTab !== 'general' && selected) setTab('general');
-      else if (selected) select(null);
+      else if (selected || squad.length > 0) select(null);
       else if (marker) {
         marker = null;
         renderInfo();

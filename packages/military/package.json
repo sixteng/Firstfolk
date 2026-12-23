@@ -10,6 +10,7 @@
   "dependencies": {
     "@game/pathfinding": "*",
     "@game/production": "*",
+    "@game/raiders": "*",
     "@game/roads": "*",
     "@game/sim": "*",
     "@game/territory": "*",

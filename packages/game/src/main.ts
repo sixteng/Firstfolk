@@ -6,6 +6,7 @@ import { createThreeRenderer, type FrameSnapshot, type Renderer } from '@game/re
 import { TICKS_PER_SECOND, type Snapshot } from '@game/sim';
 import type { TimeSnapshot } from '@game/time';
 import type { CharterSnapshot } from '@game/charter';
+import type { RaidersSnapshot } from '@game/raiders';
 import type { MilitarySnapshot } from '@game/military';
 import type { TerritorySnapshot } from '@game/territory';
 import type { TradeSnapshot } from '@game/trade';
@@ -56,20 +57,38 @@ const CHARTER_ID = 3_000_000;
 const TOWER_IDS = 4_000_000;
 /** Founding parties, on the road and at work, by trade house. */
 const PARTY_IDS = 5_000_000;
-/** Barracks and watchtowers; soldiers on the road, among the porters. */
+/** Barracks and watchtowers, and soldiers outside them. */
 const POST_IDS = 6_000_000;
 const SOLDIER_IDS = 7_000_000;
 
-/** Everyone on the road: porters, and soldiers walking to their post with empty hands. */
-function walkersOf(porters?: Int32Array, military?: MilitarySnapshot): Int32Array | undefined {
-  const soldiers = military?.walking;
-  if (!soldiers || soldiers.length === 0) return porters;
-  const before = porters?.length ?? 0;
-  const out = new Int32Array(before + (soldiers.length / 3) * 4);
-  if (porters) out.set(porters);
-  for (let i = 0; i + 2 < soldiers.length; i += 3)
-    out.set([soldiers[i]!, soldiers[i + 1]!, -1, SOLDIER_IDS + soldiers[i + 2]!], before + (i / 3) * 4);
+/** Soldiers outside, for the renderer. Those in a building are part of its look. */
+function soldiersOf(military?: MilitarySnapshot): Int32Array | undefined {
+  const out = (military?.men ?? []).filter((x) => x.duty !== undefined);
+  if (out.length === 0) return undefined;
+  return Int32Array.from(out.flatMap((x) => [x.col, x.row, x.fighting ? 1 : 0, SOLDIER_IDS + x.id]));
+}
+
+/** The raiders' camp and its band. */
+const CAMP_ID = 8_000_000;
+const RAIDER_IDS = 8_000_001;
+
+/** Raiders for the renderer, laid out like porters: each shows some of what the band carries. */
+function raidersOf(logistics?: LogisticsSnapshot, raiders?: RaidersSnapshot): Int32Array | undefined {
+  const band = raiders?.band;
+  if (!band) return undefined;
+  const carried = band.loot.map((g) => logistics?.goods.indexOf(g.good) ?? -1);
+  const out = new Int32Array(4 * band.raiders);
+  for (let i = 0; i < band.raiders; i++)
+    out.set([band.atCol, band.atRow, carried[i % carried.length] ?? -1, RAIDER_IDS + i], 4 * i);
   return out;
+}
+
+/** Doorstep piles, and the heap of stolen goods at the raiders' camp. */
+function pilesOf(logistics?: LogisticsSnapshot, raiders?: RaidersSnapshot): Int32Array | undefined {
+  const camp = raiders?.camp;
+  if (!logistics || !camp || camp.goods.length === 0) return logistics?.piles;
+  const heap = camp.goods.flatMap((g) => [camp.col, camp.row, logistics.goods.indexOf(g.good), g.amount]);
+  return Int32Array.from([...logistics.piles, ...heap]);
 }
 
 /** Caravans for the renderer, laid out like porters, their goods by logistics' index. */
@@ -109,6 +128,7 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
   const trade = m['trade'] as TradeSnapshot | undefined;
   const charter = m['charter'] as CharterSnapshot | undefined;
   const territory = m['territory'] as TerritorySnapshot | undefined;
+  const raiders = m['raiders'] as RaidersSnapshot | undefined;
   const military = m['military'] as MilitarySnapshot | undefined;
   const knowledge = m['knowledge'] as KnowledgeSnapshot | undefined;
   // Where prospectors dig, by their hut's tile.
@@ -191,6 +211,24 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
           working: p.holding,
           workers: 0,
         })) ?? []),
+      // The raiders' camp: its fire burns while someone is there.
+      ...(raiders?.camp
+        ? [
+            {
+              id: CAMP_ID,
+              type: 'raider-camp',
+              col: raiders.camp.col,
+              row: raiders.camp.row,
+              level: 0,
+              working: raiders.camp.raiders > 0,
+              workers: 0,
+            },
+          ]
+        : []),
+      // What soldiers left of the last camp, until the raiders settle again.
+      ...(raiders?.burnt
+        ? [{ id: CAMP_ID, type: 'raider-camp-burnt', ...raiders.burnt, level: 0, working: false, workers: 0 }]
+        : []),
       ...(military?.posts
         .filter((p) => p.built)
         .map((p) => ({
@@ -238,9 +276,12 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
       ...(d.type ? { type: kindOf(d.type).art } : {}),
     })),
     goods: logistics?.goods,
-    porters: walkersOf(logistics?.porters, military),
+    porters: logistics?.porters,
     caravans: caravansOf(logistics, trade),
-    piles: logistics?.piles,
+    raiders: raidersOf(logistics, raiders),
+    raidersFight: raiders?.band?.fighting ?? false,
+    soldiers: soldiersOf(military),
+    piles: pilesOf(logistics, raiders),
     tradeLinks: tradeLinksOf(trade),
     ...(territory ? { claims: territory.claims } : {}),
     minerals: knowledge && { hidden: knowledge.hidden, revealAll: !knowledge.hiddenDeposits },
@@ -300,6 +341,8 @@ function setupInput(target: HTMLCanvasElement, renderer: Renderer, prefs: Prefs)
   let lastX = 0;
   let lastY = 0;
   target.addEventListener('pointerdown', (e) => {
+    // Shift and drag draws a box around soldiers instead.
+    if (e.shiftKey && e.button === 0) return;
     dragging = true;
     lastX = e.clientX;
     lastY = e.clientY;
@@ -618,7 +661,11 @@ function startGame(launch: Launch, shell: Shell, prefs: Prefs, params: URLSearch
       sim: exec,
       isKey: (action, e) => isKey(prefs, action, e),
       keyName: (action) => keyName(prefs.controls.keys[action]),
-      keyList: () => KEY_ACTIONS.map((a) => ({ label: a.label, key: keyName(prefs.controls.keys[a.id]) })),
+      keyList: () => [
+        ...KEY_ACTIONS.map((a) => ({ label: a.label, key: keyName(prefs.controls.keys[a.id]) })),
+        { label: 'Select the soldiers in a box you draw', key: 'Shift + drag' },
+        { label: 'Send the selected soldiers somewhere, or after raiders', key: 'Right-click' },
+      ],
       openMenu: () => shell.openMenu(),
     });
     window.playerUi = ui;

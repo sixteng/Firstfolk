@@ -10,6 +10,7 @@ import {
   NORMAL_MAP,
   NORMAL_RULES,
   parseMapCode,
+  RAIDERS_CHOICES,
   RULE_OPTIONS,
   type GameRules,
   type MapSettings,
@@ -253,7 +254,7 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
     }
     // Game rules: not part of the map, so not in the seed code.
     let rules: GameRules = { ...NORMAL_RULES };
-    const ruleBoxes = new Map<keyof GameRules, HTMLInputElement>();
+    const ruleBoxes = new Map<(typeof RULE_OPTIONS)[number]['key'], HTMLInputElement>();
     const ruleGrid = el('div', { class: 'shell-form' });
     for (const option of RULE_OPTIONS) {
       const box = el('input', { type: 'checkbox', title: option.help });
@@ -262,6 +263,20 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
       ruleBoxes.set(option.key, box);
       ruleGrid.append(el('label', { title: option.help }, option.label), box);
     }
+    const raiders = el('select', {});
+    for (const c of RAIDERS_CHOICES) raiders.append(el('option', { value: c.id, title: c.help }, c.label));
+    const raidersLabel = el('label', {}, 'Raiders');
+    const showRaiders = () => {
+      raiders.value = rules.raiders;
+      raiders.title = RAIDERS_CHOICES.find((c) => c.id === rules.raiders)!.help;
+      raidersLabel.title = raiders.title;
+    };
+    showRaiders();
+    raiders.onchange = () => {
+      rules = { ...rules, raiders: raiders.value as GameRules['raiders'] };
+      showRaiders();
+    };
+    ruleGrid.append(raidersLabel, raiders);
     // Optional mods (experimental rule sets), one tick box each. Off unless ticked.
     let optional: string[] = [];
     const modBoxes: HTMLInputElement[] = [];
@@ -324,6 +339,7 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
             map = { ...NORMAL_MAP };
             rules = { ...NORMAL_RULES };
             for (const [key, box] of ruleBoxes) box.checked = rules[key];
+            showRaiders();
             optional = [];
             for (const box of modBoxes) box.checked = false;
             sync();

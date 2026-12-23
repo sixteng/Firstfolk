@@ -274,7 +274,11 @@ export class Settlers {
       this.used.add(key);
       pool.begin(model);
     }
-    const pose = p.clip.startsWith('walk') ? POSE_WALK : p.clip.startsWith('work') ? POSE_WORK : POSE_STAND;
+    const pose = p.clip.startsWith('walk')
+      ? POSE_WALK
+      : p.clip.startsWith('work') || p.clip === 'attack'
+        ? POSE_WORK
+        : POSE_STAND;
     pool.add(this.m, pose, p.phase - Math.floor(p.phase), p.yaw, 0);
     if (p.good !== undefined) {
       const s = this.manifest.scale;

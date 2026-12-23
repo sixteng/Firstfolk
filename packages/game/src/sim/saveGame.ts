@@ -6,6 +6,7 @@ import { difficultyConfig, isDifficulty, type Difficulty } from './difficulty';
 import { optionalGameMods, optionalModsById, RETIRED_MODS } from './gameMods';
 import {
   encodeMapCode,
+  isRaidersRule,
   mapConfig,
   readMapSettings,
   rulesConfig,
@@ -206,8 +207,7 @@ export function restoreGame(
     const { game, console } = startGame(save, options);
     let problem: string | null = null;
     try {
-      game.sim.loadState(save.state, SNAPSHOT_CLASSES);
-      const hash = hashHex(game.sim.hash());
+      const hash = hashHex(game.sim.loadState(save.state, SNAPSHOT_CLASSES));
       if (hash !== save.hash) problem = `its state hash is ${hash}, saved ${save.hash}`;
     } catch (error) {
       problem = error instanceof Error ? error.message : String(error);
@@ -289,7 +289,17 @@ export function checkSave(value: unknown): { save: SaveGame | null; problem: str
   // One from before everyone ate keeps its old food rules: its farms were never meant to feed everyone.
   // One from before food went bad in depots keeps its stores: its larders were filled to last.
   // One from before homes had rising needs keeps its homes as they were.
-  v['rules'] = { borders: false, everyoneEats: false, storesSpoil: false, risingNeeds: false, ...rules };
+  // One from before the raiders never meets them: it had no word of them, and no soldiers to train.
+  v['rules'] = {
+    borders: false,
+    everyoneEats: false,
+    storesSpoil: false,
+    risingNeeds: false,
+    raiders: 'off',
+    ...rules,
+  };
+  if (!isRaidersRule((v['rules'] as Record<string, unknown>)['raiders']))
+    return bad('The save has an unknown raiders setting.');
   if (v['difficulty'] !== undefined && !isDifficulty(v['difficulty']))
     return bad('The save has an unknown difficulty.');
   if (v['startedWith'] === undefined) v['startedWith'] = { ...STARTED_BEFORE };

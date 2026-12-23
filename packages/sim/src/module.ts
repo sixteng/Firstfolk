@@ -88,6 +88,11 @@ export interface SimModule<State, Config extends object> {
    * until then, so games from before the module existed keep their hashes.
    */
   untouched?(state: State): boolean;
+  /**
+   * Bring the state of an older save up to date, once, right after it loads.
+   * `hash` still has to hash the old shape as it was, so the save can be checked first.
+   */
+  upgrade?(state: State, ctx: ModuleContext<Config>): void;
   /** Feed all state that affects the game into the hash. */
   hash(state: State, h: Hasher): void;
   /** Data the main thread needs to draw this module. Plain data and typed arrays only. */
