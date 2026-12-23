@@ -186,7 +186,36 @@ export interface GameRules {
    * a save from before it goes on without.
    */
   storesSpoil: boolean;
+  /** When wild raiders settle near the borders, if they ever do. A save from before them has them off. */
+  raiders: RaidersRule;
 }
+
+/** The year the raiders come in, or never. */
+export type RaidersRule = 'off' | 'year4' | 'year3';
+
+/** The choices, in the order the New Game screen shows them. */
+export const RAIDERS_CHOICES: readonly { id: RaidersRule; label: string; help: string; startYear: number }[] =
+  [
+    { id: 'off', label: 'Off', help: 'Nobody robs your depots.', startYear: 0 },
+    {
+      id: 'year4',
+      label: 'From year 4',
+      help: 'Raiders camp near your borders in year 4. They rob the depots nobody guards, and come back stronger each time it works.',
+      startYear: 4,
+    },
+    {
+      id: 'year3',
+      label: 'From year 3 (hard)',
+      help: 'Raiders come a year earlier, before most towns have the iron for weapons.',
+      startYear: 3,
+    },
+  ];
+
+export const isRaidersRule = (value: unknown): value is RaidersRule =>
+  RAIDERS_CHOICES.some((c) => c.id === value);
+
+/** The rules that are simply on or off. */
+type SwitchRule = Exclude<keyof GameRules, 'raiders'>;
 
 export const NORMAL_RULES: GameRules = {
   hiddenDeposits: true,
@@ -196,10 +225,11 @@ export const NORMAL_RULES: GameRules = {
   risingNeeds: true,
   spoilage: true,
   storesSpoil: true,
+  raiders: 'year4',
 };
 
 export interface RuleOption {
-  key: keyof GameRules;
+  key: SwitchRule;
   label: string;
   help: string;
 }
@@ -232,7 +262,8 @@ export const RULE_OPTIONS: readonly RuleOption[] = [
 export function rulesOf(rules: Partial<GameRules> | undefined): GameRules {
   const out = { ...NORMAL_RULES };
   for (const key of Object.keys(NORMAL_RULES) as (keyof GameRules)[])
-    if (typeof rules?.[key] === 'boolean') out[key] = rules[key];
+    if (key !== 'raiders' && typeof rules?.[key] === 'boolean') out[key] = rules[key];
+  if (isRaidersRule(rules?.raiders)) out.raiders = rules.raiders;
   return out;
 }
 
@@ -258,6 +289,8 @@ export function rulesConfig(rules: Partial<GameRules> | undefined): ConfigLayer 
       ...layer['population'],
       homeNeeds: { limits: [], clothedPercent: [], goods: [] },
     };
+  if (r.raiders !== NORMAL_RULES.raiders)
+    layer['raiders'] = { startYear: RAIDERS_CHOICES.find((c) => c.id === r.raiders)!.startYear };
   return layer as ConfigLayer;
 }
 

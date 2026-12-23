@@ -230,5 +230,10 @@ declare module '@game/sim' {
      * cost and what it held as a pile on the ground.
      */
     'territory/ruined': { col: number; row: number };
+    /**
+     * Raiders wrecked the finished guard tower or workplace on this tile: it
+     * goes as if it fell to ruin, and a tower's land goes with it.
+     */
+    'raiders/wrecked': { col: number; row: number };
   }
 }

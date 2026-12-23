@@ -65,6 +65,15 @@ export const KIND_LOOKS: Readonly<Record<string, KindLook>> = {
     home: false,
     residents: false,
   },
+  // Raiders sleep here: a fire burns while any are in.
+  'raider-camp': {
+    levelled: false,
+    turned: false,
+    lit: 'working',
+    works: 'never',
+    home: false,
+    residents: false,
+  },
   // Porters sleep here: lit and smoking like a depot.
   'porter-lodge': {
     levelled: false,

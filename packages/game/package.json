@@ -20,6 +20,7 @@
     "@game/pathfinding": "*",
     "@game/population": "*",
     "@game/production": "*",
+    "@game/raiders": "*",
     "@game/renderer": "*",
     "@game/resources": "*",
     "@game/roads": "*",

@@ -60,6 +60,7 @@ import {
   type AreaSurvey,
   type MovingArea,
 } from './workArea';
+import { campText, raidersAlerts, raidNewsText, type RaidersTextHost } from './raidersText';
 import { needsText } from './unlockText';
 import {
   defeatReasonText,
@@ -495,6 +496,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   let lastRank = -1;
   /** Founding parties at the last snapshot. */
   let parties: readonly PartySnapshot[] = [];
+  /** The last raiders' news the player was told; -1 before the first snapshot. */
+  let lastRaid = -1;
   /** The newest filled charter tier told about; -1 until the first snapshot. */
   let lastCharter = -1;
   uiRoot.append(
@@ -1112,6 +1115,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       if (thing) showThing(thing);
     });
     items.unshift(...borders.filter((a) => a.severity === 'danger'));
+    const raids = raidersAlerts(snap.raiders, raidersHost);
+    items.unshift(...raids.filter((a) => a.severity === 'danger'));
+    items.push(...raids.filter((a) => a.severity !== 'danger'));
     items.push(...borders.filter((a) => a.severity !== 'danger'));
     const idle = index.things.filter((t) => t.kind === 'building' && noSpace(t.info));
     if (idle.length > 0)
@@ -1162,7 +1168,12 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     const stoppedIds = new Set(stopped.map((x) => x.id));
     const pinOf = (t: Thing | null | undefined, text: string, severity: MinimapPin['severity']) =>
       t ? [{ col: t.col, row: t.row, text, severity }] : [];
+    const { camp, band } = snap.raiders ?? {};
     pins = [
+      ...(camp ? [{ col: camp.col, row: camp.row, text: campText(camp), severity: 'danger' as const }] : []),
+      ...(band && band.state !== 'gathering'
+        ? [{ col: band.atCol, row: band.atRow, text: 'Raiders', severity: 'danger' as const }]
+        : []),
       ...full.flatMap((d) =>
         pinOf(
           index.things.find((t) => t.kind === 'depot' && t.id === d.id),
@@ -3577,6 +3588,40 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     parties = now;
   }
 
+  const raidersHost: RaidersTextHost = {
+    get ticksPerDay() {
+      return snap.time?.ticksPerDay ?? 600;
+    },
+    depot(at) {
+      const d = index.depots.find((x) => x.col === at.col && x.row === at.row);
+      return d ? depotName(d) : 'a depot that is gone';
+    },
+    goodName,
+    buildingName,
+    show: (at) => renderer.lookAt(at.col, at.row),
+  };
+
+  /** Write what raiders did into the message log, once each. */
+  function tellRaids(): void {
+    const news = snap.raiders?.news ?? [];
+    const before = lastRaid;
+    lastRaid = news.at(-1)?.seq ?? 0;
+    // The first snapshot may carry news from before this page loaded.
+    if (before < 0) return;
+    for (const n of news) {
+      const told = n.seq > before ? raidNewsText(n, raidersHost) : null;
+      if (!told) continue;
+      say(told.text);
+      messages.add({
+        ...told,
+        day: n.day,
+        actionLabel: 'Show where',
+        action: () => raidersHost.show(n),
+      });
+      renderBuildBar();
+    }
+  }
+
   /** Say when settlers give up and leave, once per change. */
   function tellLeaving(): void {
     const left = snap.outcome?.left;
@@ -3675,6 +3720,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       const signature = index.things
         .map((t) => `${t.kind}:${t.id}:${t.col},${t.row}`)
         .sort()
+        .concat(snap.raiders?.camp ? [`camp:${snap.raiders.camp.col},${snap.raiders.camp.row}`] : [])
         .join(';');
       // New finds change where mines may go, too.
       const version = snap.knowledge?.version ?? 0;
@@ -3699,6 +3745,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       tellCharter();
       tellRoads();
       tellParties();
+      tellRaids();
       tellLeaving();
       showDefeat();
       if (selected) {

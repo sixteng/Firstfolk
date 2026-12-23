@@ -1,5 +1,6 @@
 // Type-only: these interfaces are declared by their first consumer.
 import type { NetworkService, WorkforceService } from '@game/production';
+import type { LandService } from '@game/raiders';
 import {
   defineModule,
   intArg,
@@ -329,14 +330,22 @@ export interface TerritorySnapshot {
   towerMaxGuards: number;
 }
 
-function snapshotOf(s: TerritoryState, ctx: Ctx): TerritorySnapshot {
-  const { hqRadius, outpostRadius, towerRadius, towerMaxGuards, ruinDays, enabled } = ctx.config;
+/** Where land is claimed, in the snapshot's order. */
+function claimsOf(s: TerritoryState, ctx: Ctx): TerritorySnapshot['claims'] {
+  const { hqRadius, outpostRadius, towerRadius } = ctx.config;
   const claims = s.hqCol >= 0 ? [{ col: s.hqCol, row: s.hqRow, radius: hqRadius }] : [];
   for (const o of s.outposts ?? []) claims.push({ col: o.col, row: o.row, radius: outpostRadius });
+  for (let p = 0; p < s.site.length; p++)
+    if (s.site[p]! >= 0 && s.holding[p]) claims.push({ col: s.col[p]!, row: s.row[p]!, radius: towerRadius });
+  return claims;
+}
+
+function snapshotOf(s: TerritoryState, ctx: Ctx): TerritorySnapshot {
+  const { hqRadius, outpostRadius, towerRadius, towerMaxGuards, ruinDays, enabled } = ctx.config;
+  const claims = claimsOf(s, ctx);
   const towers: GuardTowerSnapshot[] = [];
   for (let p = 0; p < s.site.length; p++) {
     if (s.site[p]! < 0) continue;
-    if (s.holding[p]) claims.push({ col: s.col[p]!, row: s.row[p]!, radius: towerRadius });
     towers.push({
       id: p,
       site: s.site[p]!,
@@ -372,6 +381,7 @@ function snapshotOf(s: TerritoryState, ctx: Ctx): TerritorySnapshot {
 export const territoryModule = defineModule<TerritoryState, TerritoryConfig>({
   id: 'territory',
   needs: ['time', 'world', 'network', 'workforce'],
+  provides: ['land'],
   defaults: TERRITORY_DEFAULTS,
 
   init(ctx) {
@@ -417,6 +427,14 @@ export const territoryModule = defineModule<TerritoryState, TerritoryConfig>({
     });
     return s;
   },
+
+  provide: (s, ctx) => ({
+    land: {
+      claims: () => claimsOf(s, ctx),
+      towers: () =>
+        s.site.flatMap((site, p) => (site >= 0 && s.built[p] ? [{ col: s.col[p]!, row: s.row[p]! }] : [])),
+    } satisfies LandService,
+  }),
 
   tick(s, ctx) {
     const plan = ctx.tick % ctx.config.planEvery === 0;
@@ -495,6 +513,10 @@ export const territoryModule = defineModule<TerritoryState, TerritoryConfig>({
       if (occupied) return;
       const i = s.lostCol.findIndex((c, k) => c === col && s.lostRow[k] === row);
       if (i >= 0) forgetLost(s, i);
+    },
+    'raiders/wrecked'(s, { col, row }, ctx) {
+      const p = s.site.findIndex((site, i) => site >= 0 && s.col[i] === col && s.row[i] === row);
+      if (p >= 0) remove(s, ctx, p);
     },
     'time/dayStarted'(s) {
       for (let i = 0; i < s.lostDawns.length; i++) s.lostDawns[i]!++;

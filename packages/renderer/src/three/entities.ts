@@ -180,6 +180,19 @@ export interface ViewClock {
   ticksPerDay: number;
 }
 
+/** Where the raiders of a band walk, around the middle of their tile. */
+const RAIDER_SPOTS: readonly (readonly [number, number])[] = [
+  [0, 0.45],
+  [-0.4, 0.1],
+  [0.4, 0.15],
+  [0, -0.3],
+  [-0.65, 0.55],
+  [0.65, 0.6],
+  [-0.55, -0.45],
+  [0.55, -0.4],
+];
+const NO_SPOT = [0, 0] as const;
+
 interface Walker {
   fromX: number;
   fromZ: number;
@@ -199,6 +212,8 @@ interface Walker {
   lastZ: number;
   /** A trade caravan: a leader with a pack donkey, not a porter. */
   caravan: boolean;
+  /** A raider: they walk as a loose group. */
+  raider: boolean;
   /**
    * When a snapshot moved it more than one tile (a fast game), the tiles in
    * between, round any building: a straight line could cut through one.
@@ -470,6 +485,7 @@ export class Entities {
     this.serial++;
     this.track(frame.porters, false, now);
     this.track(frame.caravans, true, now);
+    this.track(frame.raiders, false, now, true);
     for (const [id, w] of this.walkers) if (w.seen !== this.serial) this.walkers.delete(id);
     // Cached walks hold while the buildings stand where they did.
     const places: number[] = [];
@@ -484,8 +500,8 @@ export class Entities {
     for (const id of building) if (!this.builderSince.has(id)) this.builderSince.set(id, now);
   }
 
-  /** Move walkers (porters or caravans) towards the tiles a snapshot gives them. */
-  private track(porters: Int32Array | undefined, caravan: boolean, now: number): void {
+  /** Move walkers (porters, caravans or raiders) towards the tiles a snapshot gives them. */
+  private track(porters: Int32Array | undefined, caravan: boolean, now: number, raider = false): void {
     if (!porters) return;
     for (let i = 0; i + 3 < porters.length; i += 4) {
       const col = porters[i]!;
@@ -512,6 +528,7 @@ export class Entities {
           lastX: p.x,
           lastZ: p.y,
           caravan,
+          raider,
           walk: null,
         };
         this.walkers.set(id, w);
@@ -1169,6 +1186,7 @@ export class Entities {
   /** Porters and caravans, smoothly between tiles, on the ground, carrying their good. */
   private drawWalkers(goods: readonly string[], now: number): void {
     const porterJob = this.job('porter');
+    const raiderJob = this.job('raider');
     for (const [id, w] of this.walkers) {
       const t = Math.min(1, (now - w.start) / w.duration);
       const { x, z } = this.walkerAt(w, t);
@@ -1193,18 +1211,23 @@ export class Entities {
       }
       const clip = walking ? (good !== undefined ? 'walk-carry' : 'walk') : 'idle';
       const loop = this.settlers.loop(clip);
+      // Raiders share a tile: each keeps a place of their own around its middle.
+      const spot = w.raider ? RAIDER_SPOTS[id % RAIDER_SPOTS.length]! : NO_SPOT;
+      const px = x + spot[0];
+      const pz = z + spot[1];
+      const job = w.raider ? raiderJob : porterJob;
       this.settlers.add({
-        x,
-        y: this.groundAt(x, z),
-        z,
+        x: px,
+        y: this.groundAt(px, pz),
+        z: pz,
         yaw: w.yaw,
         clip,
         phase: loop.units > 0 ? w.travelled / loop.units : now / 1000 / loop.seconds + (id % 97) * 0.37,
         look: Math.imul(id + 1, 2654435761) >>> 8,
-        role: 'porter',
+        role: w.raider ? 'worker' : 'porter',
         good,
-        hat: porterJob.hat,
-        tool: porterJob.tool,
+        hat: job.hat,
+        tool: good === undefined ? job.tool : undefined,
       });
     }
   }

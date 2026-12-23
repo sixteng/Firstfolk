@@ -8,6 +8,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@game/raiders": "*",
     "@game/sim": "*",
     "@game/time": "*",
     "@game/world": "*"

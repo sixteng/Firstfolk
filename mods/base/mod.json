@@ -754,6 +754,28 @@
       "ruinDays": 3,
       "planEvery": 20
     },
+    "raiders": {
+      "startYear": 4,
+      "warnSeason": "winter",
+      "campMin": 40,
+      "campMax": 70,
+      "ground": ["grass", "tundra", "sand", "forest"],
+      "campSlope": 4,
+      "campRadius": 2,
+      "maxWalk": 160,
+      "intervalDays": 16,
+      "gatherDays": 3,
+      "firstBand": 2,
+      "maxBand": 8,
+      "growth": 1,
+      "growAfter": "rank-hamlet",
+      "carry": 4,
+      "loot": ["bread", "fish", "meat", "preserved-food", "tools", "wooden-tools", "weapons"],
+      "robTicks": 150,
+      "wreckFrom": 4,
+      "wreckRadius": 8,
+      "speed": 10
+    },
     "outcome": {
       "stalledDays": 8,
       "supplies": [

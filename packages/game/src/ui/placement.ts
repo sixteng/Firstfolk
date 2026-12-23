@@ -3,6 +3,7 @@ import type { DepotSnapshot, LogisticsSnapshot } from '@game/logistics';
 import type { HouseSnapshot, PopulationSnapshot } from '@game/population';
 import type { BuildingSnapshot, ProductionSnapshot, SiteSnapshot } from '@game/production';
 import type { Highlight } from '@game/renderer';
+import type { RaidersSnapshot } from '@game/raiders';
 import type { RoadsSnapshot } from '@game/roads';
 import type { Snapshot } from '@game/sim';
 import type { TimeSnapshot } from '@game/time';
@@ -60,6 +61,7 @@ export interface UiSnapshot {
   knowledge?: KnowledgeSnapshot;
   roads?: RoadsSnapshot;
   territory?: TerritorySnapshot;
+  raiders?: RaidersSnapshot;
 }
 
 /** The modules' snapshots the UI reads, typed. */
@@ -77,6 +79,7 @@ export function uiSnapshot(snapshot: Snapshot): UiSnapshot {
     knowledge: m['knowledge'] as KnowledgeSnapshot | undefined,
     roads: m['roads'] as RoadsSnapshot | undefined,
     territory: m['territory'] as TerritorySnapshot | undefined,
+    raiders: m['raiders'] as RaidersSnapshot | undefined,
   };
 }
 
@@ -236,6 +239,7 @@ const REASONS: Record<string, string> = {
   mountain: 'Only mines, quarries, prospectors and mountain depots build on mountains',
   'not-mountain': 'A mountain depot stands only on mountain ground',
   occupied: 'Something already stands here',
+  'raider-camp': 'Raiders camp here',
   'not-walkable': 'Porters could not reach a depot here',
   'no-depot': 'No depot reaches here: place a depot nearby first',
   'already-founded': 'The settlement is founded already',

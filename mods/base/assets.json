@@ -114,6 +114,15 @@
         "size": [1.5, 3.4, 1.5]
       }
     },
+    "raider-camp": {
+      "$note": "Stand-in: a low dark hut until the raiders' camp has a model of its own.",
+      "placeholder": {
+        "shape": "house",
+        "roof": "plank_dark",
+        "sign": "roof_tile",
+        "size": [2.2, 0.7, 2]
+      }
+    },
     "trade-house": {
       "placeholder": {
         "shape": "house",
@@ -362,6 +371,7 @@
     "porter": {
       "hat": "hat-carrier"
     },
+    "raider": { "hat": "hat-woodcutter", "tool": "tool-axe" },
     "builder": {
       "hat": "hat-builder",
       "tool": "tool-hammer",

@@ -1,0 +1,678 @@
+// Type-only: these services are declared by their provider or first consumer.
+import type { PathfindingService } from '@game/pathfinding';
+import type {} from '@game/production';
+import type { MilestoneService } from '@game/roads';
+import { defineModule, isInt, maxArgs, type Hasher, type ModuleContext } from '@game/sim';
+import type {} from '@game/time';
+import {
+  FOOTPRINT_LAYER,
+  hexDistance,
+  neighbor,
+  offsetToAxial,
+  type DenseLayerReader,
+  type Offset,
+} from '@game/world';
+import type { LandService, Storeroom, StoreroomService, WorkplaceService } from './interfaces';
+
+/** Every number is data (mods/base/mod.json `raiders`). */
+export interface RaidersConfig {
+  /** The year (from 1) the first camp settles, on its first day. 0 = no raiders in this game. */
+  startYear: number;
+  /** The season of the year before in which word of them comes. */
+  warnSeason: string;
+  /** How far from the nearest land the player holds a camp settles, in tiles. */
+  campMin: number;
+  campMax: number;
+  /** Ground a camp settles on, by terrain name, and the most its height may differ from the tiles around. */
+  ground: string[];
+  campSlope: number;
+  /** Tiles around a camp that nobody builds on. */
+  campRadius: number;
+  /** A camp needs a way to the player's first building of at most this many tiles. */
+  maxWalk: number;
+  /** A band starts to gather this many days after the one before it did (the first: after the camp settled). */
+  intervalDays: number;
+  /** A band leaves this many dawns after it started to gather. */
+  gatherDays: number;
+  /** Raiders in a first band and in the biggest, and how many more come after a raid that paid. */
+  firstBand: number;
+  maxBand: number;
+  growth: number;
+  /** Bands grow only once this milestone is reached. '' = always. */
+  growAfter: string;
+  /** Units one raider carries off. */
+  carry: number;
+  /** What they come for, first choice first. With too little of it in a store they fill their hands with anything. */
+  loot: string[];
+  /** Ticks they spend at a depot. */
+  robTicks: number;
+  /** A band this big also wrecks the nearest guard tower or workplace within `wreckRadius` tiles of the depot. */
+  wreckFrom: number;
+  wreckRadius: number;
+  /** How they walk: a travel profile, and the cost they cover per tick. */
+  profile: string;
+  speed: number;
+}
+
+export const RAIDERS_DEFAULTS: RaidersConfig = {
+  startYear: 0,
+  warnSeason: 'winter',
+  campMin: 40,
+  campMax: 70,
+  ground: ['grass', 'tundra', 'sand', 'forest'],
+  campSlope: 4,
+  campRadius: 2,
+  maxWalk: 160,
+  intervalDays: 16,
+  gatherDays: 3,
+  firstBand: 2,
+  maxBand: 8,
+  growth: 1,
+  growAfter: '',
+  carry: 4,
+  loot: ['bread', 'fish', 'meat', 'preserved-food', 'tools', 'wooden-tools', 'weapons'],
+  robTicks: 150,
+  wreckFrom: 4,
+  wreckRadius: 8,
+  profile: 'porter',
+  speed: 10,
+};
+
+/** What a band is doing. */
+export const enum BandState {
+  /** At the camp, waiting for the rest. */
+  Gathering = 0,
+  Out = 1,
+  /** At the depot, filling their hands. */
+  Robbing = 2,
+  Back = 3,
+}
+const STATE_NAMES = ['gathering', 'marching', 'robbing', 'returning'] as const;
+
+interface Goods {
+  good: string;
+  amount: number;
+}
+
+interface Band {
+  state: BandState;
+  raiders: number;
+  /** The site and tile of the store they are after. */
+  site: number;
+  col: number;
+  row: number;
+  /** The day (counted from the game's start) at whose dawn they leave. */
+  leaves: number;
+  /** Ticks left at the depot. */
+  left: number;
+  /** What they carry, in the order taken. */
+  loot: Goods[];
+  /** Where they are (row * map width + col), the way ahead, the steps taken and progress to the next. */
+  tile: number;
+  path: Int32Array;
+  step: number;
+  progress: number;
+}
+
+/** Something that happened, for the player's message log. */
+export interface RaidNews {
+  /** Counts up over the game. */
+  seq: number;
+  day: number;
+  kind: 'warned' | 'settled' | 'robbed' | 'nothing' | 'wrecked';
+  /** Where: the camp, the depot, or where the wrecked building stood. */
+  col: number;
+  row: number;
+  /** robbed: what they took. */
+  goods?: Goods[];
+  /** wrecked: what it was. */
+  building?: string;
+}
+
+export interface RaidersState {
+  width: number;
+  /** Dawns since the game began. */
+  day: number;
+  /** 1 once word of them has come. */
+  warned: number;
+  camp: {
+    col: number;
+    row: number;
+    /** All they carried off and still hold, in the order it first came. */
+    goods: Goods[];
+  } | null;
+  /** Days spent looking for a place to camp. */
+  searched: number;
+  /** Raiders in the next band, and the day it starts to gather. */
+  size: number;
+  next: number;
+  band: Band | null;
+  /** The latest news, oldest first. */
+  news: RaidNews[];
+  seq: number;
+}
+
+export interface RaidersSnapshot {
+  /** The year (from 1) they come; 0 = never. */
+  startYear: number;
+  /** Word has come that they will settle nearby. */
+  warned: boolean;
+  camp?: { col: number; row: number; goods: Goods[] };
+  band?: {
+    state: (typeof STATE_NAMES)[number];
+    raiders: number;
+    /** The store they are after. */
+    site: number;
+    col: number;
+    row: number;
+    /** Where they are now. */
+    atCol: number;
+    atRow: number;
+    /** Ticks until they are at the depot, while they gather or march there. */
+    ticksLeft: number;
+    loot: Goods[];
+  };
+  /** Days until the next band starts to gather. Left out while one is about. */
+  nextIn?: number;
+  news: RaidNews[];
+}
+
+type Ctx = ModuleContext<RaidersConfig>;
+
+const NEWS_KEPT = 8;
+/** Places looked at, and ways searched (slow), on one day of looking for a camp. */
+const PLACES_PER_DAY = 200;
+const WAYS_PER_DAY = 3;
+/** After this many days without a place, half the distance will do. */
+const PATIENT_DAYS = 8;
+
+const land = (ctx: Ctx): LandService => ctx.service('land');
+const stores = (ctx: Ctx): StoreroomService => ctx.service('storerooms');
+const workplaces = (ctx: Ctx): WorkplaceService => ctx.service('workplaces');
+const pf = (ctx: Ctx): PathfindingService => ctx.service('pathfinding');
+const milestones = (ctx: Ctx): MilestoneService => ctx.service('milestones');
+const apart = (a: Offset, b: Offset): number =>
+  hexDistance(offsetToAxial(a.col, a.row), offsetToAxial(b.col, b.row));
+const total = (goods: readonly Goods[]): number => goods.reduce((n, g) => n + g.amount, 0);
+
+function tell(s: RaidersState, news: Omit<RaidNews, 'seq' | 'day'>): void {
+  s.news.push({ seq: ++s.seq, day: s.day, ...news });
+  if (s.news.length > NEWS_KEPT) s.news.shift();
+}
+
+function addGoods(to: Goods[], good: string, amount: number): void {
+  if (amount <= 0) return;
+  const same = to.find((g) => g.good === good);
+  if (same) same.amount += amount;
+  else to.push({ good, amount });
+}
+
+// --- The camp ----------------------------------------------------------------
+
+/** The land to keep away from: the player's borders, or the depots' areas in a game without any. */
+function held(ctx: Ctx): { col: number; row: number; radius: number }[] {
+  const claims = land(ctx).claims();
+  return claims.length > 0 ? claims : ctx.service('stores').areas();
+}
+
+function wayFrom(s: RaidersState, ctx: Ctx, tile: number, to: Offset): Int32Array | null {
+  const profile = pf(ctx).profile(ctx.config.profile);
+  return pf(ctx).route(profile, tile % s.width, Math.floor(tile / s.width), to.col, to.row);
+}
+
+/** Level open ground, on the map, where a camp could stand. */
+function campGround(ctx: Ctx, at: Offset, ground: ReadonlySet<number>): boolean {
+  const { layers } = ctx.service('world');
+  const terrain: DenseLayerReader = layers.denseLayer('terrain');
+  const height: DenseLayerReader = layers.denseLayer('height');
+  const footprint: DenseLayerReader = layers.denseLayer(FOOTPRINT_LAYER);
+  const fits = (t: Offset) =>
+    layers.inBounds(t.col, t.row) &&
+    ground.has(terrain.get(t.col, t.row)) &&
+    footprint.get(t.col, t.row) === 0 &&
+    Math.abs(height.get(t.col, t.row) - height.get(at.col, at.row)) <= ctx.config.campSlope;
+  if (!fits(at)) return false;
+  for (let dir = 0; dir < 6; dir++) if (!fits(neighbor(at.col, at.row, dir))) return false;
+  return true;
+}
+
+/** Look for a place for a day, and settle there if one is found. */
+function settle(s: RaidersState, ctx: Ctx): void {
+  const areas = held(ctx);
+  // Nobody to rob yet.
+  if (areas.length === 0) return;
+  const { campMax, maxWalk } = ctx.config;
+  const world = ctx.service('world');
+  const min = s.searched >= PATIENT_DAYS ? Math.floor(ctx.config.campMin / 2) : ctx.config.campMin;
+  s.searched++;
+  const ground = new Set(ctx.config.ground.map((name) => world.terrainId(name)));
+  let ways = 0;
+  for (let k = 0; k < PLACES_PER_DAY && ways < WAYS_PER_DAY; k++) {
+    const from = areas[ctx.rng.nextInt(areas.length)]!;
+    const reach = from.radius + campMax;
+    const at = {
+      col: from.col + ctx.rng.nextRange(-reach, reach),
+      row: from.row + ctx.rng.nextRange(-reach, reach),
+    };
+    const far = areas.reduce((n, a) => Math.min(n, apart(at, a) - a.radius), Infinity);
+    if (far < min || far > campMax || !campGround(ctx, at, ground)) continue;
+    ways++;
+    const way = wayFrom(s, ctx, at.row * s.width + at.col, doorOf(ctx, areas[0]!));
+    if (!way || way.length > maxWalk) continue;
+    s.camp = { ...at, goods: [] };
+    s.searched = 0;
+    s.size = ctx.config.firstBand;
+    s.next = s.day + ctx.config.intervalDays;
+    world.clearTree(at.col, at.row);
+    for (let dir = 0; dir < 6; dir++) {
+      const t = neighbor(at.col, at.row, dir);
+      world.clearTree(t.col, t.row);
+    }
+    tell(s, { kind: 'settled', ...at });
+    return;
+  }
+}
+
+// --- Raids ---------------------------------------------------------------------
+
+/** Where to stand to get at a building: its door, or its tile if it has none. */
+const doorOf = (ctx: Ctx, at: Offset): Offset => ctx.service('world').doorOf(at.col, at.row) ?? at;
+
+/** Soldiers near a store. None until there are any: the soldiers module will answer here. */
+const guardsNear = (_ctx: Ctx, _at: Offset): number => 0;
+
+/**
+ * The stores worth a visit, best first: as much of what they want as the band
+ * can carry, for the fewest soldiers nearby; then the most of it. When no
+ * store holds any of it, whatever there is to take.
+ */
+function targets(ctx: Ctx, raiders: number): Storeroom[] {
+  const room = raiders * ctx.config.carry;
+  const all = stores(ctx).storerooms();
+  const { loot } = ctx.config;
+  const wanted = (r: Storeroom) => total(r.held.filter((g) => loot.includes(g.good)));
+  const anything = !all.some((r) => wanted(r) > 0);
+  return all
+    .map((r) => {
+      const has = anything ? total(r.held) : wanted(r);
+      return { r, has, takes: Math.min(room, has), risk: 1 + guardsNear(ctx, r) };
+    })
+    .filter((x) => x.has > 0)
+    .sort((a, b) => b.takes * a.risk - a.takes * b.risk || b.has - a.has || a.r.site - b.r.site)
+    .map((x) => x.r);
+}
+
+function aim(band: Band, at: Storeroom): void {
+  band.site = at.site;
+  band.col = at.col;
+  band.row = at.row;
+}
+
+/** Send a band along a way. */
+function follow(band: Band, path: Int32Array): void {
+  band.path = path;
+  band.step = 0;
+  band.progress = 0;
+}
+
+/** Set the band on its way to the store it is after, or the next best it can get to. False if there is none. */
+function setOut(s: RaidersState, ctx: Ctx, band: Band): boolean {
+  const all = targets(ctx, band.raiders);
+  const first = all.find((r) => r.site === band.site);
+  const tries = first ? [first, ...all.filter((r) => r !== first)] : all;
+  for (const at of tries.slice(0, WAYS_PER_DAY)) {
+    const way = wayFrom(s, ctx, band.tile, doorOf(ctx, at));
+    if (!way) continue;
+    aim(band, at);
+    follow(band, way);
+    return true;
+  }
+  return false;
+}
+
+function gather(s: RaidersState, ctx: Ctx): void {
+  const { camp } = s;
+  if (!camp) return;
+  const { intervalDays, gatherDays } = ctx.config;
+  s.next = s.day + intervalDays;
+  const band: Band = {
+    state: BandState.Gathering,
+    raiders: s.size,
+    site: -1,
+    col: camp.col,
+    row: camp.row,
+    leaves: s.day + gatherDays,
+    left: 0,
+    loot: [],
+    tile: camp.row * s.width + camp.col,
+    path: new Int32Array(0),
+    step: 0,
+    progress: 0,
+  };
+  // The way is found now, so the player hears of a store they can really get to.
+  if (setOut(s, ctx, band)) s.band = band;
+}
+
+function goHome(s: RaidersState, ctx: Ctx, band: Band): void {
+  const camp = s.camp!;
+  band.state = BandState.Back;
+  // Nothing lies between them and a camp they came from but what was built since: then straight in, slowly.
+  follow(band, wayFrom(s, ctx, band.tile, camp) ?? Int32Array.of(camp.row * s.width + camp.col));
+}
+
+/** One tick's walking. True once they are at the end of their way. */
+function march(s: RaidersState, ctx: Ctx, band: Band): boolean {
+  const profile = pf(ctx).profile(ctx.config.profile);
+  const costTo = (next: number) =>
+    pf(ctx).stepCost(
+      profile,
+      band.tile % s.width,
+      Math.floor(band.tile / s.width),
+      next % s.width,
+      Math.floor(next / s.width),
+    );
+  band.progress += ctx.config.speed;
+  while (band.step < band.path.length) {
+    let next = band.path[band.step]!;
+    let cost = costTo(next);
+    if (cost === 0) {
+      // Something was built in their way: round it, or over it if there is no way round.
+      const end = band.path[band.path.length - 1]!;
+      const way = wayFrom(s, ctx, band.tile, { col: end % s.width, row: Math.floor(end / s.width) });
+      if (way && way.length > 0) {
+        band.path = way;
+        band.step = 0;
+        next = way[0]!;
+        cost = costTo(next);
+      }
+      if (cost === 0) cost = 1000;
+    }
+    if (band.progress < cost) return false;
+    band.progress -= cost;
+    band.tile = next;
+    band.step++;
+  }
+  band.progress = 0;
+  return true;
+}
+
+/** Fill their hands: what they came for first, then the biggest heaps of anything. */
+function rob(ctx: Ctx, band: Band): void {
+  const store = stores(ctx)
+    .storerooms()
+    .find((r) => r.site === band.site);
+  if (!store) return;
+  const { loot, carry } = ctx.config;
+  const rank = (good: string) => (loot.includes(good) ? loot.indexOf(good) : loot.length);
+  const heaps = [...store.held].sort((a, b) => {
+    const by = rank(a.good) - rank(b.good);
+    return by || (rank(a.good) === loot.length ? b.amount - a.amount : 0) || (a.good < b.good ? -1 : 1);
+  });
+  let room = band.raiders * carry - total(band.loot);
+  for (const { good, amount } of heaps) {
+    if (room <= 0) break;
+    const took = stores(ctx).rob(store.site, good, Math.min(room, amount));
+    addGoods(band.loot, good, took);
+    room -= took;
+  }
+}
+
+/** The guard tower or workplace nearest to the depot comes down. */
+function wreck(s: RaidersState, ctx: Ctx, band: Band): void {
+  const { wreckFrom, wreckRadius } = ctx.config;
+  if (band.raiders < wreckFrom) return;
+  const near = [
+    ...land(ctx)
+      .towers()
+      .map((t) => ({ ...t, type: 'guard-tower' })),
+    ...workplaces(ctx).standing(),
+  ]
+    .map((b) => ({ b, far: apart(b, band) }))
+    .filter((x) => x.far <= wreckRadius)
+    .sort((x, y) => x.far - y.far || x.b.row - y.b.row || x.b.col - y.b.col)[0];
+  if (!near) return;
+  const { col, row, type } = near.b;
+  ctx.emit('raiders/wrecked', { col, row });
+  tell(s, { kind: 'wrecked', col, row, building: type });
+}
+
+function atDepot(s: RaidersState, ctx: Ctx, band: Band): void {
+  rob(ctx, band);
+  const at = { col: band.col, row: band.row };
+  if (band.loot.length > 0) tell(s, { kind: 'robbed', ...at, goods: band.loot.map((g) => ({ ...g })) });
+  else tell(s, { kind: 'nothing', ...at });
+  wreck(s, ctx, band);
+  goHome(s, ctx, band);
+}
+
+/** They are back: the goods go on the heap, and word gets round if it paid. */
+function comeHome(s: RaidersState, ctx: Ctx, band: Band): void {
+  const { growAfter, growth, maxBand } = ctx.config;
+  for (const { good, amount } of band.loot) addGoods(s.camp!.goods, good, amount);
+  if (band.loot.length > 0 && (growAfter === '' || milestones(ctx).reached(growAfter)))
+    s.size = Math.min(maxBand, band.raiders + growth);
+  s.band = null;
+}
+
+function dawn(s: RaidersState, ctx: Ctx): void {
+  const { startYear, warnSeason } = ctx.config;
+  if (startYear < 1) return;
+  if (!s.camp) {
+    const { year, seasonName } = ctx.service('time').date();
+    const now = year + 1;
+    if (s.warned === 0 && (now >= startYear || (now === startYear - 1 && seasonName === warnSeason))) {
+      const [home] = held(ctx);
+      if (!home) return;
+      s.warned = 1;
+      tell(s, { kind: 'warned', col: home.col, row: home.row });
+    }
+    if (now >= startYear) settle(s, ctx);
+    return;
+  }
+  const { band } = s;
+  if (!band) {
+    if (s.day >= s.next) gather(s, ctx);
+  } else if (band.state === BandState.Gathering && s.day >= band.leaves) {
+    if (setOut(s, ctx, band)) band.state = BandState.Out;
+    else s.band = null;
+  }
+}
+
+/** Walking time along the way ahead, in ticks. */
+function ticksAhead(s: RaidersState, ctx: Ctx, band: Band): number {
+  const profile = pf(ctx).profile(ctx.config.profile);
+  let cost = -band.progress;
+  let at = band.tile;
+  for (let k = band.step; k < band.path.length; k++) {
+    const next = band.path[k]!;
+    cost +=
+      pf(ctx).stepCost(
+        profile,
+        at % s.width,
+        Math.floor(at / s.width),
+        next % s.width,
+        Math.floor(next / s.width),
+      ) || 1000;
+    at = next;
+  }
+  return Math.max(0, Math.ceil(cost / ctx.config.speed));
+}
+
+function snapshotOf(s: RaidersState, ctx: Ctx): RaidersSnapshot {
+  const { band, camp } = s;
+  const out: RaidersSnapshot = {
+    startYear: ctx.config.startYear,
+    warned: s.warned === 1,
+    news: s.news.map((n) => ({ ...n })),
+  };
+  if (camp) {
+    out.camp = { col: camp.col, row: camp.row, goods: camp.goods.map((g) => ({ ...g })) };
+    if (!band) out.nextIn = Math.max(0, s.next - s.day);
+  }
+  if (band) {
+    const { ticksPerDay, tickOfDay } = dayOf(ctx);
+    const waits =
+      band.state === BandState.Gathering ? Math.max(0, (band.leaves - s.day) * ticksPerDay - tickOfDay) : 0;
+    const coming = band.state === BandState.Gathering || band.state === BandState.Out;
+    out.band = {
+      state: STATE_NAMES[band.state]!,
+      raiders: band.raiders,
+      site: band.site,
+      col: band.col,
+      row: band.row,
+      atCol: band.tile % s.width,
+      atRow: Math.floor(band.tile / s.width),
+      ticksLeft: coming ? waits + ticksAhead(s, ctx, band) : 0,
+      loot: band.loot.map((g) => ({ ...g })),
+    };
+  }
+  return out;
+}
+
+function dayOf(ctx: Ctx): { ticksPerDay: number; tickOfDay: number } {
+  const time = ctx.service('time');
+  return { ticksPerDay: time.ticksPerDay, tickOfDay: time.date().tickOfDay };
+}
+
+function validate(cfg: RaidersConfig): void {
+  const numbers: Partial<Record<keyof RaidersConfig, number>> = {
+    startYear: 0,
+    campMin: 1,
+    campMax: cfg.campMin,
+    campRadius: 0,
+    campSlope: 0,
+    maxWalk: 1,
+    intervalDays: 1,
+    gatherDays: 1,
+    firstBand: 1,
+    maxBand: cfg.firstBand,
+    growth: 0,
+    carry: 1,
+    robTicks: 1,
+    wreckFrom: 1,
+    wreckRadius: 0,
+    speed: 1,
+  };
+  for (const [key, min] of Object.entries(numbers)) {
+    const v = cfg[key as keyof RaidersConfig];
+    if (!isInt(v) || v < min) throw new Error(`raiders: ${key} must be a whole number of ${min} or more`);
+  }
+}
+
+/**
+ * Wild raiders. In the year the game is set to they camp on nobody's land some
+ * way from the border. Every so often a band gathers there, in plain sight and
+ * with its target known, walks to the depot with the most to carry off for the
+ * fewest soldiers nearby, and brings what it takes back to the camp. A raid
+ * that paid makes the next band bigger, and a big one also wrecks a building.
+ */
+export const raidersModule = defineModule<RaidersState, RaidersConfig>({
+  id: 'raiders',
+  needs: ['time', 'world', 'pathfinding', 'stores', 'storerooms', 'land', 'workplaces', 'milestones'],
+  defaults: RAIDERS_DEFAULTS,
+
+  init(ctx) {
+    validate(ctx.config);
+    const world = ctx.service('world');
+    const s: RaidersState = {
+      width: world.layers.widthTiles,
+      day: 0,
+      warned: 0,
+      camp: null,
+      searched: 0,
+      size: ctx.config.firstBand,
+      next: 0,
+      band: null,
+      news: [],
+      seq: 0,
+    };
+    world.addBuildVeto({
+      id: 'raiders/camp',
+      priority: 95,
+      check: (col, row) =>
+        s.camp && apart(s.camp, { col, row }) <= ctx.config.campRadius ? 'raider-camp' : null,
+    });
+    return s;
+  },
+
+  tick(s, ctx) {
+    const { band } = s;
+    if (!band || band.state === BandState.Gathering) return;
+    if (band.state === BandState.Robbing) {
+      if (--band.left <= 0) atDepot(s, ctx, band);
+    } else if (march(s, ctx, band)) {
+      if (band.state === BandState.Back) comeHome(s, ctx, band);
+      else {
+        band.state = BandState.Robbing;
+        band.left = ctx.config.robTicks;
+      }
+    }
+  },
+
+  commands: {
+    /** Dev only (the console's `raid`): settle now if there is no camp, else a band gathers now. */
+    'raiders/come'(s, _data, ctx) {
+      if (!s.camp) settle(s, ctx);
+      else if (!s.band) gather(s, ctx);
+    },
+  },
+
+  on: {
+    'time/dayStarted'(s, { day }, ctx) {
+      s.day = day;
+      dawn(s, ctx);
+    },
+  },
+
+  console: {
+    raid: {
+      help: 'Testing: raiders look for a place to camp now, or gather a band if they have one',
+      command: 'raiders/come',
+      parse: (args) => (maxArgs(args, 0), undefined),
+    },
+  },
+
+  queries: {
+    raiders: {
+      help: 'The raiders: their camp and what lies there, the band on its way, the latest raids',
+      stat: true,
+      run: (s, args, ctx) => (maxArgs(args, 0), snapshotOf(s, ctx)),
+    },
+  },
+
+  // Games they never came to hash as they did before there were any.
+  untouched: (s) => s.seq === 0 && s.searched === 0,
+
+  hash(s: RaidersState, h: Hasher) {
+    const goods = (list: readonly Goods[]) => {
+      h.u32(list.length);
+      for (const g of list) h.string(g.good).i32(g.amount);
+    };
+    for (const v of [s.day, s.warned, s.searched, s.size, s.next, s.seq]) h.i32(v);
+    h.u32(s.camp ? 1 : 0);
+    if (s.camp) {
+      h.i32(s.camp.col).i32(s.camp.row);
+      goods(s.camp.goods);
+    }
+    const { band } = s;
+    h.u32(band ? 1 : 0);
+    if (!band) return;
+    for (const v of [
+      band.state,
+      band.raiders,
+      band.site,
+      band.col,
+      band.row,
+      band.leaves,
+      band.left,
+      band.tile,
+      band.step,
+      band.progress,
+    ])
+      h.i32(v);
+    h.bytes(band.path);
+    goods(band.loot);
+  },
+
+  snapshot: snapshotOf,
+});

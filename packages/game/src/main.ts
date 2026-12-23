@@ -6,6 +6,7 @@ import { createThreeRenderer, type FrameSnapshot, type Renderer } from '@game/re
 import { TICKS_PER_SECOND, type Snapshot } from '@game/sim';
 import type { TimeSnapshot } from '@game/time';
 import type { CharterSnapshot } from '@game/charter';
+import type { RaidersSnapshot } from '@game/raiders';
 import type { TerritorySnapshot } from '@game/territory';
 import type { TradeSnapshot } from '@game/trade';
 import type { WorldSnapshot } from '@game/world';
@@ -56,6 +57,29 @@ const TOWER_IDS = 4_000_000;
 /** Founding parties, on the road and at work, by trade house. */
 const PARTY_IDS = 5_000_000;
 
+/** The raiders' camp and its band. */
+const CAMP_ID = 8_000_000;
+const RAIDER_IDS = 8_000_001;
+
+/** Raiders for the renderer, laid out like porters: each shows some of what the band carries. */
+function raidersOf(logistics?: LogisticsSnapshot, raiders?: RaidersSnapshot): Int32Array | undefined {
+  const band = raiders?.band;
+  if (!band) return undefined;
+  const carried = band.loot.map((g) => logistics?.goods.indexOf(g.good) ?? -1);
+  const out = new Int32Array(4 * band.raiders);
+  for (let i = 0; i < band.raiders; i++)
+    out.set([band.atCol, band.atRow, carried[i % carried.length] ?? -1, RAIDER_IDS + i], 4 * i);
+  return out;
+}
+
+/** Doorstep piles, and the heap of stolen goods at the raiders' camp. */
+function pilesOf(logistics?: LogisticsSnapshot, raiders?: RaidersSnapshot): Int32Array | undefined {
+  const camp = raiders?.camp;
+  if (!logistics || !camp || camp.goods.length === 0) return logistics?.piles;
+  const heap = camp.goods.flatMap((g) => [camp.col, camp.row, logistics.goods.indexOf(g.good), g.amount]);
+  return Int32Array.from([...logistics.piles, ...heap]);
+}
+
 /** Caravans for the renderer, laid out like porters, their goods by logistics' index. */
 function caravansOf(logistics?: LogisticsSnapshot, trade?: TradeSnapshot): Int32Array | undefined {
   // Founding parties walk as caravans, with the planks for their post on top.
@@ -93,6 +117,7 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
   const trade = m['trade'] as TradeSnapshot | undefined;
   const charter = m['charter'] as CharterSnapshot | undefined;
   const territory = m['territory'] as TerritorySnapshot | undefined;
+  const raiders = m['raiders'] as RaidersSnapshot | undefined;
   const knowledge = m['knowledge'] as KnowledgeSnapshot | undefined;
   // Where prospectors dig, by their hut's tile.
   const digs = new Map((knowledge?.digs ?? []).map((d) => [`${d.col},${d.row}`, d.at]));
@@ -174,6 +199,20 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
           working: p.holding,
           workers: 0,
         })) ?? []),
+      // The raiders' camp: its fire burns while someone is there.
+      ...(raiders?.camp
+        ? [
+            {
+              id: CAMP_ID,
+              type: 'raider-camp',
+              col: raiders.camp.col,
+              row: raiders.camp.row,
+              level: 0,
+              working: !raiders.band || raiders.band.state === 'gathering',
+              workers: 0,
+            },
+          ]
+        : []),
       // The Charter: busy while porters bring it goods.
       ...(charter?.built
         ? [
@@ -212,7 +251,8 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
     goods: logistics?.goods,
     porters: logistics?.porters,
     caravans: caravansOf(logistics, trade),
-    piles: logistics?.piles,
+    raiders: raidersOf(logistics, raiders),
+    piles: pilesOf(logistics, raiders),
     tradeLinks: tradeLinksOf(trade),
     ...(territory ? { claims: territory.claims } : {}),
     minerals: knowledge && { hidden: knowledge.hidden, revealAll: !knowledge.hiddenDeposits },
