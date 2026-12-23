@@ -7222,6 +7222,35 @@
    "reference": "art/reference/hat-farmer.jpg",
    "meshHash": "dd507eb7d67b59a7"
   },
+  "hat-guard": {
+   "id": "hat-guard",
+   "kind": "prop",
+   "variants": [
+    {
+     "file": "models/hat-guard/v0.glb",
+     "tris": 468,
+     "bounds": {
+      "min": [-0.0952, -0.0838, -0.1436],
+      "max": [0.0952, 0.1244, 0.0671]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/hat-guard/v1.glb",
+     "tris": 468,
+     "bounds": {
+      "min": [-0.0952, -0.0838, -0.1665],
+      "max": [0.0952, 0.1244, 0.0671]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Hat (guard)",
+   "attach": "hat",
+   "source": "art/assets/settlers/hats/hat-guard.py",
+   "reference": "art/reference/hat-guard.jpg",
+   "meshHash": "310dabe436597843"
+  },
   "hat-miller": {
    "id": "hat-miller",
    "kind": "prop",
@@ -7308,6 +7337,35 @@
    "source": "art/assets/settlers/hats/hat-smith.py",
    "reference": "art/reference/hat-smith.jpg",
    "meshHash": "279fab031860c969"
+  },
+  "hat-soldier": {
+   "id": "hat-soldier",
+   "kind": "prop",
+   "variants": [
+    {
+     "file": "models/hat-soldier/v0.glb",
+     "tris": 404,
+     "bounds": {
+      "min": [-0.105, 0.0021, -0.107],
+      "max": [0.105, 0.2258, 0.1014]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/hat-soldier/v1.glb",
+     "tris": 332,
+     "bounds": {
+      "min": [-0.105, 0.0021, -0.107],
+      "max": [0.105, 0.1749, 0.1014]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Hat (soldier)",
+   "attach": "hat",
+   "source": "art/assets/settlers/hats/hat-soldier.py",
+   "reference": "art/reference/hat-soldier.jpg",
+   "meshHash": "0e57bf6dd8950605"
   },
   "hat-stonecutter": {
    "id": "hat-stonecutter",
@@ -14076,6 +14134,35 @@
    "meshHash": "92aa07ae6345fa2e",
    "maxStage": 5
   },
+  "shield-round": {
+   "id": "shield-round",
+   "kind": "prop",
+   "variants": [
+    {
+     "file": "models/shield-round/v0.glb",
+     "tris": 292,
+     "bounds": {
+      "min": [-0.1, -0.1, -0.0508],
+      "max": [0.1, 0.1, 0.009]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/shield-round/v1.glb",
+     "tris": 340,
+     "bounds": {
+      "min": [-0.1, -0.1, -0.0508],
+      "max": [0.1, 0.1, 0.009]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Shield (round)",
+   "attach": "back",
+   "source": "art/assets/settlers/tools/shield-round.py",
+   "reference": "art/reference/shield-round.jpg",
+   "meshHash": "7aa696a33431bb0b"
+  },
   "smelter": {
    "id": "smelter",
    "kind": "building",
@@ -16488,6 +16575,35 @@
    "reference": "art/reference/tool-hammer.jpg",
    "meshHash": "5a2608482d0764f6"
   },
+  "tool-horn": {
+   "id": "tool-horn",
+   "kind": "prop",
+   "variants": [
+    {
+     "file": "models/tool-horn/v0.glb",
+     "tris": 260,
+     "bounds": {
+      "min": [-0.0418, -0.1066, -0.1078],
+      "max": [0.0418, 0.0755, 0.1585]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tool-horn/v1.glb",
+     "tris": 260,
+     "bounds": {
+      "min": [-0.0418, -0.1158, -0.1078],
+      "max": [0.0418, 0.0755, 0.1617]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Tool (horn)",
+   "attach": "tool",
+   "source": "art/assets/settlers/tools/tool-horn.py",
+   "reference": "art/reference/tool-horn.jpg",
+   "meshHash": "6546845c6cb08f8d"
+  },
   "tool-paddle": {
    "id": "tool-paddle",
    "kind": "prop",
@@ -16661,6 +16777,35 @@
    "source": "art/assets/settlers/tools/tool-spade.py",
    "reference": "art/reference/tool-spade.jpg",
    "meshHash": "e03722c048e82561"
+  },
+  "tool-spear": {
+   "id": "tool-spear",
+   "kind": "prop",
+   "variants": [
+    {
+     "file": "models/tool-spear/v0.glb",
+     "tris": 96,
+     "bounds": {
+      "min": [-0.025, -0.535, -0.015],
+      "max": [0.025, 0.165, 0.015]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tool-spear/v1.glb",
+     "tris": 112,
+     "bounds": {
+      "min": [-0.035, -0.535, -0.015],
+      "max": [0.035, 0.165, 0.015]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Tool (spear)",
+   "attach": "tool",
+   "source": "art/assets/settlers/tools/tool-spear.py",
+   "reference": "art/reference/tool-spear.jpg",
+   "meshHash": "e714f8e482585654"
   },
   "tool-tongs": {
    "id": "tool-tongs",

@@ -88,6 +88,7 @@ Call `a.socket(name, (x, y, z), yaw)` in kit metres. Exported as empty nodes and
 | `spark_<n>` | where sparks fly from (anvil, tap hole, forge). Smithies and furnaces only. |
 | `hub_<n>` | the axle of a moving part tagged `_MOVE = n+1`; the socket's facing (+Z after yaw) is the axis or the direction of travel. |
 | `carry`, `hat`, `tool` | settler: the carried good, the hat, the tool in hand (`carry` required) |
+| `back` | settler, in `vat.json` only (per clip row, not a node in the glb): between the shoulder blades, following the torso, not the head. For slung things such as `shield-round`, whose painted face points backwards. A job names it with `"back"`. |
 
 ## Custom vertex attributes (written by the kit, used by the game's shader)
 
