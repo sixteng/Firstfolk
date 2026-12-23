@@ -406,6 +406,7 @@
           { "good": "bricks", "per": "home", "amount": [0, 1, 2], "days": 8 },
           { "good": "leather", "per": "resident", "amount": [0, 0, 1], "days": 64 }
         ],
+        "ahead": 2,
         "falls": true,
         "graceDays": 4,
         "fallEveryDays": 2,

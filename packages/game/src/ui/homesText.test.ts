@@ -26,6 +26,11 @@ describe('words for rising needs', () => {
     const text = homeMissingText({ level: 1, needs, fallsIn: 3 }, name)!;
     expect(text).toContain('without cloth');
     expect(text).toContain('In 3 days it falls to level 1');
+    const bricks = [{ good: 'bricks', uses: { amount: 1, days: 8, stock: 0 }, missing: true }];
+    expect(homeMissingText({ level: 1, needs: bricks }, name, { bricks: 21 })).toContain(
+      "21 bricks in stock: the porters can't keep up",
+    );
+    expect(homeMissingText({ level: 1, needs: bricks }, name, { bricks: 0 })).not.toContain('porters');
     expect(homeMissingText({ level: 1, needs: [{ ...needs[0]!, missing: false }] }, name)).toBeNull();
   });
 

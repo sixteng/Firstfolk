@@ -16,6 +16,7 @@ const NEEDS = {
   limits: [8, 20],
   clothedPercent: [],
   goods: [{ good: 'bricks', per: 'home' as const, amount: [0, 1], days: 4 }],
+  ahead: 1,
   falls: true,
   graceDays: 2,
   fallEveryDays: 2,

@@ -71,6 +71,8 @@ packages/
   time/      Time module: calendar and the "wake me at tick N" scheduler.
   population/ Housing and population: pooled settlers per network, houses,
              growth, winter firewood, clothing, migration, porters. Provides Workforce.
+             Rising needs (population.homeNeeds): plain homes take a town only so far,
+             better ones use up cloth, bricks and leather, and fall a level without.
              Builders come from builders' huts first, then the HQ's own
              (population.hqBuilders), then free settlers.
   pathfinding/ Travel profiles (data), cost tables per chunk built from map layers,

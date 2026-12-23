@@ -910,12 +910,12 @@ function refresh(s: PopulationState, ctx: Ctx): void {
       clothingWanted.set(n, wanted - ask);
     }
     if (!needs) continue;
-    // One unit in hand, besides the one in use.
     cfg.homeNeeds.goods.forEach((g, k) => {
-      if (s.houseQuarters[h]! > 0 || needs.stock[k]![h]! + needs.out[k]![h]! > 0) return;
+      const ask = cfg.homeNeeds.ahead - needs.stock[k]![h]! - needs.out[k]![h]!;
+      if (ask <= 0 || s.houseQuarters[h]! > 0) return;
       if (useOf(g, s.houseLevel[h]!, s.houseResidents[h]!) === 0 || s.houseResidents[h] === 0) return;
-      net.request(site, g.good, 1);
-      needs.out[k]![h] = 1;
+      net.request(site, g.good, ask);
+      needs.out[k]![h]! += ask;
     });
   }
 }

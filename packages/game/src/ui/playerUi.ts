@@ -2205,7 +2205,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       for (const n of h.needs ?? [])
         body.push(row(goodName(n.good), el('span', { class: n.missing ? 'warn' : '' }, homeNeedText(n))));
       if (h.cold) body.push(el('div', { class: 'warn' }, 'Cold: out of fuel'));
-      const missing = homeMissingText(h, goodName);
+      const missing = homeMissingText(h, goodName, networkStock(h.network));
       if (missing) body.push(el('div', { class: 'warn' }, missing));
       const empty =
         !h.quarters && h.residents < h.capacity ? emptyBedsText(snap.population?.homes, h.level) : null;

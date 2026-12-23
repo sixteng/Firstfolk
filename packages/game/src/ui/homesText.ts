@@ -39,18 +39,37 @@ export function homeNeedText(n: HomeNeedSnapshot): string {
   return `${pace}, ${stock} in the home`;
 }
 
-/** What the home misses and when it falls, or null while it has all it needs. */
+/** Missing goods that lie in a depot: the player is short of porters, not of goods. */
+function waitingText(goods: string[], stock: Record<string, number> | undefined, goodName: GoodName): string {
+  const there = goods.filter((g) => (stock?.[g] ?? 0) > 0);
+  if (there.length === 0) return '';
+  const list = listed(there.map((g) => `${stock![g]} ${goodName(g).toLowerCase()}`));
+  return ` There are ${list} in stock: the porters can't keep up.`;
+}
+
+/**
+ * What the home misses and when it falls, or null while it has all it needs.
+ * `stock`: what its network's depots hold.
+ */
 export function homeMissingText(
   h: Pick<HouseSnapshot, 'level' | 'needs' | 'fallsIn'>,
   goodName: GoodName,
+  stock?: Record<string, number>,
 ): string | null {
-  const missing = (h.needs ?? []).filter((n) => n.missing).map((n) => goodName(n.good).toLowerCase());
-  if (missing.length === 0) return null;
+  const lacks = (h.needs ?? []).filter((n) => n.missing);
+  if (lacks.length === 0) return null;
+  const missing = lacks.map((n) => goodName(n.good).toLowerCase());
+  // Clothes go to whoever lacks them, so some in stock are no sign of slow porters.
+  const waiting = waitingText(
+    lacks.filter((n) => n.uses).map((n) => n.good),
+    stock,
+    goodName,
+  );
   const falls =
     h.fallsIn === undefined
       ? ''
       : ` In ${plural(h.fallsIn, 'day')} it falls to level ${h.level}, and people without a bed leave.`;
-  return `Goes without ${listed(missing)}. No newcomers move to this network.${falls}`;
+  return `Goes without ${listed(missing)}.${waiting} No newcomers move to this network.${falls}`;
 }
 
 /** Why beds in a home of this level stay empty, or null when the limit has nothing to do with it. */

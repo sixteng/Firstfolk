@@ -24,6 +24,8 @@ export interface HomeNeedsConfig {
   /** Share of its network's settlers who must be clothed, per house level; 0 or missing = any. */
   clothedPercent: number[];
   goods: HomeGood[];
+  /** Units of each good a home keeps besides the one in use, against slow deliveries. */
+  ahead: number;
   /** A home that goes without falls a level, and people without a bed leave. */
   falls: boolean;
   /** Days a home puts up with going without. */
@@ -38,6 +40,7 @@ export const NO_HOME_NEEDS: HomeNeedsConfig = {
   limits: [],
   clothedPercent: [],
   goods: [],
+  ahead: 2,
   falls: true,
   graceDays: 4,
   fallEveryDays: 2,
@@ -70,6 +73,7 @@ export function checkHomeNeeds(cfg: HomeNeedsConfig): void {
     if (!list.every((v) => whole(v, 0))) throw new Error('homeNeeds lists take whole numbers, 0 or more');
   for (const g of cfg.goods)
     if (!whole(g.days, 1)) throw new Error(`homeNeeds: ${g.good} needs days of at least 1`);
+  if (!whole(cfg.ahead, 1)) throw new Error('homeNeeds.ahead must be at least 1');
   if (!whole(cfg.graceDays, 0)) throw new Error('homeNeeds.graceDays must be 0 or more');
   if (!whole(cfg.fallEveryDays, 1)) throw new Error('homeNeeds.fallEveryDays must be at least 1');
   if (!whole(cfg.restorePercent, 0)) throw new Error('homeNeeds.restorePercent must be 0 or more');
