@@ -99,7 +99,7 @@ function foundPost(bot: ScenarioBot, home: { col: number; row: number; network: 
   ] as const;
   for (const [good, n] of goods) bot.q(`add-stock ${good} ${n} ${home.network}`);
   // The party needs settlers nobody else wants: the HQ lends some of its porters until it has left.
-  const hq = (bot.depots() as { id: number; hq?: boolean; wanted: number }[]).find((d) => d.hq);
+  const hq = (bot.q('depots') as { id: number; hq: boolean; wanted: number }[]).find((d) => d.hq);
   if (hq) bot.act(`porters ${hq.id} 2`);
   bot.act(`found-post ${house.id} ${at.col} ${at.row}`);
   bot.waitForDepot(at, 20);
