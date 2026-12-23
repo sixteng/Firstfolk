@@ -1,0 +1,32 @@
+import type { TradeWait } from '@game/trade';
+import { describe, expect, it } from 'vitest';
+import { madeText, waitText } from './waitText';
+
+const name = (n: number) => ['Riverside', 'Hillfoot'][n]!;
+const wait: TradeWait = {
+  good: 'planks',
+  way: 'in',
+  why: 'kept',
+  short: 9,
+  other: 1,
+  keep: 40,
+  stock: 31,
+  promised: 0,
+};
+
+describe('why goods wait', () => {
+  it('names the Keep that holds a good back, on both sides', () => {
+    expect(waitText(wait, name)).toBe('Import short by 9. Blocked in Hillfoot: Keep 40, stock 31');
+    expect(waitText({ ...wait, way: 'out' }, name)).toBe(
+      'Hillfoot is short by 9. Blocked: Keep 40, stock 31',
+    );
+    expect(waitText({ ...wait, way: 'out', stock: 45, promised: 5 }, name)).toBe(
+      'Hillfoot is short by 9. Blocked: Keep 40, stock 45 (5 promised)',
+    );
+  });
+
+  it('says when workshops stopped, whatever Keep is', () => {
+    expect(madeText(20, 22)).toBe('Make up to 20, stock 22');
+    expect(madeText(20, 19)).toBeNull();
+  });
+});

@@ -171,6 +171,8 @@ export const UI_CSS = `
 #ui-network tr.default-line input, #ui-network tr.default-line select { font-style: italic; opacity: .75; }
 #ui-network .add-line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
 #ui-network .add-line > * { flex: none; }
+#ui-network .add-line .line-to { max-width: 88px; }
+#ui-network .add-line .line-amount { width: 54px; }
 #ui-network .add-line select:not(.line-to) { flex: 1 1 130px; min-width: 0; }
 #ui-network .add-line button { padding: 4px 10px 5px; }
 #ui-tip { position: fixed; pointer-events: none; z-index: 4; }

@@ -87,7 +87,7 @@ export function checkConfig(c: TradeConfig): void {
     );
   if (![...f.cost, ...f.supplies].every((g) => g.good !== '' && posInt(g.amount)))
     throw new Error('trade: founding cost and supplies need a good and a whole amount of 1 or more');
-  if (!f.lines.every((l) => l.good !== '' && natural(l.min) && natural(l.max) && l.min <= l.max))
-    throw new Error('trade: founding lines need a good and whole 0 <= min <= max');
+  if (!f.lines.every((l) => l.good !== '' && natural(l.min) && natural(l.max)))
+    throw new Error('trade: founding lines need a good, and min and max as whole numbers from 0');
   if (!posInt(c.planEvery)) throw new Error('trade: planEvery must be a positive integer');
 }

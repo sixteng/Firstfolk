@@ -1,12 +1,10 @@
 /**
  * The Charter's building panel: the tier being filled with each good's
- * progress, where each good comes from, a one-click "raise Max" where the
- * network keeps nothing above Min for it, the priority, and what the tier
- * opens. Pure: the player UI passes its row, good and button makers.
+ * progress, where each good comes from, how much of it the player lets go,
+ * why it doesn't move, the priority, and what the tier opens. Pure: the player UI passes its row, good and button makers.
  */
 import type { CharterGoodSnapshot, CharterSnapshot } from '@game/charter';
 import { capital, el } from './dom';
-import { createLineEditor, lineCommand } from './lineEditor';
 
 export const CHARTER_CSS = `
 .charter-total { display: flex; align-items: center; gap: 6px; margin: 2px 0 6px; }
@@ -16,9 +14,11 @@ export const CHARTER_CSS = `
 .charter-good .line { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
 .charter-good progress { width: 100%; height: 6px; }
 .charter-good .src { font-size: 12px; opacity: .8; }
-.charter-good .hint { font-size: 12px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.charter-good .stock-line { display: flex; align-items: center; gap: 6px; font-size: 12px; margin: 2px 0; }
-.charter-good.done { opacity: .6; }
+.charter-good .hint { font-size: 12px; }
+.charter-good .approve { display: flex; align-items: center; gap: 6px; font-size: 12px; margin: 2px 0; }
+.charter-good .approve { white-space: nowrap; }
+.charter-good .approve button { padding: 3px 9px 4px; font-size: 12px; }
+.charter-good.done .line, .charter-good.done progress { opacity: .6; }
 .charter-rewards { margin: 2px 0 4px 16px; padding: 0; font-size: 13px; }
 `;
 
@@ -29,7 +29,7 @@ export interface CharterHelpers {
   goodName(good: string): string;
   /** A button that sends a console line. */
   button(label: string, line: string, title?: string): HTMLButtonElement;
-  /** Sends a console line (the priority select, a stock line). */
+  /** Sends a console line (the priority select, an approved amount). */
   send(line: string): void;
   /** Where a good comes from in the Charter's network, in words ("Sawmill ×2, trade house"); "" if nowhere. */
   sources(good: string): string;
@@ -38,13 +38,22 @@ export interface CharterHelpers {
 }
 
 const PRIORITY_HELP: Record<string, string> = {
-  low: 'Low: only what is left above Min after workshops, construction and trade have asked',
-  normal: 'Normal: shares stock above Min with what others ask for',
-  high: 'High: any stock above Min, before others',
+  low: 'Low: only what is left after workshops, construction and trade have asked',
+  normal: 'Normal: shares the stock with what others ask for',
+  high: 'High: before others',
 };
 
-/** Whether the network keeps nothing above Min for a good, so the Charter can't take any. */
-const starved = (g: CharterGoodSnapshot) => g.have < g.need && g.stock - g.min <= 0;
+/** Why a good of the tier doesn't come, or null while it does or is all here. */
+export function charterWait(c: CharterSnapshot, g: CharterGoodSnapshot): string | null {
+  if (g.have >= g.need || g.coming > 0) return null;
+  if (g.approved === 0) return 'Not approved: none of it leaves the network';
+  if (g.have >= g.approved) return `The approved ${g.approved} are here`;
+  const above = g.stock - c.floor;
+  if (above <= 0) return `Blocked: at least ${c.floor} stay, stock ${g.stock}`;
+  const first = c.priority === 'low' ? g.others : c.priority === 'normal' ? Math.floor(g.others / 2) : 0;
+  if (first >= above) return `Blocked: others ask for ${g.others} first, stock ${g.stock}`;
+  return null;
+}
 
 function goodRow(c: CharterSnapshot, g: CharterGoodSnapshot, h: CharterHelpers): HTMLElement {
   const done = g.have >= g.need;
@@ -70,34 +79,60 @@ function goodRow(c: CharterSnapshot, g: CharterGoodSnapshot, h: CharterHelpers):
             : 'nobody makes it here yet',
       ),
     );
-    // The network's line for the good, editable here as in the network panel.
-    const edit = createLineEditor({
-      line: { min: g.min, max: g.max },
-      label: h.goodName(g.good),
-      onSet: (line) => h.send(lineCommand(g.good, c.network, line)),
+    const name = h.goodName(g.good);
+    const box = el('input', {
+      type: 'number',
+      min: 0,
+      max: g.need,
+      value: g.approved,
+      class: 'line-amount',
+      title: `How many ${name.toLowerCase()} may go to this charter in all, those here included. They may take the network below its Keep; at least ${c.floor} always stay`,
+      'aria-label': `Approved ${name}`,
     });
-    parts.push(el('div', { class: 'stock-line' }, 'Min ', edit.min, ' Max ', edit.max));
-    // Workshops stop at Max, and only stock above Min comes here: with Max at
-    // Min there is never any to spare. One click opens a band above Min.
-    const raised = g.min + c.raiseMaxBy;
-    if (starved(g) && g.max < raised) {
-      parts.push(
-        el(
-          'div',
-          { class: 'hint warn' },
-          g.max <= g.min ? 'Max is at Min: nothing is made to spare.' : 'Nothing above Min to spare.',
-          h.button(
-            `Raise Max to ${raised}`,
-            lineCommand(g.good, c.network, { min: g.min, max: raised }),
-            `Workshops keep making ${h.goodName(g.good).toLowerCase()} up to Max; the Charter takes what is above Min`,
-          ),
-        ),
-      );
-    } else if (starved(g)) {
-      parts.push(el('div', { class: 'hint dim' }, 'Nothing above Min to spare yet.'));
-    }
+    box.onchange = () => {
+      const n = box.value.trim() === '' ? NaN : Math.floor(Number(box.value));
+      const next = Number.isFinite(n) ? Math.min(g.need, Math.max(0, n)) : g.approved;
+      box.value = String(next);
+      if (next !== g.approved) h.send(`charter-approve ${g.good} ${next}`);
+    };
+    parts.push(
+      el(
+        'div',
+        { class: 'approve' },
+        'Approved ',
+        box,
+        ` of ${g.need} `,
+        ...(g.approved < g.need
+          ? [h.button('All', `charter-approve ${g.good} all`, `Approve all ${g.need}`)]
+          : []),
+      ),
+    );
+    const wait = c.feeding ? charterWait(c, g) : null;
+    if (wait) parts.push(el('div', { class: `hint ${wait.startsWith('Blocked') ? 'warn' : 'dim'}` }, wait));
   }
+  // A good that is all here can be taken back too, until the whole charter is filled.
+  if (g.have > 0 && c.network >= 0)
+    parts.push(
+      el(
+        'div',
+        { class: 'approve' },
+        h.button(
+          `Take back ${g.back}, lose ${g.have - g.back}`,
+          `charter-give-back ${g.good} all`,
+          `Of the ${g.have} here, ${g.back} go back to the network and ${g.have - g.back} are lost. None stay approved`,
+        ),
+      ),
+    );
   return el('div', { class: `charter-good${done ? ' done' : ''}` }, ...parts);
+}
+
+/** What removing the Charter costs, for its Remove button. */
+export function charterRemoveText(c: CharterSnapshot): string {
+  const have = c.goods.reduce((n, g) => n + g.have, 0);
+  const back = c.goods.reduce((n, g) => n + g.back, 0);
+  return have === 0
+    ? 'Filled charters stay filled'
+    : `Of the ${have} goods in the unfinished charter, ${back} come back and ${have - back} are lost. Filled ones stay filled`;
 }
 
 /** The panel body under its title. */
@@ -142,10 +177,10 @@ export function charterBody(c: CharterSnapshot, h: CharterHelpers): Node[] {
     el(
       'div',
       { class: 'dim' },
-      'Takes only stock above Min. Goods here no longer count as stock; if the network falls below Min, the unfinished charter gives them back.',
+      `Only what you approve comes here, even below Keep; at least ${c.floor} of each good stay in the network. Goods here no longer count as stock.`,
     ),
   );
-  if (c.released > 0) body.push(h.row('Given back', `${c.released} in shortages`));
+  if (c.released > 0) body.push(h.row('Taken back', String(c.released)));
   const finished = c.finished.map((f) => c.tiers[f.tier]?.name).filter((n): n is string => !!n);
   if (finished.length > 0) body.push(h.row('Filled', finished.join(', ')));
   return body;

@@ -1,6 +1,6 @@
 import type { PartySnapshot } from '@game/trade';
 import { describe, expect, it } from 'vitest';
-import { daysText, newPosts, partyShort, partyText } from './foundingPanel';
+import { daysText, newPosts, partyShort, partyText, partyWaits } from './foundingPanel';
 
 const party = (state: PartySnapshot['state'], over: Partial<PartySnapshot> = {}): PartySnapshot => ({
   house: 0,
@@ -41,6 +41,12 @@ describe('founding a trading post, in words', () => {
     };
     expect(partyShort(founding, { planks: 13 }, 7)).toEqual(['planks', 'settlers']);
     expect(partyShort(founding, { planks: 14 }, 8)).toEqual([]);
+  });
+
+  it('names the goods a party waits for that the network has none of', () => {
+    const p = party('gathering', { goods: { planks: { have: 3, need: 14 }, stone: { have: 0, need: 4 } } });
+    expect(partyWaits(p, { planks: 2 }, (g) => g)).toEqual(['stone: 4 missing, stock 0']);
+    expect(partyWaits(party('travelling'), {}, (g) => g)).toEqual([]);
   });
 
   it('notices a post when its party is done, not when the party turned back', () => {

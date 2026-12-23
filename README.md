@@ -76,7 +76,7 @@ packages/
   pathfinding/ Travel profiles (data), cost tables per chunk built from map layers,
              routes and cost fields on the hex map. Knows nothing about goods.
   logistics/ Depots with porter pools, doorstep piles, depot networks, relays
-             between depots, stock lines (Min / Max), worn paths and mud.
+             between depots, stock lines (Keep / Make up to), worn paths and mud.
              A depot past logistics.overflow.atPercent full sends surplus to the
              nearest warehouse (or the HQ) with room. Provides Network.
   roads/     Paved roads: the player picks a depot-to-depot link and the way
@@ -84,8 +84,8 @@ packages/
              mods/base/mod.json; what a paved tile costs to walk is in the
              travel profile there.
   trade/     Trade houses (logistics layer 3): a network imports up to each
-             line's Min (or Max, for a hub) from stock other networks hold
-             above their Min; caravans walk goods between trade houses and
+             line's Keep (or Make up to, for a hub) from stock other networks
+             hold above their Keep; caravans walk goods between trade houses and
              wear the route in. Trade links, priorities.
              A trade house (shown as "Trading post") also sends founding parties:
              it gathers goods and settlers, they walk to a tile clear of every

@@ -1,9 +1,9 @@
 // Type-only: these interfaces are declared by their first consumers.
 import type { NetworkService } from '@game/production';
-import type { StockLineService } from '@game/trade';
 import type { StoresService } from '@game/unlocks';
 import {
   defineModule,
+  intArg,
   isInt,
   isObj,
   maxArgs,
@@ -40,24 +40,27 @@ export interface CharterConfig {
    */
   batch: number;
   /**
-   * Priority of a new Charter. It only ever takes stock above Min. low: and
-   * only what is left after every other open request in the network for that
-   * good (workshops, construction, trade). normal: after half of them. high:
-   * any stock above Min.
+   * Priority of a new Charter. It only ever takes what the player approved, and
+   * only stock above the floor. low: and only what is left after every other
+   * open request in the network for that good (workshops, construction,
+   * trade). normal: after half of them. high: any stock above the floor.
    */
   priority: CharterPriority;
   /**
-   * When a network's stock of a good falls below Min, the Charter gives back
-   * goods of that kind from its unfinished tier (the progress bar drops).
-   * Finished tiers are never given back.
+   * Units of each good an approved delivery always leaves in the network.
+   * It may go below the network's own Keep, never below this.
    */
-  release: boolean;
+  floor: number;
+  /**
+   * Percent of the unfinished tier's goods that come back when the player takes
+   * them back or the Charter goes, rounded down per good. Below 100, so the
+   * Charter is no second store.
+   */
+  refundPercent: number;
   /** Only placeable in the HQ's network (far networks feed it through trade). */
   hqNetworkOnly: boolean;
   /** A placed Charter is a construction site first ('construction/start', kind "charter"). */
   construct: boolean;
-  /** For the panel: the "raise Max" button sets Max to Min plus this. */
-  raiseMaxBy: number;
 }
 
 export const CHARTER_DEFAULTS: CharterConfig = {
@@ -65,10 +68,10 @@ export const CHARTER_DEFAULTS: CharterConfig = {
   planEvery: 50,
   batch: 4,
   priority: 'low',
-  release: true,
+  floor: 5,
+  refundPercent: 50,
   hqNetworkOnly: true,
   construct: false,
-  raiseMaxBy: 40,
 };
 
 /** What the Charter reads about the HQ. Provided by population (declared by eras, its first consumer). */
@@ -105,9 +108,15 @@ export interface CharterState {
   /** Per good of the current tier, in its order: units delivered, and units on order not yet here. */
   delivered: number[];
   asked: number[];
+  /**
+   * Per good of the current tier: units the player lets the Charter have for
+   * it, counting those delivered. Every tier starts at 0. Missing in saves from
+   * before deliveries needed approval: nothing is approved there.
+   */
+  approved?: number[];
   /** Per good (`goods`): units given back that wait on the doorstep for porters. */
   pile: number[];
-  /** Units given back over the game. */
+  /** Units that came back over the game. */
   released: number;
   /** Tick each tier was finished, in order. */
   log: number[];
@@ -116,12 +125,10 @@ export interface CharterState {
 type Ctx = ModuleContext<CharterConfig>;
 
 const net = (ctx: Ctx): NetworkService => ctx.service('network');
-const lines = (ctx: Ctx): StockLineService => ctx.service('stockLines');
 const stores = (ctx: Ctx): StoresService => ctx.service('stores');
 const hqNetwork = (ctx: Ctx): number => (ctx.service('homes') as HqNetwork).hqNetwork();
 
 const tierOf = (s: CharterState, ctx: Ctx): CharterTier | undefined => ctx.config.tiers[s.tier];
-const pileOf = (s: CharterState, good: string): number => s.pile[s.goods.indexOf(good)] ?? 0;
 
 function addPile(s: CharterState, good: string, n: number): void {
   const i = s.goods.indexOf(good);
@@ -132,6 +139,7 @@ function resetTier(s: CharterState, ctx: Ctx): void {
   const n = tierOf(s, ctx)?.goods.length ?? 0;
   s.delivered = new Array<number>(n).fill(0);
   s.asked = new Array<number>(n).fill(0);
+  s.approved = new Array<number>(n).fill(0);
 }
 
 /** The network the Charter feeds from, -1 if none (not built, or outside the HQ's network when that is the rule). */
@@ -142,49 +150,73 @@ function feedNetwork(s: CharterState, ctx: Ctx): number {
   return ctx.config.hqNetworkOnly && n !== hqNetwork(ctx) ? -1 : n;
 }
 
+/** Units of a good that sites other than the Charter wait for (`open` counts its own unserved ones too, up to `asked`). */
+const othersWait = (ctx: Ctx, network: number, good: string, asked: number): number =>
+  Math.max(0, (net(ctx).open?.(network, good) ?? 0) - asked);
+
 /**
- * Units the Charter may order: stock above Min, less what other sites wait
- * for (`open` counts the Charter's own unserved units too, up to `asked`): all
- * of it at low priority, half at normal, none at high.
+ * Units the Charter may order: stock above the floor, less what other sites
+ * wait for: all of it at low priority, half at normal, none at high.
  */
-export function freeToTake(priority: CharterPriority, above: number, open: number, asked: number): number {
-  const others = Math.max(0, open - asked);
+export function freeToTake(priority: CharterPriority, above: number, others: number): number {
   const share = priority === 'low' ? others : priority === 'normal' ? Math.floor(others / 2) : 0;
   return above - share;
 }
 
-function free(s: CharterState, ctx: Ctx, network: number, good: string, asked: number): number {
-  const above = net(ctx).stock(network, good) - lines(ctx).line(network, good).min;
-  return freeToTake(PRIORITIES[s.priority]!, above, net(ctx).open?.(network, good) ?? 0, asked);
+/** Take back orders for good `i` of the tier past what is approved. Units a porter already carries still come. */
+function trim(s: CharterState, ctx: Ctx, i: number): void {
+  const { good } = tierOf(s, ctx)!.goods[i]!;
+  const over = Math.min(s.asked[i]!, s.delivered[i]! + s.asked[i]! - (s.approved?.[i] ?? 0));
+  if (over > 0) s.asked[i]! -= net(ctx).withdraw?.(s.site, good, over) ?? 0;
 }
 
-/** Order what is free, and give back from the unfinished tier where the network fell below Min. */
+/** Order what is approved and free. */
 function plan(s: CharterState, ctx: Ctx): void {
   const tier = tierOf(s, ctx);
   const n = feedNetwork(s, ctx);
   if (!tier || n < 0) return;
-  tier.goods.forEach(({ good, amount }, i) => {
-    if (ctx.config.release && s.delivered[i]! > 0) {
-      const short = lines(ctx).line(n, good).min - net(ctx).stock(n, good) - pileOf(s, good);
-      if (short > 0) {
-        const k = Math.min(short, s.delivered[i]!);
-        s.delivered[i]! -= k;
-        s.released += k;
-        addPile(s, good, k);
-        net(ctx).offer(s.site, good, k);
-        return;
-      }
-    }
+  tier.goods.forEach(({ good }, i) => {
+    trim(s, ctx, i);
+    const asked = s.asked[i]!;
+    const above = net(ctx).stock(n, good) - ctx.config.floor;
     const k = Math.min(
-      amount - s.delivered[i]! - s.asked[i]!,
-      ctx.config.batch - s.asked[i]!,
-      free(s, ctx, n, good, s.asked[i]!),
+      (s.approved?.[i] ?? 0) - s.delivered[i]! - asked,
+      ctx.config.batch - asked,
+      freeToTake(PRIORITIES[s.priority]!, above, othersWait(ctx, n, good, asked)),
     );
     if (k > 0) {
       net(ctx).request(s.site, good, k);
       s.asked[i]! += k;
     }
   });
+}
+
+/** Where a good stands in the current tier, -1 if it doesn't ask for it. */
+const goodAt = (s: CharterState, ctx: Ctx, good: unknown): number =>
+  tierOf(s, ctx)?.goods.findIndex((g) => g.good === good) ?? -1;
+
+/** The player lets the Charter have `amount` units of a good for this tier, in all. */
+function approve(s: CharterState, ctx: Ctx, i: number, amount: number): void {
+  const tier = tierOf(s, ctx)!;
+  s.approved ??= tier.goods.map(() => 0);
+  s.approved[i] = Math.min(amount, tier.goods[i]!.amount);
+  if (s.site >= 0) trim(s, ctx, i);
+}
+
+/** Units that come back of `n` taken out of the unfinished tier; the rest is lost. */
+const refund = (ctx: Ctx, n: number): number => Math.floor((n * ctx.config.refundPercent) / 100);
+
+/** The player takes goods back from the unfinished tier, at a loss. They are no longer approved, so they stay back. */
+function giveBack(s: CharterState, ctx: Ctx, i: number, amount: number): void {
+  const k = Math.min(amount, s.delivered[i]!);
+  if (k <= 0) return;
+  const { good } = tierOf(s, ctx)!.goods[i]!;
+  const back = refund(ctx, k);
+  s.delivered[i]! -= k;
+  s.released += back;
+  addPile(s, good, back);
+  net(ctx).offer(s.site, good, back);
+  approve(s, ctx, i, Math.min(s.approved?.[i] ?? 0, s.delivered[i]!));
 }
 
 function finishTier(s: CharterState, ctx: Ctx): void {
@@ -207,14 +239,14 @@ function place(s: CharterState, ctx: Ctx, col: number, row: number, rotation?: n
 }
 
 /**
- * The building goes. What the unfinished tier holds goes back out as a pile;
- * finished tiers stay done. A ruin leaves part of its cost as well.
+ * The building goes. refundPercent of what the unfinished tier holds goes back
+ * out as a pile; finished tiers stay done. A ruin leaves part of its cost as well.
  */
 function remove(s: CharterState, ctx: Ctx, ruin = false): void {
   if (s.site < 0 || !s.built) return;
   const tier = tierOf(s, ctx);
   tier?.goods.forEach(({ good }, i) => {
-    if (s.delivered[i]! > 0) net(ctx).offer(s.site, good, s.delivered[i]!);
+    net(ctx).offer(s.site, good, refund(ctx, s.delivered[i]!));
   });
   const network = net(ctx);
   if (ruin) ctx.emit('construction/demolished', { site: s.site, kind: 'charter' });
@@ -226,14 +258,26 @@ function remove(s: CharterState, ctx: Ctx, ruin = false): void {
   resetTier(s, ctx);
 }
 
+/** Every unit there is: more than any tier asks for. */
+const ALL = 0x7fffffff;
+
+/** An amount of 0 or more, or "all". */
+function unitsArg(args: readonly string[], i: number): number {
+  if (args[i] === 'all') return ALL;
+  const n = intArg(args, i, 'amount');
+  if (n < 0) throw new Error('<amount> must be 0 or more');
+  return n;
+}
+
 function validate(cfg: CharterConfig): void {
   const posInt = (v: number) => Number.isInteger(v) && v >= 1;
   if (!posInt(cfg.planEvery) || !posInt(cfg.batch))
     throw new Error('charter: planEvery and batch must be 1 or more');
   if (!PRIORITIES.includes(cfg.priority))
     throw new Error(`charter: unknown priority "${String(cfg.priority)}"`);
-  if (!Number.isInteger(cfg.raiseMaxBy) || cfg.raiseMaxBy < 0)
-    throw new Error('charter: raiseMaxBy must be 0 or more');
+  if (!Number.isInteger(cfg.floor) || cfg.floor < 0) throw new Error('charter: floor must be 0 or more');
+  if (!Number.isInteger(cfg.refundPercent) || cfg.refundPercent < 0 || cfg.refundPercent > 100)
+    throw new Error('charter: refundPercent must be 0..100');
   const ids = new Set<string>();
   for (const t of cfg.tiers) {
     if (!/^[a-z][a-z0-9-]*$/.test(t.id))
@@ -255,12 +299,16 @@ export interface CharterGoodSnapshot {
   need: number;
   /** Delivered to the Charter (not counted as stock). */
   have: number;
+  /** Of those, units that come back if the player takes them out or removes the Charter. */
+  back: number;
   /** On order, not here yet. */
   coming: number;
-  /** The feeding network's stock and its line for the good (0s while there is none). */
+  /** Units the player lets it have for this tier in all, those delivered included. */
+  approved: number;
+  /** The feeding network's stock (0 while there is none). */
   stock: number;
-  min: number;
-  max: number;
+  /** Units other sites of the network wait for: at low priority they go first, at normal half of them. */
+  others: number;
 }
 
 export interface CharterSnapshot {
@@ -281,8 +329,10 @@ export interface CharterSnapshot {
   goods: CharterGoodSnapshot[];
   /** Every finished tier: `seq` counts from 1, so the UI can tell new ones. */
   finished: { seq: number; tick: number; tier: number }[];
+  /** Units given back over the game. */
   released: number;
-  raiseMaxBy: number;
+  /** Units of each good it always leaves in the network. */
+  floor: number;
 }
 
 function snapshotOf(s: CharterState, ctx: Ctx): CharterSnapshot {
@@ -299,33 +349,34 @@ function snapshotOf(s: CharterState, ctx: Ctx): CharterSnapshot {
     tiers: ctx.config.tiers.map((t) => ({ id: t.id, name: t.name, rewards: [...t.rewards] })),
     tier: s.tier,
     goods: (tierOf(s, ctx)?.goods ?? []).map(({ good, amount }, i) => {
-      const line = network >= 0 ? lines(ctx).line(network, good) : undefined;
       return {
         good,
         need: amount,
         have: s.delivered[i]!,
+        back: refund(ctx, s.delivered[i]!),
         coming: s.asked[i]!,
+        approved: s.approved?.[i] ?? 0,
         stock: network >= 0 ? net(ctx).stock(network, good) : 0,
-        min: line?.min ?? 0,
-        max: line?.max ?? 0,
+        others: network >= 0 ? othersWait(ctx, network, good, s.asked[i]!) : 0,
       };
     }),
     finished: s.log.map((tick, i) => ({ seq: i + 1, tick, tier: i })),
     released: s.released,
-    raiseMaxBy: ctx.config.raiseMaxBy,
+    floor: ctx.config.floor,
   };
 }
 
 /**
  * The Charter: the settlement's standing order to the crown. One per player,
  * placed in the HQ's network. Each tier is a big mixed order that porters fill
- * bit by bit from stock above Min, like a construction site; there is no big
- * store. A finished tier emits 'unlocks/milestone' "charter-<tier id>", which
+ * bit by bit, like a construction site; there is no big store. Nothing goes
+ * there until the player approves it, good by good; approved goods may take the
+ * network below its Keep, down to a fixed floor. A finished tier emits 'unlocks/milestone' "charter-<tier id>", which
  * unlock rules, house, workshop and depot levels and the eras can wait for.
  */
 export const charterModule = defineModule<CharterState, CharterConfig>({
   id: 'charter',
-  needs: ['world', 'network', 'stockLines', 'stores', 'homes'],
+  needs: ['world', 'network', 'stores', 'homes'],
   provides: ['charter'],
   defaults: CHARTER_DEFAULTS,
 
@@ -378,7 +429,7 @@ export const charterModule = defineModule<CharterState, CharterConfig>({
       if (ctx.service('world').permitBuild(d['col'], d['row'], 'building', 'charter', rotation))
         place(s, ctx, d['col'], d['row'], rotation);
     },
-    /** {}: tear the Charter down. The unfinished tier's goods go back out as a pile. */
+    /** {}: tear the Charter down. refundPercent of the unfinished tier's goods goes back out as a pile. */
     'charter/remove'(s, _d, ctx) {
       remove(s, ctx);
     },
@@ -386,6 +437,18 @@ export const charterModule = defineModule<CharterState, CharterConfig>({
     'charter/setPriority'(s, d) {
       const p = PRIORITIES.indexOf((isObj(d) ? d['priority'] : undefined) as CharterPriority);
       if (p >= 0) s.priority = p;
+    },
+    /** { good, amount }: the Charter may have this many units of a good for the current tier, in all. 0 = none. */
+    'charter/approve'(s, d, ctx) {
+      if (!isObj(d) || !isInt(d['amount']) || d['amount'] < 0) return;
+      const i = goodAt(s, ctx, d['good']);
+      if (i >= 0) approve(s, ctx, i, d['amount']);
+    },
+    /** { good, amount }: units leave the unfinished tier and are no longer approved; refundPercent of them go back to the network. */
+    'charter/giveBack'(s, d, ctx) {
+      if (!isObj(d) || !isInt(d['amount']) || s.site < 0) return;
+      const i = goodAt(s, ctx, d['good']);
+      if (i >= 0) giveBack(s, ctx, i, d['amount']);
     },
   },
 
@@ -402,7 +465,7 @@ export const charterModule = defineModule<CharterState, CharterConfig>({
     },
     'network/delivered'(s, { site, good, amount }, ctx) {
       if (site !== s.site || s.site < 0) return;
-      const i = tierOf(s, ctx)?.goods.findIndex((g) => g.good === good) ?? -1;
+      const i = goodAt(s, ctx, good);
       if (i < 0) {
         // Not wanted any more (nothing orders without a tier): back to the network.
         net(ctx).offer(site, good, amount);
@@ -426,22 +489,34 @@ export const charterModule = defineModule<CharterState, CharterConfig>({
       parse: placeArgs,
     },
     'remove-charter': {
-      help: "Tear the Charter down. Its unfinished tier's goods go back out; finished tiers stay done",
+      help: "Tear the Charter down. Part of its unfinished tier's goods goes back out, the rest is lost; finished tiers stay done",
       usage: '',
       command: 'charter/remove',
       parse: (args) => (maxArgs(args, 0), {}),
     },
     'charter-priority': {
-      help: 'Set the Charter priority: low (after everything else), normal or high. It only ever takes stock above Min',
+      help: 'Set the Charter priority: low (after everything else), normal or high',
       usage: '<low|normal|high>',
       command: 'charter/setPriority',
       parse: (args) => (maxArgs(args, 1), { priority: wordArg(args, 0, 'priority') }),
+    },
+    'charter-approve': {
+      help: 'Let the Charter have a good for the tier being filled: this many units in all, or all it asks for. It may take the network below Keep, down to the floor. 0 stops it',
+      usage: '<good> <amount|all>',
+      command: 'charter/approve',
+      parse: (args) => (maxArgs(args, 2), { good: wordArg(args, 0, 'good'), amount: unitsArg(args, 1) }),
+    },
+    'charter-give-back': {
+      help: 'Take goods out of the tier being filled. Part of them comes back, the rest is lost; they are no longer approved',
+      usage: '<good> <amount|all>',
+      command: 'charter/giveBack',
+      parse: (args) => (maxArgs(args, 2), { good: wordArg(args, 0, 'good'), amount: unitsArg(args, 1) }),
     },
   },
 
   queries: {
     charter: {
-      help: 'The Charter: where, priority, the tier being filled with each good (have/need, coming, stock, Min-Max)',
+      help: 'The Charter: where, priority, the tier being filled with each good (have/need, approved, coming, stock)',
       stat: true,
       run(s, args, ctx) {
         maxArgs(args, 0);
@@ -453,10 +528,11 @@ export const charterModule = defineModule<CharterState, CharterConfig>({
           tier: ctx.config.tiers[s.tier]?.name ?? 'all tiers done',
           goods: snap.goods.map(
             (g) =>
-              `${g.good}: ${g.have}/${g.need} coming ${g.coming}, stock ${g.stock} (Min ${g.min} Max ${g.max})`,
+              `${g.good}: ${g.have}/${g.need} approved ${g.approved}, coming ${g.coming}, stock ${g.stock}`,
           ),
           done: snap.finished.map((f) => ({ tier: ctx.config.tiers[f.tier]?.name, tick: f.tick })),
           released: s.released,
+          floor: snap.floor,
         };
       },
     },
@@ -466,6 +542,11 @@ export const charterModule = defineModule<CharterState, CharterConfig>({
     h.i32(s.site).i32(s.col).i32(s.row).u32(s.built).u32(s.priority).u32(s.tier).u32(s.released);
     h.u32(s.delivered.length);
     s.delivered.forEach((d, i) => h.u32(d).u32(s.asked[i]!));
+    // No approvals hash as in games from before there were any.
+    if (s.approved?.some((n) => n > 0)) {
+      h.string('approved');
+      for (const n of s.approved) h.u32(n);
+    }
     h.u32(s.goods.length);
     s.goods.forEach((g, i) => h.string(g).u32(s.pile[i]!));
     h.u32(s.log.length);

@@ -1150,7 +1150,7 @@ const networkPanel = stories(
         await openNetwork()(d);
         d.click('Stock lines');
       },
-      { notes: 'Min, Max and Import to per good; the add row under the table.' },
+      { notes: 'Keep, Make up to and Import to per good; the add row under the table.' },
     ),
     ui(
       'Rations tab',

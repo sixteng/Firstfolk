@@ -3,17 +3,18 @@ import { stories, type Story } from '../uidebug/stories';
 import { el, UI_CSS } from './dom';
 import { createLineEditor, LINE_CSS, lineCommand, type StockLine } from './lineEditor';
 
-function editor(name: string, notes: string, line: StockLine, longChoices = false): Story {
+function editor(name: string, notes: string, line: StockLine, longChoices = false, unset = false): Story {
   return {
     name,
     notes,
-    width: 340,
+    width: 420,
     height: 140,
     render({ root, action }) {
       const e = createLineEditor({
         line,
         label: 'Planks',
         longChoices,
+        unset,
         onSet: (next) => action(lineCommand('planks', 0, next)),
       });
       root.append(
@@ -21,7 +22,7 @@ function editor(name: string, notes: string, line: StockLine, longChoices = fals
         el(
           'div',
           { class: 'ff' },
-          el('div', { class: 'ff-panel' }, 'Min ', e.min, ' Max ', e.max, ' ', e.to),
+          el('div', { class: 'ff-panel' }, 'Keep ', e.min, ' Make up to ', e.max, ' ', e.to),
         ),
       );
     },
@@ -32,7 +33,11 @@ export default stories(
   'Stock line editor',
   ['ui/lineEditor.ts'],
   [
-    editor('Compact', 'As in the network panel. Set Min above Max: Max moves along.', { min: 10, max: 20 }),
+    editor('Compact', 'As in the network panel. Keep above Make up to: neither moves the other.', {
+      min: 40,
+      max: 20,
+    }),
+    editor('Nobody set it', 'Imports nothing until the player sets it.', { min: 20, max: 20 }, false, true),
     editor('Roomy, a hub', 'As in the Storage tab.', { min: 0, max: 40, toMax: true }, true),
   ],
 );

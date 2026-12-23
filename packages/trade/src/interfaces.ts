@@ -5,10 +5,10 @@
  */
 
 /**
- * One stock line of a network, for the whole network:
- * - below `min` the stock is the network's own; trade never takes it.
- * - between `min` and `max` it is free for other networks to order.
- * - at `max` workshops stop (production reads that through Network).
+ * One stock line of a network, for the whole network. Its two numbers don't
+ * limit each other, and either may be the higher one:
+ * - `min` is Keep on screen: only stock above it is free for other networks.
+ * - `max` is Make up to: workshops stop there (production reads it through Network).
  */
 export interface StockLine {
   good: string;

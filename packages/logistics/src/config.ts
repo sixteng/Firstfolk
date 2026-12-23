@@ -99,7 +99,8 @@ export interface LogisticsConfig {
   firstGoods: string[];
   /**
    * Stock line for every good until the player sets one: trade never takes
-   * stock below Min, workshops stop at Max. Default lines import to Min.
+   * stock below Min (Keep on screen), workshops stop at Max (Make up to).
+   * Neither limits the other. Default lines import nothing.
    */
   defaultMin: number;
   defaultMax: number;
@@ -254,12 +255,12 @@ export function checkConfig(c: LogisticsConfig): void {
       'logistics: overflow needs whole percents, 0 <= toPercent < atPercent <= 100, and a list of depot types',
     );
   if (!natural(c.mud.fromBand)) throw new Error('logistics: mud.fromBand must be a non-negative integer');
-  const line = (min: number, max: number) => natural(min) && natural(max) && min <= max;
+  const line = (min: number, max: number) => natural(min) && natural(max);
   if (!line(c.defaultMin, c.defaultMax))
-    throw new Error('logistics: need 0 <= defaultMin <= defaultMax, integers');
+    throw new Error('logistics: defaultMin and defaultMax must be integers from 0');
   for (const k of c.lineDefaults) {
     if (typeof k.good !== 'string' || !line(k.min, k.max)) {
-      throw new Error('logistics: lineDefaults entries need a good and integers 0 <= min <= max');
+      throw new Error('logistics: lineDefaults entries need a good, and min and max as integers from 0');
     }
   }
 }

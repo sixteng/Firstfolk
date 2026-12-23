@@ -45,6 +45,18 @@ export function partyText(p: PartySnapshot, ticksPerDay: number): string {
   }
 }
 
+/** What keeps a gathering party waiting, good by good. It takes what it needs even below Keep. */
+export function partyWaits(
+  p: PartySnapshot,
+  stock: Record<string, number> | undefined,
+  goodName: (good: string) => string,
+): string[] {
+  if (p.state !== 'gathering') return [];
+  return Object.entries(p.goods)
+    .filter(([good, g]) => g.have < g.need && (stock?.[good] ?? 0) === 0)
+    .map(([good, g]) => `${goodName(good)}: ${g.need - g.have} missing, stock 0`);
+}
+
 /** Goods and settlers a party would wait for, given what its network has. Empty: it can leave at once. */
 export function partyShort(
   founding: FoundingInfo,
@@ -73,6 +85,7 @@ export interface FoundingHelpers {
   row(label: string, ...value: (Node | string)[]): HTMLElement;
   button(label: string, line: string, title?: string): HTMLElement;
   goodAmount(good: string, amount: number | string): HTMLElement;
+  goodName(good: string): string;
   ticksPerDay: number;
 }
 
@@ -112,6 +125,7 @@ export function foundingSection(
         ? [
             h.row('Settlers', `${p.settlers.have} / ${p.settlers.need}`),
             h.row('Goods', materialsList(p.goods, { goodAmount: h.goodAmount })),
+            ...partyWaits(p, o.stock, h.goodName).map((text) => el('div', { class: 'warn' }, text)),
           ]
         : []),
       el(
@@ -164,6 +178,7 @@ export function foundingSection(
             ),
           ]
         : []),
+    el('div', { class: 'dim' }, 'The party takes what it needs, even below Keep.'),
     el('div', { class: 'actions' }, pick),
   ];
 }

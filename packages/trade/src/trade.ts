@@ -76,29 +76,21 @@ function outgoing(s: TradeState, ctx: Ctx, n: number, g: number): number {
   return units;
 }
 
-/** How far a line imports: its Min, or its Max for a hub. */
+/** How far a line imports: its Keep (min), or its Make up to (max) for a hub. */
 const importTarget = (line: StockLine) => (line.toMax ? line.max : line.min);
 
 /**
- * Units network `m` can export to an importer whose own line for the good is
+ * Units a network can export that has `stock` units nobody else was promised
+ * and the stock line `line`, to an importer whose own line for the good is
  * `importer` and that holds `position` units (stock plus inbound).
  *
- * Only stock above the supplier's Min leaves, so a supplier never falls below
- * its own import target and never orders the goods back. The one pair that
- * could pass goods back and forth is two hubs (both import to Max) whose
- * stock sits between Min and Max: they only even out their fill (stock / Max).
+ * Only stock above the supplier's Keep (min) leaves, whatever its Make up to
+ * (max) says, so a supplier that imports to Keep never orders the goods back.
+ * The one pair that could pass goods back and forth is two hubs (both import
+ * to Make up to) whose stock sits between the two numbers: they only even out
+ * their fill (stock / max).
  */
-function exportable(
-  s: TradeState,
-  ctx: Ctx,
-  m: number,
-  g: number,
-  importer: StockLine,
-  position: number,
-): number {
-  const good = s.goods[g]!;
-  const line = ctx.service('stockLines').line(m, good);
-  const stock = net(ctx).stock(m, good) - outgoing(s, ctx, m, g);
+function exportable(line: StockLine, stock: number, importer: StockLine, position: number): number {
   const above = stock - line.min;
   if (!line.toMax || !importer.toMax || line.max === 0) return above;
   const total = line.max + importer.max;
@@ -186,8 +178,8 @@ function plan(s: TradeState, ctx: Ctx): void {
           const m = networkOf(s, ctx, y);
           if (m < 0 || m === n) continue;
           if (!spare.has(m)) {
-            const position = target - deficit;
-            spare.set(m, exportable(s, ctx, m, g, line, position));
+            const stock = net(ctx).stock(m, line.good) - outgoing(s, ctx, m, g);
+            spare.set(m, exportable(stockLines.line(m, line.good), stock, line, target - deficit));
           }
           if (spare.get(m)! <= 0) continue;
           for (const x of own) {
@@ -217,6 +209,109 @@ function plan(s: TradeState, ctx: Ctx): void {
       }
     }
   }
+}
+
+/** Why a good that a network is short of, or that another one wants from it, doesn't move. */
+export interface TradeWait {
+  good: string;
+  /** in: this network is short. out: `other` is short and would take it from here. */
+  way: 'in' | 'out';
+  /**
+   * no-post: this network has no trading post. no-partner: its links allow none
+   * that trades. none: no partner holds any. kept: the supplier has nothing
+   * above its Keep. even: both are hubs, filled alike. no-way: no road there.
+   */
+  why: 'no-post' | 'no-partner' | 'none' | 'kept' | 'even' | 'no-way';
+  /** Units the short network still misses. */
+  short: number;
+  /** The other network, -1 when it isn't about one. For `in`, the partner that comes closest. */
+  other: number;
+  /** The supplier's Keep and stock, and units of it promised to others already (0s without a supplier). */
+  keep: number;
+  stock: number;
+  promised: number;
+}
+
+/** Everything a network waits for by trade or holds back from it, by the same rules as `plan`. */
+export function tradeWaits(s: TradeState, ctx: Ctx, network: number): TradeWait[] {
+  const housesOf = new Map<number, number[]>();
+  for (const h of liveHouses(s)) {
+    const n = networkOf(s, ctx, h);
+    if (n >= 0) housesOf.set(n, [...(housesOf.get(n) ?? []), h]);
+  }
+  const others = [...housesOf.keys()].filter((n) => n !== network).sort((a, b) => a - b);
+  if (others.length === 0) return [];
+  const stockLines = ctx.service('stockLines');
+  const mine = housesOf.get(network) ?? [];
+  const pairs = (to: number, from: number) =>
+    (housesOf.get(to) ?? []).flatMap((x) =>
+      housesOf
+        .get(from)!
+        .filter((y) => allowed(s, x, y))
+        .map((y) => [y, x] as const),
+    );
+  /** A good's number here, -1 while trade never moved it. A query must not hand out new ones. */
+  const known = (good: string) => s.goodIndex.get(good) ?? -1;
+  const missing = (n: number, line: StockLine) => {
+    const g = known(line.good);
+    return importTarget(line) - net(ctx).stock(n, line.good) - (g < 0 ? 0 : inbound(s, ctx, n, g));
+  };
+  /** What a supplier has to give, and why nothing if so. */
+  const supply = (from: number, line: StockLine, short: number) => {
+    const g = known(line.good);
+    const theirs = stockLines.line(from, line.good);
+    const stock = net(ctx).stock(from, line.good);
+    const promised = g < 0 ? 0 : outgoing(s, ctx, from, g);
+    const free = exportable(theirs, stock - promised, line, importTarget(line) - short);
+    return { other: from, keep: theirs.min, stock, promised, free, above: stock - promised - theirs.min };
+  };
+  type Supply = ReturnType<typeof supply>;
+  const reason = ({ stock, above }: Supply) => (stock <= 0 ? 'none' : above > 0 ? 'even' : 'kept');
+  const row = ({ other, keep, stock, promised }: Supply) => ({ other, keep, stock, promised });
+  const nobody = { other: -1, keep: 0, stock: 0, promised: 0 };
+
+  const out: TradeWait[] = [];
+  for (const line of stockLines.lines(network)) {
+    const short = missing(network, line);
+    if (short <= 0) continue;
+    const wait = { good: line.good, way: 'in', short } as const;
+    if (mine.length === 0) {
+      out.push({ ...wait, ...nobody, why: 'no-post' });
+      continue;
+    }
+    const partners = others.filter((m) => pairs(network, m).length > 0).map((m) => supply(m, line, short));
+    if (partners.length === 0) {
+      out.push({ ...wait, ...nobody, why: 'no-partner' });
+      continue;
+    }
+    const giving = partners.filter((p) => p.free > 0);
+    if (giving.length > 0) {
+      // It is ordered at the next planning, unless no road leads there.
+      const open = giving.some((p) =>
+        pairs(network, p.other).some(([y, x]) => route(s, ctx, houseTile(s, y), houseTile(s, x))),
+      );
+      if (!open) out.push({ ...wait, ...row(giving[0]!), why: 'no-way' });
+      continue;
+    }
+    const holding = partners.filter((p) => p.stock > 0);
+    if (holding.length === 0) out.push({ ...wait, ...nobody, why: 'none' });
+    else {
+      const best = holding.reduce((a, b) => (b.above > a.above ? b : a));
+      out.push({ ...wait, ...row(best), why: reason(best) });
+    }
+  }
+  if (mine.length === 0) return out;
+  for (const m of others) {
+    if (pairs(m, network).length === 0) continue;
+    for (const line of stockLines.lines(m)) {
+      const short = missing(m, line);
+      if (short <= 0) continue;
+      const own = supply(network, line, short);
+      if (own.free > 0 || own.stock <= 0) continue;
+      out.push({ good: line.good, way: 'out', short, ...row(own), other: m, why: reason(own) });
+    }
+  }
+  return out;
 }
 
 function removeOrder(s: TradeState, o: number): void {
@@ -844,7 +939,7 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
       },
     },
     'trade-balance': {
-      help: 'Per stock line of a network: Min, Max, import target, stock, goods on the way in, promised exports, spare above Min',
+      help: 'Per stock line of a network: Keep (min), Make up to (max), import target, stock, goods on the way in, promised exports, spare above Keep',
       usage: '[network=0]',
       run(s, args, ctx) {
         maxArgs(args, 1);
@@ -861,7 +956,7 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
               good: line.good,
               min: line.min,
               max: line.max,
-              importTo: line.toMax ? 'max' : 'min',
+              importTo: line.toMax ? 'make' : 'keep',
               stock,
               inbound: incoming,
               promised,
@@ -869,6 +964,11 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
             };
           });
       },
+    },
+    'trade-waits': {
+      help: "Goods that don't move between a network and the others, and why: what it is short of, and what it holds back from others",
+      usage: '[network=0]',
+      run: (s, args, ctx) => (maxArgs(args, 1), tradeWaits(s, ctx, intArg(args, 0, 'network', 0))),
     },
     'trade-stats': {
       help: 'Trade houses, caravans, orders and units on the road',

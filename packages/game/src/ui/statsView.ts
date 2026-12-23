@@ -33,7 +33,7 @@ export const TIME_GROUPS: readonly {
   { id: 'working', label: 'Working', color: '#4f8a2f', statuses: ['Working', 'Ready'] },
   {
     id: 'idle',
-    label: 'Idle: stock at Max or out of season',
+    label: 'Idle: stock at Make up to, or out of season',
     color: '#9a8f80',
     statuses: ['AtMax', 'OutOfSeason'],
   },
