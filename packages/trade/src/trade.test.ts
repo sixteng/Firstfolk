@@ -5,7 +5,7 @@ import { Simulation, type ConfigLayer } from '@game/sim';
 import { timeModule } from '@game/time';
 import { worldModule } from '@game/world';
 import { describe, expect, it } from 'vitest';
-import { Caravan, tradeModule, type TradeState } from './index';
+import { Caravan, tradeModule, type TradeState, type TradeWait } from './index';
 
 const PORTER = {
   name: 'porter',
@@ -142,8 +142,57 @@ describe('trade', () => {
     run(sim, 2500);
     expect(stock(sim, A, 'iron')).toBe(30);
     expect(sim.query('trade-balance', [String(A)])).toMatchObject([
-      { good: 'iron', min: 6, max: 30, importTo: 'max', stock: 30, spare: 24 },
+      { good: 'iron', min: 6, max: 30, importTo: 'make', stock: 30, spare: 24 },
     ]);
+  });
+
+  it('keeps the two numbers apart: only Keep holds goods back, whatever Make up to says', () => {
+    const sim = makeSim();
+    twoNetworks(sim);
+    command(sim, 'network/addStock', { network: B, good: 'iron', amount: 60 });
+    // B makes only 5 but keeps 20: all above 20 may go, though far past Make up to.
+    command(sim, 'network/setLine', { network: B, good: 'iron', min: 20, max: 5 });
+    // A keeps more than it makes: trade fills it to Keep.
+    command(sim, 'network/setLine', { network: A, good: 'iron', min: 50, max: 0 });
+    run(sim, 3000);
+    expect(stock(sim, B, 'iron')).toBe(20);
+    // Stored, not left on the doorstep, although A makes none.
+    expect(stock(sim, A, 'iron')).toBe(40);
+  });
+
+  it('says why goods wait, on both sides, without changing the game', () => {
+    const sim = makeSim();
+    twoNetworks(sim);
+    const waits = (n: number) => sim.query('trade-waits', [String(n)]) as TradeWait[];
+    command(sim, 'network/setLine', { network: A, good: 'iron', min: 10, max: 10 });
+    run(sim, 20);
+    expect(waits(A)).toMatchObject([{ good: 'iron', way: 'in', why: 'none', short: 10 }]);
+    expect(waits(B)).toEqual([]);
+
+    command(sim, 'network/addStock', { network: B, good: 'iron', amount: 31 });
+    command(sim, 'network/setLine', { network: B, good: 'iron', min: 40, max: 40 });
+    run(sim, 100);
+    const hash = sim.hash();
+    expect(waits(A)).toEqual([
+      { good: 'iron', way: 'in', why: 'kept', short: 10, other: B, keep: 40, stock: 31, promised: 0 },
+    ]);
+    expect(waits(B)).toMatchObject([
+      // B is short of its own Keep, and A holds none.
+      { good: 'iron', way: 'in', why: 'none', short: 9 },
+      { good: 'iron', way: 'out', why: 'kept', short: 10, other: A, keep: 40, stock: 31 },
+    ]);
+    expect(sim.hash()).toBe(hash);
+
+    // Free to go: ordered, so nothing waits.
+    command(sim, 'network/setLine', { network: B, good: 'iron', min: 0, max: 40 });
+    run(sim, 1500);
+    expect(stock(sim, A, 'iron')).toBe(10);
+    expect(waits(A)).toEqual([]);
+
+    command(sim, 'trade/removeHouse', { house: 0 });
+    command(sim, 'network/setLine', { network: A, good: 'iron', min: 20, max: 10 });
+    run(sim, 20);
+    expect(waits(A)).toMatchObject([{ why: 'no-post', short: 10 }]);
   });
 
   it('evens out two hubs instead of passing goods back and forth', () => {
@@ -175,7 +224,7 @@ describe('trade', () => {
     // B lacks 10 of its Max and imports to Max, but A's line is Min 10 = Max: nothing goes back.
     expect(trade(sim).oFrom).toHaveLength(0);
     expect(sim.query('trade-balance', [String(B)])).toMatchObject([
-      { good: 'iron', min: 0, max: 30, importTo: 'max' },
+      { good: 'iron', min: 0, max: 30, importTo: 'make' },
     ]);
   });
 

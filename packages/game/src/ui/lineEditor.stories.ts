@@ -7,7 +7,7 @@ function editor(name: string, notes: string, line: StockLine, longChoices = fals
   return {
     name,
     notes,
-    width: 340,
+    width: 420,
     height: 140,
     render({ root, action }) {
       const e = createLineEditor({
@@ -21,7 +21,7 @@ function editor(name: string, notes: string, line: StockLine, longChoices = fals
         el(
           'div',
           { class: 'ff' },
-          el('div', { class: 'ff-panel' }, 'Min ', e.min, ' Max ', e.max, ' ', e.to),
+          el('div', { class: 'ff-panel' }, 'Keep ', e.min, ' Make up to ', e.max, ' ', e.to),
         ),
       );
     },
@@ -32,7 +32,10 @@ export default stories(
   'Stock line editor',
   ['ui/lineEditor.ts'],
   [
-    editor('Compact', 'As in the network panel. Set Min above Max: Max moves along.', { min: 10, max: 20 }),
+    editor('Compact', 'As in the network panel. Keep above Make up to: neither moves the other.', {
+      min: 40,
+      max: 20,
+    }),
     editor('Roomy, a hub', 'As in the Storage tab.', { min: 0, max: 40, toMax: true }, true),
   ],
 );

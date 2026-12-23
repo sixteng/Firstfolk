@@ -187,7 +187,7 @@ export interface LogisticsState {
   sStation?: number[];
 
   /**
-   * Stock lines: network → good → Max. (Named after the single Keep amount
+   * Stock lines: network → good → Max (Make up to on screen). (Named after the single Keep amount
    * lines had before Min / Max, so older saves load as they are.)
    */
   keep: Map<number, Map<number, number>>;
@@ -197,7 +197,7 @@ export interface LogisticsState {
    */
   available: Map<number, Set<number>>;
   /**
-   * Stock lines' Min: network → good → Min. A line without one comes from an
+   * Stock lines' Min (Keep on screen): network → good → Min. A line without one comes from an
    * older save: its Min is its Max, or 0 if it imports to Max (was "available").
    * Absent in older saves.
    */
@@ -1325,9 +1325,10 @@ function defaultLineOf(ctx: Ctx, good: string): StockLine {
 const maxOf = (s: LogisticsState, ctx: Ctx, network: number, g: number): number =>
   lineOf(s, ctx, network, g).max;
 
-/** Goods move only when pulled: by a Max above 0 or an open request somewhere in the network. */
+/** Goods move only when pulled: by a stock line above 0 or an open request somewhere in the network. */
 function wanted(s: LogisticsState, ctx: Ctx, network: number, g: number): boolean {
-  return maxOf(s, ctx, network, g) > 0 || (s.openByNet.get(network * 4096 + g) ?? 0) > 0;
+  const { min, max } = lineOf(s, ctx, network, g);
+  return min > 0 || max > 0 || (s.openByNet.get(network * 4096 + g) ?? 0) > 0;
 }
 
 function hasRoom(s: LogisticsState, ctx: Ctx, d: number): boolean {
@@ -2494,7 +2495,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
         },
         withdraw(site, good, amount) {
           const g = s.goodIndex.get(good);
-          if (g === undefined || !isInt(amount)) return;
+          if (g === undefined || !isInt(amount)) return 0;
           let left = amount;
           for (let i = s.rSite.length - 1; i >= 0 && left > 0; i--) {
             if (s.rSite[i] !== site || s.rGood[i] !== g) continue;
@@ -2502,6 +2503,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
             s.rOpen[i]! -= n;
             left -= n;
           }
+          return amount - left;
         },
         offer(site, good, amount) {
           if (!s.sAlive[site] || !isInt(amount) || amount <= 0) return;
@@ -2756,16 +2758,16 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
     },
     /**
      * { network, good, min, max, toMax? }: the network's stock line for a good.
-     * Trade never takes stock below Min; stock between Min and Max is free for
-     * other networks to order; workshops stop at Max. toMax: trade houses
-     * import up to Max instead of Min (a hub). Without it an existing line
+     * Two numbers that don't limit each other: trade never takes stock below
+     * min (Keep on screen), and workshops stop at max (Make up to). toMax:
+     * trade houses import up to max instead of min (a hub). Without it an existing line
      * keeps its own; a new one imports to Min.
      */
     'network/setLine'(s, d) {
       const o = obj(d);
       if (!o || !isInt(o['network']) || typeof o['good'] !== 'string') return;
       const { min, max, toMax } = o;
-      if (!isInt(min) || !isInt(max) || min < 0 || max < min) return;
+      if (!isInt(min) || !isInt(max) || min < 0 || max < 0) return;
       if (toMax !== undefined && typeof toMax !== 'boolean') return;
       const network = o['network'];
       if (!s.netDepots.has(network)) return;
@@ -3120,23 +3122,25 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       ),
     },
     line: {
-      help: 'Set the stock line for a good. Below Min stays in the network; Min to Max is free for other networks; workshops stop at Max. Trade houses import to min (default) or max',
-      usage: '<good> <min> <max> [network=0] [to-min|to-max]',
+      help: 'Set the stock line for a good. keep: other networks only get stock above it. make-up-to: workshops stop there. Trading posts import up to keep (default) or up to make-up-to (a hub)',
+      usage: '<good> <keep> <make-up-to> [network=0] [to-keep|to-make]',
       command: 'network/setLine',
       parse(args) {
         maxArgs(args, 5);
         const to = args[4];
-        if (to !== undefined && to !== 'to-min' && to !== 'to-max')
-          throw new Error(`the last word must be to-min or to-max, got "${to}"`);
-        const min = intArg(args, 1, 'min');
-        const max = intArg(args, 2, 'max');
-        if (min < 0 || max < min) throw new Error('<min> and <max> need 0 <= min <= max');
+        // to-min and to-max are the older words for the same.
+        const toMax = to === 'to-make' || to === 'to-max';
+        if (to !== undefined && !toMax && to !== 'to-keep' && to !== 'to-min')
+          throw new Error(`the last word must be to-keep or to-make, got "${to}"`);
+        const min = intArg(args, 1, 'keep');
+        const max = intArg(args, 2, 'make-up-to');
+        if (min < 0 || max < 0) throw new Error('<keep> and <make-up-to> must be 0 or more');
         return {
           good: wordArg(args, 0, 'good'),
           min,
           max,
           network: intArg(args, 3, 'network', 0),
-          ...(to ? { toMax: to === 'to-max' } : {}),
+          ...(to ? { toMax } : {}),
         };
       },
     },
@@ -3216,7 +3220,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       run: (s, args, ctx): DepotSnapshot[] => (maxArgs(args, 0), depotSnapshots(s, ctx)),
     },
     stock: {
-      help: 'Stock (with goods on their way into depots), Min and Max per good in a network',
+      help: 'Stock (with goods on their way into depots), Keep (min) and Make up to (max) per good in a network',
       usage: '[network=0]',
       run(s, args, ctx) {
         maxArgs(args, 1);

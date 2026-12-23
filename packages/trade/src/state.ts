@@ -23,8 +23,8 @@ export const enum Caravan {
  * good, by index into `goods`.
  *
  * How goods move: an importer's stock line falls short of its import target
- * (Min, or Max for a hub), so it orders goods from a trade house in a network
- * with stock above its Min. That supplier asks its own network
+ * (Keep, or Make up to for a hub), so it orders goods from a trade house in a network
+ * with stock above its Keep. That supplier asks its own network
  * for the goods (porters bring them to its doorstep), then one of its caravans
  * walks them to the importer's trade house and leaves them on the doorstep,
  * where the importer's porters take them into its network.

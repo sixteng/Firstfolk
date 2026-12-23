@@ -4,12 +4,21 @@ import type { Catalog } from '../catalog';
 import { capital, el } from './dom';
 import { icon } from './icons';
 import { depotName } from './kinds';
-import { createLineEditor, lineCommand, type StockLine } from './lineEditor';
+import type { TradeWait } from '@game/trade';
+import {
+  createLineEditor,
+  LINE_HELP,
+  lineCommand,
+  lineIn,
+  type NetworkLines,
+  type StockLine,
+} from './lineEditor';
+import { madeText, waitText } from './waitText';
 
 /**
  * The depot panel's Storage tab: it takes the panel's place, wider. It lists every good
  * the depot holds in a two-column ledger, and an inspector for one good: the
- * depot's store rule for it (allow, deny, clear out), the network's stock line (Min / Max),
+ * depot's store rule for it (allow, deny, clear out), the network's stock line (Keep / Make up to),
  * and where in the network the good sits. Like the rest of the player UI it
  * only reads snapshots and queries and sends console commands.
  */
@@ -31,15 +40,6 @@ export interface StockWindow {
   render(depot: DepotSnapshot | null, depots: DepotSnapshot[]): void;
   /** Ask the simulation for the network's stock lines. */
   poll(): Promise<void>;
-}
-
-/** One network's stock lines, from the `networks` query. */
-interface Lines {
-  network: number;
-  lines: Record<string, StockLine>;
-  defaultLine: StockLine;
-  /** Per-good defaults over `defaultLine`. */
-  lineDefaults?: Record<string, StockLine>;
 }
 
 const BADGE: Record<RuleName, { text: string; title: string }> = {
@@ -79,13 +79,14 @@ export function createStockWindow(
 
   let depot: DepotSnapshot | null = null;
   let members: DepotSnapshot[] = [];
-  let lines: Lines | null = null;
+  let lines: NetworkLines | null = null;
+  let waits: TradeWait[] = [];
   let chosen: string | null = null;
   let sort: 'name' | 'here' = 'name';
   let last = '';
   let editing = false;
   let pressing = false;
-  // Don't redraw under a Min or Max being typed.
+  // Don't redraw under a Keep or Make up to being typed.
   inspector.addEventListener('focusin', (e) => (editing = e.target instanceof HTMLInputElement));
   inspector.addEventListener('focusout', () => (editing = false));
   element.addEventListener('pointerdown', () => (pressing = true));
@@ -110,17 +111,20 @@ export function createStockWindow(
 
   const ruleOf = (d: DepotSnapshot, good: string): RuleName => d.rules[good] ?? 'allow';
   const held = (d: DepotSnapshot, good: string) => (d.stock[good] ?? 0) + (d.incoming[good] ?? 0);
-  const lineOf = (good: string): StockLine =>
-    lines?.lines[good] ?? lines?.lineDefaults?.[good] ?? lines?.defaultLine ?? { min: 0, max: 0 };
-  const range = (l: StockLine) => (l.min === l.max ? String(l.min) : `${l.min}–${l.max}`);
+  const lineOf = (good: string): StockLine => (lines ? lineIn(lines, good) : { min: 0, max: 0 });
+  const range = (l: StockLine) => `${l.min} / ${l.max}`;
   const send = (line: string) => void host.send(line).then(() => poll());
 
   async function poll(): Promise<void> {
     if (!depot) return;
     const n = depot.network;
-    const all = await host.query<Lines[]>('networks');
+    const [all, waiting] = await Promise.all([
+      host.query<NetworkLines[]>('networks'),
+      host.query<TradeWait[]>(`trade-waits ${n}`),
+    ]);
     if (depot?.network !== n) return;
     lines = all?.find((x) => x.network === n) ?? null;
+    waits = waiting ?? [];
     draw();
   }
 
@@ -135,6 +139,7 @@ export function createStockWindow(
       : [];
     if (changed) {
       lines = null;
+      waits = [];
       chosen = null;
       void poll();
     }
@@ -146,7 +151,7 @@ export function createStockWindow(
     element.hidden = !d;
     if (!d) return;
     const query = search.value.trim().toLowerCase();
-    const signature = JSON.stringify([members, lines, chosen, sort, onlyStock.checked, query]);
+    const signature = JSON.stringify([members, lines, waits, chosen, sort, onlyStock.checked, query]);
     if (signature === last || editing || pressing) return;
     last = signature;
 
@@ -212,11 +217,7 @@ export function createStockWindow(
         byName,
         byHere,
         el('th', { title: 'In the whole network' }, 'Net'),
-        el(
-          'th',
-          { title: "The network's Min–Max: below Min stays in the network, workshops stop at Max" },
-          'Min–Max',
-        ),
+        el('th', { title: `${LINE_HELP.min}. ${LINE_HELP.max}` }, 'Keep / Make'),
         el('th', { class: 'r', title: 'Store rule here' }, ''),
       );
     };
@@ -226,7 +227,7 @@ export function createStockWindow(
       const cols = el(
         'colgroup',
         {},
-        ...[26, 0, 56, 34, 60, 28].map((w) => el('col', w ? { style: `width: ${w}px` } : {})),
+        ...[26, 0, 52, 34, 82, 28].map((w) => el('col', w ? { style: `width: ${w}px` } : {})),
       );
       const t = el('table', {}, cols, el('thead', {}, head()));
       const body = el('tbody');
@@ -255,7 +256,9 @@ export function createStockWindow(
             'td',
             { class: `num${own ? '' : ' dim keepdef'}`, title: own ? '' : 'Default line' },
             lines ? range(line) : '…',
-            line.toMax ? el('span', { class: 'avail', title: 'Trading posts import up to Max' }, '↑') : '',
+            line.toMax
+              ? el('span', { class: 'avail', title: 'Trading posts import up to Make up to' }, '↑')
+              : '',
           ),
           el('td', { class: 'r' }, badge(ruleOf(d, g))),
         );
@@ -321,6 +324,11 @@ export function createStockWindow(
 
     const own = lines !== null && g in lines.lines;
     const line = lineOf(g);
+    const made = lines ? madeText(line.max, net(g)) : null;
+    const stops = [
+      ...(made ? [`Workshops stopped: ${made}`] : []),
+      ...waits.filter((w) => w.good === g).map((w) => waitText(w, host.networkName)),
+    ];
     const edit = createLineEditor({
       line: { ...line, toMax: line.toMax ?? false },
       label: `${goodName(g)}, ${host.networkName(d.network)}`,
@@ -378,17 +386,10 @@ export function createStockWindow(
       ),
       el('div', { class: 'ctl' }, everywhere),
       el('h3', {}, `${host.networkName(d.network)} stock line`),
-      el('div', { class: 'ctl' }, el('span', {}, 'Min'), edit.min, el('span', {}, 'Max'), edit.max),
+      el('div', { class: 'ctl' }, el('span', {}, 'Keep'), edit.min, el('span', {}, 'Make up to'), edit.max),
       el('div', { class: 'ctl' }, edit.to),
-      el(
-        'div',
-        { class: 'note' },
-        own ? '' : 'Default line. ',
-        line.max > line.min
-          ? `Up to ${line.max - line.min} above Min may go to other networks. `
-          : 'Min = Max: none of it goes to other networks. ',
-        'Shared by every depot in the network.',
-      ),
+      el('div', { class: 'note' }, own ? '' : 'Default line. ', 'Shared by every depot in the network.'),
+      ...stops.map((text) => el('div', { class: 'note warn' }, text)),
       el('h3', {}, `Where it is · ${net(g)} in network`),
       ...where,
     );
@@ -469,7 +470,8 @@ export const STOCK_CSS = `
 #ui-stock .stock-insp .ctl { display: flex; gap: 6px; align-items: center; margin: 5px 0; }
 #ui-stock .stock-insp .ctl select { min-width: 0; flex: 1; }
 #ui-stock .stock-insp select { padding: 5px 28px 5px 8px; font-size: 13px; }
-#ui-stock .stock-insp .line-amount { width: 64px; padding: 5px 8px; }
+#ui-stock .stock-insp .line-amount { width: 54px; padding: 5px 6px; }
+#ui-stock .stock-insp .ctl > span { white-space: nowrap; }
 #ui-stock .stock-insp .line-to { max-width: none; }
 #ui-stock .stock-insp .note { font-size: 12px; color: var(--ff-ink-soft); line-height: 1.35; margin-top: 4px; }
 #ui-stock .stock-insp .dep {

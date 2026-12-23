@@ -21,8 +21,15 @@ const TIERS = [
   { id: 'town', name: 'Town charter', rewards: ["Counts toward the Village era's end goal"] },
 ];
 
-const good = (good: string, need: number, have: number, coming: number, stock: number, min = 20, max = 20) =>
-  ({ good, need, have, coming, stock, min, max }) satisfies CharterGoodSnapshot;
+const good = (
+  good: string,
+  need: number,
+  have: number,
+  coming: number,
+  stock: number,
+  approved = need,
+  others = 0,
+) => ({ good, need, have, coming, stock, approved, others }) satisfies CharterGoodSnapshot;
 
 const base: CharterSnapshot = {
   placed: true,
@@ -37,7 +44,7 @@ const base: CharterSnapshot = {
   goods: [],
   finished: [],
   released: 0,
-  raiseMaxBy: 40,
+  floor: 5,
 };
 
 function panel(name: string, notes: string, snap: CharterSnapshot): Story {
@@ -45,7 +52,7 @@ function panel(name: string, notes: string, snap: CharterSnapshot): Story {
     name,
     notes,
     width: 340,
-    height: 620,
+    height: 700,
     render({ root, action }) {
       const catalog = gameCatalog();
       const goodName = catalog.goodName;
@@ -74,7 +81,7 @@ function panel(name: string, notes: string, snap: CharterSnapshot): Story {
           { class: 'ff' },
           el(
             'div',
-            { id: 'ui-info', class: 'ff-panel' },
+            { id: 'ui-info', class: 'ui-panel ff-panel' },
             el('div', { class: 'ff-title' }, 'Charter'),
             ...body,
             el('div', { class: 'actions' }, el('button', { class: 'danger' }, 'Remove')),
@@ -91,20 +98,20 @@ export default stories(
   [
     panel(
       'Founding charter, under way',
-      'Planks flow (a band above Min); stone and firewood have Max at Min: the red hint offers one click to raise Max. Bread has no bakery yet.',
+      'Planks flow. Stone is at the floor, firewood waits behind others, bread was never approved.',
       {
         ...base,
         goods: [
-          good('planks', 40, 22, 4, 31, 20, 60),
-          good('stone', 30, 0, 0, 12),
-          good('firewood', 30, 0, 0, 20),
-          good('bread', 15, 3, 0, 9, 8, 30),
+          good('planks', 40, 22, 4, 31),
+          good('stone', 30, 12, 0, 4),
+          good('firewood', 30, 0, 0, 20, 15, 18),
+          good('bread', 15, 0, 0, 9, 0),
         ],
       },
     ),
     panel(
       'Market charter, priority high, goods given back',
-      'One tier filled; a shortage took 6 units back (the row "Given back"). Done goods are dimmed.',
+      'One tier filled; the player took 6 units back (the row "Given back"). Done goods are dimmed.',
       {
         ...base,
         priority: 'high',
@@ -113,10 +120,10 @@ export default stories(
         released: 6,
         goods: [
           good('planks', 120, 120, 0, 40),
-          good('stone', 90, 61, 4, 52, 20, 80),
+          good('stone', 90, 61, 4, 52),
           good('bread', 50, 12, 0, 18),
           good('fish', 40, 40, 0, 25),
-          good('cloth', 20, 4, 0, 4, 4, 12),
+          good('cloth', 20, 4, 0, 4, 4),
           good('tools', 10, 0, 0, 14),
         ],
       },

@@ -1,3 +1,4 @@
+import type { CharterSnapshot } from '@game/charter';
 import { hexDistance, offsetToAxial } from '@game/world';
 import { hashHex, SimConsole } from '../console/simConsole';
 import type { GameMod } from '../sim/createGameSim';
@@ -694,18 +695,24 @@ export function settle(bot: ScenarioBot): void {
     // Home imports fish; the outpost keeps the lines it was founded with, and wooden tools.
     bot.act('trade-link 0 1');
     bot.act(`line fish 16 16 ${home}`);
-    bot.act(`line fish 0 6 ${post.network} to-max`);
+    bot.act(`line fish 0 6 ${post.network} to-make`);
     bot.act(`line wooden-tools 2 2 ${post.network}`);
     // The outpost builds with planks it cannot make yet: home sends what it holds past 6.
     bot.act(`line planks 6 6 ${home}`);
-    bot.act(`line tools 0 6 ${home} to-max`);
-    bot.act(`line wooden-tools 0 4 ${home} to-max`);
+    bot.act(`line tools 0 6 ${home} to-make`);
+    bot.act(`line wooden-tools 0 4 ${home} to-make`);
   };
   bot.advanceDays(4);
 
-  // The Charter, next to the HQ: it only takes stock above Min, at low priority.
+  // The Charter, next to the HQ, at low priority. It gets only what is approved:
+  // the bot lets it have everything, tier by tier.
   const charterAt = bot.spot('building', start, 8);
   if (charterAt) bot.act(`place-charter ${charterAt.col} ${charterAt.row}`);
+  const approveCharter = () => {
+    const c = bot.con.sim.snapshot().modules['charter'] as CharterSnapshot;
+    if (!c.built) return;
+    for (const g of c.goods) if (g.approved < g.need) bot.act(`charter-approve ${g.good} all`);
+  };
 
   // Bricks, for trade houses and upgrades: clay shows on the surface, so
   // reaching it with a depot is enough to open the clay pit; clay opens the kiln.
@@ -740,6 +747,7 @@ export function settle(bot: ScenarioBot): void {
   for (;;) {
     bot.advanceDays(1);
     fishing();
+    approveCharter();
     // Tools wear out: once there are people to spare, reach the nearest iron
     // with a chain of one-porter depots, smelt with firewood, make tools at home.
     // With hidden deposits a prospector's hut finds the ore first.

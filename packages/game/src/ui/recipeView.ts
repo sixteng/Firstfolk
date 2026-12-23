@@ -50,7 +50,7 @@ export function recipeLine(r: CatalogRecipe, h: RecipeHelpers): HTMLElement {
                           'span',
                           {
                             class: 'waits',
-                            title: `Only once ${h.goodName?.(a.onlyAtMax) ?? a.onlyAtMax} is at its Max (or switched off here)`,
+                            title: `Only once ${h.goodName?.(a.onlyAtMax) ?? a.onlyAtMax} is at its Make up to (or switched off here)`,
                           },
                           h.goodNamed(a.good, a.amount),
                           el('span', { class: 'dim' }, '*'),
@@ -106,7 +106,7 @@ export function recipeRows(
       for (const a of slot)
         if (a.onlyAtMax)
           notes.push(
-            `* ${h.goodName?.(a.good) ?? a.good} only once ${h.goodName?.(a.onlyAtMax) ?? a.onlyAtMax} is at Max`,
+            `* ${h.goodName?.(a.good) ?? a.good} only once ${h.goodName?.(a.onlyAtMax) ?? a.onlyAtMax} is at Make up to`,
           );
     const off = switches?.off.includes(r.id) ?? false;
     let head: Node = recipeLine(r, h);

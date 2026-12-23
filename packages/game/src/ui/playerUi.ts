@@ -2,7 +2,7 @@ import type { ProspectArea } from '@game/knowledge';
 import { Status } from '@game/production';
 import type { Highlight, Renderer } from '@game/renderer';
 import { ROTATIONS, type Snapshot } from '@game/sim';
-import type { PartySnapshot, TradeHouseSnapshot } from '@game/trade';
+import type { PartySnapshot, TradeHouseSnapshot, TradeWait } from '@game/trade';
 import type { UnlocksSnapshot } from '@game/unlocks';
 import type { ErasSnapshot } from '@game/eras';
 import type { GrowthInfo } from '@game/population';
@@ -21,8 +21,9 @@ import type { DepotSnapshot } from '@game/logistics';
 import { networkCss } from '@game/renderer/networkColours';
 import { createMinimap, MINIMAP_CSS, type MinimapPin } from './minimap';
 import { createMapLegend, LEGEND_CSS } from './mapLegend';
-import { createLineEditor, LINE_CSS, LINE_HELP, lineCommand } from './lineEditor';
+import { createLineEditor, LINE_CSS, LINE_HELP, lineCommand, lineIn, type NetworkLines } from './lineEditor';
 import { createKeySheet, KEYS_CSS, type KeyHelp } from './keySheet';
+import { madeText, waitText } from './waitText';
 import { foundingSection, newPosts, routeText, type PostRoute } from './foundingPanel';
 import { createMessageLog, MESSAGES_CSS, type MessageTone } from './messageLog';
 import { BUILDINGS_CSS, createBuildingsWindow, type BuildingRow } from './buildingsWindow';
@@ -148,7 +149,7 @@ interface TradeLine {
   good: string;
   min: number;
   max: number;
-  /** How far trade houses import: 'min' or 'max'. */
+  /** How far trade houses import: 'keep' or 'make'. */
   importTo: string;
   stock: number;
   inbound: number;
@@ -671,7 +672,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       'button',
       {
         class: networkOpen ? 'active' : '',
-        title: `Stock, Min / Max lines, rations (${host.keyName('network')})`,
+        title: `Stock, stock lines, rations (${host.keyName('network')})`,
       },
       'Network',
     );
@@ -1622,12 +1623,17 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     const trading = tradeHouseOf(selected);
     if (trading) {
       const { id, network: n } = trading;
-      const [houses, balance] = await Promise.all([
+      const [houses, balance, waits] = await Promise.all([
         query<{ id: number; doorstep: Record<string, number> }[]>('trade-houses'),
         query<TradeLine[]>(`trade-balance ${n}`),
+        query<TradeWait[]>(`trade-waits ${n}`),
       ]);
       if (tradeHouseOf(selected)?.id === id) {
-        detail = { doorstep: houses?.find((h) => h.id === id)?.doorstep ?? {}, balance: balance ?? [] };
+        detail = {
+          doorstep: houses?.find((h) => h.id === id)?.doorstep ?? {},
+          balance: balance ?? [],
+          waits: waits ?? [],
+        };
         renderInfo();
       }
       return;
@@ -1638,17 +1644,22 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     const { col, row: r, type } = selected.info;
     const res = resourceOfType(type, catalog, resourceInfo);
     const middle = selected.info.area ?? { col, row: r };
-    const [value, stats, area, survey] = await Promise.all([
+    const [value, stats, area, survey, networks] = await Promise.all([
       query<Record<string, unknown>>(`building ${id}`),
       infoTab === 'stats' ? query<BuildingStats>(`building-stats ${id}`) : null,
       res?.kind === 'prospect' ? query<ProspectArea>(`prospect-area ${col} ${r} ${res.reach}`) : null,
       res && res.kind !== 'prospect' && res.kind !== 'terrain'
         ? query<AreaSurvey>(`resource ${res.name} ${middle.col} ${middle.row}`)
         : null,
+      selected.info.status === Status.AtMax ? query<NetworkLines[]>('networks') : null,
     ]);
     if (selected?.kind === 'building' && selected.id === id) {
       // Not `area`: that is the building's own work area in the `building` answer.
-      const extra = { ...(area ? { prospect: area } : {}), ...(survey ? { survey } : {}) };
+      const extra = {
+        ...(area ? { prospect: area } : {}),
+        ...(survey ? { survey } : {}),
+        ...(networks ? { networks } : {}),
+      };
       // On the Statistics tab, `stats: null` means the query answered nothing (not "still loading").
       detail = value && infoTab === 'stats' ? { ...value, ...extra, stats } : value && { ...value, ...extra };
       renderInfo();
@@ -1915,7 +1926,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   let pressingInfo = false;
   info.addEventListener('pointerdown', () => (pressingInfo = true));
   window.addEventListener('pointerup', () => (pressingInfo = false));
-  /** A Min or Max in the panel (the Charter's) is being typed: don't redraw under it. */
+  /** An amount in the panel (the Charter's) is being typed: don't redraw under it. */
   const typingInfo = () => document.activeElement?.matches('#ui-info input.line-amount') ?? false;
   info.addEventListener('change', (e) => (e.target as HTMLElement).blur(), true);
 
@@ -2005,6 +2016,20 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           buildingStatus(b),
         ),
       );
+      // What it makes is at its Make up to: which good, and the numbers.
+      const nets =
+        b.status === Status.AtMax ? (detail?.['networks'] as NetworkLines[] | undefined) : undefined;
+      const at = networkAt(b.col, b.row);
+      const own = nets?.find((x) => x.network === at);
+      const held = networkStock(at) ?? {};
+      const outputs = catalog
+        .recipes(b.type)
+        .filter((r) => !(b.recipesOff ?? []).includes(r.id))
+        .flatMap((r) => r.outputs.slice(0, 1).map((o) => o.good));
+      const stops = [...new Set(own ? outputs : [])].flatMap((good) => {
+        const text = madeText(lineIn(own!, good).max, held[good] ?? 0);
+        return text ? [el('div', { class: 'dim' }, `${goodName(good)}: ${text}`)] : [];
+      });
       const making = row(
         'Making',
         b.recipe
@@ -2015,6 +2040,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         body.push(
           statusRow,
           making,
+          ...stops,
           ...recipeRows(
             catalog.recipes(b.type),
             b.recipe,
@@ -2056,7 +2082,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           ),
         );
       } else {
-        body.push(picture(t), statusRow);
+        body.push(picture(t), statusRow, ...stops);
         if (b.construction !== undefined) body.push(...siteRows(b.construction, b.materials, b.builders));
         // Prospector's hut: what it searched; other gatherers: what is left in their area.
         if (detail?.['prospect']) body.push(...prospectRows(detail['prospect'] as ProspectArea, row));
@@ -2525,7 +2551,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         pick: () => startPlacing({ id: founding.type, house: h.id }),
         show: (col, r) => renderer.lookAt(col, r),
       },
-      { row, button, goodAmount, ticksPerDay: snap.time?.ticksPerDay ?? 600 },
+      { row, button, goodAmount, goodName, ticksPerDay: snap.time?.ticksPerDay ?? 600 },
     );
   }
 
@@ -2558,11 +2584,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         'tr',
         {},
         el('th', {}, ''),
-        el(
-          'th',
-          { class: 'nowrap', title: 'Min: kept for this network. Max: workshops stop here' },
-          'Min–Max',
-        ),
+        el('th', { title: `${LINE_HELP.min}. ${LINE_HELP.max}` }, 'Keep / Make'),
         el('th', {}, 'Stock'),
         el('th', { title: 'Coming in by caravan' }, 'In'),
       ),
@@ -2572,19 +2594,22 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         el(
           'tr',
           {},
-          el('td', {}, importChip(l.good, l.importTo === 'max')),
-          el('td', {}, l.min === l.max ? String(l.min) : `${l.min}–${l.max}`),
+          el('td', {}, importChip(l.good, l.importTo === 'make')),
+          el('td', {}, `${l.min} / ${l.max}`),
           el('td', {}, String(l.stock)),
           el('td', {}, l.inbound > 0 ? `+${l.inbound}` : '—'),
         ),
       );
     }
+    const waits = ((detail?.['waits'] as TradeWait[] | undefined) ?? []).map((w) =>
+      el('div', { class: 'warn trade-wait' }, `${goodName(w.good)}: ${waitText(w, netName)}`),
+    );
     const actions = el('div', { class: 'actions' });
     const link = el('button', { title: 'Then click another trading post' }, 'Link…');
     link.onclick = () => startLinking(h.id);
     const lineList = el(
       'button',
-      { title: "This network's stock lines: Min and Max per good" },
+      { title: "This network's stock lines: Keep and Make up to per good" },
       'Stock lines…',
     );
     lineList.onclick = () => openNetwork(h.network, 'lines');
@@ -2615,24 +2640,25 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         'h3',
         {
           title:
-            'This network imports up to Min (or Max, for lines marked ↑ Max); stock above Min may go to others',
+            'This network imports up to Keep (or Make up to, for lines marked ↑); stock above Keep may go to others',
         },
         'Stock lines',
       ),
       balance.length > 0
         ? lines
-        : el('div', { class: 'dim' }, 'No stock lines yet: set a Min in the stock lines to import'),
+        : el('div', { class: 'dim' }, 'No stock lines of its own: it imports nothing'),
+      ...waits,
       actions,
     ];
   }
 
-  /** A good, marked when its line imports up to Max (a hub) instead of Min. */
+  /** A good, marked when its line imports up to Make up to (a hub) instead of Keep. */
   const importChip = (good: string, toMax: boolean) =>
     el(
       'span',
       {
         class: `ff-chip flag${toMax ? ' available' : ''}`,
-        title: toMax ? 'Imports up to Max, to stock up for other networks' : 'Imports up to Min',
+        title: toMax ? 'Imports up to Make up to, to stock up for other networks' : 'Imports up to Keep',
       },
       icon(good, goodName(good)),
       goodName(good),
@@ -2659,6 +2685,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     lines: { lines: Record<string, LineData> } | null;
     /** Goods coming in by caravan, per good. */
     coming: Record<string, number>;
+    /** Goods that trade doesn't move, and why. */
+    waits: TradeWait[];
   } | null = null;
 
   function mineralsShown(): boolean {
@@ -2801,16 +2829,23 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     void pollFlow();
     void pollRoads();
     const n = network;
-    const [stock, settings, networks, balance] = await Promise.all([
+    const [stock, settings, networks, balance, waits] = await Promise.all([
       query<{ good: string; stock: number; min: number; max: number }[]>(`stock ${n}`),
       query<{ rationCaps: Record<string, string> }>(`production-settings ${n}`),
       query<{ network: number; lines: Record<string, LineData> }[]>('networks'),
       query<TradeLine[]>(`trade-balance ${n}`),
+      query<TradeWait[]>(`trade-waits ${n}`),
     ]);
     if (n !== network) return;
     const coming: Record<string, number> = {};
     for (const l of balance ?? []) if (l.inbound > 0) coming[l.good] = l.inbound;
-    netData = { stock: stock ?? [], settings, lines: networks?.find((x) => x.network === n) ?? null, coming };
+    netData = {
+      stock: stock ?? [],
+      settings,
+      lines: networks?.find((x) => x.network === n) ?? null,
+      coming,
+      waits: waits ?? [],
+    };
     renderNetwork();
   }
 
@@ -2826,7 +2861,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   let pressingNet = false;
   netPanel.addEventListener('pointerdown', () => (pressingNet = true), true);
   window.addEventListener('pointerup', () => (pressingNet = false), true);
-  // A control that commits on change (network picker, Min, Max, Import to,
+  // A control that commits on change (network picker, Keep, Make up to, Import to,
   // ration cap) lets go of focus at once, so the answer shows without a click
   // elsewhere. Capture phase: focus is released before the control's own
   // handler asks for fresh data. The "Add a good" draft keeps focus until Set.
@@ -2933,7 +2968,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           ['overview', 'Overview', 'All networks side by side, and this one'],
           ['flow', 'Flow', 'Goods made, used and traded a day, over the last season'],
           ['roads', 'Roads', 'Pave the ways porters relay goods over between depots'],
-          ['lines', 'Stock lines', 'Min and Max for each good'],
+          ['lines', 'Stock lines', 'Keep and Make up to for each good'],
           ['rations', 'Rations', 'The best meal each building type may eat'],
         ] as const
       ).map(([id, label, tip]) => {
@@ -2972,9 +3007,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       return;
     }
 
-    // Stock lines: below Min the stock is this network's own; between Min and
-    // Max other networks' trade houses may order it; workshops stop at Max.
-    // Trade houses here import up to Min, or up to Max for a hub line.
+    // Stock lines: other networks' trade houses may order stock above Keep;
+    // workshops stop at Make up to. Neither number limits the other. Trade
+    // houses here import up to Keep, or up to Make up to for a hub line.
     const trading = (snap.trade?.houses ?? []).some((h) => h.network === network);
     const own = netData?.lines?.lines ?? {};
     const table = el(
@@ -2985,8 +3020,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         {},
         el('th', {}, 'Good'),
         el('th', {}, 'Stock'),
-        el('th', { title: LINE_HELP.min }, 'Min'),
-        el('th', { title: LINE_HELP.max }, 'Max'),
+        el('th', { title: LINE_HELP.min }, 'Keep'),
+        el('th', { title: LINE_HELP.max }, 'Make up to'),
         el('th', { title: LINE_HELP.to }, 'Import to'),
       ),
     );
@@ -3009,7 +3044,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           'tr',
           {
             class: mine ? '' : 'default-line',
-            title: mine ? '' : 'Default line: set Min or Max to make it your own',
+            title: mine ? '' : 'Default line: trading posts import nothing by it',
           },
           el('td', {}, goodLabel(line.good)),
           el('td', {}, String(line.stock), coming > 0 ? el('span', { class: 'good' }, ` +${coming}`) : ''),
@@ -3018,6 +3053,11 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           el('td', {}, edit.to),
         ),
       );
+      for (const w of netData?.waits ?? [])
+        if (w.good === line.good)
+          table.append(
+            el('tr', { class: 'line-wait' }, el('td', { colspan: 5, class: 'warn' }, waitText(w, netName))),
+          );
       shown.add(line.good);
     }
     const goods = (snap.logistics?.goods ?? []).filter((g) => !shown.has(g));
@@ -3050,8 +3090,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           'div',
           { class: 'dim' },
           trading
-            ? 'Below Min stays here. Stock between Min and Max may go to other networks. Workshops stop at Max. Trading posts import up to Min, or up to Max for a hub.'
-            : 'Below Min stays here; stock between Min and Max may go to other networks by trade. Workshops stop at Max.',
+            ? 'Only stock above Keep may go to other networks. Workshops stop at Make up to. Neither number limits the other. Trading posts import up to Keep, or up to Make up to for a hub.'
+            : 'Only stock above Keep may go to other networks by trade. Workshops stop at Make up to. Neither number limits the other.',
         ),
       );
 

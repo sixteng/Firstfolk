@@ -60,7 +60,7 @@ const FILTERS: { id: StateFilter; label: string; title: string }[] = [
   { id: 'all', label: 'All', title: 'Every building' },
   { id: 'stopped', label: 'Not working', title: 'Waiting or stuck: something is missing' },
   { id: 'site', label: 'Being built', title: 'Construction sites' },
-  { id: 'idle', label: 'Idle', title: 'Stock at Max or out of season: nothing wrong' },
+  { id: 'idle', label: 'Idle', title: 'Stock at Make up to, or out of season: nothing wrong' },
   { id: 'working', label: 'Working', title: 'At work' },
 ];
 

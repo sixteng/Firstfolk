@@ -33,7 +33,7 @@ export interface NetworkService {
    * bringing yet. Lets a low-priority taker (the Charter) wait its turn.
    */
   open?(network: number, good: string): number;
-  /** The network's Max for a good: production works until the stock reaches it. */
+  /** The network's Make up to (Max) for a good: production works until the stock reaches it. */
   target(network: number, good: string): number;
   /**
    * Ask for `amount` more units of a good to be brought to a site. Requests add up.
@@ -44,9 +44,10 @@ export interface NetworkService {
   /**
    * Optional: take back up to `amount` units of a site's requests for a good
    * that nobody is bringing yet, newest first. Units already on their way
-   * still arrive. Without it, everything asked for arrives.
+   * still arrive. Returns how many it took back. Without it, everything asked
+   * for arrives.
    */
-  withdraw?(site: number, good: string, amount: number): void;
+  withdraw?(site: number, good: string, amount: number): number;
   /**
    * `amount` new units are waiting on a site's doorstep. Offers add up. Each
    * unit taken away arrives as a 'network/pickedUp' event.

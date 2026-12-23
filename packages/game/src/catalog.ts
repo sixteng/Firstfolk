@@ -166,7 +166,7 @@ const STATUS_WORDS: Record<keyof typeof Status, string> = {
   NoWorkers: 'No workers',
   NoTools: 'No tools',
   NoNetwork: 'No depot reaches it',
-  AtMax: 'Idle: stock at Max',
+  AtMax: 'Idle: stock at Make up to',
   OutOfSeason: 'Out of season',
   NoResource: 'No resource nearby',
   WaitingForInputs: 'Waiting for inputs',

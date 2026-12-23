@@ -133,7 +133,7 @@ export function buildWorld(name: WorldName): World {
       bot.act(`depot ${type} ${spot.col} ${spot.row}`);
     }
     bot.act(`line fish 16 16 ${home.network}`);
-    bot.act(`line tools 0 6 ${home.network} to-max`);
+    bot.act(`line tools 0 6 ${home.network} to-make`);
     const depot = depots.find((d) => !d.hq && d.network === home.network);
     if (depot) {
       bot.act(`store ${depot.id} stone deny`);

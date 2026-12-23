@@ -443,7 +443,7 @@ describe('logistics', () => {
       { lines: { coal: { min: 30, max: 30, toMax: false }, iron: { min: 0, max: 20, toMax: true } } },
     ]);
 
-    // A real gap between Min and Max is new state; Min above Max is refused.
+    // A real gap between Min and Max is new state, whichever is higher.
     const gap = play([
       ['network/setLine', { good: 'coal', min: 10, max: 30 }],
       ['network/setLine', { good: 'iron', min: 0, max: 20, toMax: true }],
@@ -452,7 +452,8 @@ describe('logistics', () => {
     expect(gap.hash()).not.toBe(legacy.hash());
     expect(gap.query('stock', [])).toContainEqual({ good: 'coal', stock: 0, min: 10, max: 30 });
     expect(p(gap).net.target(0, 'coal')).toBe(30);
-    expect((gap.query('stock', []) as { good: string }[]).some((l) => l.good === 'tools')).toBe(false);
+    expect(gap.query('stock', [])).toContainEqual({ good: 'tools', stock: 0, min: 5, max: 4 });
+    expect(p(gap).net.target(0, 'tools')).toBe(4);
 
     // Without a toMax flag an existing line keeps its own.
     command(gap, 'network/setLine', { network: 0, good: 'iron', min: 2, max: 20 });

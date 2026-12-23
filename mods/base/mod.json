@@ -638,10 +638,9 @@
       "planEvery": 50,
       "batch": 4,
       "priority": "low",
-      "release": true,
+      "floor": 5,
       "hqNetworkOnly": true,
-      "construct": true,
-      "raiseMaxBy": 40
+      "construct": true
     },
     "eras": {
       "eras": [

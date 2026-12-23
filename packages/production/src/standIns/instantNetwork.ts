@@ -107,6 +107,7 @@ export const instantNetworkModule = defineModule<InstantNetworkState, InstantNet
           s.reqAmount[i]! -= n;
           left -= n;
         }
+        return amount - left;
       },
       offer(site, good, amount) {
         s.offerSite.push(site);
