@@ -22,6 +22,8 @@ export interface BuildingRow {
   doorstep: number;
   /** Construction progress in percent while it is a site. */
   construction?: number;
+  /** The player marked it First. */
+  first?: boolean;
 }
 
 export interface BuildingsWindowHost {
@@ -202,7 +204,15 @@ export function createBuildingsWindow(host: BuildingsWindowHost): BuildingsWindo
       const tr = el(
         'tr',
         { tabindex: 0, title: 'Show it on the map' },
-        el('td', { class: 'l' }, icon(r.type, name(r)), ` ${name(r)}`),
+        el(
+          'td',
+          { class: 'l' },
+          icon(r.type, name(r)),
+          ` ${name(r)}`,
+          ...(r.first
+            ? [' ', el('span', { class: 'first', title: 'Marked First: supplied before others' }, 'First')]
+            : []),
+        ),
         el(
           'td',
           { class: 'l' },
@@ -290,6 +300,7 @@ export const BUILDINGS_CSS = `
 #ui-buildings table.grid-table td { text-align: right; padding: 4px 6px; border-bottom: 1px dashed rgb(148 104 61 / .3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 #ui-buildings table.grid-table .l { text-align: left; }
 #ui-buildings td.warn, #ui-buildings span.warn { color: #9c3d22; font-weight: 700; }
+#ui-buildings span.first { padding: 1px 6px; border-radius: 999px; background: var(--ff-gold); color: var(--ff-ink); font-size: 11px; font-weight: 800; }
 #ui-buildings tr[tabindex] { cursor: pointer; }
 #ui-buildings tr[tabindex]:hover td, #ui-buildings tr[tabindex]:focus td { background: rgb(227 195 90 / .2); }
 #ui-buildings i.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }

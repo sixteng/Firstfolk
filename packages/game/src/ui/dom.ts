@@ -143,6 +143,10 @@ export const UI_CSS = `
 .ui-panel .actions button { padding: 7px 11px 8px; font-size: 13px; }
 .ui-panel .stepper { display: inline-flex; gap: 6px; align-items: center; }
 .ui-panel .stepper button { padding: 2px 8px 3px; }
+.ui-panel .choice { display: inline-flex; gap: 4px; }
+.ui-panel .choice button { padding: 2px 9px 3px; }
+.ui-panel .first-taken { margin: 2px 0 4px; }
+.ui-panel .first-taken button { padding: 1px 7px 2px; font-size: 12px; }
 .ui-panel .good { color: var(--ff-grass-dark); font-weight: 700; }
 .ui-panel .warn { color: var(--ff-tile-dark); font-weight: 700; }
 .ui-panel .dim { color: var(--ff-ink-soft); }
