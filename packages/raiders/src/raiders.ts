@@ -48,6 +48,9 @@ export interface RaidersConfig {
   shyCarry: number;
   /** What they come for, first choice first. With too little of it in a store they fill their hands with anything. */
   loot: string[];
+  /** The goods of those that are food, and the most of a store's food a band that is not bold takes, in percent. */
+  food: string[];
+  foodPercent: number;
   /** Ticks they spend at a depot. */
   robTicks: number;
   /** A bold band this big also wrecks the nearest guard tower or workplace within `wreckRadius` tiles of the depot. */
@@ -76,6 +79,8 @@ export const RAIDERS_DEFAULTS: RaidersConfig = {
   carry: 8,
   shyCarry: 4,
   loot: ['bread', 'fish', 'meat', 'preserved-food', 'tools', 'wooden-tools', 'weapons'],
+  food: ['bread', 'fish', 'meat', 'preserved-food'],
+  foodPercent: 25,
   robTicks: 150,
   wreckFrom: 3,
   wreckRadius: 8,
@@ -292,6 +297,14 @@ const guardsNear = (_ctx: Ctx, _at: Offset): number => 0;
 const roomOf = (ctx: Ctx, band: Band): number =>
   band.raiders * (band.bold ? ctx.config.carry : ctx.config.shyCarry);
 
+/** Units of a store's food a band takes at most: a town too small for soldiers keeps most of what it has. */
+function foodToTake(ctx: Ctx, band: Band, held: readonly Goods[]): number {
+  const { food, foodPercent } = ctx.config;
+  return Math.floor(
+    (total(held.filter((g) => food.includes(g.good))) * (band.bold ? 100 : foodPercent)) / 100,
+  );
+}
+
 /**
  * The stores worth a visit, best first: as much of what they want as the band
  * can carry, for the fewest soldiers nearby; then the most of it. When no
@@ -300,8 +313,10 @@ const roomOf = (ctx: Ctx, band: Band): number =>
 function targets(ctx: Ctx, band: Band): Storeroom[] {
   const room = roomOf(ctx, band);
   const all = stores(ctx).storerooms();
-  const { loot } = ctx.config;
-  const wanted = (r: Storeroom) => total(r.held.filter((g) => loot.includes(g.good)));
+  const { loot, food } = ctx.config;
+  const wanted = (r: Storeroom) =>
+    foodToTake(ctx, band, r.held) +
+    total(r.held.filter((g) => loot.includes(g.good) && !food.includes(g.good)));
   const anything = !all.some((r) => wanted(r) > 0);
   return all
     .map((r) => {
@@ -414,18 +429,24 @@ function rob(ctx: Ctx, band: Band): void {
     .storerooms()
     .find((r) => r.site === band.site);
   if (!store) return;
-  const { loot } = ctx.config;
+  const { loot, food } = ctx.config;
   const rank = (good: string) => (loot.includes(good) ? loot.indexOf(good) : loot.length);
   const heaps = [...store.held].sort((a, b) => {
     const by = rank(a.good) - rank(b.good);
     return by || (rank(a.good) === loot.length ? b.amount - a.amount : 0) || (a.good < b.good ? -1 : 1);
   });
   let room = roomOf(ctx, band) - total(band.loot);
+  let meals = foodToTake(ctx, band, store.held);
   for (const { good, amount } of heaps) {
     if (room <= 0) break;
-    const took = stores(ctx).rob(store.site, good, Math.min(room, amount));
+    const took = stores(ctx).rob(
+      store.site,
+      good,
+      Math.min(room, amount, food.includes(good) ? meals : amount),
+    );
     addGoods(band.loot, good, took);
     room -= took;
+    if (food.includes(good)) meals -= took;
   }
 }
 
@@ -560,6 +581,7 @@ function validate(cfg: RaidersConfig): void {
     growth: 0,
     carry: 1,
     shyCarry: 1,
+    foodPercent: 0,
     robTicks: 1,
     wreckFrom: 1,
     wreckRadius: 0,
