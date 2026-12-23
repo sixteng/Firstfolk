@@ -32,8 +32,10 @@ export function postProblem(p: PostSnapshot, army: MilitarySnapshot): PostProble
 /** Why a watchtower gets no soldiers, in words. */
 function whyEmpty(p: PostSnapshot, army: MilitarySnapshot): string {
   if (p.coming > 0) return 'Soldiers are on the way.';
-  const barracks = army.posts.filter((x) => x.type === 'barracks' && x.built);
-  if (barracks.length === 0) return 'Soldiers come from a barracks, and you have none.';
+  const all = army.posts.filter((x) => x.type === 'barracks');
+  if (all.length === 0) return 'Soldiers come from a barracks, and you have none.';
+  const barracks = all.filter((x) => x.built);
+  if (barracks.length === 0) return 'The barracks is not finished: see what its site waits for.';
   const states = barracks.map((b) => b.recruit?.state);
   if (states.includes('training')) return 'A barracks is training one.';
   if (states.includes('settler'))

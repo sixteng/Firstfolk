@@ -337,12 +337,13 @@
         { "good": "bread", "amount": 75 },
         { "good": "fish", "amount": 20 }
       ],
-      "firstGoods": ["fish", "bread", "meat", "preserved-food"],
+      "firstGoods": ["fish", "bread", "meat", "preserved-food", "weapons"],
       "defaultMin": 20,
       "defaultMax": 20,
       "lineDefaults": [
         { "good": "wheat", "min": 120, "max": 120 },
-        { "good": "bread", "min": 40, "max": 60 }
+        { "good": "bread", "min": 40, "max": 60 },
+        { "good": "weapons", "min": 2, "max": 4 }
       ],
       "porterSpeed": 10,
       "crowdPercent": 25,

@@ -61,6 +61,7 @@ describe('soldier warnings', () => {
     const empty = post({ soldiers: 0, holding: false });
     const detail = (...others: PostSnapshot[]) => soldierAlerts(army(empty, ...others), nothing)[0]!.detail;
     expect(detail()).toContain('you have none');
+    expect(detail(post({ id: 2, type: 'barracks', built: false }))).toContain('not finished');
     const barracks = (state: 'weapon' | 'settler') =>
       post({ id: 2, type: 'barracks', soldiers: 0, holding: false, recruit: { state } });
     expect(detail(barracks('weapon'))).toContain('waits for weapons');
