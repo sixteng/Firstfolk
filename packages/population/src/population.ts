@@ -2124,6 +2124,9 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
         const network = ctx.service('network').networkOf(site);
         ctx.emit('population/left', { network, count: 1, moved: 0, cold: 0, hungry: 1 });
       },
+      die() {
+        stopServing(s, 1);
+      },
       settle({ site, col, row, beds, count, clothed }) {
         const h = addHouse(s, col, row, Math.max(1, beds), ctx, site);
         backFromAway(s, s.houseNetwork[h]!, count, clothed);

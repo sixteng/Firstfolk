@@ -13,7 +13,15 @@ import type { FrameBuilding, FrameFigure, FrameSnapshot, GhostBuilding, ViewOver
 import type { SharedUniforms } from './materials';
 import { drape, subdivideGround, type DrapeItem } from './drape';
 import { buildingInstZ } from './life';
-import { courseCount, courseScale, COURSE_HEIGHT, footing, FOOTPRINT_SHARE, terraceSteps } from './footing';
+import {
+  courseCount,
+  courseScale,
+  COURSE_HEIGHT,
+  footing,
+  FOOTPRINT_SHARE,
+  groundLean,
+  terraceSteps,
+} from './footing';
 import type { Model, ModelLibrary } from './models';
 import type { LifeEffects } from './lifeEffects';
 import { PoolSet } from './pool';
@@ -180,6 +188,19 @@ export interface ViewClock {
   ticksPerDay: number;
 }
 
+/** Where raiders and soldiers, who share tiles, walk, around the middle of their tile. */
+const SQUAD_SPOTS: readonly (readonly [number, number])[] = [
+  [0, 0.45],
+  [-0.4, 0.1],
+  [0.4, 0.15],
+  [0, -0.3],
+  [-0.65, 0.55],
+  [0.65, 0.6],
+  [-0.55, -0.45],
+  [0.55, -0.4],
+];
+const NO_SPOT = [0, 0] as const;
+
 interface Walker {
   fromX: number;
   fromZ: number;
@@ -199,6 +220,9 @@ interface Walker {
   lastZ: number;
   /** A trade caravan: a leader with a pack donkey, not a porter. */
   caravan: boolean;
+  /** The job of a raider or soldier: they walk as a loose group. Null for everyone else. */
+  squad: 'raider' | 'soldier' | null;
+  fighting: boolean;
   /**
    * When a snapshot moved it more than one tile (a fast game), the tiles in
    * between, round any building: a straight line could cut through one.
@@ -224,6 +248,8 @@ interface Site {
   hx: number;
   hz: number;
   sockets: Record<string, Socket> | undefined;
+  /** Pitched on the slope as it lies, so what stands around it does too (see KindLook). */
+  pitched?: boolean;
 }
 
 /** An extension as laid out by the last refill: where its smoke, light and sparks come from. */
@@ -470,6 +496,8 @@ export class Entities {
     this.serial++;
     this.track(frame.porters, false, now);
     this.track(frame.caravans, true, now);
+    this.track(frame.raiders, false, now, 'raider', frame.raidersFight);
+    this.track(frame.soldiers, false, now, 'soldier');
     for (const [id, w] of this.walkers) if (w.seen !== this.serial) this.walkers.delete(id);
     // Cached walks hold while the buildings stand where they did.
     const places: number[] = [];
@@ -484,13 +512,21 @@ export class Entities {
     for (const id of building) if (!this.builderSince.has(id)) this.builderSince.set(id, now);
   }
 
-  /** Move walkers (porters or caravans) towards the tiles a snapshot gives them. */
-  private track(porters: Int32Array | undefined, caravan: boolean, now: number): void {
+  /** Move walkers (porters, caravans, raiders or soldiers) towards the tiles a snapshot gives them. */
+  private track(
+    porters: Int32Array | undefined,
+    caravan: boolean,
+    now: number,
+    squad: Walker['squad'] = null,
+    allFight = false,
+  ): void {
     if (!porters) return;
     for (let i = 0; i + 3 < porters.length; i += 4) {
       const col = porters[i]!;
       const row = porters[i + 1]!;
-      const good = porters[i + 2]!;
+      // Soldiers carry nothing to see: theirs says whether they fight.
+      const good = squad === 'soldier' ? -1 : porters[i + 2]!;
+      const fighting = squad === 'soldier' ? porters[i + 2] === 1 : allFight;
       const id = porters[i + 3]!;
       const p = offsetToWorld(col, row);
       let w = this.walkers.get(id);
@@ -512,6 +548,8 @@ export class Entities {
           lastX: p.x,
           lastZ: p.y,
           caravan,
+          squad,
+          fighting,
           walk: null,
         };
         this.walkers.set(id, w);
@@ -545,6 +583,7 @@ export class Entities {
         w.row = row;
       }
       w.good = good;
+      w.fighting = fighting;
       w.seen = this.serial;
     }
   }
@@ -554,6 +593,12 @@ export class Entities {
     this.q.setFromAxisAngle(this.up, yaw);
     this.s.setScalar(scale);
     return this.m.compose(this.v.set(p.x + dx, y ?? this.tileTop(col, row), p.y + dz), this.q, this.s);
+  }
+
+  /** Slant a placed model with the ground under it: every part stands on the slope, and stays upright. */
+  private slant(m: THREE.Matrix4, x: number, z: number, reach: number): THREE.Matrix4 {
+    const { gx, gz } = groundLean(this.groundAt, x, z, reach);
+    return m.premultiply(this.m2.set(1, 0, 0, 0, gx, 1, gz, -gx * x - gz * z, 0, 0, 1, 0, 0, 0, 0, 1));
   }
 
   /** Half size of a model's footprint along its own x and z, from its bounds. */
@@ -578,6 +623,8 @@ export class Entities {
    * falls away below that, a built terrace reaches down to it: dry-stone
    * courses (the foundation-* props), each a little wider than the one above,
    * with steps down from the door. Until those models load, one stone box.
+   * A pitched kind (see KindLook) stands on the ground at its middle instead,
+   * and `slant` lays it along the slope.
    */
   private stand(
     model: Model,
@@ -586,12 +633,18 @@ export class Entities {
     col: number,
     row: number,
     yaw: number,
+    pitched: boolean,
     sockets?: Record<string, Socket>,
   ): number {
     const key = `${art}:${variant}:${col}:${row}:${yaw}`;
     let s = this.stands.get(key);
     if (!s) {
       const p = offsetToWorld(col, row);
+      if (pitched) {
+        s = { base: this.groundAt(p.x, p.y), foundation: [] };
+        this.stands.set(key, s);
+        return s.base;
+      }
       const { hx, hz } = this.footprintOf(model);
       const { base, low } = footing(this.groundAt, p.x, p.y, yaw, hx, hz);
       const doorX = sockets?.['door']?.pos[0] ?? 0;
@@ -1103,22 +1156,30 @@ export class Entities {
         const lit = finished && (look.lit === 'always' || standing.active);
         const working =
           finished && (look.works === 'always' || (look.works === 'working' && standing.active));
-        const base = this.stand(model, standing.art, v, standing.col, standing.row, yaw, spec.sockets?.[v]);
+        const base = this.stand(
+          model,
+          standing.art,
+          v,
+          standing.col,
+          standing.row,
+          yaw,
+          look.pitched ?? false,
+          spec.sockets?.[v],
+        );
+        const placed = this.place(standing.col, standing.row, 0, 0, yaw, 1, base);
+        const foot = this.footprintOf(model);
+        if (look.pitched) this.slant(placed, at.x, at.y, Math.max(foot.hx, foot.hz));
         this.fixed
           .pool(`${standing.art}:${v}`, model)
-          .add(
-            this.place(standing.col, standing.row, 0, 0, yaw, 1, base),
-            progress,
-            lit ? 1 : 0,
-            buildingInstZ(yaw, working),
-          );
+          .add(placed, progress, lit ? 1 : 0, buildingInstZ(yaw, working));
         const site = {
           col: standing.col,
           row: standing.row,
           yaw,
           base,
-          ...this.footprintOf(model),
+          ...foot,
           sockets: spec.sockets?.[v],
+          ...(look.pitched ? { pitched: true } : {}),
         };
         sites.set(siteKey(standing.col, standing.row), site);
         this.placed.push({ standing, look, spec, variant: v, site, finished, lit, working });
@@ -1191,20 +1252,32 @@ export class Entities {
         this.drawCaravan(id, w, x, z, walking, good, now);
         continue;
       }
-      const clip = walking ? (good !== undefined ? 'walk-carry' : 'walk') : 'idle';
+      const job = w.squad ? this.job(w.squad) : porterJob;
+      const clip =
+        w.fighting && !walking
+          ? (job.fight ?? job.work ?? 'idle')
+          : walking
+            ? good !== undefined
+              ? 'walk-carry'
+              : 'walk'
+            : 'idle';
       const loop = this.settlers.loop(clip);
+      // Raiders and soldiers share a tile: each keeps a place of their own around its middle.
+      const spot = w.squad ? SQUAD_SPOTS[id % SQUAD_SPOTS.length]! : NO_SPOT;
+      const px = x + spot[0];
+      const pz = z + spot[1];
       this.settlers.add({
-        x,
-        y: this.groundAt(x, z),
-        z,
+        x: px,
+        y: this.groundAt(px, pz),
+        z: pz,
         yaw: w.yaw,
         clip,
         phase: loop.units > 0 ? w.travelled / loop.units : now / 1000 / loop.seconds + (id % 97) * 0.37,
         look: Math.imul(id + 1, 2654435761) >>> 8,
-        role: 'porter',
+        role: w.squad ? 'worker' : 'porter',
         good,
-        hat: porterJob.hat,
-        tool: porterJob.tool,
+        hat: job.hat,
+        tool: good === undefined ? job.tool : undefined,
       });
     }
   }
@@ -1399,7 +1472,7 @@ export class Entities {
     const socket = site.sockets?.[`out_${slot}`];
     const out = this.socketAt(site, `out_${slot}`, [-0.95 + slot * 0.55, 0.95, 0.3]);
     // A loose pile (no building: hx 0) lies on the ground where it is, not at its tile centre's height.
-    const y = site.hx === 0 ? this.groundAt(out.x, out.z) : site.base + (socket?.pos[1] ?? 0);
+    const y = site.hx === 0 || site.pitched ? this.groundAt(out.x, out.z) : site.base + (socket?.pos[1] ?? 0);
     this.q.setFromAxisAngle(this.up, out.yaw);
     const base = this.pack.compose(this.v.set(out.x, y, out.z), this.q, this.s.setScalar(1));
 

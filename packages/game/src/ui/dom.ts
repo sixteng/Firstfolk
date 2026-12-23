@@ -115,7 +115,7 @@ export const UI_CSS = `
 .ui-panel .goods { display: inline-flex; flex-wrap: wrap; gap: 4px 8px; justify-content: flex-end; white-space: normal; padding-right: 4px; }
 .ui-panel .info-pic { display: flex; justify-content: center; margin: -6px 0 4px; }
 .ui-panel .ff-info-pic { width: 120px; height: 120px; object-fit: contain; filter: drop-shadow(0 3px 2px rgb(60 35 15 / 0.35)); }
-#ui-palette[hidden], .ui-panel[hidden], #ui-tip[hidden], #ui-toast[hidden] { display: none; }
+#ui-palette[hidden], .ui-panel[hidden], #ui-tip[hidden], #ui-box[hidden], #ui-toast[hidden] { display: none; }
 /* --ui-top-space: just below the top bar, which wraps onto more lines on narrow screens (set in playerUi.ts) */
 .ui-panel {
   position: fixed; width: 290px; max-height: calc(100% - max(60px, var(--ui-top-space, 60px)) - var(--ui-bottom-space, 90px)); overflow: auto; box-sizing: border-box;
@@ -180,5 +180,6 @@ export const UI_CSS = `
 #ui-network .add-line select:not(.line-to) { flex: 1 1 130px; min-width: 0; }
 #ui-network .add-line button { padding: 4px 10px 5px; }
 #ui-tip { position: fixed; pointer-events: none; z-index: 4; }
+#ui-box { position: fixed; pointer-events: none; z-index: 4; border: 2px solid var(--ff-cream); background: rgb(255 246 220 / 0.18); }
 #ui-toast { position: fixed; bottom: 76px; left: 50%; transform: translateX(-50%); pointer-events: none; }
 `;

@@ -13,6 +13,8 @@ import {
   type SimModule,
   wordArg,
 } from '@game/sim';
+// Type-only: declared by raiders, who wreck workplaces.
+import type { WorkplaceService } from '@game/raiders';
 import type {} from '@game/time';
 import { hexDistance, offsetSteps, offsetToAxial } from '@game/world';
 import { compileProduction, type CompiledBuilding, type CompiledData, type LocalAmount } from './compile';
@@ -1121,7 +1123,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
   return defineModule<ProductionState, ProductionConfig>({
     id: 'production',
     needs: ['time', 'world', 'resources', 'workforce', 'network'],
-    provides: ['meals'],
+    provides: ['meals', 'workplaces'],
     defaults: PRODUCTION_DEFAULTS,
 
     provide: (s, ctx) => ({
@@ -1143,6 +1145,14 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
           return [...by.values()].sort((a, b) => a.network - b.network);
         },
       },
+      workplaces: {
+        standing: () =>
+          s.type.flatMap((t, b) =>
+            t === REMOVED || s.built[b] !== -1
+              ? []
+              : [{ type: s.tables.buildings[t]!.id, col: s.col[b]!, row: s.row[b]! }],
+          ),
+      } satisfies WorkplaceService,
     }),
 
     init(ctx) {
@@ -1887,6 +1897,11 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         if (network.abandon) network.abandon(site);
         else network.removeSite(site);
         closeSite(s, at.c, ctx);
+      },
+
+      'raiders/wrecked'(s, { col, row }, ctx) {
+        const at = standingAt(s, col, row);
+        if (at && at.b >= 0) removeBuilding(s, at.b, ctx, true);
       },
 
       'construction/demolished'(_s, { site, kind }, ctx) {

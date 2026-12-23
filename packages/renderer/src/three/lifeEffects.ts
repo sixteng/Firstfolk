@@ -37,6 +37,8 @@ export const MAX_PUFFS = 4000;
 /** Most light pools and spark emitters drawn at once. */
 export const MAX_POOLS = 1500;
 export const MAX_SPARK_EMITTERS = 160;
+/** Below this rate a smoke is a wisp: its puffs shrink with the rate, not only slow down. */
+const WISP_RATE = 0.4;
 /** Homes smoke a little thinner than workshops. */
 const HOME_SMOKE = 0.8;
 /** Pools sit this far above the floor, so they don't fight the ground for depth. */
@@ -375,7 +377,14 @@ export class LifeEffects {
       const wy = base + e.y;
       if (e.type === 'smoke') {
         if (this.lod.smoke > 0 && (home ? lit : working))
-          this.smokeC.push(wx, wy, wz, SMOKE_KIND_INDEX[e.kind], home ? HOME_SMOKE : 1, e.rate);
+          this.smokeC.push(
+            wx,
+            wy,
+            wz,
+            SMOKE_KIND_INDEX[e.kind],
+            (home ? HOME_SMOKE : 1) * Math.min(1, e.rate / WISP_RATE),
+            e.rate,
+          );
       } else if (e.type === 'glow') {
         if (this.lod.pools > 0 && lit) {
           const floor = poolFloor(e, hx, hz, base, this.ground(wx, wz));
