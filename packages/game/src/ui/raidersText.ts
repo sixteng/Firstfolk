@@ -42,8 +42,8 @@ export function raidersAlerts(raiders: RaidersSnapshot | undefined, host: Raider
   const at = { col: b.atCol, row: b.atRow };
   const place = host.depot(target);
   const when = inDays(b.ticksLeft, host.ticksPerDay);
-  // One id per stage, so the player hears of each.
-  const id = `raiders-${b.state}`;
+  // A new id is a new line in the message log: once for word of a band, once as it leaves.
+  const id = b.state === 'gathering' ? 'raiders-gathering' : 'raiders-out';
   if (b.state === 'gathering')
     return [
       {
@@ -94,7 +94,8 @@ export function raidNewsText(
     case 'settled':
       return {
         text: 'Raiders have made camp near your borders',
-        detail: 'Every raid that pays brings a bigger band.',
+        detail:
+          'They rob the depots nobody guards. From Hamlet on, every raid that pays brings a bigger band.',
         tone: 'danger',
       };
     case 'robbed':
