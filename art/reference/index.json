@@ -215,6 +215,10 @@
   "meshHash": "786bea5ab59c439b",
   "image": "grass-tuft.jpg"
  },
+ "guard-tower": {
+  "meshHash": "b4a4032b9b957156",
+  "image": "guard-tower.jpg"
+ },
  "hat-baker": {
   "meshHash": "a939d4e861a6aef4",
   "image": "hat-baker.jpg"
