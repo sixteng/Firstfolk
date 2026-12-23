@@ -7378,6 +7378,232 @@
    "reference": "art/reference/grass-tuft.jpg",
    "meshHash": "786bea5ab59c439b"
   },
+  "guard-tower": {
+   "id": "guard-tower",
+   "kind": "building",
+   "size": "small",
+   "variants": [
+    {
+     "file": "models/guard-tower/v0.glb",
+     "tris": 5544,
+     "bounds": {
+      "min": [-1.0077, -0.0409, -0.7809],
+      "max": [0.8979, 3.8278, 1.0975]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.12, 0.0, 0.5755],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.12, 0.0, 1.0755],
+       "yaw": 0.0
+      },
+      "socket_glow_0": {
+       "pos": [0.0, 1.8236, -0.0],
+       "yaw": 0.0
+      },
+      "socket_guard_0": {
+       "pos": [-0.15, 1.8186, 0.38],
+       "yaw": 0.0
+      },
+      "socket_guard_1": {
+       "pos": [0.15, 1.8186, -0.38],
+       "yaw": 3.1416
+      },
+      "socket_hub_0": {
+       "pos": [0.0, 3.6903, -0.0],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/guard-tower/v1.glb",
+     "tris": 5432,
+     "bounds": {
+      "min": [-0.8972, -0.0404, -0.9487],
+      "max": [1.0094, 3.7342, 1.0999]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.12, 0.0, 0.5772],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.12, 0.0, 1.0772],
+       "yaw": -0.0
+      },
+      "socket_glow_0": {
+       "pos": [-0.0, 1.7559, -0.0],
+       "yaw": -0.0
+      },
+      "socket_guard_0": {
+       "pos": [0.15, 1.7509, 0.38],
+       "yaw": -0.0
+      },
+      "socket_guard_1": {
+       "pos": [-0.15, 1.7509, -0.38],
+       "yaw": -3.1416
+      },
+      "socket_hub_0": {
+       "pos": [-0.0, 3.5967, -0.0],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/guard-tower/v2.glb",
+     "tris": 5804,
+     "bounds": {
+      "min": [-1.0251, -0.0494, -0.7983],
+      "max": [0.9128, 3.7803, 1.106]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.12, 0.0, 0.5929],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.12, 0.0, 1.0929],
+       "yaw": 0.0
+      },
+      "socket_glow_0": {
+       "pos": [0.0, 1.7841, -0.0],
+       "yaw": 0.0
+      },
+      "socket_guard_0": {
+       "pos": [-0.15, 1.7791, 0.38],
+       "yaw": 0.0
+      },
+      "socket_guard_1": {
+       "pos": [0.15, 1.7791, -0.38],
+       "yaw": 3.1416
+      },
+      "socket_hub_0": {
+       "pos": [0.0, 3.6428, -0.0],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/guard-tower/v3.glb",
+     "tris": 5520,
+     "bounds": {
+      "min": [-0.8975, -0.0447, -0.8325],
+      "max": [1.0097, 3.7616, 1.098]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.12, 0.0, 0.5775],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.12, 0.0, 1.0775],
+       "yaw": -0.0
+      },
+      "socket_glow_0": {
+       "pos": [-0.0, 1.7561, -0.0],
+       "yaw": -0.0
+      },
+      "socket_guard_0": {
+       "pos": [0.15, 1.7511, 0.38],
+       "yaw": -0.0
+      },
+      "socket_guard_1": {
+       "pos": [-0.15, 1.7511, -0.38],
+       "yaw": -3.1416
+      },
+      "socket_hub_0": {
+       "pos": [-0.0, 3.6241, -0.0],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/guard-tower/v4.glb",
+     "tris": 5456,
+     "bounds": {
+      "min": [-1.0167, -0.0355, -0.7899],
+      "max": [0.9053, 3.8119, 1.1066]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.12, 0.0, 0.5845],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.12, 0.0, 1.0845],
+       "yaw": 0.0
+      },
+      "socket_glow_0": {
+       "pos": [0.0, 1.7935, -0.0],
+       "yaw": 0.0
+      },
+      "socket_guard_0": {
+       "pos": [-0.15, 1.7885, 0.38],
+       "yaw": 0.0
+      },
+      "socket_guard_1": {
+       "pos": [0.15, 1.7885, -0.38],
+       "yaw": 3.1416
+      },
+      "socket_hub_0": {
+       "pos": [0.0, 3.6744, -0.0],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/guard-tower/v5.glb",
+     "tris": 5780,
+     "bounds": {
+      "min": [-0.9074, -0.0388, -0.8445],
+      "max": [1.0217, 3.8021, 1.1081]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.12, 0.0, 0.5895],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.12, 0.0, 1.0895],
+       "yaw": -0.0
+      },
+      "socket_glow_0": {
+       "pos": [-0.0, 1.7977, -0.0],
+       "yaw": -0.0
+      },
+      "socket_guard_0": {
+       "pos": [0.15, 1.7927, 0.38],
+       "yaw": -0.0
+      },
+      "socket_guard_1": {
+       "pos": [-0.15, 1.7927, -0.38],
+       "yaw": -3.1416
+      },
+      "socket_hub_0": {
+       "pos": [-0.0, 3.6646, -0.0],
+       "yaw": -0.0
+      }
+     }
+    }
+   ],
+   "name": "Guard tower",
+   "no_stock": true,
+   "effects": {
+    "glow_0": {
+     "radius": 0.5
+    },
+    "hub_0": {
+     "motion": "windward",
+     "sway": 0.3
+    }
+   },
+   "source": "art/assets/buildings/guard-tower.py",
+   "reference": "art/reference/guard-tower.jpg",
+   "meshHash": "b4a4032b9b957156",
+   "maxStage": 5
+  },
   "hat-baker": {
    "id": "hat-baker",
    "kind": "prop",
@@ -7523,6 +7749,35 @@
    "reference": "art/reference/hat-farmer.jpg",
    "meshHash": "dd507eb7d67b59a7"
   },
+  "hat-guard": {
+   "id": "hat-guard",
+   "kind": "prop",
+   "variants": [
+    {
+     "file": "models/hat-guard/v0.glb",
+     "tris": 468,
+     "bounds": {
+      "min": [-0.0952, -0.0838, -0.1436],
+      "max": [0.0952, 0.1244, 0.0671]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/hat-guard/v1.glb",
+     "tris": 468,
+     "bounds": {
+      "min": [-0.0952, -0.0838, -0.1665],
+      "max": [0.0952, 0.1244, 0.0671]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Hat (guard)",
+   "attach": "hat",
+   "source": "art/assets/settlers/hats/hat-guard.py",
+   "reference": "art/reference/hat-guard.jpg",
+   "meshHash": "310dabe436597843"
+  },
   "hat-miller": {
    "id": "hat-miller",
    "kind": "prop",
@@ -7609,6 +7864,35 @@
    "source": "art/assets/settlers/hats/hat-smith.py",
    "reference": "art/reference/hat-smith.jpg",
    "meshHash": "279fab031860c969"
+  },
+  "hat-soldier": {
+   "id": "hat-soldier",
+   "kind": "prop",
+   "variants": [
+    {
+     "file": "models/hat-soldier/v0.glb",
+     "tris": 404,
+     "bounds": {
+      "min": [-0.105, 0.0021, -0.107],
+      "max": [0.105, 0.2258, 0.1014]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/hat-soldier/v1.glb",
+     "tris": 332,
+     "bounds": {
+      "min": [-0.105, 0.0021, -0.107],
+      "max": [0.105, 0.1749, 0.1014]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Hat (soldier)",
+   "attach": "hat",
+   "source": "art/assets/settlers/hats/hat-soldier.py",
+   "reference": "art/reference/hat-soldier.jpg",
+   "meshHash": "0e57bf6dd8950605"
   },
   "hat-stonecutter": {
    "id": "hat-stonecutter",
@@ -12348,6 +12632,625 @@
    "meshHash": "ac97a6ee79c709d0",
    "maxStage": 5
   },
+  "raider-camp": {
+   "id": "raider-camp",
+   "kind": "building",
+   "size": "small",
+   "variants": [
+    {
+     "file": "models/raider-camp/v0.glb",
+     "tris": 4830,
+     "bounds": {
+      "min": [-1.3696, -0.0281, -1.3368],
+      "max": [1.3815, 1.9544, 1.1723]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.475, 0.0, 0.5],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.525, 0.0, 0.975],
+       "yaw": 0.0
+      },
+      "socket_glow_0": {
+       "pos": [0.1, 0.0, 0.1],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.675, 0.02, 0.31],
+       "yaw": 0.0
+      },
+      "socket_out_1": {
+       "pos": [-0.325, 0.02, 0.31],
+       "yaw": 0.0
+      },
+      "socket_out_2": {
+       "pos": [0.025, 0.02, 0.31],
+       "yaw": 0.0
+      },
+      "socket_out_3": {
+       "pos": [-0.675, 0.02, 0.64],
+       "yaw": 0.0
+      },
+      "socket_out_4": {
+       "pos": [-0.325, 0.02, 0.64],
+       "yaw": 0.0
+      },
+      "socket_out_5": {
+       "pos": [0.025, 0.02, 0.64],
+       "yaw": 0.0
+      },
+      "socket_smoke_0": {
+       "pos": [0.1, 0.375, -0.15],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/raider-camp/v1.glb",
+     "tris": 5326,
+     "bounds": {
+      "min": [-1.362, -0.0292, -1.3341],
+      "max": [1.4003, 2.0178, 1.1213]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.475, 0.0, 0.5],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.525, 0.0, 0.975],
+       "yaw": -0.0
+      },
+      "socket_glow_0": {
+       "pos": [-0.1, 0.0, 0.1],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [0.675, 0.02, 0.31],
+       "yaw": -0.0
+      },
+      "socket_out_1": {
+       "pos": [0.325, 0.02, 0.31],
+       "yaw": -0.0
+      },
+      "socket_out_2": {
+       "pos": [-0.025, 0.02, 0.31],
+       "yaw": -0.0
+      },
+      "socket_out_3": {
+       "pos": [0.675, 0.02, 0.64],
+       "yaw": -0.0
+      },
+      "socket_out_4": {
+       "pos": [0.325, 0.02, 0.64],
+       "yaw": -0.0
+      },
+      "socket_out_5": {
+       "pos": [-0.025, 0.02, 0.64],
+       "yaw": -0.0
+      },
+      "socket_smoke_0": {
+       "pos": [-0.1, 0.375, -0.15],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/raider-camp/v2.glb",
+     "tris": 4694,
+     "bounds": {
+      "min": [-1.3256, -0.0292, -1.3324],
+      "max": [1.4004, 1.9075, 1.163]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.475, 0.0, 0.5],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.525, 0.0, 0.975],
+       "yaw": 0.0
+      },
+      "socket_glow_0": {
+       "pos": [0.1, 0.0, 0.1],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.675, 0.02, 0.31],
+       "yaw": 0.0
+      },
+      "socket_out_1": {
+       "pos": [-0.325, 0.02, 0.31],
+       "yaw": 0.0
+      },
+      "socket_out_2": {
+       "pos": [0.025, 0.02, 0.31],
+       "yaw": 0.0
+      },
+      "socket_out_3": {
+       "pos": [-0.675, 0.02, 0.64],
+       "yaw": 0.0
+      },
+      "socket_out_4": {
+       "pos": [-0.325, 0.02, 0.64],
+       "yaw": 0.0
+      },
+      "socket_out_5": {
+       "pos": [0.025, 0.02, 0.64],
+       "yaw": 0.0
+      },
+      "socket_smoke_0": {
+       "pos": [0.1, 0.375, -0.15],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/raider-camp/v3.glb",
+     "tris": 5318,
+     "bounds": {
+      "min": [-1.3794, -0.0291, -1.3381],
+      "max": [1.3959, 2.0291, 1.2528]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.475, 0.0, 0.5],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.525, 0.0, 0.975],
+       "yaw": -0.0
+      },
+      "socket_glow_0": {
+       "pos": [-0.1, 0.0, 0.1],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [0.675, 0.02, 0.31],
+       "yaw": -0.0
+      },
+      "socket_out_1": {
+       "pos": [0.325, 0.02, 0.31],
+       "yaw": -0.0
+      },
+      "socket_out_2": {
+       "pos": [-0.025, 0.02, 0.31],
+       "yaw": -0.0
+      },
+      "socket_out_3": {
+       "pos": [0.675, 0.02, 0.64],
+       "yaw": -0.0
+      },
+      "socket_out_4": {
+       "pos": [0.325, 0.02, 0.64],
+       "yaw": -0.0
+      },
+      "socket_out_5": {
+       "pos": [-0.025, 0.02, 0.64],
+       "yaw": -0.0
+      },
+      "socket_smoke_0": {
+       "pos": [-0.1, 0.375, -0.15],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/raider-camp/v4.glb",
+     "tris": 5334,
+     "bounds": {
+      "min": [-1.4267, -0.0293, -1.3648],
+      "max": [1.3841, 1.9665, 1.1296]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.475, 0.0, 0.5],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.525, 0.0, 0.975],
+       "yaw": 0.0
+      },
+      "socket_glow_0": {
+       "pos": [0.1, 0.0, 0.1],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.675, 0.02, 0.31],
+       "yaw": 0.0
+      },
+      "socket_out_1": {
+       "pos": [-0.325, 0.02, 0.31],
+       "yaw": 0.0
+      },
+      "socket_out_2": {
+       "pos": [0.025, 0.02, 0.31],
+       "yaw": 0.0
+      },
+      "socket_out_3": {
+       "pos": [-0.675, 0.02, 0.64],
+       "yaw": 0.0
+      },
+      "socket_out_4": {
+       "pos": [-0.325, 0.02, 0.64],
+       "yaw": 0.0
+      },
+      "socket_out_5": {
+       "pos": [0.025, 0.02, 0.64],
+       "yaw": 0.0
+      },
+      "socket_smoke_0": {
+       "pos": [0.1, 0.375, -0.15],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/raider-camp/v5.glb",
+     "tris": 4878,
+     "bounds": {
+      "min": [-1.3195, -0.0286, -1.3619],
+      "max": [1.3634, 1.9219, 1.2218]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.475, 0.0, 0.5],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.525, 0.0, 0.975],
+       "yaw": -0.0
+      },
+      "socket_glow_0": {
+       "pos": [-0.1, 0.0, 0.1],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [0.675, 0.02, 0.31],
+       "yaw": -0.0
+      },
+      "socket_out_1": {
+       "pos": [0.325, 0.02, 0.31],
+       "yaw": -0.0
+      },
+      "socket_out_2": {
+       "pos": [-0.025, 0.02, 0.31],
+       "yaw": -0.0
+      },
+      "socket_out_3": {
+       "pos": [0.675, 0.02, 0.64],
+       "yaw": -0.0
+      },
+      "socket_out_4": {
+       "pos": [0.325, 0.02, 0.64],
+       "yaw": -0.0
+      },
+      "socket_out_5": {
+       "pos": [-0.025, 0.02, 0.64],
+       "yaw": -0.0
+      },
+      "socket_smoke_0": {
+       "pos": [-0.1, 0.375, -0.15],
+       "yaw": -0.0
+      }
+     }
+    }
+   ],
+   "name": "Raiders' camp",
+   "whole": true,
+   "no_windows": true,
+   "effects": {
+    "smoke_0": {
+     "kind": "hearth",
+     "rate": 1.5
+    },
+    "glow_0": {
+     "radius": 1.4
+    }
+   },
+   "source": "art/assets/buildings/raider-camp.py",
+   "reference": "art/reference/raider-camp.jpg",
+   "meshHash": "75ddda43f49c9522",
+   "maxStage": 5
+  },
+  "raider-camp-burnt": {
+   "id": "raider-camp-burnt",
+   "kind": "building",
+   "size": "small",
+   "variants": [
+    {
+     "file": "models/raider-camp-burnt/v0.glb",
+     "tris": 3226,
+     "bounds": {
+      "min": [-1.3543, -0.0285, -1.3368],
+      "max": [1.3544, 0.8078, 1.2089]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.475, 0.0, 0.5],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.525, 0.0, 0.975],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.675, 0.02, 0.31],
+       "yaw": 0.0
+      },
+      "socket_out_1": {
+       "pos": [-0.325, 0.02, 0.31],
+       "yaw": 0.0
+      },
+      "socket_out_2": {
+       "pos": [0.025, 0.02, 0.31],
+       "yaw": 0.0
+      },
+      "socket_out_3": {
+       "pos": [-0.675, 0.02, 0.64],
+       "yaw": 0.0
+      },
+      "socket_out_4": {
+       "pos": [-0.325, 0.02, 0.64],
+       "yaw": 0.0
+      },
+      "socket_out_5": {
+       "pos": [0.025, 0.02, 0.64],
+       "yaw": 0.0
+      },
+      "socket_smoke_0": {
+       "pos": [0.1, 0.15, -0.15],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/raider-camp-burnt/v1.glb",
+     "tris": 3198,
+     "bounds": {
+      "min": [-1.2893, -0.0288, -1.3106],
+      "max": [1.3385, 0.7993, 1.2089]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.475, 0.0, 0.5],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.525, 0.0, 0.975],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [0.675, 0.02, 0.31],
+       "yaw": -0.0
+      },
+      "socket_out_1": {
+       "pos": [0.325, 0.02, 0.31],
+       "yaw": -0.0
+      },
+      "socket_out_2": {
+       "pos": [-0.025, 0.02, 0.31],
+       "yaw": -0.0
+      },
+      "socket_out_3": {
+       "pos": [0.675, 0.02, 0.64],
+       "yaw": -0.0
+      },
+      "socket_out_4": {
+       "pos": [0.325, 0.02, 0.64],
+       "yaw": -0.0
+      },
+      "socket_out_5": {
+       "pos": [-0.025, 0.02, 0.64],
+       "yaw": -0.0
+      },
+      "socket_smoke_0": {
+       "pos": [-0.1, 0.15, -0.15],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/raider-camp-burnt/v2.glb",
+     "tris": 3186,
+     "bounds": {
+      "min": [-1.2993, -0.0282, -1.3012],
+      "max": [1.3434, 0.6749, 1.2089]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.475, 0.0, 0.5],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.525, 0.0, 0.975],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.675, 0.02, 0.31],
+       "yaw": 0.0
+      },
+      "socket_out_1": {
+       "pos": [-0.325, 0.02, 0.31],
+       "yaw": 0.0
+      },
+      "socket_out_2": {
+       "pos": [0.025, 0.02, 0.31],
+       "yaw": 0.0
+      },
+      "socket_out_3": {
+       "pos": [-0.675, 0.02, 0.64],
+       "yaw": 0.0
+      },
+      "socket_out_4": {
+       "pos": [-0.325, 0.02, 0.64],
+       "yaw": 0.0
+      },
+      "socket_out_5": {
+       "pos": [0.025, 0.02, 0.64],
+       "yaw": 0.0
+      },
+      "socket_smoke_0": {
+       "pos": [0.1, 0.15, -0.15],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/raider-camp-burnt/v3.glb",
+     "tris": 3310,
+     "bounds": {
+      "min": [-1.3716, -0.0282, -1.2923],
+      "max": [1.3443, 0.7444, 1.2528]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.475, 0.0, 0.5],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.525, 0.0, 0.975],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [0.675, 0.02, 0.31],
+       "yaw": -0.0
+      },
+      "socket_out_1": {
+       "pos": [0.325, 0.02, 0.31],
+       "yaw": -0.0
+      },
+      "socket_out_2": {
+       "pos": [-0.025, 0.02, 0.31],
+       "yaw": -0.0
+      },
+      "socket_out_3": {
+       "pos": [0.675, 0.02, 0.64],
+       "yaw": -0.0
+      },
+      "socket_out_4": {
+       "pos": [0.325, 0.02, 0.64],
+       "yaw": -0.0
+      },
+      "socket_out_5": {
+       "pos": [-0.025, 0.02, 0.64],
+       "yaw": -0.0
+      },
+      "socket_smoke_0": {
+       "pos": [-0.1, 0.15, -0.15],
+       "yaw": -0.0
+      }
+     }
+    },
+    {
+     "file": "models/raider-camp-burnt/v4.glb",
+     "tris": 3530,
+     "bounds": {
+      "min": [-1.4201, -0.0289, -1.3768],
+      "max": [1.3433, 0.6948, 1.2089]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.475, 0.0, 0.5],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.525, 0.0, 0.975],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.675, 0.02, 0.31],
+       "yaw": 0.0
+      },
+      "socket_out_1": {
+       "pos": [-0.325, 0.02, 0.31],
+       "yaw": 0.0
+      },
+      "socket_out_2": {
+       "pos": [0.025, 0.02, 0.31],
+       "yaw": 0.0
+      },
+      "socket_out_3": {
+       "pos": [-0.675, 0.02, 0.64],
+       "yaw": 0.0
+      },
+      "socket_out_4": {
+       "pos": [-0.325, 0.02, 0.64],
+       "yaw": 0.0
+      },
+      "socket_out_5": {
+       "pos": [0.025, 0.02, 0.64],
+       "yaw": 0.0
+      },
+      "socket_smoke_0": {
+       "pos": [0.1, 0.15, -0.15],
+       "yaw": 0.0
+      }
+     }
+    },
+    {
+     "file": "models/raider-camp-burnt/v5.glb",
+     "tris": 3294,
+     "bounds": {
+      "min": [-1.2988, -0.0285, -1.3565],
+      "max": [1.36, 0.7659, 1.2218]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.475, 0.0, 0.5],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.525, 0.0, 0.975],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [0.675, 0.02, 0.31],
+       "yaw": -0.0
+      },
+      "socket_out_1": {
+       "pos": [0.325, 0.02, 0.31],
+       "yaw": -0.0
+      },
+      "socket_out_2": {
+       "pos": [-0.025, 0.02, 0.31],
+       "yaw": -0.0
+      },
+      "socket_out_3": {
+       "pos": [0.675, 0.02, 0.64],
+       "yaw": -0.0
+      },
+      "socket_out_4": {
+       "pos": [0.325, 0.02, 0.64],
+       "yaw": -0.0
+      },
+      "socket_out_5": {
+       "pos": [-0.025, 0.02, 0.64],
+       "yaw": -0.0
+      },
+      "socket_smoke_0": {
+       "pos": [-0.1, 0.15, -0.15],
+       "yaw": -0.0
+      }
+     }
+    }
+   ],
+   "name": "Burnt raiders' camp",
+   "whole": true,
+   "no_windows": true,
+   "effects": {
+    "smoke_0": {
+     "kind": "hearth",
+     "rate": 0.25
+    }
+   },
+   "source": "art/assets/buildings/raider-camp-burnt.py",
+   "reference": "art/reference/raider-camp-burnt.jpg",
+   "meshHash": "a23324ad7b7a8fdd",
+   "maxStage": 5
+  },
   "reeds": {
    "id": "reeds",
    "kind": "nature",
@@ -13697,6 +14600,10 @@
       "max": [0.1353, 0.53, 0.1148]
      },
      "sockets": {
+      "socket_back": {
+       "pos": [0.0, 0.2506, -0.0819],
+       "yaw": -0.0
+      },
       "socket_carry": {
        "pos": [0.0, 0.1422, 0.0293],
        "yaw": -0.0
@@ -13719,6 +14626,10 @@
       "max": [0.1152, 0.5601, 0.1316]
      },
      "sockets": {
+      "socket_back": {
+       "pos": [0.0, 0.287, -0.0653],
+       "yaw": -0.0
+      },
       "socket_carry": {
        "pos": [0.0, 0.1748, 0.0229],
        "yaw": -0.0
@@ -13741,6 +14652,10 @@
       "max": [0.1437, 0.5501, 0.1877]
      },
      "sockets": {
+      "socket_back": {
+       "pos": [0.0, 0.2669, -0.0676],
+       "yaw": -0.0
+      },
       "socket_carry": {
        "pos": [0.0, 0.3171, 0.1188],
        "yaw": -0.0
@@ -13763,6 +14678,10 @@
       "max": [0.1191, 0.7672, 0.1298]
      },
      "sockets": {
+      "socket_back": {
+       "pos": [0.0169, 0.245, -0.0668],
+       "yaw": 0.2479
+      },
       "socket_carry": {
        "pos": [-0.1155, 0.4615, 0.0106],
        "yaw": 0.2479
@@ -13785,6 +14704,10 @@
       "max": [0.1021, 0.5064, 0.3642]
      },
      "sockets": {
+      "socket_back": {
+       "pos": [0.0, 0.2672, -0.0399],
+       "yaw": -0.0
+      },
       "socket_carry": {
        "pos": [-0.0125, 0.2177, 0.1563],
        "yaw": -0.0
@@ -13807,6 +14730,10 @@
       "max": [0.1077, 0.7335, 0.3138]
      },
      "sockets": {
+      "socket_back": {
+       "pos": [0.0151, 0.2588, -0.0769],
+       "yaw": 0.1944
+      },
       "socket_carry": {
        "pos": [-0.1241, 0.4375, 0.0967],
        "yaw": 0.1944
@@ -13829,6 +14756,10 @@
       "max": [0.1653, 0.5026, 0.2068]
      },
      "sockets": {
+      "socket_back": {
+       "pos": [0.0446, 0.2398, -0.053],
+       "yaw": 0.7
+      },
       "socket_carry": {
        "pos": [-0.09, 0.1682, 0.0835],
        "yaw": 0.7
@@ -13851,6 +14782,10 @@
       "max": [0.1297, 0.5322, 0.3688]
      },
      "sockets": {
+      "socket_back": {
+       "pos": [0.0, 0.2669, -0.0592],
+       "yaw": -0.0
+      },
       "socket_carry": {
        "pos": [0.03, 0.1982, 0.1426],
        "yaw": -0.0
@@ -13873,6 +14808,10 @@
       "max": [0.1172, 0.5681, 0.102]
      },
      "sockets": {
+      "socket_back": {
+       "pos": [0.0, 0.2597, -0.0683],
+       "yaw": -0.0
+      },
       "socket_carry": {
        "pos": [0.0075, 0.1955, 0.0527],
        "yaw": -0.0
@@ -13895,6 +14834,10 @@
       "max": [0.1147, 0.597, 0.1084]
      },
      "sockets": {
+      "socket_back": {
+       "pos": [0.0, 0.2506, -0.0657],
+       "yaw": -0.0
+      },
       "socket_carry": {
        "pos": [0.0, 0.1451, 0.029],
        "yaw": -0.0
@@ -13917,6 +14860,10 @@
       "max": [0.0924, 0.3709, 0.5014]
      },
      "sockets": {
+      "socket_back": {
+       "pos": [0.0018, 0.1963, -0.0152],
+       "yaw": 0.12
+      },
       "socket_carry": {
        "pos": [-0.0171, 0.0665, 0.1207],
        "yaw": 0.12
@@ -13939,6 +14886,10 @@
       "max": [0.1261, 0.5451, 0.3062]
      },
      "sockets": {
+      "socket_back": {
+       "pos": [-0.0101, 0.2634, -0.0672],
+       "yaw": -0.15
+      },
       "socket_carry": {
        "pos": [-0.0201, 0.229, 0.1022],
        "yaw": -0.15
@@ -13961,6 +14912,10 @@
       "max": [0.1119, 0.527, 0.2977]
      },
      "sockets": {
+      "socket_back": {
+       "pos": [0.0, 0.2575, -0.0623],
+       "yaw": -0.0
+      },
       "socket_carry": {
        "pos": [-0.0162, 0.2275, 0.1318],
        "yaw": -0.0
@@ -13983,6 +14938,10 @@
       "max": [0.1007, 0.5824, 0.271]
      },
      "sockets": {
+      "socket_back": {
+       "pos": [0.0, 0.2722, -0.0451],
+       "yaw": -0.0
+      },
       "socket_carry": {
        "pos": [0.0, 0.1664, 0.1719],
        "yaw": -0.0
@@ -14005,6 +14964,10 @@
       "max": [0.0981, 0.5425, 0.0894]
      },
      "sockets": {
+      "socket_back": {
+       "pos": [0.0109, 0.2575, -0.0719],
+       "yaw": 0.15
+      },
       "socket_carry": {
        "pos": [-0.1249, 0.3567, 0.0058],
        "yaw": 0.15
@@ -14027,6 +14990,10 @@
       "max": [0.1228, 0.3922, 0.2737]
      },
      "sockets": {
+      "socket_back": {
+       "pos": [0.0025, 0.1687, -0.021],
+       "yaw": 0.12
+      },
       "socket_carry": {
        "pos": [-0.0075, -0.0259, 0.1247],
        "yaw": 0.12
@@ -14049,6 +15016,10 @@
       "max": [0.1477, 0.5192, 0.2103]
      },
      "sockets": {
+      "socket_back": {
+       "pos": [-0.0016, 0.2548, -0.0586],
+       "yaw": -0.0277
+      },
       "socket_carry": {
        "pos": [-0.0116, 0.1795, 0.1222],
        "yaw": -0.0277
@@ -14087,7 +15058,7 @@
    ],
    "source": "art/assets/settlers/settler-pose.py",
    "reference": "art/reference/settler-pose.jpg",
-   "meshHash": "899cc551d5dae2cc"
+   "meshHash": "32289f8a32b71bb4"
   },
   "sheep-farm": {
    "id": "sheep-farm",
@@ -14376,6 +15347,35 @@
    "reference": "art/reference/sheep-farm.jpg",
    "meshHash": "92aa07ae6345fa2e",
    "maxStage": 5
+  },
+  "shield-round": {
+   "id": "shield-round",
+   "kind": "prop",
+   "variants": [
+    {
+     "file": "models/shield-round/v0.glb",
+     "tris": 292,
+     "bounds": {
+      "min": [-0.1, -0.1, -0.0508],
+      "max": [0.1, 0.1, 0.009]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/shield-round/v1.glb",
+     "tris": 340,
+     "bounds": {
+      "min": [-0.1, -0.1, -0.0508],
+      "max": [0.1, 0.1, 0.009]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Shield (round)",
+   "attach": "back",
+   "source": "art/assets/settlers/tools/shield-round.py",
+   "reference": "art/reference/shield-round.jpg",
+   "meshHash": "7aa696a33431bb0b"
   },
   "smelter": {
    "id": "smelter",
@@ -16789,6 +17789,35 @@
    "reference": "art/reference/tool-hammer.jpg",
    "meshHash": "5a2608482d0764f6"
   },
+  "tool-horn": {
+   "id": "tool-horn",
+   "kind": "prop",
+   "variants": [
+    {
+     "file": "models/tool-horn/v0.glb",
+     "tris": 260,
+     "bounds": {
+      "min": [-0.0418, -0.1066, -0.1078],
+      "max": [0.0418, 0.0755, 0.1585]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tool-horn/v1.glb",
+     "tris": 260,
+     "bounds": {
+      "min": [-0.0418, -0.1158, -0.1078],
+      "max": [0.0418, 0.0755, 0.1617]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Tool (horn)",
+   "attach": "tool",
+   "source": "art/assets/settlers/tools/tool-horn.py",
+   "reference": "art/reference/tool-horn.jpg",
+   "meshHash": "6546845c6cb08f8d"
+  },
   "tool-paddle": {
    "id": "tool-paddle",
    "kind": "prop",
@@ -16962,6 +17991,35 @@
    "source": "art/assets/settlers/tools/tool-spade.py",
    "reference": "art/reference/tool-spade.jpg",
    "meshHash": "e03722c048e82561"
+  },
+  "tool-spear": {
+   "id": "tool-spear",
+   "kind": "prop",
+   "variants": [
+    {
+     "file": "models/tool-spear/v0.glb",
+     "tris": 96,
+     "bounds": {
+      "min": [-0.025, -0.535, -0.015],
+      "max": [0.025, 0.165, 0.015]
+     },
+     "sockets": {}
+    },
+    {
+     "file": "models/tool-spear/v1.glb",
+     "tris": 112,
+     "bounds": {
+      "min": [-0.035, -0.535, -0.015],
+      "max": [0.035, 0.165, 0.015]
+     },
+     "sockets": {}
+    }
+   ],
+   "name": "Tool (spear)",
+   "attach": "tool",
+   "source": "art/assets/settlers/tools/tool-spear.py",
+   "reference": "art/reference/tool-spear.jpg",
+   "meshHash": "e714f8e482585654"
   },
   "tool-tongs": {
    "id": "tool-tongs",

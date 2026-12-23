@@ -57,6 +57,13 @@ describe('soldier warnings', () => {
     expect(postProblem(spare, army(spare))!.text).not.toContain('land');
   });
 
+  it('says whether food is gone or porters are not bringing it', () => {
+    const detail = (foodInTown: boolean) =>
+      soldierAlerts(army(post({ desertsIn: 3, foodInTown })), nothing)[0]!.detail;
+    expect(detail(true)).toContain('porters');
+    expect(detail(false)).toContain('Bring food');
+  });
+
   it('says why a watchtower stands empty', () => {
     const empty = post({ soldiers: 0, holding: false });
     const detail = (...others: PostSnapshot[]) => soldierAlerts(army(empty, ...others), nothing)[0]!.detail;

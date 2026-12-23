@@ -11,7 +11,7 @@ frame (parts/settler.py: same parts, same order, so the same topology) and write
   models/settler/v<k>_vat_pos.bin   object-space positions  } raw little-endian RGBA16F (half floats),
   models/settler/v<k>_vat_nrm.bin   object-space normals    } width = glTF vertex count, one row per frame,
                                                               row-major; pos A = 1, nrm A = 0
-  models/settler/vat.json           clips, and per variant per row the `tool`, `carry`, `hat` sockets
+  models/settler/vat.json           clips, and per variant per row the `tool`, `carry`, `hat`, `back` sockets
                                     as [px, py, pz, qx, qy, qz, qw] in glTF axes and world units
 
 Vertex i of the texture is vertex i of the glTF POSITION accessor. --sheet renders a strip of frames
@@ -41,6 +41,8 @@ CLIPS = [  # name, pose fn of t in [0,1), frames, fps, loop, world units travell
     ("work-tend",   S.pose_tend,       20, 8,  True, 0.0),
     ("work-mow",    S.pose_mow,        14, 10, True, 0.0),
     ("work-saw",    S.pose_saw,        10, 10, True, 0.0),
+    ("stand-guard", S.pose_stand_guard, 24, 6, True, 0.0),
+    ("march",       S.pose_march,      16, 16, True, 4 * .13 * build.SCALE),
 ]
 P = Matrix(((1, 0, 0), (0, 0, 1), (0, -1, 0)))   # Blender (z up) -> glTF (y up)
 
@@ -99,7 +101,7 @@ def bake(meta, v, out):
         want = Vector((gnrm[g][0], -gnrm[g][2], gnrm[g][1]))
         cands = [(-1, bv.normal)] + [(f.index, f.normal) for f in bv.link_faces]
         pick.append(max(cands, key=lambda c: c[1].dot(want))[0])
-    rows_p, rows_n, socks = [], [], {"tool": [], "carry": [], "hat": []}
+    rows_p, rows_n, socks = [], [], {"tool": [], "carry": [], "hat": [], "back": []}
     clips, row = [], 0
     for name, fn, frames, fps, loop, travel in CLIPS:
         clips.append({"name": name, "firstRow": row, "frames": frames, "fps": fps, "loop": loop,
@@ -193,7 +195,8 @@ def run(meta, out, sheet_dir=None):
                      "nrm": "object-space normal; A = 0"},
           "sockets": "per variant, per row: [px, py, pz, qx, qy, qz, qw], glTF axes, world units. "
                      "tool = right-hand grip (attach tool-* props as they are: handle +y, edge +z); "
-                     "carry = bottom centre of a good held in both hands; hat = where hat-* props sit",
+                     "carry = bottom centre of a good held in both hands; hat = where hat-* props sit; "
+                     "back = between the shoulder blades, for a slung shield (its painted face backwards)",
           "clips": None, "variants": []}
     for v in range(meta["variants"]):
         clips, var = bake(meta, v, out)

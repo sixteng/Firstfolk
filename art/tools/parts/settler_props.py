@@ -4,6 +4,7 @@ hat(p, kind, rng, v):  origin = the settler socket `hat` (head centre + HAT_Z, a
     The inside must be at least parts.settler.HAT_R wide at its band, HAT_LIFT above the origin.
     Every hat carries a player-colour part (band, trim or the whole cap) so the owner reads in a crowd.
 tool(p, kind, rng, v): origin = the right-hand grip, handle along +z, the working edge toward -y.
+shield(p, kind, rng, v): origin = its inner side, against the wearer's back, the painted face toward +y.
 """
 import math
 from mathutils import Vector
@@ -12,6 +13,7 @@ from kit import C, mix, mul
 from parts.settler import HAT_R, HAT_LIFT, mark, since, clean  # noqa: F401 (clean is used by hat assets)
 
 PLAYER = C["p_blue"]   # any player colour; the game tints _PLAYER parts with the owner's colour
+SPEAR_BUTT = .33       # spear butt below the grip: just under the hand's height at rest, so it never digs in
 W = 0.0                # no wobble: hats and tools are small and ride on animated settlers
 
 
@@ -113,6 +115,37 @@ def _hat(p, kind, r, v):
         _band(p, HAT_R + .022, .022, .03)
         if v % 2:  # soot smudge stripe over the crown
             p.limb((-.06, -.08, .075), (.05, .07, .075), .02, .02, seg=5, colour=C["soot"])
+    elif kind == "soldier":     # iron kettle helmet: round dome, sloping brim, player-colour band and plume
+        steel = mix(C["iron_bar"], C["iron_light"], j(.3, .6))
+        # sits high and tipped back a little, so the eyes show from the game camera
+        p.sphere(HAT_R + .038, loc=(0, .008, .022), scale=(1, 1.04, .84), colour=steel, u=12, vv=8)
+        p.cyl(HAT_R + .078, HAT_R + .03, .04, loc=(0, .008, .022), rot=(-.12, 0, 0), seg=16, colour=mul(steel, .8))
+        _band(p, HAT_R + .041, .032, .056, seg=14)
+        top = .155
+        if v % 2 == 0:  # plume: stands up, then falls back
+            p.cyl(.026, .02, .03, loc=(0, 0, top), seg=8, colour=C["iron"])
+            pts = [((0, 0, top), .024), ((0, .012, top + .08), .044), ((0, .06, top + .125), .05),
+                   ((0, .125, top + .1), .042), ((0, .175, top + .02), .012)]
+            for (a, ra), (b, rb) in zip(pts, pts[1:]):
+                p.limb(a, b, ra, rb, seg=7, colour=PLAYER)
+        else:           # brush crest from brow to nape
+            n = 6
+            arc = [(-1.0 + 2.1 * i / n) for i in range(n + 1)]
+            lo = [(-.02, .15 * math.sin(a), .02 + .125 * math.cos(a)) for a in arc]
+            hi = [(-.02, .225 * math.sin(a), .02 + .205 * math.cos(a)) for a in arc]
+            p.prism(lo + hi[::-1], (.04, 0, 0), PLAYER)
+    elif kind == "guard":       # watchman's wool hood: open face, player-colour hem, a soft peak falling back
+        wool = mix(C["tunic_green"], C["trousers"], j(.55, .75)) if v % 2 == 0 else mix(C["sack_tie"], C["trousers"], j(.3, .5))
+        tail = (.0, .05) if v % 2 == 0 else (.05, -.02)      # the peak hangs down, or sticks out a little
+        hc = Vector((0, 0, -HAT_LIFT + .02))     # the head's centre in this frame
+        p.sphere(.187, loc=hc + Vector((0, .05, .005)), scale=(1.05, 1, 1.03), colour=wool, u=14, vv=9)
+        p.limb(hc + Vector((0, .08, .12)), hc + Vector((0, .22, .1)), .11, .055, seg=8, colour=wool)
+        p.limb(hc + Vector((0, .21, .105)), hc + Vector((0, .27 + tail[0], -.03 - tail[1])), .055, .018, seg=7, colour=mul(wool, .88))
+        n = 12                                    # hem around the face
+        ring = [hc + Vector((.172 * math.sin(i / n * math.tau), -.05, .005 + .172 * math.cos(i / n * math.tau)))
+                for i in range(n)]
+        for i in range(n):
+            p.limb(ring[i], ring[(i + 1) % n], .019, .019, seg=5, colour=PLAYER)
     else:
         raise ValueError(kind)
 
@@ -223,8 +256,57 @@ def tool(p, kind, r, v):
         p.cyl(.03, .03, .06, loc=(0, 0, L * .7), rot=(0, math.pi / 2, 0), seg=8, colour=C["iron_light"])    # rivet
         if v % 2:  # gripping a bar of iron
             p.box((.03, .16, .03), loc=(0, -.12, L + .01), colour=C["iron_bar"], bevel=.006, wobble=W)
+    elif kind == "spear":   # 1.4 long, gripped low. The head is at -z, like the scythe's blade: tools hang
+        # handle-down from the hand, so at rest the spear stands head up with its butt just off the ground.
+        butt, tip = SPEAR_BUTT, SPEAR_BUTT - 1.4
+        L = .2
+        p.limb((0, 0, butt), (0, 0, tip + L), .021, .018, seg=6, colour=wood)
+        p.limb((0, 0, butt), (0, 0, butt - .06), .024, .024, seg=6, colour=C["iron"])          # shoe
+        p.limb((0, 0, tip + L + .07), (0, 0, tip + L - .03), .03, .024, seg=6, colour=C["iron"])   # socket
+        p.limb((0, 0, .07), (0, 0, -.07), .025, .025, seg=6, colour=C["leather"])                 # grip wrap
+        steel = mix(C["iron_bar"], C["iron_light"], .75)
+        w, m = (.05, .62) if v % 2 == 0 else (.042, .75)      # leaf blade, or a narrower one with lugs
+        p.prism([(0, -.014, tip), (-w, -.014, tip + L * m), (-.015, -.014, tip + L), (.015, -.014, tip + L),
+                 (w, -.014, tip + L * m)], (0, .028, 0), steel)
+        if v % 2:
+            p.limb((-.07, 0, tip + L + .03), (.07, 0, tip + L + .03), .013, .013, seg=5, colour=C["iron"])
+    elif kind == "horn":    # watchman's signal horn, held by the middle: bell forward and up, strap hanging
+        bone = mix(C["plaster"], C["hide"], j(.15, .4))
+        curl = .03 * (v % 2)                                  # odd variants curl up more
+        pts = [((0, .17, -.075), .015), ((0, .09, -.02), .024), ((0, .0, .0), .034), ((0, -.1, -.02), .044),
+               ((0, -.19, -.085), .058), ((0, -.24, -.15 - curl), .08)]
+        for i, ((a, ra), (b, rb)) in enumerate(zip(pts, pts[1:])):
+            p.limb(a, b, ra, rb, seg=8, colour=mix(C["boots"], bone, min(1, .35 + .25 * i)))
+        end, d = Vector(pts[-1][0]), (Vector(pts[-1][0]) - Vector(pts[-2][0])).normalized()
+        metal = C["copper"] if v % 2 == 0 else C["iron_light"]
+        p.limb(end - d * .012, end + d * .012, .086, .088, seg=10, colour=metal)              # bell rim
+        p.limb(end + d * .0125, end + d * .014, .066, .066, seg=8, colour=C["soot"])          # the dark mouth
+        p.limb((0, .165, -.07), (0, .2, -.1), .02, .024, seg=6, colour=metal)                 # mouthpiece
+        lth = C["leather"]
+        p.limb((0, .11, -.02), (.0, .05, .13), .011, .011, seg=4, colour=lth)
+        p.limb((0, .05, .13), (0, -.05, .14), .011, .011, seg=4, colour=lth)
+        p.limb((0, -.05, .14), (0, -.12, .01), .011, .011, seg=4, colour=lth)
     else:
         raise ValueError(kind)
+
+
+def shield(p, kind, r, v):
+    """Shield: origin = the middle of its inner side, against the wearer's back; the painted face toward +y."""
+    if kind != "round":
+        raise ValueError(kind)
+    wood = mix(C["plank"], C["plank_dark"], r.uniform(.3, .8))
+    R, back = .2, (-math.pi / 2, 0, 0)      # a cylinder's +z turned to +y
+    p.cyl(R - .01, R - .01, .02, loc=(0, .012, 0), rot=back, seg=16, colour=wood)              # inner boards
+    p.cyl(R, R, .024, loc=(0, .028, 0), rot=back, seg=16, colour=C["iron"])                    # rim
+    p.cyl(R - .022, .07, .03, loc=(0, .052, 0), rot=back, seg=16, colour=PLAYER)               # painted face
+    if v % 2:       # two iron straps across the face
+        for a in (0, math.pi / 2):
+            c, s = math.cos(a + .785), math.sin(a + .785)
+            for sg in (-1, 1):
+                p.limb((sg * c * .18, .042, sg * s * .18), (sg * c * .06, .07, sg * s * .06), .013, .013, seg=4,
+                       colour=C["iron"])
+    p.sphere(.052, loc=(0, .06, 0), scale=(1, .8, 1), colour=C["iron_light"], u=10, vv=6)      # boss
+    p.limb((-.09, -.006, 0), (.09, -.006, 0), .012, .012, seg=4, colour=C["leather"])          # inner strap
 
 
 def _lift(b):
@@ -264,3 +346,20 @@ def front_reference(meta, results, path):
         _lift(b)
         out.append((v, season, b, socks, build.stats(b)))
     build.render_sheet(meta, out, os.path.dirname(path))
+
+
+def turned_reference(matrix):
+    """build.py reference hook for props modelled facing away from the review camera (the spear's head is at -z,
+    a shield faces +y): turn them by matrix, stand them on the ground and render."""
+    def reference(meta, results, path):
+        import os
+        import bmesh
+        import build
+        out = []
+        for v, season, bm, socks, s in results:
+            b = bm.copy()
+            bmesh.ops.rotate(b, cent=(0, 0, 0), matrix=matrix, verts=b.verts[:])
+            _lift(b)
+            out.append((v, season, b, socks, build.stats(b)))
+        build.render_sheet(meta, out, os.path.dirname(path))
+    return reference

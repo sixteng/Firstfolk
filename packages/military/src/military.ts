@@ -320,7 +320,9 @@ function feed(s: MilitaryState, ctx: Ctx, post: number, ask: boolean): void {
     const { food: eat, larder } = ctx.config;
     const network = net(ctx).networkOf(p.site);
     const inStock = eat.find((g) => net(ctx).stock(network, g) > 0);
-    const want = (assigned(s, post) + p.recruit) * larder;
+    // A watchtower fills up for the soldiers it wants, so the first ones don't come to an empty larder.
+    const eaters = assigned(s, post) + p.recruit;
+    const want = (p.type === 'watchtower' ? Math.max(p.wanted, eaters) : eaters) * larder;
     // What they wait for is out, or nobody is here to eat it: take the order back.
     const stale = inStock !== undefined && net(ctx).stock(network, p.foodOrder) <= 0;
     if (p.foodAsked > 0 && (stale || want === 0))
@@ -464,10 +466,12 @@ export interface PostSnapshot {
   wanted: number;
   /** A watchtower with enough soldiers: the land around it is the player's. */
   holding: boolean;
-  /** Units of food here and ticks it lasts them, 0 = hungry. Left out while nobody is here or meals are off. */
+  /** Units of food here and ticks it lasts the soldiers here, 0 = hungry. Left out while there is neither, or meals are off. */
   food?: { units: number; ticks: number };
   /** Hungry: dawns until the next one deserts. Left out while they are fed. */
   desertsIn?: number;
+  /** While hungry: whether its network has food in store, so that only porters are missing. */
+  foodInTown?: boolean;
   /** The network that supplies it, -1 if none. */
   network: number;
   /** Barracks: weapons here, and what its next recruit waits for. */
@@ -503,10 +507,13 @@ function postSnapshot(s: MilitaryState, ctx: Ctx, id: number): PostSnapshot {
     holding: p.type === 'watchtower' && soldiers >= ctx.config.towerHold,
     network: net(ctx).networkOf(p.site),
   };
-  if (ctx.config.meals && soldiers > 0) {
+  if (ctx.config.meals && (soldiers > 0 || p.food > 0)) {
     const ticks = p.fedTicks + p.food * ctx.config.mealTicks;
-    out.food = { units: p.food, ticks: Math.floor(ticks / soldiers) };
-    if (hungry(ctx, p, soldiers)) out.desertsIn = Math.max(1, ctx.config.desertDays - p.hungryDays);
+    out.food = { units: p.food, ticks: Math.floor(ticks / Math.max(1, soldiers)) };
+    if (hungry(ctx, p, soldiers)) {
+      out.desertsIn = Math.max(1, ctx.config.desertDays - p.hungryDays);
+      out.foodInTown = ctx.config.food.some((g) => net(ctx).stock(out.network, g) > 0);
+    }
   }
   if (p.type === 'barracks') {
     out.weapons = p.weapons;
