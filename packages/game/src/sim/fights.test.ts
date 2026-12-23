@@ -149,7 +149,7 @@ describe('soldiers against raiders', () => {
       expect(after).toBeLessThanOrEqual(count);
       ask(c, `move-soldiers ${away}; step 2; enter-post -1 ${ids(c).join(' ')}; step 2`);
       expect(wounds()).toBe(after);
-      expect(raiders(c).band!.hits).toBe(0);
+      expect(raiders(c).band!.hits.every((h) => h === 0)).toBe(true);
     }
     // 12 chances of about one in two.
     expect(hits).toBeGreaterThan(0);

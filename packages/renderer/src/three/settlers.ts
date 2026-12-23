@@ -11,6 +11,7 @@ import type { Lanterns } from './lanternEffects';
 import {
   carriesLantern,
   freeHand,
+  isWalk,
   lanternHand,
   PLACEHOLDER_HAND,
   settlerToWorld,
@@ -30,7 +31,7 @@ export interface SettlerPose {
   yaw: number;
   /** Animation clip: idle, walk, walk-carry, work, work-hammer. */
   clip: string;
-  /** How far into the clip, in loops (only the fraction counts). */
+  /** How far into the clip, in loops (only the fraction counts, except in a one-off clip: that ends at 1). */
   phase: number;
   /** A stable number for this settler: picks the body variant and prop variants. */
   look: number;
@@ -41,17 +42,21 @@ export interface SettlerPose {
   /** Prop ids from the manifest's `props`. */
   hat?: string;
   tool?: string;
+  back?: string;
+  /** Never carries a lantern at night: raiders come in the dark. */
+  unlit?: boolean;
 }
 
 /**
  * How a job's worker looks at work: its work clip, hat, tool, and the good it
  * handles in that clip (the miller's sack), if the job names one.
  */
-export function workDress(job: JobSpec): Pick<SettlerPose, 'clip' | 'hat' | 'tool' | 'good'> {
+export function workDress(job: JobSpec): Pick<SettlerPose, 'clip' | 'hat' | 'tool' | 'back' | 'good'> {
   return {
     clip: job.work ?? 'work',
     ...(job.hat !== undefined ? { hat: job.hat } : {}),
     ...(job.tool !== undefined ? { tool: job.tool } : {}),
+    ...(job.back !== undefined ? { back: job.back } : {}),
     ...(job.carry !== undefined ? { good: job.carry } : {}),
   };
 }
@@ -64,6 +69,7 @@ export function workDress(job: JobSpec): Pick<SettlerPose, 'clip' | 'hat' | 'too
 const DEFAULT_LOOPS: Record<string, { seconds: number; units: number }> = {
   idle: { seconds: 2, units: 0 },
   walk: { seconds: 1, units: 0.26 },
+  march: { seconds: 1, units: 0.26 },
   'walk-carry': { seconds: 1, units: 0.22 },
   work: { seconds: 1.25, units: 0 },
   'work-hammer': { seconds: 0.9, units: 0 },
@@ -197,7 +203,7 @@ export class Settlers {
     this.m.compose(this.v.set(p.x, p.y, p.z), this.q, this.size);
     if (this.vat) this.addAnimated(p);
     else this.addPlaceholder(p);
-    if (this.lanterns?.wants(p.x, p.z) && carriesLantern(p.role, p.clip)) this.addLantern(p);
+    if (!p.unlit && this.lanterns?.wants(p.x, p.z) && carriesLantern(p.role, p.clip)) this.addLantern(p);
   }
 
   private readonly hand = { x: 0, y: 0, z: 0 };
@@ -207,7 +213,7 @@ export class Settlers {
 
   /** The lantern in a hand: see lanternHand. */
   private addLantern(p: SettlerPose): void {
-    const walking = p.clip.startsWith('walk');
+    const walking = isWalk(p.clip);
     let [hx, hy, hz] = PLACEHOLDER_HAND;
     const vat = this.vat;
     if (vat) {
@@ -250,6 +256,7 @@ export class Settlers {
     for (const [prop, name] of [
       [p.hat, 'hat'],
       [p.tool, 'tool'],
+      [p.back, 'back'],
     ] as const) {
       if (!prop) continue;
       const files = this.manifest.props?.[prop];
@@ -274,7 +281,7 @@ export class Settlers {
       this.used.add(key);
       pool.begin(model);
     }
-    const pose = p.clip.startsWith('walk')
+    const pose = isWalk(p.clip)
       ? POSE_WALK
       : p.clip.startsWith('work') || p.clip === 'attack'
         ? POSE_WORK

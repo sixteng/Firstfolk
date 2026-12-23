@@ -202,6 +202,26 @@ const SQUAD_SPOTS: readonly (readonly [number, number])[] = [
 ];
 const NO_SPOT = [0, 0] as const;
 
+/** A walker's look (body and prop variants), from its id. */
+const lookOfWalker = (id: number): number => Math.imul(id + 1, 2654435761) >>> 8;
+
+/** Fighters step up to each other until they are this far apart: a spear's reach, in world units. */
+const FIGHT_REACH = 1;
+/** They look this far for someone to face. */
+const FIGHT_SIGHT = 5;
+/** The fallen lie there this long after they fell. */
+const FALLEN_MS = 2500;
+
+/** A raider or soldier who fell: drawn where they stood for a while. */
+interface Fallen {
+  id: number;
+  squad: 'raider' | 'soldier';
+  x: number;
+  z: number;
+  yaw: number;
+  at: number;
+}
+
 interface Walker {
   fromX: number;
   fromZ: number;
@@ -219,11 +239,17 @@ interface Walker {
   travelled: number;
   lastX: number;
   lastZ: number;
+  /** Where it was drawn last: beside its tile's middle, or stepped up to its foe. */
+  drawnX: number;
+  drawnZ: number;
   /** A trade caravan: a leader with a pack donkey, not a porter. */
   caravan: boolean;
   /** The job of a raider or soldier: they walk as a loose group. Null for everyone else. */
   squad: 'raider' | 'soldier' | null;
   fighting: boolean;
+  /** Raiders and soldiers: their wounds, and when the latest came (view time). */
+  hits: number;
+  hitAt: number;
   /**
    * When a snapshot moved it more than one tile (a fast game), the tiles in
    * between, round any building: a straight line could cut through one.
@@ -312,6 +338,7 @@ export class Entities {
   readonly timing = { buildings: 0, effects: 0, settlers: 0 };
   private readonly settlers: Settlers;
   private readonly walkers = new Map<number, Walker>();
+  private fallen: Fallen[] = [];
   private frame: FrameSnapshot | null = null;
   private serial = 0;
   private readonly m = new THREE.Matrix4();
@@ -497,9 +524,15 @@ export class Entities {
     this.serial++;
     this.track(frame.porters, false, now);
     this.track(frame.caravans, true, now);
-    this.track(frame.raiders, false, now, 'raider', frame.raidersFight);
+    this.track(frame.raiders, false, now, 'raider', frame.raidersState);
     this.track(frame.soldiers, false, now, 'soldier');
-    for (const [id, w] of this.walkers) if (w.seen !== this.serial) this.walkers.delete(id);
+    for (const [id, w] of this.walkers) {
+      if (w.seen === this.serial) continue;
+      this.walkers.delete(id);
+      // Gone in the middle of a fight: they fell.
+      if (w.squad && w.fighting)
+        this.fallen.push({ id, squad: w.squad, x: w.drawnX, z: w.drawnZ, yaw: w.yaw, at: now });
+    }
     // Cached walks hold while the buildings stand where they did.
     const places: number[] = [];
     for (const list of [frame.buildings, frame.houses, frame.depots])
@@ -519,15 +552,17 @@ export class Entities {
     caravan: boolean,
     now: number,
     squad: Walker['squad'] = null,
-    allFight = false,
+    states?: Int32Array,
   ): void {
     if (!porters) return;
     for (let i = 0; i + 3 < porters.length; i += 4) {
       const col = porters[i]!;
       const row = porters[i + 1]!;
-      // Soldiers carry nothing to see: theirs says whether they fight.
+      // Soldiers carry nothing to see: that place holds their state (see FrameSnapshot.soldiers).
       const good = squad === 'soldier' ? -1 : porters[i + 2]!;
-      const fighting = squad === 'soldier' ? porters[i + 2] === 1 : allFight;
+      const state = squad === 'soldier' ? porters[i + 2]! : (states?.[i / 4] ?? 0);
+      const fighting = (state & 1) === 1;
+      const hits = state >> 1;
       const id = porters[i + 3]!;
       const p = offsetToWorld(col, row);
       let w = this.walkers.get(id);
@@ -551,6 +586,10 @@ export class Entities {
           caravan,
           squad,
           fighting,
+          hits,
+          hitAt: -Infinity,
+          drawnX: p.x,
+          drawnZ: p.y,
           walk: null,
         };
         this.walkers.set(id, w);
@@ -585,6 +624,8 @@ export class Entities {
       }
       w.good = good;
       w.fighting = fighting;
+      if (hits > w.hits) w.hitAt = now;
+      w.hits = hits;
       w.seen = this.serial;
     }
   }
@@ -1256,31 +1297,89 @@ export class Entities {
         continue;
       }
       const job = w.squad ? this.job(w.squad) : porterJob;
-      const clip =
-        w.fighting && !walking
+      const fights = w.fighting && !walking;
+      const flinch =
+        fights && job.hit !== undefined && now - w.hitAt < this.settlers.loop(job.hit).seconds * 1000;
+      const clip = flinch
+        ? job.hit!
+        : fights
           ? (job.fight ?? job.work ?? 'idle')
           : walking
             ? good !== undefined
               ? 'walk-carry'
-              : 'walk'
+              : (job.walk ?? 'walk')
             : 'idle';
       const loop = this.settlers.loop(clip);
       // Raiders and soldiers share a tile: each keeps a place of their own around its middle.
       const spot = w.squad ? SQUAD_SPOTS[id % SQUAD_SPOTS.length]! : NO_SPOT;
-      const px = x + spot[0];
-      const pz = z + spot[1];
+      let px = x + spot[0];
+      let pz = z + spot[1];
+      if (fights) [px, pz] = this.faceFoe(w, px, pz);
+      // Step up to a foe and back, rather than jump.
+      if (w.squad && !walking) {
+        px = w.drawnX + (px - w.drawnX) * 0.15;
+        pz = w.drawnZ + (pz - w.drawnZ) * 0.15;
+      }
+      w.drawnX = px;
+      w.drawnZ = pz;
       this.settlers.add({
         x: px,
         y: this.groundAt(px, pz),
         z: pz,
         yaw: w.yaw,
         clip,
-        phase: loop.units > 0 ? w.travelled / loop.units : now / 1000 / loop.seconds + (id % 97) * 0.37,
-        look: Math.imul(id + 1, 2654435761) >>> 8,
+        phase: flinch
+          ? (now - w.hitAt) / 1000 / loop.seconds
+          : loop.units > 0
+            ? w.travelled / loop.units
+            : now / 1000 / loop.seconds + (id % 97) * 0.37,
+        look: lookOfWalker(id),
         role: w.squad ? 'worker' : 'porter',
         good,
         hat: job.hat,
         tool: good === undefined ? job.tool : undefined,
+        back: job.back,
+        unlit: w.squad === 'raider',
+      });
+    }
+    this.drawFallen(now);
+  }
+
+  /** Turn a fighter to the nearest foe. Returns where they stand to reach them. */
+  private faceFoe(w: Walker, x: number, z: number): [number, number] {
+    let near = FIGHT_SIGHT;
+    let foe: Walker | null = null;
+    for (const o of this.walkers.values()) {
+      if (!o.squad || o.squad === w.squad || !o.fighting) continue;
+      const d = Math.hypot(o.lastX - x, o.lastZ - z);
+      if (d < near) [near, foe] = [d, o];
+    }
+    if (!foe || near < 1e-3) return [x, z];
+    const [dx, dz] = [foe.lastX - x, foe.lastZ - z];
+    w.yaw = Math.atan2(dx, dz);
+    // Each goes half of the way.
+    const step = Math.max(0, near - FIGHT_REACH) / 2 / near;
+    return [x + dx * step, z + dz * step];
+  }
+
+  /** Those who fell in a fight go down, and lie there for a while. */
+  private drawFallen(now: number): void {
+    this.fallen = this.fallen.filter((f) => now - f.at < FALLEN_MS && this.job(f.squad).fall !== undefined);
+    for (const f of this.fallen) {
+      const job = this.job(f.squad);
+      this.settlers.add({
+        x: f.x,
+        y: this.groundAt(f.x, f.z),
+        z: f.z,
+        yaw: f.yaw,
+        clip: job.fall!,
+        phase: (now - f.at) / 1000 / this.settlers.loop(job.fall!).seconds,
+        look: lookOfWalker(f.id),
+        role: 'worker',
+        hat: job.hat,
+        tool: job.tool,
+        back: job.back,
+        unlit: true,
       });
     }
   }
@@ -1319,6 +1418,7 @@ export class Entities {
       ...(fig.good !== undefined ? { good: fig.good } : {}),
       hat: job.hat,
       tool: job.tool,
+      back: job.back,
     });
   }
 

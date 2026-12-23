@@ -230,8 +230,8 @@ export interface RaidersSnapshot {
     goods: Goods[];
     /** Raiders there now, who would defend it. */
     raiders: number;
-    /** Wounds they have between them. */
-    hits: number;
+    /** The wounds of each. */
+    hits: number[];
     fighting: boolean;
     /** Soldiers are burning it down: how far along, in percent. */
     burning?: number;
@@ -245,8 +245,8 @@ export interface RaidersSnapshot {
   band?: {
     state: (typeof STATE_NAMES)[number];
     raiders: number;
-    /** Wounds they have between them. */
-    hits: number;
+    /** The wounds of each. */
+    hits: number[];
     fighting: boolean;
     /** The store they are after. */
     site: number;
@@ -770,8 +770,6 @@ function ticksAhead(s: RaidersState, ctx: Ctx, band: Band): number {
   return Math.max(0, Math.ceil(cost / ctx.config.speed));
 }
 
-const wounds = (party: Party): number => party.hits.reduce((n, h) => n + h, 0);
-
 function snapshotOf(s: RaidersState, ctx: Ctx): RaidersSnapshot {
   const { band, camp } = s;
   const out: RaidersSnapshot = {
@@ -790,7 +788,7 @@ function snapshotOf(s: RaidersState, ctx: Ctx): RaidersSnapshot {
       row: camp.row,
       goods: camp.goods.map((g) => ({ ...g })),
       raiders: party?.hits.length ?? 0,
-      hits: party ? wounds(party) : 0,
+      hits: party ? [...party.hits] : [],
       fighting: party?.fight !== undefined,
       ...(camp.burning > 0 ? { burning: Math.floor((camp.burning * 100) / ctx.config.burnTicks) } : {}),
     };
@@ -804,7 +802,7 @@ function snapshotOf(s: RaidersState, ctx: Ctx): RaidersSnapshot {
     out.band = {
       state: STATE_NAMES[band.state]!,
       raiders: band.hits.length,
-      hits: wounds(band),
+      hits: [...band.hits],
       fighting: band.fight !== undefined,
       site: band.site,
       col: band.col,

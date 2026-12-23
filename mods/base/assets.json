@@ -481,6 +481,7 @@
       "hat": "hat-soldier",
       "tool": "tool-spear",
       "back": "shield-round",
+      "walk": "march",
       "work": "stand-guard",
       "fight": "attack",
       "hit": "hit",

@@ -117,6 +117,17 @@ async function fetchBuffer(url: string | null, what: string): Promise<ArrayBuffe
   return r.arrayBuffer();
 }
 
+/** The rows of a clip `phase` loops in (see VatSettler.frame). */
+export function clipFrame(clip: VatClip, phase: number, out: VatFrame): VatFrame {
+  const last = clip.frames - 1;
+  const f = clip.loop ? (phase - Math.floor(phase)) * clip.frames : Math.min(1, Math.max(0, phase)) * last;
+  const i = Math.floor(f);
+  out.row0 = clip.firstRow + i;
+  out.row1 = clip.firstRow + (clip.loop ? (i + 1) % clip.frames : Math.min(last, i + 1));
+  out.frac = f - i;
+  return out;
+}
+
 /** The animated settler: its clips and its variants, ready to draw. */
 export class VatSettler {
   private constructor(
@@ -170,15 +181,13 @@ export class VatSettler {
     return new VatSettler(new Map(json.clips.map((c) => [c.name, c])), variants, textures);
   }
 
-  /** The rows to show for a clip, `phase` loops in (any real; the fraction is what counts). */
+  /**
+   * The rows to show for a clip, `phase` loops in (any real; the fraction is
+   * what counts). A one-off clip plays once from 0 to 1 and holds its last row.
+   */
   frame(clipName: string, phase: number, out: VatFrame = { row0: 0, row1: 0, frac: 0 }): VatFrame {
     const clip = this.clips.get(clipName) ?? this.clips.get('idle') ?? [...this.clips.values()][0]!;
-    const f = (phase - Math.floor(phase)) * clip.frames;
-    const i = Math.floor(f);
-    out.row0 = clip.firstRow + i;
-    out.row1 = clip.firstRow + ((i + 1) % clip.frames);
-    out.frac = f - i;
-    return out;
+    return clipFrame(clip, phase, out);
   }
 
   /**

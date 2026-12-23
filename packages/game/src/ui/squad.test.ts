@@ -40,11 +40,11 @@ const raiders: RaidersSnapshot = {
   strength: 80,
   wounds: 3,
   fleePercent: 50,
-  camp: { col: 60, row: 60, goods: [], raiders: 0, hits: 0, fighting: false },
+  camp: { col: 60, row: 60, goods: [], raiders: 0, hits: [], fighting: false },
   band: {
     state: 'marching',
     raiders: 2,
-    hits: 0,
+    hits: [],
     fighting: false,
     site: 1,
     col: 10,

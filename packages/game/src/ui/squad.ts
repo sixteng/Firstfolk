@@ -91,7 +91,7 @@ export function targetText(
       life: army.wounds - x.hits,
     })),
     raiders: count,
-    hits: (camp ?? band)?.hits ?? 0,
+    hits: ((camp ?? band)?.hits ?? []).reduce((n, h) => n + h, 0),
     strength: raiders!.strength,
     wounds: raiders!.wounds,
     fleePercent: raiders!.fleePercent,

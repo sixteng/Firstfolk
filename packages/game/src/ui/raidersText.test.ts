@@ -13,7 +13,7 @@ const host: RaidersTextHost = {
 const band: NonNullable<RaidersSnapshot['band']> = {
   state: 'gathering',
   raiders: 3,
-  hits: 0,
+  hits: [],
   fighting: false,
   site: 1,
   col: 10,
@@ -23,7 +23,7 @@ const band: NonNullable<RaidersSnapshot['band']> = {
   ticksLeft: 2100,
   loot: [],
 };
-const camp = { col: 50, row: 51, goods: [], raiders: 2, hits: 0, fighting: false };
+const camp = { col: 50, row: 51, goods: [], raiders: 2, hits: [], fighting: false };
 const snap = (over: Partial<RaidersSnapshot>): RaidersSnapshot => ({
   startYear: 4,
   warned: true,

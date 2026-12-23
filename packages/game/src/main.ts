@@ -65,22 +65,45 @@ const SOLDIER_IDS = 7_000_000;
 function soldiersOf(military?: MilitarySnapshot): Int32Array | undefined {
   const out = (military?.men ?? []).filter((x) => x.duty !== undefined);
   if (out.length === 0) return undefined;
-  return Int32Array.from(out.flatMap((x) => [x.col, x.row, x.fighting ? 1 : 0, SOLDIER_IDS + x.id]));
+  return Int32Array.from(
+    out.flatMap((x) => [x.col, x.row, 2 * x.hits + (x.fighting ? 1 : 0), SOLDIER_IDS + x.id]),
+  );
 }
 
 /** The raiders' camp and its band. */
 const CAMP_ID = 8_000_000;
 const RAIDER_IDS = 8_000_001;
 
+const GUARD_IDS = 8_001_000;
+
+/** Those who defend the camp while nobody gathers there, once soldiers fight them. */
+const campFighters = (raiders?: RaidersSnapshot) =>
+  raiders?.camp?.fighting && raiders.band?.state !== 'gathering' ? raiders.camp : undefined;
+
+/** Per raider of `raidersOf`: twice their wounds, plus 1 while fighting. */
+function raidersStateOf(raiders?: RaidersSnapshot): Int32Array {
+  const band = raiders?.band;
+  return Int32Array.from([
+    ...(band?.hits ?? []).map((h) => 2 * h + (band!.fighting ? 1 : 0)),
+    ...(campFighters(raiders)?.hits ?? []).map((h) => 2 * h + 1),
+  ]);
+}
+
 /** Raiders for the renderer, laid out like porters: each shows some of what the band carries. */
 function raidersOf(logistics?: LogisticsSnapshot, raiders?: RaidersSnapshot): Int32Array | undefined {
   const band = raiders?.band;
-  if (!band) return undefined;
-  const carried = band.loot.map((g) => logistics?.goods.indexOf(g.good) ?? -1);
-  const out = new Int32Array(4 * band.raiders);
-  for (let i = 0; i < band.raiders; i++)
-    out.set([band.atCol, band.atRow, carried[i % carried.length] ?? -1, RAIDER_IDS + i], 4 * i);
-  return out;
+  const guards = campFighters(raiders);
+  if (!band && !guards) return undefined;
+  const carried = (band?.loot ?? []).map((g) => logistics?.goods.indexOf(g.good) ?? -1);
+  return Int32Array.from([
+    ...(band?.hits ?? []).flatMap((_, i) => [
+      band!.atCol,
+      band!.atRow,
+      carried[i % carried.length] ?? -1,
+      RAIDER_IDS + i,
+    ]),
+    ...(guards?.hits ?? []).flatMap((_, i) => [guards!.col, guards!.row, -1, GUARD_IDS + i]),
+  ]);
 }
 
 /** Doorstep piles, and the heap of stolen goods at the raiders' camp. */
@@ -281,7 +304,7 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
     porters: logistics?.porters,
     caravans: caravansOf(logistics, trade),
     raiders: raidersOf(logistics, raiders),
-    raidersFight: raiders?.band?.fighting ?? false,
+    raidersState: raidersStateOf(raiders),
     soldiers: soldiersOf(military),
     piles: pilesOf(logistics, raiders),
     tradeLinks: tradeLinksOf(trade),

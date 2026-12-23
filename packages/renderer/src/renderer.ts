@@ -181,9 +181,9 @@ export interface FrameSnapshot {
   caravans?: Int32Array;
   /** A raiding band, laid out like porters: its raiders share a tile and walk side by side. */
   raiders?: Int32Array;
-  /** That band stands and fights. */
-  raidersFight?: boolean;
-  /** Soldiers outside a building: col, row, 1 while fighting, id, per soldier. */
+  /** Per raider in `raiders`: twice their wounds, plus 1 while fighting. */
+  raidersState?: Int32Array;
+  /** Soldiers outside a building: col, row, twice their wounds plus 1 while fighting, id, per soldier. */
   soldiers?: Int32Array;
   /** Doorstep piles: col, row, good index, amount. */
   piles?: Int32Array;
