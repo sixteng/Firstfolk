@@ -78,7 +78,10 @@ packages/
   logistics/ Depots with porter pools, doorstep piles, depot networks, relays
              between depots, stock lines (Keep / Make up to), worn paths and mud.
              A depot past logistics.overflow.atPercent full sends surplus to the
-             nearest warehouse (or the HQ) with room. Provides Network.
+             nearest warehouse (or the HQ) with room. Goods with spoilDays go
+             bad in stores and on doorsteps, oldest first (production.storesSpoil;
+             the New Game switch "Food spoils" turns all spoilage off). Provides
+             Network.
   roads/     Paved roads: the player picks a depot-to-depot link and the way
              porters have worn in gets paved. Tune it under "roads" in
              mods/base/mod.json; what a paved tile costs to walk is in the

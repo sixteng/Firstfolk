@@ -648,6 +648,22 @@ const hqPanel = stories(
       notes: 'Residents are settlers in the quarters plus porters. No Upgrade or Remove.',
     }),
     ui('Storage tab', (d) => open(d, hq(d), 'storage')),
+    ui(
+      'Storage tab: food went bad',
+      async (d) => {
+        d.push((m) => {
+          const x = m.logistics.depots.find((y) => y.id === hq(d).id);
+          if (x) Object.assign(x.stock, { fish: 14, meat: 8 });
+        });
+        await open(d, hq(d), 'storage');
+        d.click('#ui-stock [data-good=fish]');
+      },
+      {
+        answers: { 'daily-stats': { days: [{ networks: { 0: { spoiled: { fish: 9, meat: 3 } } } }] } },
+        notes:
+          'Fish and meat show what the network lost over the last season; the inspector says how long they keep.',
+      },
+    ),
     ui('Cold', async (d) => {
       d.push((m) => {
         const q = m.population.houses.find((h) => h.quarters);

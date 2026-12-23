@@ -118,9 +118,6 @@ export function buildWorld(name: WorldName): World {
     const home = depots.find((d) => d.hq)!;
     // The scenario catches no fish and its first bread is late: a town at work, not a starving one.
     bot.q(`add-stock bread 60 ${home.network}`);
-    // Some fish and meat, so the Storage tab has food that goes bad.
-    bot.q(`add-stock fish 14 ${home.network}`);
-    bot.q(`add-stock meat 8 ${home.network}`);
     const at = bot.spot('building', home, 8);
     if (at) {
       bot.q(`add-stock planks 12 ${home.network}`);
