@@ -96,6 +96,8 @@ export interface TerritoryState {
   food?: number[];
   foodAsked?: number[];
   fedTicks?: number[];
+  /** The good each tower ordered last. */
+  foodOrder?: string[];
   /** Trading posts founding parties set up, each with its depot's site: they hold their land while they stand. Absent until the first. */
   outposts?: { site: number; col: number; row: number }[];
   /**
@@ -200,7 +202,9 @@ function ruin(s: TerritoryState, ctx: Ctx): void {
 function man(s: TerritoryState, ctx: Ctx, p: number): void {
   const site = s.site[p]!;
   const short = s.wanted[p]! - s.guards[p]!;
-  if (short > 0) s.guards[p]! += workforce(ctx).claim(site, short);
+  // Nobody joins guards who starve. Once those have left, the next one starts afresh.
+  const starving = ctx.config.guardMeals && s.guards[p]! > 0 && (s.fedTicks?.[p] ?? 1) <= 0;
+  if (short > 0 && !starving) s.guards[p]! += workforce(ctx).claim(site, short);
   else if (short < 0) {
     workforce(ctx).release(site, -short);
     s.guards[p] = s.wanted[p]!;
@@ -217,6 +221,8 @@ function feedGuards(s: TerritoryState, ctx: Ctx, p: number, ask: boolean): void 
   const food = (s.food ??= []);
   const asked = (s.foodAsked ??= []);
   const fed = (s.fedTicks ??= []);
+  const order = (s.foodOrder ??= []);
+  while (order.length < s.site.length) order.push('');
   while (food.length < s.site.length) {
     food.push(0);
     asked.push(0);
@@ -228,15 +234,19 @@ function feedGuards(s: TerritoryState, ctx: Ctx, p: number, ask: boolean): void 
   if (guards > 0) {
     if (ask) {
       workforce(ctx).feedsWorkers?.(site);
+      const network = net(ctx).networkOf(site);
+      const { guardFood } = ctx.config;
+      const inStock = guardFood.find((g) => net(ctx).stock(network, g) > 0);
+      // What they wait for is out, and something else they eat is not: order that instead.
+      const last = order[p]!;
+      if (asked[p]! > 0 && inStock !== undefined && net(ctx).stock(network, last) <= 0)
+        asked[p]! -= net(ctx).withdraw?.(site, last, asked[p]!) ?? 0;
       const short = guards - food[p]! - asked[p]!;
-      if (short > 0) {
-        const network = net(ctx).networkOf(site);
-        const { guardFood } = ctx.config;
-        const good = guardFood.find((g) => net(ctx).stock(network, g) > 0) ?? guardFood[0];
-        if (good) {
-          net(ctx).request(site, good, short);
-          asked[p]! += short;
-        }
+      const good = inStock ?? guardFood[0];
+      if (short > 0 && good) {
+        net(ctx).request(site, good, short);
+        asked[p]! += short;
+        order[p] = good;
       }
     }
     fed[p]! -= guards;
@@ -473,10 +483,13 @@ export const territoryModule = defineModule<TerritoryState, TerritoryConfig>({
       const p = s.site.indexOf(site);
       if (p >= 0 && !s.built[p]) s.site[p] = -1;
     },
-    'workforce/leave'(s, { site, count }) {
+    'workforce/leave'(s, { site, count }, ctx) {
       const p = s.site.indexOf(site);
       // Still building: production counts its builders.
-      if (p >= 0 && s.built[p]) s.guards[p] = Math.max(0, s.guards[p]! - count);
+      if (p < 0 || !s.built[p]) return;
+      s.guards[p] = Math.max(0, s.guards[p]! - count);
+      // The hunger goes with the last one: whoever comes next was not hungry.
+      if (ctx.config.guardMeals && s.guards[p] === 0) ctx.emit('workforce/hungry', { site, hungry: false });
     },
     'world/footprint'(s, { col, row, occupied }) {
       if (occupied) return;
@@ -565,6 +578,7 @@ export const territoryModule = defineModule<TerritoryState, TerritoryConfig>({
     if (s.food) {
       h.string('guardFood');
       for (const list of [s.food, s.foodAsked!, s.fedTicks!]) for (const v of list) h.i32(v);
+      for (const good of s.foodOrder ?? []) h.string(good);
     }
     // Only games with a trading post far from home.
     if (s.outposts) {

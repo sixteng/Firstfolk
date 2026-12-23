@@ -68,6 +68,40 @@ describe('everyone eats, in the base game', () => {
     expect(tower!.hungry === true || tower!.guards === 0).toBe(true);
   });
 
+  it('guards who ordered bread that never came take the fish that did', () => {
+    const { c, hq } = start();
+    const at = c.exec(`build-spot building:guard-tower ${hq.col + 5} ${hq.row} 3`).value as Tile;
+    for (const good of ['bread', 'fish']) c.exec(`add-stock ${good} -500 0`);
+    c.exec(`guard-tower ${at.col} ${at.row}; step 200`);
+    // Nothing in store: the order stands for bread.
+    expect(towers(c)).toMatchObject([{ guards: 1, hungry: true }]);
+    c.exec(`add-stock fish 60; step ${DAY}`);
+    expect(towers(c)[0]).toMatchObject({ guards: 1 });
+    expect(towers(c)[0]!.hungry).toBeUndefined();
+    // And back again, once only bread is left.
+    c.exec(`add-stock fish -500 0; add-stock bread 200; step ${20 * DAY}`);
+    expect(towers(c)[0]!.hungry).toBeUndefined();
+    expect(towers(c)[0]!.guards).toBe(1);
+  });
+
+  it('a new guard at a starving tower has the full grace days', () => {
+    // Guards eat only meat here, and there is none. Everyone else has bread.
+    const { c, hq } = start({ territory: { guardFood: ['meat'] } });
+    const at = c.exec(`build-spot building:guard-tower ${hq.col + 5} ${hq.row} 3`).value as Tile;
+    c.exec(`add-stock bread 200; guard-tower ${at.col} ${at.row}`);
+    const left = () => (c.exec('outcome').value as { left: { total: number } }).left.total;
+    const lost: number[] = [];
+    for (let day = 0; day < 16; day++) {
+      const before = left();
+      c.exec(`step ${DAY}`);
+      if (left() > before) lost.push(day);
+    }
+    // Normal: three days of patience each.
+    const gaps = lost.slice(1).map((day, i) => day - lost[i]!);
+    expect(gaps.length).toBeGreaterThan(1);
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(3);
+  });
+
   it('is off in saves from before it, which keep their old food rules', () => {
     const setup = { seed: 3, map: { ...NORMAL_MAP, size: 0 }, rules: NORMAL_RULES };
     const made = startGame(setup, {}, []);
