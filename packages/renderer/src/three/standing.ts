@@ -19,6 +19,8 @@ export interface KindLook {
   home: boolean;
   /** Settlers live here: commuters walk from the nearest one, builders set out from it. */
   residents: boolean;
+  /** Pitched on the bare ground as it lies: no stone terrace under it on a slope. */
+  pitched?: boolean;
 }
 
 const DEFAULT_LOOK: KindLook = {
@@ -65,14 +67,25 @@ export const KIND_LOOKS: Readonly<Record<string, KindLook>> = {
     home: false,
     residents: false,
   },
-  // Raiders sleep here: a fire burns while any are in.
+  // Raiders sleep here: a fire burns and smokes while any are in.
   'raider-camp': {
     levelled: false,
     turned: false,
     lit: 'working',
-    works: 'never',
+    works: 'working',
     home: false,
     residents: false,
+    pitched: true,
+  },
+  // What soldiers left of it: it smoulders, nothing is lit.
+  'raider-camp-burnt': {
+    levelled: false,
+    turned: false,
+    lit: 'working',
+    works: 'always',
+    home: false,
+    residents: false,
+    pitched: true,
   },
   // A lantern shows while soldiers are there.
   watchtower: {

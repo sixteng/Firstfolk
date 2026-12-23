@@ -123,6 +123,15 @@
         "size": [2.2, 0.7, 2]
       }
     },
+    "raider-camp-burnt": {
+      "$note": "Stand-in: a charred heap until the burnt camp has a model of its own.",
+      "placeholder": {
+        "shape": "house",
+        "roof": "plank_dark",
+        "sign": "plank_dark",
+        "size": [1.8, 0.25, 1.6]
+      }
+    },
     "watchtower": {
       "$note": "Stand-in: a taller, broader tower than the guard tower's until it has a model of its own.",
       "placeholder": {

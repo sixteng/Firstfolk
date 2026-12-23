@@ -89,7 +89,7 @@ export const RAIDERS_DEFAULTS: RaidersConfig = {
   gatherDays: 3,
   firstBand: 2,
   maxBand: 8,
-  growth: 1,
+  growth: 2,
   boldAfter: '',
   carry: 8,
   shyCarry: 4,

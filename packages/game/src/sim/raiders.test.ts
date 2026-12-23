@@ -86,8 +86,8 @@ describe('raiders', () => {
     expect(raiders(c).camp!.goods).toEqual(loot);
   });
 
-  it('stay few until the town is a Hamlet, then carry more and grow by one a raid up to the most', () => {
-    const { c } = start({ raiders: { maxBand: 4 } });
+  it('stay few until the town is a Hamlet, then carry more and grow with every raid up to the most', () => {
+    const { c } = start({ raiders: { maxBand: 5 } });
     const had = () => units(raiders(c).camp!.goods);
     expect([raid(c), raid(c), raid(c)]).toEqual([2, 2, 2]);
     expect(had()).toBe(24);
@@ -96,8 +96,8 @@ describe('raiders', () => {
     ask(c, 'milestone rank-hamlet; step; add-stock bread 150; step');
     expect(raid(c)).toBe(2);
     expect(had()).toBe(32);
-    expect([raid(c), raid(c), raid(c), raid(c)]).toEqual([2, 3, 4, 4]);
-    expect(had()).toBe(32 + 8 * (2 + 3 + 4 + 4));
+    expect([raid(c), raid(c), raid(c), raid(c)]).toEqual([2, 4, 5, 5]);
+    expect(had()).toBe(32 + 8 * (2 + 4 + 5 + 5));
   });
 
   it('do not come for empty stores', () => {

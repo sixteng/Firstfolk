@@ -225,6 +225,10 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
             },
           ]
         : []),
+      // What soldiers left of the last camp, until the raiders settle again.
+      ...(raiders?.burnt
+        ? [{ id: CAMP_ID, type: 'raider-camp-burnt', ...raiders.burnt, level: 0, working: false, workers: 0 }]
+        : []),
       ...(military?.posts
         .filter((p) => p.built)
         .map((p) => ({

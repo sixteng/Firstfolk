@@ -13,7 +13,15 @@ import type { FrameBuilding, FrameFigure, FrameSnapshot, GhostBuilding, ViewOver
 import type { SharedUniforms } from './materials';
 import { drape, subdivideGround, type DrapeItem } from './drape';
 import { buildingInstZ } from './life';
-import { courseCount, courseScale, COURSE_HEIGHT, footing, FOOTPRINT_SHARE, terraceSteps } from './footing';
+import {
+  courseCount,
+  courseScale,
+  COURSE_HEIGHT,
+  footing,
+  FOOTPRINT_SHARE,
+  groundLean,
+  terraceSteps,
+} from './footing';
 import type { Model, ModelLibrary } from './models';
 import type { LifeEffects } from './lifeEffects';
 import { PoolSet } from './pool';
@@ -240,6 +248,8 @@ interface Site {
   hx: number;
   hz: number;
   sockets: Record<string, Socket> | undefined;
+  /** Pitched on the slope as it lies, so what stands around it does too (see KindLook). */
+  pitched?: boolean;
 }
 
 /** An extension as laid out by the last refill: where its smoke, light and sparks come from. */
@@ -585,6 +595,12 @@ export class Entities {
     return this.m.compose(this.v.set(p.x + dx, y ?? this.tileTop(col, row), p.y + dz), this.q, this.s);
   }
 
+  /** Slant a placed model with the ground under it: every part stands on the slope, and stays upright. */
+  private slant(m: THREE.Matrix4, x: number, z: number, reach: number): THREE.Matrix4 {
+    const { gx, gz } = groundLean(this.groundAt, x, z, reach);
+    return m.premultiply(this.m2.set(1, 0, 0, 0, gx, 1, gz, -gx * x - gz * z, 0, 0, 1, 0, 0, 0, 0, 1));
+  }
+
   /** Half size of a model's footprint along its own x and z, from its bounds. */
   private footprintOf(model: Model): { hx: number; hz: number } {
     let f = this.footprints.get(model.geometry);
@@ -607,6 +623,8 @@ export class Entities {
    * falls away below that, a built terrace reaches down to it: dry-stone
    * courses (the foundation-* props), each a little wider than the one above,
    * with steps down from the door. Until those models load, one stone box.
+   * A pitched kind (see KindLook) stands on the ground at its middle instead,
+   * and `slant` lays it along the slope.
    */
   private stand(
     model: Model,
@@ -615,12 +633,18 @@ export class Entities {
     col: number,
     row: number,
     yaw: number,
+    pitched: boolean,
     sockets?: Record<string, Socket>,
   ): number {
     const key = `${art}:${variant}:${col}:${row}:${yaw}`;
     let s = this.stands.get(key);
     if (!s) {
       const p = offsetToWorld(col, row);
+      if (pitched) {
+        s = { base: this.groundAt(p.x, p.y), foundation: [] };
+        this.stands.set(key, s);
+        return s.base;
+      }
       const { hx, hz } = this.footprintOf(model);
       const { base, low } = footing(this.groundAt, p.x, p.y, yaw, hx, hz);
       const doorX = sockets?.['door']?.pos[0] ?? 0;
@@ -1132,22 +1156,30 @@ export class Entities {
         const lit = finished && (look.lit === 'always' || standing.active);
         const working =
           finished && (look.works === 'always' || (look.works === 'working' && standing.active));
-        const base = this.stand(model, standing.art, v, standing.col, standing.row, yaw, spec.sockets?.[v]);
+        const base = this.stand(
+          model,
+          standing.art,
+          v,
+          standing.col,
+          standing.row,
+          yaw,
+          look.pitched ?? false,
+          spec.sockets?.[v],
+        );
+        const placed = this.place(standing.col, standing.row, 0, 0, yaw, 1, base);
+        const foot = this.footprintOf(model);
+        if (look.pitched) this.slant(placed, at.x, at.y, Math.max(foot.hx, foot.hz));
         this.fixed
           .pool(`${standing.art}:${v}`, model)
-          .add(
-            this.place(standing.col, standing.row, 0, 0, yaw, 1, base),
-            progress,
-            lit ? 1 : 0,
-            buildingInstZ(yaw, working),
-          );
+          .add(placed, progress, lit ? 1 : 0, buildingInstZ(yaw, working));
         const site = {
           col: standing.col,
           row: standing.row,
           yaw,
           base,
-          ...this.footprintOf(model),
+          ...foot,
           sockets: spec.sockets?.[v],
+          ...(look.pitched ? { pitched: true } : {}),
         };
         sites.set(siteKey(standing.col, standing.row), site);
         this.placed.push({ standing, look, spec, variant: v, site, finished, lit, working });
@@ -1440,7 +1472,7 @@ export class Entities {
     const socket = site.sockets?.[`out_${slot}`];
     const out = this.socketAt(site, `out_${slot}`, [-0.95 + slot * 0.55, 0.95, 0.3]);
     // A loose pile (no building: hx 0) lies on the ground where it is, not at its tile centre's height.
-    const y = site.hx === 0 ? this.groundAt(out.x, out.z) : site.base + (socket?.pos[1] ?? 0);
+    const y = site.hx === 0 || site.pitched ? this.groundAt(out.x, out.z) : site.base + (socket?.pos[1] ?? 0);
     this.q.setFromAxisAngle(this.up, out.yaw);
     const base = this.pack.compose(this.v.set(out.x, y, out.z), this.q, this.s.setScalar(1));
 

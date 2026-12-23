@@ -5,11 +5,20 @@ import {
   courseCount,
   courseScale,
   footing,
+  groundLean,
   MAX_BATTER,
   TREAD,
   terraceSteps,
 } from './footing';
 import { surfaceHeight } from './terrain';
+
+describe('groundLean', () => {
+  it('is how steeply the ground rises each way', () => {
+    const { gx, gz } = groundLean((x, z) => 3 + 0.5 * x - 0.25 * z, 4, 7, 0.8);
+    expect(gx).toBeCloseTo(0.5);
+    expect(gz).toBeCloseTo(-0.25);
+  });
+});
 
 describe('footing', () => {
   it('stands at the ground on flat land, with no foundation below', () => {
