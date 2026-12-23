@@ -6,8 +6,8 @@
  },
  "barracks": {
   "kind": "building",
-  "hash": "stand-in",
-  "placeholder": true
+  "hash": "77a700a5b46b10f7",
+  "placeholder": false
  },
  "beer": {
   "kind": "good",
@@ -286,8 +286,8 @@
  },
  "watchtower": {
   "kind": "building",
-  "hash": "stand-in",
-  "placeholder": true
+  "hash": "6d21aaa54bacfc16",
+  "placeholder": false
  },
  "water": {
   "kind": "good",

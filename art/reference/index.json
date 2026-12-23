@@ -11,6 +11,10 @@
   "meshHash": "756501a6a9a42161",
   "image": "bakery.extra-workplace.jpg"
  },
+ "barracks": {
+  "meshHash": "52c6b527de441397",
+  "image": "barracks.jpg"
+ },
  "beer": {
   "meshHash": "e91238f5f3356dc7",
   "image": "beer.jpg"
@@ -666,6 +670,10 @@
  "warehouse": {
   "meshHash": "9a2fbc9986413971",
   "image": "warehouse.jpg"
+ },
+ "watchtower": {
+  "meshHash": "719461226284abc9",
+  "image": "watchtower.jpg"
  },
  "water": {
   "meshHash": "159b73b66841af88",
