@@ -8,4 +8,4 @@ export {
 } from './raiders';
 export { blows, type Blows } from './blows';
 export { odds, type OddsInput } from './odds';
-export type { RaidersWay, SoldiersService, StoreroomService, WorkplaceService } from './interfaces';
+export type { Batch, RaidersWay, SoldiersService, StoreroomService, WorkplaceService } from './interfaces';

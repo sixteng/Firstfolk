@@ -76,6 +76,17 @@ describe('raider warnings', () => {
       text: 'Your soldiers beat the raiders',
       detail: '2 raiders and 1 of your soldiers fell. Your soldiers carry home 1 weapons.',
     });
+    const won = { ...news, kind: 'beaten' as const, goods: [{ good: 'tools', amount: 8 }] };
+    const dropped = { goods: [{ good: 'bread', amount: 56 }], days: 8 };
+    expect(raidNewsText({ ...won, dropped: { ...dropped, reached: true } }, host)!.detail).toBe(
+      'Nobody fell. Your soldiers carry home 8 tools. On the ground for your porters: 56 bread.',
+    );
+    expect(raidNewsText({ ...won, dropped: { ...dropped, reached: false } }, host)!.detail).toContain(
+      'Out of reach of your depots, gone in 8 days: 56 bread.',
+    );
+    expect(raidNewsText({ ...news, kind: 'burned', lost: dropped.goods }, host)!.detail).toBe(
+      'No raiders for a year. Burned with the camp: 56 bread.',
+    );
     expect(raidNewsText({ ...news, kind: 'won', raiders: 0, soldiers: 2 }, host)!.tone).toBe('danger');
     expect(campText({ ...camp, goods: [{ good: 'bread', amount: 8 }] })).toContain('8 stolen goods');
   });

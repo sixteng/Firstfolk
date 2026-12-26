@@ -32,6 +32,22 @@ function fallen(news: RaidNews): string {
   return who.length > 0 ? `${who.join(' and ')} fell.` : 'Nobody fell.';
 }
 
+/** What became of goods the soldiers won, a sentence each. */
+function wonGoods(news: RaidNews, host: RaidersTextHost): string {
+  const { goods = [], dropped, lost = [] } = news;
+  const list = (g: readonly { good: string; amount: number }[]) => listGoods(g, host.goodName);
+  const out: string[] = [];
+  if (goods.length > 0) out.push(`Your soldiers carry home ${list(goods)}.`);
+  if (dropped)
+    out.push(
+      dropped.reached
+        ? `On the ground for your porters: ${list(dropped.goods)}.`
+        : `Out of reach of your depots, gone in ${dropped.days} days: ${list(dropped.goods)}.`,
+    );
+  if (lost.length > 0) out.push(`Burned with the camp: ${list(lost)}.`);
+  return out.map((x) => ` ${x}`).join('');
+}
+
 /** Warnings about raiders: that they are coming, and where the band that is about is going. */
 export function raidersAlerts(raiders: RaidersSnapshot | undefined, host: RaidersTextHost): AlertItem[] {
   if (!raiders) return [];
@@ -128,28 +144,24 @@ export function raidNewsText(
       };
     case 'nothing':
       return { text: `Raiders found nothing to take at ${host.depot(news)}`, tone: 'warn' };
-    case 'beaten': {
-      const goods = news.goods ?? [];
+    case 'beaten':
       return {
         text: 'Your soldiers beat the raiders',
-        detail: `${fallen(news)}${goods.length > 0 ? ` Your soldiers carry home ${listGoods(goods, host.goodName)}.` : ''}`,
+        detail: `${fallen(news)}${wonGoods(news, host)}`,
         tone: 'good',
       };
-    }
     case 'won':
       return {
         text: 'Raiders fought off your soldiers',
         detail: `${fallen(news)} The raiders took their weapons.`,
         tone: 'danger',
       };
-    case 'burned': {
-      const goods = news.goods ?? [];
+    case 'burned':
       return {
         text: 'Your soldiers burned the raiders’ camp',
-        detail: `No raiders for a year.${goods.length > 0 ? ` Your soldiers carry home ${listGoods(goods, host.goodName)}.` : ''}`,
+        detail: `No raiders for a year.${wonGoods(news, host)}`,
         tone: 'good',
       };
-    }
     case 'wrecked':
       return {
         text: `Raiders wrecked a building: ${host.buildingName(news.building ?? '')}`,

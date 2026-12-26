@@ -346,3 +346,125 @@ describe('soldiers against raiders', () => {
     until(c, () => army(c).men.some((x) => x.duty === 'posting' && x.strength === 50), 8 * DAY);
   });
 });
+
+describe('what beaten raiders drop', () => {
+  type Pile = Tile & { good: string; units: number; depot: number };
+  const lying = (c: SimConsole, at: Tile) =>
+    (ask(c, 'piles') as Pile[]).filter((p) => p.col === at.col && p.row === at.row);
+  const lie = (c: SimConsole, at: Tile) => lying(c, at).reduce((n, p) => n + p.units, 0);
+
+  const NONE = ['bread', 'fish', 'meat', 'preserved-food', 'tools', 'wooden-tools', 'weapons']
+    .map((g) => `add-stock ${g} -1000 0`)
+    .join('; ');
+
+  /** Eight slow raiders rob the HQ of 64 goods, and one soldier who can't lose stays in meanwhile. */
+  function robbed(
+    stock = 'add-stock bread 40 0; add-stock wooden-tools 5 0; add-stock tools 2 0',
+    hqRadius = 8,
+  ) {
+    const { c, hq } = start(1, {
+      territory: { hqRadius },
+      raiders: { firstBand: 8, strength: 1, speed: 6 },
+      military: { wounds: 1000 },
+    });
+    ask(c, 'stance 0 none');
+    until(c, () => raiders(c).band?.state === 'robbing', 25 * DAY);
+    ask(c, `${NONE}; ${stock}`);
+    until(c, () => raiders(c).band!.state === 'returning', DAY);
+    expect(units(raiders(c).band!.loot)).toBe(64);
+    return { c, hq };
+  }
+  const beaten = (c: SimConsole) => {
+    until(c, () => kinds(c).includes('beaten'), 6 * DAY);
+    return raiders(c).news.find((n) => n.kind === 'beaten')!;
+  };
+  /** The soldier waits for them on the way to their camp, beyond every depot's area. */
+  function beatenFarOff(c: SimConsole, percent = 70) {
+    const { camp, band } = raiders(c);
+    const { tiles } = ask(c, `route ${band!.atCol} ${band!.atRow} ${camp!.col} ${camp!.row}`) as {
+      tiles: [number, number][];
+    };
+    const [col, row] = tiles[Math.floor((tiles.length * percent) / 100)]!;
+    ask(c, `move-soldiers ${col} ${row} ${ids(c).join(' ')}`);
+    return beaten(c);
+  }
+
+  it('is all of it: tools go into the soldier’s hands first, porters fetch the rest inside a depot’s area', () => {
+    const { c } = robbed();
+    ask(c, 'stance 0 all');
+    const news = beaten(c);
+    expect(news.goods).toEqual([
+      { good: 'tools', amount: 2 },
+      { good: 'wooden-tools', amount: 5 },
+      { good: 'bread', amount: 1 },
+    ]);
+    expect(news.dropped!.reached).toBe(true);
+    expect(units(news.dropped!.goods)).toBe(56);
+    expect(lie(c, news)).toBe(56);
+    const spot = () => (ask(c, `can-build house ${news.col} ${news.row}`) as { reason: string }).reason;
+    expect(spot()).toBe('occupied');
+    until(c, () => lie(c, news) === 0, 8 * DAY);
+    // The ground is free again.
+    expect(spot()).not.toBe('occupied');
+  });
+
+  it('lies out of reach outside every area, and is gone after eight days', () => {
+    // Nothing that goes bad by itself.
+    const { c } = robbed('add-stock tools 70 0');
+    const news = beatenFarOff(c);
+    expect(news.dropped).toEqual({ goods: [{ good: 'tools', amount: 56 }], reached: false, days: 8 });
+    ask(c, `step ${7 * DAY}`);
+    expect(lie(c, news)).toBe(56);
+    ask(c, `step ${DAY}`);
+    expect(lie(c, news)).toBe(0);
+  });
+
+  it('waits for porters after all once a depot’s area reaches it', () => {
+    // Land enough to build out there.
+    const { c } = robbed('add-stock tools 70 0', 30);
+    const news = beatenFarOff(c, 40);
+    expect(news.dropped!.reached).toBe(false);
+    ask(c, `step ${2 * DAY}; depot ${news.col + 2} ${news.row}; step 1`);
+    expect(lying(c, news)[0]!.depot).toBeGreaterThanOrEqual(0);
+    // Nobody lives there yet, so nobody fetches it, but it doesn't go to waste either.
+    ask(c, `step ${9 * DAY}`);
+    expect(lie(c, news)).toBeGreaterThan(0);
+  });
+
+  it('goes bad where it lies, if it is food', () => {
+    const { c } = robbed('add-stock fish 70 0');
+    const news = beatenFarOff(c);
+    expect(lie(c, news)).toBe(56);
+    const { keeps } = c.sim.snapshot().modules['logistics'] as { keeps: Record<string, number> };
+    // It came into the store before the raiders took it, so it is gone before the eight days are over.
+    ask(c, `step ${(keeps['fish']! - 1) * DAY}`);
+    expect(lie(c, news)).toBe(0);
+  });
+
+  it('is fetched by what goes bad first', () => {
+    const { c } = robbed('add-stock bread 30 0; add-stock fish 34 0');
+    ask(c, 'stance 0 all');
+    const news = beaten(c);
+    const left = (good: string) => lying(c, news).find((p) => p.good === good)?.units ?? 0;
+    const bread = left('bread');
+    expect(bread).toBeGreaterThan(0);
+    until(c, () => left('fish') === 0, 6 * DAY);
+    expect(left('bread')).toBe(bread);
+  });
+
+  it('is told apart when the camp burns: what comes home and what burned', () => {
+    const { c } = robbed();
+    until(c, () => raiders(c).band === undefined, 8 * DAY);
+    const { camp } = raiders(c);
+    ask(c, `move-soldiers ${camp!.col} ${camp!.row} ${ids(c).join(' ')}`);
+    until(c, () => raiders(c).camp === undefined, 6 * DAY);
+    const news = raiders(c).news.find((n) => n.kind === 'burned')!;
+    expect(news.goods).toEqual([
+      { good: 'tools', amount: 2 },
+      { good: 'wooden-tools', amount: 5 },
+      { good: 'bread', amount: 1 },
+    ]);
+    expect(units(news.lost)).toBe(56);
+    expect(lie(c, camp!)).toBe(0);
+  });
+});

@@ -796,6 +796,8 @@
       "loot": ["bread", "fish", "meat", "preserved-food", "tools", "wooden-tools", "weapons"],
       "food": ["bread", "fish", "meat", "preserved-food"],
       "foodPercent": 25,
+      "pickUp": ["tools", "wooden-tools", "weapons"],
+      "dropDays": 8,
       "robTicks": 150,
       "wreckFrom": 3,
       "wreckRadius": 8,

@@ -9,12 +9,27 @@ export interface Storeroom {
   held: { good: string; amount: number }[];
 }
 
+/** Units of a good that came into store on the same day. */
+export interface Batch {
+  good: string;
+  amount: number;
+  /** Since when they have been in store, for goods that go bad: only logistics reads it. */
+  day?: number;
+}
+
 /** Provided by logistics. */
 export interface StoreroomService {
   /** Every standing store, the HQ's first. */
   storerooms(): Storeroom[];
-  /** Take up to `amount` units of a good off one store's shelves, for good. Returns how many there were. */
-  rob(site: number, good: string, amount: number): number;
+  /** Take up to `amount` units of a good off one store's shelves, for good. Returns what there was, oldest first. */
+  rob(site: number, good: string, amount: number): Batch[];
+  /**
+   * Goods are left on the ground. Inside a depot's area porters bring them in,
+   * like the pile of a torn-down building. Outside every area nobody does, and
+   * after `days` dawns there they are gone. Food goes on getting older. True if
+   * a depot's area covers the tile now.
+   */
+  leave(col: number, row: number, goods: readonly Batch[], days: number): boolean;
 }
 
 /** Provided by production. */
@@ -49,7 +64,7 @@ export interface SoldiersService {
   fighters(col: number, row: number): { id: number; strength: number }[];
   /** Wound a soldier. True if they die of it. */
   hit(id: number): boolean;
-  /** Give won goods to these soldiers to carry home. Returns what they had hands for. */
+  /** Give won goods to these soldiers to carry home, the first ones first. Returns what they had hands for. */
   take(
     ids: readonly number[],
     goods: readonly { good: string; amount: number }[],

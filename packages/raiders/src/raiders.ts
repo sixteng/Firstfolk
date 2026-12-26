@@ -14,7 +14,7 @@ import {
   type Offset,
 } from '@game/world';
 import { blows } from './blows';
-import type { SoldiersService, Storeroom, StoreroomService, WorkplaceService } from './interfaces';
+import type { Batch, SoldiersService, Storeroom, StoreroomService, WorkplaceService } from './interfaces';
 
 /** Every number is data (mods/base/mod.json `raiders`). */
 export interface RaidersConfig {
@@ -55,6 +55,10 @@ export interface RaidersConfig {
   /** The goods of those that are food, and the most of a store's food a band that is not bold takes, in percent. */
   food: string[];
   foodPercent: number;
+  /** What soldiers pick up first of won goods, first choice first. Then food, then anything. */
+  pickUp: string[];
+  /** Days until what they dropped outside every depot's area is gone. */
+  dropDays: number;
   /** Ticks they spend at a depot. */
   robTicks: number;
   /** A bold band this big also wrecks the nearest guard tower or workplace within `wreckRadius` tiles of the depot. */
@@ -99,6 +103,8 @@ export const RAIDERS_DEFAULTS: RaidersConfig = {
   loot: ['bread', 'fish', 'meat', 'preserved-food', 'tools', 'wooden-tools', 'weapons'],
   food: ['bread', 'fish', 'meat', 'preserved-food'],
   foodPercent: 25,
+  pickUp: ['tools', 'wooden-tools', 'weapons'],
+  dropDays: 8,
   robTicks: 150,
   wreckFrom: 3,
   wreckRadius: 8,
@@ -161,8 +167,8 @@ interface Band extends Party {
   leaves: number;
   /** Ticks left at the depot. */
   left: number;
-  /** What they carry, in the order taken. */
-  loot: Goods[];
+  /** What they carry, in the order taken. Food remembers how old it is. */
+  loot: Batch[];
   /** Where they are (row * map width + col), the way ahead, the steps taken and progress to the next. */
   tile: number;
   path: Int32Array;
@@ -181,6 +187,10 @@ export interface RaidNews {
   row: number;
   /** robbed: what they took. beaten, burned: what the soldiers took from them. */
   goods?: Goods[];
+  /** beaten: what the soldiers had no hands for. It lies there: for the porters, or gone in `days` where no depot reaches. */
+  dropped?: { goods: Goods[]; reached: boolean; days: number };
+  /** burned: what burned with the camp. */
+  lost?: Goods[];
   /** wrecked: what it was. */
   building?: string;
   /** beaten, won: raiders and soldiers who fell. */
@@ -288,11 +298,31 @@ function tell(s: RaidersState, news: Omit<RaidNews, 'seq' | 'day'>): void {
   if (s.news.length > NEWS_KEPT) s.news.shift();
 }
 
-function addGoods(to: Goods[], good: string, amount: number): void {
+function addGoods(to: Batch[], good: string, amount: number, day?: number): void {
   if (amount <= 0) return;
-  const same = to.find((g) => g.good === good);
+  const same = to.find((g) => g.good === good && g.day === day);
   if (same) same.amount += amount;
-  else to.push({ good, amount });
+  else to.push({ good, amount, ...(day === undefined ? {} : { day }) });
+}
+
+/** Goods whatever their age, each good once. */
+function plain(goods: readonly Batch[]): Goods[] {
+  const out: Goods[] = [];
+  for (const { good, amount } of goods) addGoods(out, good, amount);
+  return out;
+}
+
+/** What is left of some goods once others were taken from them, the first ones of each good first. */
+function without(goods: readonly Batch[], taken: readonly Goods[]): Batch[] {
+  const gone = taken.map((g) => ({ ...g }));
+  return goods
+    .map((g) => {
+      const t = gone.find((x) => x.good === g.good);
+      const n = Math.min(g.amount, t?.amount ?? 0);
+      if (t) t.amount -= n;
+      return { ...g, amount: g.amount - n };
+    })
+    .filter((g) => g.amount > 0);
 }
 
 // --- The camp ----------------------------------------------------------------
@@ -521,12 +551,13 @@ function rob(ctx: Ctx, band: Band): void {
   let meals = foodToTake(ctx, band, store.held);
   for (const { good, amount } of heaps) {
     if (room <= 0) break;
-    const took = stores(ctx).rob(
+    const batches = stores(ctx).rob(
       store.site,
       good,
       Math.min(room, amount, food.includes(good) ? meals : amount),
     );
-    addGoods(band.loot, good, took);
+    for (const b of batches) addGoods(band.loot, good, b.amount, b.day);
+    const took = total(batches);
     room -= took;
     if (food.includes(good)) meals -= took;
   }
@@ -554,7 +585,7 @@ function wreck(s: RaidersState, ctx: Ctx, band: Band): void {
 function atDepot(s: RaidersState, ctx: Ctx, band: Band): void {
   rob(ctx, band);
   const at = { col: band.col, row: band.row };
-  if (band.loot.length > 0) tell(s, { kind: 'robbed', ...at, goods: band.loot.map((g) => ({ ...g })) });
+  if (band.loot.length > 0) tell(s, { kind: 'robbed', ...at, goods: plain(band.loot) });
   else tell(s, { kind: 'nothing', ...at });
   wreck(s, ctx, band);
   goHome(s, ctx, band);
@@ -615,16 +646,41 @@ function fight(s: RaidersState, ctx: Ctx, party: Party, at: Offset): 'none' | 'o
   return 'beaten';
 }
 
-/** They lost: what they carried and the weapons of the fallen are the soldiers'. */
-function beaten(s: RaidersState, ctx: Ctx, party: Party, at: Offset, loot: Goods[]): void {
-  const { fallen, start } = party.fight!;
-  const spoils = loot.map((g) => ({ ...g }));
-  addGoods(spoils, 'weapons', fallen);
+/** Soldiers beside a tile fill their hands: with what they need most first, not in the order it was stolen. */
+function pickUp(ctx: Ctx, at: Offset, goods: readonly Batch[]): { taken: Goods[]; left: Batch[] } {
+  const order = [...ctx.config.pickUp, ...ctx.config.food];
+  const rank = (g: Batch) => (order.includes(g.good) ? order.indexOf(g.good) : order.length);
+  const sorted = [...goods].sort((a, b) => rank(a) - rank(b));
   const ids = soldiers(ctx)
     .fighters(at.col, at.row)
     .map((x) => x.id);
-  const goods = soldiers(ctx).take(ids, spoils);
-  tell(s, { kind: 'beaten', ...at, goods, raiders: start - party.hits.length, soldiers: fallen });
+  const taken = soldiers(ctx).take(ids, plain(sorted));
+  return { taken, left: without(sorted, taken) };
+}
+
+/**
+ * They lost: what they carried and the weapons of the fallen are the soldiers'.
+ * On the road they drop what the soldiers have no hands for; at the camp it
+ * goes on the heap there.
+ */
+function beaten(s: RaidersState, ctx: Ctx, party: Party, at: Offset, loot: Batch[], heap?: Goods[]): void {
+  const { fallen, start } = party.fight!;
+  const spoils = loot.map((g) => ({ ...g }));
+  addGoods(spoils, 'weapons', fallen);
+  const { taken, left } = pickUp(ctx, at, spoils);
+  const news: Omit<RaidNews, 'seq' | 'day'> = {
+    kind: 'beaten',
+    ...at,
+    goods: taken,
+    raiders: start - party.hits.length,
+    soldiers: fallen,
+  };
+  if (heap) for (const { good, amount } of left) addGoods(heap, good, amount);
+  else if (left.length > 0) {
+    const days = ctx.config.dropDays;
+    news.dropped = { goods: plain(left), reached: stores(ctx).leave(at.col, at.row, left, days), days };
+  }
+  tell(s, news);
   delete party.fight;
 }
 
@@ -675,7 +731,7 @@ function siege(s: RaidersState, ctx: Ctx): void {
       delete camp.home;
     }
     if (how === 'beaten') {
-      beaten(s, ctx, party, at, []);
+      beaten(s, ctx, party, at, [], camp.goods);
       // Beating a few guards doesn't set the band back: burning the camp does.
       if (gathering || !band) setBack(s, ctx, s.size);
       delete camp.home;
@@ -685,16 +741,13 @@ function siege(s: RaidersState, ctx: Ctx): void {
     camp.burning = 0;
     return;
   }
-  const ids = soldiers(ctx)
-    .fighters(at.col, at.row)
-    .map((x) => x.id);
-  if (ids.length === 0) {
+  if (soldiers(ctx).fighters(at.col, at.row).length === 0) {
     camp.burning = 0;
     return;
   }
   if (++camp.burning < ctx.config.burnTicks) return;
-  const goods = soldiers(ctx).take(ids, camp.goods);
-  tell(s, { kind: 'burned', ...at, goods });
+  const { taken, left } = pickUp(ctx, at, camp.goods);
+  tell(s, { kind: 'burned', ...at, goods: taken, ...(left.length > 0 ? { lost: left } : {}) });
   s.camp = null;
   s.burnt = at;
   s.size = ctx.config.firstBand;
@@ -817,7 +870,7 @@ function snapshotOf(s: RaidersState, ctx: Ctx): RaidersSnapshot {
       atCol: band.tile % s.width,
       atRow: Math.floor(band.tile / s.width),
       ticksLeft: coming ? waits + ticksAhead(s, ctx, band) : 0,
-      loot: band.loot.map((g) => ({ ...g })),
+      loot: plain(band.loot),
     };
   }
   return out;
@@ -845,6 +898,7 @@ function validate(cfg: RaidersConfig): void {
     carry: 1,
     shyCarry: 1,
     foodPercent: 0,
+    dropDays: 1,
     robTicks: 1,
     strength: 1,
     wounds: 1,
@@ -870,8 +924,8 @@ function validate(cfg: RaidersConfig): void {
  * with its target known, walks to the depot with the most to carry off for the
  * fewest soldiers nearby, and brings what it takes back to the camp. A raid
  * that paid makes the next band bigger, and a big one also wrecks a building.
- * Soldiers beside them make them stand and fight: beaten, they run, and the
- * next band is smaller and later. Soldiers who beat those at the camp (a few
+ * Soldiers beside them make them stand and fight: beaten, they drop all they
+ * carry and run, and the next band is smaller and later. Soldiers who beat those at the camp (a few
  * guards, while a band is out) burn it down, which buys a long quiet.
  */
 export const raidersModule = defineModule<RaidersState, RaidersConfig>({
@@ -966,9 +1020,12 @@ export const raidersModule = defineModule<RaidersState, RaidersConfig>({
   untouched: (s) => s.seq === 0 && s.searched === 0,
 
   hash(s: RaidersState, h: Hasher) {
-    const goods = (list: readonly Goods[]) => {
+    const goods = (list: readonly Batch[]) => {
       h.u32(list.length);
-      for (const g of list) h.string(g.good).i32(g.amount);
+      for (const g of list) {
+        h.string(g.good).i32(g.amount);
+        if (g.day !== undefined) h.i32(g.day);
+      }
     };
     for (const v of [s.day, s.warned, s.searched, s.size, s.next, s.seq]) h.i32(v);
     const party = (p: Party) => {

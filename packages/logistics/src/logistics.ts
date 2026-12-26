@@ -3,7 +3,7 @@ import type { CostField, PathfindingService } from '@game/pathfinding';
 import type { LedgerService } from '@game/history';
 import type { NetworkService } from '@game/production';
 // Type-only: declared by raiders, who rob the stores.
-import type { StoreroomService } from '@game/raiders';
+import type { Batch, StoreroomService } from '@game/raiders';
 // Type-only: declared by roads, which paves the links goods are relayed over.
 import type { RelayLink, RelayService } from '@game/roads';
 // Type-only: declared by trade, which reads the stock lines (and wears trade routes).
@@ -238,6 +238,13 @@ export interface LogisticsState {
    * frees no tile. Absent until there first is one.
    */
   sOpen?: number[];
+
+  /**
+   * Goods left on the ground (see StoreroomService.leave), as sites with a pile
+   * and no building, and the dawns each has left outside every area. Absent
+   * until there first are some.
+   */
+  sLoose?: { site: number; days: number }[];
 
   /**
    * Sites on lost land, sorted: no porter serves them, and a depot among them
@@ -1209,6 +1216,45 @@ function dropJob(s: LogisticsState, p: number): void {
   }
 }
 
+/** Goods left on the ground at a tile. True if a depot's area covers it. */
+function leaveGoods(
+  s: LogisticsState,
+  ctx: Ctx,
+  col: number,
+  row: number,
+  goods: readonly Batch[],
+  days: number,
+): boolean {
+  const loose = (s.sLoose ??= []);
+  let pile = loose.find((x) => s.sCol[x.site] === col && s.sRow[x.site] === row);
+  if (!pile) {
+    pile = { site: openSite(s, ctx, col, row), days };
+    loose.push(pile);
+    // From the start like a torn-down building's pile: gone with its last unit.
+    s.sAlive[pile.site] = 2;
+  }
+  pile.days = days;
+  for (const { good, amount, day } of goods) pileIn(s, pile.site, goodId(s, good), amount, day);
+  return s.sDepot[pile.site]! >= 0;
+}
+
+/**
+ * The goods of a site's pile in the order porters fetch them. On the ground lie
+ * many at once, so what goes bad soonest comes first.
+ */
+function pileOrder(s: LogisticsState, site: number): number[] {
+  const goods = [...s.sPile[site]!.keys()];
+  if (!s.sLoose?.some((x) => x.site === site)) return goods;
+  const keeps = (g: number) => s.fresh?.keeps[g] || Infinity;
+  return goods.sort((a, b) => (keeps(a) === keeps(b) ? a - b : keeps(a) - keeps(b)));
+}
+
+/** A new day for goods on the ground: those no depot's area reaches don't lie there for ever. */
+function wasteLoose(s: LogisticsState, ctx: Ctx): void {
+  for (const pile of [...(s.sLoose ?? [])])
+    if (s.sDepot[pile.site]! < 0 && --pile.days <= 0) removeSite(s, ctx, pile.site);
+}
+
 /** Put a unit set aside for a Collect job back in its store (when the job's site goes). */
 function unCollect(s: LogisticsState, p: number): void {
   if (s.dLevel[s.pSource[p]!]! >= 0) stockIn(s, s.pSource[p]!, s.pGood[p]!, 1, carriedDay(s, p));
@@ -1273,6 +1319,7 @@ function removeSite(s: LogisticsState, ctx: Ctx, site: number): void {
   if (halted(s, site)) s.sHalt = s.sHalt!.filter((x) => x !== site);
   if (s.sOpen?.includes(site)) s.sOpen = s.sOpen.filter((x) => x !== site);
   else ctx.service('world').vacate(s.sCol[site]!, s.sRow[site]!);
+  if (s.sLoose) s.sLoose = s.sLoose.filter((x) => x.site !== site);
   for (let i = 0; i < s.rSite.length; i++) if (s.rSite[i] === site) s.rOpen[i] = 0;
   s.sPile[site] = [];
   if (s.fresh?.piles[site]) s.fresh.piles[site] = [];
@@ -2193,7 +2240,7 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
         if (!hasIdle(d)) break;
         if (site === s.dSite[d] || field.costAt(s.sCol[site]!, s.sRow[site]!) < 0) continue;
         const pile = s.sPile[site]!;
-        for (const g of pile.keys()) {
+        for (const g of pileOrder(s, site)) {
           if (!hasIdle(d)) break;
           let avail = pile[g]! - val(s.sTaken, site, g);
           if (these && !these.includes(g)) avail = Math.min(avail, val(due!, d, g));
@@ -2399,7 +2446,7 @@ function backhaul(s: LogisticsState, ctx: Ctx, p: number): boolean {
     const k = dist(col, row, s.sCol[site]!, s.sRow[site]!);
     if (k > ctx.config.backhaulRadius || k >= best) continue;
     const pile = s.sPile[site]!;
-    for (let g = 0; g < pile.length; g++) {
+    for (const g of pileOrder(s, site)) {
       if (pile[g]! - val(s.sTaken, site, g) <= 0 || !wanted(s, ctx, s.dNetwork[area]!, g)) continue;
       const to = groupStore(s, ctx, area, site, g);
       if (to < 0) continue;
@@ -3158,11 +3205,23 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
         rob(site, good, amount) {
           const d = liveDepots(s).find((x) => s.dSite[x] === site);
           const g = s.goodIndex.get(good);
-          if (d === undefined || g === undefined || !isInt(amount)) return 0;
-          const n = Math.min(Math.max(0, amount), Math.max(0, val(s.dStock, d, g)));
-          if (n > 0) stockOut(s, d, g, n);
-          return n;
+          if (d === undefined || g === undefined || !isInt(amount)) return [];
+          const n = Math.min(amount, val(s.dStock, d, g));
+          if (n <= 0) return [];
+          if (!s.fresh?.keeps[g]) {
+            stockOut(s, d, g, n);
+            return [{ good, amount: n }];
+          }
+          const out: Required<Batch>[] = [];
+          for (let k = 0; k < n; k++) {
+            const day = stockOut(s, d, g);
+            const last = out.at(-1);
+            if (last?.day === day) last.amount++;
+            else out.push({ good, amount: 1, day });
+          }
+          return out;
         },
+        leave: (col, row, goods, days) => leaveGoods(s, ctx, col, row, goods, days),
       } satisfies StoreroomService,
     };
   },
@@ -3508,6 +3567,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
     },
     'time/dayStarted'(s, _payload, ctx) {
       averageTrips(s);
+      wasteLoose(s, ctx);
       const muddy = ctx.config.mud.seasons.includes(ctx.service('time').date().seasonName);
       if (muddy === s.muddy) return;
       s.muddy = muddy;
@@ -3582,6 +3642,11 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
     if (s.sOpen && s.sOpen.length > 0) {
       h.string('open');
       ints(s.sOpen);
+    }
+    // Only games with goods on the ground.
+    if (s.sLoose && s.sLoose.length > 0) {
+      h.string('loose');
+      ints(s.sLoose.flatMap((x) => [x.site, x.days]));
     }
     // Only games where an upgrade ever cost goods.
     if (s.dUp) {
