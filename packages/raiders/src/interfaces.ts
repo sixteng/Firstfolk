@@ -39,7 +39,11 @@ export interface SoldiersService {
    * are walking, to head them off. Left out while they stand still.
    */
   enemyAt(tile: number, raiding: boolean, camp: number, way?: RaidersWay): void;
-  /** Soldiers who would come to a fight on this tile. */
+  /**
+   * Soldiers near enough to come to a fight on this tile. Everyone inside a
+   * building counts, also those kept in: else the player could steer a band by
+   * hiding them.
+   */
   guards(col: number, row: number): number;
   /** Soldiers beside this tile and ready to fight, in id order, with their strength in percent. */
   fighters(col: number, row: number): { id: number; strength: number }[];

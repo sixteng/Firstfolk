@@ -954,7 +954,7 @@ export const militaryModule = defineModule<MilitaryState, MilitaryConfig>({
         s.soldiers.filter((x) => {
           const w = x.walk;
           const from = w && w.duty !== Duty.Sortie ? at(s, w.goal) : s.posts[x.post]!;
-          return !keptIn(s, x) && (!w || ready(x)) && apart(from, { col, row }) <= ctx.config.sight;
+          return (!w || ready(x)) && apart(from, { col, row }) <= ctx.config.sight;
         }).length,
       fighters: (col, row) =>
         s.soldiers

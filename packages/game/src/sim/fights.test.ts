@@ -220,17 +220,21 @@ describe('soldiers against raiders', () => {
     expect(hq).toBeDefined();
   });
 
-  it('make raiders look for a store with fewer of them near', () => {
-    const { c, hq } = start(4, { military: { sight: 5 }, raiders: { intervalDays: 24 } });
-    // A second depot far enough off, with as much to take as a band can carry.
-    ask(c, `depot ${hq.col} ${hq.row + 7}; step 1`);
-    const depots = ask(c, 'depots') as (Tile & { id: number })[];
-    expect(depots).toHaveLength(2);
-    // The HQ fills up first.
-    ask(c, `add-stock bread 1000 0; add-stock bread 100 1; step 1`);
-    until(c, () => raiders(c).band !== undefined, 20 * DAY);
-    expect(raiders(c).band).toMatchObject({ col: depots[1]!.col, row: depots[1]!.row });
-  });
+  it.each(['all', 'healthy', 'none'])(
+    'make raiders look for a store with fewer of them near, set to go out: %s',
+    (stance) => {
+      const { c, hq } = start(4, { military: { sight: 5 }, raiders: { intervalDays: 24 } });
+      ask(c, `stance 0 ${stance}`);
+      // A second depot far enough off, with as much to take as a band can carry.
+      ask(c, `depot ${hq.col} ${hq.row + 7}; step 1`);
+      const depots = ask(c, 'depots') as (Tile & { id: number })[];
+      expect(depots).toHaveLength(2);
+      // The HQ fills up first.
+      ask(c, `add-stock bread 1000 0; add-stock bread 100 1; step 1`);
+      until(c, () => raiders(c).band !== undefined, 20 * DAY);
+      expect(raiders(c).band).toMatchObject({ col: depots[1]!.col, row: depots[1]!.row });
+    },
+  );
 
   /** Two soldiers standing guard `off` tiles beside the way of the band that gathers. */
   function besideTheRoad(off: number, seed: number) {
@@ -261,7 +265,7 @@ describe('soldiers against raiders', () => {
       }
   });
 
-  it('stay inside when sent there wounded, until they are whole, and raiders don’t count them', () => {
+  it('stay inside when sent there wounded, until they are whole', () => {
     const { c } = start(4, { raiders: { firstBand: 8 }, military: { wounds: 6 } });
     bandOut(c);
     until(c, () => army(c).men.some((x) => x.hits > 1), 4 * DAY);

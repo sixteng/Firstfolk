@@ -116,7 +116,7 @@ export function goOut(p: PostSnapshot): { text: string; warn: boolean } {
   if (p.wounded > 0 && p.stance === 'all' && p.keptIn < p.wounded)
     return { text: `${p.wounded - p.keptIn} wounded, will go out if raiders come`, warn: true };
   if (p.keptIn === 0) return { text: `${p.soldiers} will go out`, warn: false };
-  if (p.keptIn === p.soldiers) return { text: 'Nobody will go out. Raiders don’t count them', warn: false };
+  if (p.keptIn === p.soldiers) return { text: 'Nobody will go out', warn: false };
   return { text: `${p.soldiers - p.keptIn} will go out, ${p.keptIn} rest inside`, warn: false };
 }
 
