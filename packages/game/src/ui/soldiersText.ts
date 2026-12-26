@@ -1,4 +1,4 @@
-import type { MilitarySnapshot, PostSnapshot } from '@game/military';
+import type { MilitarySnapshot, PostSnapshot, Stance } from '@game/military';
 import type { AlertItem } from './alertList';
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -101,6 +101,23 @@ export function foodText(p: PostSnapshot, ticksPerDay: number): string {
   return ticks <= 0
     ? 'None: hungry'
     : `${plural(units, 'unit')}, lasts ${plural(Math.floor(ticks / ticksPerDay), 'day')}`;
+}
+
+/** The choices for who goes out when raiders come near, in the player's words. */
+export const STANCE_NAMES: readonly (readonly [Stance, string])[] = [
+  ['all', 'Everyone goes out'],
+  ['healthy', 'Wounded rest until healed'],
+  ['none', 'Everyone stays in'],
+];
+
+/** What the soldiers in a post will do if raiders come near. `warn`: wounded ones go out to fight. */
+export function goOut(p: PostSnapshot): { text: string; warn: boolean } {
+  if (p.soldiers === 0) return { text: 'Nobody is in now', warn: false };
+  if (p.wounded > 0 && p.stance === 'all' && p.keptIn < p.wounded)
+    return { text: `${p.wounded - p.keptIn} wounded, will go out if raiders come`, warn: true };
+  if (p.keptIn === 0) return { text: `${p.soldiers} will go out`, warn: false };
+  if (p.keptIn === p.soldiers) return { text: 'Nobody will go out. Raiders don’t count them', warn: false };
+  return { text: `${p.soldiers - p.keptIn} will go out, ${p.keptIn} rest inside`, warn: false };
 }
 
 export const postNote = (p: PostSnapshot, army: MilitarySnapshot): string =>

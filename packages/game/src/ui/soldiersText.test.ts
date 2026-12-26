@@ -1,6 +1,6 @@
 import type { MilitarySnapshot, PostSnapshot } from '@game/military';
 import { describe, expect, it } from 'vitest';
-import { foodText, postProblem, recruitText, soldierAlerts } from './soldiersText';
+import { foodText, goOut, postProblem, recruitText, soldierAlerts } from './soldiersText';
 
 const post = (over: Partial<PostSnapshot>): PostSnapshot => ({
   id: 1,
@@ -12,7 +12,9 @@ const post = (over: Partial<PostSnapshot>): PostSnapshot => ({
   soldiers: 2,
   coming: 0,
   away: 0,
-  resting: 0,
+  wounded: 0,
+  keptIn: 0,
+  stance: 'all',
   wanted: 2,
   holding: true,
   network: 0,
@@ -90,5 +92,19 @@ describe('soldier panel texts', () => {
     expect(recruitText(training, 600)).toBe('In training, 2 days left');
     expect(foodText(post({ food: { units: 1, ticks: 1100 } }), 600)).toBe('1 unit, lasts 1 day');
     expect(foodText(post({ food: { units: 0, ticks: 0 } }), 600)).toBe('None: hungry');
+  });
+});
+
+describe('who goes out to raiders', () => {
+  it('warns that wounded soldiers will go out, unless they are kept in', () => {
+    expect(goOut(post({ wounded: 2 }))).toEqual({
+      text: '2 wounded, will go out if raiders come',
+      warn: true,
+    });
+    expect(goOut(post({ wounded: 1, keptIn: 1, stance: 'healthy' })).text).toBe(
+      '1 will go out, 1 rest inside',
+    );
+    expect(goOut(post({ keptIn: 2, stance: 'none' })).text).toContain('Nobody will go out');
+    expect(goOut(post({})).warn).toBe(false);
   });
 });

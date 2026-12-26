@@ -16,7 +16,15 @@ import {
   type LevelNeeds,
 } from './homesText';
 import { charterBody, charterRemoveText, CHARTER_CSS } from './charterPanel';
-import { foodText, postNote, postProblem, recruitText, soldierAlerts } from './soldiersText';
+import {
+  foodText,
+  goOut,
+  postNote,
+  postProblem,
+  recruitText,
+  soldierAlerts,
+  STANCE_NAMES,
+} from './soldiersText';
 import { borderAlerts, ruinText } from './borderText';
 import { ALERTS_CSS, createAlertList, type AlertItem } from './alertList';
 import { gameCatalog, statusText, type Catalog } from '../catalog';
@@ -64,7 +72,7 @@ import {
   type MovingArea,
 } from './workArea';
 import { campText, raidersAlerts, raidNewsText, type RaidersTextHost } from './raidersText';
-import { insideOrder, orderLine, soldiersAt, squadLines, targetAt, targetText } from './squad';
+import { orderLine, soldiersAt, squadLines, targetAt, targetText } from './squad';
 import { needsText } from './unlockText';
 import {
   defeatReasonText,
@@ -2049,6 +2057,14 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     b.onclick = () => selectSquad(ids);
     return b;
   };
+  /** Who leaves a barracks or tower when raiders come near. */
+  const stanceSelect = (p: { id: number; stance: string }) => {
+    const select = el('select', { 'aria-label': 'Who goes out when raiders come near' });
+    for (const [id, name] of STANCE_NAMES) select.append(el('option', { value: id }, name));
+    select.value = p.stance;
+    select.onchange = () => void send(`stance ${p.id} ${select.value}`);
+    return select;
+  };
   const stepper = (value: string, minus: string | null, plus: string | null) =>
     el(
       'span',
@@ -2342,8 +2358,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     const lines = squadLines(men, army, snap.time?.ticksPerDay ?? 600);
     const band = snap.raiders?.band;
     const chase = band !== undefined && !['gathering', 'fleeing'].includes(band.state);
-    const inside = insideOrder(men, chase);
-    const signature = JSON.stringify(['squad', squad, lines, chase, inside]);
+    const signature = JSON.stringify(['squad', squad, lines, chase]);
     if (signature === lastInfo || pressingInfo) return;
     lastInfo = signature;
     info.hidden = false;
@@ -2371,7 +2386,11 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
               ),
             ]
           : []),
-        ...(inside ? [button(inside.label, `enter-post -1 ${ids}`, inside.title)] : []),
+        button(
+          'Back to their building',
+          `enter-post -1 ${ids}`,
+          'The wounded, and everyone while raiders are out, rest there until they are healed and the raiders gone. Until then they don’t defend the town',
+        ),
       ),
     );
   }
@@ -2729,8 +2748,13 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           el(
             'span',
             { class: 'dim' },
-            ` max ${max}${p.resting > 0 ? `, ${p.resting} resting` : ''}${p.away > 0 ? `, ${p.away} outside` : ''}${p.coming > 0 ? `, ${p.coming} on the way` : ''}`,
+            ` max ${max}${p.away > 0 ? `, ${p.away} outside` : ''}${p.coming > 0 ? `, ${p.coming} on the way` : ''}`,
           ),
+        ),
+        row(
+          'Raiders near',
+          stanceSelect(p),
+          el('div', { class: goOut(p).warn ? 'warn' : 'dim' }, goOut(p).text),
         ),
         ...(tower
           ? []

@@ -11,6 +11,7 @@ import {
   maxArgs,
   placeArgs,
   rotationOf,
+  wordArg,
   type Hasher,
   type ModuleContext,
 } from '@game/sim';
@@ -19,6 +20,10 @@ import { hexDistance, offsetToAxial } from '@game/world';
 
 /** Building types, for build rules and `production.siteCosts`. */
 export type PostType = 'barracks' | 'watchtower';
+
+/** Who of a building's soldiers goes out by themselves when raiders come near, as the player set it. */
+export const STANCES = ['all', 'healthy', 'none'] as const;
+export type Stance = (typeof STANCES)[number];
 
 /** Every number is data (mods/base/mod.json `military`). */
 export interface MilitaryConfig {
@@ -113,6 +118,8 @@ interface Post {
   lost: number;
   /** Soldiers the player wants here: a watchtower's garrison, or those a barracks keeps ready. */
   wanted: number;
+  /** Who goes out to raiders, as an index into STANCES. Absent for the first: everyone. */
+  stance?: number;
   /** Units of food here, those asked for and not yet here, and the good asked for last. */
   food: number;
   foodAsked: number;
@@ -202,6 +209,12 @@ const here = (s: MilitaryState, post: number): Soldier[] =>
   s.soldiers.filter((x) => x.post === post && !x.walk);
 /** Those stationed at a post, on their way there included. */
 const assigned = (s: MilitaryState, post: number): number => s.soldiers.filter((x) => x.post === post).length;
+/** In a building and kept there when raiders come: by the building's setting, or resting on orders. */
+const keptIn = (s: MilitaryState, x: Soldier): boolean => {
+  if (x.walk) return false;
+  const stance = STANCES[s.posts[x.post]!.stance ?? 0];
+  return !!x.rest || stance === 'none' || (stance === 'healthy' && x.hits > 0);
+};
 /** Raiders are out on a raid. */
 const raided = (s: MilitaryState): boolean => s.enemy?.raiding === true;
 const isHungry = (ctx: Ctx, x: Soldier): boolean => ctx.config.meals && x.fed <= 0;
@@ -535,7 +548,7 @@ function duties(s: MilitaryState, ctx: Ctx): void {
     s.posts.forEach((p, i) => {
       if (!stands(p) || apart(p, enemy) > sight) return;
       const tile = tileOf(s, p);
-      for (const x of here(s, i)) if (!x.rest) setOut(s, x, Duty.Sortie, tile, new Int32Array(0), pack);
+      for (const x of here(s, i)) if (!keptIn(s, x)) setOut(s, x, Duty.Sortie, tile, new Int32Array(0), pack);
     });
   const heads = new Map<number, number>();
   for (const x of s.soldiers) {
@@ -716,8 +729,11 @@ export interface PostSnapshot {
   coming: number;
   /** Its soldiers outside, on orders or fighting. */
   away: number;
-  /** Of those here, the ones who keep inside until they are whole and no raiders are out. */
-  resting: number;
+  /** Of those here: the wounded, and all who won't go out by themselves if raiders come near. */
+  wounded: number;
+  keptIn: number;
+  /** Who goes out by themselves when raiders come near. */
+  stance: Stance;
   wanted: number;
   /** A watchtower with enough soldiers: the land around it is the player's. */
   holding: boolean;
@@ -744,7 +760,7 @@ export interface SoldierSnapshot {
   duty?: (typeof DUTY_NAMES)[number];
   /** Ordered: they are where they were sent. */
   there?: boolean;
-  /** They keep inside, or go there to, until they are whole and no raiders are out. */
+  /** Sent inside to rest: they stay in until they are whole and no raiders are out. */
   resting?: true;
   /** Wounds; they die at `wounds`. */
   hits: number;
@@ -793,7 +809,9 @@ function postSnapshot(s: MilitaryState, ctx: Ctx, id: number): PostSnapshot {
     soldiers,
     coming: assigned(s, id) - soldiers - away,
     away,
-    resting: all.filter((x) => x.rest).length,
+    wounded: all.filter((x) => x.hits > 0).length,
+    keptIn: all.filter((x) => keptIn(s, x)).length,
+    stance: STANCES[p.stance ?? 0]!,
     wanted: p.wanted,
     holding: p.type === 'watchtower' && holders(s, id) >= ctx.config.towerHold,
     network: net(ctx).networkOf(p.site),
@@ -936,7 +954,7 @@ export const militaryModule = defineModule<MilitaryState, MilitaryConfig>({
         s.soldiers.filter((x) => {
           const w = x.walk;
           const from = w && w.duty !== Duty.Sortie ? at(s, w.goal) : s.posts[x.post]!;
-          return !x.rest && (!w || ready(x)) && apart(from, { col, row }) <= ctx.config.sight;
+          return !keptIn(s, x) && (!w || ready(x)) && apart(from, { col, row }) <= ctx.config.sight;
         }).length,
       fighters: (col, row) =>
         s.soldiers
@@ -1030,6 +1048,14 @@ export const militaryModule = defineModule<MilitaryState, MilitaryConfig>({
       const max = p.type === 'barracks' ? ctx.config.barracksBeds : ctx.config.towerMax;
       p.wanted = Math.max(0, Math.min(d['count'], max));
     },
+    /** { post, stance }: who of its soldiers goes out by themselves when raiders come near (see STANCES). */
+    'military/setStance'(s, d) {
+      const id = postArg(s, d);
+      const stance = isObj(d) ? STANCES.indexOf(d['stance'] as Stance) : -1;
+      if (id < 0 || stance < 0) return;
+      if (stance === 0) delete s.posts[id]!.stance;
+      else s.posts[id]!.stance = stance;
+    },
     /** { post }: a soldier in a barracks is a settler again. The weapon stays there, and it keeps one fewer ready. */
     'military/dismiss'(s, d, ctx) {
       const id = postArg(s, d);
@@ -1059,18 +1085,15 @@ export const militaryModule = defineModule<MilitaryState, MilitaryConfig>({
      * { soldiers: id[], post? }: into a barracks or watchtower with room for
      * them, or back to their own post. Those who are wounded, and all of them
      * while raiders are out, rest there: they stay in until they are whole and
-     * the raiders gone, or sent somewhere. Also for those already in.
+     * the raiders gone, or sent somewhere.
      */
     'military/enter'(s, d, ctx) {
       const to = isObj(d) && d['post'] !== undefined ? postArg(s, d) : null;
       if (to === -1) return;
       for (const x of named(s, d)) {
         const post = to ?? x.post;
-        if (post === x.post && !x.walk) {
-          if (x.hits > 0 || raided(s)) x.rest = 1;
-        } else if ((post === x.post || room(s, ctx, post) > 0) && send(s, ctx, x, post)) {
-          if (x.hits > 0 || raided(s)) x.rest = 1;
-        }
+        const open = post === x.post ? x.walk : room(s, ctx, post) > 0;
+        if (open && send(s, ctx, x, post) && (x.hits > 0 || raided(s))) x.rest = 1;
       }
     },
   },
@@ -1135,6 +1158,18 @@ export const militaryModule = defineModule<MilitaryState, MilitaryConfig>({
       usage: '<post> <count>',
       command: 'military/setWanted',
       parse: (args) => (maxArgs(args, 2), { post: intArg(args, 0, 'post'), count: intArg(args, 1, 'count') }),
+    },
+    stance: {
+      help: 'Set who goes out of a barracks or watchtower when raiders come near: all, healthy (the wounded rest) or none',
+      usage: '<post> <all|healthy|none>',
+      command: 'military/setStance',
+      parse: (args) => {
+        maxArgs(args, 2);
+        const stance = wordArg(args, 1, 'stance');
+        if (!(STANCES as readonly string[]).includes(stance))
+          throw new Error(`<stance> must be one of ${STANCES.join(', ')}`);
+        return { post: intArg(args, 0, 'post'), stance };
+      },
     },
     'dismiss-soldier': {
       help: 'A soldier in a barracks becomes a settler again',
@@ -1220,7 +1255,9 @@ export const militaryModule = defineModule<MilitaryState, MilitaryConfig>({
     h.i32(s.nextId).u32(s.posts.length);
     for (const p of s.posts) {
       h.string(p.type).string(p.foodOrder);
-      for (const v of [p.site, p.col, p.row, p.built, p.lost, p.wanted, p.food, p.foodAsked]) h.i32(v);
+      // The setting shares a number, so saves from before it keep their hash.
+      const flags = p.lost + 2 * (p.stance ?? 0);
+      for (const v of [p.site, p.col, p.row, p.built, flags, p.wanted, p.food, p.foodAsked]) h.i32(v);
       for (const v of [p.weapons, p.weaponAsked, p.recruit, p.trainLeft, p.noWay]) h.i32(v);
     }
     h.u32(s.soldiers.length);

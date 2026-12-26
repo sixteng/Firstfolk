@@ -1,7 +1,7 @@
 import type { MilitarySnapshot, SoldierSnapshot } from '@game/military';
 import type { RaidersSnapshot } from '@game/raiders';
 import { describe, expect, it } from 'vitest';
-import { insideOrder, orderLine, soldiersAt, squadLines, targetAt, targetText } from './squad';
+import { orderLine, soldiersAt, squadLines, targetAt, targetText } from './squad';
 
 const man = (over: Partial<SoldierSnapshot>): SoldierSnapshot => ({
   id: 1,
@@ -99,16 +99,5 @@ describe('selected soldiers', () => {
     expect(lines[1]).toContain('1 of them one blow from death');
     expect(lines[2]).toContain('1 soldier hungry');
     expect(lines[3]).toContain('6 goods');
-  });
-});
-
-describe('the order to go inside', () => {
-  it('is offered to soldiers already in only when it keeps them there', () => {
-    const inside = man({ duty: undefined, there: undefined });
-    expect(insideOrder([man({})], false)!.label).toBe('Back to their building');
-    expect(insideOrder([inside], false)).toBeNull();
-    expect(insideOrder([inside], true)!.label).toBe('Keep them inside');
-    expect(insideOrder([{ ...inside, hits: 1 }], false)!.label).toBe('Keep them inside');
-    expect(insideOrder([{ ...inside, hits: 1, resting: true }], true)).toBeNull();
   });
 });

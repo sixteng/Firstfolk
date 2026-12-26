@@ -8,4 +8,5 @@ export {
   type PostType,
   type Soldier,
   type SoldierSnapshot,
+  type Stance,
 } from './military';
