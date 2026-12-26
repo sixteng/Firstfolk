@@ -567,6 +567,26 @@ const buildingPanel = stories(
       'No recipe or rations: how many builders it keeps ready, and how many are out building.',
     ),
     ui(
+      'Stopped for want of a tool',
+      async (d) => {
+        const { id } = producer(d);
+        patchBuilding(
+          () => id,
+          (b) => {
+            b.status = Status.NoTools;
+          },
+        )(d);
+        await open(
+          d,
+          building(d, (b) => b.id === id, 'building'),
+        );
+      },
+      {
+        answers: { 'site-waits': [{ good: 'tools', units: 1, why: 'busy', stock: 5, ahead: 14 }] },
+        notes: 'Under the status: how many tools the town has, and why nobody has brought one.',
+      },
+    ),
+    ui(
       'Forester without space',
       async (d) => {
         const id = producer(d).id;
@@ -780,6 +800,34 @@ const depotPanel = stories(
         await open(d, depot(d));
       },
       { notes: 'Nobody was free at the depot that has the goods, so one of these porters went for them.' },
+    ),
+    ui(
+      'Lent a porter to a First building',
+      async (d) => {
+        const { from } = await markFirst(d);
+        await open(
+          d,
+          must(
+            d.things('depot').find((t) => t.id === from),
+            'lender',
+          ),
+        );
+      },
+      { notes: 'It wants two porters and has one: the note says where the other went, and for what.' },
+    ),
+    ui(
+      'Got a porter for a First building',
+      async (d) => {
+        const { to } = await markFirst(d);
+        await open(
+          d,
+          must(
+            d.things('depot').find((t) => t.id === to),
+            'receiver',
+          ),
+        );
+      },
+      { notes: 'It had none of its own.' },
     ),
     ui('Storage tab', (d) => open(d, depot(d), 'storage'), {
       notes: 'Ledger on the left, inspector for one good on the right.',
@@ -1041,6 +1089,86 @@ const sitePanel = stories(
         siteStory(k.id, `${k.name}, built with part of the stone`, 20, { planks: [3, 3], stone: [1, 2] }),
         siteStory(k.id, `${k.name}, waiting for stone`, 80, { planks: [3, 3], stone: [1, 2] }),
       ]),
+  ],
+);
+
+// ---------------------------------------------------------------- First
+
+/** Marks buildings First (`n` of them), and lends the first one's depot a porter from another. */
+async function markFirst(d: UiDriver, n = 1, lender = true): Promise<{ to: number; from: number }> {
+  const depots = d.things('depot').filter((t) => !t.info.hq && t.info.parent === undefined);
+  const [to, from] = [must(depots[0], 'depot').id, must(depots[1], 'second depot').id];
+  d.push((m) => {
+    m.logistics.first = {
+      max: 3,
+      sites: m.production.buildings.slice(0, n).map((b) => ({ col: b.col, row: b.row, depot: to })),
+      lent: [{ to, from: lender ? from : -1 }],
+      left: [],
+    };
+    for (const x of m.logistics.depots) {
+      if (x.id === from) Object.assign(x, { wanted: 2, granted: 1, staff: 1 });
+      if (x.id === to) Object.assign(x, { wanted: 2, granted: lender ? 1 : 0, staff: lender ? 1 : 0 });
+    }
+  });
+  await d.settle();
+  return { to, from };
+}
+const nth = (d: UiDriver, i: number) => must(d.things('building')[i], 'building');
+
+const firstSwitch = stories(
+  'First switch',
+  [PLAYER_UI, 'ui/firstText.ts', 'ui/buildingsWindow.ts'],
+  [
+    ui(
+      'Normal',
+      async (d) => {
+        await markFirst(d);
+        await open(d, nth(d, 1));
+      },
+      { notes: 'Supply: porters serve it in turn. One of three marks is in use.' },
+    ),
+    ui(
+      'First, with a lent porter',
+      async (d) => {
+        await markFirst(d);
+        await open(d, nth(d, 0));
+      },
+      { notes: 'Served right after food. Its depot had no porters, so another lends one.' },
+    ),
+    ui(
+      'First, nobody to lend',
+      async (d) => {
+        await markFirst(d, 1, false);
+        await open(d, nth(d, 0));
+      },
+      { notes: 'No depot has two porters, so nobody moves.' },
+    ),
+    ui(
+      'All three taken',
+      async (d) => {
+        await markFirst(d, 3);
+        await open(d, nth(d, 4));
+      },
+      { notes: 'First is off here; the three that have it are named, and a click goes to them.' },
+    ),
+    ui(
+      'Buildings list',
+      async (d) => {
+        await markFirst(d, 3);
+        d.key('KeyL');
+      },
+      { notes: 'Marked buildings carry a First tag.' },
+    ),
+    ui(
+      'Alert when it ends',
+      async (d) => {
+        const { to } = await markFirst(d);
+        d.push((m) => {
+          m.logistics.first = { max: 3, sites: [], lent: [], left: [to] };
+        });
+      },
+      { notes: 'The lent porter went back and the buildings there still wait: the alert names the depot.' },
+    ),
   ],
 );
 
@@ -1360,5 +1488,6 @@ export default [
   tradePanel,
   bordersPanel,
   sitePanel,
+  firstSwitch,
   networkPanel,
 ];

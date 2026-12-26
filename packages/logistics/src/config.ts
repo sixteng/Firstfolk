@@ -130,6 +130,8 @@ export interface LogisticsConfig {
    * has them.
    */
   relayFetch: boolean;
+  /** Buildings and sites the player may have marked First at once ('logistics/setFirst'). 0 = never any. */
+  firstMax: number;
   /**
    * Drop-in: a building whose doorstep is full may have its own worker carry a
    * unit into a store this many tiles away or nearer, of one of these depot
@@ -182,6 +184,7 @@ export const LOGISTICS_DEFAULTS: LogisticsConfig = {
   fieldsPerTick: 1,
   relayTurn: 5,
   relayFetch: false,
+  firstMax: 3,
   dropIn: { radius: 3, types: [] },
   overflow: { atPercent: 90, toPercent: 75, types: [], hq: false },
   wear: {
@@ -236,6 +239,7 @@ export function checkConfig(c: LogisticsConfig): void {
       'logistics: porterSpeed and fieldsPerTick must be positive, crowdPercent, backhaulRadius and relayTurn non-negative',
     );
   }
+  if (!natural(c.firstMax)) throw new Error('logistics: firstMax must be a non-negative whole number');
   if (typeof c.relayFetch !== 'boolean') throw new Error('logistics: relayFetch must be true or false');
   const w = c.wear;
   if (

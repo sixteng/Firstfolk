@@ -25,14 +25,15 @@ import { buildMenu, type MenuItem } from './buildMenu';
 import { capital, el, UI_CSS } from './dom';
 import { icon } from './icons';
 import { statsBody, STATS_CSS, type BuildingStats } from './statsView';
+import { firstAlerts, firstNote, isFirst, lentNotes, onlyLent } from './firstText';
 import { depotKind, depotName, kindOf, SPECIAL_KINDS } from './kinds';
-import type { DepotSnapshot } from '@game/logistics';
+import type { DepotSnapshot, SiteWait } from '@game/logistics';
 import { networkCss } from '@game/renderer/networkColours';
 import { createMinimap, MINIMAP_CSS, type MinimapPin } from './minimap';
 import { createMapLegend, LEGEND_CSS } from './mapLegend';
 import { createLineEditor, LINE_CSS, LINE_HELP, lineCommand, lineIn, type NetworkLines } from './lineEditor';
 import { createKeySheet, KEYS_CSS, type KeyHelp } from './keySheet';
-import { madeText, waitText } from './waitText';
+import { buildingWaits, madeText, siteWaitText, waitText } from './waitText';
 import { foundingSection, newPosts, routeText, type PostRoute } from './foundingPanel';
 import { createMessageLog, MESSAGES_CSS, type MessageTone } from './messageLog';
 import { BUILDINGS_CSS, createBuildingsWindow, type BuildingRow } from './buildingsWindow';
@@ -418,6 +419,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       making: b.recipe && b.construction === undefined ? recipeName(b.type, b.recipe) : null,
       doorstep: b.doorstep,
       ...(b.construction !== undefined ? { construction: b.construction } : {}),
+      ...(isFirst(snap.logistics?.first, b) ? { first: true } : {}),
     }));
   /** What the logistics map's marks mean, while it shows. */
   const legend = createMapLegend();
@@ -1122,6 +1124,12 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           if (thing) showThing(thing);
         },
       });
+    items.push(
+      ...firstAlerts(snap.logistics?.first, stores, (id) => {
+        const thing = index.things.find((t) => t.kind === 'depot' && t.id === id);
+        if (thing) showThing(thing);
+      }),
+    );
     const borders = borderAlerts(snap.territory, (at) => {
       const thing = index.at(at.col, at.row);
       if (thing) showThing(thing);
@@ -1854,12 +1862,21 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       return;
     }
     if (!selected && marker) return refreshMarker();
+    if (selected?.kind === 'site') {
+      const { site, col, row: r } = selected.info;
+      const waits = await query<SiteWait[]>(`site-waits ${col} ${r}`);
+      if (selected?.kind === 'site' && selected.info.site === site) {
+        detail = { siteWaits: waits ?? [] };
+        renderInfo();
+      }
+      return;
+    }
     if (selected?.kind !== 'building') return;
     const id = selected.id;
     const { col, row: r, type } = selected.info;
     const res = resourceOfType(type, catalog, resourceInfo);
     const middle = selected.info.area ?? { col, row: r };
-    const [value, stats, area, survey, networks] = await Promise.all([
+    const [value, stats, area, survey, networks, siteWaits] = await Promise.all([
       query<Record<string, unknown>>(`building ${id}`),
       infoTab === 'stats' ? query<BuildingStats>(`building-stats ${id}`) : null,
       res?.kind === 'prospect' ? query<ProspectArea>(`prospect-area ${col} ${r} ${res.reach}`) : null,
@@ -1867,6 +1884,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         ? query<AreaSurvey>(`resource ${res.name} ${middle.col} ${middle.row}`)
         : null,
       selected.info.status === Status.AtMax ? query<NetworkLines[]>('networks') : null,
+      selected.info.construction !== undefined || lacksGoods(selected.info.status)
+        ? query<SiteWait[]>(`site-waits ${col} ${r}`)
+        : null,
     ]);
     if (selected?.kind === 'building' && selected.id === id) {
       // Not `area`: that is the building's own work area in the `building` answer.
@@ -1874,6 +1894,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         ...(area ? { prospect: area } : {}),
         ...(survey ? { survey } : {}),
         ...(networks ? { networks } : {}),
+        ...(siteWaits ? { siteWaits } : {}),
       };
       // On the Statistics tab, `stats: null` means the query answered nothing (not "still loading").
       detail = value && infoTab === 'stats' ? { ...value, ...extra, stats } : value && { ...value, ...extra };
@@ -1891,6 +1912,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     renderInfo();
     refreshHighlights();
   }
+
+  /** Has a finished building stopped because goods it asked for aren't there? */
+  const lacksGoods = (status: number): boolean =>
+    status === Status.NoTools || status === Status.WaitingForInputs || status === Status.WaitingForFood;
 
   /** A building's status in words: a prospector's hut with nothing left to search says so. */
   const buildingStatus = (b: { type: string; status: number; digsLeft?: number }) =>
@@ -2077,8 +2102,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
    * Settlers go to the HQ first, then to the other depots in the order they
    * were built, so the note shows where lowering the count frees hands.
    */
-  const porterShort = (d: { granted: number; wanted: number }): HTMLElement =>
-    d.granted < d.wanted
+  const porterShort = (d: DepotSnapshot): HTMLElement =>
+    d.granted < d.wanted && !onlyLent(snap.logistics?.first, d)
       ? el(
           'span',
           {
@@ -2089,6 +2114,12 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           ' short of settlers',
         )
       : el('span', {});
+
+  /** Under the porters stepper: porters lent for a building marked First. */
+  const lentRows = (d: DepotSnapshot): Node[] =>
+    lentNotes(snap.logistics?.first, d, snap.logistics?.depots ?? [], nameAt).map((n) =>
+      el('div', { class: 'dim' }, n.text),
+    );
 
   /** After the porters stepper: how many are out fetching from a neighbouring depot. */
   const porterFetching = (d: { fetching?: number }): HTMLElement =>
@@ -2140,6 +2171,77 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     ];
   };
 
+  /** What stands on a tile, by name: "Watchtower". */
+  const nameAt = (col: number, r: number): string => {
+    const t = index.at(col, r);
+    if (!t) return 'a building';
+    return t.kind === 'depot' ? depotName(t.info) : buildingName(thingKind(t));
+  };
+
+  /** Normal or First: whether porters serve a building or site before the others. */
+  const firstRows = (t: Thing): Node[] => {
+    const first = snap.logistics?.first;
+    // Depots have a priority of their own, and the HQ's quarters are the HQ.
+    if (!first || first.max === 0 || t.kind === 'depot' || t.kind === 'tradeHouse') return [];
+    if (t.kind === 'house' && t.info.quarters) return [];
+    const on = isFirst(first, t);
+    const full = !on && first.sites.length >= first.max;
+    const choice = (label: string, active: boolean, line: string, title: string, disabled = false) => {
+      const b = button(label, line, title);
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(active));
+      if (active) b.classList.add('active');
+      b.disabled = disabled;
+      return b;
+    };
+    const line = `first ${t.col} ${t.row}`;
+    const note = firstNote(first, t, snap.logistics?.depots ?? []);
+    return [
+      row(
+        'Supply',
+        el(
+          'span',
+          { class: 'choice', role: 'radiogroup', 'aria-label': 'Supply' },
+          choice('Normal', !on, `${line} off`, 'Porters bring its goods in turn, the oldest request first'),
+          choice(
+            'First',
+            on,
+            `${line} on`,
+            `Porters bring its goods right after food and weapons. Everything else in the area waits longer. ${first.max} at most`,
+            full,
+          ),
+        ),
+        el('span', { class: 'dim', title: 'Marks in use' }, ` ${first.sites.length} of ${first.max}`),
+      ),
+      ...(full
+        ? [
+            el(
+              'div',
+              { class: 'first-taken' },
+              'First is taken by ',
+              ...first.sites.flatMap((s, i) => {
+                const b = el(
+                  'button',
+                  { title: 'Show it. Set it to Normal to free its mark' },
+                  nameAt(s.col, s.row),
+                );
+                b.onclick = () => {
+                  const other = index.at(s.col, s.row);
+                  if (other) showThing(other);
+                };
+                return i > 0 ? [' ', b] : [b];
+              }),
+            ),
+          ]
+        : []),
+      ...(note ? [el('div', { class: note.warn ? 'warn' : 'dim' }, note.text)] : []),
+    ];
+  };
+
+  /** What a building or site waits for, a line per good and reason. */
+  const waitRows = (waits: readonly SiteWait[]): HTMLElement[] =>
+    waits.map((w) => el('div', { class: w.why === 'coming' ? 'dim' : 'warn' }, siteWaitText(w, goodName)));
+
   /** Progress, materials and builders of a construction site. */
   const siteRows = (
     construction: number,
@@ -2154,6 +2256,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     return [
       row('Building', el('progress', { max: 100, value: construction }), ` ${construction}%`),
       row('Materials', materialsList(materials, { goodAmount })),
+      ...waitRows((detail?.['siteWaits'] as SiteWait[] | undefined) ?? []),
       row(
         'Builder',
         !builders
@@ -2332,10 +2435,20 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         .recipes(b.type)
         .filter((r) => !(b.recipesOff ?? []).includes(r.id))
         .flatMap((r) => r.outputs.slice(0, 1).map((o) => o.good));
-      const stops = [...new Set(own ? outputs : [])].flatMap((good) => {
+      const stops: HTMLElement[] = [...new Set(own ? outputs : [])].flatMap((good) => {
         const text = madeText(lineIn(own!, good).max, held[good] ?? 0);
         return text ? [el('div', { class: 'dim' }, `${goodName(good)}: ${text}`)] : [];
       });
+      // It stands still for want of tools or goods: where those are, and why nobody brings them.
+      if (lacksGoods(b.status))
+        stops.push(
+          ...waitRows(
+            buildingWaits(
+              (detail?.['siteWaits'] as SiteWait[] | undefined) ?? [],
+              (detail?.['buffer'] as Record<string, number> | undefined) ?? {},
+            ),
+          ),
+        );
       const making = row(
         'Making',
         b.recipe
@@ -2711,6 +2824,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           porterShort(d),
           porterFetching(d),
         ),
+        ...lentRows(d),
         row(
           'Priority',
           stepper(
@@ -2768,6 +2882,11 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           ),
         );
       body.push(actions);
+    }
+    const supply = infoTab === 'general' || t.kind !== 'building' ? firstRows(t) : [];
+    if (supply.length > 0) {
+      const end = body.findLastIndex((n) => n instanceof HTMLElement && n.classList.contains('actions'));
+      body.splice(end < 0 ? body.length : end, 0, ...supply);
     }
     const lost = lostAt(t);
     if (lost !== null)
@@ -2845,6 +2964,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           porterShort(d),
           porterFetching(d),
         ),
+        ...lentRows(d),
       );
     }
     if (d.storage > 0) out.push(row('Storage', `${stored} / ${d.storage}`));

@@ -82,7 +82,10 @@ packages/
              A depot past logistics.overflow.atPercent full sends surplus to the
              nearest warehouse (or the HQ) with room. When nobody is in at the
              depot that has goods wanted further on, an idle porter of the next
-             depot fetches them (logistics.relayFetch). Goods with spoilDays go
+             depot fetches them (logistics.relayFetch). The player may mark up
+             to logistics.firstMax buildings or sites First: porters serve them
+             right after food, and a depot with nobody in it is lent a porter
+             for them. Goods with spoilDays go
              bad in stores and on doorsteps, oldest first (production.storesSpoil;
              the New Game switch "Food spoils" turns all spoilage off). Provides
              Network.

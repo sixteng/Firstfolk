@@ -393,7 +393,7 @@ declare module '@game/sim' {
     /** A building finished a cycle. */
     'production/produced': { building: number; recipe: string };
     /** A construction site was finished: the building starts hiring. */
-    'production/built': { building: number };
+    'production/built': { building: number; site: number };
     /** An extension was finished and takes effect. `extension`: its type id. */
     'production/extended': { building: number; extension: string };
     /** A workplace's workers ran out of food (`hungry`), or ate again, or the workplace went. */
@@ -894,7 +894,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     const work = { built: s.built, builders: s.builders, need: s.buildNeed };
     if (!advanceSite(work, b, s.site[b]!, s.col[b]!, s.row[b]!, cost, network, ctx)) return;
     s.status[b] = Status.NoWorkers;
-    ctx.emit('production/built', { building: b });
+    ctx.emit('production/built', { building: b, site: s.site[b]! });
   }
 
   /** Another module's site: built like a building, then handed back with 'construction/finished'. */

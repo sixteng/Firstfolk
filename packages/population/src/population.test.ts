@@ -22,6 +22,7 @@ const probe = defineModule<
     workforce: WorkforceService;
     network: NetworkService;
     porters: Map<number, number>;
+    lent: { to: number; from: number }[];
     left: { site: number; count: number }[];
   },
   object
@@ -34,22 +35,25 @@ const probe = defineModule<
     workforce: ctx.service('workforce'),
     network: ctx.service('network'),
     porters: new Map(),
+    lent: [],
     left: [],
   }),
   commands: {
     'probe/bunks'(_s, d, ctx) {
-      const { site, bunks, col, row, first } = d as {
+      const { site, bunks, col, row, first, urgent } = d as {
         site: number;
         bunks: number;
         col?: number;
         row?: number;
         first?: boolean;
+        urgent?: boolean;
       };
       ctx.emit('workforce/depotBunks', {
         site,
         bunks,
         ...(col !== undefined && row !== undefined ? { col, row } : {}),
         ...(first ? { first } : {}),
+        ...(urgent ? { urgent } : {}),
       });
     },
     'probe/hungry'(_s, d, ctx) {
@@ -60,6 +64,9 @@ const probe = defineModule<
   on: {
     'workforce/porters'(s, { site, porters }) {
       s.porters.set(site, porters);
+    },
+    'workforce/lent'(s, { lent }) {
+      s.lent = lent;
     },
     'workforce/leave'(s, d) {
       s.left.push(d);
@@ -895,6 +902,55 @@ describe('porters', () => {
     t.steps(2);
     expect(probe.porters.get(hq)).toBe(2);
     for (const site of relays) expect(probe.porters.get(site)).toBe(2);
+  });
+
+  it('move to a depot with nobody in it when the player lowers another depot', () => {
+    // The panel of a waiting building site tells the player to do this.
+    const t = makeSim({ population: { start: { settlers: 10, quarters: 10, clothed: true } } });
+    t.run('population/found', { col: 1, row: 1 });
+    expect(t.workforce.claim(t.site(7, 7), 6)).toBe(6);
+    const probe = t.sim.stateOf<{ porters: Map<number, number> }>('probe');
+    const depots = [t.site(2, 2), t.site(3, 3), t.site(4, 4)];
+    for (const site of depots) t.run('probe/bunks', { site, bunks: 2 });
+    t.steps(2);
+    const got = () => depots.map((site) => probe.porters.get(site) ?? 0);
+    expect(got()).toEqual([2, 2, 0]);
+    t.run('probe/bunks', { site: depots[0]!, bunks: 1 });
+    t.steps(2);
+    expect(got()).toEqual([1, 2, 1]);
+  });
+
+  it('lend one to a depot that needs it at once, from the last in line with two', () => {
+    const t = makeSim({ population: { start: { settlers: 10, quarters: 10, clothed: true } } });
+    t.run('population/found', { col: 1, row: 1 });
+    expect(t.workforce.claim(t.site(7, 7), 4)).toBe(4);
+    const probe = t.sim.stateOf<{ porters: Map<number, number>; lent: unknown[] }>('probe');
+    const hq = t.site(2, 2);
+    const [a, b, c, e] = [t.site(3, 3), t.site(4, 4), t.site(5, 5), t.site(6, 6)] as const;
+    t.run('probe/bunks', { site: hq, bunks: 2, first: true });
+    for (const site of [a, b, c, e]) t.run('probe/bunks', { site, bunks: 2 });
+    t.steps(2);
+    const got = () => [hq, a, b, c, e].map((site) => probe.porters.get(site) ?? 0);
+    expect(got()).toEqual([2, 2, 2, 0, 0]);
+    const urgent = (site: number, on: boolean) => {
+      t.run('probe/bunks', { site, bunks: 2, urgent: on });
+      t.steps(2);
+    };
+    urgent(c, true);
+    expect(got()).toEqual([2, 2, 1, 1, 0]);
+    expect(probe.lent).toEqual([{ to: c, from: b }]);
+    urgent(e, true);
+    expect(got()).toEqual([2, 1, 1, 1, 1]);
+    // Nobody but the HQ has two left, and it lends none.
+    urgent(a, true);
+    const last = t.site(8, 8);
+    urgent(last, true);
+    expect(got()).toEqual([2, 1, 1, 1, 1]);
+    expect(probe.lent).toContainEqual({ to: last, from: -1 });
+    // Without the marks they go back.
+    for (const site of [a, c, e, last]) urgent(site, false);
+    expect(got()).toEqual([2, 2, 2, 0, 0]);
+    expect(probe.lent).toEqual([]);
   });
 
   /** Workplaces asking for hands every refresh, as production's buildings do. */
