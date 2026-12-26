@@ -143,6 +143,8 @@ export const UI_CSS = `
 .ui-panel .actions button { padding: 7px 11px 8px; font-size: 13px; }
 .ui-panel .stepper { display: inline-flex; gap: 6px; align-items: center; }
 .ui-panel .stepper button { padding: 2px 8px 3px; }
+.ui-panel .stance { padding: 3px 0; }
+.ui-panel .stance select { width: 100%; min-width: 0; margin: 3px 0; }
 .ui-panel .choice { display: inline-flex; gap: 4px; }
 .ui-panel .choice button { padding: 2px 9px 3px; }
 .ui-panel .first-taken { margin: 2px 0 4px; }

@@ -1382,6 +1382,16 @@ const bordersPanel = stories(
         notes: 'The warning on the right says why nobody comes: here there is no barracks.',
       },
     ),
+    ui(
+      'Barracks with wounded soldiers',
+      (d) => openPost(d, { type: 'barracks', wanted: 4, soldiers: 4, wounded: 2 }),
+      {
+        notes: 'The setting says who goes out when raiders come near, and warns that the wounded will.',
+      },
+    ),
+    ui('Barracks where the wounded rest', (d) =>
+      openPost(d, { type: 'barracks', wanted: 4, soldiers: 4, wounded: 2, keptIn: 2, stance: 'healthy' }),
+    ),
     ui('Barracks training a soldier', (d) =>
       openPost(d, { type: 'barracks', recruit: { state: 'training', ticksLeft: 900 } }),
     ),

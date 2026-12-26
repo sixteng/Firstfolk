@@ -121,6 +121,7 @@ packages/
              tile on their way they can reach in time, and as long as the raiders
              are on the player's land. Sent inside wounded, or while raiders are
              out, they rest there until healed and the raiders are gone.
+             `stance` sets who goes out of a building: all, healthy or none.
   raiders/   Raiders module: a camp on nobody's land sends bands that rob the least
              guarded depot, while two guard the camp; from Hamlet on they grow with every raid that pays and
              wreck buildings. It also decides the blows in a fight (`blows.ts`,

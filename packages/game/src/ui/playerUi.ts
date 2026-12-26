@@ -2751,8 +2751,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
             ` max ${max}${p.away > 0 ? `, ${p.away} outside` : ''}${p.coming > 0 ? `, ${p.coming} on the way` : ''}`,
           ),
         ),
-        row(
-          'Raiders near',
+        el(
+          'div',
+          { class: 'stance' },
+          el('span', { class: 'label' }, 'When raiders come near'),
           stanceSelect(p),
           el('div', { class: goOut(p).warn ? 'warn' : 'dim' }, goOut(p).text),
         ),
