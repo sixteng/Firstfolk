@@ -105,9 +105,9 @@ export function dutyText(x: SoldierSnapshot): string {
   if (x.fighting) return 'Fighting';
   switch (x.duty) {
     case undefined:
-      return 'In their building';
+      return x.resting ? 'Resting inside' : 'In their building';
     case 'posting':
-      return 'On the way to their building';
+      return x.resting ? 'Going in to rest' : 'On the way to their building';
     case 'attacking':
       return 'After the raiders';
     case 'defending':
@@ -115,6 +115,25 @@ export function dutyText(x: SoldierSnapshot): string {
     case 'ordered':
       return x.there ? 'Standing guard' : 'On the march';
   }
+}
+
+/**
+ * What the order to go to their own building means for these soldiers, or null
+ * if it would change nothing. The wounded, and everyone while raiders are out,
+ * stay in there until they are healed and the raiders gone.
+ */
+export function insideOrder(
+  men: readonly SoldierSnapshot[],
+  raidersOut: boolean,
+): { label: string; title: string } | null {
+  const rests = men.some((x) => x.hits > 0) || raidersOut;
+  const title = rests
+    ? 'The wounded, and everyone while raiders are out, stay in until they are healed and the raiders gone, or you send them out. Until then they don’t defend the town'
+    : 'They go in, and come out by themselves if raiders come near';
+  if (men.some((x) => x.duty !== undefined)) return { label: 'Back to their building', title };
+  return men.some((x) => !x.resting && (x.hits > 0 || raidersOut))
+    ? { label: 'Keep them inside', title }
+    : null;
 }
 
 /** The state of the selected soldiers, a line per thing worth knowing. */

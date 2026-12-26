@@ -1,6 +1,7 @@
 import type { MilitarySnapshot } from '@game/military';
 import { blows, type RaidersSnapshot } from '@game/raiders';
 import type { ConfigLayer } from '@game/sim';
+import { hexDistance, offsetToAxial } from '@game/world';
 import { describe, expect, it } from 'vitest';
 import { SimConsole } from '../console/simConsole';
 import { createGameSim, FOUND_AT_START } from './createGameSim';
@@ -37,6 +38,7 @@ const ids = (c: SimConsole) => army(c).men.map((x) => x.id);
 const units = (goods: readonly { amount: number }[] = []) => goods.reduce((n, g) => n + g.amount, 0);
 const settlers = (c: SimConsole) => (ask(c, 'outcome') as { population: number }).population;
 const apart = (a: Tile, b: Tile) => Math.max(Math.abs(a.col - b.col), Math.abs(a.row - b.row));
+const steps = (a: Tile, b: Tile) => hexDistance(offsetToAxial(a.col, a.row), offsetToAxial(b.col, b.row));
 function until(c: SimConsole, done: () => boolean, ticks: number): void {
   for (let t = 0; t < ticks && !done(); t += 5) ask(c, 'step 5');
   expect(done()).toBe(true);
@@ -228,5 +230,75 @@ describe('soldiers against raiders', () => {
     ask(c, `add-stock bread 1000 0; add-stock bread 100 1; step 1`);
     until(c, () => raiders(c).band !== undefined, 20 * DAY);
     expect(raiders(c).band).toMatchObject({ col: depots[1]!.col, row: depots[1]!.row });
+  });
+
+  /** Two soldiers standing guard `off` tiles beside the way of the band that gathers. */
+  function besideTheRoad(off: number, seed: number) {
+    const { c, hq } = start(2, { raiders: { firstBand: 8, gatherDays: 5 } }, seed);
+    until(c, () => raiders(c).band !== undefined, 20 * DAY);
+    const { camp, band } = raiders(c);
+    const { tiles } = ask(c, `route ${camp!.col} ${camp!.row} ${band!.col} ${band!.row}`) as {
+      tiles: [number, number][];
+    };
+    const way = tiles.map(([col, row]) => ({ col, row }));
+    const mid = way[Math.floor(way.length / 2)]!;
+    const spots: Tile[] = [];
+    for (let row = mid.row - off; row <= mid.row + off; row++)
+      for (let col = mid.col - off; col <= mid.col + off; col++) spots.push({ col, row });
+    const spot = spots.find((t) => Math.min(...way.map((w) => steps(w, t))) === off)!;
+    ask(c, `move-soldiers ${spot.col} ${spot.row} ${ids(c).join(' ')}`);
+    until(c, () => army(c).men.every((x) => x.there), 5 * DAY);
+    bandOut(c);
+    return { c, hq, spot };
+  }
+
+  it('head off raiders who would walk past them', () => {
+    for (const seed of [1, 2, 3])
+      for (const off of [3, 6]) {
+        const { c } = besideTheRoad(off, seed);
+        until(c, () => raiders(c).band!.fighting || raiders(c).band!.state !== 'marching', 5 * DAY);
+        expect(raiders(c).band).toMatchObject({ state: 'marching', fighting: true });
+      }
+  });
+
+  it('stay inside when sent there wounded, until they are whole, and raiders don’t count them', () => {
+    const { c } = start(4, { raiders: { firstBand: 8 }, military: { wounds: 6 } });
+    bandOut(c);
+    until(c, () => army(c).men.some((x) => x.hits > 1), 4 * DAY);
+    ask(c, `enter-post -1 ${ids(c).join(' ')}`);
+    until(c, () => army(c).men.every((x) => x.duty === undefined), DAY);
+    const men = ids(c);
+    expect(army(c).posts[0]!.resting).toBe(4);
+    // The band robs the HQ next door, and nobody runs out.
+    until(
+      c,
+      () => {
+        expect(army(c).men.every((x) => x.duty === undefined && x.resting)).toBe(true);
+        return raiders(c).band === undefined;
+      },
+      5 * DAY,
+    );
+    expect(kinds(c)).toContain('robbed');
+    until(c, () => army(c).men.every((x) => x.hits === 0 && !x.resting), 12 * DAY);
+    expect(ids(c)).toEqual(men);
+    // Whole again, they defend as before.
+    until(c, () => army(c).men.some((x) => x.duty === 'defending'), 20 * DAY);
+  });
+
+  it('kept inside while raiders are out, come out when sent', () => {
+    const { c, hq } = start(2, { raiders: { firstBand: 8 } });
+    bandOut(c);
+    ask(c, `enter-post -1 ${ids(c).join(' ')}; step 5`);
+    expect(army(c).men.every((x) => x.resting)).toBe(true);
+    ask(c, `move-soldiers ${hq.col} ${hq.row + 6} ${ids(c).join(' ')}; step 5`);
+    expect(army(c).men.some((x) => x.resting)).toBe(false);
+  });
+
+  it('come out by themselves again if sent in while nothing was wrong', () => {
+    const { c } = start(2, { raiders: { firstBand: 8 } });
+    ask(c, `enter-post -1 ${ids(c).join(' ')}; step 5`);
+    expect(army(c).men.some((x) => x.resting)).toBe(false);
+    bandOut(c);
+    until(c, () => army(c).men.some((x) => x.duty === 'defending'), 5 * DAY);
   });
 });

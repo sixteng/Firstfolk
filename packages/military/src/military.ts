@@ -2,7 +2,7 @@
 import type { PathfindingService } from '@game/pathfinding';
 import type { NetworkService, WorkforceService } from '@game/production';
 import type { MilestoneService } from '@game/roads';
-import type { SoldiersService } from '@game/raiders';
+import type { RaidersWay, SoldiersService } from '@game/raiders';
 import {
   defineModule,
   intArg,
@@ -158,6 +158,8 @@ export interface Soldier {
   heal: number;
   /** Goods they won, on the way home with them. Absent when none. */
   haul?: { good: string; amount: number }[];
+  /** 1 while they keep inside on orders: until they are whole and no raiders are out, or sent somewhere. */
+  rest?: 1;
   /** Outside: absent while they are at their post. */
   walk?: {
     duty: Duty;
@@ -181,7 +183,7 @@ export interface MilitaryState {
   soldiers: Soldier[];
   nextId: number;
   /** Where raiders are (row * map width + col), and whether they are out to rob or at their camp. Absent when none are about. */
-  enemy?: { tile: number; raiding: boolean };
+  enemy?: { tile: number; raiding: boolean; way?: RaidersWay };
   /** The tile of their camp while someone there would defend it. Absent otherwise. */
   camp?: number;
 }
@@ -200,6 +202,8 @@ const here = (s: MilitaryState, post: number): Soldier[] =>
   s.soldiers.filter((x) => x.post === post && !x.walk);
 /** Those stationed at a post, on their way there included. */
 const assigned = (s: MilitaryState, post: number): number => s.soldiers.filter((x) => x.post === post).length;
+/** Raiders are out on a raid. */
+const raided = (s: MilitaryState): boolean => s.enemy?.raiding === true;
 const isHungry = (ctx: Ctx, x: Soldier): boolean => ctx.config.meals && x.fed <= 0;
 /** Someone goes hungry at a post. */
 const hungry = (s: MilitaryState, ctx: Ctx, post: number): boolean =>
@@ -483,6 +487,46 @@ function dawn(s: MilitaryState, ctx: Ctx): void {
 
 // --- Fighting --------------------------------------------------------------------
 
+/**
+ * Where to go to meet the raiders: the first tile on their way a soldier is at
+ * no later than they are, or where they are now if there is none. Walking to
+ * where they are now is no use against raiders who pass by: they are as fast.
+ * `known`: what was worked out this tick, by the tile a soldier is on.
+ */
+function headOff(
+  s: MilitaryState,
+  ctx: Ctx,
+  w: NonNullable<Soldier['walk']>,
+  known: Map<number, number>,
+): number {
+  const { tile, way } = s.enemy!;
+  if (!way) return tile;
+  // Still ahead of them: stay with it, as they walk no faster than when it was chosen.
+  const end = w.path.length > 0 && w.step < w.path.length ? w.path[w.path.length - 1]! : w.tile;
+  for (let k = way.step; k < way.path.length; k++) if (way.path[k] === end) return end;
+  const before = known.get(w.tile);
+  if (before !== undefined) return before;
+  let best = tile;
+  const { profile: name, sight, speed } = ctx.config;
+  const profile = pf(ctx).profile(name);
+  const from = at(s, w.tile);
+  const field = pf(ctx).field(profile, from.col, from.row, sight);
+  let theirs = 0;
+  let last = at(s, tile);
+  for (let k = way.step; k < way.path.length; k++) {
+    const next = at(s, way.path[k]!);
+    theirs += pf(ctx).stepCost(profile, last.col, last.row, next.col, next.row) || 1000;
+    last = next;
+    const ours = field.costAt(next.col, next.row);
+    if (ours >= 0 && ours * way.speed <= theirs * speed) {
+      best = way.path[k]!;
+      break;
+    }
+  }
+  known.set(w.tile, best);
+  return best;
+}
+
 /** Who goes for the raiders, who is back from it, and the way each takes. */
 function duties(s: MilitaryState, ctx: Ctx): void {
   const { sight, pack } = ctx.config;
@@ -491,8 +535,9 @@ function duties(s: MilitaryState, ctx: Ctx): void {
     s.posts.forEach((p, i) => {
       if (!stands(p) || apart(p, enemy) > sight) return;
       const tile = tileOf(s, p);
-      for (const x of here(s, i)) setOut(s, x, Duty.Sortie, tile, new Int32Array(0), pack);
+      for (const x of here(s, i)) if (!x.rest) setOut(s, x, Duty.Sortie, tile, new Int32Array(0), pack);
     });
+  const heads = new Map<number, number>();
   for (const x of s.soldiers) {
     const w = x.walk;
     if (!w || !ready(x)) continue;
@@ -502,7 +547,12 @@ function duties(s: MilitaryState, ctx: Ctx): void {
       w.step = 0;
       continue;
     }
-    const near = enemy && (w.duty === Duty.Attack || apart(at(s, w.goal), enemy) <= sight);
+    // Once they have gone after raiders they keep at it on the player's land, however far from their spot.
+    const near =
+      enemy &&
+      (w.duty === Duty.Attack ||
+        apart(at(s, w.goal), enemy) <= sight ||
+        (raided(s) && w.tile !== w.goal && onLand(ctx, enemy)));
     if (w.duty === Duty.Attack && !near) {
       // Whoever they were after is gone: they stand where they are.
       w.duty = Duty.Order;
@@ -512,7 +562,7 @@ function duties(s: MilitaryState, ctx: Ctx): void {
       w.step = 0;
       continue;
     }
-    const to = near ? s.enemy!.tile : w.goal;
+    const to = near ? headOff(s, ctx, w, heads) : w.goal;
     if (w.tile === to || (near && apart(at(s, w.tile), enemy) <= 1)) {
       w.path = new Int32Array(0);
       w.step = 0;
@@ -527,15 +577,15 @@ function duties(s: MilitaryState, ctx: Ctx): void {
   }
 }
 
+const onLand = (ctx: Ctx, on: { col: number; row: number }): boolean =>
+  land(ctx)
+    .claims()
+    .some((c) => apart(c, on) <= c.radius);
+
 const strength = (s: MilitaryState, ctx: Ctx, x: Soldier): number => {
   const { strengthHome, strengthAway, strengthHungry } = ctx.config;
   if (isHungry(ctx, x)) return strengthHungry;
-  const on = at(s, whereIs(s, x));
-  return land(ctx)
-    .claims()
-    .some((c) => apart(c, on) <= c.radius)
-    ? strengthHome
-    : strengthAway;
+  return onLand(ctx, at(s, whereIs(s, x))) ? strengthHome : strengthAway;
 };
 
 /** The soldiers an order names, by id. */
@@ -549,6 +599,7 @@ function order(s: MilitaryState, ctx: Ctx, x: Soldier, duty: Duty, goal: number)
   if (!path) return;
   if (duty === Duty.Order) turnBack(s, ctx, x);
   setOut(s, x, duty, goal, path, ctx.config.pack);
+  delete x.rest;
 }
 
 /** A watchtower gains its land with enough soldiers, and loses it with fewer. */
@@ -665,6 +716,8 @@ export interface PostSnapshot {
   coming: number;
   /** Its soldiers outside, on orders or fighting. */
   away: number;
+  /** Of those here, the ones who keep inside until they are whole and no raiders are out. */
+  resting: number;
   wanted: number;
   /** A watchtower with enough soldiers: the land around it is the player's. */
   holding: boolean;
@@ -691,6 +744,8 @@ export interface SoldierSnapshot {
   duty?: (typeof DUTY_NAMES)[number];
   /** Ordered: they are where they were sent. */
   there?: boolean;
+  /** They keep inside, or go there to, until they are whole and no raiders are out. */
+  resting?: true;
   /** Wounds; they die at `wounds`. */
   hits: number;
   strength: number;
@@ -738,6 +793,7 @@ function postSnapshot(s: MilitaryState, ctx: Ctx, id: number): PostSnapshot {
     soldiers,
     coming: assigned(s, id) - soldiers - away,
     away,
+    resting: all.filter((x) => x.rest).length,
     wanted: p.wanted,
     holding: p.type === 'watchtower' && holders(s, id) >= ctx.config.towerHold,
     network: net(ctx).networkOf(p.site),
@@ -770,6 +826,7 @@ function soldierSnapshot(s: MilitaryState, ctx: Ctx, x: Soldier): SoldierSnapsho
     ...at(s, whereIs(s, x)),
     ...(w ? { duty: DUTY_NAMES[w.duty] } : {}),
     ...(w?.duty === Duty.Order ? { there: w.there === 1 } : {}),
+    ...(x.rest ? { resting: true as const } : {}),
     hits: x.hits,
     strength: strength(s, ctx, x),
     fieldTicks: Math.floor((x.fed + food * mealTicks) / fieldHunger),
@@ -869,9 +926,9 @@ export const militaryModule = defineModule<MilitaryState, MilitaryConfig>({
 
   provide: (s, ctx) => ({
     soldiers: {
-      enemyAt(tile, raiding, camp) {
+      enemyAt(tile, raiding, camp, way) {
         if (tile < 0) delete s.enemy;
-        else s.enemy = { tile, raiding };
+        else s.enemy = { tile, raiding, ...(way ? { way } : {}) };
         if (camp < 0) delete s.camp;
         else s.camp = camp;
       },
@@ -879,7 +936,7 @@ export const militaryModule = defineModule<MilitaryState, MilitaryConfig>({
         s.soldiers.filter((x) => {
           const w = x.walk;
           const from = w && w.duty !== Duty.Sortie ? at(s, w.goal) : s.posts[x.post]!;
-          return (!w || ready(x)) && apart(from, { col, row }) <= ctx.config.sight;
+          return !x.rest && (!w || ready(x)) && apart(from, { col, row }) <= ctx.config.sight;
         }).length,
       fighters: (col, row) =>
         s.soldiers
@@ -931,6 +988,7 @@ export const militaryModule = defineModule<MilitaryState, MilitaryConfig>({
       const w = x.walk;
       if (!w) {
         heal(ctx, x);
+        if (x.rest && x.hits === 0 && !raided(s)) delete x.rest;
         continue;
       }
       feedOutside(ctx, x);
@@ -997,13 +1055,22 @@ export const militaryModule = defineModule<MilitaryState, MilitaryConfig>({
       if (!s.enemy) return;
       for (const x of named(s, d)) order(s, ctx, x, Duty.Attack, s.enemy.tile);
     },
-    /** { soldiers: id[], post? }: into a barracks or watchtower with room for them, or back to their own post. */
+    /**
+     * { soldiers: id[], post? }: into a barracks or watchtower with room for
+     * them, or back to their own post. Those who are wounded, and all of them
+     * while raiders are out, rest there: they stay in until they are whole and
+     * the raiders gone, or sent somewhere. Also for those already in.
+     */
     'military/enter'(s, d, ctx) {
       const to = isObj(d) && d['post'] !== undefined ? postArg(s, d) : null;
       if (to === -1) return;
       for (const x of named(s, d)) {
         const post = to ?? x.post;
-        if (post === x.post ? x.walk : room(s, ctx, post) > 0) send(s, ctx, x, post);
+        if (post === x.post && !x.walk) {
+          if (x.hits > 0 || raided(s)) x.rest = 1;
+        } else if ((post === x.post || room(s, ctx, post) > 0) && send(s, ctx, x, post)) {
+          if (x.hits > 0 || raided(s)) x.rest = 1;
+        }
       }
     },
   },
@@ -1162,7 +1229,7 @@ export const militaryModule = defineModule<MilitaryState, MilitaryConfig>({
       h.u32(x.haul?.length ?? 0);
       for (const g of x.haul ?? []) h.string(g.good).i32(g.amount);
       const w = x.walk;
-      h.u32(w ? 1 : 0);
+      h.u32((w ? 1 : 0) + (x.rest ? 2 : 0));
       if (!w) continue;
       for (const v of [w.duty, w.goal, w.there, w.tile, w.step, w.progress, w.food]) h.i32(v);
       h.bytes(w.path);
@@ -1170,6 +1237,8 @@ export const militaryModule = defineModule<MilitaryState, MilitaryConfig>({
     h.i32(s.enemy ? s.enemy.tile : -1)
       .i32(s.enemy?.raiding ? 1 : 0)
       .i32(s.camp ?? -1);
+    const way = s.enemy?.way;
+    if (way) h.i32(way.step).i32(way.speed).bytes(way.path);
   },
 
   snapshot: (s, ctx) => snapshotOf(s, ctx),

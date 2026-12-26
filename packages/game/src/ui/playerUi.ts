@@ -64,7 +64,7 @@ import {
   type MovingArea,
 } from './workArea';
 import { campText, raidersAlerts, raidNewsText, type RaidersTextHost } from './raidersText';
-import { orderLine, soldiersAt, squadLines, targetAt, targetText } from './squad';
+import { insideOrder, orderLine, soldiersAt, squadLines, targetAt, targetText } from './squad';
 import { needsText } from './unlockText';
 import {
   defeatReasonText,
@@ -2342,7 +2342,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     const lines = squadLines(men, army, snap.time?.ticksPerDay ?? 600);
     const band = snap.raiders?.band;
     const chase = band !== undefined && !['gathering', 'fleeing'].includes(band.state);
-    const signature = JSON.stringify(['squad', squad, lines, chase]);
+    const inside = insideOrder(men, chase);
+    const signature = JSON.stringify(['squad', squad, lines, chase, inside]);
     if (signature === lastInfo || pressingInfo) return;
     lastInfo = signature;
     info.hidden = false;
@@ -2356,7 +2357,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       el(
         'div',
         { class: 'dim' },
-        'Right-click the map to send them there. On the way they fight nobody, so that also pulls them out of a fight, but the raiders may land one last blow on each as they turn. In a building with food their wounds heal.',
+        'Right-click the map to send them there. On the way they fight nobody, so that also pulls them out of a fight, but the raiders may land one last blow on each as they turn. In a building with food their wounds heal, and the wounded you send there stay in until they are.',
       ),
       el(
         'div',
@@ -2370,7 +2371,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
               ),
             ]
           : []),
-        button('Back to their building', `enter-post -1 ${ids}`),
+        ...(inside ? [button(inside.label, `enter-post -1 ${ids}`, inside.title)] : []),
       ),
     );
   }
@@ -2728,7 +2729,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           el(
             'span',
             { class: 'dim' },
-            ` max ${max}${p.away > 0 ? `, ${p.away} outside` : ''}${p.coming > 0 ? `, ${p.coming} on the way` : ''}`,
+            ` max ${max}${p.resting > 0 ? `, ${p.resting} resting` : ''}${p.away > 0 ? `, ${p.away} outside` : ''}${p.coming > 0 ? `, ${p.coming} on the way` : ''}`,
           ),
         ),
         ...(tower

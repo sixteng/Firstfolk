@@ -23,14 +23,22 @@ export interface WorkplaceService {
   standing(): { type: string; col: number; row: number }[];
 }
 
+/** The way raiders are walking: its tiles (row * map width + col), the next one, and the cost they cover per tick. */
+export interface RaidersWay {
+  path: Int32Array;
+  step: number;
+  speed: number;
+}
+
 /** Provided by military. */
 export interface SoldiersService {
   /**
    * Where the raiders to go after are now (row * map width + col), -1 for
    * nowhere, and their camp while someone defends it, else -1. Soldiers leave
-   * their posts by themselves only for `raiding` ones.
+   * their posts by themselves only for `raiding` ones. `way`: the way those
+   * are walking, to head them off. Left out while they stand still.
    */
-  enemyAt(tile: number, raiding: boolean, camp: number): void;
+  enemyAt(tile: number, raiding: boolean, camp: number, way?: RaidersWay): void;
   /** Soldiers who would come to a fight on this tile. */
   guards(col: number, row: number): number;
   /** Soldiers beside this tile and ready to fight, in id order, with their strength in percent. */

@@ -706,7 +706,14 @@ function show(s: RaidersState, ctx: Ctx): void {
   const { band, camp } = s;
   const home = camp && defenders(s, ctx)?.hits.length ? camp.row * s.width + camp.col : -1;
   if (band && band.state !== BandState.Gathering)
-    soldiers(ctx).enemyAt(band.state === BandState.Fleeing ? -1 : band.tile, true, home);
+    soldiers(ctx).enemyAt(
+      band.state === BandState.Fleeing ? -1 : band.tile,
+      true,
+      home,
+      band.fight || band.step >= band.path.length
+        ? undefined
+        : { path: band.path, step: band.step, speed: ctx.config.speed },
+    );
   else soldiers(ctx).enemyAt(home, false, home);
 }
 

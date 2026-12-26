@@ -12,6 +12,7 @@ const post = (over: Partial<PostSnapshot>): PostSnapshot => ({
   soldiers: 2,
   coming: 0,
   away: 0,
+  resting: 0,
   wanted: 2,
   holding: true,
   network: 0,
