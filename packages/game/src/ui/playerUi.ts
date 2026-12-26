@@ -27,13 +27,14 @@ import { icon } from './icons';
 import { statsBody, STATS_CSS, type BuildingStats } from './statsView';
 import { firstAlerts, firstNote, isFirst, lentNotes, onlyLent } from './firstText';
 import { depotKind, depotName, kindOf, SPECIAL_KINDS } from './kinds';
-import type { DepotSnapshot, SiteWait } from '@game/logistics';
+import type { DepotSnapshot, SiteWait, WayCheck } from '@game/logistics';
 import { networkCss } from '@game/renderer/networkColours';
 import { createMinimap, MINIMAP_CSS, type MinimapPin } from './minimap';
 import { createMapLegend, LEGEND_CSS } from './mapLegend';
 import { createLineEditor, LINE_CSS, LINE_HELP, lineCommand, lineIn, type NetworkLines } from './lineEditor';
 import { createKeySheet, KEYS_CSS, type KeyHelp } from './keySheet';
 import { buildingWaits, madeText, siteWaitText, waitText } from './waitText';
+import { closesText, closesWayQuery, CUT_OFF, cutOffAlerts, cutOffTiles } from './wayText';
 import { foundingSection, newPosts, routeText, type PostRoute } from './foundingPanel';
 import { createMessageLog, MESSAGES_CSS, type MessageTone } from './messageLog';
 import { BUILDINGS_CSS, createBuildingsWindow, type BuildingRow } from './buildingsWindow';
@@ -336,6 +337,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   const facings = new Map<string, number>();
   /** `depot-reach` answers, by query; forgotten with the verdicts. */
   const reaches = new Map<string, number[]>();
+  /** `closes-way` answers, by query (undefined while on their way); forgotten with the verdicts. */
+  const ways = new Map<string, WayCheck | undefined>();
   let thingsSignature = '';
   /** The last build-rule rejection the player was told about; -1 before the first snapshot. */
   let lastRejection = -1;
@@ -992,6 +995,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     const at = snap.territory?.lost.find((l) => l.col === t.col && l.row === t.row);
     return at ? ruinText(at.daysLeft) : null;
   };
+  /** Buildings porters can't walk to, as "col,row". */
+  let cutOff = new Set<string>();
+  const isCutOff = (t: { col: number; row: number }) => cutOff.has(`${t.col},${t.row}`);
   /** Select a thing and bring it on screen. */
   const showThing = (t: Thing) => {
     renderer.lookAt(t.col, t.row);
@@ -1027,6 +1033,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   }
   /** Which stopped building a click on the alert shows next. */
   let stoppedCursor = 0;
+  /** The same for the alert about buildings porters can't walk to. */
+  let cutOffCursor = 0;
   function renderAlerts(cold: number, finished: number): void {
     const items: AlertItem[] = (snap.outcome ? outcomeAlerts(snap.outcome) : []).map((a) => {
       if (a.id === 'hq-empty')
@@ -1141,6 +1149,14 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       }),
     );
     items.unshift(...borders.filter((a) => a.severity === 'danger'));
+    items.unshift(
+      ...cutOffAlerts(cutOffTiles(snap.logistics?.cutOff), () => {
+        const tiles = cutOffTiles(snap.logistics?.cutOff);
+        const at = tiles[cutOffCursor++ % tiles.length];
+        const thing = at && index.at(at.col, at.row);
+        if (thing) showThing(thing);
+      }),
+    );
     const raids = raidersAlerts(snap.raiders, raidersHost);
     items.unshift(...raids.filter((a) => a.severity === 'danger'));
     items.push(...raids.filter((a) => a.severity !== 'danger'));
@@ -1216,6 +1232,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         }
         const lost = lostAt(t);
         if (lost !== null) return pinOf(t, `Outside your borders: ${lost}`, 'danger');
+        if (isCutOff(t)) return pinOf(t, CUT_OFF, 'danger');
         if (t.kind === 'house') return t.info.cold ? pinOf(t, 'Cold home', 'warn') : [];
         if (t.kind !== 'building') return [];
         if (noSpace(t.info)) return pinOf(t, 'Forester: no space to plant', 'warn');
@@ -1353,7 +1370,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         for (const f of findsOf(work.gated)) list.push({ col: f.col, row: f.row, style: 'find' });
       }
       const check = placementAt(hover.col, hover.row);
-      list.push({ ...hover, style: check.ok ? 'valid' : 'invalid' });
+      const way = wayAt(hover.col, hover.row);
+      for (const [col, row] of way?.closes ?? [])
+        for (const t of tilesAround(col, row, 1)) list.push({ ...t, style: 'invalid' });
+      list.push({ ...hover, style: check.ok && !way?.self ? 'valid' : 'invalid' });
       // The building itself, see-through, turned as it would stand.
       const facing = facingAt(hover.col, hover.row);
       renderer.setGhost(
@@ -1448,6 +1468,23 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     if (rotation !== null) return rotation;
     const f = facings.get(canBuildQuery(placing!, col, row, rotation));
     return f === undefined || f < 0 ? null : f;
+  }
+  /** What the blueprint would do to the ways if it stood here; undefined while unknown, or if it can't. */
+  function wayAt(col: number, row: number): WayCheck | undefined {
+    const facing = facingAt(col, row);
+    // The headquarters comes first: there is nothing to cut off yet.
+    if (!placing || !index.founded || facing === null || !placementAt(col, row).ok) return undefined;
+    const k = closesWayQuery(col, row, facing, blueprintRadius(placing, depotRadius));
+    if (!ways.has(k)) {
+      ways.set(k, undefined);
+      void query<WayCheck>(k).then((v) => {
+        // An answer for a map that changed meanwhile is stale.
+        if (!v || !ways.has(k)) return;
+        ways.set(k, v);
+        if (placing && hover?.col === col && hover.row === row && closesText(v)) onHover();
+      });
+    }
+    return ways.get(k);
   }
   /** Turn what the player is placing one step: clockwise, or anticlockwise with `back`. */
   function turn(back: boolean): void {
@@ -1554,12 +1591,14 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
             ? ` · joins ${depotName(joins)}`
             : '';
       const turnKey = host.keyName('rotate');
+      const closes = check.ok ? closesText(wayAt(hover.col, hover.row)) : null;
       tip.textContent = check.ok
-        ? `${blueprintName(placing)}${note}: click to place · ${turnKey} to turn · right-click to stop`
+        ? `${blueprintName(placing)}${note}: click to place${closes ? ' anyway' : ''} · ${turnKey} to turn · right-click to stop`
         : `${blueprintName(placing)}: ${check.reason}${
             rotation !== null && check.reason === reasonText('no-door') ? ` · ${turnKey} to turn` : ''
           }`;
-      tip.className = `ff-tip ${check.ok ? 'ok' : 'bad'}`;
+      if (closes) tip.prepend(el('div', { class: 'closes' }, closes));
+      tip.className = `ff-tip ${check.ok && !closes ? 'ok' : 'bad'}`;
       tip.hidden = false;
       if (radius === null) {
         tip.style.left = `${Math.min(pointer.x + 16, window.innerWidth - 300)}px`;
@@ -2386,6 +2425,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         : null,
       moving !== null,
       lostAt(selected),
+      isCutOff(selected),
     ]);
     if (signature === lastInfo || pressingInfo || typingInfo()) return;
     lastInfo = signature;
@@ -2889,7 +2929,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       body.splice(end < 0 ? body.length : end, 0, ...supply);
     }
     const lost = lostAt(t);
-    if (lost !== null)
+    if (lost !== null || isCutOff(t))
       // Under the title, and the tabs where there are any.
       body.splice(
         body.findIndex((n) => n instanceof HTMLElement && n.classList.contains('panel-tabs')) > 0 ? 2 : 1,
@@ -2897,7 +2937,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         el(
           'div',
           { class: 'warn' },
-          `Outside your borders: stopped, ${lost}. A guard tower nearby can win the land back.`,
+          lost === null
+            ? CUT_OFF
+            : `Outside your borders: stopped, ${lost}. A guard tower nearby can win the land back.`,
         ),
       );
     info.replaceChildren(...body);
@@ -4070,6 +4112,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         // Founded some other way (the console, a save): put the HQ tool down.
         if (index.founded && placing && kindOf(placing.id).rule === 'hq') stopPlacing();
       }
+      cutOff = new Set(cutOffTiles(snap.logistics?.cutOff).map((t) => `${t.col},${t.row}`));
       // Something was built or removed: the rules may answer differently now.
       const signature = index.things
         .map((t) => `${t.kind}:${t.id}:${t.col},${t.row}`)
@@ -4086,6 +4129,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         verdictsAsked.clear();
         facings.clear();
         reaches.clear();
+        ways.clear();
         routes.clear();
         routesFound.clear();
       }

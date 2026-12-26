@@ -133,7 +133,14 @@ export interface PathfindingService {
    */
   route(profile: number, fromCol: number, fromRow: number, toCol: number, toRow: number): Int32Array | null;
   /** A cost field from an origin, covering tiles up to `radius` columns and rows away. */
-  field(profile: number, col: number, row: number, radius: number): CostField;
+  field(
+    profile: number,
+    col: number,
+    row: number,
+    radius: number,
+    /** Work it out as if these tiles (row * mapWidth + col) held these values on the profile's entry layer. */
+    entryAs?: ReadonlyMap<number, number>,
+  ): CostField;
   /**
    * A layer that feeds a cost rule changed in this chunk. The chunk's cost
    * tables are rebuilt on next use. Owners batch these: one call per chunk per
@@ -281,7 +288,14 @@ export const pathfindingModule = defineModule<PathfindingState, PathfindingConfi
 
     const entryLayers = new Map<string, DenseLayerReader | null>();
     /** True if a step from (fc, fr) to (tc, tr) goes through a wall rather than a door. */
-    function walled(layerId: string, fc: number, fr: number, tc: number, tr: number): boolean {
+    function walled(
+      layerId: string,
+      fc: number,
+      fr: number,
+      tc: number,
+      tr: number,
+      entryAs?: ReadonlyMap<number, number>,
+    ): boolean {
       let layer = entryLayers.get(layerId);
       if (layer === undefined) {
         layer = layerOrNull(layerId);
@@ -290,12 +304,12 @@ export const pathfindingModule = defineModule<PathfindingState, PathfindingConfi
       if (!layer) return false;
       // 1..6: a building, entered and left only by the neighbour in direction value - 1.
       // Any other non-zero value: a wall, never entered (anyone caught on one may leave).
-      const from = layer.get(fc, fr);
+      const from = entryAs?.get(fr * width + fc) ?? layer.get(fc, fr);
       if (from >= 1 && from <= 6) {
         const [dc, dr] = offsetSteps(fr)[from - 1]!;
         if (fc + dc !== tc || fr + dr !== tr) return true;
       }
-      const to = layer.get(tc, tr);
+      const to = entryAs?.get(tr * width + tc) ?? layer.get(tc, tr);
       if (to > 6) return true;
       if (to > 0) {
         const [dc, dr] = offsetSteps(tr)[to - 1]!;
@@ -311,12 +325,13 @@ export const pathfindingModule = defineModule<PathfindingState, PathfindingConfi
       tc: number,
       tr: number,
       as?: { layer: string; value: number },
+      entryAs?: ReadonlyMap<number, number>,
     ): number {
       if (!layers.inBounds(tc, tr)) return 0;
       const entry = as ? tileCostAs(p, tc, tr, as) : tileCost(p, tc, tr);
       if (entry === 0) return 0;
       const profile = profiles[p]!;
-      if (profile.entryLayer !== null && walled(profile.entryLayer, fc, fr, tc, tr)) return 0;
+      if (profile.entryLayer !== null && walled(profile.entryLayer, fc, fr, tc, tr, entryAs)) return 0;
       height ??= layers.denseLayer('height');
       const dh = height.get(tc, tr) - height.get(fc, fr);
       if (dh > cliff || -dh > cliff) return 0;
@@ -334,7 +349,7 @@ export const pathfindingModule = defineModule<PathfindingState, PathfindingConfi
         return i;
       },
 
-      stepCost,
+      stepCost: (p, fc, fr, tc, tr, as) => stepCost(p, fc, fr, tc, tr, as),
 
       route(p, fromCol, fromRow, toCol, toRow) {
         checkProfile(p);
@@ -386,7 +401,7 @@ export const pathfindingModule = defineModule<PathfindingState, PathfindingConfi
         return null;
       },
 
-      field(p, col, row, radius) {
+      field(p, col, row, radius, entryAs) {
         checkProfile(p);
         const minCol = Math.max(0, col - radius);
         const minRow = Math.max(0, row - radius);
@@ -415,7 +430,7 @@ export const pathfindingModule = defineModule<PathfindingState, PathfindingConfi
             if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
             const n = ny * w + nx;
             if (done[n]) continue;
-            const c = stepCost(p, c0, r0, minCol + nx, minRow + ny);
+            const c = stepCost(p, c0, r0, minCol + nx, minRow + ny, undefined, entryAs);
             if (c === 0) continue;
             const nc = cost[i]! + c;
             if (cost[n]! >= 0 && cost[n]! <= nc) continue;

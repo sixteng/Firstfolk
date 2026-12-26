@@ -25,6 +25,8 @@ import {
   CHUNK_SIZE,
   CHUNK_TILES,
   chunkIndex,
+  doorOfRotation,
+  FOOTPRINT_WALL,
   hexDistance,
   offsetSteps,
   offsetToAxial,
@@ -1571,9 +1573,9 @@ function startFetch(
 }
 
 /** Link cost between two depots, or -1 if either can't reach the other. */
-function linkCost(s: LogisticsState, a: number, b: number): number {
-  const ab = s.fields[a]?.costAt(s.dCol[b]!, s.dRow[b]!) ?? -1;
-  const ba = s.fields[b]?.costAt(s.dCol[a]!, s.dRow[a]!) ?? -1;
+function linkCost(s: LogisticsState, a: number, b: number, fields = s.fields): number {
+  const ab = fields[a]?.costAt(s.dCol[b]!, s.dRow[b]!) ?? -1;
+  const ba = fields[b]?.costAt(s.dCol[a]!, s.dRow[a]!) ?? -1;
   // A way that goes round something may lie outside the smaller depot's field
   // only; it can be walked both ways all the same.
   if (ab < 0) return ba;
@@ -1633,10 +1635,148 @@ function linkGraph(s: LogisticsState, ctx: Ctx, members: number[]): Int32Array {
 }
 
 /** The link between two depots of a network: -1 where their areas can't touch. */
-function link(s: LogisticsState, ctx: Ctx, u: number, v: number): number {
+function link(s: LogisticsState, ctx: Ctx, u: number, v: number, fields = s.fields): number {
   const reach = level(s, ctx, u).radius + level(s, ctx, v).radius + 1;
   if (dist(s.dCol[u]!, s.dRow[u]!, s.dCol[v]!, s.dRow[v]!) > reach) return -1;
-  return linkCost(s, u, v);
+  return linkCost(s, u, v, fields);
+}
+
+/**
+ * Depots porters can walk to from their network's home, depot by depot. Home is
+ * the HQ, or the network's oldest depot. A network is made of areas that touch,
+ * so a wall of buildings, water or a cliff can run right through one.
+ */
+function joinedDepots(s: LogisticsState, ctx: Ctx, fields: LogisticsState['fields']): Set<number> {
+  const joined = new Set<number>();
+  for (const members of s.netAreas.values()) {
+    const queue = [members.includes(s.hq) ? s.hq : members[0]!];
+    joined.add(queue[0]!);
+    for (let i = 0; i < queue.length; i++)
+      for (const d of members)
+        if (!joined.has(d) && link(s, ctx, queue[i]!, d, fields) >= 0) {
+          joined.add(d);
+          queue.push(d);
+        }
+  }
+  return joined;
+}
+
+/**
+ * Buildings and sites the player put inside a depot's area that porters can't
+ * walk to: their depot can't reach them, or nobody can reach their depot. With
+ * `fields`, as it would be if the depots' cost fields were these.
+ */
+function cutOffSites(s: LogisticsState, ctx: Ctx, fields = s.fields): number[] {
+  const joined = joinedDepots(s, ctx, fields);
+  const areas = liveAreas(s, ctx);
+  const open = new Set(s.sOpen);
+  const lost = new Set(s.sHalt);
+  const depotSites = new Set(s.bSite);
+  const out: number[] = [];
+  for (let site = 0; site < s.sCol.length; site++) {
+    if (s.sAlive[site] !== 1 || open.has(site) || lost.has(site)) continue;
+    const d = s.sDepot[site]!;
+    const col = s.sCol[site]!;
+    const row = s.sRow[site]!;
+    if (d < 0) {
+      // Nobody serves it: cut off if it lies in an area, and else simply out of reach.
+      if (areas.some((a) => dist(col, row, s.dCol[a]!, s.dRow[a]!) <= level(s, ctx, a).radius))
+        out.push(site);
+    } else if (!joined.has(d)) out.push(site);
+    else if ((fields[d]?.costAt(col, row) ?? 0) < 0) {
+      // A depot being built may lie beyond the field: cut off if it was in it, or if the search failed too.
+      const beyond = depotSites.has(site) && (s.fields[d]?.costAt(col, row) ?? -1) < 0;
+      if (!beyond || s.noWay?.has(site * 65536 + d)) out.push(site);
+    }
+  }
+  return out;
+}
+
+/** What a building put on a tile would do to the ways around it. */
+export interface WayCheck {
+  /** Buildings and sites porters could no longer walk to, as [col, row]. */
+  closes: [number, number][];
+  /** Porters couldn't walk to the new building itself. */
+  self: boolean;
+}
+
+/** How far from a new building `waysStayJoined` looks for a way round it. */
+const ROUND_IT = 4;
+
+/**
+ * Whether all the open ground right around a new building still joins up close
+ * by, so that it closes no way. Most places pass, and spare `checkWays` the
+ * cost fields. (A way round that only just leaves a far depot's field is
+ * missed; the alert still tells of that one once it stands.) `walls`: the building's own tiles.
+ */
+function waysStayJoined(ctx: Ctx, col: number, row: number, walls: ReadonlyMap<number, number>): boolean {
+  const { layers } = ctx.service('world');
+  const width = layers.widthTiles;
+  const p = profileOf(ctx);
+  const around: number[] = [];
+  for (let r = row - 2; r <= row + 2; r++)
+    for (let c = col - 2; c <= col + 2; c++)
+      if (
+        layers.inBounds(c, r) &&
+        dist(c, r, col, row) <= 2 &&
+        !walls.has(r * width + c) &&
+        walkable(ctx, c, r)
+      )
+        around.push(r * width + c);
+  if (around.length === 0) return false;
+  const seen = new Set<number>([around[0]!]);
+  // A set's own order: tiles added while going through it come last.
+  for (const tile of seen) {
+    const c = tile % width;
+    const r = (tile - c) / width;
+    for (const [dc, dr] of offsetSteps(r)) {
+      const next = (r + dr) * width + c + dc;
+      if (!layers.inBounds(c + dc, r + dr) || seen.has(next) || walls.has(next)) continue;
+      if (dist(c + dc, r + dr, col, row) > ROUND_IT) continue;
+      if (pf(ctx).stepCost(p, c, r, c + dc, r + dr) > 0) seen.add(next);
+    }
+  }
+  return around.every((tile) => seen.has(tile));
+}
+
+/**
+ * The ways as they would be with a building on a tile, turned by `rotation`.
+ * `radius`: the area it would have, for a depot.
+ */
+function checkWays(
+  s: LogisticsState,
+  ctx: Ctx,
+  col: number,
+  row: number,
+  rotation: number,
+  radius: number,
+): WayCheck {
+  const { layers } = ctx.service('world');
+  const door = doorOfRotation(rotation);
+  const walls = new Map<number, number>([[row * s.width + col, door + 1]]);
+  offsetSteps(row).forEach(([dc, dr], d) => {
+    if (d !== door && layers.inBounds(col + dc, row + dr))
+      walls.set((row + dr) * s.width + col + dc, FOOTPRINT_WALL);
+  });
+  const fields = [...s.fields];
+  const stayJoined = waysStayJoined(ctx, col, row, walls);
+  for (const d of stayJoined ? [] : liveAreas(s, ctx)) {
+    const r = fieldRadius(s, ctx, d);
+    if (Math.abs(s.dCol[d]! - col) > r + 1 || Math.abs(s.dRow[d]! - row) > r + 1) continue;
+    fields[d] = pf(ctx).field(profileOf(ctx), s.dCol[d]!, s.dRow[d]!, r, walls);
+  }
+  const before = new Set(stayJoined ? [] : cutOffSites(s, ctx));
+  const joined = joinedDepots(s, ctx, fields);
+  const [doorCol, doorRow] = [col + offsetSteps(row)[door]![0], row + offsetSteps(row)[door]![1]];
+  const near = liveAreas(s, ctx).filter(
+    (d) => dist(col, row, s.dCol[d]!, s.dRow[d]!) <= level(s, ctx, d).radius + (radius > 0 ? radius + 1 : 0),
+  );
+  return {
+    closes: (stayJoined ? [] : cutOffSites(s, ctx, fields))
+      .filter((site) => !before.has(site))
+      .map((site) => [s.sCol[site]!, s.sRow[site]!]),
+    self: near.length > 0 && !near.some((d) => joined.has(d) && fields[d]!.costAt(doorCol, doorRow) >= 0),
+  };
 }
 
 /**
@@ -2577,6 +2717,8 @@ export interface LogisticsSnapshot {
   /** Per depot level (index = level reached): the milestone it still waits for, or "". */
   upgradeNeeds?: string[];
   first?: FirstSnapshot;
+  /** Buildings and sites in a depot's area that porters can't walk to: col, row pairs. */
+  cutOff?: number[];
 }
 
 /** The First switch: what is marked, and which porters were lent for it. */
@@ -3706,6 +3848,21 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
         return unservedIn(ctx, pf(ctx).field(profileOf(ctx), col, row, radius + maxRadius(ctx) + 1), radius);
       },
     },
+    'closes-way': {
+      help: "Buildings porters could no longer walk to if one stood here, and whether they couldn't walk to it itself",
+      usage: '<col> <row> <rotation 0..5> [radius of its area=0]',
+      run(s, args, ctx): WayCheck {
+        maxArgs(args, 4);
+        const col = intArg(args, 0, 'col');
+        const row = intArg(args, 1, 'row');
+        const rotation = intArg(args, 2, 'rotation');
+        const radius = intArg(args, 3, 'radius', 0);
+        if (rotation < 0 || rotation > 5) throw new Error('<rotation> must be 0..5');
+        if (radius < 0 || radius > maxRadius(ctx)) throw new Error(`<radius> must be 0..${maxRadius(ctx)}`);
+        if (!ctx.service('world').layers.inBounds(col, row)) return { closes: [], self: false };
+        return checkWays(s, ctx, col, row, rotation, radius);
+      },
+    },
     depots: {
       help: 'List depots: place, level, network, porters, stock',
       run: (s, args, ctx): DepotSnapshot[] => (maxArgs(args, 0), depotSnapshots(s, ctx)),
@@ -3945,6 +4102,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       goods: [...s.goods],
       keeps: Object.fromEntries((s.fresh?.keeps ?? []).flatMap((n, g) => (n > 0 ? [[s.goods[g]!, n]] : []))),
       piles: Int32Array.from(piles),
+      cutOff: cutOffSites(s, ctx).flatMap((site) => [s.sCol[site]!, s.sRow[site]!]),
       upgradeNeeds: ctx.config.upgradeMilestones.map((_, level) => levelWaitsFor(s, ctx, level) ?? ''),
       first: {
         max: ctx.config.firstMax,
