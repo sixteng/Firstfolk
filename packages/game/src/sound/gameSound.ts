@@ -1,6 +1,7 @@
 import { createAudio, type Audio, type SoundList } from '@game/audio';
 import list from '@game/mod-base/sounds.json';
 import type { Renderer } from '@game/renderer';
+import type { AlertItem } from '../ui/alertList';
 import type { Prefs } from '../shell/prefs';
 import { createAlertSounds, type AlertSoundRules, type AlertSounds } from './alertSounds';
 import { isClickable } from './clickable';
@@ -24,6 +25,8 @@ export type ActionSound = 'click' | 'rotate' | 'place' | 'refuse';
 /** What the player UI tells the sound about. */
 export interface UiSound extends AlertSounds {
   play(sound: ActionSound): void;
+  /** All alerts in the list right now, news or not: the music follows a danger for as long as it shows. */
+  showing(items: readonly Pick<AlertItem, 'id' | 'severity'>[]): void;
 }
 
 export interface GameSound extends UiSound {
@@ -68,11 +71,10 @@ export function createGameSound(prefs: Prefs, root: HTMLElement): GameSound {
     music.hush();
   });
   return {
-    alerts(items) {
-      alerts.alerts(items);
+    ...alerts,
+    showing(items) {
       music.dangers(items.filter((i) => i.severity === 'danger').map((i) => i.id));
     },
-    news: (tone) => alerts.news(tone),
     play: (sound) => audio.play(sound),
     prefsChanged,
     frame(view, paused) {

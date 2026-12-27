@@ -1250,6 +1250,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     const news = alertNews.update(items, storesUnsettled(stores, rules), tick, ticksPerDay);
     alertList.render(items, news);
     host.sound?.alerts(news);
+    host.sound?.showing(items);
     const stoppedIds = new Set(stopped.map((x) => x.id));
     const pinOf = (t: Thing | null | undefined, text: string, severity: MinimapPin['severity']) =>
       t ? [{ col: t.col, row: t.row, text, severity }] : [];
