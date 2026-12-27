@@ -103,6 +103,12 @@ export function foodText(p: PostSnapshot, ticksPerDay: number): string {
     : `${plural(units, 'unit')}, lasts ${plural(Math.floor(ticks / ticksPerDay), 'day')}`;
 }
 
+/** A post's soldiers who are not in it: "2 out, 1 on the way here". Empty when there are none. */
+export const outsideText = (p: PostSnapshot): string =>
+  [...(p.away > 0 ? [`${p.away} out`] : []), ...(p.coming > 0 ? [`${p.coming} on the way here`] : [])].join(
+    ', ',
+  );
+
 /** The choices for who goes out when raiders come near, in the player's words. */
 export const STANCE_NAMES: readonly (readonly [Stance, string])[] = [
   ['all', 'Everyone goes out'],
@@ -110,14 +116,20 @@ export const STANCE_NAMES: readonly (readonly [Stance, string])[] = [
   ['none', 'Everyone stays in'],
 ];
 
-/** What the soldiers in a post will do if raiders come near. `warn`: wounded ones go out to fight. */
-export function goOut(p: PostSnapshot): { text: string; warn: boolean } {
+/** What the soldiers in a post will do if raiders come near, under a setting. `warn`: wounded ones go out to fight. */
+export function goOut(p: PostSnapshot, stance: Stance = p.stance): { text: string; warn: boolean } {
   if (p.soldiers === 0) return { text: 'Nobody is in now', warn: false };
-  if (p.wounded > 0 && p.stance === 'all' && p.keptIn < p.wounded)
-    return { text: `${p.wounded - p.keptIn} wounded, will go out if raiders come`, warn: true };
-  if (p.keptIn === 0) return { text: `${p.soldiers} will go out`, warn: false };
-  if (p.keptIn === p.soldiers) return { text: 'Nobody will go out', warn: false };
-  return { text: `${p.soldiers - p.keptIn} will go out, ${p.keptIn} rest inside`, warn: false };
+  const kept = p.keptIn[stance];
+  const woundedOut = stance === 'all' ? p.keptIn.healthy - kept : 0;
+  if (woundedOut > 0) return { text: `${woundedOut} wounded, will go out if raiders come`, warn: true };
+  if (kept === 0) return { text: `${p.soldiers} will go out`, warn: false };
+  if (kept < p.soldiers)
+    return { text: `${p.soldiers - kept} will go out, ${kept} rest inside`, warn: false };
+  if (stance === 'none') return { text: 'Nobody will go out', warn: false };
+  return {
+    text: kept === 1 ? 'The one inside is resting' : `All ${kept} inside are resting`,
+    warn: false,
+  };
 }
 
 export const postNote = (p: PostSnapshot, army: MilitarySnapshot): string =>

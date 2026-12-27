@@ -1,6 +1,6 @@
 import type { MilitarySnapshot, PostSnapshot } from '@game/military';
 import { describe, expect, it } from 'vitest';
-import { foodText, goOut, postProblem, recruitText, soldierAlerts } from './soldiersText';
+import { foodText, goOut, outsideText, postProblem, recruitText, soldierAlerts } from './soldiersText';
 
 const post = (over: Partial<PostSnapshot>): PostSnapshot => ({
   id: 1,
@@ -13,7 +13,7 @@ const post = (over: Partial<PostSnapshot>): PostSnapshot => ({
   coming: 0,
   away: 0,
   wounded: 0,
-  keptIn: 0,
+  keptIn: { all: 0, healthy: over.wounded ?? 0, none: over.soldiers ?? 2 },
   stance: 'all',
   wanted: 2,
   holding: true,
@@ -101,10 +101,28 @@ describe('who goes out to raiders', () => {
       text: '2 wounded, will go out if raiders come',
       warn: true,
     });
-    expect(goOut(post({ wounded: 1, keptIn: 1, stance: 'healthy' })).text).toBe(
-      '1 will go out, 1 rest inside',
-    );
-    expect(goOut(post({ keptIn: 2, stance: 'none' })).text).toContain('Nobody will go out');
+    expect(goOut(post({ wounded: 1, stance: 'healthy' })).text).toBe('1 will go out, 1 rest inside');
+    expect(goOut(post({ stance: 'none' })).text).toContain('Nobody will go out');
     expect(goOut(post({})).warn).toBe(false);
+  });
+
+  it('says so when everyone inside is resting, and not that nobody wants to go', () => {
+    const rest = post({ wounded: 1, keptIn: { all: 2, healthy: 2, none: 2 } });
+    expect(goOut(rest)).toEqual({ text: 'All 2 inside are resting', warn: false });
+    expect(goOut(rest, 'none').text).toBe('Nobody will go out');
+  });
+
+  it('counts only the wounded who are not resting', () => {
+    const p = post({ soldiers: 4, wounded: 2, keptIn: { all: 1, healthy: 3, none: 4 } });
+    expect(goOut(p).text).toBe('2 wounded, will go out if raiders come');
+  });
+
+  it('answers for a setting the game does not have yet', () => {
+    expect(goOut(post({ wounded: 1 }), 'healthy').text).toBe('1 will go out, 1 rest inside');
+  });
+
+  it('counts those outside', () => {
+    expect(outsideText(post({}))).toBe('');
+    expect(outsideText(post({ away: 2, coming: 1 }))).toBe('2 out, 1 on the way here');
   });
 });

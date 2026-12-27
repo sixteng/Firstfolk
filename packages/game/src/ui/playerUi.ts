@@ -19,6 +19,7 @@ import { charterBody, charterRemoveText, CHARTER_CSS } from './charterPanel';
 import {
   foodText,
   goOut,
+  outsideText,
   postNote,
   postProblem,
   recruitText,
@@ -49,6 +50,7 @@ import { BUILDINGS_CSS, createBuildingsWindow, type BuildingRow } from './buildi
 import { createStatsWindow, STATS_WINDOW_CSS } from './statsWindow';
 import { createStockWindow, STOCK_CSS } from './stockWindow';
 import { recipeRows } from './recipeView';
+import type { Stance } from '@game/military';
 import { hexDistance, offsetToAxial, type Offset } from '@game/world';
 import { levelRow, materialsList, upgradeSection, type UpgradeInfo } from './upgradeView';
 import { EXTENSION_CSS, extensionSection, milestoneText, type ExtensionTypeInfo } from './extensionView';
@@ -2057,12 +2059,25 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     b.onclick = () => selectSquad(ids);
     return b;
   };
+  /** A setting just picked, until the game has it: a paused game takes orders only once it runs again, at `tick`. */
+  let chosenStance: { post: number; stance: Stance; tick: number } | null = null;
+  const stanceOf = (p: { id: number; stance: Stance }): Stance =>
+    chosenStance?.post === p.id ? chosenStance.stance : p.stance;
   /** Who leaves a barracks or tower when raiders come near. */
-  const stanceSelect = (p: { id: number; stance: string }) => {
+  const stanceSelect = (p: { id: number; stance: Stance }) => {
     const select = el('select', { 'aria-label': 'Who goes out when raiders come near' });
     for (const [id, name] of STANCE_NAMES) select.append(el('option', { value: id }, name));
-    select.value = p.stance;
-    select.onchange = () => void send(`stance ${p.id} ${select.value}`);
+    select.value = stanceOf(p);
+    select.onchange = () => {
+      const mine = { post: p.id, stance: select.value as Stance, tick: Infinity };
+      chosenStance = mine;
+      void send(`stance ${p.id} ${select.value}`).then((r) => {
+        if (r.ok) mine.tick = (r.value as { tick?: number } | undefined)?.tick ?? Infinity;
+        else if (chosenStance === mine) chosenStance = null;
+        renderInfo();
+      });
+      renderInfo();
+    };
     return select;
   };
   const stepper = (value: string, minus: string | null, plus: string | null) =>
@@ -2446,6 +2461,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       moving !== null,
       lostAt(selected),
       isCutOff(selected),
+      chosenStance?.stance,
     ]);
     if (signature === lastInfo || pressingInfo || typingInfo()) return;
     lastInfo = signature;
@@ -2722,6 +2738,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       const tower = p.type === 'watchtower';
       const problem = postProblem(p, army);
       const max = tower ? army.towerMax : army.barracksBeds;
+      const out = goOut(p, stanceOf(p));
+      const outside = outsideText(p);
       // One soldier can't hold a tower: its stepper goes from the fewest who can to none.
       const step = (by: number) => {
         const n = p.wanted + by;
@@ -2745,18 +2763,15 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         row(
           tower ? 'Soldiers' : 'Keep ready',
           stepper(`${p.soldiers} / ${p.wanted}`, step(-1), step(1)),
-          el(
-            'span',
-            { class: 'dim' },
-            ` max ${max}${p.away > 0 ? `, ${p.away} outside` : ''}${p.coming > 0 ? `, ${p.coming} on the way` : ''}`,
-          ),
+          el('span', { class: 'dim' }, ` max ${max}`),
         ),
+        ...(outside ? [row('Outside', outside)] : []),
         el(
           'div',
           { class: 'stance' },
           el('span', { class: 'label' }, 'When raiders come near'),
           stanceSelect(p),
-          el('div', { class: goOut(p).warn ? 'warn' : 'dim' }, goOut(p).text),
+          el('div', { class: out.warn ? 'warn' : 'dim' }, out.text),
         ),
         ...(tower
           ? []
@@ -4126,6 +4141,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     update(snapshot: Snapshot) {
       const m = snapshot.modules;
       snap = uiSnapshot(snapshot);
+      if (chosenStance && snapshot.tick > chosenStance.tick) chosenStance = null;
       netName = networkNamer(snap.logistics?.depots ?? []);
       if (buildingsWindow.isOpen()) buildingsWindow.update(buildingRows());
       if (snap.time) statsWindow.onDay(Math.floor(snap.time.tick / Math.max(1, snap.time.ticksPerDay)));

@@ -209,12 +209,10 @@ const here = (s: MilitaryState, post: number): Soldier[] =>
   s.soldiers.filter((x) => x.post === post && !x.walk);
 /** Those stationed at a post, on their way there included. */
 const assigned = (s: MilitaryState, post: number): number => s.soldiers.filter((x) => x.post === post).length;
-/** In a building and kept there when raiders come: by the building's setting, or resting on orders. */
-const keptIn = (s: MilitaryState, x: Soldier): boolean => {
-  if (x.walk) return false;
-  const stance = STANCES[s.posts[x.post]!.stance ?? 0];
-  return !!x.rest || stance === 'none' || (stance === 'healthy' && x.hits > 0);
-};
+const stanceOf = (p: Post): Stance => STANCES[p.stance ?? 0]!;
+/** Of those in a building, who is kept there when raiders come: by its setting, or resting on orders. */
+const staysIn = (x: Soldier, stance: Stance): boolean =>
+  !!x.rest || stance === 'none' || (stance === 'healthy' && x.hits > 0);
 /** Raiders are out on a raid. */
 const raided = (s: MilitaryState): boolean => s.enemy?.raiding === true;
 const isHungry = (ctx: Ctx, x: Soldier): boolean => ctx.config.meals && x.fed <= 0;
@@ -548,7 +546,8 @@ function duties(s: MilitaryState, ctx: Ctx): void {
     s.posts.forEach((p, i) => {
       if (!stands(p) || apart(p, enemy) > sight) return;
       const tile = tileOf(s, p);
-      for (const x of here(s, i)) if (!keptIn(s, x)) setOut(s, x, Duty.Sortie, tile, new Int32Array(0), pack);
+      for (const x of here(s, i))
+        if (!staysIn(x, stanceOf(p))) setOut(s, x, Duty.Sortie, tile, new Int32Array(0), pack);
     });
   const heads = new Map<number, number>();
   for (const x of s.soldiers) {
@@ -729,9 +728,10 @@ export interface PostSnapshot {
   coming: number;
   /** Its soldiers outside, on orders or fighting. */
   away: number;
-  /** Of those here: the wounded, and all who won't go out by themselves if raiders come near. */
+  /** Of those here: the wounded. */
   wounded: number;
-  keptIn: number;
+  /** Of those here: how many won't go out by themselves if raiders come near, by setting. Under `all` they rest on orders. */
+  keptIn: Record<Stance, number>;
   /** Who goes out by themselves when raiders come near. */
   stance: Stance;
   wanted: number;
@@ -810,8 +810,12 @@ function postSnapshot(s: MilitaryState, ctx: Ctx, id: number): PostSnapshot {
     coming: assigned(s, id) - soldiers - away,
     away,
     wounded: all.filter((x) => x.hits > 0).length,
-    keptIn: all.filter((x) => keptIn(s, x)).length,
-    stance: STANCES[p.stance ?? 0]!,
+    keptIn: {
+      all: all.filter((x) => staysIn(x, 'all')).length,
+      healthy: all.filter((x) => staysIn(x, 'healthy')).length,
+      none: soldiers,
+    },
+    stance: stanceOf(p),
     wanted: p.wanted,
     holding: p.type === 'watchtower' && holders(s, id) >= ctx.config.towerHold,
     network: net(ctx).networkOf(p.site),

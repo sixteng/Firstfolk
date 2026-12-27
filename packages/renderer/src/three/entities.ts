@@ -13,6 +13,7 @@ import type { FrameBuilding, FrameFigure, FrameSnapshot, GhostBuilding, ViewOver
 import type { SharedUniforms } from './materials';
 import { drape, subdivideGround, type DrapeItem } from './drape';
 import { fightLines } from './fightLines';
+import { keepClear, type Aside } from './keepClear';
 import { buildingInstZ, poolFloor } from './life';
 import {
   courseCount,
@@ -244,6 +245,8 @@ interface Walker {
   /** The job of a raider or soldier: they walk as a loose group. Null for everyone else. */
   squad: 'raider' | 'soldier' | null;
   fighting: boolean;
+  /** How far a raider or soldier has stepped aside for the other side by now (see keepClear). */
+  aside: Aside;
   /** Raiders and soldiers: their wounds, and when the latest came (view time). */
   hits: number;
   hitAt: number;
@@ -585,6 +588,7 @@ export class Entities {
           fighting,
           hits,
           hitAt: -Infinity,
+          aside: { x: 0, z: 0, close: 0, side: 0 },
           drawnX: p.x,
           drawnZ: p.y,
           walk: null,
@@ -1276,6 +1280,13 @@ export class Entities {
         w.squad && w.fighting ? [{ id, raider: w.squad === 'raider', x: w.toX, z: w.toZ }] : [],
       ),
     );
+    const clear = keepClear(
+      [...this.walkers].flatMap(([id, w]) =>
+        w.squad && !w.fighting
+          ? [{ id, raider: w.squad === 'raider', x: w.lastX, z: w.lastZ, yaw: w.yaw, side: w.aside.side }]
+          : [],
+      ),
+    );
     for (const [id, w] of this.walkers) {
       const t = Math.min(1, (now - w.start) / w.duration);
       const { x, z } = this.walkerAt(w, t);
@@ -1314,8 +1325,17 @@ export class Entities {
       const loop = this.settlers.loop(clip);
       // Raiders and soldiers share a tile: each keeps a place of their own around its middle.
       const spot = w.squad ? SQUAD_SPOTS[id % SQUAD_SPOTS.length]! : NO_SPOT;
-      let px = x + spot[0];
-      let pz = z + spot[1];
+      const to = clear.get(id);
+      w.aside.x += ((to?.x ?? 0) - w.aside.x) * 0.08;
+      w.aside.z += ((to?.z ?? 0) - w.aside.z) * 0.08;
+      w.aside.close += ((to?.close ?? 0) - w.aside.close) * 0.08;
+      w.aside.side = to?.side ?? 0;
+      // Narrower across the road while aside, not along it: they still need room.
+      const off = Math.hypot(w.aside.x, w.aside.z);
+      const across =
+        off > 0.01 ? (w.aside.close * (spot[0] * w.aside.x + spot[1] * w.aside.z)) / (3 * off * off) : 0;
+      let px = x + spot[0] + w.aside.x * (1 - across);
+      let pz = z + spot[1] + w.aside.z * (1 - across);
       const line = fights ? lines.get(id) : undefined;
       if (line) {
         px = line.x;

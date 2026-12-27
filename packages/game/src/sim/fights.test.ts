@@ -272,7 +272,7 @@ describe('soldiers against raiders', () => {
     ask(c, `enter-post -1 ${ids(c).join(' ')}`);
     until(c, () => army(c).men.every((x) => x.duty === undefined), DAY);
     const men = ids(c);
-    expect(army(c).posts[0]!.keptIn).toBe(4);
+    expect(army(c).posts[0]!.keptIn.all).toBe(4);
     // The band robs the HQ next door, and nobody runs out.
     until(
       c,
@@ -302,7 +302,7 @@ describe('soldiers against raiders', () => {
   it('go out or stay in as their building is set', () => {
     const { c } = start(2, { raiders: { firstBand: 8 } });
     ask(c, 'stance 0 none; step 5');
-    expect(army(c).posts[0]!.keptIn).toBe(2);
+    expect(army(c).posts[0]!.keptIn.none).toBe(2);
     until(c, () => kinds(c).includes('robbed'), 20 * DAY);
     expect(army(c).men.every((x) => x.duty === undefined)).toBe(true);
     // Set back while the band is still in town: out they go.
@@ -317,9 +317,13 @@ describe('soldiers against raiders', () => {
     until(c, () => army(c).men.every((x) => x.duty === undefined), 3 * DAY);
     const hurt = army(c).men.filter((x) => x.hits > 0);
     expect(hurt.length).toBeGreaterThan(0);
-    expect(army(c).posts[0]).toMatchObject({ stance: 'healthy', wounded: hurt.length, keptIn: hurt.length });
+    expect(army(c).posts[0]).toMatchObject({
+      stance: 'healthy',
+      wounded: hurt.length,
+      keptIn: { all: 0, healthy: hurt.length },
+    });
     ask(c, 'stance 0 all; step 1');
-    expect(army(c).posts[0]!.keptIn).toBe(0);
+    expect(army(c).posts[0]!.keptIn.all).toBe(0);
   });
 
   it('keep their tower’s land while they are after raiders, and turn back when hungry', () => {

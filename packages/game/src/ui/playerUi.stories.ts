@@ -1330,7 +1330,7 @@ async function openPost(
       soldiers: 2,
       away: 0,
       wounded: 0,
-      keptIn: 0,
+      keptIn: { all: 0, healthy: over.wounded ?? 0, none: over.soldiers ?? 2 },
       stance: 'all',
       coming: 0,
       wanted: 2,
@@ -1390,7 +1390,18 @@ const bordersPanel = stories(
       },
     ),
     ui('Barracks where the wounded rest', (d) =>
-      openPost(d, { type: 'barracks', wanted: 4, soldiers: 4, wounded: 2, keptIn: 2, stance: 'healthy' }),
+      openPost(d, { type: 'barracks', wanted: 4, soldiers: 4, wounded: 2, stance: 'healthy' }),
+    ),
+    ui('Barracks where all rest, more outside', (d) =>
+      openPost(d, {
+        type: 'barracks',
+        wanted: 6,
+        soldiers: 3,
+        wounded: 3,
+        away: 2,
+        coming: 1,
+        keptIn: { all: 3, healthy: 3, none: 3 },
+      }),
     ),
     ui('Barracks training a soldier', (d) =>
       openPost(d, { type: 'barracks', recruit: { state: 'training', ticksLeft: 900 } }),
