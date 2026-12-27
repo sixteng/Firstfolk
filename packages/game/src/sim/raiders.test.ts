@@ -120,9 +120,7 @@ describe('raiders', () => {
     ask(c, 'milestone rank-hamlet; step; add-stock bread 150; step');
     for (let k = 0; k < 4; k++) {
       const { year, n } = next(c);
-      // The town grew up at the first dawn, so its years are up a day after the calendar's.
-      expect(n).toBeGreaterThanOrEqual(Math.min(7, year));
-      expect(n).toBeLessThanOrEqual(Math.min(7, 2 + (year - 1)));
+      expect(n).toBe(Math.min(7, 2 + (year - 1)));
     }
     // So are those at the camp between raids: striking it late is no easier than meeting a band.
     expect(raiders(c).camp!.raiders).toBe(7);
@@ -144,16 +142,17 @@ describe('raiders', () => {
     expect(seen[3]).toBe(12);
   });
 
-  it('start afresh with a town that grows up late', () => {
-    const { c } = start(quick({ boldYears: 1, growth: 2 }));
+  it('give a town that grows up late no discount', () => {
+    const { c } = start(quick({ boldYears: 0 }));
     ask(c, 'add-stock bread 150; step');
-    for (let k = 0; k < 3; k++) next(c);
-    expect(raiders(c).camp!.raiders).toBeGreaterThan(4);
-    ask(c, `milestone rank-hamlet; step ${DAY}`);
-    expect(raiders(c).camp!.raiders).toBe(2);
+    next(c);
+    const { year } = next(c);
+    expect(year).toBeGreaterThan(2);
+    ask(c, 'milestone rank-hamlet; step');
+    expect(raiders(c).camp!.raiders).toBeGreaterThanOrEqual(2 + (year - 1));
   });
 
-  it('do not grow with the years below Hamlet', () => {
+  it('do not grow with the years while they go easy on a town below Hamlet', () => {
     const { c } = start(quick({ boldYears: 0 }));
     ask(c, 'add-stock bread 150; step');
     expect([next(c).n, next(c).n, next(c).n]).toEqual([2, 2, 2]);
@@ -161,18 +160,16 @@ describe('raiders', () => {
   });
 
   it('stop going easy on a small town after `boldYears`, if that is set', () => {
-    const { c } = start(quick({ boldYears: 3, growth: 2 }));
+    const { c } = start(quick({ boldYears: 3 }));
     ask(c, 'add-stock bread 150; step');
-    const had: number[] = [];
-    for (let k = 0; k < 4; k++) {
+    for (let k = 0; k < 3; k++) {
       const before = units(raiders(c).camp?.goods ?? []);
       const { year, n } = next(c);
       const each = (units(raiders(c).camp!.goods) - before) / n;
       expect(each).toBe(year > 3 ? 8 : 4);
-      had.push(n);
+      // Then the years count, all of them, though it never grew.
+      expect(n).toBe(year > 3 ? 2 + (year - 1) : 2);
     }
-    // Then every raid that pays brings more of them, as anywhere else.
-    expect(had.at(-1)).toBeGreaterThan(2);
   });
 
   it('do not come for empty stores', () => {
@@ -303,7 +300,7 @@ describe('the New Game setting', () => {
     expect(back.warnings).toEqual([]);
     expect(back.mode).toBe('state');
     expect(raiders(back.console).band!.raiders).toBe(2);
-    expect(back.game.sim.stateOf('raiders')).toMatchObject({ paid: 0, grownDay: 0, wealth: [] });
+    expect(back.game.sim.stateOf('raiders')).toMatchObject({ paid: 0, wealth: [] });
     ask(back.console, `step ${2 * DAY}`);
     expect(back.game.sim.stateOf<{ wealth: number[] }>('raiders').wealth).toHaveLength(2);
   });

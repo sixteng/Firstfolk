@@ -42,8 +42,8 @@ export interface RaidersConfig {
   maxBand: number;
   growth: number;
   /**
-   * Once `boldAfter` is reached, a band is never smaller than `firstBand` and
-   * this many more for every year (see `yearsOf`).
+   * A bold band is never smaller than `firstBand` and this many more for every
+   * year since the raiders came, however late or little the town grew.
    */
   yearlyGrowth: number;
   /**
@@ -62,7 +62,7 @@ export interface RaidersConfig {
   guards: number;
   /**
    * Bands are bold once this milestone is reached ('' = always): only those
-   * wreck buildings, and only their raids make the next band bigger.
+   * wreck buildings and grow with the years, the town's wealth and raids that paid.
    */
   boldAfter: string;
   /** Bands are bold without the milestone from this many years after `startYear` on. 0 = never. */
@@ -251,8 +251,6 @@ export interface RaidersState {
   searched: number;
   /** Raids in a row that paid, for bands that were bold. */
   paid: number;
-  /** The first dawn after the town grew to where they stop going easy on it, -1 until then. */
-  grownDay: number;
   /** What the town was worth at each of the last `wealthDays` dawns, oldest first. */
   wealth: number[];
   /** Only in saves from when each raid changed the size of the next band (see `upgrade`). */
@@ -502,19 +500,14 @@ function setOut(s: RaidersState, ctx: Ctx, band: Band): boolean {
 }
 
 /** Years since the one the raiders came in. */
-const yearsOfRaids = (ctx: Ctx): number => ctx.service('time').date().year + 1 - ctx.config.startYear;
+const yearsOfRaids = (ctx: Ctx): number =>
+  Math.max(0, ctx.service('time').date().year + 1 - ctx.config.startYear);
 
-/** Whether the town has grown to where raiders stop going easy on it. */
-function grownUp(ctx: Ctx): boolean {
-  const { boldAfter } = ctx.config;
-  return boldAfter === '' || milestones(ctx).reached(boldAfter);
-}
-
-/** Full years they have gone after the town as a grown one: since they came, or since it grew up if that was later. */
-function yearsOf(s: RaidersState, ctx: Ctx): number {
-  if (s.grownDay < 0) return 0;
-  const grown = Math.floor((s.day - s.grownDay) / ctx.service('time').daysPerYear);
-  return Math.max(0, Math.min(yearsOfRaids(ctx), grown));
+/** Whether raiders no longer go easy on the town: it has grown, or they have been around long enough. */
+function isBold(ctx: Ctx): boolean {
+  const { boldAfter, boldYears } = ctx.config;
+  if (boldAfter === '' || milestones(ctx).reached(boldAfter)) return true;
+  return boldYears > 0 && yearsOfRaids(ctx) >= boldYears;
 }
 
 /** What the town is worth to raiders today. Soldiers and their buildings count nothing. */
@@ -533,8 +526,8 @@ function worth(ctx: Ctx): number {
 function strengthOf(s: RaidersState, ctx: Ctx): number {
   const { firstBand, maxBand, yearlyGrowth, growth, wealthPerRaider } = ctx.config;
   let base = firstBand;
-  if (grownUp(ctx)) {
-    const years = yearsOf(s, ctx);
+  if (isBold(ctx)) {
+    const years = yearsOfRaids(ctx);
     const days = Math.max(1, s.wealth.length);
     const sum = s.wealth.reduce((n, w) => n + w, 0) * (years + 1);
     base = Math.max(firstBand + yearlyGrowth * years, Math.round(sum / (days * wealthPerRaider)));
@@ -542,13 +535,8 @@ function strengthOf(s: RaidersState, ctx: Ctx): number {
   return Math.min(maxBand, base + growth * s.paid);
 }
 
-/** Dawn: look at how the town has grown. */
+/** Dawn: look at what the town is worth. */
 function sizeUp(s: RaidersState, ctx: Ctx): void {
-  if (s.grownDay < 0 && grownUp(ctx)) {
-    s.grownDay = s.day;
-    // A town that has just grown up starts afresh with them.
-    s.paid = 0;
-  }
   s.wealth.push(worth(ctx));
   while (s.wealth.length > ctx.config.wealthDays) s.wealth.shift();
 }
@@ -556,14 +544,14 @@ function sizeUp(s: RaidersState, ctx: Ctx): void {
 function gather(s: RaidersState, ctx: Ctx): void {
   const { camp } = s;
   if (!camp) return;
-  const { intervalDays, gatherDays, boldYears } = ctx.config;
+  const { intervalDays, gatherDays } = ctx.config;
   s.next = s.day + intervalDays;
   const size = strengthOf(s, ctx);
   const band: Band = {
     state: BandState.Gathering,
     start: size,
     hits: new Array<number>(size).fill(0),
-    bold: grownUp(ctx) || (boldYears > 0 && yearsOfRaids(ctx) >= boldYears) ? 1 : 0,
+    bold: isBold(ctx) ? 1 : 0,
     site: -1,
     col: camp.col,
     row: camp.row,
@@ -1057,7 +1045,6 @@ export const raidersModule = defineModule<RaidersState, RaidersConfig>({
       camp: null,
       searched: 0,
       paid: 0,
-      grownDay: -1,
       wealth: [],
       next: 0,
       band: null,
@@ -1126,8 +1113,6 @@ export const raidersModule = defineModule<RaidersState, RaidersConfig>({
     if (s.size === undefined) return;
     const { firstBand, growth } = ctx.config;
     s.paid = growth > 0 ? Math.floor(Math.max(0, s.size - firstBand) / growth) : 0;
-    // Nobody wrote down when the town grew up: long enough ago.
-    s.grownDay = grownUp(ctx) ? 0 : -1;
     s.wealth = [];
     delete s.size;
   },
@@ -1145,7 +1130,7 @@ export const raidersModule = defineModule<RaidersState, RaidersConfig>({
     };
     for (const v of [s.day, s.warned, s.searched, s.size ?? s.paid, s.next, s.seq]) h.i32(v);
     if (s.size === undefined) {
-      h.i32(s.grownDay).u32(s.wealth.length);
+      h.u32(s.wealth.length);
       for (const w of s.wealth) h.i32(w);
     }
     const party = (p: Party) => {
