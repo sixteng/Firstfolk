@@ -11,7 +11,7 @@ export interface PostProblem {
 /** What is wrong at a barracks or watchtower, the worst first; null if nothing. */
 export function postProblem(p: PostSnapshot, army: MilitarySnapshot): PostProblem | null {
   if (!p.built) return null;
-  if (p.desertsIn !== undefined) return { text: 'Hungry: no food here', severity: 'danger' };
+  if (p.desertsIn !== undefined) return { text: 'Hungry', severity: 'danger' };
   if (p.type === 'watchtower' && !p.holding && p.wanted > 0)
     return {
       text: `${p.soldiers} of the ${army.towerHold} soldiers it takes to hold land`,
@@ -55,6 +55,19 @@ export function soldierAlerts(army: MilitarySnapshot | undefined, show: (post: n
       action: () => show(short[0]!.id),
     });
   return out;
+}
+
+/** Soldiers who deserted since `before` (by post, as it was then), a line for each post they left. */
+export function desertions(
+  before: ReadonlyMap<number, number>,
+  posts: readonly PostSnapshot[],
+  postName: (type: string) => string,
+): { post: PostSnapshot; text: string }[] {
+  return posts.flatMap((post) => {
+    const n = (post.deserted ?? 0) - (before.get(post.id) ?? 0);
+    const who = n === 1 ? 'A soldier has' : `${n} soldiers have`;
+    return n > 0 ? [{ post, text: `${who} deserted: ${postName(post.type)}` }] : [];
+  });
 }
 
 /** What a barracks' next recruit is doing or waiting for. */

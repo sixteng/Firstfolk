@@ -40,7 +40,11 @@ describe('border warnings', () => {
       { col: 2, row: 2, daysLeft: 1 },
     ];
     const [alert] = borderAlerts(land({ lost }), (at) => seen.push(at.col));
-    expect(alert).toMatchObject({ id: 'lost-land', severity: 'danger' });
+    expect(alert).toMatchObject({
+      id: 'lost-land',
+      text: '2 buildings outside your borders: falling to ruin',
+      severity: 'danger',
+    });
     expect(alert).not.toHaveProperty('detail');
     alert!.action!();
     expect(seen).toEqual([2]);

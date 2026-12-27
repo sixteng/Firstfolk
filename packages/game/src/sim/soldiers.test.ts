@@ -154,6 +154,7 @@ describe('soldiers', () => {
     }
     // The warning comes first, while the land is still theirs.
     expect(post(c, 1)).toMatchObject({ soldiers: 2, holding: true });
+    expect(post(c, 1)).not.toHaveProperty('deserted');
     const people = settlers(c);
     const left = post(c, 1).desertsIn!;
     expect(left).toBeGreaterThanOrEqual(2);
@@ -161,7 +162,7 @@ describe('soldiers', () => {
       c.exec(`step ${DAY}`);
       starve(c);
     }
-    expect(post(c, 1)).toMatchObject({ soldiers: 1, holding: false });
+    expect(post(c, 1)).toMatchObject({ soldiers: 1, holding: false, deserted: 1 });
     expect(claims(c)).toBe(held - 1);
     expect(settlers(c)).toBe(people - 1);
     expect(stock(c, 'weapons')).toBe(0);

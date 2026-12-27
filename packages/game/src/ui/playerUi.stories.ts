@@ -632,7 +632,7 @@ const buildingPanel = stories(
       { notes: 'Says that it stands still, what its area holds, and moves the area. The HUD warns too.' },
     ),
     ui(
-      'Quarry nearly dug out',
+      'Quarry dug out',
       async (d) => {
         const id = producer(d).id;
         patchBuilding(
@@ -640,9 +640,9 @@ const buildingPanel = stories(
           (b) => {
             b.type = 'quarry';
             b.recipe = 'stone';
-            b.status = Status.Working;
+            b.status = Status.NoResource;
             b.workers = b.workersWanted = b.maxWorkers = 2;
-            b.digsLeft = 21;
+            b.digsLeft = 0;
           },
         )(d);
         await open(
@@ -650,7 +650,7 @@ const buildingPanel = stories(
           building(d, (b) => b.id === id, 'quarry'),
         );
       },
-      { notes: 'What is left. Within two seasons of the end the HUD warns too.' },
+      { notes: 'Nothing left in reach. The HUD says so now, not before.' },
     ),
     recipeStory('farm', 'Recipe: one season', 'The season it runs in under the recipe.'),
     // Every status a finished building can show, from @game/production: a new one gets its story.
@@ -1365,6 +1365,17 @@ const bordersPanel = stories(
       { notes: 'The panel and a warning say they are hungry, not what comes of it.' },
     ),
     ui(
+      'Watchtower a soldier deserted',
+      async (d) => {
+        await openPost(d, { type: 'watchtower', food: { units: 0, ticks: 0 }, desertsIn: 1 });
+        d.push((m) => {
+          const p = m.military.posts.find((x) => x.id === 80)!;
+          Object.assign(p, { soldiers: 1, holding: false, deserted: 1 });
+        });
+      },
+      { notes: 'Told when it happens, also in the message log.' },
+    ),
+    ui(
       'Watchtower without soldiers',
       (d) => openPost(d, { type: 'watchtower', soldiers: 0, holding: false }),
       {
@@ -1411,7 +1422,7 @@ const bordersPanel = stories(
           ),
         );
       },
-      { notes: 'Stopped; the warning on the right goes to it.' },
+      { notes: 'Falling to ruin, not in how many days; the warning on the right goes to it.' },
     ),
     ui('House on lost land', async (d) => {
       const h = house(d);

@@ -1,6 +1,6 @@
 import type { RaidersSnapshot } from '@game/raiders';
 import { describe, expect, it } from 'vitest';
-import { raidersAlerts, raidNewsText, type RaidersTextHost } from './raidersText';
+import { bandSeen, raidersAlerts, raidNewsText, type RaidersTextHost } from './raidersText';
 
 const shown: { col: number; row: number }[] = [];
 const host: RaidersTextHost = {
@@ -51,8 +51,19 @@ describe('raider warnings', () => {
     expect(say({ state: 'marching' })).toEqual(['Raiders have left their camp', undefined]);
     expect(say({ state: 'robbing' })).toEqual(['Raiders are robbing Depot 3', undefined]);
     expect(say({ state: 'marching', fighting: true })).toEqual(['Your soldiers are fighting', undefined]);
-    raidersAlerts(snap({ camp, band: { ...band, state: 'marching' } }), host)[0]!.action!();
+    raidersAlerts(snap({ camp, band: { ...band, state: 'robbing' } }), host)[0]!.action!();
     expect(shown.at(-1)).toMatchObject({ col: 50, row: 51 });
+  });
+
+  it('do not give away where the band is until it robs or fights', () => {
+    const [left] = raidersAlerts(snap({ camp, band: { ...band, state: 'marching' } }), host);
+    expect(left).not.toHaveProperty('action');
+    expect(left).not.toHaveProperty('actionLabel');
+    expect(bandSeen(band)).toBe(false);
+    expect(bandSeen({ ...band, state: 'marching' })).toBe(false);
+    expect(bandSeen({ ...band, state: 'marching', fighting: true })).toBe(true);
+    for (const state of ['robbing', 'returning', 'fleeing'] as const)
+      expect(bandSeen({ ...band, state })).toBe(true);
   });
 
   it('tell what was taken and what was wrecked', () => {

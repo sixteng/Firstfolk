@@ -68,9 +68,11 @@ export function raidersAlerts(raiders: RaidersSnapshot | undefined, host: Raider
         action: () => host.show(at),
       },
     ];
-  const out = {
-    id: 'raiders-out',
-    everyTime: true as const,
+  const out = { id: 'raiders-out', everyTime: true as const };
+  // On the road nobody has seen where they are: the player looks for them.
+  if (b.state === 'marching') return [{ ...out, text: 'Raiders have left their camp', severity: 'danger' }];
+  const seen = {
+    ...out,
     actionLabel: 'Show the raiders',
     action: () => host.show(at),
   };
@@ -79,7 +81,7 @@ export function raidersAlerts(raiders: RaidersSnapshot | undefined, host: Raider
       ? []
       : [
           {
-            ...out,
+            ...seen,
             text: `Raiders carry off ${units(b.loot)} goods`,
             detail: `${listGoods(b.loot, host.goodName)}.`,
             severity: 'warn',
@@ -87,11 +89,8 @@ export function raidersAlerts(raiders: RaidersSnapshot | undefined, host: Raider
         ];
   return [
     {
-      ...out,
-      text:
-        b.state === 'robbing'
-          ? `Raiders are robbing ${host.depot({ col: b.col, row: b.row })}`
-          : 'Raiders have left their camp',
+      ...seen,
+      text: `Raiders are robbing ${host.depot({ col: b.col, row: b.row })}`,
       severity: 'danger',
     },
   ];
@@ -145,6 +144,10 @@ export function raidNewsText(
       };
   }
 }
+
+/** Whether the minimap marks the band: not before it robs or fights. */
+export const bandSeen = (b: NonNullable<RaidersSnapshot['band']>): boolean =>
+  b.fighting || (b.state !== 'gathering' && b.state !== 'marching');
 
 /** The camp's tip on the minimap: who is home, and what they hold, is for the player to find out. */
 export const CAMP = 'Raiders’ camp';

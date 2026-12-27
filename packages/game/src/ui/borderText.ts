@@ -1,6 +1,9 @@
 import type { TerritorySnapshot } from '@game/territory';
 import type { AlertItem } from './alertList';
 
+/** What happens to a building on lost land. */
+export const OUTSIDE = 'Outside your borders: falling to ruin';
+
 /** Warnings about the borders: buildings on lost land, and guard towers nobody guards. `show` goes to a tile. */
 export function borderAlerts(
   territory: TerritorySnapshot | undefined,
@@ -12,7 +15,7 @@ export function borderAlerts(
   if (first)
     out.push({
       id: 'lost-land',
-      text: `${lost.length} ${lost.length === 1 ? 'building' : 'buildings'} outside your borders`,
+      text: `${lost.length} ${lost.length === 1 ? 'building' : 'buildings'} outside your borders: falling to ruin`,
       severity: 'danger',
       actionLabel: 'Show the building',
       action: () => show(first),

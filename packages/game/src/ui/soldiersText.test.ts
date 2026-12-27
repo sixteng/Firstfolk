@@ -1,6 +1,14 @@
 import type { MilitarySnapshot, PostSnapshot } from '@game/military';
 import { describe, expect, it } from 'vitest';
-import { foodText, goOut, outsideText, postProblem, recruitText, soldierAlerts } from './soldiersText';
+import {
+  desertions,
+  foodText,
+  goOut,
+  outsideText,
+  postProblem,
+  recruitText,
+  soldierAlerts,
+} from './soldiersText';
 
 const post = (over: Partial<PostSnapshot>): PostSnapshot => ({
   id: 1,
@@ -63,11 +71,36 @@ describe('soldier warnings', () => {
 
   it('says what is wrong at a post, not what comes of it', () => {
     const last = post({ desertsIn: 2 });
-    expect(postProblem(last, army(last))!.text).toBe('Hungry: no food here');
+    expect(postProblem(last, army(last))!.text).toBe('Hungry');
     const empty = post({ soldiers: 0, holding: false });
     expect(soldierAlerts(army(empty), nothing)).toMatchObject([
       { text: 'A watchtower lacks soldiers', detail: 'It claims no land.' },
     ]);
+  });
+});
+
+describe('desertions', () => {
+  it('are told once each, by the post they left', () => {
+    const name = (type: string) => (type === 'barracks' ? 'Barracks' : 'Watchtower');
+    const posts = [
+      post({ id: 1, deserted: 1 }),
+      post({ id: 2, type: 'barracks', deserted: 3 }),
+      post({ id: 3 }),
+    ];
+    expect(desertions(new Map([[2, 1]]), posts, name).map((d) => [d.post.id, d.text])).toEqual([
+      [1, 'A soldier has deserted: Watchtower'],
+      [2, '2 soldiers have deserted: Barracks'],
+    ]);
+    expect(
+      desertions(
+        new Map([
+          [1, 1],
+          [2, 3],
+        ]),
+        posts,
+        name,
+      ),
+    ).toEqual([]);
   });
 });
 

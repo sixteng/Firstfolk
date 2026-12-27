@@ -32,12 +32,7 @@ export interface FindAt {
   /** A survey ordered here and not done yet. */
   order?: { digs: number; need: number } | null;
   /** The deeper survey's result for the deposit. */
-  survey?: {
-    tiles: number;
-    total: number;
-    best: { col: number; row: number } | null;
-    bestReach: number;
-  } | null;
+  survey?: { tiles: number; total: number } | null;
 }
 
 /** One row of the `finds` query. */
@@ -153,17 +148,7 @@ export function markerPanel(at: FindAt, a: MarkerActions): Node[] {
   if (!at.surveyed) body.push(row('Deposit', `${at.band ?? 'small'} (rough size)`));
   if (at.surveyed) {
     body.push(row('Left here', String(at.amount ?? 0)));
-    if (at.survey) {
-      body.push(row('Whole deposit', `${at.survey.total} in ${at.survey.tiles} tiles`));
-      body.push(
-        row(
-          'Best mine spot',
-          at.survey.best
-            ? `${at.survey.best.col}, ${at.survey.best.row} (reaches ${at.survey.bestReach})`
-            : 'none: the deposit is gone',
-        ),
-      );
-    }
+    if (at.survey) body.push(row('Whole deposit', `${at.survey.total} in ${at.survey.tiles} tiles`));
   } else if (at.order) {
     body.push(
       row(

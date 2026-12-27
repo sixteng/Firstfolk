@@ -54,8 +54,6 @@ export interface AlertRules {
   goneGoods: string[];
   /** Warn about a stopped building (no tools, no workers, waiting…) once it has been stopped this many days. */
   stoppedDays: number;
-  /** Warn about a mine, quarry or clay pit with no more days of digging left than this. */
-  digDays: number;
 }
 
 export interface Catalog {
@@ -125,7 +123,7 @@ export function catalogOf(data: ProductionData, uis: readonly ModUi[] = [baseUi]
     buildMenu: [...menu.values()],
     // A later mod's `alerts` replaces an earlier one's, key by key.
     alerts: Object.assign(
-      { depotFullPercent: 100, goneGoods: [], stoppedDays: 1, digDays: 16 },
+      { depotFullPercent: 100, goneGoods: [], stoppedDays: 1 },
       ...uis.map((ui) => ui.alerts),
     ) as AlertRules,
     goodName: (id) => goodById.get(id)?.name ?? id,

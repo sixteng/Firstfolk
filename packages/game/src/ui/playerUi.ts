@@ -18,6 +18,7 @@ import {
 } from './homesText';
 import { charterBody, charterRemoveText, CHARTER_CSS } from './charterPanel';
 import {
+  desertions,
   foodText,
   goOut,
   outsideText,
@@ -27,7 +28,7 @@ import {
   soldierAlerts,
   STANCE_NAMES,
 } from './soldiersText';
-import { borderAlerts } from './borderText';
+import { borderAlerts, OUTSIDE } from './borderText';
 import type { UiSound } from '../sound/gameSound';
 import { ALERTS_CSS, createAlertList, type AlertItem } from './alertList';
 import { gameCatalog, statusText, type Catalog } from '../catalog';
@@ -77,7 +78,7 @@ import {
   type AreaSurvey,
   type MovingArea,
 } from './workArea';
-import { CAMP, raidersAlerts, raidNewsText, type RaidersTextHost } from './raidersText';
+import { bandSeen, CAMP, raidersAlerts, raidNewsText, type RaidersTextHost } from './raidersText';
 import { orderLine, soldiersAt, squadLines, targetAt, targetText } from './squad';
 import { needsText } from './unlockText';
 import {
@@ -90,7 +91,7 @@ import {
   reputationChip,
   supplyChip,
 } from './outcomeText';
-import { diggingAlerts, digText, runningOut, type Digger } from './digging';
+import { diggingAlerts, digText, isDugOut, type Digger } from './digging';
 import { AlertNews } from './alertNews';
 import { spoiledBetween, spoiledText } from './spoiledText';
 import { isClosed, stoppedAlert, StoppedTracker } from './stoppedBuildings';
@@ -526,6 +527,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   let parties: readonly PartySnapshot[] = [];
   /** The last raiders' news the player was told; -1 before the first snapshot. */
   let lastRaid = -1;
+  /** Soldiers who had deserted from each post when the player was last told; null before the first snapshot. */
+  let deserted: Map<number, number> | null = null;
   /** The season (counted from the start) at the last snapshot; -1 before the first. */
   let lastSeason = -1;
   /** The newest filled charter tier told about; -1 until the first snapshot. */
@@ -1024,25 +1027,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   /** Every mine, quarry and pit that digs a deposit which runs out. */
   function diggers(): Digger[] {
     return index.things.flatMap((t) => {
-      if (t.kind !== 'building' || t.info.digsLeft === undefined) return [];
-      const b = t.info;
-      const res = resourceOfType(b.type, catalog, resourceInfo);
-      const recipe = catalog.recipes(b.type).find((r) => r.resource === res?.name);
-      if (!res || !recipe) return [];
-      const at = b.area ?? { col: b.col, row: b.row };
-      return [
-        {
-          id: b.id,
-          name: buildingName(b.type),
-          col: at.col,
-          row: at.row,
-          resource: res.name,
-          reach: res.reach,
-          digsLeft: b.digsLeft!,
-          workersWanted: b.workersWanted,
-          workTicks: recipe.workTicks,
-        },
-      ];
+      if (t.kind !== 'building' || t.info.digsLeft === undefined || isUnderConstruction(t)) return [];
+      const { id, type, digsLeft, workersWanted } = t.info;
+      return [{ id, name: buildingName(type), digsLeft, workersWanted }];
     });
   }
   /** Which stopped building a click on the alert shows next. */
@@ -1187,22 +1174,20 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       });
     const ticksPerDay = snap.time?.ticksPerDay ?? 600;
     const tick = snap.time?.tick ?? 0;
-    const digging = diggers();
     items.push(
-      ...diggingAlerts(digging, ticksPerDay, rules.digDays, (id) => {
+      ...diggingAlerts(diggers(), (id) => {
         const thing = index.things.find((t) => t.kind === 'building' && t.id === id);
         if (thing) showThing(thing);
       }),
     );
-    const dugOutSoon = new Set(runningOut(digging, ticksPerDay, rules.digDays).map((r) => r.digger.id));
     const open = index.things.flatMap((t) =>
       t.kind === 'building' && !isUnderConstruction(t) && !isClosed(t.info)
-        ? [{ id: t.id, status: t.info.status }]
+        ? [{ id: t.id, status: t.info.status, dugOut: isDugOut(t.info) }]
         : [],
     );
-    // Buildings on lost land have a warning of their own.
+    // Buildings on lost land and dug-out ones have warnings of their own.
     stoppedTracker.update(
-      open.filter((b) => b.status !== Status.LandLost),
+      open.filter((b) => b.status !== Status.LandLost && !b.dugOut),
       tick,
     );
     const stopped = stoppedTracker.stopped(tick, catalog.alerts.stoppedDays * ticksPerDay);
@@ -1230,7 +1215,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     const { camp, band } = snap.raiders ?? {};
     pins = [
       ...(camp ? [{ col: camp.col, row: camp.row, text: CAMP, severity: 'danger' as const }] : []),
-      ...(band && band.state !== 'gathering'
+      ...(band && bandSeen(band)
         ? [{ col: band.atCol, row: band.atRow, text: 'Raiders', severity: 'danger' as const }]
         : []),
       ...full.flatMap((d) =>
@@ -1247,13 +1232,13 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           const problem = postProblem(t.info, snap.military!);
           if (problem) return pinOf(t, `${buildingName(t.info.type)}: ${problem.text}`, problem.severity);
         }
-        if (isLost(t)) return pinOf(t, 'Outside your borders', 'danger');
+        if (isLost(t)) return pinOf(t, OUTSIDE, 'danger');
         if (isCutOff(t)) return pinOf(t, CUT_OFF, 'danger');
         if (t.kind === 'house') return t.info.cold ? pinOf(t, 'Cold home', 'warn') : [];
         if (t.kind !== 'building') return [];
         if (noSpace(t.info)) return pinOf(t, 'Forester: no space to plant', 'warn');
-        if (dugOutSoon.has(t.id) && !stoppedIds.has(t.id))
-          return pinOf(t, `${buildingName(t.info.type)}: ${digText(t.info.digsLeft ?? 0)}`, 'warn');
+        if (!isUnderConstruction(t) && isDugOut(t.info))
+          return pinOf(t, `${buildingName(t.info.type)} dug out`, 'warn');
         return stoppedIds.has(t.id)
           ? pinOf(
               t,
@@ -1337,8 +1322,6 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     }
     if (marker && !selected && !placing) {
       list.push({ col: marker.col, row: marker.row, style: 'selected' });
-      const best = marker.survey?.best;
-      if (best) list.push({ ...best, style: 'valid' });
     }
     // The headquarters goes inside the start zone: mark it while placing one.
     if (placing?.id === 'headquarters' && startZone && !index.founded)
@@ -2903,11 +2886,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       body.splice(
         body.findIndex((n) => n instanceof HTMLElement && n.classList.contains('panel-tabs')) > 0 ? 2 : 1,
         0,
-        el(
-          'div',
-          { class: 'warn' },
-          lost ? 'Outside your borders: stopped' : isCutOff(t) ? CUT_OFF : detour!,
-        ),
+        el('div', { class: 'warn' }, lost ? OUTSIDE : isCutOff(t) ? CUT_OFF : detour!),
       );
     info.replaceChildren(...body);
   }
@@ -4002,6 +3981,26 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     }
   }
 
+  /** Say when hungry soldiers desert. */
+  function tellDesertions(): void {
+    const posts = snap.military?.posts ?? [];
+    const before = deserted;
+    deserted = new Map(posts.map((p) => [p.id, p.deserted ?? 0]));
+    if (!before) return;
+    for (const { post, text } of desertions(before, posts, buildingName)) {
+      say(text);
+      host.sound?.news('danger');
+      messages.add({
+        day: today(),
+        text,
+        tone: 'danger',
+        actionLabel: 'Show where',
+        action: () => renderer.lookAt(post.col, post.row),
+      });
+      renderBuildBar();
+    }
+  }
+
   /** Once a season is over: what went bad in it, if anything did. */
   async function tellSpoiled(): Promise<void> {
     if (!snap.time) return;
@@ -4157,6 +4156,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       tellRoads();
       tellParties();
       tellRaids();
+      tellDesertions();
       tellLeaving();
       void tellSpoiled();
       showDefeat();

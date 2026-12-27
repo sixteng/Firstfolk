@@ -131,6 +131,8 @@ interface Post {
   trainLeft: number;
   /** 1 once a soldier found no way to or from here: tried again next dawn, as looking is slow. */
   noWay: number;
+  /** Soldiers who have deserted from here. Only for what the snapshot shows, so not in the hash. Absent while none have. */
+  deserted?: number;
   /** Only in saves from when a building's soldiers ate as one (see `upgrade`): soldier-ticks of food, and hungry dawns. */
   fedTicks?: number;
   hungryDays?: number;
@@ -492,6 +494,7 @@ function dawn(s: MilitaryState, ctx: Ctx): void {
       .sort((a, b) => b.hungryDays - a.hungryDays || b.id - a.id)[0];
     if (!gone) return;
     s.soldiers = s.soldiers.filter((x) => x !== gone);
+    p.deserted = (p.deserted ?? 0) + 1;
     workforce(ctx).desert?.(p.site);
   });
 }
@@ -741,6 +744,8 @@ export interface PostSnapshot {
   food?: { units: number; ticks: number };
   /** Hungry: dawns until the next one deserts. Left out while they are fed. */
   desertsIn?: number;
+  /** Soldiers who have deserted from here so far. Left out while none have. */
+  deserted?: number;
   /** While hungry: whether its network has food in store, so that only porters are missing. */
   foodInTown?: boolean;
   /** The network that supplies it, -1 if none. */
@@ -819,6 +824,7 @@ function postSnapshot(s: MilitaryState, ctx: Ctx, id: number): PostSnapshot {
     wanted: p.wanted,
     holding: p.type === 'watchtower' && holders(s, id) >= ctx.config.towerHold,
     network: net(ctx).networkOf(p.site),
+    ...(p.deserted ? { deserted: p.deserted } : {}),
   };
   if (ctx.config.meals && (soldiers > 0 || p.food > 0)) {
     const ticks = all.reduce((n, x) => n + x.fed, 0) + p.food * ctx.config.mealTicks;

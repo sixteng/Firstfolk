@@ -9,7 +9,6 @@ const store = (stock: Record<string, number>, storage = 100, incoming = {}): Sto
 const rules = {
   depotFullPercent: 95,
   stoppedDays: 1,
-  digDays: 8,
   goneGoods: ['planks'],
 };
 const name = (id: string) => (id === 'planks' ? 'Planks' : id);
