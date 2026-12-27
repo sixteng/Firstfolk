@@ -2,7 +2,7 @@ import { pathfindingModule, type PathfindingState } from '@game/pathfinding';
 import type { NetworkService, SiteGoods } from '@game/production';
 import { defineModule, Simulation, type ConfigLayer } from '@game/sim';
 import { timeModule } from '@game/time';
-import { worldModule, type DenseLayerWriter, type WorldService } from '@game/world';
+import { offsetSteps, worldModule, type DenseLayerWriter, type WorldService } from '@game/world';
 import { describe, expect, it } from 'vitest';
 import {
   fullBunksModule,
@@ -11,6 +11,8 @@ import {
   type FirstSnapshot,
   type LogisticsSnapshot,
   type LogisticsState,
+  type Way,
+  type WayCheck,
 } from './index';
 
 /** Stands where production would: uses the Network service and records its events. */
@@ -839,8 +841,14 @@ describe('logistics', () => {
       return { sim, net: p(sim).net, world: p(sim).world };
     };
     const cutOff = (sim: Simulation) => (sim.snapshot().modules['logistics'] as LogisticsSnapshot).cutOff;
-    const closes = (sim: Simulation, col: number, row: number, more: string[] = []) =>
-      sim.query('closes-way', [`${col}`, `${row}`, '0', ...more]);
+    const check = (sim: Simulation, col: number, row: number, more: string[] = []) =>
+      sim.query('closes-way', [`${col}`, `${row}`, '0', ...more]) as WayCheck;
+    const closes = (...args: Parameters<typeof check>) => {
+      const { closes, self } = check(...args);
+      return { closes, self };
+    };
+    const way = (sim: Simulation, col: number, row: number) =>
+      sim.query('way', [`${col}`, `${row}`]) as (Way & { tiles: number[] }) | null;
 
     it('names the buildings behind a gap it would fill, and the alert follows once it stands', () => {
       const { sim, net, world } = setup();
@@ -883,6 +891,118 @@ describe('logistics', () => {
       net.addSite(gap, 30, 0);
       run(sim, 1);
       expect(cutOff(sim)).toEqual([41, 30, 43, 33]);
+    });
+
+    /** The ridge with a second gap further south: filling the first one is a detour, not a cut. */
+    const twoGaps = (depots: [number, number][] = [[30, 30]]) => {
+      const all = setup(depots);
+      const { height } = all.sim.stateOf<{ height: DenseLayerWriter }>('world');
+      const ground = height.get(gap, 30);
+      for (let row = 37; row <= 39; row++) height.set(gap, row, ground);
+      all.sim.stateOf<LogisticsState>('logistics').dFieldStale.fill(1);
+      run(all.sim, 20);
+      return all;
+    };
+
+    it('says how much longer a building makes the ways of others, and it is so once it stands', () => {
+      const { sim, net, world } = twoGaps();
+      const site = net.addSite(36, 30, 0);
+      run(sim, 1);
+      const now = way(sim, 36, 30)!;
+      expect(now).toMatchObject({ from: [30, 30], straight: 6 });
+      expect(now.tiles).toHaveLength(now.steps * 2);
+      expect(now.tiles.slice(-2)).toEqual([36, 30]);
+
+      const hash = sim.hash();
+      const v = check(sim, gap, 30);
+      expect(v.closes).toEqual([]);
+      expect(v.longer).toHaveLength(1);
+      expect(v.longer[0]).toMatchObject({ col: 36, row: 30, from: [30, 30], before: now.steps });
+      expect(v.longer[0]!.after).toBeGreaterThan(now.steps + 5);
+      expect(v.way).toMatchObject({ from: [30, 30], straight: 3 });
+      expect(sim.hash()).toBe(hash);
+
+      net.addSite(gap, 30, 0);
+      run(sim, 1);
+      expect(way(sim, 36, 30)!.steps).toBe(v.longer[0]!.after);
+      expect(way(sim, gap, 30)!.steps).toBe(v.way!.steps);
+      world.vacate(gap, 30);
+      run(sim, 1);
+      expect(way(sim, 36, 30)!.steps).toBe(now.steps);
+      expect(site).toBeGreaterThan(0);
+    });
+
+    it('counts the way to a depot from the one before it, and none to a home or an empty tile', () => {
+      const { sim } = twoGaps([
+        [30, 30],
+        [41, 30],
+      ]);
+      expect(way(sim, 30, 30)).toBeNull();
+      expect(way(sim, 20, 20)).toBeNull();
+      const now = way(sim, 41, 30)!;
+      expect(now).toMatchObject({ from: [30, 30], straight: 11 });
+      expect(check(sim, gap, 30).longer).toMatchObject([
+        { col: 41, row: 30, from: [30, 30], before: now.steps },
+      ]);
+      // A new depot beyond: the way to it starts at its neighbour, not at the home.
+      expect(check(sim, 50, 30, ['6']).way).toMatchObject({ from: [41, 30], straight: 9 });
+    });
+
+    it('names a depot before a building, whichever way grows more', () => {
+      const { sim, net } = twoGaps([
+        [30, 30],
+        [43, 30],
+      ]);
+      net.addSite(36, 30, 0);
+      run(sim, 1);
+      expect(check(sim, gap, 30).longer.map((w) => [w.col, w.row])).toEqual([
+        [43, 30],
+        [36, 30],
+      ]);
+    });
+
+    it('is open again as soon as a building is torn down, though its goods still lie there', () => {
+      const { sim, net } = setup();
+      const behind = net.addSite(36, 30, 0);
+      const inGap = net.addSite(gap, 30, 0);
+      run(sim, 1);
+      expect(cutOff(sim)).toEqual([36, 30]);
+      net.offer(inGap, 'logs', 5);
+      net.abandon!(inGap);
+      run(sim, 1);
+      const piles = () => [...(sim.snapshot().modules['logistics'] as LogisticsSnapshot).piles];
+      expect(piles().slice(0, 2)).toEqual([gap, 30]);
+      expect(cutOff(sim)).toEqual([]);
+      expect(way(sim, 36, 30)).not.toBeNull();
+      net.request(behind, 'logs', 5);
+      // Porters fetch it from where it lies, and nothing is left of the site then.
+      run(sim, 3000);
+      expect(piles()).toEqual([]);
+      expect(sim.stateOf<LogisticsState>('logistics').sOpen).toEqual([]);
+      expect(way(sim, 36, 30)).not.toBeNull();
+    });
+
+    it('keeps walls off goods on the ground until porters have fetched them, but not a door', () => {
+      const { sim, net, world } = setup();
+      const site = net.addSite(27, 30, 0);
+      net.offer(site, 'logs', 5);
+      net.abandon!(site);
+      run(sim, 1);
+      const reasons = () => offsetSteps(30).map(([dc, dr]) => world.canBuild(27 + dc, 30 + dr, 'house'));
+      // Left to itself, the one to the northeast opens its door on the pile.
+      expect(reasons().map((r, d) => (d === 1 ? r === null : r === 'goods-here'))).toEqual(
+        Array(6).fill(true),
+      );
+      expect(world.canBuild(27, 30, 'house')).toBe('occupied');
+      // Turned so that its door opens on the pile, porters still get to it.
+      const doors = offsetSteps(30).map(([dc, dr]) =>
+        [0, 1, 2, 3, 4, 5].filter((r) => world.canBuild(27 + dc, 30 + dr, 'house', undefined, r) === null),
+      );
+      expect(doors.every((d) => d.length === 1)).toBe(true);
+
+      net.request(net.addSite(29, 34, 0), 'logs', 5);
+      run(sim, 2000);
+      expect(reasons()).not.toContain('goods-here');
     });
 
     it('says when porters could not walk to the building itself, a depot too', () => {
