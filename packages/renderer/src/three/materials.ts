@@ -37,6 +37,7 @@ import * as THREE from 'three/webgpu';
 import type { Node } from 'three/webgpu';
 import { AMOUNT_STEP, BUILDING_WORKING, SPEED_STEP, SWAY_STEP, WIND_YAW } from './life';
 import { FIRE_GLOW } from './soup';
+import { rainRings, weatherUniforms, windSway } from './weatherEffects';
 
 /** Uniforms every material reads: light, season and view mode. Set once per frame. */
 export function sharedUniforms() {
@@ -60,6 +61,7 @@ export function sharedUniforms() {
     seconds: uniform(0),
     /** 1 draws life effects (fire flicker, moving parts); 0 leaves buildings still, for comparisons. */
     life: uniform(1),
+    weather: weatherUniforms(),
   };
 }
 export type SharedUniforms = ReturnType<typeof sharedUniforms>;
@@ -104,7 +106,10 @@ const snowAt = (u: SharedUniforms, noise: ReturnType<typeof mx_noise_float>) => 
   const north = float(1).sub(positionWorld.z.div(u.mapDepth));
   // At full cover the snow reaches 70% of the way south: the far south stays green.
   const snowLine = float(1).sub(u.snowCover.mul(0.7));
-  return smoothstep(0, 0.06, north.add(noise.mul(0.05)).sub(snowLine));
+  const season = smoothstep(0, 0.06, north.add(noise.mul(0.05)).sub(snowLine));
+  // Snow that fell just now lies everywhere, in patches while there is little of it.
+  const fresh = u.weather.freshSnow;
+  return max(season, smoothstep(0, 0.35, fresh.mul(1.6).sub(0.6).add(noise.mul(0.15))).mul(fresh));
 };
 
 /** Fine world-space grain the art direction asks for on every surface. */
@@ -114,9 +119,13 @@ const grain = (scale: number, amount: number) =>
 /**
  * Material for every model: vertex colours, construction stages, lit windows,
  * a walking bob, and the world-space grain. One material for all models, so
- * any model in the manifest draws the same way.
+ * any model in the manifest draws the same way. `sways`: a plant, which bends in the wind.
  */
-export function modelMaterial(u: SharedUniforms, snowColour: THREE.Color): THREE.MeshStandardNodeMaterial {
+export function modelMaterial(
+  u: SharedUniforms,
+  snowColour: THREE.Color,
+  sways = false,
+): THREE.MeshStandardNodeMaterial {
   // Vertex colours are read by hand below, so snow can replace them; instance colours still multiply.
   const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.88, metalness: 0 });
   const vertexColour = attribute('color', 'vec3');
@@ -203,7 +212,8 @@ export function modelMaterial(u: SharedUniforms, snowColour: THREE.Color): THREE
     const spun = select(moving.and(pump.lessThan(0.5)), rodrigues(n0), n0);
     const n1 = select(windward, turnY(spun, wind), spun);
     normalLocal.assign(turnY(n1, yaw));
-    const placed = positionLocal.add(turnY(total, yaw));
+    const still = positionLocal.add(turnY(total, yaw));
+    const placed = sways ? still.add(windSway(u.weather, positionLocal.xz, positionGeometry.y)) : still;
     return select(shown, placed.add(vec3(0, bob, 0)), vec3(0, -1000, 0));
   })();
 
@@ -224,7 +234,7 @@ export function modelMaterial(u: SharedUniforms, snowColour: THREE.Color): THREE
       .mul(smoothstep(0.08, 0.3, positionGeometry.y));
     // Live fire that isn't burning (nobody in) dulls to embers.
     const cold = select(alight, float(0), fireAmount).mul(0.75);
-    const base = mix(vertexColour.mul(g), EMBER_DARK, cold);
+    const base = mix(vertexColour.mul(g), EMBER_DARK, cold).mul(float(1).sub(u.weather.wet.mul(0.18)));
     return vec4(mix(base, vec3(snowColour.r, snowColour.g, snowColour.b), snow.mul(0.9)), 1);
   })();
 
@@ -437,8 +447,21 @@ export function terrainMaterial(u: SharedUniforms, paths: PathColours): THREE.Me
       colour.assign(mix(colour, cobbles, stones));
     });
 
+    // Rain darkens the ground, bare earth most, and stands in puddles on flat paths.
+    const wet = u.weather.wet;
+    colour.mulAssign(float(1).sub(wet.mul(float(0.16).add(cover.mul(0.24)))));
+    const hollow = mx_noise_float(positionWorld.xz.mul(0.8).add(vec2(31.7, 11.9))).add(fine.mul(0.18));
+    const puddle = smoothstep(0.26, 0.36, hollow)
+      .mul(smoothstep(0.75, 0.95, cover))
+      .mul(smoothstep(0.985, 0.995, normalWorld.y))
+      .mul(wet);
+    const mirror = u.weather.sky.mul(0.42).add(rainRings(u.weather).mul(0.3));
+    colour.assign(mix(colour, mirror, puddle.mul(0.7)));
+
     // Snow from the north (row 0 is north); worn paths stay as slush.
-    const snow = snowAt(u, broad).mul(land);
+    // Feet keep worn paths half clear of fresh snow.
+    const trodden = float(1).sub(cover.mul(u.weather.freshSnow).mul(0.3));
+    const snow = snowAt(u, broad).mul(land).mul(trodden);
     const snowy = mix(snowCol, slushCol, cover.mul(0.3).add(stones.mul(0.35)));
     colour.assign(mix(colour, snowy, snow));
 
@@ -489,6 +512,7 @@ export function waterMaterial(
     const colour = mix(shallowCol, deepCol, smoothstep(0.1, 1.2, below)).toVar();
     colour.mulAssign(float(1).add(ripple.mul(0.06)));
     colour.assign(mix(colour, foamCol, foam.mul(0.8)));
+    colour.addAssign(rainRings(u.weather).mul(0.22));
     const grey = dot(colour, vec3(0.3, 0.55, 0.15));
     colour.assign(mix(colour, vec3(grey.mul(0.55).add(0.35)), u.mapMode.mul(0.75)));
     return vec4(colour, 1);

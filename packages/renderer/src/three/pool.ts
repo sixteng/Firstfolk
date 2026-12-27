@@ -144,11 +144,11 @@ export class PoolSet {
     this.used.clear();
   }
 
-  /** The pool for a key, started with the model on first use in this refill. */
-  pool(key: string, model: Model, castShadow = true): InstancePool {
+  /** The pool for a key, started with the model on first use in this refill. `material` is for a key's first use. */
+  pool(key: string, model: Model, castShadow = true, material = this.material): InstancePool {
     let pool = this.pools.get(key);
     if (!pool) {
-      pool = new InstancePool(this.scene, this.material, this.coloured);
+      pool = new InstancePool(this.scene, material, this.coloured);
       pool.castShadow = castShadow;
       this.pools.set(key, pool);
     }

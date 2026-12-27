@@ -232,6 +232,8 @@ export class Lanterns {
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
+    // Added light: fog must not add its own colour on top.
+    m.fog = false;
     const a = attribute('lpool', 'vec4'); // x, y, z, radius
     const b = attribute('lpoolB', 'vec4'); // seed
     m.positionNode = vec3(positionGeometry.x.mul(a.w), 0, positionGeometry.z.mul(a.w)).add(a.xyz);

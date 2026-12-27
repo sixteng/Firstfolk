@@ -1,4 +1,4 @@
-import type { Renderer } from '@game/renderer';
+import { WEATHERS, type Renderer } from '@game/renderer';
 import { fail, ok, type ConsoleResult } from './format';
 import type { CommandInfo } from './simConsole';
 import { parseStatements, type Statement } from './words';
@@ -172,8 +172,8 @@ export function createDevConsole(host: DevConsoleHost, root: HTMLElement): GameC
     },
     {
       name: 'view',
-      usage: '[construction|hour|season] [value|off]',
-      help: 'Override what the view shows, for playtests and art review (never the game): construction 0..100 for every building, hour 0..24, season name. "off" follows the game again',
+      usage: '[construction|hour|season|weather] [value|off]',
+      help: 'Override what the view shows, for playtests and art review (never the game): construction 0..100 for every building, hour 0..24, season name, weather (clear, cloudy, rain, storm, snow, fog; looks only). "off" follows the game again',
       run: ({ args }) => {
         const [name, value] = args;
         if (name !== undefined) {
@@ -185,7 +185,11 @@ export function createDevConsole(host: DevConsoleHost, root: HTMLElement): GameC
           } else if (name === 'season') {
             if (value === undefined) throw new Error('season needs a name or off');
             renderer.setOverride('season', value === 'off' ? null : value);
-          } else throw new Error('Overrides: construction, hour, season');
+          } else if (name === 'weather') {
+            if (value !== 'off' && !(value !== undefined && value in WEATHERS))
+              throw new Error(`weather is one of ${Object.keys(WEATHERS).join(', ')} or off`);
+            renderer.setOverride('weather', value === 'off' ? null : value);
+          } else throw new Error('Overrides: construction, hour, season, weather');
         }
         const all = renderer.overrides();
         const assets = renderer.assetStatus();

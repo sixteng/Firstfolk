@@ -8,6 +8,7 @@ import {
   type WorldChunkData,
   type WorldOverview,
 } from '@game/world';
+import { fog } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import { colourOf, EMPTY_MANIFEST, modelPath, type AssetManifest } from '../assets';
 import type {
@@ -41,6 +42,9 @@ import { CHUNK_PIXELS, chunkPixels, overviewPixels, type MapColours } from './ma
 import { ModelLibrary, type Model } from './models';
 import { InstancePool, PoolSet, releaseGeometry } from './pool';
 import { FINISHED, NEVER } from './soup';
+import { PostEffects } from './postEffects';
+import { CLEAR, easeWeather, lightningAt, WEATHERS } from './weather';
+import { Precipitation, valleyFog } from './weatherEffects';
 import { createHighlights, pickTile, worldToOffset } from './highlights';
 import { buildTerrain, buildWater, surfaceHeight, type TerrainSource } from './terrain';
 
@@ -111,6 +115,8 @@ const DETAIL_ZOOM = 0.15;
  * triangles of a forest view.
  */
 const SHADOW_MIN_HEIGHT = 0.3;
+/** Nature that bends in the wind, by its key: trees, and decor that isn't stone. */
+const PLANT = /^(t:|old:|d:(?!.*(rock|stone|log)))/;
 
 /** Whether a group of nature instances (x, z, yaw, scale per item) is tall enough to cast a shadow. */
 function castsShadow(model: Model, items: number[]): boolean {
@@ -222,8 +228,11 @@ export async function createThreeRenderer(
   library.preload();
 
   const scene = new THREE.Scene();
-  const lighting = new Lighting(scene);
   const uniforms = sharedUniforms();
+  const lighting = new Lighting(scene, uniforms);
+  scene.fogNode = fog(uniforms.weather.fogColour, valleyFog(uniforms.weather));
+  const precipitation = new Precipitation(scene, uniforms.weather, uniforms.night);
+  let post: PostEffects | null = null;
 
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 100, 30000);
   const target = new THREE.Vector3();
@@ -258,6 +267,8 @@ export async function createThreeRenderer(
     slush: pal('slush', 0x8f8577),
   });
   const objectMaterial = modelMaterial(uniforms, pal('snow', 0xeef3f7));
+  // Trees, bushes and grass bend in the wind; rocks and stumps don't.
+  const plantMaterial = modelMaterial(uniforms, pal('snow', 0xeef3f7), true);
   // The placement ghost: the same models, see-through.
   const ghostMaterial = modelMaterial(uniforms, pal('snow', 0xeef3f7));
   ghostMaterial.transparent = true;
@@ -303,6 +314,8 @@ export async function createThreeRenderer(
     life: true,
     /** Lanterns settlers carry at night (with life effects on). Off for comparisons. */
     lanterns: true,
+    /** Effects over the picture: glow, close-up blur, season colours. With weather on. */
+    post: true,
     /**
      * Prospecting markers: stakes, find chips and searched dots on the ground,
      * and the logistics map's Minerals layer. Surface hints are part of the
@@ -310,7 +323,10 @@ export async function createThreeRenderer(
      */
     minerals: true,
   };
-  const overrides: ViewOverrides = { construction: null, hour: null, season: null };
+  const overrides: ViewOverrides = { construction: null, hour: null, season: null, weather: null };
+  /** The weather as it looks now, on its way to the one chosen. */
+  const weather = { ...CLEAR };
+  let weatherAt = 0;
   const matrix = new THREE.Matrix4();
   const color = new THREE.Color();
   const position = new THREE.Vector3();
@@ -514,7 +530,12 @@ export async function createThreeRenderer(
           const n = g.xz.length / 2;
           for (let k = 0; k < n; k++) {
             if (Math.abs(g.xz[k * 2]! - sx) > rx || Math.abs(g.xz[k * 2 + 1]! - sz) > rz) continue;
-            pool ??= naturePools.pool(g.key, g.model, g.casts);
+            pool ??= naturePools.pool(
+              g.key,
+              g.model,
+              g.casts,
+              PLANT.test(g.key) ? plantMaterial : objectMaterial,
+            );
             pool.add(natureMatrix.fromArray(g.matrices, k * 16), FINISHED);
           }
         }
@@ -1025,6 +1046,49 @@ export async function createThreeRenderer(
   let shownHighlights: readonly Highlight[] = [];
   let highlightGround = -1;
 
+  /** Heights round the view, lowest first, for where fog lies. */
+  const heights: number[] = [];
+  /** Move the weather on and hand it to the materials. Returns how bright lightning is now, 0..1. */
+  const updateWeather = (seconds: number, season: string, map: boolean, halfH: number): number => {
+    const w = uniforms.weather;
+    const passed = Math.min(1, Math.max(0, seconds - weatherAt));
+    weatherAt = seconds;
+    const on = overrides.weather !== null && !map;
+    if (overrides.weather === null) Object.assign(weather, CLEAR);
+    else easeWeather(weather, WEATHERS[overrides.weather] ?? CLEAR, passed);
+    w.seconds.value = seconds;
+    w.drift.value += passed * (0.5 + 2 * weather.wind);
+    w.rain.value = on ? weather.rain : 0;
+    w.wet.value = on ? weather.wet : 0;
+    w.freshSnow.value = on ? weather.freshSnow : 0;
+    w.fog.value = on ? weather.fog : 0;
+    w.clouds.value = on ? weather.clouds : 0;
+    w.sway.value = on ? 0.35 + 1.3 * weather.wind : 0;
+    w.near.value = Math.min(1, Math.max(0, camera.zoom - 0.8));
+    const hx = halfH * aspect;
+    const hz = halfH / depthForeshortening;
+    if (on && weather.fog > 0) {
+      heights.length = 0;
+      for (let i = 0; i < 49; i++) {
+        const x = target.x + ((i % 7) / 3 - 1) * hx;
+        const z = target.z + (Math.floor(i / 7) / 3 - 1) * hz;
+        const h = groundAt(x, z);
+        if (h !== null) heights.push(h);
+      }
+      heights.sort((a, b) => a - b);
+      const low = heights[Math.floor(heights.length / 5)] ?? target.y;
+      // Follows the view slowly, so the fog doesn't jump as it pans.
+      w.fogLow.value += (low - w.fogLow.value) * Math.min(1, passed * 1.5);
+    }
+    precipitation.update(
+      on ? weather.rain : 0,
+      on ? weather.snowfall : 0,
+      on && season === 'autumn' && weather.snowfall === 0 ? 0.4 + 0.6 * weather.wind : 0,
+      { target, hx, hz, pixel: (2 * halfH) / Math.max(1, canvas.clientHeight) },
+    );
+    return on ? lightningAt(seconds, weather.lightning) : 0;
+  };
+
   let stats: FrameStats = {
     cpu: { terrain: 0, buildings: 0, settlers: 0, effects: 0, overlays: 0, submit: 0 },
     drawCalls: 0,
@@ -1128,8 +1192,9 @@ export async function createThreeRenderer(
       const detail = camera.zoom >= DETAIL_ZOOM;
       const map = camera.zoom < MAP_ZOOM;
       const sky = skyAt(frame?.time, overrides, alpha);
-      lighting.apply(sky, uniforms, target);
       const halfH = VIEW_HEIGHT / 2 / camera.zoom;
+      const flash = updateWeather(now / 1000, sky.season, map, halfH);
+      lighting.apply(sky, uniforms, target, overrides.weather === null ? null : weather, flash);
       lighting.fitShadows(halfH * aspect, halfH / depthForeshortening, camera.zoom >= SHADOW_ZOOM);
       artSeason = Lighting.artSeason(sky);
       uniforms.mapMode.value = Math.min(1, Math.max(0, (MAP_ZOOM - camera.zoom) / (MAP_ZOOM * 0.3)));
@@ -1210,7 +1275,10 @@ export async function createThreeRenderer(
         borders.edges,
       );
       const tOverlays = performance.now();
-      renderer.render(scene, camera);
+      if (overrides.weather !== null && overlays['post']! && !map) {
+        post ??= new PostEffects(renderer, scene, camera);
+        post.render(sky.season, uniforms.night.value, weather.overcast, camera.zoom);
+      } else renderer.render(scene, camera);
       const tEnd = performance.now();
       const info = (renderer as unknown as { info?: { render?: { drawCalls?: number; triangles?: number } } })
         .info?.render;
@@ -1380,6 +1448,9 @@ export async function createThreeRenderer(
       tileMaterial.dispose();
       waterSurface.dispose();
       objectMaterial.dispose();
+      plantMaterial.dispose();
+      precipitation.dispose();
+      post?.dispose();
       fallbackTree.geometry.dispose();
       mineralStandIns.dispose();
       depositGeometry.dispose();

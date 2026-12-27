@@ -283,6 +283,8 @@ export class LifeEffects {
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
+    // Added light: fog must not add its own colour on top.
+    m.fog = false;
     const a = attribute('pool', 'vec4'); // x, y, z, radius
     const b = attribute('poolB', 'vec4'); // seed, strength
     m.positionNode = vec3(positionGeometry.x.mul(a.w), 0, positionGeometry.z.mul(a.w)).add(a.xyz);

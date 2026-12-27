@@ -19,3 +19,4 @@ export { hexCss, networkColour, networkCss, NETWORK_COLOURS } from './networkCol
 export { createThreeRenderer } from './three/threeRenderer';
 export { tileHash } from './three/entities';
 export { buildingSpec, KIND_LOOKS, lookOf, typeOfArt, type KindLook } from './three/standing';
+export { WEATHERS } from './three/weather';

@@ -1,7 +1,10 @@
+import { uniform } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import type { FrameTime, ViewOverrides } from '../renderer';
 import { daylight } from './daylight';
 import type { SharedUniforms } from './materials';
+import { CLEAR, type WeatherLook } from './weather';
+import { cloudShade } from './weatherEffects';
 
 /** The calendar as the renderer sees it: hour 0..24, season name, 0..1 through the season. */
 export interface Sky {
@@ -48,6 +51,10 @@ const SEASON_TINT: Record<string, [number, number]> = {
   winter: [0x8f9a7a, 0.45],
 };
 
+/** Light under a grey sky. */
+const HEMI_GREY = new THREE.Color(0xd5dfe8);
+const GREY_SKY = new THREE.Color(0x9aa9b4);
+
 const UP = new THREE.Vector3(0, 1, 0);
 /** Height range round the view's centre that the shadow map covers (hills and trees). */
 const SHADOW_RELIEF = 4;
@@ -64,7 +71,15 @@ export class Lighting {
   private readonly sky = new THREE.Color();
   private readonly tmp = new THREE.Color();
 
-  constructor(private readonly scene: THREE.Scene) {
+  /** The sun's colour times its strength, as the cloud shadows take over its light. */
+  private readonly sunlight = uniform(new THREE.Color());
+
+  constructor(
+    private readonly scene: THREE.Scene,
+    u: SharedUniforms,
+  ) {
+    // Clouds shade the sun's light only, so what they pass over keeps the sky's.
+    (this.sun as { colorNode?: unknown }).colorNode = this.sunlight.mul(cloudShade(u.weather));
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0008;
@@ -80,7 +95,9 @@ export class Lighting {
   private readonly corner = new THREE.Vector3();
   private readonly moonDir = new THREE.Vector3(-30, 80, 45).normalize();
 
-  apply(sky: Sky, u: SharedUniforms, target: THREE.Vector3): void {
+  /** `weather` null: none. `flash` 0..1: lightning now. */
+  apply(sky: Sky, u: SharedUniforms, target: THREE.Vector3, weather: WeatherLook | null, flash = 0): void {
+    const grey = (weather ?? CLEAR).overcast;
     // Everything eases over a couple of hours round sunrise and sunset (see daylight.ts):
     // golden hour, blue hour, then night, with no step anywhere.
     const d = daylight(sky.hour);
@@ -105,12 +122,25 @@ export class Lighting {
       .lerp(HEMI_GOLD, d.gold * 0.5)
       .lerp(HEMI_NIGHT, d.night);
     this.hemi.intensity = 1.15 - 0.3 * d.night;
+    // A grey sky: less sun, more even light from above. Lightning lights everything from above.
+    this.sun.intensity *= 1 - 0.72 * grey;
+    this.hemi.color.lerp(HEMI_GREY, grey * 0.7 * d.day);
+    this.hemi.intensity *= 1 + 0.12 * grey;
+    this.hemi.intensity += 2.2 * flash;
+    this.sunlight.value.copy(this.sun.color).multiplyScalar(this.sun.intensity);
 
     this.sky
       .copy(DAY_SKY)
       .lerp(DUSK_SKY, d.gold * 0.7)
       .lerp(BLUE_HOUR_SKY, d.blue * 0.8)
       .lerp(NIGHT_SKY, d.night * d.night);
+    this.sky.lerp(this.tmp.copy(GREY_SKY).multiplyScalar(0.25 + 0.75 * d.day), grey * 0.8);
+    u.weather.sky.value.copy(this.sky);
+    // Fog takes the light of the hour: pale by day, gold at dawn, dark blue at night.
+    u.weather.fogColour.value
+      .setHex(0xdfe6ea)
+      .lerp(DUSK_SKY, d.gold * 0.55)
+      .lerp(BLUE_HOUR_SKY, d.night * 0.85);
     u.night.value = d.glow;
 
     // Season tint, blended into the next season over the last fifth of this one.

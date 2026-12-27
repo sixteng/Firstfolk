@@ -232,6 +232,8 @@ export interface ViewOverrides {
   hour: number | null;
   /** Season name, or null to follow the game calendar. */
   season: string | null;
+  /** Weather name (see weather.ts), or null for none: the look without weather and picture effects. */
+  weather: string | null;
 }
 
 /**
