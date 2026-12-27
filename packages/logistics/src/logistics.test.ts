@@ -2,7 +2,7 @@ import { pathfindingModule, type PathfindingState } from '@game/pathfinding';
 import type { NetworkService, SiteGoods } from '@game/production';
 import { defineModule, Simulation, type ConfigLayer } from '@game/sim';
 import { timeModule } from '@game/time';
-import { worldModule, type DenseLayerWriter, type WorldService } from '@game/world';
+import { offsetSteps, worldModule, type DenseLayerWriter, type WorldService } from '@game/world';
 import { describe, expect, it } from 'vitest';
 import {
   fullBunksModule,
@@ -967,6 +967,29 @@ describe('logistics', () => {
       expect(piles()).toEqual([]);
       expect(sim.stateOf<LogisticsState>('logistics').sOpen).toEqual([]);
       expect(way(sim, 36, 30)).not.toBeNull();
+    });
+
+    it('keeps walls off goods on the ground until porters have fetched them, but not a door', () => {
+      const { sim, net, world } = setup();
+      const site = net.addSite(27, 30, 0);
+      net.offer(site, 'logs', 5);
+      net.abandon!(site);
+      run(sim, 1);
+      const reasons = () => offsetSteps(30).map(([dc, dr]) => world.canBuild(27 + dc, 30 + dr, 'house'));
+      // Left to itself, the one to the northeast opens its door on the pile.
+      expect(reasons().map((r, d) => (d === 1 ? r === null : r === 'goods-here'))).toEqual(
+        Array(6).fill(true),
+      );
+      expect(world.canBuild(27, 30, 'house')).toBe('occupied');
+      // Turned so that its door opens on the pile, porters still get to it.
+      const doors = offsetSteps(30).map(([dc, dr]) =>
+        [0, 1, 2, 3, 4, 5].filter((r) => world.canBuild(27 + dc, 30 + dr, 'house', undefined, r) === null),
+      );
+      expect(doors.every((d) => d.length === 1)).toBe(true);
+
+      net.request(net.addSite(29, 34, 0), 'logs', 5);
+      run(sim, 2000);
+      expect(reasons()).not.toContain('goods-here');
     });
 
     it('says when porters could not walk to the building itself, a depot too', () => {

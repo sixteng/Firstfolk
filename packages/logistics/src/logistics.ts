@@ -891,7 +891,23 @@ function touches(
 }
 
 /**
- * Logistics' build rules: one thing per tile; houses and buildings inside a
+ * Would a building's walls cover goods lying on the ground (a torn-down
+ * building's, or what raiders dropped)? No porter could fetch them then. Its
+ * door's tile stays open.
+ */
+function coversPile(s: LogisticsState, ctx: Ctx, col: number, row: number, rotation?: number): boolean {
+  const beside = s.sCol.flatMap((c, site) =>
+    s.sAlive[site] === 2 && dist(col, row, c, s.sRow[site]!) === 1 ? [site] : [],
+  );
+  if (beside.length === 0) return false;
+  const facing = ctx.service('world').facingFor(col, row, rotation);
+  if (facing < 0) return false;
+  const [dc, dr] = offsetSteps(row)[doorOfRotation(facing)]!;
+  return beside.some((site) => s.sCol[site] !== col + dc || s.sRow[site] !== row + dr);
+}
+
+/**
+ * Logistics' build rules: one thing per tile, and no walls over goods on the ground; houses and buildings inside a
  * depot area; depots and the HQ on walkable ground; one HQ. A type that founds
  * a network keeps clear of the others; with `connectDepots`, every other depot
  * touches one that stands.
@@ -900,8 +916,9 @@ function addBuildVeto(s: LogisticsState, ctx: Ctx): void {
   ctx.service('world').addBuildVeto({
     id: 'logistics/sites',
     priority: 100,
-    check(col, row, kind, type) {
+    check(col, row, kind, type, rotation) {
       if (siteAt(s, col, row) >= 0) return 'occupied';
+      if (coversPile(s, ctx, col, row, rotation)) return 'goods-here';
       if (kind === 'hq' && s.hq >= 0) return 'already-founded';
       if (kind === 'depot' || kind === 'hq') {
         if (!walkable(ctx, col, row)) return 'not-walkable';
