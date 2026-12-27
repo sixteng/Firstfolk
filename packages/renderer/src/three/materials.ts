@@ -101,15 +101,22 @@ export const flicker = (t: Node<'float'>, seed: Node<'float'>) => {
 export const embers = (t: Node<'float'>, seed: Node<'float'>) =>
   float(0.07).add(sin(t.mul(0.9).add(seed.mul(6.28))).mul(0.025));
 
-/** Snow cover at a fragment: 1 north of the snow line, fading over a short band. */
-const snowAt = (u: SharedUniforms, noise: ReturnType<typeof mx_noise_float>) => {
+/** The season's snow at a fragment: 1 north of the snow line, fading over a short band. */
+const seasonSnow = (u: SharedUniforms, noise: ReturnType<typeof mx_noise_float>) => {
   const north = float(1).sub(positionWorld.z.div(u.mapDepth));
   // At full cover the snow reaches 70% of the way south: the far south stays green.
   const snowLine = float(1).sub(u.snowCover.mul(0.7));
-  const season = smoothstep(0, 0.06, north.add(noise.mul(0.05)).sub(snowLine));
+  return smoothstep(0, 0.06, north.add(noise.mul(0.05)).sub(snowLine));
+};
+
+/** Snow cover at a fragment: the season's, and what has just fallen. */
+const snowAt = (u: SharedUniforms, noise: ReturnType<typeof mx_noise_float>) => {
   // Snow that fell just now lies everywhere, in patches while there is little of it.
   const fresh = u.weather.freshSnow;
-  return max(season, smoothstep(0, 0.35, fresh.mul(1.6).sub(0.6).add(noise.mul(0.15))).mul(fresh));
+  return max(
+    seasonSnow(u, noise),
+    smoothstep(0, 0.35, fresh.mul(1.6).sub(0.6).add(noise.mul(0.15))).mul(fresh),
+  );
 };
 
 /** Fine world-space grain the art direction asks for on every surface. */
@@ -235,12 +242,23 @@ export function modelMaterial(
     });
     const g = grain(28, 0.07);
     // Snow settles on what faces up, as far south as the terrain's snow reaches.
-    const snow = smoothstep(0.55, 0.85, normalWorld.y)
+    // With frost, sloping roofs carry it in patches too: enough to look wintry, thin enough to tell them apart.
+    const patches = smoothstep(-0.25, 0.3, mx_noise_float(positionWorld.xz.mul(2.7)));
+    const sloping = smoothstep(0.35, 0.6, normalWorld.y).mul(patches).mul(u.weather.frost).mul(0.6);
+    const snow = max(smoothstep(0.55, 0.85, normalWorld.y), sloping)
       .mul(snowAt(u, mx_noise_float(positionWorld.xz.mul(1.1))))
       .mul(smoothstep(0.08, 0.3, positionGeometry.y));
     // Live fire that isn't burning (nobody in) dulls to embers.
     const cold = select(alight, float(0), fireAmount).mul(0.75);
-    const base = mix(vertexColour.mul(g), EMBER_DARK, cold).mul(float(1).sub(u.weather.wet.mul(0.18)));
+    const base = mix(vertexColour.mul(g), EMBER_DARK, cold)
+      .mul(float(1).sub(u.weather.wet.mul(0.18)))
+      .toVar();
+    // Rain on roofs: the sky shines in the wet, and drops splash.
+    const top = smoothstep(0.35, 0.7, normalWorld.y).mul(smoothstep(0.25, 0.5, positionGeometry.y));
+    if (!sways) {
+      base.assign(mix(base, u.weather.sky, top.mul(u.weather.wet).mul(0.16)));
+      base.addAssign(rainRings(u.weather).mul(top).mul(0.16));
+    }
     return vec4(mix(base, vec3(snowColour.r, snowColour.g, snowColour.b), snow.mul(0.9)), 1);
   })();
 
@@ -514,16 +532,31 @@ export function waterMaterial(
   // Foam: a thin line where the ground comes up to the surface, breathing in and out.
   const swell = sin(u.seconds.mul(1.1).add(xz.x.mul(0.6)).add(xz.y.mul(0.4))).mul(0.04);
   const foam = float(1).sub(smoothstep(0.02, 0.16, below.add(ripple.mul(0.05)).add(swell)));
+  // Thin ice grows out from the shore where the winter's snow lies, never far: boats and fishers go on as ever.
+  const cold = seasonSnow(u, mx_noise_float(xz.mul(1.1)))
+    .mul(u.snowCover)
+    .mul(u.weather.frost);
+  const rim = below.add(mx_noise_float(xz.mul(0.8)).mul(0.07)).add(mx_noise_float(xz.mul(3.1)).mul(0.03));
+  const ice = smoothstep(0.03, -0.03, rim.sub(cold.mul(0.24))).mul(smoothstep(0.02, 0.15, cold));
   m.colorNode = Fn(() => {
     const colour = mix(shallowCol, deepCol, smoothstep(0.1, 1.2, below)).toVar();
     colour.mulAssign(float(1).add(ripple.mul(0.06)));
     colour.assign(mix(colour, foamCol, foam.mul(0.8)));
-    colour.addAssign(rainRings(u.weather).mul(0.22));
+    colour.addAssign(rainRings(u.weather).mul(0.22).mul(float(1).sub(ice)));
+    // Ice: pale and dull, whitest at its broken edge and where snow has blown over it.
+    const rime = smoothstep(-0.1, 0.5, mx_noise_float(xz.mul(1.6))).mul(0.35);
+    const edge = ice.mul(float(1).sub(ice)).mul(1.6);
+    colour.assign(mix(colour, mix(vec3(0.62, 0.74, 0.8), vec3(0.9, 0.94, 0.96), rime.add(edge)), ice));
     const grey = dot(colour, vec3(0.3, 0.55, 0.15));
     colour.assign(mix(colour, vec3(grey.mul(0.55).add(0.35)), u.mapMode.mul(0.75)));
     return vec4(colour, 1);
   })();
   // Clear in the shallows, so the shore shows through; opaque out deep.
-  m.opacityNode = max(mix(float(0.35), float(0.92), smoothstep(0.05, 1.0, below)), foam.mul(0.85));
+  m.opacityNode = max(
+    mix(float(0.35), float(0.92), smoothstep(0.05, 1.0, below)),
+    foam.mul(0.85),
+    ice.mul(0.8),
+  );
+  m.roughnessNode = mix(float(0.25), float(0.75), ice);
   return m;
 }

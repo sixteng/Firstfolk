@@ -6,9 +6,9 @@ export interface Prefs {
     /** Canvas pixels per CSS pixel, or 0 for the screen's own (up to 2). */
     renderScale: number;
     antialias: boolean;
-    /** Cloud shadows, wind in trees and wheat, falling leaves. */
+    /** Cloud shadows, wind in trees and wheat, falling leaves, birds, fireflies. */
     atmosphere: boolean;
-    /** Rain, storms, snow and fog. Looks only. */
+    /** Rain, storms, snow and fog, snowy roofs and shore ice. Looks only. */
     weather: boolean;
     /** Glow round lights at night, season colours, a light blur when zoomed in close. */
     picture: boolean;

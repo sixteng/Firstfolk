@@ -33,6 +33,8 @@ export function weatherUniforms() {
     /** 0..1: rain falling now, for ripples in puddles and water. */
     rain: uniform(0),
     freshSnow: uniform(0),
+    /** 1: snow lies thick on roofs and shores freeze in the winter snow; 0 leaves them as they are. */
+    frost: uniform(0),
     fog: uniform(0),
     /** Height below which fog lies, in world units. */
     fogLow: uniform(0),

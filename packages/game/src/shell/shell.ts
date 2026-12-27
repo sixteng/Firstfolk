@@ -581,16 +581,16 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
         'Antialiasing',
       );
       check(
-        'Wind and clouds',
+        'Wind, clouds and birds',
         () => prefs.graphics.atmosphere,
         (v) => (prefs.graphics.atmosphere = v),
-        'Drifting cloud shadows, swaying trees and wheat, falling leaves',
+        'Drifting cloud shadows, swaying trees and wheat, falling leaves, birds by day and fireflies on summer nights',
       );
       check(
         'Weather',
         () => prefs.graphics.weather,
         (v) => (prefs.graphics.weather = v),
-        'Rain, storms with lightning, snow and morning fog, by season. It changes nothing in the game',
+        'Rain, storms with lightning, snow and morning fog, by season, and thin ice along winter shores. It changes nothing in the game',
       );
       check(
         'Glow and colours',

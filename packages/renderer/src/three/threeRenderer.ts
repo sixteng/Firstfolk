@@ -43,6 +43,7 @@ import { ModelLibrary, type Model } from './models';
 import { InstancePool, PoolSet, releaseGeometry } from './pool';
 import { FINISHED, NEVER } from './soup';
 import { PostEffects } from './postEffects';
+import { Birds, Fireflies, MAX_FIREFLIES } from './smallLife';
 import { CLEAR, easeWeather, lightningAt, WEATHERS } from './weather';
 import { weatherOf } from './weatherCalendar';
 import { Precipitation, valleyFog } from './weatherEffects';
@@ -233,6 +234,8 @@ export async function createThreeRenderer(
   const lighting = new Lighting(scene, uniforms);
   scene.fogNode = fog(uniforms.weather.fogColour, valleyFog(uniforms.weather));
   const precipitation = new Precipitation(scene, uniforms.weather, uniforms.night);
+  const birds = new Birds(scene, uniforms.seconds, uniforms.night);
+  const fireflies = new Fireflies(scene, uniforms.seconds);
   let post: PostEffects | null = null;
 
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 100, 30000);
@@ -316,7 +319,7 @@ export async function createThreeRenderer(
     life: true,
     /** Lanterns settlers carry at night (with life effects on). Off for comparisons. */
     lanterns: true,
-    /** Cloud shadows, wind in trees and wheat, falling leaves. A player setting; off for comparisons. */
+    /** Cloud shadows, wind in trees and wheat, falling leaves, birds, fireflies. A player setting; off for comparisons. */
     atmosphere: false,
     /** Rain, storms, snow and fog as the map's calendar has them. A player setting; off, the sky stays clear. */
     weather: false,
@@ -1076,6 +1079,104 @@ export async function createThreeRenderer(
         : seasons[Math.floor(Math.max(0, d) / time.daysPerSeason) % seasons.length]!,
     );
   };
+  /** How much of the view is water, and how much is wooded, 0..1. */
+  const landInView = (): { water: number; trees: number } => {
+    const { width, depth } = api.viewSize();
+    let water = 0;
+    let trees = 0;
+    for (let i = 0; i < SAMPLES * SAMPLES; i++) {
+      const x = target.x + (((i % SAMPLES) + 0.5) / SAMPLES - 0.5) * width * HEX_RADIUS;
+      const z = target.z + ((Math.floor(i / SAMPLES) + 0.5) / SAMPLES - 0.5) * depth * HEX_RADIUS;
+      const { col, row } = worldToOffset(x, z, HEX_RADIUS);
+      const inside = col >= 0 && row >= 0 && col < widthChunks * CHUNK_SIZE;
+      const t = inside ? tileOf(col, row) : null;
+      if (!t) continue;
+      if ((waterDepth[t.data.terrain?.[t.i] ?? 0] ?? 0) > 0) water++;
+      else if ((t.data.trees?.[t.i] ?? 0) > 0) trees++;
+    }
+    return { water: water / SAMPLES ** 2, trees: trees / SAMPLES ** 2 };
+  };
+
+  /** What small life has seen of the land: looked at again about once a second, as the view moves. */
+  const seen = { at: -Infinity, frame: 0, birds: 0, flocks: 0, sky: 0, spotsAt: '' };
+  const updateSmallLife = (
+    seconds: number,
+    sky: { hour: number; season: string },
+    on: boolean,
+    hx: number,
+    hz: number,
+    pixel: number,
+  ) => {
+    if (!on) {
+      birds.update(0, 0, 0, 0);
+      fireflies.update(0, 1);
+      return;
+    }
+    const day = 1 - uniforms.night.value;
+    const passed = seconds - seen.at;
+    if (passed > 1 || passed < 0) {
+      const { water, trees } = landInView();
+      seen.at = seconds;
+      seen.birds = Math.min(1, (water + trees) / 0.25) * (sky.season === 'winter' ? 0.35 : 1);
+      let top = target.y;
+      for (let i = 0; i < 25; i++)
+        top = Math.max(
+          top,
+          groundAt(target.x + ((i % 5) / 2 - 1) * hx, target.z + (Math.floor(i / 5) / 2 - 1) * hz) ?? top,
+        );
+      // Clear of the hills in view.
+      if (passed > 5 || passed < 0) seen.sky = top + 6;
+      seen.sky += (top + 6 - seen.sky) * 0.3;
+    }
+    // Birds stay down at night and in rain and snow.
+    const flying = seen.birds * day * Math.max(0, 1 - 1.6 * Math.max(weather.rain, weather.snowfall));
+    seen.flocks += (flying - seen.flocks) * Math.min(1, Math.max(0, seconds - seen.frame) * 0.5);
+    seen.frame = seconds;
+    birds.update(seen.flocks, target.x, seen.sky, target.z);
+
+    // Fireflies: summer nights, up close, over grass by the trees and the water.
+    const glow =
+      sky.season === 'summer' && weather.rain === 0
+        ? Math.max(0, uniforms.night.value * 2 - 1) * uniforms.weather.near.value
+        : 0;
+    if (glow > 0) {
+      const now = [Math.round(target.x / 3), Math.round(target.z / 3), Math.round(hx), groundVersion].join();
+      if (now !== seen.spotsAt) {
+        seen.spotsAt = now;
+        placeFireflies(hx, hz);
+      }
+    }
+    fireflies.update(glow, pixel);
+  };
+
+  /** Give the fireflies their spots in and just round the view. The same spots each time for the same land. */
+  const placeFireflies = (hx: number, hz: number) => {
+    const alive = (col: number, row: number) => {
+      const t = tileOf(col, row);
+      return !!t && ((t.data.trees?.[t.i] ?? 0) > 0 || (waterDepth[t.data.terrain?.[t.i] ?? 0] ?? 0) > 0);
+    };
+    let n = 0;
+    const cell = 2.4;
+    const x0 = Math.floor((target.x - hx - 4) / cell);
+    const x1 = Math.ceil((target.x + hx + 4) / cell);
+    const z1 = Math.ceil((target.z + hz + 4) / cell);
+    for (let cz = Math.floor((target.z - hz - 4) / cell); cz <= z1; cz++)
+      for (let cx = x0; cx <= x1; cx++) {
+        const roll = tileHash(cx, cz);
+        if (roll % 100 >= 35) continue;
+        const x = (cx + ((roll >>> 8) & 255) / 255) * cell;
+        const z = (cz + ((roll >>> 16) & 255) / 255) * cell;
+        const { col, row } = worldToOffset(x, z, HEX_RADIUS);
+        const t = tileOf(col, row);
+        if (!t || (waterDepth[t.data.terrain?.[t.i] ?? 0] ?? 0) > 0) continue;
+        if (!alive(col, row) && !offsetSteps(row).some(([dc, dr]) => alive(col + dc, row + dr))) continue;
+        const y = groundAt(x, z);
+        if (y === null || n === MAX_FIREFLIES) continue;
+        fireflies.spots.set([x, y, z], n++ * 3);
+      }
+    fireflies.placed(n);
+  };
+
   /** Heights round the view, lowest first, for where fog lies. */
   const heights: number[] = [];
   /** Move the weather on and hand it to the materials. Returns how bright lightning is now, 0..1. */
@@ -1124,6 +1225,8 @@ export async function createThreeRenderer(
       airy && sky.season === 'autumn' && weather.snowfall === 0 ? 0.4 + 0.6 * weather.wind : 0,
       { target, hx, hz, pixel: (2 * halfH) / Math.max(1, canvas.clientHeight) },
     );
+    w.frost.value = overlays['weather']! || overrides.weather !== null ? 1 : 0;
+    updateSmallLife(seconds, sky, airy, hx, hz, (2 * halfH) / Math.max(1, canvas.clientHeight));
     const strike = weatherOn() ? lightningAt(seconds, weather.lightning) : null;
     if (strike && strike.id !== struck) {
       struck = strike.id;
@@ -1396,25 +1499,11 @@ export async function createThreeRenderer(
 
     surroundings() {
       const { hour, season } = skyAt(frame?.time, overrides, 0);
-      const { width, depth } = api.viewSize();
-      let water = 0;
-      let trees = 0;
-      for (let i = 0; i < SAMPLES * SAMPLES; i++) {
-        const x = target.x + (((i % SAMPLES) + 0.5) / SAMPLES - 0.5) * width * HEX_RADIUS;
-        const z = target.z + ((Math.floor(i / SAMPLES) + 0.5) / SAMPLES - 0.5) * depth * HEX_RADIUS;
-        const { col, row } = worldToOffset(x, z, HEX_RADIUS);
-        const inside = col >= 0 && row >= 0 && col < widthChunks * CHUNK_SIZE;
-        const t = inside ? tileOf(col, row) : null;
-        if (!t) continue;
-        if ((waterDepth[t.data.terrain?.[t.i] ?? 0] ?? 0) > 0) water++;
-        else if ((t.data.trees?.[t.i] ?? 0) > 0) trees++;
-      }
       const air = weatherOn() ? weather : CLEAR;
       return {
         hour,
         season,
-        water: water / SAMPLES ** 2,
-        trees: trees / SAMPLES ** 2,
+        ...landInView(),
         rain: air.rain,
         snowfall: air.snowfall,
         wind: air.wind,
@@ -1505,6 +1594,8 @@ export async function createThreeRenderer(
       plantMaterial.dispose();
       fieldMaterial.dispose();
       precipitation.dispose();
+      birds.dispose();
+      fireflies.dispose();
       post?.dispose();
       fallbackTree.geometry.dispose();
       mineralStandIns.dispose();
