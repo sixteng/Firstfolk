@@ -87,8 +87,8 @@ describe('raiders', () => {
     expect(raiders(c).camp!.goods).toEqual(loot);
   });
 
-  it('stay few until the town is a Hamlet, then carry more and grow with every raid up to the most', () => {
-    const { c } = start({ raiders: { maxBand: 5 } });
+  it('stay few until the town is a Hamlet, then carry more, and two raids that paid make them grow', () => {
+    const { c } = start({ raiders: { wealthOfGoods: [], wealthOfWorkplace: 0 } });
     const had = () => units(raiders(c).camp!.goods);
     expect([raid(c), raid(c), raid(c)]).toEqual([2, 2, 2]);
     expect(had()).toBe(24);
@@ -97,8 +97,8 @@ describe('raiders', () => {
     ask(c, 'milestone rank-hamlet; step; add-stock bread 150; step');
     expect(raid(c)).toBe(2);
     expect(had()).toBe(32);
-    expect([raid(c), raid(c), raid(c), raid(c)]).toEqual([2, 4, 5, 5]);
-    expect(had()).toBe(32 + 8 * (2 + 4 + 5 + 5));
+    expect([raid(c), raid(c), raid(c), raid(c)]).toEqual([2, 4, 6, 6]);
+    expect(had()).toBe(32 + 8 * (2 + 4 + 6 + 6));
   });
 
   // Years of four days: a raid every two years. No bigger for raids that paid.

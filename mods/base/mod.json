@@ -791,6 +791,7 @@
       "maxBand": 12,
       "guards": 2,
       "growth": 2,
+      "maxGrowth": 4,
       "yearlyGrowth": 1,
       "wealthPerRaider": 100,
       "wealthOfGoods": [

@@ -41,6 +41,8 @@ export interface RaidersConfig {
   firstBand: number;
   maxBand: number;
   growth: number;
+  /** The most that raids in a row add, so a town that lost a few can still win one. */
+  maxGrowth: number;
   /**
    * A bold band is never smaller than `firstBand` and this many more for every
    * year since the raiders came, however late or little the town grew.
@@ -119,6 +121,7 @@ export const RAIDERS_DEFAULTS: RaidersConfig = {
   maxBand: 12,
   guards: 2,
   growth: 2,
+  maxGrowth: 4,
   yearlyGrowth: 1,
   wealthPerRaider: 100,
   wealthOfGoods: [],
@@ -524,7 +527,7 @@ function worth(ctx: Ctx): number {
 
 /** Raiders at the camp now, or in the next band. */
 function strengthOf(s: RaidersState, ctx: Ctx): number {
-  const { firstBand, maxBand, yearlyGrowth, growth, wealthPerRaider } = ctx.config;
+  const { firstBand, maxBand, yearlyGrowth, growth, maxGrowth, wealthPerRaider } = ctx.config;
   let base = firstBand;
   if (isBold(ctx)) {
     const years = yearsOfRaids(ctx);
@@ -532,7 +535,7 @@ function strengthOf(s: RaidersState, ctx: Ctx): number {
     const sum = s.wealth.reduce((n, w) => n + w, 0) * (years + 1);
     base = Math.max(firstBand + yearlyGrowth * years, Math.round(sum / (days * wealthPerRaider)));
   }
-  return Math.min(maxBand, base + growth * s.paid);
+  return Math.min(maxBand, base + Math.min(maxGrowth, growth * s.paid));
 }
 
 /** Dawn: look at what the town is worth. */
