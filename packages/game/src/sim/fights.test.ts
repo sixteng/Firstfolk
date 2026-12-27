@@ -22,7 +22,15 @@ const flat = {
     territory: { construct: false, hqRadius: 8 },
     military: { construct: false },
     // The first band gathers on day 14, when the soldiers are trained.
-    raiders: { startYear: 1, intervalDays: 14, gatherDays: 1, campMin: 20, campMax: 40, boldAfter: '' },
+    raiders: {
+      startYear: 1,
+      intervalDays: 14,
+      gatherDays: 1,
+      campMin: 20,
+      campMax: 40,
+      boldAfter: '',
+      wealthOfGoods: [],
+    },
   },
 };
 

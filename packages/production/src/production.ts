@@ -984,18 +984,23 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
   /**
    * The building goes. refundPercent of its cost and the goods waiting on its
    * doorstep stay as a pile (when the network can keep one); a ruin also
-   * leaves what was inside it.
+   * leaves what was inside it, and one that was wrecked leaves nothing.
    */
-  function removeBuilding(s: ProductionState, b: number, ctx: Ctx, ruin: boolean): void {
+  function removeBuilding(
+    s: ProductionState,
+    b: number,
+    ctx: Ctx,
+    how: 'torn down' | 'ruin' | 'wrecked',
+  ): void {
     tellHunger(s, b, false, ctx);
     const network = ctx.service('network');
     const def = s.tables.buildings[s.type[b]!]!;
     const site = s.site[b]!;
     sendHome(s, b, ctx);
-    if (network.abandon) {
+    if (network.abandon && how !== 'wrecked') {
       const cost = buildCostOf(def, ctx.config).goods;
       if (s.built[b]! < 0) refund(cost, ctx.config, site, network);
-      if (ruin) {
+      if (how === 'ruin') {
         if (s.built[b]! >= 0) offerDelivered(cost, s.buildNeed[b]!, site, network);
         def.bufferGoods.forEach((good, i) => network.offer(site, good, s.buffer[b]![i]!));
         if (s.extType[b]! >= 0)
@@ -1322,7 +1327,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
        */
       'production/remove'(s, d, ctx) {
         if (!isObj(d) || !alive(s, d['id'])) return;
-        removeBuilding(s, d['id'], ctx, false);
+        removeBuilding(s, d['id'], ctx, 'torn down');
       },
 
       /** { id, count } — how many workers should be active, up to the building's max. */
@@ -1888,7 +1893,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         const at = standingAt(s, col, row);
         if (!at) return;
         if (at.b >= 0) {
-          removeBuilding(s, at.b, ctx, true);
+          removeBuilding(s, at.b, ctx, 'ruin');
           return;
         }
         const network = ctx.service('network');
@@ -1901,7 +1906,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
 
       'raiders/wrecked'(s, { col, row }, ctx) {
         const at = standingAt(s, col, row);
-        if (at && at.b >= 0) removeBuilding(s, at.b, ctx, true);
+        if (at && at.b >= 0) removeBuilding(s, at.b, ctx, 'wrecked');
       },
 
       'construction/demolished'(_s, { site, kind }, ctx) {

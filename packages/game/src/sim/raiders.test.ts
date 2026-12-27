@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { SimConsole } from '../console/simConsole';
 import { createGameSim, FOUND_AT_START } from './createGameSim';
 import { NORMAL_MAP, NORMAL_RULES, rulesConfig } from './mapSettings';
-import { checkSave, restoreGame, saveGame, SNAPSHOT_CLASSES, startGame } from './saveGame';
+import raidsSave from './saves/raids-before-wealth.json';
+import { checkSave, restoreGame, saveGame, SNAPSHOT_CLASSES, startGame, type SaveGame } from './saveGame';
 
 const flat = {
   id: 'flat',
@@ -100,10 +101,10 @@ describe('raiders', () => {
     expect(had()).toBe(32 + 8 * (2 + 4 + 5 + 5));
   });
 
-  // Years of four days: a raid every two years.
+  // Years of four days: a raid every two years. No bigger for raids that paid.
   const quick = (over: object = {}): ConfigLayer => ({
     time: { daysPerSeason: 1 },
-    raiders: { intervalDays: 8, growth: 0, yearlyGrowth: 2, maxBand: 7, ...over },
+    raiders: { intervalDays: 8, growth: 0, maxBand: 9, wealthOfGoods: [], ...over },
   });
   /** The size of the next band, and the year (from 1) it gathered in. */
   function next(c: SimConsole): { year: number; n: number } {
@@ -114,15 +115,42 @@ describe('raiders', () => {
     return { year: year + 1, n };
   }
 
-  it('are never fewer than the year asks once the town is a Hamlet, up to the most', () => {
-    const { c } = start(quick());
+  it('are one more every year once the town is a Hamlet, up to the most, in a poor town too', () => {
+    const { c } = start(quick({ maxBand: 7 }));
     ask(c, 'milestone rank-hamlet; step; add-stock bread 150; step');
     for (let k = 0; k < 4; k++) {
       const { year, n } = next(c);
-      expect(n).toBe(Math.min(7, 2 + 2 * (year - 1)));
+      // The town grew up at the first dawn, so its years are up a day after the calendar's.
+      expect(n).toBeGreaterThanOrEqual(Math.min(7, year));
+      expect(n).toBeLessThanOrEqual(Math.min(7, 2 + (year - 1)));
     }
     // So are those at the camp between raids: striking it late is no easier than meeting a band.
     expect(raiders(c).camp!.raiders).toBe(7);
+  });
+
+  it('are more for a rich town, by what it had on average over the last days', () => {
+    const { c } = start({
+      raiders: { wealthOfGoods: [{ good: 'iron', value: 30 }], wealthDays: 4, maxBand: 20, intervalDays: 9 },
+    });
+    ask(c, `milestone rank-hamlet; step ${2 * DAY}`);
+    const size = () => raiders(c).camp!.raiders;
+    expect(size()).toBe(2);
+    // 40 iron in store: worth 1200, twelve raiders. A dawn counts for a quarter.
+    ask(c, 'add-stock iron 40; step');
+    expect(size()).toBe(2);
+    const seen = [1, 2, 3, 4].map(() => (ask(c, `step ${DAY}`), size()));
+    // The first dawns were few, so the new one counts for more than a quarter of them.
+    for (let k = 1; k < 4; k++) expect(seen[k]!).toBeGreaterThan(seen[k - 1]!);
+    expect(seen[3]).toBe(12);
+  });
+
+  it('start afresh with a town that grows up late', () => {
+    const { c } = start(quick({ boldYears: 1, growth: 2 }));
+    ask(c, 'add-stock bread 150; step');
+    for (let k = 0; k < 3; k++) next(c);
+    expect(raiders(c).camp!.raiders).toBeGreaterThan(4);
+    ask(c, `milestone rank-hamlet; step ${DAY}`);
+    expect(raiders(c).camp!.raiders).toBe(2);
   });
 
   it('do not grow with the years below Hamlet', () => {
@@ -178,9 +206,39 @@ describe('raiders', () => {
     // The next is a workplace: gone too, its worker free again.
     const cutter = ask(c, `build-spot building:woodcutter ${hq.col + 3} ${hq.row} 3`) as Tile;
     ask(c, `place woodcutter ${cutter.col} ${cutter.row}; step 60`);
-    raid(c);
-    expect(raiders(c).news.at(-1)).toMatchObject({ kind: 'wrecked', building: 'woodcutter', ...cutter });
+    const people = () => (ask(c, 'outcome') as { population: number }).population;
+    const site = () =>
+      (ask(c, 'buildings') as { type: string; workers: number }[]).find((b) => b.type === 'woodcutter');
+    until(c, () => site()?.workers === 1, 2 * DAY);
+    until(c, () => raiders(c).band?.state === 'robbing', 6 * DAY);
+    const before = people();
+    until(c, () => raiders(c).band?.state === 'returning', DAY);
+    expect(raiders(c).news.at(-1)).toMatchObject({
+      kind: 'wrecked',
+      building: 'woodcutter',
+      killed: 1,
+      ...cutter,
+    });
+    // Whoever worked there is dead, and people hear of it. Nothing is left of the building.
+    expect(people()).toBe(before - 1);
+    const town = c.sim.snapshot().modules['population'] as {
+      reputation: { percent: number; killed?: number };
+    };
+    expect(town.reputation).toMatchObject({ killed: 1 });
+    expect(town.reputation.percent).toBeLessThan(100);
+    expect(ask(c, 'piles')).toEqual([]);
     expect((ask(c, `can-build house ${cutter.col} ${cutter.row}`) as { reason: string }).reason).toBeNull();
+  });
+
+  it('wreck one building for every three of them', () => {
+    const { c, hq } = start({ raiders: { firstBand: 7, boldAfter: '', wealthOfWorkplace: 0 } });
+    for (const k of [-3, 3, 5]) {
+      const t = ask(c, `build-spot building:woodcutter ${hq.col + k} ${hq.row} 4`) as Tile;
+      ask(c, `place woodcutter ${t.col} ${t.row}; step 40`);
+    }
+    raid(c);
+    expect(raiders(c).news.filter((n) => n.kind === 'wrecked')).toHaveLength(2);
+    expect(ask(c, 'buildings') as unknown[]).toHaveLength(1);
   });
 
   it('wreck nothing before the town is a Hamlet, however many they are', () => {
@@ -237,6 +295,17 @@ describe('the New Game setting', () => {
     expect(checkSave(save).save!.rules).toMatchObject({ raiders: 'off', spoilage: true });
     save.rules = { ...save.rules, raiders: 'never' as 'off' };
     expect(checkSave(save).problem).toContain('raiders');
+  });
+
+  it('a save from when every raid changed the size of the next band goes on under today’s rules', () => {
+    // From main 1757d5b: a Hamlet with a band of two on its way.
+    const back = restoreGame(structuredClone(raidsSave) as unknown as SaveGame);
+    expect(back.warnings).toEqual([]);
+    expect(back.mode).toBe('state');
+    expect(raiders(back.console).band!.raiders).toBe(2);
+    expect(back.game.sim.stateOf('raiders')).toMatchObject({ paid: 0, grownDay: 0, wealth: [] });
+    ask(back.console, `step ${2 * DAY}`);
+    expect(back.game.sim.stateOf<{ wealth: number[] }>('raiders').wealth).toHaveLength(2);
   });
 
   it('a save in the middle of a raid carries on the same', () => {

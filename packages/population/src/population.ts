@@ -11,6 +11,7 @@ import {
 } from '@game/sim';
 import type { HomesService } from '@game/eras';
 import type { PeopleService } from '@game/outcome';
+import type { VictimsService } from '@game/raiders';
 import type { NetworkService, WorkforceService } from '@game/production';
 import type {} from '@game/time';
 import { hexDistance, offsetToAxial } from '@game/world';
@@ -315,6 +316,8 @@ export interface ReputationLoss {
   hungry: number;
   /** Left because their home fell a level. Absent when none. */
   homes?: number;
+  /** Killed at work by raiders. Absent when none. */
+  killed?: number;
   /** Hundredths of a point, before any of it healed. */
   cost: number;
 }
@@ -1191,6 +1194,8 @@ export interface ReputationInfo {
   hungry: number;
   /** And because their home fell a level. Absent when none. */
   homes?: number;
+  /** Killed at work by raiders. Absent when none. */
+  killed?: number;
   /** Days until the last loss is forgotten, if nobody else leaves. */
   healsInDays: number;
 }
@@ -1204,20 +1209,26 @@ function reputation(s: PopulationState, cfg: PopulationConfig): ReputationInfo {
     out.cold += l.cold;
     out.hungry += l.hungry;
     if (l.homes) out.homes = (out.homes ?? 0) + l.homes;
+    if (l.killed) out.killed = (out.killed ?? 0) + l.killed;
     out.healsInDays = Math.max(out.healsInDays, l.left);
   }
   out.percent = Math.max(0, 100 - Math.ceil(lost / 100));
   return out;
 }
 
-/** Settlers left for good, by why, out of a town of `town`. */
+/** Settlers are gone for good, by why, out of a town of `town`. */
 function loseReputation(
   s: PopulationState,
-  { cold = 0, hungry = 0, homes = 0 }: { cold?: number; hungry?: number; homes?: number },
+  {
+    cold = 0,
+    hungry = 0,
+    homes = 0,
+    killed = 0,
+  }: { cold?: number; hungry?: number; homes?: number; killed?: number },
   town: number,
   ctx: Ctx,
 ): void {
-  const count = cold + hungry + homes;
+  const count = cold + hungry + homes + killed;
   const { lossPoints, minTown, healDays } = ctx.config.reputation;
   if (lossPoints === 0 || count <= 0) return;
   const losses = (s.losses ??= []);
@@ -1226,6 +1237,7 @@ function loseReputation(
   today.cold += cold;
   today.hungry += hungry;
   if (homes > 0) today.homes = (today.homes ?? 0) + homes;
+  if (killed > 0) today.killed = (today.killed ?? 0) + killed;
   today.cost += Math.floor((count * lossPoints * 100) / Math.max(1, minTown, town));
 }
 
@@ -1976,7 +1988,7 @@ const founded = (s: PopulationState): boolean =>
 export const populationModule = defineModule<PopulationState, PopulationConfig>({
   id: 'population',
   needs: ['time', 'world', 'network'],
-  provides: ['workforce', 'people', 'homes'],
+  provides: ['workforce', 'people', 'homes', 'victims'],
   defaults: POPULATION_DEFAULTS,
 
   init(ctx) {
@@ -2252,6 +2264,24 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
         return depotMeals && goods.includes(good) ? mealsDue(s, network, ctx).meals : 0;
       },
     } satisfies HomesService,
+    victims: {
+      kill(col, row) {
+        let killed = 0;
+        let town = 0;
+        for (const n of sortedKeys(s.nets)) if (n >= 0) town += s.nets.get(n)!.pop;
+        for (const site of sortedKeys(s.sites)) {
+          const rec = s.sites.get(site)!;
+          if (rec.col !== col || rec.row !== row || rec.network < 0) continue;
+          const p = pool(s, rec.network);
+          const k = quit(s, site, rec.workers, ctx);
+          p.clothed -= Math.floor((k * p.clothed) / Math.max(1, p.pop));
+          p.pop -= k;
+          killed += k;
+        }
+        loseReputation(s, { killed }, town, ctx);
+        return killed;
+      },
+    } satisfies VictimsService,
   }),
 
   tick(s, ctx) {
@@ -2707,6 +2737,10 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
       h.string('losses').u32(s.losses.length);
       for (const l of s.losses) h.i32(l.left).i32(l.cold).i32(l.hungry).i32(l.cost);
       if (s.losses.some((l) => l.homes)) for (const l of s.losses) h.i32(l.homes ?? 0);
+      if (s.losses.some((l) => l.killed)) {
+        h.string('killed');
+        for (const l of s.losses) h.i32(l.killed ?? 0);
+      }
     }
     if (s.needs) {
       const { stock, out, credit, lacks, days, best, wait } = s.needs;

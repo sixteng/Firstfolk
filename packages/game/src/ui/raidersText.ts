@@ -140,6 +140,9 @@ export function raidNewsText(
     case 'wrecked':
       return {
         text: `Raiders wrecked a building: ${host.buildingName(news.building ?? '')}`,
+        ...(news.killed
+          ? { detail: `${news.killed === 1 ? '1 settler' : `${news.killed} settlers`} died in it.` }
+          : {}),
         tone: 'danger',
       };
   }

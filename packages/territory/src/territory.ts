@@ -301,7 +301,8 @@ function place(s: TerritoryState, ctx: Ctx, col: number, row: number, rotation?:
 }
 
 /** A finished tower is torn down: its guards go home and its land is given up. */
-function remove(s: TerritoryState, ctx: Ctx, p: number): void {
+/** A tower goes. Wrecked, it leaves nothing. */
+function remove(s: TerritoryState, ctx: Ctx, p: number, wrecked = false): void {
   if (!s.built[p]) return;
   const site = s.site[p]!;
   workforce(ctx).release(site, s.guards[p]!);
@@ -310,7 +311,8 @@ function remove(s: TerritoryState, ctx: Ctx, p: number): void {
   s.holding[p] = 0;
   if (held) release(s, ctx, s.col[p]!, s.row[p]!, ctx.config.towerRadius);
   s.site[p] = -1;
-  ctx.emit('construction/demolished', { site, kind: TOWER });
+  if (wrecked) net(ctx).removeSite(site);
+  else ctx.emit('construction/demolished', { site, kind: TOWER });
 }
 
 function validate(cfg: TerritoryConfig): void {
@@ -559,7 +561,7 @@ export const territoryModule = defineModule<TerritoryState, TerritoryConfig>({
     },
     'raiders/wrecked'(s, { col, row }, ctx) {
       const p = s.site.findIndex((site, i) => site >= 0 && s.col[i] === col && s.row[i] === row);
-      if (p >= 0) remove(s, ctx, p);
+      if (p >= 0) remove(s, ctx, p, true);
     },
     'time/dayStarted'(s) {
       for (let i = 0; i < s.lostDawns.length; i++) s.lostDawns[i]!++;

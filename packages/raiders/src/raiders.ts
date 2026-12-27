@@ -1,4 +1,5 @@
 // Type-only: these services are declared by their provider or first consumer.
+import type {} from '@game/eras';
 import type { PathfindingService } from '@game/pathfinding';
 import type {} from '@game/production';
 import type { MilestoneService } from '@game/roads';
@@ -36,16 +37,27 @@ export interface RaidersConfig {
   intervalDays: number;
   /** A band leaves this many dawns after it started to gather. */
   gatherDays: number;
-  /** Raiders in a first band and in the biggest, and how many more come after a raid that paid. */
+  /** Raiders in a first band and in the biggest, and how many more come for every raid in a row that paid. */
   firstBand: number;
   maxBand: number;
   growth: number;
   /**
-   * How much bigger the smallest band gets with every year after `startYear`,
-   * up to `maxBand`: a beaten band comes back at least this strong. Only once
-   * `boldAfter` is reached. 0 = the smallest is always `firstBand`.
+   * Once `boldAfter` is reached, a band is never smaller than `firstBand` and
+   * this many more for every year (see `yearsOf`).
    */
   yearlyGrowth: number;
+  /**
+   * And it grows with what the town is worth: one raider for every
+   * `wealthPerRaider`, times the years and one. What one unit of a good in
+   * store counts (goods left out count nothing), a workplace, and a home above
+   * the first level. The mean of the last `wealthDays` dawns, so nobody hides
+   * it for a day.
+   */
+  wealthPerRaider: number;
+  wealthOfGoods: { good: string; value: number }[];
+  wealthOfWorkplace: number;
+  wealthOfBetterHome: number;
+  wealthDays: number;
   /** Raiders who stay at the camp while a band is out, on top of the band. */
   guards: number;
   /**
@@ -69,8 +81,11 @@ export interface RaidersConfig {
   dropDays: number;
   /** Ticks they spend at a depot. */
   robTicks: number;
-  /** A bold band this big also wrecks the nearest guard tower or workplace within `wreckRadius` tiles of the depot. */
-  wreckFrom: number;
+  /**
+   * A bold band wrecks one guard tower or workplace for this many of them, the
+   * nearest within `wreckRadius` tiles of the depot. Who works there dies.
+   */
+  wreckPer: number;
   wreckRadius: number;
   /** A raider's strength in percent, and the wounds that finish one. */
   strength: number;
@@ -79,8 +94,7 @@ export interface RaidersConfig {
   blowTicks: number;
   /** They run once this many percent of them are down. */
   fleePercent: number;
-  /** After a beating the next band has this many fewer (never fewer than `firstBand`, or than `yearlyGrowth` asks) and gathers this many days later. */
-  beatenLoss: number;
+  /** After a beating the next band gathers this many days later. */
   beatenDays: number;
   /** Ticks soldiers need at an undefended camp to burn it, and the days without raiders after that. */
   burnTicks: number;
@@ -102,10 +116,15 @@ export const RAIDERS_DEFAULTS: RaidersConfig = {
   intervalDays: 16,
   gatherDays: 3,
   firstBand: 2,
-  maxBand: 8,
+  maxBand: 12,
   guards: 2,
   growth: 2,
-  yearlyGrowth: 0,
+  yearlyGrowth: 1,
+  wealthPerRaider: 100,
+  wealthOfGoods: [],
+  wealthOfWorkplace: 3,
+  wealthOfBetterHome: 10,
+  wealthDays: 16,
   boldAfter: '',
   boldYears: 0,
   carry: 8,
@@ -116,13 +135,12 @@ export const RAIDERS_DEFAULTS: RaidersConfig = {
   pickUp: ['tools', 'wooden-tools', 'weapons'],
   dropDays: 8,
   robTicks: 150,
-  wreckFrom: 3,
+  wreckPer: 3,
   wreckRadius: 8,
   strength: 80,
   wounds: 3,
   blowTicks: 30,
   fleePercent: 50,
-  beatenLoss: 2,
   beatenDays: 8,
   burnTicks: 300,
   quietDays: 32,
@@ -201,8 +219,9 @@ export interface RaidNews {
   dropped?: { goods: Goods[]; reached: boolean; days: number };
   /** burned: what burned with the camp. */
   lost?: Goods[];
-  /** wrecked: what it was. */
+  /** wrecked: what it was, and how many died in it. */
   building?: string;
+  killed?: number;
   /** beaten, won: raiders and soldiers who fell. */
   raiders?: number;
   soldiers?: number;
@@ -230,8 +249,15 @@ export interface RaidersState {
   burnt?: Offset;
   /** Days spent looking for a place to camp. */
   searched: number;
-  /** Raiders in the next band as the raids so far left it (see `strengthOf`), and the day it starts to gather. */
-  size: number;
+  /** Raids in a row that paid, for bands that were bold. */
+  paid: number;
+  /** The first dawn after the town grew to where they stop going easy on it, -1 until then. */
+  grownDay: number;
+  /** What the town was worth at each of the last `wealthDays` dawns, oldest first. */
+  wealth: number[];
+  /** Only in saves from when each raid changed the size of the next band (see `upgrade`). */
+  size?: number;
+  /** The day the next band starts to gather. */
   next: number;
   band: Band | null;
   /** The latest news, oldest first. */
@@ -390,7 +416,7 @@ function settle(s: RaidersState, ctx: Ctx): void {
     s.camp = { ...at, goods: [], routed: 0, burning: 0 };
     delete s.burnt;
     s.searched = 0;
-    s.size = ctx.config.firstBand;
+    s.paid = 0;
     s.next = s.day + ctx.config.intervalDays;
     world.clearTree(at.col, at.row);
     for (let dir = 0; dir < 6; dir++) {
@@ -484,11 +510,47 @@ function grownUp(ctx: Ctx): boolean {
   return boldAfter === '' || milestones(ctx).reached(boldAfter);
 }
 
-/** Raiders at the camp now, or in the next band: what the raids so far left, but never fewer than the year asks. */
+/** Full years they have gone after the town as a grown one: since they came, or since it grew up if that was later. */
+function yearsOf(s: RaidersState, ctx: Ctx): number {
+  if (s.grownDay < 0) return 0;
+  const grown = Math.floor((s.day - s.grownDay) / ctx.service('time').daysPerYear);
+  return Math.max(0, Math.min(yearsOfRaids(ctx), grown));
+}
+
+/** What the town is worth to raiders today. Soldiers and their buildings count nothing. */
+function worth(ctx: Ctx): number {
+  const { wealthOfGoods, wealthOfWorkplace, wealthOfBetterHome } = ctx.config;
+  let sum = wealthOfWorkplace * workplaces(ctx).standing().length;
+  for (const { held } of stores(ctx).storerooms())
+    for (const { good, amount } of held)
+      sum += (wealthOfGoods.find((g) => g.good === good)?.value ?? 0) * amount;
+  const [, ...better] = ctx.service('homes').housesByLevel();
+  for (const n of better) sum += wealthOfBetterHome * n;
+  return sum;
+}
+
+/** Raiders at the camp now, or in the next band. */
 function strengthOf(s: RaidersState, ctx: Ctx): number {
-  const { firstBand, maxBand, yearlyGrowth } = ctx.config;
-  if (yearlyGrowth === 0 || !grownUp(ctx)) return s.size;
-  return Math.max(s.size, Math.min(maxBand, firstBand + yearlyGrowth * Math.max(0, yearsOfRaids(ctx))));
+  const { firstBand, maxBand, yearlyGrowth, growth, wealthPerRaider } = ctx.config;
+  let base = firstBand;
+  if (grownUp(ctx)) {
+    const years = yearsOf(s, ctx);
+    const days = Math.max(1, s.wealth.length);
+    const sum = s.wealth.reduce((n, w) => n + w, 0) * (years + 1);
+    base = Math.max(firstBand + yearlyGrowth * years, Math.round(sum / (days * wealthPerRaider)));
+  }
+  return Math.min(maxBand, base + growth * s.paid);
+}
+
+/** Dawn: look at how the town has grown. */
+function sizeUp(s: RaidersState, ctx: Ctx): void {
+  if (s.grownDay < 0 && grownUp(ctx)) {
+    s.grownDay = s.day;
+    // A town that has just grown up starts afresh with them.
+    s.paid = 0;
+  }
+  s.wealth.push(worth(ctx));
+  while (s.wealth.length > ctx.config.wealthDays) s.wealth.shift();
 }
 
 function gather(s: RaidersState, ctx: Ctx): void {
@@ -590,10 +652,11 @@ function rob(ctx: Ctx, band: Band): void {
   }
 }
 
-/** The guard tower or workplace nearest to the depot comes down. */
+/** The guard towers and workplaces nearest to the depot come down, on the people in them. */
 function wreck(s: RaidersState, ctx: Ctx, band: Band): void {
-  const { wreckFrom, wreckRadius } = ctx.config;
-  if (!band.bold || band.hits.length < wreckFrom) return;
+  const { wreckPer, wreckRadius } = ctx.config;
+  const count = band.bold ? Math.floor(band.hits.length / wreckPer) : 0;
+  if (count === 0) return;
   const near = [
     ...land(ctx)
       .towers()
@@ -602,11 +665,14 @@ function wreck(s: RaidersState, ctx: Ctx, band: Band): void {
   ]
     .map((b) => ({ b, far: apart(b, band) }))
     .filter((x) => x.far <= wreckRadius)
-    .sort((x, y) => x.far - y.far || x.b.row - y.b.row || x.b.col - y.b.col)[0];
-  if (!near) return;
-  const { col, row, type } = near.b;
-  ctx.emit('raiders/wrecked', { col, row });
-  tell(s, { kind: 'wrecked', col, row, building: type });
+    .sort((x, y) => x.far - y.far || x.b.row - y.b.row || x.b.col - y.b.col)
+    .slice(0, count);
+  for (const { b } of near) {
+    const { col, row, type } = b;
+    const killed = ctx.service('victims').kill(col, row);
+    ctx.emit('raiders/wrecked', { col, row });
+    tell(s, { kind: 'wrecked', col, row, building: type, ...(killed > 0 ? { killed } : {}) });
+  }
 }
 
 function atDepot(s: RaidersState, ctx: Ctx, band: Band): void {
@@ -620,14 +686,13 @@ function atDepot(s: RaidersState, ctx: Ctx, band: Band): void {
 
 /** They are back: the goods go on the heap, and word gets round if it paid. */
 function comeHome(s: RaidersState, ctx: Ctx, band: Band): void {
-  const { growth, maxBand } = ctx.config;
   s.band = null;
   // Nothing left to come home to: they scatter.
   if (!s.camp) return;
   s.camp.routed = 0;
   delete s.camp.home;
   for (const { good, amount } of band.loot) addGoods(s.camp.goods, good, amount);
-  if (band.loot.length > 0 && band.bold) s.size = Math.min(maxBand, band.start + growth);
+  if (band.loot.length > 0 && band.bold) s.paid++;
 }
 
 // --- Fights --------------------------------------------------------------------
@@ -711,9 +776,9 @@ function beaten(s: RaidersState, ctx: Ctx, party: Party, at: Offset, loot: Batch
   delete party.fight;
 }
 
-/** A band of this size was beaten: the next is later, and smaller if the year allows (see `strengthOf`). */
-function setBack(s: RaidersState, ctx: Ctx, size: number): void {
-  s.size = Math.max(ctx.config.firstBand, size - ctx.config.beatenLoss);
+/** A band was beaten: the next is later, and what they gained by the raids before is gone. */
+function setBack(s: RaidersState, ctx: Ctx): void {
+  s.paid = 0;
   s.next += ctx.config.beatenDays;
 }
 
@@ -725,7 +790,7 @@ function fightOnRoad(s: RaidersState, ctx: Ctx, band: Band): boolean {
   if (how === 'none') addGoods(band.loot, 'weapons', fallen);
   if (how !== 'beaten') return how === 'on';
   beaten(s, ctx, band, at, band.loot);
-  setBack(s, ctx, band.start);
+  setBack(s, ctx);
   band.loot = [];
   if (band.hits.length === 0) s.band = null;
   else goHome(s, ctx, band, BandState.Fleeing);
@@ -751,7 +816,6 @@ function siege(s: RaidersState, ctx: Ctx): void {
   const party = defenders(s, ctx);
   if (party && party.hits.length > 0) {
     const fallen = party.fight?.fallen ?? 0;
-    const start = strengthOf(s, ctx);
     const how = fight(s, ctx, party, at);
     if (how === 'on' && !gathering) camp.home = party;
     if (how === 'none') {
@@ -761,7 +825,7 @@ function siege(s: RaidersState, ctx: Ctx): void {
     if (how === 'beaten') {
       beaten(s, ctx, party, at, [], camp.goods);
       // Beating a few guards doesn't set the band back: burning the camp does.
-      if (gathering || !band) setBack(s, ctx, start);
+      if (gathering || !band) setBack(s, ctx);
       delete camp.home;
       if (gathering) s.band = null;
       camp.routed = 1;
@@ -778,7 +842,7 @@ function siege(s: RaidersState, ctx: Ctx): void {
   tell(s, { kind: 'burned', ...at, goods: taken, ...(left.length > 0 ? { lost: left } : {}) });
   s.camp = null;
   s.burnt = at;
-  s.size = ctx.config.firstBand;
+  s.paid = 0;
   s.next = s.day + ctx.config.quietDays;
 }
 
@@ -817,6 +881,7 @@ function lastBlow(s: RaidersState, ctx: Ctx, left: { id: number; strength: numbe
 function dawn(s: RaidersState, ctx: Ctx): void {
   const { startYear, warnSeason } = ctx.config;
   if (startYear < 1) return;
+  sizeUp(s, ctx);
   if (!s.camp) {
     const { year, seasonName } = ctx.service('time').date();
     const now = year + 1;
@@ -924,6 +989,10 @@ function validate(cfg: RaidersConfig): void {
     guards: 0,
     growth: 0,
     yearlyGrowth: 0,
+    wealthPerRaider: 1,
+    wealthOfWorkplace: 0,
+    wealthOfBetterHome: 0,
+    wealthDays: 1,
     boldYears: 0,
     carry: 1,
     shyCarry: 1,
@@ -934,11 +1003,10 @@ function validate(cfg: RaidersConfig): void {
     wounds: 1,
     blowTicks: 1,
     fleePercent: 1,
-    beatenLoss: 0,
     beatenDays: 0,
     burnTicks: 1,
     quietDays: 1,
-    wreckFrom: 1,
+    wreckPer: 1,
     wreckRadius: 0,
     speed: 1,
   };
@@ -946,6 +1014,9 @@ function validate(cfg: RaidersConfig): void {
     const v = cfg[key as keyof RaidersConfig];
     if (!isInt(v) || v < min) throw new Error(`raiders: ${key} must be a whole number of ${min} or more`);
   }
+  for (const { good, value } of cfg.wealthOfGoods)
+    if (!isInt(value) || value < 0)
+      throw new Error(`raiders: the value of ${good} must be a whole number of 0 or more`);
 }
 
 /**
@@ -953,10 +1024,10 @@ function validate(cfg: RaidersConfig): void {
  * way from the border. Every so often a band gathers there, in plain sight and
  * with its target known, walks to the depot with the most to carry off for the
  * fewest soldiers nearby, and brings what it takes back to the camp. A raid
- * that paid makes the next band bigger, and a big one also wrecks a building.
- * The smallest band grows with the years, so winning buys time, not weaker raiders.
+ * that paid makes the next band bigger, and a big one also wrecks buildings.
+ * Bands grow with the town's wealth and the years, so winning buys time, not weaker raiders.
  * Soldiers beside them make them stand and fight: beaten, they drop all they
- * carry and run, and the next band is later, and smaller if the year allows. Soldiers who beat those at the camp (a few
+ * carry and run, and the next band is later. Soldiers who beat those at the camp (a few
  * guards, while a band is out) burn it down, which buys a long quiet.
  */
 export const raidersModule = defineModule<RaidersState, RaidersConfig>({
@@ -971,6 +1042,8 @@ export const raidersModule = defineModule<RaidersState, RaidersConfig>({
     'workplaces',
     'milestones',
     'soldiers',
+    'homes',
+    'victims',
   ],
   defaults: RAIDERS_DEFAULTS,
 
@@ -983,7 +1056,9 @@ export const raidersModule = defineModule<RaidersState, RaidersConfig>({
       warned: 0,
       camp: null,
       searched: 0,
-      size: ctx.config.firstBand,
+      paid: 0,
+      grownDay: -1,
+      wealth: [],
       next: 0,
       band: null,
       news: [],
@@ -1047,6 +1122,16 @@ export const raidersModule = defineModule<RaidersState, RaidersConfig>({
     },
   },
 
+  upgrade(s, ctx) {
+    if (s.size === undefined) return;
+    const { firstBand, growth } = ctx.config;
+    s.paid = growth > 0 ? Math.floor(Math.max(0, s.size - firstBand) / growth) : 0;
+    // Nobody wrote down when the town grew up: long enough ago.
+    s.grownDay = grownUp(ctx) ? 0 : -1;
+    s.wealth = [];
+    delete s.size;
+  },
+
   // Games they never came to hash as they did before there were any.
   untouched: (s) => s.seq === 0 && s.searched === 0,
 
@@ -1058,7 +1143,11 @@ export const raidersModule = defineModule<RaidersState, RaidersConfig>({
         if (g.day !== undefined) h.i32(g.day);
       }
     };
-    for (const v of [s.day, s.warned, s.searched, s.size, s.next, s.seq]) h.i32(v);
+    for (const v of [s.day, s.warned, s.searched, s.size ?? s.paid, s.next, s.seq]) h.i32(v);
+    if (s.size === undefined) {
+      h.i32(s.grownDay).u32(s.wealth.length);
+      for (const w of s.wealth) h.i32(w);
+    }
     const party = (p: Party) => {
       h.u32(p.hits.length);
       for (const v of p.hits) h.i32(v);

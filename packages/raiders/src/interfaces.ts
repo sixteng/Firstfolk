@@ -38,6 +38,12 @@ export interface WorkplaceService {
   standing(): { type: string; col: number; row: number }[];
 }
 
+/** Provided by population. */
+export interface VictimsService {
+  /** Everyone at work on this tile dies, and word of it gets round. Returns how many there were. */
+  kill(col: number, row: number): number;
+}
+
 /** The way raiders are walking: its tiles (row * map width + col), the next one, and the cost they cover per tick. */
 export interface RaidersWay {
   path: Int32Array;
@@ -75,6 +81,7 @@ declare module '@game/sim' {
   interface Services {
     soldiers: SoldiersService;
     storerooms: StoreroomService;
+    victims: VictimsService;
     workplaces: WorkplaceService;
   }
   interface SimEvents {

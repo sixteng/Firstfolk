@@ -200,7 +200,7 @@ export const RAIDERS_CHOICES: readonly { id: RaidersRule; label: string; help: s
     {
       id: 'year4',
       label: 'From year 4',
-      help: 'Raiders camp near your borders in year 4. They rob the depots nobody guards, and come back stronger every year, and each time it works.',
+      help: 'Raiders camp near your borders in year 4. They rob the depots nobody guards.',
       startYear: 4,
     },
     {

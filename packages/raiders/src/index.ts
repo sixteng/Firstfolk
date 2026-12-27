@@ -7,4 +7,11 @@ export {
   type RaidNews,
 } from './raiders';
 export { blows, type Blows } from './blows';
-export type { Batch, RaidersWay, SoldiersService, StoreroomService, WorkplaceService } from './interfaces';
+export type {
+  Batch,
+  RaidersWay,
+  SoldiersService,
+  StoreroomService,
+  VictimsService,
+  WorkplaceService,
+} from './interfaces';
