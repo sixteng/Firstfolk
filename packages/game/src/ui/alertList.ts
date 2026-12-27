@@ -14,6 +14,8 @@ export interface AlertItem {
   action?: () => void;
   /** Other alerts the player hears of separately under this one line, e.g. each full depot. Default: its id. */
   keys?: readonly string[];
+  /** Each time it comes up is news of its own, however soon after the last: a fight, a band setting out. */
+  everyTime?: true;
 }
 
 export const ALERTS_CSS = `

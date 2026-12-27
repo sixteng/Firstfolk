@@ -47,6 +47,11 @@ describe('stopped buildings', () => {
     expect(a.text).toBe('3 buildings stopped');
     expect(a.detail).toBe('2 no tools · 1 no resource nearby. Click to show them one by one.');
     expect(a.severity).toBe('warn');
+    expect(a.keys).toEqual([`stopped:${Status.NoTools}`, `stopped:${Status.NoResource}`]);
+    // Waiting for goods is no news, unless half the town stands still.
+    const waiting = [{ id: 1, status: Status.WaitingForInputs }];
+    expect(stoppedAlert(waiting, 10, statusText)!.keys).toEqual([]);
+    expect(stoppedAlert(waiting, 2, statusText)!.keys).toEqual(['stopped']);
     expect(stoppedAlert([{ id: 1, status: Status.NoWorkers }], 2, statusText)!.severity).toBe('danger');
     expect(stoppedAlert([], 2, statusText)).toBeNull();
   });

@@ -12,6 +12,19 @@ export const STOPPED_STATUSES: ReadonlySet<number> = new Set<number>([
   Status.DoorstepFull,
 ]);
 
+/**
+ * Of those, the ones that rarely pass by themselves: each is news when it
+ * comes up. Waiting for goods, or for porters to clear the doorstep, comes and
+ * goes all the time: the alert list shows it, the message log doesn't tell it.
+ */
+export const NEEDS_PLAYER: ReadonlySet<number> = new Set<number>([
+  Status.NoWorkers,
+  Status.NoTools,
+  Status.NoNetwork,
+  Status.NoResource,
+  Status.WaitingForFood,
+]);
+
 /** A building as the tracker needs it. */
 export interface BuildingStatus {
   id: number;
@@ -64,10 +77,16 @@ export function stoppedAlert(
     .sort((a, b) => b[1] - a[1] || a[0] - b[0])
     .map(([status, n]) => `${n} ${statusText(status).toLowerCase()}`);
   const n = stopped.length;
+  const danger = n * 2 >= open;
   return {
     id: 'stopped',
+    // A new reason is news, another building stopped for a known one is not.
+    keys: [
+      ...[...counts.keys()].filter((s) => NEEDS_PLAYER.has(s)).map((s) => `stopped:${s}`),
+      ...(danger ? ['stopped'] : []),
+    ],
     text: `${n} ${n === 1 ? 'building' : 'buildings'} stopped`,
     detail: `${reasons.join(' · ')}. Click to show them one by one.`,
-    severity: n * 2 >= open ? 'danger' : 'warn',
+    severity: danger ? 'danger' : 'warn',
   };
 }

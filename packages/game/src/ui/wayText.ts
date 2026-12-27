@@ -36,6 +36,7 @@ export const cutOffAlerts = (tiles: readonly At[], show: () => void): AlertItem[
     : [
         {
           id: 'cut-off',
+          keys: tiles.map((t) => `cut-off:${t.col},${t.row}`),
           text: `No way to ${buildings(tiles.length)}`,
           detail: 'Cut off from the rest of the town. Buildings, water or a cliff stand in the way.',
           severity: 'danger',

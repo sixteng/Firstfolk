@@ -73,6 +73,7 @@ export function raidersAlerts(raiders: RaidersSnapshot | undefined, host: Raider
     return [
       {
         id,
+        everyTime: true,
         text: `${band(b.raiders)} gathering`,
         detail: `They are after ${place} and can be there ${when}.`,
         severity: 'danger',
@@ -84,6 +85,7 @@ export function raidersAlerts(raiders: RaidersSnapshot | undefined, host: Raider
     return [
       {
         id: 'raiders-fight',
+        everyTime: true,
         text: `Your soldiers fight ${band(b.raiders)}`,
         detail: 'Send more, or pull them out before they fall.',
         severity: 'danger',
@@ -99,6 +101,7 @@ export function raidersAlerts(raiders: RaidersSnapshot | undefined, host: Raider
       : [
           {
             id,
+            everyTime: true,
             text: `Raiders carry off ${units(b.loot)} goods`,
             detail: `${listGoods(b.loot, host.goodName)}, on the way to their camp.`,
             severity: 'warn',
@@ -109,6 +112,7 @@ export function raidersAlerts(raiders: RaidersSnapshot | undefined, host: Raider
   return [
     {
       id,
+      everyTime: true,
       text:
         b.state === 'robbing'
           ? `${band(b.raiders)} robbing ${place}`

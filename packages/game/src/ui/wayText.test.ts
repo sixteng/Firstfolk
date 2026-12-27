@@ -24,6 +24,8 @@ describe('closed ways in words', () => {
     const show = vi.fn();
     const [alert] = cutOffAlerts(cutOffTiles([1, 2, 3, 4]), show);
     expect(alert).toMatchObject({ id: 'cut-off', text: 'No way to 2 buildings', severity: 'danger' });
+    // Each building is news of its own.
+    expect(alert!.keys).toEqual(['cut-off:1,2', 'cut-off:3,4']);
     alert!.action!();
     expect(show).toHaveBeenCalledOnce();
   });
