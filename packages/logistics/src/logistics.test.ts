@@ -8,6 +8,7 @@ import {
   fullBunksModule,
   logisticsModule,
   Porter,
+  unitsOnTheWay,
   type FirstSnapshot,
   type LogisticsSnapshot,
   type LogisticsState,
@@ -421,6 +422,50 @@ describe('logistics', () => {
     expect(sawInTransit).toBe(true);
     expect(net.stock(0, 'planks')).toBe(5);
     expect(log(sim).dStock[0]![0]).toBe(5);
+  });
+
+  describe('the last goods of a torn-down building', () => {
+    const setup = () => {
+      const sim = makeSim({ logistics: { defaultMax: 100 } });
+      command(sim, 'logistics/placeDepot', { col: 30, row: 30 });
+      run(sim, 2);
+      const { net } = p(sim);
+      const site = net.addSite(33, 31);
+      net.offer(site, 'logs', 3);
+      return { sim, s: log(sim), net, site };
+    };
+
+    it('go into store, and nothing that is not there is counted as on its way', () => {
+      const { sim, s, net, site } = setup();
+      net.abandon!(site);
+      run(sim, 1000);
+      const logs = s.goods.indexOf('logs');
+      expect(s.sPile[site]).toEqual([]);
+      expect(s.dStock[0]![logs]).toBe(3);
+      expect(s.dIncoming[0]![logs]).toBe(0);
+      expect(net.stock(0, 'logs')).toBe(3);
+    });
+
+    it('go to a building that asked for them', () => {
+      const { sim, net, site } = setup();
+      const sawmill = net.addSite(34, 33);
+      net.request(sawmill, 'logs', 3);
+      net.abandon!(site);
+      run(sim, 1000);
+      expect(units(p(sim).delivered, sawmill, 'logs')).toBe(3);
+    });
+
+    it('are counted right again in a save from before that was so', () => {
+      const { sim, s } = setup();
+      run(sim, 5);
+      const real = unitsOnTheWay(s);
+      const logs = s.goods.indexOf('logs');
+      expect(real[0]![logs]).toBeGreaterThan(0);
+      s.dIncoming[0]![logs]! += 4;
+      logisticsModule.upgrade!(s, undefined as never);
+      expect(unitsOnTheWay(s)).toEqual(s.dIncoming);
+      expect(s.dIncoming).toEqual(real);
+    });
   });
 
   it('never sends a depot more than it has room for', () => {

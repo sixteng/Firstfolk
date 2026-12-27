@@ -513,6 +513,17 @@ function dropIn(s: LogisticsState, ctx: Ctx, site: number, good: string): number
   return 2 * there;
 }
 
+/** Units on their way into each depot, counted from who carries them: what `dIncoming` must be. */
+export function unitsOnTheWay(s: LogisticsState): number[][] {
+  const out: number[][] = s.dIncoming.map(() => []);
+  s.pState.forEach((st, p) => {
+    if (st !== Porter.Fetch && st !== Porter.Carry && st !== Porter.Collect) return;
+    if (s.pDestKind[p] === DEST_DEPOT) add(out, s.pDest[p]!, s.pGood[p]!, 1);
+  });
+  for (let i = 0; i + 2 < (s.drops?.length ?? 0); i += 3) add(out, s.drops![i + 1]!, s.drops![i + 2]!, 1);
+  return out;
+}
+
 /** Drop-in units whose carrier reached the store: into its stock (lost if the store is gone). */
 function landDrops(s: LogisticsState, ctx: Ctx): void {
   const drops = s.drops;
@@ -2652,9 +2663,9 @@ function arrive(s: LogisticsState, ctx: Ctx, p: number): void {
       }
       carry(s, p, pileOut(s, src, g));
       ctx.emit('network/pickedUp', { site: src, good: s.goods[g]!, amount: 1 });
-      // The last of a torn-down building's pile: the site goes.
-      if (s.sAlive[src] === 2 && sum(s.sPile[src]!) <= 0) removeSite(s, ctx, src);
       s.pState[p] = Porter.Carry;
+      // The last of a torn-down building's pile: the site goes (after the porter counts as carrying, or it would be sent home).
+      if (s.sAlive[src] === 2 && sum(s.sPile[src]!) <= 0) removeSite(s, ctx, src);
       const dest = s.pDest[p]!;
       if (s.pDestKind[p] === DEST_DEPOT) {
         setPath(s, p, pathToDepot(s, ctx, s.pTile[p]!, dest));
@@ -3405,6 +3416,11 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
         leave: (col, row, goods, days) => leaveGoods(s, ctx, col, row, goods, days),
       } satisfies StoreroomService,
     };
+  },
+
+  /** Until 2026-12-27 each torn-down building left a unit in `dIncoming` that nobody carried. */
+  upgrade(s) {
+    s.dIncoming = unitsOnTheWay(s);
   },
 
   tick(s, ctx) {

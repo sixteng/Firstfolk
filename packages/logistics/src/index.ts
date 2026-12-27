@@ -11,6 +11,7 @@ export {
 export {
   logisticsModule,
   Porter,
+  unitsOnTheWay,
   Rule,
   type RuleName,
   type DepotSnapshot,
