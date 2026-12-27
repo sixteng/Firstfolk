@@ -1,5 +1,5 @@
 {
-  "$note": "The game's sounds. sounds: each name's takes (files in mods/base/sounds; a play picks one), volume 0..1, varyPercent = how far the pitch strays each time, gapMs = plays closer together than this are dropped. alerts: the sound of a new line in the alert list or message log by how serious it is, and byId for alerts with a sound of their own (these win over all others); quietSeconds = an alert that was gone for less than this comes back silently. loop = the part of the file (seconds) that repeats, for sounds that go on. work: which job makes which sound (by building type), clips for animations that sound the same whoever plays them (fights; heard before work), chance for sounds that don't come every time (animals), where in each animation the tool strikes (0..1), from which zoom it is heard, and how many workers at once. nature: how loud each sound is up close (near) and from high above (far), what must be in view (of: water or trees), between which hours, how loud by season, and everySeconds for calls now and then. music: quiet before the first tune and between tunes, and the moods: the first one that fits (by hour, season, or a danger in the alert list) says which tunes; a danger's music cuts in and lasts holdSeconds past its alert. Tunes are marked music, so they load only when they play. Where each file comes from: mods/base/sounds/CREDITS.md.",
+  "$note": "The game's sounds. sounds: each name's takes (files in mods/base/sounds; a play picks one), volume 0..1, varyPercent = how far the pitch strays each time, gapMs = plays closer together than this are dropped. alerts: the sound of a new line in the alert list or message log by how serious it is, and byId for alerts with a sound of their own (these win over all others); quietSeconds = an alert that was gone for less than this comes back silently. loop = the part of the file (seconds) that repeats, for sounds that go on. work: which job makes which sound (by building type), clips for animations that sound the same whoever plays them (fights; heard before work), chance for sounds that don't come every time (animals), where in each animation the tool strikes (0..1), from which zoom it is heard, and how many workers at once. nature: how loud each sound is up close (near) and from high above (far), what must be in view (of: water or trees), between which hours, how loud by season, how weather (rain, snowfall, wind) changes it from calm to full, and everySeconds for calls now and then. thunder: the clap of a near and a far strike, how much later and softer the farthest is. music: quiet before the first tune and between tunes, and the moods: the first one that fits (by hour, season, or a danger in the alert list) says which tunes; a danger's music cuts in and lasts holdSeconds past its alert. Tunes are marked music, so they load only when they play. Where each file comes from: mods/base/sounds/CREDITS.md.",
   "sounds": {
     "click": {
       "files": ["click-0.mp3", "click-1.mp3", "click-2.mp3", "click-3.mp3", "click-4.mp3"],
@@ -65,6 +65,9 @@
     "water": { "files": ["water.mp3"], "volume": 0.4, "loop": { "from": 0.2, "to": 6.2 } },
     "birds": { "files": ["birds.mp3"], "volume": 0.45, "loop": { "from": 0.2, "to": 25.2 } },
     "crickets": { "files": ["crickets.mp3"], "volume": 0.35, "loop": { "from": 0.2, "to": 9.2 } },
+    "rain": { "files": ["rain.mp3"], "volume": 0.5, "loop": { "from": 0.2, "to": 12.2 } },
+    "thunder-near": { "files": ["thunder-near.mp3"], "volume": 0.9, "varyPercent": 12 },
+    "thunder-far": { "files": ["thunder-far.mp3"], "volume": 0.9, "varyPercent": 15 },
     "bird-call": {
       "files": ["bird-0.mp3", "bird-1.mp3", "bird-2.mp3", "bird-3.mp3"],
       "volume": 0.35,
@@ -133,8 +136,22 @@
     "zoom": { "near": 2.5, "far": 0.3 },
     "fullShare": 0.3,
     "paused": 0.5,
+    "thunder": {
+      "near": "thunder-near",
+      "far": "thunder-far",
+      "farFrom": 0.4,
+      "delaySeconds": 4,
+      "farLevel": 0.35
+    },
     "sounds": [
-      { "sound": "wind", "near": 0.4, "far": 1, "seasons": { "spring": 0.7, "summer": 0.5, "autumn": 0.9 } },
+      {
+        "sound": "wind",
+        "near": 0.4,
+        "far": 1,
+        "seasons": { "spring": 0.7, "summer": 0.5, "autumn": 0.9 },
+        "weather": [{ "by": "wind", "calm": 0.57, "full": 2 }]
+      },
+      { "sound": "rain", "near": 1, "far": 0, "weather": [{ "by": "rain", "calm": 0, "full": 1 }] },
       { "sound": "water", "near": 1, "far": 0.15, "of": "water", "seasons": { "winter": 0.5 } },
       {
         "sound": "birds",
@@ -142,7 +159,8 @@
         "far": 0.1,
         "of": "trees",
         "hours": [5.5, 19],
-        "seasons": { "summer": 0.8, "autumn": 0.4, "winter": 0 }
+        "seasons": { "summer": 0.8, "autumn": 0.4, "winter": 0 },
+        "weather": [{ "by": "rain", "calm": 1, "full": 0 }]
       },
       {
         "sound": "bird-call",
@@ -151,6 +169,7 @@
         "of": "trees",
         "hours": [5, 20],
         "seasons": { "autumn": 0.5, "winter": 0 },
+        "weather": [{ "by": "rain", "calm": 1, "full": 0 }],
         "everySeconds": [8, 25]
       },
       {
@@ -158,9 +177,18 @@
         "near": 0.8,
         "far": 0.1,
         "hours": [20.5, 4],
-        "seasons": { "spring": 0.4, "autumn": 0.4, "winter": 0 }
+        "seasons": { "spring": 0.4, "autumn": 0.4, "winter": 0 },
+        "weather": [{ "by": "rain", "calm": 1, "full": 0 }]
       },
-      { "sound": "owl", "near": 1, "far": 0.2, "of": "trees", "hours": [21, 4.5], "everySeconds": [20, 60] }
+      {
+        "sound": "owl",
+        "near": 1,
+        "far": 0.2,
+        "of": "trees",
+        "hours": [21, 4.5],
+        "weather": [{ "by": "rain", "calm": 1, "full": 0 }],
+        "everySeconds": [20, 60]
+      }
     ]
   },
   "alerts": {

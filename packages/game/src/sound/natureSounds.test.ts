@@ -33,7 +33,7 @@ function listen(place: typeof noon, zoom: number, paused = false) {
 describe('nature sounds', () => {
   it('has wind that grows as you zoom out and in winter', () => {
     expect(listen(noon, FAR).loops['wind']).toBeGreaterThan(listen(noon, NEAR).loops['wind']!);
-    expect(listen({ ...noon, season: 'winter' }, FAR).loops['wind']).toBe(1);
+    expect(listen({ ...noon, season: 'winter' }, FAR).loops['wind']).toBeCloseTo(1);
   });
 
   it('has water and birds only where water and woods are in view', () => {
@@ -56,6 +56,47 @@ describe('nature sounds', () => {
     expect(listen({ ...noon, season: 'winter', trees: 1 }, NEAR).count).toBe(0);
   });
 
+  it('rains over the birds and crickets, and storms louder than a calm day', () => {
+    const wood = { ...noon, trees: 0.5 };
+    const storm = { ...wood, rain: 1, wind: 1 };
+    expect(listen(wood, NEAR).loops['rain']).toBe(0);
+    expect(listen(storm, NEAR).loops).toMatchObject({ rain: 1, birds: 0 });
+    expect(listen(storm, NEAR).count).toBe(0);
+    expect(listen({ ...night, rain: 1 }, NEAR).loops['crickets']).toBe(0);
+    expect(listen(storm, NEAR).loops['wind']).toBeGreaterThan(1.8 * listen(wood, NEAR).loops['wind']!);
+    // From high above no rain is drawn.
+    expect(listen(storm, FAR).loops['rain']).toBe(0);
+  });
+
+  it('thunders after each lightning, later and softer the farther it struck', () => {
+    const heard: { sound: string; at: number; level: number }[] = [];
+    let now = 0;
+    const nature = createNatureSounds(
+      rules,
+      { play: (sound, { level }) => heard.push({ sound, at: now, level }), setLoop: () => {} },
+      () => 0.5,
+    );
+    const pass = (count: number, distance: number, zoom = NEAR) => {
+      for (const until = now + 6; now < until; now += 0.25)
+        nature.update({ ...noon, lightning: { count, distance } }, zoom, false, now);
+    };
+    // Strikes from before the first look are over.
+    pass(5, 0);
+    expect(heard).toEqual([]);
+    pass(6, 0);
+    pass(7, 1);
+    expect(heard).toEqual([
+      { sound: 'thunder-near', at: 6, level: 1 },
+      { sound: 'thunder-far', at: 16, level: 0.35 },
+    ]);
+    pass(8, 0, FAR);
+    nature.hush();
+    pass(9, 0);
+    // A new renderer counts from 0 again.
+    pass(0, 0);
+    expect(heard).toHaveLength(2);
+  });
+
   it('is quieter while paused, and silent when hushed', () => {
     const paused = listen(noon, FAR, true);
     expect(paused.loops['wind']).toBeCloseTo(listen(noon, FAR).loops['wind']! / 2);
@@ -72,6 +113,7 @@ describe('nature sounds', () => {
 
   it('names only sounds of the list, looping ones for what goes on', () => {
     const sounds: Record<string, { files: string[]; loop?: object }> = list.sounds;
+    expect(Object.keys(sounds)).toEqual(expect.arrayContaining([rules.thunder.near, rules.thunder.far]));
     for (const s of rules.sounds) expect(!!sounds[s.sound]!.loop).toBe(!s.everySeconds);
   });
 });

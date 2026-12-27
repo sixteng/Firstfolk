@@ -1,6 +1,23 @@
 import type { Surroundings } from '@game/renderer';
 import { zoomShare, type PlayAt } from './workSounds';
 
+export interface WeatherEffect {
+  by: 'rain' | 'snowfall' | 'wind';
+  calm: number;
+  full: number;
+}
+
+/** A clap after each lightning, by how far off it struck. */
+export interface ThunderRules {
+  /** The sound of a strike nearer than `farFrom` (0..1), and of one farther off. */
+  near: string;
+  far: string;
+  farFrom: number;
+  /** The clap of the farthest strike comes this much later, and is this loud. */
+  delaySeconds: number;
+  farLevel: number;
+}
+
 /** One sound of nature. Data: `nature` in mods/base/sounds.json. */
 export interface NatureSound {
   sound: string;
@@ -13,6 +30,8 @@ export interface NatureSound {
   hours?: readonly number[];
   /** Loudness by season, for seasons where it isn't 1. */
   seasons?: Readonly<Record<string, number>>;
+  /** How the weather changes it: from `calm` times as loud with none of it to `full` times with all of it. */
+  weather?: readonly WeatherEffect[];
   /** A call now and then, this many seconds apart (at least, at most), instead of a sound that goes on. */
   everySeconds?: readonly number[];
 }
@@ -24,6 +43,7 @@ export interface NatureRules {
   fullShare: number;
   /** Loudness while the game is paused. */
   paused: number;
+  thunder: ThunderRules;
   sounds: readonly NatureSound[];
 }
 
@@ -45,7 +65,8 @@ export function natureLevel(s: NatureSound, rules: NatureRules, place: Surroundi
     (s.far + (s.near - s.far) * close) *
     Math.sqrt(share) *
     hourShare(place.hour, s.hours) *
-    (s.seasons?.[place.season] ?? 1)
+    (s.seasons?.[place.season] ?? 1) *
+    (s.weather ?? []).reduce((all, w) => all * (w.calm + (w.full - w.calm) * place[w.by]), 1)
   );
 }
 
@@ -66,8 +87,32 @@ export function createNatureSounds(
 ): NatureSounds {
   /** When each call sounds next. */
   const next = new Map<NatureSound, number>();
+  /** Lightning seen so far, or null before the first look: what struck before then is not heard. */
+  let strikes: number | null = null;
+  let claps: { at: number; distance: number }[] = [];
+
+  function thunder({ lightning }: Surroundings, near: number, now: number): void {
+    const { count, distance } = lightning;
+    if (strikes !== null && count > strikes)
+      claps.push({ at: now + distance * rules.thunder.delaySeconds, distance });
+    strikes = count;
+    const { farFrom, farLevel } = rules.thunder;
+    for (const c of claps) {
+      const level = near * (1 - (1 - farLevel) * c.distance);
+      if (now >= c.at && level > FAINT)
+        audio.play(c.distance < farFrom ? rules.thunder.near : rules.thunder.far, {
+          level,
+          pan: random() - 0.5,
+        });
+    }
+    claps = claps.filter((c) => now < c.at);
+  }
+
   return {
     update(place, zoom, paused, now) {
+      // From high above no storm is drawn, so none is heard.
+      const close = zoomShare(zoom, rules.zoom.far, rules.zoom.near);
+      thunder(place, Math.sqrt(close) * (paused ? rules.paused : 1), now);
       for (const s of rules.sounds) {
         const level = natureLevel(s, rules, place, zoom) * (paused ? rules.paused : 1);
         if (!s.everySeconds) {
@@ -83,6 +128,8 @@ export function createNatureSounds(
       }
     },
     hush() {
+      strikes = null;
+      claps = [];
       for (const s of rules.sounds) if (!s.everySeconds) audio.setLoop(s.sound, 0);
     },
   };

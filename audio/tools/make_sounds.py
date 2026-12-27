@@ -128,14 +128,15 @@ def main(pack, out):
     music(save)
     fight_sounds(take, level, save)
     animal_sounds(read, save)
+    weather_sounds(read, save)
 
 
 def ends(x, fade_in=0.004, fade_out=0.03):
     """Without a click at either end."""
     x = x.copy()
     a, b = int(fade_in * SR), int(fade_out * SR)
-    x[:a] *= np.linspace(0, 1, a)
-    x[-b:] *= np.linspace(1, 0, b)
+    x[:a] = (x[:a].T * np.linspace(0, 1, a)).T
+    x[-b:] = (x[-b:].T * np.linspace(1, 0, b)).T
     return x
 
 
@@ -182,15 +183,15 @@ def loop(x, length, over=1.5, margin=0.2):
     return np.concatenate([ring[-m:], ring, ring[:m]])
 
 
-def nature_sounds(read, save):
-    def wide(ring_of):
-        """Stereo from mono: the other ear hears the same place half a loop later."""
-        y = ring_of
-        m = int(round(0.2 * SR))
-        ring = y[m:-m]
-        other = np.roll(ring, len(ring) // 2)
-        return np.stack([y, np.concatenate([other[-m:], other, other[:m]])], 1)
+def wide(y, margin=0.2):
+    """Stereo from a mono `loop`: the other ear hears the same place half a loop later."""
+    m = int(round(margin * SR))
+    ring = y[m:-m]
+    other = np.roll(ring, len(ring) // 2)
+    return np.stack([y, np.concatenate([other[-m:], other, other[:m]])], 1)
 
+
+def nature_sounds(read, save):
     save("wind", wide(loop(filt(read("opengameart/wind-4"), "low", 2500), 12)))
     save("water", wide(loop(filt(read("opengameart/water_flow-3"), "high", 200), 6, over=0.8)))
     # Two mornings in the woods end to end, without the rumble of the air.
@@ -393,6 +394,30 @@ def fight_sounds(take, level, save):
         grass = level(take(f"footstep_grass_00{i}"), 0.35)
         fall = [(0, level(knees, 0.4)), (0.14, level(rest, 0.6)), (0.14, slap), (0.14, grass)]
         save(f"body-{i}", ends(mix(0.8, fall), 0.002, 0.1))
+
+
+def weather_sounds(read, save):
+    save("rain", wide(loop(filt(read("opengameart/rain-1"), "high", 150), 12)))
+    clap = read("opengameart/thunder-1")
+    clap = clap / abs(clap).max()
+    # The sharp crack of a strike close by, then the recording, whose rumble rolls on in the hills.
+    t = seconds(0.5)
+    crack = filt(rng.normal(size=len(t)), "high", 900) * np.exp(-t / 0.05)
+    first = int(np.argmax(abs(clap) > 0.2) / SR * 1000) / 1000
+    near = mix(6.5, [(0, 0.25 * crack / abs(crack).max()), (0, clap[int(first * SR) :])])
+    save("thunder-near", ends(rolling(near, 1.0), 0.002, 1.5))
+    save("thunder-far", ends(rolling(filt(mix(7, [(0, clap)]), "low", 420), 2.5), 0.3, 2))
+
+
+def rolling(x, amount):
+    """Echoes off far hills: a long dark tail, different in each ear."""
+    t = seconds(4)
+    out = []
+    for _ in "lr":
+        slow = np.interp(t, np.arange(0, 4.5, 0.25), rng.uniform(0.2, 1, 18))  # it swells and sinks
+        tail = filt(rng.normal(size=len(t)), "low", 500) * np.exp(-t / 1.1) * slow
+        out.append(x + amount * fftconvolve(x, tail / np.sqrt((tail**2).sum()))[: len(x)])
+    return np.stack(out, 1)
 
 
 def animal_sounds(read, save):
