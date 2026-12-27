@@ -742,6 +742,7 @@ function startGame(
       if (perf.visible && lastFrameAt > 0) {
         perf.frame(now - lastFrameAt, performance.now() - renderStart, r.frameStats());
       }
+      sound.frame(r, clockPaused);
       lastFrameAt = now;
       requestAnimationFrame(frame);
     };

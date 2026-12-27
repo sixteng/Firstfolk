@@ -152,7 +152,9 @@ packages/
   audio/     Named sounds from a data list (takes, volume, pitch variation), played
              through Web Audio. Knows nothing about the game; never simulation state.
              The game's list is mods/base/sounds.json, its wiring packages/game/src/sound,
-             its files are made by audio/tools/make_sounds.py.
+             its files are made by audio/tools/make_sounds.py. Workers sound as their
+             tools strike and nature follows what the view shows (`work` and `nature`
+             in the list; packages/game/src/sound): never more than is on screen.
   renderer/  Renderer interface and the three.js implementation: terrain with
              worn paths, buildings with construction stages, porters and their
              goods, doorstep piles, seasons, day/night, the logistics map.

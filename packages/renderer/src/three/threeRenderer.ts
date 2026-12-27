@@ -17,6 +17,7 @@ import type {
   MapImage,
   Renderer,
   RendererOptions,
+  SeenWorker,
   ViewOverrides,
 } from '../renderer';
 import { TilePaths } from './tilePaths';
@@ -125,6 +126,8 @@ function castsShadow(model: Model, items: number[]): boolean {
 const SHADOW_ZOOM = 0.7;
 /** Below this zoom the logistics map replaces settlers and buildings. */
 const MAP_ZOOM = 0.4;
+/** `surroundings` looks at this many tiles across the view, and as many down it. */
+const SAMPLES = 12;
 /** Most detailed chunks kept loaded; the farthest go first. */
 const MAX_LOADED_CHUNKS = 110;
 /** Chunks whose trees are rebuilt per frame after a model or season change. */
@@ -1266,6 +1269,35 @@ export async function createThreeRenderer(
     viewSize() {
       const height = VIEW_HEIGHT / camera.zoom;
       return { width: (height * aspect) / HEX_RADIUS, depth: height / depthForeshortening / HEX_RADIUS };
+    },
+
+    workersInView() {
+      const seen: SeenWorker[] = [];
+      for (const w of entities.atWork) {
+        position.set(w.x, w.y, w.z).project(camera);
+        const { x, y } = position;
+        if (Math.abs(x) <= 1 && Math.abs(y) <= 1)
+          seen.push({ id: w.id, job: w.job, clip: w.clip, phase: w.phase, x, y });
+      }
+      return seen;
+    },
+
+    surroundings() {
+      const { hour, season } = skyAt(frame?.time, overrides, 0);
+      const { width, depth } = api.viewSize();
+      let water = 0;
+      let trees = 0;
+      for (let i = 0; i < SAMPLES * SAMPLES; i++) {
+        const x = target.x + (((i % SAMPLES) + 0.5) / SAMPLES - 0.5) * width * HEX_RADIUS;
+        const z = target.z + ((Math.floor(i / SAMPLES) + 0.5) / SAMPLES - 0.5) * depth * HEX_RADIUS;
+        const { col, row } = worldToOffset(x, z, HEX_RADIUS);
+        const inside = col >= 0 && row >= 0 && col < widthChunks * CHUNK_SIZE;
+        const t = inside ? tileOf(col, row) : null;
+        if (!t) continue;
+        if ((waterDepth[t.data.terrain?.[t.i] ?? 0] ?? 0) > 0) water++;
+        else if ((t.data.trees?.[t.i] ?? 0) > 0) trees++;
+      }
+      return { hour, season, water: water / SAMPLES ** 2, trees: trees / SAMPLES ** 2 };
     },
 
     mapImage() {

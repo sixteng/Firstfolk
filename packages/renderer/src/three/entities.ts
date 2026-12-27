@@ -293,6 +293,18 @@ interface PlacedExtension {
   working: boolean;
 }
 
+/** A worker or builder drawn at their work this frame, in world units. */
+export interface DrawnWorker {
+  /** The building they work at or on. */
+  id: number;
+  job: string;
+  clip: string;
+  phase: number;
+  x: number;
+  y: number;
+  z: number;
+}
+
 /** A building as laid out by the last refill, for the per-frame part (life, workers, builders). */
 interface Placed {
   standing: Standing;
@@ -336,6 +348,8 @@ export class Entities {
   private standModels = -1;
   /** Milliseconds the last `draw` spent laying out buildings (0 when nothing changed) and on settlers. */
   readonly timing = { buildings: 0, effects: 0, settlers: 0 };
+  /** Who was drawn at work in the last frame. */
+  readonly atWork: DrawnWorker[] = [];
   private readonly settlers: Settlers;
   private readonly walkers = new Map<number, Walker>();
   private fallen: Fallen[] = [];
@@ -1040,13 +1054,16 @@ export class Entities {
     const side = ((look & 7) - 3.5) * 0.08;
     const x = spot.x + Math.cos(site.yaw) * side;
     const z = spot.z - Math.sin(site.yaw) * side;
+    const y = this.groundAt(x, z);
+    const phase = now / 1000 / this.settlers.loop(clip).seconds + (look & 1023) * 0.01;
+    this.atWork.push({ id: b.id, job: 'builder', clip, phase, x, y, z });
     this.settlers.add({
       x,
-      y: this.groundAt(x, z),
+      y,
       z,
       yaw: site.yaw + Math.PI,
       clip,
-      phase: now / 1000 / this.settlers.loop(clip).seconds + (look & 1023) * 0.01,
+      phase,
       look,
       role: 'worker',
       hat: job.hat,
@@ -1099,6 +1116,7 @@ export class Entities {
     this.models.begin();
     this.goods.begin();
     this.settlers.begin();
+    this.atWork.length = 0;
     if (f && !map) {
       for (const p of this.placed) {
         if (p.finished) {
@@ -1468,12 +1486,16 @@ export class Entities {
     const atWork = () => {
       if (!b.working) return;
       const dress = workDress(job);
+      const { x, z } = work;
+      const y = this.groundAt(x, z);
+      const phase = now / 1000 / this.settlers.loop(dress.clip).seconds + (look & 1023) * 0.01;
+      this.atWork.push({ id: b.id, job: b.type, clip: dress.clip, phase, x, y, z });
       this.settlers.add({
-        x: work.x,
-        y: this.groundAt(work.x, work.z),
-        z: work.z,
+        x,
+        y,
+        z,
         yaw: work.yaw,
-        phase: now / 1000 / this.settlers.loop(dress.clip).seconds + (look & 1023) * 0.01,
+        phase,
         look,
         role: 'worker',
         ...dress,

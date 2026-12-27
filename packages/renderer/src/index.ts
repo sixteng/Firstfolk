@@ -10,6 +10,8 @@ export type {
   MapImage,
   Renderer,
   RendererOptions,
+  SeenWorker,
+  Surroundings,
   ViewOverrides,
 } from './renderer';
 export { BORDER_CASING, BORDER_COLOUR } from './three/borders';

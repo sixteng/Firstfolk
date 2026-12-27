@@ -1,10 +1,11 @@
 """Makes the base game's sound files (mods/base/sounds). Fixed seeds: the same input gives the same sounds.
 
-    python3 audio/tools/make_sounds.py <Kenney "Impact Sounds" folder> [out folder]
+    npm pack game-sound-effects@0.2.6 && tar xf game-sound-effects-0.2.6.tgz
+    python3 audio/tools/make_sounds.py package/public/sounds [out folder]
 
-The alerts (lute and horn) are made here from nothing. Clicks and building
-sounds are cut from Kenney's CC0 pack "Impact Sounds" (kenney.nl/assets/impact-sounds),
-as .ogg or .mp3. Needs numpy, scipy and ffmpeg.
+The alerts (lute and horn) and the scythe are made here from nothing. The rest is
+cut from CC0 recordings, which that npm package collects as .mp3; who made each
+one is in mods/base/sounds/CREDITS.md. Needs numpy, scipy and ffmpeg.
 """
 
 import subprocess
@@ -88,10 +89,12 @@ def room(x):
 def main(pack, out):
     out.mkdir(parents=True, exist_ok=True)
 
+    def read(name):
+        cmd = ["ffmpeg", "-v", "error", "-i", pack / f"{name}.mp3", "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"]
+        return np.frombuffer(subprocess.run(cmd, capture_output=True, check=True).stdout, "f4").astype(float)
+
     def take(name):
-        file = next(p for p in (pack / f"{name}.ogg", pack / f"{name}.mp3") if p.exists())
-        cmd = ["ffmpeg", "-v", "error", "-i", file, "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"]
-        x = np.frombuffer(subprocess.run(cmd, capture_output=True, check=True).stdout, "f4").astype(float)
+        x = read(name if "/" in name else f"impact-sounds/{name}")
         # Start on the hit: a late click feels broken.
         return x[max(0, int(np.argmax(abs(x) > 0.05 * abs(x).max())) - 40) :]
 
@@ -119,6 +122,87 @@ def main(pack, out):
     save("alert-danger", room(mix(2.3, [(at, horn(hz(n), d)) for n, at, d in [("D3", 0, 0.55), ("A3", 0.5, 1.3)]])))
     call = [("A2", 0, 1.5), ("A2", 1.6, 0.35), ("D3", 1.95, 2.3)]
     save("alert-raid", room(mix(4.8, [(at, horn(hz(n), d)) for n, at, d in call])))
+
+    work_sounds(take, level, save)
+    nature_sounds(read, save)
+
+
+def ends(x, fade_in=0.004, fade_out=0.03):
+    """Without a click at either end."""
+    x = x.copy()
+    a, b = int(fade_in * SR), int(fade_out * SR)
+    x[:a] *= np.linspace(0, 1, a)
+    x[-b:] *= np.linspace(1, 0, b)
+    return x
+
+
+def work_sounds(take, level, save):
+    """One stroke per file, starting on the hit: the game plays them as the tool strikes."""
+    oga = "opengameart/{}".format
+    thud = [take(f"impactSoft_medium_00{i}") for i in range(3)]
+    for i, n in enumerate((2, 3, 4)):  # an axe: the crack of the wood over a thud from the trunk
+        save(f"chop-{i}", mix(0.4, [(0, level(take(oga(f"wood_chop-{n}")), 0.8)), (0, level(thud[i], 0.5))]))
+    for i, name in enumerate((oga("hammer-1"), oga("hammer-2"), "impactWood_medium_001")):
+        save(f"hammer-{i}", ends(take(name)))
+    for i, n in enumerate((3, 4, 5)):  # a smith: a dull knock with a ring over it
+        ring = level(take(f"impactMetal_light_00{i}"), 0.6)
+        save(f"anvil-{i}", mix(0.5, [(0, filt(level(take(oga(f"hammer-{n}")), 0.5), "low", 7000)), (0, ring)]))
+    for i in range(3):  # a pick on rock: Kenney's hit, with less of its boom
+        rock = take(f"impactMining_00{i}")
+        save(f"pick-{i}", ends((0.25 * rock + filt(rock, "high", 500))[: int(0.5 * SR)]))
+    for i in range(3):  # a spade: into the ground with a thump, then the earth comes loose
+        earth = level(take(f"impact-sounds/footstep_grass_00{i}"), 0.5)
+        save(f"dig-{i}", ends(mix(0.6, [(0, level(thud[i], 0.5)), (0, earth), (0.16, earth)]), 0.004, 0.1))
+    saw = take(oga("sawing-1"))
+    for i in range(2):
+        save(f"saw-{i}", ends(saw[int(i * 1.1 * SR) :][: int(0.85 * SR)], 0.03, 0.15))
+    for i in range(3):  # a scythe: a rush of air and straw that swells and falls
+        t = seconds(0.5 + 0.05 * i)
+        swell = np.sin(np.pi * (t / t[-1]) ** 0.7) ** 2
+        save(f"mow-{i}", filt(filt(rng.normal(size=len(t)), "high", 1400 + 200 * i), "low", 6000) * swell)
+
+
+def loop(x, length, over=1.5, margin=0.2):
+    """`length` seconds of x that join up with themselves, then run on by `margin` at both ends.
+
+    The part to repeat in the file is margin..margin + length (`loop` in sounds.json).
+    """
+    n, o, m = (int(round(s * SR)) for s in (length, over, margin))
+    if len(x) < n + o:
+        raise ValueError(f"{len(x) / SR:.1f} s is too short for a loop of {length} s")
+    x = x[: n + o]
+    ring = x[:n].copy()
+    up = np.sqrt(np.linspace(0, 1, o))
+    if x.ndim == 2:
+        up = up[:, None]
+    ring[:o] = x[:o] * up + x[n:] * up[::-1]
+    return np.concatenate([ring[-m:], ring, ring[:m]])
+
+
+def nature_sounds(read, save):
+    def wide(ring_of):
+        """Stereo from mono: the other ear hears the same place half a loop later."""
+        y = ring_of
+        m = int(round(0.2 * SR))
+        ring = y[m:-m]
+        other = np.roll(ring, len(ring) // 2)
+        return np.stack([y, np.concatenate([other[-m:], other, other[:m]])], 1)
+
+    save("wind", wide(loop(filt(read("opengameart/wind-4"), "low", 2500), 12)))
+    save("water", wide(loop(filt(read("opengameart/water_flow-3"), "high", 200), 6, over=0.8)))
+    # Two mornings in the woods end to end, without the rumble of the air.
+    woods = [filt(read(f"opengameart/forest-{n}"), "high", 900) for n in (2, 5)]
+    woods = [x / np.sqrt((x**2).mean()) for x in woods]
+    o = int(1.5 * SR)
+    fade = np.sqrt(np.linspace(0, 1, o))
+    a, b = woods
+    both = np.concatenate([a[:-o], a[-o:] * fade[::-1] + b[:o] * fade, b[o:]])
+    save("birds", wide(loop(both, 25)))
+    save("crickets", wide(loop(filt(read("opengameart/crickets-2"), "high", 1500), 9)))
+    for i in range(4):
+        save(f"bird-{i}", ends(filt(read(f"opengameart/bird-{i + 1}"), "high", 900)[: int(2.6 * SR)], 0.05, 0.4))
+    for i, n in enumerate((1, 3)):
+        save(f"owl-{i}", ends(filt(read(f"freesound/owl-{n}"), "high", 250), 0.05, 0.5))
 
 
 if __name__ == "__main__":

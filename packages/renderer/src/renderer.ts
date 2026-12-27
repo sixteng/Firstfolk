@@ -257,6 +257,30 @@ export interface FrameStats {
   counts: { buildings: number; walkers: number; chunks: number };
 }
 
+/** A worker or builder seen at work in the last frame. */
+export interface SeenWorker {
+  /** The building they work at or on. */
+  id: number;
+  /** Building type, or `builder`. */
+  job: string;
+  /** The animation they play, and how many rounds of it they have done (the fraction is where in it they are). */
+  clip: string;
+  phase: number;
+  /** Where on the canvas: -1..1 from left to right and from bottom to top. */
+  x: number;
+  y: number;
+}
+
+/** What kind of place and time the view shows. */
+export interface Surroundings {
+  /** Hour of the day, 0..24. */
+  hour: number;
+  season: string;
+  /** How much of the view is water, and how much is wooded, 0..1. */
+  water: number;
+  trees: number;
+}
+
 /**
  * Draws the game. Reads snapshots only, never changes game state: anything the
  * player does goes to the simulation as a command. Any implementation (three.js
@@ -290,6 +314,10 @@ export interface Renderer {
   camera(): { col: number; row: number; zoom: number };
   /** How much ground the view covers, in world units at hex radius 1 (as `offsetToWorld`). */
   viewSize(): { width: number; depth: number };
+  /** Workers on the canvas in the last frame, for their sounds. Nobody in the logistics map, which draws no settlers. */
+  workersInView(): SeenWorker[];
+  /** The place and time in view, for the sounds of nature. */
+  surroundings(): Surroundings;
   /** The map from above, for the minimap; null before the first snapshot. */
   mapImage(): MapImage | null;
   /** Debug overlays by name, and whether each is on. */

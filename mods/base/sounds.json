@@ -1,5 +1,5 @@
 {
-  "$note": "The game's sounds. sounds: each name's takes (files in mods/base/sounds; a play picks one), volume 0..1, varyPercent = how far the pitch strays each time, gapMs = plays closer together than this are dropped. alerts: the sound of a new line in the alert list or message log by how serious it is, and byId for alerts with a sound of their own (these win over all others); quietSeconds = an alert that was gone for less than this comes back silently. Where each file comes from: mods/base/sounds/CREDITS.md.",
+  "$note": "The game's sounds. sounds: each name's takes (files in mods/base/sounds; a play picks one), volume 0..1, varyPercent = how far the pitch strays each time, gapMs = plays closer together than this are dropped. alerts: the sound of a new line in the alert list or message log by how serious it is, and byId for alerts with a sound of their own (these win over all others); quietSeconds = an alert that was gone for less than this comes back silently. loop = the part of the file (seconds) that repeats, for sounds that go on. work: which job makes which sound (by building type), where in each animation the tool strikes (0..1), from which zoom it is heard, and how many workers at once. nature: how loud each sound is up close (near) and from high above (far), what must be in view (of: water or trees), between which hours, how loud by season, and everySeconds for calls now and then. Where each file comes from: mods/base/sounds/CREDITS.md.",
   "sounds": {
     "click": {
       "files": ["click-0.mp3", "click-1.mp3", "click-2.mp3", "click-3.mp3", "click-4.mp3"],
@@ -13,7 +13,111 @@
     "alert-good": { "files": ["alert-good.mp3"], "volume": 0.6 },
     "alert-warn": { "files": ["alert-warn.mp3"], "volume": 0.6 },
     "alert-danger": { "files": ["alert-danger.mp3"], "volume": 0.6 },
-    "alert-raid": { "files": ["alert-raid.mp3"], "volume": 0.75 }
+    "alert-raid": { "files": ["alert-raid.mp3"], "volume": 0.75 },
+    "chop": {
+      "files": ["chop-0.mp3", "chop-1.mp3", "chop-2.mp3"],
+      "volume": 0.4,
+      "varyPercent": 7,
+      "gapMs": 60
+    },
+    "hammer": {
+      "files": ["hammer-0.mp3", "hammer-1.mp3", "hammer-2.mp3"],
+      "volume": 0.3,
+      "varyPercent": 6,
+      "gapMs": 60
+    },
+    "anvil": {
+      "files": ["anvil-0.mp3", "anvil-1.mp3", "anvil-2.mp3"],
+      "volume": 0.2,
+      "varyPercent": 3,
+      "gapMs": 60
+    },
+    "pick": {
+      "files": ["pick-0.mp3", "pick-1.mp3", "pick-2.mp3"],
+      "volume": 0.3,
+      "varyPercent": 6,
+      "gapMs": 60
+    },
+    "dig": {
+      "files": ["dig-0.mp3", "dig-1.mp3", "dig-2.mp3"],
+      "volume": 0.35,
+      "varyPercent": 8,
+      "gapMs": 60
+    },
+    "saw": { "files": ["saw-0.mp3", "saw-1.mp3"], "volume": 0.25, "varyPercent": 4, "gapMs": 60 },
+    "mow": { "files": ["mow-0.mp3", "mow-1.mp3", "mow-2.mp3"], "volume": 0.2, "varyPercent": 8, "gapMs": 60 },
+    "wind": { "files": ["wind.mp3"], "volume": 0.5, "loop": { "from": 0.2, "to": 12.2 } },
+    "water": { "files": ["water.mp3"], "volume": 0.4, "loop": { "from": 0.2, "to": 6.2 } },
+    "birds": { "files": ["birds.mp3"], "volume": 0.45, "loop": { "from": 0.2, "to": 25.2 } },
+    "crickets": { "files": ["crickets.mp3"], "volume": 0.35, "loop": { "from": 0.2, "to": 9.2 } },
+    "bird-call": {
+      "files": ["bird-0.mp3", "bird-1.mp3", "bird-2.mp3", "bird-3.mp3"],
+      "volume": 0.35,
+      "varyPercent": 6
+    },
+    "owl": { "files": ["owl-0.mp3", "owl-1.mp3"], "volume": 0.3, "varyPercent": 3 }
+  },
+  "work": {
+    "jobs": {
+      "woodcutter": "chop",
+      "builder": "hammer",
+      "woodworker": "hammer",
+      "sawmill": "saw",
+      "quarry": "pick",
+      "coal-mine": "pick",
+      "iron-mine": "pick",
+      "prospector": "pick",
+      "smelter": "anvil",
+      "toolsmith": "anvil",
+      "weaponsmith": "anvil",
+      "forester": "dig",
+      "clay-pit": "dig",
+      "farm": "mow"
+    },
+    "strikes": {
+      "work": [0.63],
+      "work-hammer": [0.7],
+      "work-prospect": [0.37, 0.87],
+      "work-dig": [0.18],
+      "work-saw": [0.1],
+      "work-mow": [0.1]
+    },
+    "zoom": { "from": 0.6, "full": 2.5 },
+    "voices": 5
+  },
+  "nature": {
+    "zoom": { "near": 2.5, "far": 0.3 },
+    "fullShare": 0.3,
+    "paused": 0.5,
+    "sounds": [
+      { "sound": "wind", "near": 0.4, "far": 1, "seasons": { "spring": 0.7, "summer": 0.5, "autumn": 0.9 } },
+      { "sound": "water", "near": 1, "far": 0.15, "of": "water", "seasons": { "winter": 0.5 } },
+      {
+        "sound": "birds",
+        "near": 0.8,
+        "far": 0.1,
+        "of": "trees",
+        "hours": [5.5, 19],
+        "seasons": { "summer": 0.8, "autumn": 0.4, "winter": 0 }
+      },
+      {
+        "sound": "bird-call",
+        "near": 1,
+        "far": 0.1,
+        "of": "trees",
+        "hours": [5, 20],
+        "seasons": { "autumn": 0.5, "winter": 0 },
+        "everySeconds": [8, 25]
+      },
+      {
+        "sound": "crickets",
+        "near": 0.8,
+        "far": 0.1,
+        "hours": [20.5, 4],
+        "seasons": { "spring": 0.4, "autumn": 0.4, "winter": 0 }
+      },
+      { "sound": "owl", "near": 1, "far": 0.2, "of": "trees", "hours": [21, 4.5], "everySeconds": [20, 60] }
+    ]
   },
   "alerts": {
     "good": "alert-good",

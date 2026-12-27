@@ -1,9 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createAudio, volumeGain, type SoundList } from './audio';
 
+interface Level {
+  gain: { value: number };
+  panner: { pan: { value: number } } | null;
+}
+
 /** A stand-in for the browser's sound: it notes what was started. */
 function setup(sounds: SoundList, { slow = false, missing = '' } = {}) {
-  const started: { file: string; rate: number; volume: number }[] = [];
+  const started: { file: string; rate: number; volume: number; pan: number; from: number }[] = [];
+  const loaded: string[] = [];
+  /** The gains made for each play and loop, in order, as last set. */
+  const gainsMade: { value: number }[] = [];
   const out = { value: 1, setTargetAtTime: (v: number) => void (out.value = v) };
   let gains = 0;
   const context = {
@@ -13,28 +21,35 @@ function setup(sounds: SoundList, { slow = false, missing = '' } = {}) {
     resume: async () => void (context.state = 'running'),
     decodeAudioData: async (b: unknown) => b,
     createGain: () => {
-      const gain = gains++ === 0 ? out : { value: 1 };
-      return { gain, connect: (to: unknown) => to };
+      const made = { value: 1, setTargetAtTime: (v: number) => void (made.value = v) };
+      if (gains > 0) gainsMade.push(made);
+      const node = {
+        gain: gains++ === 0 ? out : made,
+        panner: null as object | null,
+        connect: (to: object) => {
+          if ('pan' in to) node.panner = to;
+          return to;
+        },
+      };
+      return node;
     },
+    createStereoPanner: () => ({ pan: { value: 0 }, connect: (to: unknown) => to }),
     createBufferSource: () => {
       const source = {
         buffer: '',
         playbackRate: { value: 1 },
-        level: { gain: { value: 1 } },
-        connect: (to: { gain: { value: number } }) => ((source.level = to), to),
-        start: () =>
+        level: { gain: { value: 1 }, panner: null } as Level,
+        connect: (to: Level) => (source.level = to),
+        start: (_when = 0, from = 0) =>
           void started.push({
             file: source.buffer,
             rate: source.playbackRate.value,
             volume: source.level.gain.value,
+            pan: source.level.panner?.pan.value ?? 0,
+            from,
           }),
       };
-      return Object.assign(source, {
-        connect: (to: { gain: { value: number } }) => {
-          source.level = to;
-          return Object.assign(to, { connect: () => undefined });
-        },
-      });
+      return source;
     },
   };
   const gestures = new EventTarget();
@@ -47,6 +62,7 @@ function setup(sounds: SoundList, { slow = false, missing = '' } = {}) {
     gestures,
     createContext: () => context as unknown as AudioContext,
     fetchFile: async (url) => {
+      loaded.push(url);
       await gate;
       return url as unknown as ArrayBuffer;
     },
@@ -57,6 +73,8 @@ function setup(sounds: SoundList, { slow = false, missing = '' } = {}) {
   return {
     audio,
     started,
+    loaded,
+    gainsMade,
     out,
     click: async () => {
       gestures.dispatchEvent(new Event('pointerdown'));
@@ -125,6 +143,40 @@ describe('audio', () => {
     expect(t.started.map((s) => s.file)).toEqual(['a']);
     expect(warn).toHaveBeenCalledOnce();
     warn.mockRestore();
+  });
+
+  it('plays a sound softer and to one side when asked', async () => {
+    const t = setup({ tap: { files: ['a'], volume: 0.5 } });
+    await t.click();
+    t.audio.play('tap', { level: 0.5, pan: -0.7 });
+    expect(t.started[0]).toMatchObject({ volume: 0.25, pan: -0.7 });
+  });
+
+  it('loads a loop when it is first heard, starts it once and fades it from then on', async () => {
+    const t = setup({ wind: { files: ['w'], volume: 0.5, loop: { from: 0.1, to: 5 } } });
+    await t.click();
+    t.audio.setLoop('wind', 0);
+    await t.settle();
+    expect(t.loaded).toEqual([]);
+    t.audio.setLoop('wind', 0.8);
+    await t.settle();
+    expect(t.started).toMatchObject([{ file: 'w', volume: 0, from: 0.1 }]);
+    expect(t.gainsMade[0]!.value).toBe(0.4);
+    t.audio.setLoop('wind', 0);
+    t.audio.setLoop('wind', 1);
+    await t.settle();
+    expect(t.gainsMade[0]!.value).toBe(0.5);
+    expect(t.started).toHaveLength(1);
+  });
+
+  it('starts a loop asked for before the first click once it comes', async () => {
+    const t = setup({ wind: { files: ['w'], loop: { from: 0, to: 5 } } });
+    t.audio.setLoop('wind', 1);
+    await t.settle();
+    expect(t.started).toEqual([]);
+    await t.click();
+    await t.settle();
+    expect(t.started).toHaveLength(1);
   });
 
   it('follows the sliders, and plays nothing at zero', async () => {
