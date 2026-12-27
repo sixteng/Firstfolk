@@ -1,8 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { homeMissingText, homeNeedText, homesAlerts, homesHoldBack, levelNeedsText } from './homesText';
+import {
+  homeMissingText,
+  homeNeedText,
+  homesAlerts,
+  homesHoldBack,
+  levelNeedsText,
+  limitLines,
+  limitsOpened,
+} from './homesText';
 
 const name = (good: string) => good.charAt(0).toUpperCase() + good.slice(1);
-const town = { beds: 62, usable: 50, limitedBy: 0, limit: 50, settlers: 50, wanting: 0, missing: [] };
+const town = {
+  beds: 62,
+  usable: 50,
+  limitedBy: 0,
+  limit: 50,
+  limits: [50, 120],
+  settlers: 50,
+  wanting: 0,
+  missing: [],
+};
 
 describe('words for rising needs', () => {
   it('says what a level takes and what a home uses', () => {
@@ -43,6 +60,17 @@ describe('words for rising needs', () => {
     expect(alerts.map((a) => a.text)).toEqual(['3 homes without cloth and bricks', 'No newcomers: homes']);
     // Not even the colour says how long they have.
     expect(alerts[0]!.severity).toBe('warn');
+  });
+
+  it('says how many the homes hold, and what an era changes', () => {
+    expect(limitLines(town, 0)).toEqual(['Room for 50 settlers in level 1 homes']);
+    expect(limitLines({ ...town, limits: [65, 120, 0] }, 2)).toEqual([
+      'Room for 65 settlers in level 1 homes',
+      'Room for 120 settlers in homes up to level 2',
+    ]);
+    const levels = [{ townLimitAfter: [{ milestone: 'rank-hamlet', limit: 65 }] }, {}];
+    expect(limitsOpened(levels, 'rank-hamlet')).toEqual(['room for 65 settlers in level 1 homes']);
+    expect(limitsOpened(levels, 'rank-village')).toEqual([]);
   });
 
   it('says when newcomers wait for clothes', () => {

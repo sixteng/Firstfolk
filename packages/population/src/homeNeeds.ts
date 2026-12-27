@@ -13,6 +13,12 @@ export interface HomeGood {
   days: number;
 }
 
+/** The `limits` from a milestone on. */
+export interface LimitsAfter {
+  milestone: string;
+  limits: number[];
+}
+
 /** Every rule can be switched off by itself: an empty list, or `falls: false`. */
 export interface HomeNeedsConfig {
   /**
@@ -21,6 +27,12 @@ export interface HomeNeedsConfig {
    * missing = no limit. The HQ, trading posts and porters' bunks are level 0.
    */
   limits: number[];
+  /**
+   * Limits that change once the player reaches a milestone ('unlocks/milestone',
+   * e.g. an era's "rank-<id>"), per house level; 0 or missing = as before. A
+   * level without a limit gets none. Of several reached, the last listed wins.
+   */
+  limitsAfter: LimitsAfter[];
   /** Share of its network's settlers who must be clothed, per house level; 0 or missing = any. */
   clothedPercent: number[];
   goods: HomeGood[];
@@ -38,6 +50,7 @@ export interface HomeNeedsConfig {
 
 export const NO_HOME_NEEDS: HomeNeedsConfig = {
   limits: [],
+  limitsAfter: [],
   clothedPercent: [],
   goods: [],
   ahead: 2,
@@ -69,8 +82,16 @@ export const needsOn = (cfg: HomeNeedsConfig): boolean =>
 
 export function checkHomeNeeds(cfg: HomeNeedsConfig): void {
   const whole = (v: unknown, least: number) => Number.isInteger(v) && (v as number) >= least;
-  for (const list of [cfg.limits, cfg.clothedPercent, ...cfg.goods.map((g) => g.amount)])
+  for (const list of [
+    cfg.limits,
+    ...cfg.limitsAfter.map((a) => a.limits),
+    cfg.clothedPercent,
+    ...cfg.goods.map((g) => g.amount),
+  ])
     if (!list.every((v) => whole(v, 0))) throw new Error('homeNeeds lists take whole numbers, 0 or more');
+  for (const a of cfg.limitsAfter)
+    if (typeof a.milestone !== 'string' || a.milestone === '')
+      throw new Error('homeNeeds.limitsAfter: each entry needs a milestone');
   for (const g of cfg.goods)
     if (!whole(g.days, 1)) throw new Error(`homeNeeds: ${g.good} needs days of at least 1`);
   if (!whole(cfg.ahead, 1)) throw new Error('homeNeeds.ahead must be at least 1');
@@ -82,6 +103,17 @@ export function checkHomeNeeds(cfg: HomeNeedsConfig): void {
 /** What a house of `level` with `residents` uses of a good per day; a unit covers `good.days` of these. */
 export const useOf = (g: HomeGood, level: number, residents: number): number =>
   (g.amount[level] ?? 0) * (g.per === 'resident' ? residents : 1);
+
+/** The limits that hold with these milestones reached. */
+export function limitsNow(cfg: HomeNeedsConfig, reached: readonly string[]): number[] {
+  const out = [...cfg.limits];
+  for (const { milestone, limits } of cfg.limitsAfter)
+    if (reached.includes(milestone))
+      limits.forEach((limit, level) => {
+        if (limit > 0 && (out[level] ?? 0) > 0) out[level] = limit;
+      });
+  return out;
+}
 
 export interface TownBeds {
   /** All beds, and those the limits let people live in. */

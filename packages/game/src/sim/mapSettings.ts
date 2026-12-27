@@ -288,7 +288,7 @@ export function rulesConfig(rules: Partial<GameRules> | undefined): ConfigLayer 
   if (!r.risingNeeds)
     layer['population'] = {
       ...layer['population'],
-      homeNeeds: { limits: [], clothedPercent: [], goods: [] },
+      homeNeeds: { limits: [], limitsAfter: [], clothedPercent: [], goods: [] },
     };
   if (r.raiders !== NORMAL_RULES.raiders)
     layer['raiders'] = { startYear: RAIDERS_CHOICES.find((c) => c.id === r.raiders)!.startYear };

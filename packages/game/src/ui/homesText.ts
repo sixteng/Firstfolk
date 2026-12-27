@@ -8,6 +8,8 @@ type GoodName = (good: string) => string;
 export interface LevelNeeds {
   clothedPercent?: number;
   uses?: { good: string; per: 'home' | 'resident'; amount: number; days: number }[];
+  /** Settlers homes up to this level can hold together, once a milestone is reached. */
+  townLimitAfter?: { milestone: string; limit: number }[];
 }
 
 const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
@@ -24,6 +26,24 @@ export function levelNeedsText(needs: LevelNeeds | undefined, goodName: GoodName
     );
   return listed(parts);
 }
+
+/** "65 settlers in level 1 homes": how far homes up to a level (from 0) take the town. */
+export const limitText = (limit: number, level: number): string =>
+  `${limit} settlers in ${level === 0 ? 'level 1 homes' : `homes up to level ${level + 1}`}`;
+
+/** What a milestone does to the limits, a line per level; empty when nothing. */
+export const limitsOpened = (levels: readonly LevelNeeds[], milestone: string): string[] =>
+  levels.flatMap((l, level) =>
+    (l.townLimitAfter ?? [])
+      .filter((a) => a.milestone === milestone)
+      .map((a) => `room for ${limitText(a.limit, level)}`),
+  );
+
+/** Today's limits for the settler count's tooltip: those of the best homes in town and below. */
+export const limitLines = (t: TownHomesInfo, bestLevel: number): string[] =>
+  t.limits.flatMap((limit, level) =>
+    limit > 0 && level <= bestLevel ? [`Room for ${limitText(limit, level)}`] : [],
+  );
 
 /** A need's line in the home's panel. */
 export function homeNeedText(n: HomeNeedSnapshot): string {

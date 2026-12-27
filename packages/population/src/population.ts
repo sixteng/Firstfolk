@@ -20,6 +20,7 @@ import {
   fallOrder,
   needsOn,
   NO_HOME_NEEDS,
+  limitsNow,
   townBeds,
   useOf,
   type HomeNeedsConfig,
@@ -397,7 +398,7 @@ export interface PopulationState {
   /** Settlers who left the settlement for good, and who arrived, since the start. */
   leftTotal: number;
   arrivedTotal: number;
-  /** Milestones some house level waits for that were reached, sorted. Empty unless `levelMilestones` names any. */
+  /** Reached milestones that `levelMilestones` or `homeNeeds.limitsAfter` name, sorted. */
   milestones: string[];
   /** Builders' huts: site → builders kept ready there (they are employed at the hut). Absent until the first. */
   crews?: Map<number, number>;
@@ -468,6 +469,8 @@ export interface TownHomesInfo extends TownBeds {
   settlers: number;
   /** The limit that leaves beds empty, when `limitedBy` is 0 or more. */
   limit: number;
+  /** Settlers homes of each level and below can hold together today (index = level); 0 or missing = no limit. */
+  limits: number[];
   /** Homes that go without something, the goods they miss, and days until the first falls. */
   wanting: number;
   missing: string[];
@@ -669,7 +672,7 @@ function townSize(s: PopulationState): number {
 
 /** Settlers more than the limits on plain homes allow, though they have a bed. */
 function overLimit(s: PopulationState, ctx: Ctx): number {
-  const { beds, usable } = townBeds(bedsByLevel(s, ctx), ctx.config.homeNeeds.limits);
+  const { beds, usable } = townBeds(bedsByLevel(s, ctx), limitsNow(ctx.config.homeNeeds, s.milestones));
   return Math.max(0, Math.min(townSize(s), beds) - usable);
 }
 
@@ -1579,7 +1582,7 @@ function grow(s: PopulationState, ctx: Ctx): void {
   const most = (n: number) => clothesRoom(s, n, ctx);
   const to = newcomersTo(s, most);
   // Beds past the limit on plain homes stay empty.
-  const { usable } = townBeds(bedsByLevel(s, ctx), cfg.homeNeeds.limits);
+  const { usable } = townBeds(bedsByLevel(s, ctx), limitsNow(cfg.homeNeeds, s.milestones));
   const townRoom = usable - townSize(s);
   if (to < 0 || townRoom <= 0) {
     s.growthAcc = 0;
@@ -1891,15 +1894,24 @@ function levelWaits(s: PopulationState, level: number, ctx: Ctx): string | undef
   return name && !s.milestones.includes(name) ? name : undefined;
 }
 
-/** What homes of a level need all the time, and the settlers they take the town to, for the panels. */
+/**
+ * What homes of a level need all the time, and the settlers they take the town
+ * to from the start and from each milestone that changes it, for the panels.
+ */
 function levelNeeds(cfg: PopulationConfig, level: number) {
-  const { limits, clothedPercent, goods } = cfg.homeNeeds;
+  const { limits, limitsAfter, clothedPercent, goods } = cfg.homeNeeds;
+  const later = limits[level]
+    ? limitsAfter.flatMap((a) =>
+        a.limits[level] ? [{ milestone: a.milestone, limit: a.limits[level] }] : [],
+      )
+    : [];
   const clothed = clothedPercent[level] ?? 0;
   const uses = goods
     .filter((g) => (g.amount[level] ?? 0) > 0)
     .map((g) => ({ good: g.good, per: g.per, amount: g.amount[level]!, days: g.days }));
   return {
     ...(limits[level] ? { townLimit: limits[level] } : {}),
+    ...(later.length > 0 ? { townLimitAfter: later } : {}),
     ...(clothed > 0 ? { clothedPercent: clothed } : {}),
     ...(uses.length > 0 ? { uses } : {}),
   };
@@ -1936,7 +1948,8 @@ function needsNow(s: PopulationState, h: number, ctx: Ctx): { needs?: HomeNeedSn
 
 function townHomes(s: PopulationState, falls: number[], ctx: Ctx): TownHomesInfo {
   const cfg = ctx.config.homeNeeds;
-  const beds = townBeds(bedsByLevel(s, ctx), cfg.limits);
+  const limits = limitsNow(cfg, s.milestones);
+  const beds = townBeds(bedsByLevel(s, ctx), limits);
   const lacks = (s.needs?.lacks ?? []).filter((v) => v > 0);
   const all = lacks.reduce((a, v) => a | v, 0);
   const settlers = townSize(s);
@@ -1945,7 +1958,8 @@ function townHomes(s: PopulationState, falls: number[], ctx: Ctx): TownHomesInfo
   return {
     ...beds,
     settlers,
-    limit: cfg.limits[beds.limitedBy] ?? 0,
+    limit: limits[beds.limitedBy] ?? 0,
+    limits,
     wanting: lacks.length,
     missing: [ctx.config.clothingGood, ...cfg.goods.map((g) => g.good)].filter(
       (_, i) => (all & (1 << i)) > 0,
@@ -2442,8 +2456,11 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
 
   on: {
     'unlocks/milestone'(s, { name }, ctx) {
-      // Only milestones a house level waits for: without any, nothing is kept or hashed.
-      if (ctx.config.levelMilestones.includes(name) && !s.milestones.includes(name)) {
+      // Only milestones a house level or a limit waits for: without any, nothing is kept or hashed.
+      const { levelMilestones, homeNeeds } = ctx.config;
+      const waited =
+        levelMilestones.includes(name) || homeNeeds.limitsAfter.some((a) => a.milestone === name);
+      if (waited && !s.milestones.includes(name)) {
         s.milestones.push(name);
         s.milestones.sort();
       }
