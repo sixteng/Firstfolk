@@ -38,6 +38,8 @@ Each asset follows `art/ASSET_SPEC.md`. Ids match `mods/base/production.json` wh
 
 ## Later
 
+`builders-hut`: done (mast crane with a hanging roof truss; replaced the woodworker stand-in).
+
 Military / supply-warfare buildings and units, path-wear ground decals, UI icons for buildings, map-zoom building icons, compressed exports, LODs.
 
 ## Polish follow-ups

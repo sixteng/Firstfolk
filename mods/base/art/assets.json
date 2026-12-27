@@ -1452,6 +1452,236 @@
     }
    ]
   },
+  "builders-hut": {
+   "id": "builders-hut",
+   "kind": "building",
+   "size": "small",
+   "variants": [
+    {
+     "file": "models/builders-hut/v0.glb",
+     "tris": 6116,
+     "bounds": {
+      "min": [-1.295, -0.0086, -0.8093],
+      "max": [0.955, 1.9015, 1.0153]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.8013, 0.0, 0.5162],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.8013, 0.0, 0.9512],
+       "yaw": 0.0
+      },
+      "socket_glow_0": {
+       "pos": [0.59, 0.0, 0.525],
+       "yaw": 0.0
+      },
+      "socket_hub_0": {
+       "pos": [0.0, 1.764, -0.0],
+       "yaw": 0.0
+      },
+      "socket_smoke_0": {
+       "pos": [-0.8818, 1.1405, -0.21],
+       "yaw": 0.0
+      },
+      "socket_work_0": {
+       "pos": [0.36, 0.0, 0.6],
+       "yaw": -1.5708
+      }
+     }
+    },
+    {
+     "file": "models/builders-hut/v1.glb",
+     "tris": 6972,
+     "bounds": {
+      "min": [-0.955, -0.0069, -0.7935],
+      "max": [1.295, 1.86, 1.0131]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.8007, 0.0, 0.5139],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.8007, 0.0, 0.9489],
+       "yaw": -0.0
+      },
+      "socket_glow_0": {
+       "pos": [-0.59, 0.0, 0.525],
+       "yaw": -0.0
+      },
+      "socket_hub_0": {
+       "pos": [-0.0, 1.7225, -0.0],
+       "yaw": -0.0
+      },
+      "socket_smoke_0": {
+       "pos": [0.8797, 1.1362, -0.21],
+       "yaw": -0.0
+      },
+      "socket_work_0": {
+       "pos": [-0.36, 0.0, 0.6],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/builders-hut/v2.glb",
+     "tris": 6140,
+     "bounds": {
+      "min": [-1.295, -0.0069, -0.7961],
+      "max": [0.995, 1.9288, 1.0189]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.8151, 0.0, 0.5198],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.8151, 0.0, 0.9548],
+       "yaw": 0.0
+      },
+      "socket_glow_0": {
+       "pos": [0.59, 0.0, 0.525],
+       "yaw": 0.0
+      },
+      "socket_hub_0": {
+       "pos": [0.0, 1.7913, -0.0],
+       "yaw": 0.0
+      },
+      "socket_smoke_0": {
+       "pos": [-0.8762, 1.1157, -0.21],
+       "yaw": 0.0
+      },
+      "socket_work_0": {
+       "pos": [0.36, 0.0, 0.6],
+       "yaw": -1.5708
+      }
+     }
+    },
+    {
+     "file": "models/builders-hut/v3.glb",
+     "tris": 6636,
+     "bounds": {
+      "min": [-0.955, -0.0088, -0.7939],
+      "max": [1.295, 1.8943, 1.0034]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.8187, 0.0, 0.5043],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.8187, 0.0, 0.9393],
+       "yaw": -0.0
+      },
+      "socket_glow_0": {
+       "pos": [-0.59, 0.0, 0.525],
+       "yaw": -0.0
+      },
+      "socket_hub_0": {
+       "pos": [-0.0, 1.7568, -0.0],
+       "yaw": -0.0
+      },
+      "socket_smoke_0": {
+       "pos": [0.8866, 1.154, -0.21],
+       "yaw": -0.0
+      },
+      "socket_work_0": {
+       "pos": [-0.36, 0.0, 0.6],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/builders-hut/v4.glb",
+     "tris": 6452,
+     "bounds": {
+      "min": [-1.295, -0.0092, -0.8056],
+      "max": [0.955, 1.8651, 1.0232]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.8028, 0.0, 0.5241],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [-0.8028, 0.0, 0.9591],
+       "yaw": 0.0
+      },
+      "socket_glow_0": {
+       "pos": [0.59, 0.0, 0.525],
+       "yaw": 0.0
+      },
+      "socket_hub_0": {
+       "pos": [0.0, 1.7276, -0.0],
+       "yaw": 0.0
+      },
+      "socket_smoke_0": {
+       "pos": [-0.8764, 1.1307, -0.21],
+       "yaw": 0.0
+      },
+      "socket_work_0": {
+       "pos": [0.36, 0.0, 0.6],
+       "yaw": -1.5708
+      }
+     }
+    },
+    {
+     "file": "models/builders-hut/v5.glb",
+     "tris": 6516,
+     "bounds": {
+      "min": [-0.995, -0.0069, -0.7975],
+      "max": [1.295, 1.9062, 1.0255]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.8357, 0.0, 0.5264],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [0.8357, 0.0, 0.9614],
+       "yaw": -0.0
+      },
+      "socket_glow_0": {
+       "pos": [-0.59, 0.0, 0.525],
+       "yaw": -0.0
+      },
+      "socket_hub_0": {
+       "pos": [-0.0, 1.7687, -0.0],
+       "yaw": -0.0
+      },
+      "socket_smoke_0": {
+       "pos": [0.8868, 1.1153, -0.21],
+       "yaw": -0.0
+      },
+      "socket_work_0": {
+       "pos": [-0.36, 0.0, 0.6],
+       "yaw": 1.5708
+      }
+     }
+    }
+   ],
+   "name": "Builders' hut",
+   "no_stock": true,
+   "effects": {
+    "smoke_0": {
+     "kind": "hearth",
+     "rate": 0.7
+    },
+    "glow_0": {
+     "radius": 0.7
+    },
+    "hub_0": {
+     "motion": "windward",
+     "sway": 0.35
+    }
+   },
+   "source": "art/assets/buildings/builders-hut.py",
+   "reference": "art/reference/builders-hut.jpg",
+   "meshHash": "46581d8d85998391",
+   "maxStage": 5
+  },
   "bush": {
    "id": "bush",
    "kind": "nature",

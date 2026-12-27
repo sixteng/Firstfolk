@@ -33,6 +33,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ![brewery.extra-workplace](brewery.extra-workplace.jpg)
 
+### Builders' hut (`builders-hut`)
+
+![builders-hut](builders-hut.jpg)
+
 ### Butcher (`butcher`)
 
 ![butcher](butcher.jpg)
