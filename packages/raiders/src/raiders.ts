@@ -40,6 +40,12 @@ export interface RaidersConfig {
   firstBand: number;
   maxBand: number;
   growth: number;
+  /**
+   * How much bigger the smallest band gets with every year after `startYear`,
+   * up to `maxBand`: a beaten band comes back at least this strong. Only once
+   * `boldAfter` is reached. 0 = the smallest is always `firstBand`.
+   */
+  yearlyGrowth: number;
   /** Raiders who stay at the camp while a band is out, on top of the band. */
   guards: number;
   /**
@@ -47,6 +53,8 @@ export interface RaidersConfig {
    * wreck buildings, and only their raids make the next band bigger.
    */
   boldAfter: string;
+  /** Bands are bold without the milestone from this many years after `startYear` on. 0 = never. */
+  boldYears: number;
   /** Units one raider of a bold band carries off, and one of a band before that. */
   carry: number;
   shyCarry: number;
@@ -71,7 +79,7 @@ export interface RaidersConfig {
   blowTicks: number;
   /** They run once this many percent of them are down. */
   fleePercent: number;
-  /** After a beating the next band has this many fewer (never fewer than `firstBand`) and gathers this many days later. */
+  /** After a beating the next band has this many fewer (never fewer than `firstBand`, or than `yearlyGrowth` asks) and gathers this many days later. */
   beatenLoss: number;
   beatenDays: number;
   /** Ticks soldiers need at an undefended camp to burn it, and the days without raiders after that. */
@@ -97,7 +105,9 @@ export const RAIDERS_DEFAULTS: RaidersConfig = {
   maxBand: 8,
   guards: 2,
   growth: 2,
+  yearlyGrowth: 0,
   boldAfter: '',
+  boldYears: 0,
   carry: 8,
   shyCarry: 4,
   loot: ['bread', 'fish', 'meat', 'preserved-food', 'tools', 'wooden-tools', 'weapons'],
@@ -220,7 +230,7 @@ export interface RaidersState {
   burnt?: Offset;
   /** Days spent looking for a place to camp. */
   searched: number;
-  /** Raiders in the next band, and the day it starts to gather. */
+  /** Raiders in the next band as the raids so far left it (see `strengthOf`), and the day it starts to gather. */
   size: number;
   next: number;
   band: Band | null;
@@ -465,16 +475,33 @@ function setOut(s: RaidersState, ctx: Ctx, band: Band): boolean {
   return false;
 }
 
+/** Years since the one the raiders came in. */
+const yearsOfRaids = (ctx: Ctx): number => ctx.service('time').date().year + 1 - ctx.config.startYear;
+
+/** Whether the town has grown to where raiders stop going easy on it. */
+function grownUp(ctx: Ctx): boolean {
+  const { boldAfter } = ctx.config;
+  return boldAfter === '' || milestones(ctx).reached(boldAfter);
+}
+
+/** Raiders at the camp now, or in the next band: what the raids so far left, but never fewer than the year asks. */
+function strengthOf(s: RaidersState, ctx: Ctx): number {
+  const { firstBand, maxBand, yearlyGrowth } = ctx.config;
+  if (yearlyGrowth === 0 || !grownUp(ctx)) return s.size;
+  return Math.max(s.size, Math.min(maxBand, firstBand + yearlyGrowth * Math.max(0, yearsOfRaids(ctx))));
+}
+
 function gather(s: RaidersState, ctx: Ctx): void {
   const { camp } = s;
   if (!camp) return;
-  const { intervalDays, gatherDays, boldAfter } = ctx.config;
+  const { intervalDays, gatherDays, boldYears } = ctx.config;
   s.next = s.day + intervalDays;
+  const size = strengthOf(s, ctx);
   const band: Band = {
     state: BandState.Gathering,
-    start: s.size,
-    hits: new Array<number>(s.size).fill(0),
-    bold: boldAfter === '' || milestones(ctx).reached(boldAfter) ? 1 : 0,
+    start: size,
+    hits: new Array<number>(size).fill(0),
+    bold: grownUp(ctx) || (boldYears > 0 && yearsOfRaids(ctx) >= boldYears) ? 1 : 0,
     site: -1,
     col: camp.col,
     row: camp.row,
@@ -684,7 +711,7 @@ function beaten(s: RaidersState, ctx: Ctx, party: Party, at: Offset, loot: Batch
   delete party.fight;
 }
 
-/** A band of this size was beaten: the next is smaller and later. */
+/** A band of this size was beaten: the next is later, and smaller if the year allows (see `strengthOf`). */
 function setBack(s: RaidersState, ctx: Ctx, size: number): void {
   s.size = Math.max(ctx.config.firstBand, size - ctx.config.beatenLoss);
   s.next += ctx.config.beatenDays;
@@ -710,7 +737,7 @@ function defenders(s: RaidersState, ctx: Ctx): Party | null {
   const { band, camp } = s;
   if (band?.state === BandState.Gathering) return band;
   if (!camp || camp.routed) return null;
-  return camp.home ?? { hits: new Array<number>(band ? ctx.config.guards : s.size).fill(0) };
+  return camp.home ?? { hits: new Array<number>(band ? ctx.config.guards : strengthOf(s, ctx)).fill(0) };
 }
 
 /** Soldiers at the camp fight whoever is home, then burn it down. */
@@ -724,6 +751,7 @@ function siege(s: RaidersState, ctx: Ctx): void {
   const party = defenders(s, ctx);
   if (party && party.hits.length > 0) {
     const fallen = party.fight?.fallen ?? 0;
+    const start = strengthOf(s, ctx);
     const how = fight(s, ctx, party, at);
     if (how === 'on' && !gathering) camp.home = party;
     if (how === 'none') {
@@ -733,7 +761,7 @@ function siege(s: RaidersState, ctx: Ctx): void {
     if (how === 'beaten') {
       beaten(s, ctx, party, at, [], camp.goods);
       // Beating a few guards doesn't set the band back: burning the camp does.
-      if (gathering || !band) setBack(s, ctx, s.size);
+      if (gathering || !band) setBack(s, ctx, start);
       delete camp.home;
       if (gathering) s.band = null;
       camp.routed = 1;
@@ -895,6 +923,8 @@ function validate(cfg: RaidersConfig): void {
     maxBand: cfg.firstBand,
     guards: 0,
     growth: 0,
+    yearlyGrowth: 0,
+    boldYears: 0,
     carry: 1,
     shyCarry: 1,
     foodPercent: 0,
@@ -924,8 +954,9 @@ function validate(cfg: RaidersConfig): void {
  * with its target known, walks to the depot with the most to carry off for the
  * fewest soldiers nearby, and brings what it takes back to the camp. A raid
  * that paid makes the next band bigger, and a big one also wrecks a building.
+ * The smallest band grows with the years, so winning buys time, not weaker raiders.
  * Soldiers beside them make them stand and fight: beaten, they drop all they
- * carry and run, and the next band is smaller and later. Soldiers who beat those at the camp (a few
+ * carry and run, and the next band is later, and smaller if the year allows. Soldiers who beat those at the camp (a few
  * guards, while a band is out) burn it down, which buys a long quiet.
  */
 export const raidersModule = defineModule<RaidersState, RaidersConfig>({

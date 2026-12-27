@@ -128,8 +128,9 @@ packages/
              out, they rest there until healed and the raiders are gone.
              `stance` sets who goes out of a building: all, healthy or none.
   raiders/   Raiders module: a camp on nobody's land sends bands that rob the least
-             guarded depot, while two guard the camp; from Hamlet on they grow with every raid that pays and
-             wreck buildings. Beaten, a band drops all it carries: soldiers fill their
+             guarded depot, while two guard the camp; from Hamlet on they grow with every raid that
+             pays, are never smaller than the year asks (`yearlyGrowth`), and wreck
+             buildings; a town still below Hamlet is spared for `boldYears`. Beaten, a band drops all it carries: soldiers fill their
              hands (tools first), porters fetch the rest inside a depot's area, and
              elsewhere it is gone in `dropDays`. It also decides the blows in a fight (`blows.ts`).
              A New Game choice (off, year 3 or 4). All numbers are config. Console: `raid`, `raiders`.

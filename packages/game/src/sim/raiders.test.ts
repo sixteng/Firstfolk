@@ -100,6 +100,53 @@ describe('raiders', () => {
     expect(had()).toBe(32 + 8 * (2 + 4 + 5 + 5));
   });
 
+  // Years of four days: a raid every two years.
+  const quick = (over: object = {}): ConfigLayer => ({
+    time: { daysPerSeason: 1 },
+    raiders: { intervalDays: 8, growth: 0, yearlyGrowth: 2, maxBand: 7, ...over },
+  });
+  /** The size of the next band, and the year (from 1) it gathered in. */
+  function next(c: SimConsole): { year: number; n: number } {
+    until(c, () => raiders(c).band !== undefined, 12 * DAY);
+    const { year } = ask(c, 'date') as { year: number };
+    const n = raiders(c).band!.raiders;
+    until(c, () => raiders(c).band === undefined, 8 * DAY);
+    return { year: year + 1, n };
+  }
+
+  it('are never fewer than the year asks once the town is a Hamlet, up to the most', () => {
+    const { c } = start(quick());
+    ask(c, 'milestone rank-hamlet; step; add-stock bread 150; step');
+    for (let k = 0; k < 4; k++) {
+      const { year, n } = next(c);
+      expect(n).toBe(Math.min(7, 2 + 2 * (year - 1)));
+    }
+    // So are those at the camp between raids: striking it late is no easier than meeting a band.
+    expect(raiders(c).camp!.raiders).toBe(7);
+  });
+
+  it('do not grow with the years below Hamlet', () => {
+    const { c } = start(quick({ boldYears: 0 }));
+    ask(c, 'add-stock bread 150; step');
+    expect([next(c).n, next(c).n, next(c).n]).toEqual([2, 2, 2]);
+    expect(units(raiders(c).camp!.goods)).toBe(3 * 8);
+  });
+
+  it('stop going easy on a small town after `boldYears`, if that is set', () => {
+    const { c } = start(quick({ boldYears: 3, growth: 2 }));
+    ask(c, 'add-stock bread 150; step');
+    const had: number[] = [];
+    for (let k = 0; k < 4; k++) {
+      const before = units(raiders(c).camp?.goods ?? []);
+      const { year, n } = next(c);
+      const each = (units(raiders(c).camp!.goods) - before) / n;
+      expect(each).toBe(year > 3 ? 8 : 4);
+      had.push(n);
+    }
+    // Then every raid that pays brings more of them, as anywhere else.
+    expect(had.at(-1)).toBeGreaterThan(2);
+  });
+
   it('do not come for empty stores', () => {
     const { c, hq } = start({ logistics: { startStock: [], startFood: [] }, raiders: { boldAfter: '' } });
     expect(units(Object.values(hq.stock).map((amount) => ({ amount })))).toBe(0);
