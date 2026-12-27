@@ -40,6 +40,11 @@ export interface OutcomeConfig {
   warnDays: number;
   /** Days of stock history the trend looks back over. */
   trendDays: number;
+  /**
+   * Days after founding before a trend counts: until then new workplaces take
+   * their first goods out of the stock, which says nothing about its use.
+   */
+  settleDays: number;
   supplies: Supply[];
 }
 
@@ -50,6 +55,7 @@ export const OUTCOME_DEFAULTS: OutcomeConfig = {
   stalledDays: 0,
   warnDays: 8,
   trendDays: 4,
+  settleDays: 8,
   supplies: [
     { id: 'tools', name: 'Tools', goods: ['tools', 'wooden-tools'] },
     {
@@ -153,6 +159,8 @@ const REASONS: readonly DefeatReason[] = ['population', 'hq-empty', 'hq-lost', '
 export interface OutcomeState {
   /** 1 once an HQ has stood: no defeat before the player has placed it. */
   founded: number;
+  /** The day the HQ was first seen. Only for what the snapshot shows, so not in the hash. Absent in older saves. */
+  foundedDay?: number;
   day: number;
   /** Per supply: its stock at the start of each of the last trendDays + 1 days, oldest first. */
   samples: number[][];
@@ -225,7 +233,10 @@ function newDay(s: OutcomeState, day: number, ctx: Ctx): void {
   });
 
   const hq = people.hqPeople();
-  if (hq >= 0) s.founded = 1;
+  if (hq >= 0 && s.founded === 0) {
+    s.founded = 1;
+    s.foundedDay = day;
+  }
   if (s.founded === 0 || s.defeatReason >= 0) return;
   s.hqEmpty = hq === 0 ? s.hqEmpty + 1 : 0;
   const stuck = people.working() === 0 && (people.food()?.hungry ?? 0) > 0;
@@ -238,22 +249,44 @@ function newDay(s: OutcomeState, day: number, ctx: Ctx): void {
   else if (cfg.stalledDays > 0 && (s.stalled ?? 0) >= cfg.stalledDays) defeat(s, 'stalled', ctx);
 }
 
+/**
+ * How long a supply lasts from what is there now, by the rate the last dawn
+ * found (the state keeps the dawn's own numbers); -1 while it isn't running down.
+ */
+function daysLeftNow(s: OutcomeState, i: number, supply: Supply, stock: number, ctx: Ctx): number {
+  const people = ctx.service('people');
+  if (supply.forecast === 'firewood') {
+    const burn = people.firewoodPerWinterDay();
+    return burn > 0 ? Math.floor(stock / burn) : -1;
+  }
+  const food = supply.forecast === 'food' ? people.food() : null;
+  if (food) return food.days;
+  if (stock === 0) return s.hadStock[i] === 1 ? 0 : -1;
+  if (s.day - (s.foundedDay ?? 0) < ctx.config.settleDays) return -1;
+  const samples = s.samples[i]!;
+  const days = samples.length - 1;
+  const drop = days > 0 ? samples[0]! - samples[days]! : 0;
+  return drop > 0 ? Math.floor((stock * days) / drop) : -1;
+}
+
 function snapshot(s: OutcomeState, ctx: Ctx): OutcomeSnapshot {
   const food = ctx.service('people').food();
   const cfg = ctx.config;
   const season = ctx.service('time').date().seasonName;
   const people = ctx.service('people');
   const supplies = cfg.supplies.map((supply, i): SupplySnapshot => {
-    const samples = s.samples[i]!;
-    const left = s.daysLeft[i]!;
+    const stock = supplyStock(supply, ctx);
+    const left = daysLeftNow(s, i, supply, stock, ctx);
+    const line = supply.warnDays ?? cfg.warnDays;
     const watched = !supply.seasons || supply.seasons.length === 0 || supply.seasons.includes(season);
     return {
       id: supply.id,
       name: supply.name,
-      stock: samples.length > 0 ? samples[samples.length - 1]! : 0,
+      stock,
       daysLeft: left >= 0 ? left : null,
       ...(supply.forecast === 'food' && food ? { feedsEveryone: true as const } : {}),
-      alert: s.founded === 1 && watched && left >= 0 && left < (supply.warnDays ?? cfg.warnDays),
+      // The stock dips and recovers through the day: a warning starts only once a dawn found it low too.
+      alert: s.founded === 1 && watched && left >= 0 && Math.max(left, s.daysLeft[i]!) < line,
       ranOutDay: s.ranOut[i]! >= 0 ? s.ranOut[i]! : null,
     };
   });
@@ -293,11 +326,11 @@ export const outcomeModule = defineModule<OutcomeState, OutcomeConfig>({
       stalledDays: cfg.stalledDays,
       warnDays: cfg.warnDays,
       trendDays: cfg.trendDays,
+      settleDays: cfg.settleDays,
     })) {
-      if (!Number.isInteger(v) || v < (key === 'minPopulation' || key === 'stalledDays' ? 0 : 1))
-        throw new Error(
-          `outcome.${key} must be a whole number of at least ${key === 'minPopulation' ? 0 : 1}`,
-        );
+      const least = key === 'minPopulation' || key === 'stalledDays' || key === 'settleDays' ? 0 : 1;
+      if (!Number.isInteger(v) || v < least)
+        throw new Error(`outcome.${key} must be a whole number of at least ${least}`);
     }
     const n = cfg.supplies.length;
     return {

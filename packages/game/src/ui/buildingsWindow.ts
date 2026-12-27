@@ -3,6 +3,7 @@ import { statusText } from '../catalog';
 import { el } from './dom';
 import { icon } from './icons';
 import { TIME_GROUPS } from './statsView';
+import { isClosed } from './stoppedBuildings';
 
 /**
  * The Buildings list (key L): every production building and construction site
@@ -51,6 +52,11 @@ export function stateOf(status: Status): Exclude<StateFilter, 'all'> {
   if (FINE.has(name)) return 'idle';
   return 'stopped';
 }
+/** The same for a row: one the player closed is idle, whatever it lacks. */
+const rowState = (r: BuildingRow) => {
+  const state = stateOf(r.status);
+  return state === 'stopped' && isClosed({ workersWanted: r.wanted }) ? 'idle' : state;
+};
 const RANK: Record<Exclude<StateFilter, 'all'>, number> = { stopped: 0, site: 1, idle: 2, working: 3 };
 const colourOf = (status: Status): string => {
   const name = NAME_OF.get(status) ?? '';
@@ -62,7 +68,7 @@ const FILTERS: { id: StateFilter; label: string; title: string }[] = [
   { id: 'all', label: 'All', title: 'Every building' },
   { id: 'stopped', label: 'Not working', title: 'Waiting or stuck: something is missing' },
   { id: 'site', label: 'Being built', title: 'Construction sites' },
-  { id: 'idle', label: 'Idle', title: 'Stock at Make up to, or out of season: nothing wrong' },
+  { id: 'idle', label: 'Idle', title: 'Stock at Make up to, out of season, or closed by you: nothing wrong' },
   { id: 'working', label: 'Working', title: 'At work' },
 ];
 
@@ -119,8 +125,7 @@ export function createBuildingsWindow(host: BuildingsWindowHost): BuildingsWindo
     );
     chips.replaceChildren(
       ...FILTERS.map((f) => {
-        const n =
-          f.id === 'all' ? byOthers.length : byOthers.filter((r) => stateOf(r.status) === f.id).length;
+        const n = f.id === 'all' ? byOthers.length : byOthers.filter((r) => rowState(r) === f.id).length;
         const b = el(
           'button',
           {
@@ -160,7 +165,7 @@ export function createBuildingsWindow(host: BuildingsWindowHost): BuildingsWindo
     );
     netSel.value = String(network);
 
-    const shown = byOthers.filter((r) => filter === 'all' || stateOf(r.status) === filter);
+    const shown = byOthers.filter((r) => filter === 'all' || rowState(r) === filter);
     const name = (r: BuildingRow) => host.buildingName(r.type);
     shown.sort((a, b) => {
       const byName = name(a).localeCompare(name(b)) || a.id - b.id;
@@ -168,7 +173,7 @@ export function createBuildingsWindow(host: BuildingsWindowHost): BuildingsWindo
       if (sort === 'network')
         return host.networkName(a.network).localeCompare(host.networkName(b.network)) || byName;
       if (sort === 'workers') return a.workers - a.wanted - (b.workers - b.wanted) || byName;
-      return RANK[stateOf(a.status)] - RANK[stateOf(b.status)] || a.status - b.status || byName;
+      return RANK[rowState(a)] - RANK[rowState(b)] || a.status - b.status || byName;
     });
     count.textContent = `${shown.length} of ${rows.length}`;
 
@@ -222,7 +227,11 @@ export function createBuildingsWindow(host: BuildingsWindowHost): BuildingsWindo
           'td',
           { class: 'l' },
           el('i', { class: 'dot', style: `background:${colourOf(r.status)}` }),
-          site ? `Being built, ${r.construction}%` : statusText(r.status),
+          site
+            ? `Being built, ${r.construction}%`
+            : r.status === Status.NoWorkers && r.wanted === 0
+              ? 'Closed'
+              : statusText(r.status),
         ),
         el(
           'td',

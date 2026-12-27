@@ -94,6 +94,8 @@ describe('outcome texts', () => {
       reserveDays: 5,
       hungryWorkers: 2,
       unfed: 4,
+      longHungryWorkers: 2,
+      longUnfed: 4,
     };
     const growth = {
       settlers: 20,
@@ -106,7 +108,8 @@ describe('outcome texts', () => {
     const alerts = foodAlerts(info, growth);
     expect(alerts.map((a) => a.text)).toEqual(['6 settlers hungry', 'No newcomers: too little food']);
     expect(alerts[0]!.severity).toBe('danger');
-    expect(foodAlerts({ ...info, hungryWorkers: 0, unfed: 0 }, undefined)).toEqual([]);
+    // Hungry for less than a day, as at a workplace that has just opened: no warning yet.
+    expect(foodAlerts({ ...info, longHungryWorkers: 0, longUnfed: 0 }, undefined)).toEqual([]);
     expect(growthLines(growth, info).join(' ')).toContain('newcomers want to see 5');
   });
 

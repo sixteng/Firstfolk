@@ -156,19 +156,23 @@ export function reputationChip(r: ReputationInfo): SupplyChip {
   return { text: `Reputation ${r.percent}%`, title, severity };
 }
 
-/** Warnings about food beyond its stock: who goes hungry, and that nobody comes. */
+/**
+ * Warnings about food beyond its stock: who has gone hungry for a whole day,
+ * and that nobody comes. A workplace that has just opened waits for its first
+ * food a while: that is no hunger yet.
+ */
 export function foodAlerts(f: FoodInfo, g: GrowthInfo | undefined): OutcomeAlert[] {
   const alerts: OutcomeAlert[] = [];
-  const hungry = f.hungryWorkers + f.unfed;
+  const hungry = f.longHungryWorkers + f.longUnfed;
   if (hungry > 0) {
     const where = [
-      f.hungryWorkers > 0 ? `${f.hungryWorkers} at work, where no food has arrived` : '',
-      f.unfed > 0 ? `${f.unfed} who eat from the depots` : '',
+      f.longHungryWorkers > 0 ? `${f.longHungryWorkers} at work, where no food has arrived` : '',
+      f.longUnfed > 0 ? `${f.longUnfed} who eat from the depots` : '',
     ].filter(Boolean);
     alerts.push({
       id: 'hungry',
       text: `${plural(hungry, 'settler')} hungry`,
-      title: `${where.join(', and ')}. They work ever slower, and after a few days they leave.`,
+      title: `A day or more without food: ${where.join(', and ')}. They work ever slower, and after a few days they leave.`,
       severity: hungry * 4 >= f.eaters ? 'danger' : 'warn',
     });
   }

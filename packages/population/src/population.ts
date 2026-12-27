@@ -1101,7 +1101,15 @@ export interface FoodInfo {
   /** Settlers without food today: at hungry workplaces, and of those who eat from the depots. */
   hungryWorkers: number;
   unfed: number;
+  /** Of those, the ones who have gone a whole day without. */
+  longHungryWorkers: number;
+  longUnfed: number;
+  /** Where the workplace that has been hungry longest stands, once it has been for a whole day. */
+  hungriest?: { col: number; row: number };
 }
+
+/** Dawns a workplace has seen hungry before a whole day has surely passed: the first may come at once. */
+const WHOLE_DAY_DAWNS = 2;
 
 function foodIn(network: number, ctx: Ctx): number {
   const net = ctx.service('network');
@@ -1119,11 +1127,13 @@ function foodInfo(s: PopulationState, ctx: Ctx): FoodInfo {
   // Soldiers eat out of the same depots, though not in them.
   let eaters = (hqHouse(s) < 0 ? 0 : cfg.hqBuilders) + (s.soldiers ?? 0);
   let unfed = 0;
+  let longUnfed = 0;
   for (const n of sortedKeys(s.nets)) {
     if (n < 0) continue;
     const p = s.nets.get(n)!;
     eaters += p.pop;
     unfed += p.unfed ?? 0;
+    if ((p.unfedDays ?? 0) >= WHOLE_DAY_DAWNS) longUnfed += p.unfed ?? 0;
     stock += foodIn(n, ctx);
   }
   return {
@@ -1134,17 +1144,32 @@ function foodInfo(s: PopulationState, ctx: Ctx): FoodInfo {
     reserveDays: cfg.food.reserveDays,
     hungryWorkers: hungryWorkers(s),
     unfed,
+    longHungryWorkers: hungryWorkers(s, WHOLE_DAY_DAWNS),
+    longUnfed,
+    ...hungriest(s),
   };
 }
 
-/** Workers of workplaces that have no food for them. */
-function hungryWorkers(s: PopulationState): number {
+/** Workers of workplaces that have had no food for them for at least `dawns` dawns. */
+function hungryWorkers(s: PopulationState, dawns = 0): number {
   let hungry = 0;
-  for (const site of s.hungry.keys()) {
+  for (const [site, days] of s.hungry) {
     const rec = s.sites.get(site);
-    if (rec && rec.network >= 0) hungry += rec.workers;
+    if (rec && rec.network >= 0 && days >= dawns) hungry += rec.workers;
   }
   return hungry;
+}
+
+function hungriest(s: PopulationState): Pick<FoodInfo, 'hungriest'> {
+  let most = WHOLE_DAY_DAWNS - 1;
+  let at: FoodInfo['hungriest'];
+  for (const site of sortedKeys(s.hungry)) {
+    const rec = s.sites.get(site);
+    if (!rec || rec.network < 0 || rec.workers === 0 || rec.col < 0 || s.hungry.get(site)! <= most) continue;
+    most = s.hungry.get(site)!;
+    at = { col: rec.col, row: rec.row };
+  }
+  return at ? { hungriest: at } : {};
 }
 
 /** The highest step reached after `days` hungry days, in percent. */

@@ -640,6 +640,30 @@ describe('eating from the depots', () => {
   const snap = (t: ReturnType<typeof makeSim>) =>
     t.sim.snapshot().modules['population'] as PopulationSnapshot;
 
+  it('tells who has gone hungry for a whole day from who only just has', () => {
+    const t = makeSim({
+      population: {
+        food,
+        start: { settlers: 4, quarters: 10, clothed: true },
+        winterNeeds: false,
+        leaving: false,
+      },
+    });
+    t.run('population/found', { col: 5, row: 5 });
+    const work = t.site(6, 6);
+    expect(t.workforce.claim(work, 2)).toBe(2);
+    t.workforce.efficiency(work, 6, 6);
+    t.run('probe/hungry', { site: work, hungry: true });
+    t.steps(TICKS_PER_DAY);
+    expect(snap(t).food).toMatchObject({ hungryWorkers: 2, longHungryWorkers: 0 });
+    expect(snap(t).food!.hungriest).toBeUndefined();
+    t.steps(TICKS_PER_DAY);
+    expect(snap(t).food).toMatchObject({ longHungryWorkers: 2, hungriest: { col: 6, row: 6 } });
+    t.run('probe/hungry', { site: work, hungry: false });
+    t.steps(1);
+    expect(snap(t).food).toMatchObject({ hungryWorkers: 0, longHungryWorkers: 0 });
+  });
+
   it('feeds porters and people without a job, first choice first; workplaces feed their own', () => {
     const t = makeSim({
       population: { ...quiet, food },

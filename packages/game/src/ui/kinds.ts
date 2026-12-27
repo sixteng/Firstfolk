@@ -212,6 +212,20 @@ export function kindOf(id: string, name: (id: string) => string = (x) => x): Bui
 export const depotKind = (d: { hq: boolean; type?: string }): string =>
   d.hq ? 'headquarters' : (d.type ?? 'depot');
 
+/** A network's depots, each followed by its porter lodges. Add-ons without porters (warehouses) are left out. */
+export function depotsWithPorters<
+  D extends { id: number; network: number; parent?: number; staff: number; wanted: number; type?: string },
+>(depots: readonly D[], network: number): D[] {
+  return depots
+    .filter((d) => d.network === network && d.parent === undefined)
+    .flatMap((d) => [
+      d,
+      ...depots.filter(
+        (a) => a.parent === d.id && (a.staff > 0 || a.wanted > 0 || a.type === 'porter-lodge'),
+      ),
+    ]);
+}
+
 /** A depot's name in panels and lists: "Headquarters", "Depot 3" or "Mountain depot 5". */
 export const depotName = (d: { hq: boolean; id: number; type?: string }): string =>
   d.hq ? SPECIAL_KINDS['headquarters']!.name : `${kindOf(depotKind(d)).name} ${d.id}`;

@@ -114,6 +114,19 @@ describe('logistics', () => {
     command(sim, 'logistics/setPorters', { depot: 0, count: 2 });
     run(sim, 2);
     expect(s.dStaff[0]).toBe(2);
+
+    // The snapshot counts the porters out on a job.
+    const depot = () => (sim.snapshot().modules['logistics'] as LogisticsSnapshot).depots[0]!;
+    expect(depot()).toMatchObject({ staff: 2, busy: 0 });
+    net.offer(net.addSite(33, 31), 'logs', 1);
+    net.request(net.addSite(27, 29), 'logs', 1);
+    let most = 0;
+    for (let i = 0; i < 100; i++) {
+      run(sim, 1);
+      most = Math.max(most, depot().busy);
+    }
+    expect(most).toBe(1);
+    expect(depot().busy).toBe(0);
   });
 
   it("doesn't serve tiles of its area that its porters can't reach", () => {

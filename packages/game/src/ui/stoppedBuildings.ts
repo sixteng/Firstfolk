@@ -18,6 +18,9 @@ export interface BuildingStatus {
   status: number;
 }
 
+/** The player set its workers to 0: closed on purpose, not stopped. */
+export const isClosed = (b: { workersWanted: number }): boolean => b.workersWanted === 0;
+
 /**
  * Remembers since which tick each building has had its status, so an alert
  * can wait until a building has been stopped for a while (a mill waits for
@@ -47,11 +50,11 @@ export class StoppedTracker {
 
 /**
  * "5 buildings stopped", with the reasons counted. Danger once half the
- * working buildings (or more) have stopped.
+ * open buildings (or more) have stopped.
  */
 export function stoppedAlert(
   stopped: readonly BuildingStatus[],
-  finished: number,
+  open: number,
   statusText: (status: number) => string,
 ): AlertItem | null {
   if (stopped.length === 0) return null;
@@ -65,6 +68,6 @@ export function stoppedAlert(
     id: 'stopped',
     text: `${n} ${n === 1 ? 'building' : 'buildings'} stopped`,
     detail: `${reasons.join(' · ')}. Click to show them one by one.`,
-    severity: n * 2 >= finished ? 'danger' : 'warn',
+    severity: n * 2 >= open ? 'danger' : 'warn',
   };
 }

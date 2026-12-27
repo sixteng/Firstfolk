@@ -1,7 +1,7 @@
 import { Status } from '@game/production';
 import { describe, expect, it } from 'vitest';
 import { statusText } from '../catalog';
-import { stoppedAlert, StoppedTracker } from './stoppedBuildings';
+import { isClosed, stoppedAlert, StoppedTracker } from './stoppedBuildings';
 
 describe('stopped buildings', () => {
   it('reports a building only once it has been stopped long enough, and forgets it when it works again', () => {
@@ -27,6 +27,11 @@ describe('stopped buildings', () => {
     expect(t.stopped(700, 600)).toEqual([]);
     t.update([{ id: 1, status: Status.Working }], 1400);
     expect(t.stopped(1400, 0)).toEqual([]);
+  });
+
+  it('calls a building closed only when the player wants no workers there', () => {
+    expect(isClosed({ workersWanted: 0 })).toBe(true);
+    expect(isClosed({ workersWanted: 1 })).toBe(false);
   });
 
   it('counts the reasons, most first, and turns red when half have stopped', () => {

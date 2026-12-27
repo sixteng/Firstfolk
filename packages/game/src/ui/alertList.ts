@@ -12,6 +12,8 @@ export interface AlertItem {
   /** What a click shows, e.g. "Show the HQ". No action: the alert isn't clickable. */
   actionLabel?: string;
   action?: () => void;
+  /** Other alerts the player hears of separately under this one line, e.g. each full depot. Default: its id. */
+  keys?: readonly string[];
 }
 
 export const ALERTS_CSS = `
@@ -60,16 +62,22 @@ const plural = (n: number) => `${n} ${n === 1 ? 'warning' : 'warnings'}`;
 
 /**
  * The HUD's alert list on the right: warnings as notes on a board, most urgent
- * first, a severity colour on the left edge. A new alert slides in and glows.
+ * first, a severity colour on the left edge. A new alert slides in and glows;
+ * one that is only back for a moment (not in `news`) comes back quietly.
  * Click an alert to go to what it is about; click the head to fold the list.
  */
-export function createAlertList(): { element: HTMLElement; render(items: readonly AlertItem[]): void } {
+export function createAlertList(): {
+  element: HTMLElement;
+  render(items: readonly AlertItem[], news?: readonly AlertItem[]): void;
+} {
   const element = el('div', { id: 'ui-alerts', hidden: true });
   let folded = false;
   let last = '';
   /** Ids shown last time: anything else is new. Empty before the first render. */
   let seen: Set<string> | null = null;
   let items: readonly AlertItem[] = [];
+  /** What the player hasn't been told yet; all of it when left out. */
+  let news: ReadonlySet<string> | null = null;
 
   function draw(): void {
     const fresh = new Set(items.map((a) => a.id));
@@ -96,7 +104,7 @@ export function createAlertList(): { element: HTMLElement; render(items: readonl
         'ul',
         {},
         ...items.map((a) => {
-          const isNew = before !== null && !before.has(a.id);
+          const isNew = before !== null && !before.has(a.id) && (news?.has(a.id) ?? true);
           const li = el(
             'li',
             {
@@ -116,10 +124,11 @@ export function createAlertList(): { element: HTMLElement; render(items: readonl
 
   return {
     element,
-    render(next) {
+    render(next, fresh) {
       // Redraw only on a change: a redraw would restart the new-alert glow.
       const key = JSON.stringify(next.map((a) => [a.id, a.text, a.detail, a.severity, a.actionLabel]));
       items = next;
+      news = fresh ? new Set(fresh.map((a) => a.id)) : null;
       if (key === last) return;
       last = key;
       draw();

@@ -29,6 +29,7 @@ const depot = (col: number, row: number, radius = 6): DepotSnapshot => ({
   radius,
   network: 0,
   staff: 0,
+  busy: 0,
   granted: 0,
   wanted: 4,
   priority: 0,

@@ -2729,6 +2729,8 @@ export interface DepotSnapshot {
   /** The name the player gave the depot's network, if any. */
   networkName?: string;
   staff: number;
+  /** Porters of its own at work now: walking to a load, or carrying one. */
+  busy: number;
   /** Porters of its own out to fetch a unit from another depot, or on the way back with it. Left out when none. */
   fetching?: number;
   granted: number;
@@ -2882,6 +2884,10 @@ function fetchers(s: LogisticsState): number[] {
 
 function depotSnapshots(s: LogisticsState, ctx: Ctx): DepotSnapshot[] {
   const fetching = fetchers(s);
+  const busy = new Array<number>(s.dLevel.length).fill(0);
+  s.pState.forEach((st, p) => {
+    if (st > Porter.Idle) busy[s.pDepot[p]!]!++;
+  });
   return liveDepots(s).map((d) => {
     const stock: Record<string, number> = {};
     s.dStock[d]!.forEach((n, g) => {
@@ -2913,6 +2919,7 @@ function depotSnapshots(s: LogisticsState, ctx: Ctx): DepotSnapshot[] {
       network: s.dNetwork[d]!,
       ...(halted(s, s.dSite[d]!) ? { lost: true } : {}),
       staff: s.dStaff[d]!,
+      busy: busy[d]!,
       ...(fetching[d]! > 0 ? { fetching: fetching[d]! } : {}),
       granted: s.dGranted[d]!,
       wanted: s.dWanted[d]!,

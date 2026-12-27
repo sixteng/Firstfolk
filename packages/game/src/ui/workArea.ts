@@ -58,6 +58,34 @@ const units = (g: Record<string, number>) => Object.values(g).reduce((a, n) => a
 export const isFull = (d: StoreLevel, percent: number): boolean =>
   d.storage > 0 && (units(d.stock) + units(d.incoming)) * 100 >= d.storage * percent;
 
+/** A store is no longer called full once it is down to this share of the alert's. */
+const EMPTIED_PERCENT = 85;
+/** A good is no longer called low once there is this many times the alert's amount. */
+const RESTOCKED = 2;
+
+const left = (stores: readonly StoreLevel[], good: string): number =>
+  stores.reduce((n, d) => n + (d.stock[good] ?? 0), 0);
+
+export const fullKey = (depot: number): string => `depot-full:${depot}`;
+const lowKey = (good: string): string => `low:${good}`;
+
+/**
+ * Store alerts (by key) that aren't clearly over: a good just above its
+ * warning line, a store with a little room again. They come and go around the
+ * line all the time, and that is no news.
+ */
+export function storesUnsettled(
+  stores: readonly (StoreLevel & { id: number })[],
+  rules: AlertRules,
+): string[] {
+  return [
+    ...rules.lowGoods.filter((r) => left(stores, r.good) < r.below * RESTOCKED).map((r) => lowKey(r.good)),
+    ...stores
+      .filter((d) => isFull(d, (rules.depotFullPercent * EMPTIED_PERCENT) / 100))
+      .map((d) => fullKey(d.id)),
+  ];
+}
+
 /** Warnings for goods that run low, over all the player's stores (none before there is a store). */
 export function lowGoodsAlerts(
   stores: readonly StoreLevel[],
@@ -67,13 +95,13 @@ export function lowGoodsAlerts(
   if (stores.length === 0) return [];
   const out: AlertItem[] = [];
   for (const rule of rules.lowGoods) {
-    const left = stores.reduce((n, d) => n + (d.stock[rule.good] ?? 0), 0);
-    if (left >= rule.below) continue;
+    const n = left(stores, rule.good);
+    if (n >= rule.below) continue;
     out.push({
-      id: `low:${rule.good}`,
-      text: left === 0 ? `${goodName(rule.good)}: none left` : `${goodName(rule.good)} low: ${left} left`,
+      id: lowKey(rule.good),
+      text: n === 0 ? `${goodName(rule.good)}: none left` : `${goodName(rule.good)} low: ${n} left`,
       detail: rule.why,
-      severity: left === 0 ? 'danger' : 'warn',
+      severity: n === 0 ? 'danger' : 'warn',
     });
   }
   return out;

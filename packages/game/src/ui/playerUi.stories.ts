@@ -306,6 +306,8 @@ const buildMenu = stories(
               reserveDays: 5,
               hungryWorkers: 3,
               unfed: 4,
+              longHungryWorkers: 3,
+              longUnfed: 4,
             },
             growth: {
               settlers: eaters,
@@ -1462,6 +1464,26 @@ const networkPanel = stories(
       notes:
         'Overview tab: every network side by side (a row click picks it), then this network’s settlers, porters and fuel.',
     }),
+    ui(
+      'Depots short of porters',
+      async (d) => {
+        d.push((m) => {
+          const [hq] = m.logistics.depots;
+          if (!hq) return;
+          Object.assign(hq, { staff: 8, wanted: 8, busy: 3, addOns: [91] });
+          const more = { ...hq, hq: false, network: hq.network };
+          m.logistics.depots = [
+            hq,
+            { ...more, id: 90, staff: 1, wanted: 4, busy: 1, type: 'mountain-depot' },
+            { ...more, id: 91, parent: hq.id, staff: 2, wanted: 2, busy: 2, type: 'porter-lodge' },
+          ];
+        });
+        await openNetwork()(d);
+      },
+      {
+        notes: 'Porters by depot: fewer present than wanted stands out in red. A row click shows the depot.',
+      },
+    ),
     ui(
       'Far network',
       (d) => openNetwork(d.things('depot').find((t) => t.info.network !== 0)?.info.network)(d),

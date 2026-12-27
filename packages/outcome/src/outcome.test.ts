@@ -60,7 +60,7 @@ function makeSim(outcome: DeepPartial<OutcomeConfig> = {}) {
 
 describe('outcome warnings', () => {
   it('days left follow the stock trend and warn below the line', () => {
-    const t = makeSim({ warnDays: 8, trendDays: 4 });
+    const t = makeSim({ warnDays: 8, trendDays: 4, settleDays: 0 });
     t.f.stock = { tools: 40 };
     t.days(1);
     expect(t.supply('tools').daysLeft).toBeNull();
@@ -77,6 +77,39 @@ describe('outcome warnings', () => {
     }
     expect(t.supply('tools').daysLeft).toBe(2);
     expect(t.supply('tools').alert).toBe(true);
+  });
+
+  it('gives no days from the trend while the first workplaces take their tools, but says when none are left', () => {
+    const t = makeSim({ warnDays: 8, trendDays: 4, settleDays: 8 });
+    t.f.stock = { tools: 15 };
+    t.days(1);
+    t.f.stock = { tools: 8 };
+    t.days(1);
+    expect(t.supply('tools')).toMatchObject({ stock: 8, daysLeft: null, alert: false });
+    t.f.stock = { tools: 0 };
+    t.days(1);
+    expect(t.supply('tools')).toMatchObject({ stock: 0, daysLeft: 0, alert: true });
+    t.f.stock = { tools: 8 };
+    t.days(5);
+    t.f.stock = { tools: 4 };
+    t.days(1);
+    expect(t.supply('tools').daysLeft).toBe(4);
+  });
+
+  it('shows the stock of this moment, from the first moment on, and warns only from a dawn', () => {
+    const t = makeSim({ warnDays: 8 });
+    t.f.stock = { tools: 15 };
+    expect(t.supply('tools')).toMatchObject({ stock: 15, alert: false });
+    t.days(9);
+    t.f.burn = 1;
+    t.f.stock = { firewood: 10 };
+    t.days(1);
+    t.f.stock = { firewood: 6 };
+    expect(t.supply('firewood')).toMatchObject({ stock: 6, daysLeft: 6, alert: false });
+    t.days(1);
+    expect(t.supply('firewood').alert).toBe(true);
+    t.f.stock = { firewood: 20 };
+    expect(t.supply('firewood').alert).toBe(false);
   });
 
   it('firewood counts winter days at today’s burn, and warns only in autumn and winter', () => {
