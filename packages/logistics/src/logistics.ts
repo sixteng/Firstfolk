@@ -234,8 +234,8 @@ export interface LogisticsState {
    */
   trips?: Map<number, [number, number]>;
   /**
-   * Sites on open ground (road works): nothing stands there, so closing one
-   * frees no tile. Absent until there first is one.
+   * Sites on open ground (road works, what a torn-down building left): nothing
+   * stands there, so closing one frees no tile. Absent until there first is one.
    */
   sOpen?: number[];
 
@@ -1262,7 +1262,8 @@ function unCollect(s: LogisticsState, p: number): void {
 
 /**
  * A building's site is gone but its pile stays (sAlive 2) until porters have
- * carried it off; then the site goes too. Requests to it close now.
+ * carried it off; then the site goes too. It lies on open ground: walkers go
+ * over its tile and those around it at once. Requests to it close now.
  */
 function abandonSite(s: LogisticsState, ctx: Ctx, site: number): void {
   if (s.sAlive[site] !== 1) return;
@@ -1272,6 +1273,10 @@ function abandonSite(s: LogisticsState, ctx: Ctx, site: number): void {
     return;
   }
   s.sAlive[site] = 2;
+  if (!s.sOpen?.includes(site)) {
+    (s.sOpen ??= []).push(site);
+    ctx.service('world').vacate(s.sCol[site]!, s.sRow[site]!);
+  }
   // What is left on lost land is for whoever's porters reach it.
   halt(s, ctx, site, false);
   for (let i = 0; i < s.rSite.length; i++) if (s.rSite[i] === site) s.rOpen[i] = 0;
@@ -3788,7 +3793,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       h.string('dLocal');
       ints(s.dLocal);
     }
-    // Only games with road works going on.
+    // Only games with road works going on, or a torn-down building's goods on the ground.
     if (s.sOpen && s.sOpen.length > 0) {
       h.string('open');
       ints(s.sOpen);

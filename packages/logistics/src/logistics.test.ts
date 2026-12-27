@@ -935,6 +935,27 @@ describe('logistics', () => {
       expect(check(sim, 50, 30, ['6']).way).toMatchObject({ from: [41, 30], straight: 9 });
     });
 
+    it('is open again as soon as a building is torn down, though its goods still lie there', () => {
+      const { sim, net } = setup();
+      const behind = net.addSite(36, 30, 0);
+      const inGap = net.addSite(gap, 30, 0);
+      run(sim, 1);
+      expect(cutOff(sim)).toEqual([36, 30]);
+      net.offer(inGap, 'logs', 5);
+      net.abandon!(inGap);
+      run(sim, 1);
+      const piles = () => [...(sim.snapshot().modules['logistics'] as LogisticsSnapshot).piles];
+      expect(piles().slice(0, 2)).toEqual([gap, 30]);
+      expect(cutOff(sim)).toEqual([]);
+      expect(way(sim, 36, 30)).not.toBeNull();
+      net.request(behind, 'logs', 5);
+      // Porters fetch it from where it lies, and nothing is left of the site then.
+      run(sim, 3000);
+      expect(piles()).toEqual([]);
+      expect(sim.stateOf<LogisticsState>('logistics').sOpen).toEqual([]);
+      expect(way(sim, 36, 30)).not.toBeNull();
+    });
+
     it('says when porters could not walk to the building itself, a depot too', () => {
       const { sim, net } = setup();
       net.addSite(gap, 30, 0);
