@@ -3,7 +3,7 @@
     npm pack game-sound-effects@0.2.6 && tar xf game-sound-effects-0.2.6.tgz
     python3 audio/tools/make_sounds.py package/public/sounds [out folder]
 
-The alerts (lute and horn) and the scythe are made here from nothing. The rest is
+The music, the alerts (lute and horn) and the scythe are made here from nothing. The rest is
 cut from CC0 recordings, which that npm package collects as .mp3; who made each
 one is in mods/base/sounds/CREDITS.md. Needs numpy, scipy and ffmpeg.
 """
@@ -101,8 +101,8 @@ def main(pack, out):
     def level(x, peak):
         return x * peak / abs(x).max()
 
-    def save(name, x):
-        x = level(x, 0.89)
+    def save(name, x, peak=0.89):
+        x = level(x, peak)
         channels = 1 if x.ndim == 1 else 2
         cmd = ["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ac", str(channels), "-ar", str(SR), "-i", "-"]
         cmd += ["-b:a", "96k" if channels == 1 else "128k", "-map_metadata", "-1", out / f"{name}.mp3"]
@@ -125,6 +125,7 @@ def main(pack, out):
 
     work_sounds(take, level, save)
     nature_sounds(read, save)
+    music(save)
 
 
 def ends(x, fade_in=0.004, fade_out=0.03):
@@ -203,6 +204,175 @@ def nature_sounds(read, save):
         save(f"bird-{i}", ends(filt(read(f"opengameart/bird-{i + 1}"), "high", 900)[: int(2.6 * SR)], 0.05, 0.4))
     for i, n in enumerate((1, 3)):
         save(f"owl-{i}", ends(filt(read(f"freesound/owl-{n}"), "high", 250), 0.05, 0.5))
+
+
+def recorder(f, d):
+    """A wooden flute, with a little breath and a slow waver on long notes."""
+    t = seconds(d + 0.12)
+    waver = 1 + 0.0035 * np.sin(2 * np.pi * 5.1 * t) * np.clip((t - 0.25) / 0.4, 0, 1)
+    phase = 2 * np.pi * np.cumsum(f * waver) / SR
+    y = sum(v * np.sin(k * phase) for k, v in ((1, 1), (2, 0.16), (3, 0.11), (4, 0.03)))
+    y += 0.05 * filt(rng.normal(size=len(t)), "band", [f * 0.9, min(f * 3, 9000)])
+    return y * np.clip(t / 0.06, 0, 1) * np.clip((d + 0.12 - t) / 0.12, 0, 1)
+
+
+def drum(f, d):
+    """A hand drum: a tone that drops as the skin settles, and the slap."""
+    t = seconds(d)
+    y = np.sin(2 * np.pi * np.cumsum(f * (1 + 0.7 * np.exp(-t / 0.03))) / SR) * np.exp(-t / 0.19)
+    return y + 0.25 * filt(rng.normal(size=len(t)), "low", 900) * np.exp(-t / 0.03)
+
+
+# A melody is notes with their length in beats ("-" rests); chords name their bass and three notes above.
+CHORDS = {
+    "Dm": "D3 A3 D4 F4", "C": "C3 G3 C4 E4", "Am": "A2 E3 A3 C4", "F": "F2 C3 A3 F4", "G": "G2 D3 B3 D4",
+    "Em": "E3 B3 E4 G4", "Dm7": "D3 A3 C4 F4", "Fmaj": "F3 C4 E4 A4", "A": "A2 E3 A3 C#4", "A#": "A#2 F3 A#3 D4",
+}  # fmt: skip
+THEME = """D5 1 E5 .5 F5 .5 E5 1  E5 1 D5 .5 C5 .5 G4 1  A4 1 D5 1 E5 .5 F5 .5  E5 2 - 1
+    D5 1 E5 .5 F5 .5 A5 1  G5 1 E5 .5 D5 .5 C5 1  C5 1 B4 .5 A4 .5 C5 1  D5 2.5 - .5"""
+THEME_CHORDS = "Dm C Dm Am Dm C Am Dm"
+BRIDGE = """A5 1.5 G5 .5 F5 1  G5 1.5 F5 .5 E5 1  G5 1 A5 .5 B5 .5 A5 1  A5 1 E5 1.5 - .5
+    F5 1 E5 .5 D5 .5 C5 1  D5 1 B4 .5 C5 .5 D5 1  E5 1 C5 1 A4 .5 C5 .5  D5 2.5 - .5"""
+BRIDGE_CHORDS = "F C G Am F G Am Dm"
+
+
+class Score:
+    """A tune being written, `beat` seconds to the beat. With `loop` its echoes run on from the end into the start."""
+
+    def __init__(self, beats, beat, loop=False):
+        self.beat, self.loop, self.n = beat, loop, int(round(beats * beat * SR))
+        self.out = np.zeros((self.n + (0 if loop else int(3.5 * SR)), 2))
+
+    def play(self, x, at, volume, pan):
+        # Nobody plays exactly on the beat, or twice as hard.
+        i = max(0, int((at * self.beat + rng.normal(0, 0.006)) * SR))
+        sides = np.sqrt([(1 - pan) / 2, (1 + pan) / 2])
+        x = (x * volume * rng.uniform(0.9, 1.08))[:, None] * sides
+        if self.loop:
+            np.add.at(self.out, np.arange(i, i + len(x)) % len(self.out), x)
+        else:
+            self.out[i : i + len(x)] += x[: len(self.out) - i]
+
+    def melody(self, notes, at, instrument, volume, pan, octave=0):
+        words = notes.split()
+        for note, beats in zip(words[::2], words[1::2]):
+            if note != "-":
+                f = hz(note) * 2**octave
+                x = lute(f, 2.2, 4200) if instrument is lute else instrument(f, float(beats) * self.beat * 0.93)
+                self.play(x, at, volume, pan)
+            at += float(beats)
+
+    def strum(self, chords, at, per_bar, pattern, volume=1, bright=2600):
+        """Chords picked note by note: `pattern` is (beat, which note of the chord, volume)."""
+        for i, chord in enumerate(chords.split()):
+            notes = CHORDS[chord].split()
+            for beat, k, v in pattern:
+                self.play(lute(hz(notes[k]), 2.4, bright), at + i * per_bar + beat, v * volume, -0.25)
+
+    def finished(self):
+        t = seconds(1.6)
+        out = []
+        for side in (0, 1):
+            echo = filt(rng.normal(size=len(t)), "low", 4200) * np.exp(-t / 0.32)
+            wet = fftconvolve(self.out[:, side], echo / np.sqrt((echo**2).sum()))
+            y = self.out[:, side] + 0.2 * wet[: len(self.out)]
+            if self.loop:
+                y[: len(t) - 1] += 0.2 * wet[len(self.out) :]
+            out.append(y)
+        y = np.stack(out, 1)
+        if not self.loop:
+            fade = int(2 * SR)
+            y[-fade:] *= np.linspace(1, 0, fade)[:, None]
+        return y
+
+
+WALTZ = ((0, 0, 0.55), (1, 1, 0.3), (1.5, 2, 0.26), (2, 3, 0.3), (2.5, 2, 0.22))
+
+
+def music(save):
+    """The tunes. All levelled to the same loudness, so the list's volumes compare."""
+
+    def tune(name, x):
+        x = x * 0.1 / np.sqrt((x**2).mean())
+        # Round off the few plucks that stick out, so quiet parts needn't be turned down for them.
+        x = np.tanh(x * 1.2) / 1.2
+        save(name, x, peak=abs(x).max())
+
+    # Village day: the theme on lute, joined by recorder and drum.
+    s = Score(96, 0.6)
+    for part, (notes, chords) in enumerate(((THEME, THEME_CHORDS),) * 2 + ((BRIDGE, BRIDGE_CHORDS), (THEME, THEME_CHORDS))):
+        at = part * 24
+        s.strum(chords, at, 3, WALTZ)
+        if part != 2:
+            s.melody(notes, at, lute, 0.62, 0.2)
+        if part in (1, 2):
+            s.melody(notes, at, recorder, 0.15 if part == 2 else 0.1, 0.1)
+            for bar in range(8):
+                s.play(drum(82, 0.7), at + bar * 3, 0.3, 0)
+                s.play(drum(120, 0.3), at + bar * 3 + 2, 0.12, 0)
+    tune("music-day-0", s.finished())
+
+    # A walk through the fields, in C, four to the bar: the recorder leads.
+    walk = """G4 1 C5 1 D5 .5 E5 .5 D5 1  E5 1.5 D5 .5 C5 1 A4 1  G4 1 A4 .5 C5 .5 D5 1 E5 1  D5 3 - 1
+        G4 1 C5 1 D5 .5 E5 .5 G5 1  A5 1.5 G5 .5 E5 1 D5 1  C5 1 D5 .5 E5 .5 D5 1 B4 1  C5 3 - 1"""
+    hill = """A5 1.5 G5 .5 E5 1 C5 1  A5 1 G5 .5 E5 .5 D5 2  F5 1.5 E5 .5 D5 1 C5 1  D5 1 E5 1 G5 2
+        A5 1.5 G5 .5 E5 1 C5 1  A4 1 C5 1 E5 1 D5 1  C5 1 A4 1 D5 1 B4 1  C5 3 - 1"""
+    steps = ((0, 0, 0.5), (1, 2, 0.26), (1.5, 3, 0.24), (2, 1, 0.36), (3, 2, 0.26), (3.5, 3, 0.2))
+    s = Score(96, 0.62)
+    for part, (notes, chords) in enumerate(((walk, "C Am F G C F G C"), (hill, "F G Dm G Am F G C"), (walk, "C Am F G C F G C"))):
+        at = part * 32
+        s.strum(chords, at, 4, steps)
+        s.melody(notes, at, recorder, 0.14, 0.15)
+        if part > 0:
+            s.melody(notes, at, lute, 0.3, 0.3)
+            for bar in range(8):
+                s.play(drum(82, 0.7), at + bar * 4, 0.24, 0)
+                s.play(drum(120, 0.3), at + bar * 4 + 2.5, 0.1, 0)
+    tune("music-day-1", s.finished())
+
+    # Winter: slow and bare, the recorder low, the lute high and far apart like dripping ice.
+    snow = """A4 2 C5 1  B4 2 G4 1  A4 1 E5 1 D5 1  C5 3  D5 2 F5 1  E5 2 C5 1  B4 1 C5 1 B4 1  A4 3"""
+    frost = """E5 2 A5 1  G5 2 E5 1  F5 1 E5 1 D5 1  E5 3  F5 2 D5 1  E5 2 C5 1  D5 1 C5 1 B4 1  A4 3"""
+    ice = ((0, 0, 0.42), (1, 2, 0.2), (2, 3, 0.24))
+    s = Score(75, 0.8)
+    s.strum("Am", 0, 3, ice)
+    for part, (notes, chords) in enumerate(((snow, "Am G Am Am Dm C Em Am"), (frost, "Am C Dm Am Dm C Em Am"), (snow, "Am G Am Am Dm C Em Am"))):
+        at = 3 + part * 24
+        s.strum(chords, at, 3, ice, bright=3800)
+        if part != 1:
+            s.melody(notes, at, recorder, 0.13, 0.1)
+        if part > 0:
+            s.melody(notes, at, lute, 0.4 if part == 1 else 0.16, 0.35, octave=0 if part == 1 else 1)
+    tune("music-winter", s.finished())
+
+    # Night: a lullaby for one lute.
+    sleep = """A4 2 C5 1 E5 1  D5 3 C5 1  A4 2 C5 1 D5 1  C5 4  A4 2 C5 1 F5 1  E5 3 D5 1  C5 1 D5 1 C5 1 A4 1  A4 4"""
+    drift = """F5 2 E5 1 C5 1  E5 3 D5 1  D5 2 C5 1 A4 1  A4 4"""
+    slow = ((0, 0, 0.42), (1, 1, 0.2), (2, 2, 0.24), (3, 3, 0.18))
+    s = Score(80, 0.72)
+    for at, notes, chords in ((0, sleep, "Fmaj Dm7 Fmaj C F Am Dm Am"), (32, drift, "Dm Am Dm7 Am"), (48, sleep, "Fmaj Dm7 Fmaj C F Am Dm Dm")):
+        s.strum(chords, at, 4, slow, bright=1800)
+        s.melody(notes, at, lute, 0.42, 0.2)
+    tune("music-night", s.finished())
+
+    # Raid: the village's own theme, fast and low, over war drums and horns. Loops while the danger lasts.
+    s = Score(96, 0.46, loop=True)
+    for part, (notes, chords) in enumerate(((THEME, THEME_CHORDS), (BRIDGE, BRIDGE_CHORDS)) * 2):
+        at = part * 24
+        s.strum(chords, at, 3, ((0, 0, 0.6), (1.5, 1, 0.35)), bright=1800)
+        if part > 0:
+            s.melody(notes, at, lute, 0.5, 0.2, octave=-1)
+        if part == 3:
+            s.melody(notes, at, recorder, 0.1, 0.1)
+    for bar in range(32):
+        for beat, v in ((0, 0.95), (1, 0.5), (1.5, 0.4), (2, 0.65), (2.5, 0.35)):
+            s.play(drum(58, 0.8), bar * 3 + beat, v, 0)
+        for k in range(6):
+            s.play(lute(hz("D3"), 0.4, 1500), bar * 3 + k * 0.5, 0.22, 0.35)
+        if bar % 4 == 0:
+            s.play(horn(hz("D3" if bar % 8 == 0 else "A2"), 2.4), bar * 3, 0.14, -0.4 if bar % 8 == 0 else 0.4)
+    ring, m = s.finished(), int(0.2 * SR)
+    tune("music-raid", np.concatenate([ring[-m:], ring, ring[:m]]))
 
 
 if __name__ == "__main__":

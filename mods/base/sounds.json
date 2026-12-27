@@ -1,5 +1,5 @@
 {
-  "$note": "The game's sounds. sounds: each name's takes (files in mods/base/sounds; a play picks one), volume 0..1, varyPercent = how far the pitch strays each time, gapMs = plays closer together than this are dropped. alerts: the sound of a new line in the alert list or message log by how serious it is, and byId for alerts with a sound of their own (these win over all others); quietSeconds = an alert that was gone for less than this comes back silently. loop = the part of the file (seconds) that repeats, for sounds that go on. work: which job makes which sound (by building type), where in each animation the tool strikes (0..1), from which zoom it is heard, and how many workers at once. nature: how loud each sound is up close (near) and from high above (far), what must be in view (of: water or trees), between which hours, how loud by season, and everySeconds for calls now and then. Where each file comes from: mods/base/sounds/CREDITS.md.",
+  "$note": "The game's sounds. sounds: each name's takes (files in mods/base/sounds; a play picks one), volume 0..1, varyPercent = how far the pitch strays each time, gapMs = plays closer together than this are dropped. alerts: the sound of a new line in the alert list or message log by how serious it is, and byId for alerts with a sound of their own (these win over all others); quietSeconds = an alert that was gone for less than this comes back silently. loop = the part of the file (seconds) that repeats, for sounds that go on. work: which job makes which sound (by building type), where in each animation the tool strikes (0..1), from which zoom it is heard, and how many workers at once. nature: how loud each sound is up close (near) and from high above (far), what must be in view (of: water or trees), between which hours, how loud by season, and everySeconds for calls now and then. music: quiet before the first tune and between tunes, and the moods: the first one that fits (by hour, season, or a danger in the alert list) says which tunes; a danger's music cuts in and lasts holdSeconds past its alert. Tunes are marked music, so they load only when they play. Where each file comes from: mods/base/sounds/CREDITS.md.",
   "sounds": {
     "click": {
       "files": ["click-0.mp3", "click-1.mp3", "click-2.mp3", "click-3.mp3", "click-4.mp3"],
@@ -55,6 +55,16 @@
       "volume": 0.35,
       "varyPercent": 6
     },
+    "music-day-0": { "files": ["music-day-0.mp3"], "volume": 0.85, "music": true },
+    "music-day-1": { "files": ["music-day-1.mp3"], "volume": 0.85, "music": true },
+    "music-winter": { "files": ["music-winter.mp3"], "volume": 0.8, "music": true },
+    "music-night": { "files": ["music-night.mp3"], "volume": 0.75, "music": true },
+    "music-raid": {
+      "files": ["music-raid.mp3"],
+      "volume": 1,
+      "music": true,
+      "loop": { "from": 0.2, "to": 44.36 }
+    },
     "owl": { "files": ["owl-0.mp3", "owl-1.mp3"], "volume": 0.3, "varyPercent": 3 }
   },
   "work": {
@@ -84,6 +94,17 @@
     },
     "zoom": { "from": 0.6, "full": 2.5 },
     "voices": 5
+  },
+  "music": {
+    "firstSeconds": 10,
+    "gapSeconds": [40, 100],
+    "holdSeconds": 6,
+    "moods": [
+      { "tunes": ["music-raid"], "alerts": ["raiders-out", "raiders-fight"] },
+      { "tunes": ["music-night"], "hours": [20, 3] },
+      { "tunes": ["music-winter"], "seasons": ["winter"] },
+      { "tunes": ["music-day-0", "music-day-1"] }
+    ]
   },
   "nature": {
     "zoom": { "near": 2.5, "far": 0.3 },

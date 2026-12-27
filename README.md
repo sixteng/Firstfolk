@@ -155,6 +155,7 @@ packages/
              its files are made by audio/tools/make_sounds.py. Workers sound as their
              tools strike and nature follows what the view shows (`work` and `nature`
              in the list; packages/game/src/sound): never more than is on screen.
+             Music (`music`) plays now and then, by hour, season and danger.
   renderer/  Renderer interface and the three.js implementation: terrain with
              worn paths, buildings with construction stages, porters and their
              goods, doorstep piles, seasons, day/night, the logistics map.

@@ -14,6 +14,10 @@ function setup(sounds: SoundList, { slow = false, missing = '' } = {}) {
   const gainsMade: { value: number }[] = [];
   const out = { value: 1, setTargetAtTime: (v: number) => void (out.value = v) };
   let gains = 0;
+  let musicOut = out;
+  const stopped: string[] = [];
+  /** Ends the source started last, as when it has played out. */
+  let finish = () => {};
   const context = {
     state: 'suspended',
     currentTime: 0,
@@ -22,7 +26,9 @@ function setup(sounds: SoundList, { slow = false, missing = '' } = {}) {
     decodeAudioData: async (b: unknown) => b,
     createGain: () => {
       const made = { value: 1, setTargetAtTime: (v: number) => void (made.value = v) };
-      if (gains > 0) gainsMade.push(made);
+      // The first two are the outputs for effects and music.
+      if (gains === 1) musicOut = made;
+      if (gains > 1) gainsMade.push(made);
       const node = {
         gain: gains++ === 0 ? out : made,
         panner: null as object | null,
@@ -40,14 +46,18 @@ function setup(sounds: SoundList, { slow = false, missing = '' } = {}) {
         playbackRate: { value: 1 },
         level: { gain: { value: 1 }, panner: null } as Level,
         connect: (to: Level) => (source.level = to),
-        start: (_when = 0, from = 0) =>
-          void started.push({
+        onended: () => {},
+        stop: () => void stopped.push(source.buffer),
+        start: (_when = 0, from = 0) => {
+          finish = () => source.onended();
+          started.push({
             file: source.buffer,
             rate: source.playbackRate.value,
             volume: source.level.gain.value,
             pan: source.level.panner?.pan.value ?? 0,
             from,
-          }),
+          });
+        },
       };
       return source;
     },
@@ -76,6 +86,9 @@ function setup(sounds: SoundList, { slow = false, missing = '' } = {}) {
     loaded,
     gainsMade,
     out,
+    stopped,
+    finish: () => finish(),
+    musicOut: () => musicOut.value,
     click: async () => {
       gestures.dispatchEvent(new Event('pointerdown'));
       await settle();
@@ -179,12 +192,57 @@ describe('audio', () => {
     expect(t.started).toHaveLength(1);
   });
 
+  it('plays a tune to its end and tells, loading it only then', async () => {
+    const t = setup({ song: { files: ['s'], music: true } });
+    await t.click();
+    expect(t.loaded).toEqual([]);
+    const ended = vi.fn();
+    t.audio.playMusic('song', ended);
+    await t.settle();
+    expect(t.started.map((s) => s.file)).toEqual(['s']);
+    expect(ended).not.toHaveBeenCalled();
+    t.finish();
+    expect(ended).toHaveBeenCalledOnce();
+  });
+
+  it('fades a tune out for the next one, and forgets one stopped while it loads', async () => {
+    const t = setup({
+      a: { files: ['a'], music: true },
+      b: { files: ['b'], music: true, loop: { from: 0.2, to: 9 } },
+    });
+    const ended = vi.fn();
+    t.audio.playMusic('a', ended);
+    await t.click();
+    t.audio.playMusic('b', ended);
+    await t.settle();
+    expect(t.stopped).toEqual(['a']);
+    expect(t.gainsMade[0]!.value).toBe(0);
+    expect(t.started.at(-1)).toMatchObject({ file: 'b', from: 0.2 });
+    t.audio.playMusic('a', ended);
+    t.audio.stopMusic();
+    await t.settle();
+    expect(t.started).toHaveLength(2);
+    expect(ended).not.toHaveBeenCalled();
+  });
+
+  it('counts a tune it cannot get as over', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const t = setup({ song: { files: ['gone'], music: true } }, { missing: 'gone' });
+    await t.click();
+    const ended = vi.fn();
+    t.audio.playMusic('song', ended);
+    await t.settle();
+    expect(ended).toHaveBeenCalledOnce();
+    warn.mockRestore();
+  });
+
   it('follows the sliders, and plays nothing at zero', async () => {
     const t = setup({ tap: { files: ['a'] } });
-    t.audio.setVolumes({ master: 50, effects: 100 });
+    t.audio.setVolumes({ master: 50, effects: 100, music: 50 });
     await t.click();
     expect(t.out.value).toBe(0.25);
-    t.audio.setVolumes({ master: 100, effects: 0 });
+    expect(t.musicOut()).toBe(0.0625);
+    t.audio.setVolumes({ master: 100, effects: 0, music: 50 });
     expect(t.out.value).toBe(0);
     t.audio.play('tap');
     expect(t.started).toEqual([]);

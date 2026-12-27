@@ -17,6 +17,8 @@ export interface SoundSpec {
    * and after it, so the join can't be heard whatever silence the format adds.
    */
   loop?: { from: number; to: number };
+  /** For `playMusic`: big, so it loads only when it is about to play. */
+  music?: boolean;
 }
 
 /** How one play differs from the list. */
@@ -37,8 +39,16 @@ export interface Audio {
    * there gently; its file loads the first time it is heard.
    */
   setLoop(name: string, level: number): void;
+  /**
+   * Play a tune in place of the one that plays now, which fades out. One with
+   * a `loop` goes on until it is stopped; for the others `ended` is called when
+   * they are over, or can't be had. Tunes load when asked for and aren't kept.
+   */
+  playMusic(name: string, ended: () => void): void;
+  /** Fade the music out. Its `ended` is not called. */
+  stopMusic(): void;
   /** Volumes as the player sets them, 0..100. */
-  setVolumes(volumes: { master: number; effects: number }): void;
+  setVolumes(volumes: { master: number; effects: number; music: number }): void;
 }
 
 export interface AudioOptions {
@@ -58,6 +68,9 @@ export interface AudioOptions {
 const LATE_MS = 150;
 /** How quickly a loop fades to a new level: the time constant, in seconds. */
 const LOOP_FADE_S = 0.6;
+/** The same for music that is stopped, and after how long it can no longer be heard. */
+const MUSIC_FADE_S = 0.7;
+const MUSIC_GONE_S = 5;
 
 /** A volume slider (0..100) as a gain. Squared, because hearing is not linear: 50 sounds about half as loud. */
 export function volumeGain(percent: number): number {
@@ -82,6 +95,10 @@ export function createAudio(options: AudioOptions): Audio {
   let context: AudioContext | null = null;
   let output: GainNode | null = null;
   let gain = 1;
+  let musicOutput: GainNode | null = null;
+  let musicGain = 1;
+  /** The tune asked for last; `stop` once it plays. */
+  let tune: { name: string; ended: () => void; stop: (() => void) | null } | null = null;
   const buffers = new Map<string, AudioBuffer>();
   const loading = new Map<string, Promise<AudioBuffer | null>>();
   const lastPlayed = new Map<string, number>();
@@ -90,21 +107,25 @@ export function createAudio(options: AudioOptions): Audio {
   const loops = new Map<string, { level: number; gain: GainNode | null }>();
 
   /** A file's sound, or null when it can't be had: a missing sound must never stop the game. */
+  async function fetchSound(file: string, ctx: AudioContext): Promise<AudioBuffer | null> {
+    try {
+      const from = url(file);
+      if (from === null) throw new Error('no such file');
+      return await ctx.decodeAudioData(await fetchFile(from));
+    } catch (error) {
+      console.warn(`[audio] ${file}:`, error);
+      return null;
+    }
+  }
+
+  /** The same, kept for the next time. */
   function load(file: string, ctx: AudioContext): Promise<AudioBuffer | null> {
     const known = loading.get(file);
     if (known) return known;
-    const job = (async () => {
-      try {
-        const from = url(file);
-        if (from === null) throw new Error('no such file');
-        const buffer = await ctx.decodeAudioData(await fetchFile(from));
-        buffers.set(file, buffer);
-        return buffer;
-      } catch (error) {
-        console.warn(`[audio] ${file}:`, error);
-        return null;
-      }
-    })();
+    const job = fetchSound(file, ctx).then((buffer) => {
+      if (buffer) buffers.set(file, buffer);
+      return buffer;
+    });
     loading.set(file, job);
     return job;
   }
@@ -121,9 +142,13 @@ export function createAudio(options: AudioOptions): Audio {
       output = context.createGain();
       output.gain.value = gain;
       output.connect(context.destination);
+      musicOutput = context.createGain();
+      musicOutput.gain.value = musicGain;
+      musicOutput.connect(context.destination);
       for (const spec of Object.values(sounds))
-        if (!spec.loop) for (const file of spec.files) void load(file, context);
+        if (!spec.loop && !spec.music) for (const file of spec.files) void load(file, context);
       for (const name of loops.keys()) void startLoop(name);
+      void startTune();
     }
     const ctx = context;
     if (ctx.state === 'running') return stopWaiting();
@@ -166,6 +191,55 @@ export function createAudio(options: AudioOptions): Audio {
     source.start();
   }
 
+  function repeating(ctx: AudioContext, buffer: AudioBuffer, part: { from: number; to: number }) {
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    source.loopStart = part.from;
+    source.loopEnd = part.to;
+    return source;
+  }
+
+  /** Play the tune asked for, once there is sound at all and its file has come. */
+  async function startTune(): Promise<void> {
+    const mine = tune;
+    if (!context || !mine) return;
+    const ctx = context;
+    const spec = sounds[mine.name];
+    const file = spec?.files[0];
+    const buffer = spec && file !== undefined ? await fetchSound(file, ctx) : null;
+    // Another tune, or none, was asked for in the meantime.
+    if (tune !== mine) return;
+    const over = () => {
+      if (tune !== mine) return;
+      tune = null;
+      mine.ended();
+    };
+    if (!spec || !buffer) return over();
+    let source: AudioBufferSourceNode;
+    if (spec.loop) source = repeating(ctx, buffer, spec.loop);
+    else {
+      source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.onended = over;
+    }
+    const level = ctx.createGain();
+    level.gain.value = spec.volume ?? 1;
+    source.connect(level);
+    level.connect(musicOutput!);
+    source.start(0, spec.loop?.from ?? 0);
+    mine.stop = () => {
+      level.gain.setTargetAtTime(0, ctx.currentTime, MUSIC_FADE_S);
+      source.stop(ctx.currentTime + MUSIC_GONE_S);
+    };
+  }
+
+  function stopMusic(): void {
+    const playing = tune;
+    tune = null;
+    playing?.stop?.();
+  }
+
   /** Get a loop going, silent, and fade it in. It then runs on for good: at level 0 it can't be heard. */
   async function startLoop(name: string): Promise<void> {
     const spec = sounds[name];
@@ -175,11 +249,7 @@ export function createAudio(options: AudioOptions): Audio {
     const ctx = context;
     const buffer = await load(file, ctx);
     if (!buffer || loop.gain) return;
-    const source = ctx.createBufferSource();
-    source.buffer = buffer;
-    source.loop = true;
-    source.loopStart = spec.loop.from;
-    source.loopEnd = spec.loop.to;
+    const source = repeating(ctx, buffer, spec.loop);
     loop.gain = ctx.createGain();
     loop.gain.gain.value = 0;
     source.connect(loop.gain);
@@ -226,8 +296,16 @@ export function createAudio(options: AudioOptions): Audio {
         void startLoop(name);
       }
     },
-    setVolumes({ master, effects }) {
+    playMusic(name, ended) {
+      stopMusic();
+      tune = { name, ended, stop: null };
+      void startTune();
+    },
+    stopMusic,
+    setVolumes({ master, effects, music }) {
       gain = volumeGain(master) * volumeGain(effects);
+      musicGain = volumeGain(master) * volumeGain(music);
+      if (context && musicOutput) musicOutput.gain.setTargetAtTime(musicGain, context.currentTime, 0.02);
       if (context && output) output.gain.setTargetAtTime(gain, context.currentTime, 0.02);
     },
   };

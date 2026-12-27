@@ -4,6 +4,7 @@ import type { Renderer } from '@game/renderer';
 import type { Prefs } from '../shell/prefs';
 import { createAlertSounds, type AlertSoundRules, type AlertSounds } from './alertSounds';
 import { isClickable } from './clickable';
+import { createMusic, type MusicRules } from './music';
 import { createNatureSounds, type NatureRules } from './natureSounds';
 import { createWorkSounds, type WorkSoundRules } from './workSounds';
 
@@ -14,8 +15,8 @@ const URLS = import.meta.glob('../../../../mods/base/sounds/*.mp3', {
 }) as Record<string, string>;
 const ROOT = '../../../../mods/base/sounds/';
 
-/** How often the sounds of nature follow the view, in seconds. */
-const NATURE_STEP_S = 0.25;
+/** How often nature and music follow the view, in seconds. */
+const FOLLOW_STEP_S = 0.25;
 
 /** The player's own actions that have a sound; clicks on buttons sound by themselves. */
 export type ActionSound = 'click' | 'rotate' | 'place' | 'refuse';
@@ -57,22 +58,34 @@ export function createGameSound(prefs: Prefs, root: HTMLElement): GameSound {
     play,
     setLoop: (sound, level) => audio.setLoop(sound, level),
   });
-  let natureAt = -Infinity;
+  const music = createMusic(list.music satisfies MusicRules, audio);
+  const alerts = createAlertSounds(list.alerts satisfies AlertSoundRules, (sound) => audio.play(sound));
+  let followedAt = -Infinity;
   // No frames are drawn in a hidden tab, so nothing else would turn the wind down.
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) nature.hush();
+    if (!document.hidden) return;
+    nature.hush();
+    music.hush();
   });
   return {
-    ...createAlertSounds(list.alerts satisfies AlertSoundRules, (sound) => audio.play(sound)),
+    alerts(items) {
+      alerts.alerts(items);
+      music.dangers(items.filter((i) => i.severity === 'danger').map((i) => i.id));
+    },
+    news: (tone) => alerts.news(tone),
     play: (sound) => audio.play(sound),
     prefsChanged,
     frame(view, paused) {
       const { zoom } = view.camera();
       work(paused ? [] : view.workersInView(), zoom);
       const now = performance.now() / 1000;
-      if (now - natureAt < NATURE_STEP_S) return;
-      natureAt = now;
-      nature.update(view.surroundings(), zoom, paused, now);
+      if (now - followedAt < FOLLOW_STEP_S) return;
+      followedAt = now;
+      const place = view.surroundings();
+      nature.update(place, zoom, paused, now);
+      // Turned off, it isn't even loaded.
+      if (prefs.audio.music === 0 || prefs.audio.master === 0) music.hush();
+      else music.update(place, now);
     },
   };
 }

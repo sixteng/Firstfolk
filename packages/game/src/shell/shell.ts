@@ -541,21 +541,13 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
       };
       form.append(el('label', { title: help }, label), el('div', {}, box));
     };
-    const slider = (
-      label: string,
-      min: number,
-      max: number,
-      get: () => number,
-      set: (v: number) => void,
-      disabled = false,
-    ) => {
+    const slider = (label: string, min: number, max: number, get: () => number, set: (v: number) => void) => {
       const value = el('span', { class: 'value' }, String(get()));
       const range = el('input', {
         type: 'range',
         min: String(min),
         max: String(max),
         value: String(get()),
-        disabled,
       });
       range.oninput = () => {
         set(Number(range.value));
@@ -631,7 +623,6 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
         100,
         () => prefs.audio.music,
         (v) => (prefs.audio.music = v),
-        true,
       );
       slider(
         'Effects',
@@ -639,9 +630,6 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
         100,
         () => prefs.audio.effects,
         (v) => (prefs.audio.effects = v),
-      );
-      body.push(
-        el('div', { class: 'note' }, 'The game has no music yet. Its slider will work once it does.'),
       );
     } else {
       slider(
