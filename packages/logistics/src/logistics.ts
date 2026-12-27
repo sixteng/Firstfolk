@@ -1765,7 +1765,7 @@ export interface WayCheck {
   self: boolean;
   /** The way to the new building; null where no depot would serve it, or none can be walked. */
   way: Way | null;
-  /** Buildings, sites and depots with more steps to walk than now, from the same depot; most added first. */
+  /** Buildings, sites and depots with more steps to walk than now, from the same depot: depots first, then most added. */
   longer: { col: number; row: number; from: [number, number]; before: number; after: number }[];
 }
 
@@ -1856,7 +1856,9 @@ function longerWays(s: LogisticsState, ctx: Ctx, fields: LogisticsState['fields'
     if (before >= 0 && after > before)
       out.push({ col, row, from: [s.dCol[from]!, s.dRow[from]!], before, after });
   }
-  return out.sort((a, b) => b.after - b.before - (a.after - a.before));
+  const depots = new Set([...areas.values()].map((d) => depotTile(s, d)));
+  const last = (w: (typeof out)[number]) => (depots.has(w.row * s.width + w.col) ? 0 : 1);
+  return out.sort((a, b) => last(a) - last(b) || b.after - b.before - (a.after - a.before));
 }
 
 /** How far from a new building `waysStayJoined` looks for a way round it. */

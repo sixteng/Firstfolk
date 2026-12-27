@@ -49,7 +49,10 @@ export const ownWayText = (way: WayCheck | undefined, nameAt: NameAt): string | 
     ? `Porters walk ${steps(way.way.steps)} from ${nameAt(...way.way.from)}, ${way.way.straight} straight`
     : null;
 
-/** "Way from Headquarters to Depot 1: 17 to 46 steps, and 3 more ways", for the placement tip; null if none. */
+/**
+ * "Way from Headquarters to Depot 1: 17 to 46 steps, and 3 more ways", for the placement
+ * tip; null if none. A depot is named before a building: all it serves lies behind it.
+ */
 export function longerText(way: WayCheck | undefined, nameAt: NameAt): string | null {
   const [most, ...rest] = clearlyLonger(way);
   if (!most) return null;

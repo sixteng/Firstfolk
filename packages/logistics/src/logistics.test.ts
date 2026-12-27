@@ -935,6 +935,19 @@ describe('logistics', () => {
       expect(check(sim, 50, 30, ['6']).way).toMatchObject({ from: [41, 30], straight: 9 });
     });
 
+    it('names a depot before a building, whichever way grows more', () => {
+      const { sim, net } = twoGaps([
+        [30, 30],
+        [43, 30],
+      ]);
+      net.addSite(36, 30, 0);
+      run(sim, 1);
+      expect(check(sim, gap, 30).longer.map((w) => [w.col, w.row])).toEqual([
+        [43, 30],
+        [36, 30],
+      ]);
+    });
+
     it('is open again as soon as a building is torn down, though its goods still lie there', () => {
       const { sim, net } = setup();
       const behind = net.addSite(36, 30, 0);
