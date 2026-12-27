@@ -18,4 +18,4 @@ export {
   type SiteRecord,
   type TownHomesInfo,
 } from './population';
-export type { HomeGood, HomeNeedsConfig } from './homeNeeds';
+export type { HomeGood, HomeNeedsConfig, LimitsAfter } from './homeNeeds';

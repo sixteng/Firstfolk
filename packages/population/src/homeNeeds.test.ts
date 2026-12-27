@@ -1,9 +1,9 @@
 import { instantNetworkModule } from '@game/production';
-import { Simulation, type DeepPartial } from '@game/sim';
+import { defineModule, Simulation, type DeepPartial } from '@game/sim';
 import { timeModule } from '@game/time';
 import { worldModule } from '@game/world';
 import { describe, expect, it } from 'vitest';
-import { townBeds } from './homeNeeds';
+import { limitsNow, NO_HOME_NEEDS, townBeds } from './homeNeeds';
 import {
   populationModule,
   type PopulationConfig,
@@ -12,8 +12,20 @@ import {
 } from './population';
 
 const DAY = 10;
+/** Stands in for the eras and the charter: says that a milestone is reached. */
+const milestones = defineModule({
+  id: 'testMilestones',
+  needs: [],
+  defaults: {},
+  init: () => ({}),
+  hash: () => undefined,
+  commands: {
+    'test/milestone': (_s, d, ctx) => ctx.emit('unlocks/milestone', d as { name: string }),
+  },
+});
 const NEEDS = {
   limits: [8, 20],
+  limitsAfter: [],
   clothedPercent: [],
   goods: [{ good: 'bricks', per: 'home' as const, amount: [0, 1], days: 4 }],
   ahead: 1,
@@ -27,7 +39,7 @@ const NEEDS = {
 function town(population: DeepPartial<PopulationConfig> = {}, stock: Record<string, number> = {}, width = 0) {
   const sim = new Simulation({
     seed: 1,
-    modules: [timeModule, worldModule, instantNetworkModule, populationModule],
+    modules: [timeModule, worldModule, instantNetworkModule, populationModule, milestones],
     config: [
       {
         time: { ticksPerDay: DAY, daysPerSeason: 100, seasons: ['spring'] },
@@ -116,6 +128,72 @@ describe('limits on plain homes', () => {
     // Sixteen beds are left, for eight.
     expect(t.pop()).toBe(8);
     expect(t.snap().reputation!.percent).toBeLessThan(100);
+  });
+});
+
+describe('limits that rise with a milestone', () => {
+  const RISING = { ...NEEDS, limitsAfter: [{ milestone: 'rank-big', limits: [12] }] };
+  const reach = (t: ReturnType<typeof town>, name: string) => t.run('test/milestone', { name });
+
+  it('are only those listed, the last one reached, and never on a level without a limit', () => {
+    const cfg = {
+      ...NO_HOME_NEEDS,
+      limits: [50, 120],
+      limitsAfter: [
+        { milestone: 'a', limits: [65, 0, 300] },
+        { milestone: 'b', limits: [0, 150] },
+        { milestone: 'c', limits: [80] },
+      ],
+    };
+    expect(limitsNow(cfg, [])).toEqual([50, 120]);
+    expect(limitsNow(cfg, ['a'])).toEqual([65, 120]);
+    expect(limitsNow(cfg, ['a', 'b'])).toEqual([65, 150]);
+    expect(limitsNow(cfg, ['a', 'b', 'c'])).toEqual([80, 150]);
+    expect(limitsNow({ ...cfg, limits: [] }, ['a'])).toEqual([]);
+    expect(cfg.limits).toEqual([50, 120]);
+  });
+
+  it('let more people in once it is reached, and not before', () => {
+    const t = town({ homeNeeds: RISING });
+    t.house(10, 5);
+    t.house(15, 5);
+    reach(t, 'rank-other');
+    t.days(6);
+    expect(t.pop()).toBe(8);
+    expect(t.snap().homes).toMatchObject({ usable: 8, limit: 8, limits: [8, 20] });
+    expect(t.state().milestones).toEqual([]);
+    reach(t, 'rank-big');
+    t.days(6);
+    expect(t.pop()).toBe(12);
+    expect(t.snap().homes).toMatchObject({ beds: 16, usable: 12, limitedBy: 0, limit: 12, limits: [12, 20] });
+  });
+
+  it('leave the limit of better homes as it is', () => {
+    const t = town({ homeNeeds: RISING }, { planks: 6, bricks: 100 });
+    for (const col of [10, 15, 20, 25]) t.house(col, 5);
+    reach(t, 'rank-big');
+    t.upgrade(1);
+    t.upgrade(2);
+    t.days(20);
+    // 16 plain beds count as 12, and with 16 better ones the next limit binds.
+    expect(t.pop()).toBe(20);
+    expect(t.snap().homes).toMatchObject({ beds: 32, usable: 20, limitedBy: 1, limit: 20 });
+  });
+
+  it('change nothing without the rule', () => {
+    const t = town();
+    t.house(10, 5);
+    reach(t, 'rank-big');
+    t.days(6);
+    expect(t.pop()).toBe(8);
+    expect(t.state().milestones).toEqual([]);
+  });
+
+  it('refuse a limit without a milestone, and broken numbers', () => {
+    const bad = (milestone: string, limit: number) => () =>
+      town({ homeNeeds: { ...NEEDS, limitsAfter: [{ milestone, limits: [limit] }] } });
+    expect(bad('', 12)).toThrow(/milestone/);
+    expect(bad('rank-big', 1.5)).toThrow(/whole numbers/);
   });
 });
 

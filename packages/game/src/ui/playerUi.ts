@@ -11,6 +11,9 @@ import {
   homeNeedText,
   homesAlerts,
   homesHoldBack,
+  limitLines,
+  limitsOpened,
+  limitText,
   levelNeedsText,
   NO_NEWCOMERS_CLOTHES,
   NO_NEWCOMERS_HOMES,
@@ -925,13 +928,16 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     const supplies = (index.founded ? (snap.outcome?.supplies ?? []) : []).map(supplyChip);
     const reputation = index.founded ? snap.population?.reputation : undefined;
     const standing = reputation ? reputationChip(reputation) : null;
+    const homes = snap.population?.homes;
+    const bestHome = Math.max(0, ...(snap.population?.houses ?? []).map((h) => h.level));
     const settlersTitle = [
       nets.length > 1 ? 'Settlers and home places, all networks:' : 'Settlers and home places:',
       ...nets.map((n) => `${netName(n.network)}: ${n.pop} / ${n.capacity}, ${n.free} free`),
+      ...(homes ? limitLines(homes, bestHome) : []),
       ...(away > 0 ? [`Away founding a trading post: ${away}`] : []),
       ...(soldiers > 0 ? [`Soldiers: ${soldiers}`] : []),
       ...growthLines(snap.population?.growth, snap.population?.reputation),
-      ...(snap.population?.homes ? homesAlerts(snap.population.homes, goodName).map((a) => a.text) : []),
+      ...(homes ? homesAlerts(homes, goodName).map((a) => a.text) : []),
     ].join('\n');
     const key = JSON.stringify([
       d && [d.year, d.season, d.day],
@@ -2548,11 +2554,13 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       }
     } else if (t.kind === 'house') {
       const h = t.info;
+      const townLimit = snap.population?.homes?.limits[h.level] ?? 0;
       body.push(
         el('div', { class: 'ff-title' }, buildingName('house'), close),
         picture(t),
         ...(h.quarters ? [] : [levelRow(h.level, Math.max(houseLevels.length, h.level + 1), { row })]),
         row('Residents', `${h.residents} / ${h.capacity}`),
+        ...(townLimit > 0 ? [row('Room in town', limitText(townLimit, h.level))] : []),
         row('Fuel', fuelText(h)),
         row(
           'Network',
@@ -3908,7 +3916,11 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     lastRank = newest;
     if (quiet || newest === 0) return;
     const reached = eras.eras[eras.ranks.at(-1)!.era];
-    goodNews(reached ? `Your settlement is now a ${reached.name}!` : 'Every era reached!');
+    if (!reached) return goodNews('Every era reached!');
+    const opened = limitsOpened(houseLevels, `rank-${reached.id}`);
+    goodNews(
+      `Your settlement is now a ${reached.name}${opened.length > 0 ? `, with ${opened.join(' and ')}` : ''}!`,
+    );
   }
 
   /** Say when a charter tier is filled, once per tier. */
@@ -4150,7 +4162,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       tellRejections(world?.rejections ?? []);
       tellUnlocks(snap.unlocks?.recent ?? []);
       eras = m['eras'] as ErasSnapshot | undefined;
-      goals.update(eras);
+      goals.update(eras, (milestone) => limitsOpened(houseLevels, milestone));
       tellRank();
       tellCharter();
       tellRoads();

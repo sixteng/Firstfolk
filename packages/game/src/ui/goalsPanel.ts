@@ -22,26 +22,33 @@ export function eraName(eras: ErasSnapshot | undefined, event: string): string |
   return eras.eras.find((e) => `rank-${e.id}` === event)?.name;
 }
 
+/** What reaching a milestone like "rank-hamlet" opens, in words; empty when there is nothing to say. */
+export type Opens = (milestone: string) => string[];
+
 /**
  * The goals panel: the settlement's era and the milestones that lead to the
  * next one (its Charter tier among them), with progress. Click the title to fold it.
  */
-export function createGoalsPanel(): { element: HTMLElement; update(eras: ErasSnapshot | undefined): void } {
+export function createGoalsPanel(): {
+  element: HTMLElement;
+  update(eras: ErasSnapshot | undefined, opens?: Opens): void;
+} {
   const element = el('div', { id: 'ui-goals', class: 'ff-panel', hidden: true });
   let folded = false;
   let last = '';
   return {
     element,
-    update(eras) {
+    update(eras, opens = () => []) {
       if (!eras || eras.eras.length === 0) {
         element.hidden = true;
         return;
       }
-      const key = JSON.stringify([eras.era, eras.milestones, folded]);
+      const next = eras.eras[eras.era + 1];
+      const gives = next ? opens(`rank-${next.id}`) : [];
+      const key = JSON.stringify([eras.era, eras.milestones, folded, gives]);
       if (key === last) return;
       last = key;
       const current = eras.eras[Math.min(eras.era, eras.eras.length - 1)]!;
-      const next = eras.eras[eras.era + 1];
       const title = el(
         'div',
         { class: 'ff-title', title: 'Goals: meet them all to reach the next era. Click to fold.' },
@@ -50,7 +57,7 @@ export function createGoalsPanel(): { element: HTMLElement; update(eras: ErasSna
       title.onclick = () => {
         folded = !folded;
         last = '';
-        this.update(eras);
+        this.update(eras, opens);
       };
       const sub =
         eras.era >= eras.eras.length
@@ -62,6 +69,7 @@ export function createGoalsPanel(): { element: HTMLElement; update(eras: ErasSna
       element.replaceChildren(
         title,
         el('div', { class: 'era-next' }, sub),
+        ...gives.map((g) => el('div', { class: 'era-next' }, `${next!.name}: ${g}`)),
         el(
           'ul',
           {},

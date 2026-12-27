@@ -406,6 +406,7 @@
       "reputation": { "lossPoints": 250, "minTown": 20, "healDays": 32 },
       "homeNeeds": {
         "limits": [50, 120],
+        "limitsAfter": [{ "milestone": "rank-hamlet", "limits": [65] }],
         "clothedPercent": [0, 75, 75],
         "goods": [
           { "good": "bricks", "per": "home", "amount": [0, 1, 2], "days": 8 },

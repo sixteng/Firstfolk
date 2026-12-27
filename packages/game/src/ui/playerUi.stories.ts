@@ -962,6 +962,7 @@ const housePanel = stories(
             usable: 50,
             limitedBy: 0,
             limit: 50,
+            limits: [50, 120],
             settlers: 50,
             wanting: 0,
             missing: [],
@@ -972,6 +973,25 @@ const housePanel = stories(
       { notes: 'The panel and an alert say that no newcomers come, over homes.' },
     ),
     ui(
+      'At the limit of a Hamlet',
+      (d) => {
+        d.push((m) => {
+          m.population.homes = {
+            beds: 80,
+            usable: 65,
+            limitedBy: 0,
+            limit: 65,
+            limits: [65, 120],
+            settlers: 65,
+            wanting: 0,
+            missing: [],
+          };
+        });
+        return patchHouse((h) => (h.residents = 0))(d);
+      },
+      { notes: 'The room in town went from 50 to 65 with the era.' },
+    ),
+    ui(
       'Beds wait for clothes',
       (d) => {
         d.push((m) => {
@@ -980,6 +1000,7 @@ const housePanel = stories(
             usable: 72,
             limitedBy: -1,
             limit: 0,
+            limits: [65, 120],
             settlers: 60,
             wanting: 0,
             missing: [],
