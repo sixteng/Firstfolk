@@ -624,7 +624,6 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
         100,
         () => prefs.audio.master,
         (v) => (prefs.audio.master = v),
-        true,
       );
       slider(
         'Music',
@@ -640,9 +639,10 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
         100,
         () => prefs.audio.effects,
         (v) => (prefs.audio.effects = v),
-        true,
       );
-      body.push(el('div', { class: 'note' }, 'The game has no sound yet. These will work once it does.'));
+      body.push(
+        el('div', { class: 'note' }, 'The game has no music yet. Its slider will work once it does.'),
+      );
     } else {
       slider(
         'Zoom speed %',

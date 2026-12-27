@@ -11,7 +11,7 @@ export interface Prefs {
     /** The performance overlay: frame and tick times, draw calls, counts. */
     showPerf: boolean;
   };
-  /** Placeholders: the game has no sound yet. 0..100. */
+  /** Volumes, 0..100. Music is a placeholder: the game has none yet. */
   audio: { master: number; music: number; effects: number };
   game: {
     /** Load saves by replaying every command from the start, checking the result (slow on long games). */

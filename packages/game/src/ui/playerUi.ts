@@ -27,6 +27,7 @@ import {
   STANCE_NAMES,
 } from './soldiersText';
 import { borderAlerts, ruinText } from './borderText';
+import type { UiSound } from '../sound/gameSound';
 import { ALERTS_CSS, createAlertList, type AlertItem } from './alertList';
 import { gameCatalog, statusText, type Catalog } from '../catalog';
 import type { ConsoleResult } from '../console/format';
@@ -138,6 +139,8 @@ export interface PlayerUiHost {
   openMenu?: () => void;
   /** Every rebindable key with its action, for the keys sheet. Left out: the sheet lists only fixed keys. */
   keyList?: () => KeyHelp[];
+  /** Hears of the player's actions, new alerts and news. Left out: silence. */
+  sound?: UiSound;
 }
 
 /** The keys the player UI answers to (the player may rebind them). */
@@ -506,6 +509,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   const goodNews = (text: string) => {
     say(text, 'good');
     messages.add({ day: today(), text, tone: 'good' });
+    host.sound?.news('good');
     renderBuildBar();
   };
   /** The settlement's era and its goals. */
@@ -589,10 +593,16 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     toastTimer = window.setTimeout(() => (toast.hidden = true), 3500);
   };
 
+  /** Say why what the player asked for can't be done. */
+  const refuse = (text: string) => {
+    say(text);
+    host.sound?.play('refuse');
+  };
+
   /** Send one console line; show a failure to the player. */
   const send = async (line: string): Promise<ConsoleResult> => {
     const result = await host.sim(line);
-    if (!result.ok) say(result.text.replace(/^error: /, ''));
+    if (!result.ok) refuse(result.text.replace(/^error: /, ''));
     return result;
   };
   const query = async <T>(line: string): Promise<T | null> => {
@@ -1217,6 +1227,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         },
       });
     alertList.render(items);
+    host.sound?.alerts(items);
     const stoppedIds = new Set(stopped.map((x) => x.id));
     const pinOf = (t: Thing | null | undefined, text: string, severity: MinimapPin['severity']) =>
       t ? [{ col: t.col, row: t.row, text, severity }] : [];
@@ -1500,6 +1511,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   function turn(back: boolean): void {
     const from = rotation ?? (hover ? facingAt(hover.col, hover.row) : null) ?? 0;
     rotation = (from + (back ? 1 : ROTATIONS - 1)) % ROTATIONS;
+    host.sound?.play('rotate');
     onHover();
   }
   /** Ways from a trade house to where a party could build, by query; cleared like the verdicts. */
@@ -1555,18 +1567,20 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     if (placing !== blueprint) return;
     const check = placementVerdict(verdicts.get(k));
     if (!check.ok) {
-      say(check.reason);
+      refuse(check.reason);
       return;
     }
     if (blueprint.house !== undefined) {
       const route = await routeTo(blueprint.house, col, row);
       if (placing !== blueprint) return;
       if (!route?.ok) {
-        say(reasonText(route?.reason ?? 'no-way'));
+        refuse(reasonText(route?.reason ?? 'no-way'));
         return;
       }
     }
-    void send(placeCommand(blueprint, col, row, rotation));
+    void send(placeCommand(blueprint, col, row, rotation)).then((r) => {
+      if (r.ok) host.sound?.play('place');
+    });
     // Shift keeps the tool for placing more; the HQ is placed once.
     if (!keepTool || kindOf(blueprint.id).once) stopPlacing();
   }
@@ -1792,6 +1806,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       return;
     }
     select(thing);
+    if (thing) host.sound?.play('click');
     // Nothing built there: maybe a marker stake.
     if (!thing) void openMarker(tile.col, tile.row);
   });
@@ -1819,16 +1834,20 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     } else if (host.isKey('build', e)) {
       togglePalette();
     } else if (!palette.hidden && /^[1-9]$/.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) {
-      if (pickTab(Number(e.key))) e.preventDefault();
+      if (!pickTab(Number(e.key))) return;
+      e.preventDefault();
     } else if (host.isKey('network', e)) {
       toggleNetwork();
     } else if (host.isKey('minerals', e) && snap.knowledge?.hiddenDeposits) {
       toggleMinerals();
     } else if (host.isKey('rotate', e) && placing) {
-      turn(e.shiftKey);
+      // Turning has a sound of its own.
+      return turn(e.shiftKey);
     } else if (host.isKey('stock', e) && selected?.kind === 'depot') {
       setTab(infoTab === 'storage' ? 'general' : 'storage');
-    }
+    } else return;
+    // A key does what a button does, so it sounds like one.
+    if (!e.repeat) host.sound?.play('click');
   });
 
   // ---- Selection panel --------------------------------------------------
@@ -4050,6 +4069,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       const told = n.seq > before ? raidNewsText(n, raidersHost) : null;
       if (!told) continue;
       say(told.text);
+      host.sound?.news(told.tone);
       messages.add({
         ...told,
         day: n.day,
@@ -4070,6 +4090,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     if (quiet || left.total <= before) return;
     // Why, roughly: whichever reasons have grown since the game began.
     say(leftText(left.total - before, left.cold, left.hungry, left.homes));
+    host.sound?.news('warn');
   }
 
   /** The defeat screen, once, when the settlement falls. */
@@ -4077,6 +4098,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     const o = snap.outcome;
     if (!o?.defeat || defeatShown) return;
     defeatShown = true;
+    host.sound?.news('danger');
     if (placing) stopPlacing();
     const lines = ranOutLines(o, (day) => `day ${day + 1}`);
     const close = el('button', { class: 'ff-btn' }, 'Keep watching');
@@ -4128,8 +4150,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       const text = `A founding party turned back: ${reasonText(r.reason)}`;
       say(text);
       messages.add({ day: today(), text, tone: 'warn' });
+      host.sound?.news('warn');
       renderBuildBar();
-    } else say(`Not built at ${r.col}, ${r.row}: ${reasonText(r.reason)}`);
+    } else refuse(`Not built at ${r.col}, ${r.row}: ${reasonText(r.reason)}`);
   }
 
   return {

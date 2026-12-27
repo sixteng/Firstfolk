@@ -1,0 +1,10 @@
+{
+  "name": "@game/audio",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Plays named sounds from a data list through the browser's Web Audio. Knows nothing about the game, and is never part of the simulation.",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

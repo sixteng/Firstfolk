@@ -1,0 +1,25 @@
+{
+  "$note": "The game's sounds. sounds: each name's takes (files in mods/base/sounds; a play picks one), volume 0..1, varyPercent = how far the pitch strays each time, gapMs = plays closer together than this are dropped. alerts: the sound of a new line in the alert list or message log by how serious it is, and byId for alerts with a sound of their own (these win over all others); quietSeconds = an alert that was gone for less than this comes back silently. Where each file comes from: mods/base/sounds/CREDITS.md.",
+  "sounds": {
+    "click": {
+      "files": ["click-0.mp3", "click-1.mp3", "click-2.mp3", "click-3.mp3", "click-4.mp3"],
+      "volume": 0.35,
+      "varyPercent": 4,
+      "gapMs": 40
+    },
+    "rotate": { "files": ["rotate-0.mp3", "rotate-1.mp3"], "volume": 0.35, "varyPercent": 4, "gapMs": 60 },
+    "place": { "files": ["place.mp3"], "volume": 0.6, "varyPercent": 5, "gapMs": 80 },
+    "refuse": { "files": ["refuse.mp3"], "volume": 0.45, "varyPercent": 3, "gapMs": 150 },
+    "alert-good": { "files": ["alert-good.mp3"], "volume": 0.6 },
+    "alert-warn": { "files": ["alert-warn.mp3"], "volume": 0.6 },
+    "alert-danger": { "files": ["alert-danger.mp3"], "volume": 0.6 },
+    "alert-raid": { "files": ["alert-raid.mp3"], "volume": 0.75 }
+  },
+  "alerts": {
+    "good": "alert-good",
+    "warn": "alert-warn",
+    "danger": "alert-danger",
+    "byId": { "raiders-gathering": "alert-raid" },
+    "quietSeconds": 30
+  }
+}

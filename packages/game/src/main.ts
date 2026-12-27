@@ -22,6 +22,7 @@ import { isKey, KEY_ACTIONS, keyName, loadPrefs, pixelRatioFor, savePrefs, type 
 import { setupKeyPan } from './shell/keyPan';
 import { getSave, type SaveRecord } from './shell/saveStore';
 import { createShell, type Launch, type Shell } from './shell/shell';
+import { createGameSound, type GameSound } from './sound/gameSound';
 import './ui/theme.css';
 import { preloadIcons } from './ui/icons';
 import { kindOf } from './ui/kinds';
@@ -423,11 +424,12 @@ function boot(): void {
   const params = new URLSearchParams(location.search);
   const prefs = loadPrefs();
   hud.hidden = true;
+  const sound = createGameSound(prefs, document.body);
   let game: RunningGame | null = null;
 
   const launchGame = (launch: Launch): void => {
     if (!game) {
-      game = startGame(launch, shell, prefs, params);
+      game = startGame(launch, shell, prefs, params, sound);
       return;
     }
     // A running game owns the worker, renderer and UI: start the next one in a fresh page.
@@ -448,7 +450,10 @@ function boot(): void {
         return game.save();
       },
       setMenuOpen: (open) => game?.setMenuOpen(open),
-      prefsChanged: () => game?.prefsChanged(),
+      prefsChanged() {
+        sound.prefsChanged();
+        game?.prefsChanged();
+      },
     },
     prefs,
   );
@@ -457,7 +462,7 @@ function boot(): void {
   const pending = takePendingLaunch();
   if (pending?.kind === 'load') {
     void getSave(pending.id).then((record) => {
-      if (record) game = startGame({ kind: 'load', record }, shell, prefs, params);
+      if (record) game = startGame({ kind: 'load', record }, shell, prefs, params, sound);
       else {
         shell.showStart();
         shell.notify('That save is gone', true);
@@ -466,7 +471,7 @@ function boot(): void {
     return;
   }
   const launch = pending ?? launchFromUrl(params);
-  if (launch) game = startGame(launch, shell, prefs, params);
+  if (launch) game = startGame(launch, shell, prefs, params, sound);
   else shell.showStart();
 }
 
@@ -476,7 +481,13 @@ interface RunningGame {
   prefsChanged(): void;
 }
 
-function startGame(launch: Launch, shell: Shell, prefs: Prefs, params: URLSearchParams): RunningGame {
+function startGame(
+  launch: Launch,
+  shell: Shell,
+  prefs: Prefs,
+  params: URLSearchParams,
+  sound: GameSound,
+): RunningGame {
   const setup: GameSetup = launch.kind === 'new' ? launch.setup : launch.record.game;
   const save: SaveGame | undefined = launch.kind === 'load' ? launch.record.game : undefined;
   const pendingView = launch.kind === 'load' ? launch.record.view : undefined;
@@ -692,6 +703,7 @@ function startGame(launch: Launch, shell: Shell, prefs: Prefs, params: URLSearch
         { label: 'Send the selected soldiers somewhere, or after raiders', key: 'Right-click' },
       ],
       openMenu: () => shell.openMenu(),
+      sound,
     });
     window.playerUi = ui;
     const playerUi = ui;

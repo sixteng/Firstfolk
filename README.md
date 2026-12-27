@@ -149,6 +149,10 @@ packages/
              much deposits hold is World's `generation.depositPercent` (difficulty
              changes it); a save keeps the size it started with (`startedWith`). A
              source's areaRange says how far a work area may move (`work-area`).
+  audio/     Named sounds from a data list (takes, volume, pitch variation), played
+             through Web Audio. Knows nothing about the game; never simulation state.
+             The game's list is mods/base/sounds.json, its wiring packages/game/src/sound,
+             its files are made by audio/tools/make_sounds.py.
   renderer/  Renderer interface and the three.js implementation: terrain with
              worn paths, buildings with construction stages, porters and their
              goods, doorstep piles, seasons, day/night, the logistics map.
