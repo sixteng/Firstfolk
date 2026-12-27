@@ -462,12 +462,52 @@ const placement = stories(
               .slice(0, 3)
               .map((b) => [b.col, b.row]),
             self: false,
+            way: null,
+            longer: [],
           }),
         },
         notes:
           'Allowed, but the tip says in red how many buildings porters could no longer walk to, and the map marks them.',
       },
     ),
+    ui(
+      'Making porters walk round',
+      placeAt('bakery', (d) => {
+        const h = hq(d);
+        const at = d.world.q<{ col: number; row: number } | null>(
+          `build-spot building:bakery ${h.col} ${h.row} 12`,
+        );
+        return must(at ?? undefined, 'free tile');
+      }),
+      {
+        answers: {
+          'closes-way': (_args: string[], w: UiDriver['world']) => {
+            const [h, ...others] = w.q<{ col: number; row: number }[]>('depots');
+            const from = [h!.col, h!.row];
+            return {
+              closes: [],
+              self: false,
+              way: { from, steps: 9, straight: 5 },
+              longer: [...others, ...w.q<{ col: number; row: number }[]>('buildings').slice(0, 2)].map(
+                ({ col, row }) => ({ col, row, from, before: 17, after: 46 }),
+              ),
+            };
+          },
+        },
+        notes:
+          'The tip says how far porters walk to the new building, and which way it makes clearly longer; the map marks what lies at the end of those ways. Ordinary bends are left out.',
+      },
+    ),
+    ui('A long way to a building', (d) => d.select(must(d.things('building')[0], 'building')), {
+      answers: {
+        way: (args: string[], w: UiDriver['world']) => {
+          const [h] = w.q<{ col: number; row: number }[]>('depots');
+          const [col, row] = args.map(Number);
+          return { from: [h!.col, h!.row], steps: 46, straight: 13, tiles: [col, row] };
+        },
+      },
+      notes: 'Only for long detours. In the game the way is drawn on the map while the building is selected.',
+    }),
     ui(
       'Buildings without a way to them',
       async (d) => {

@@ -37,14 +37,25 @@ import { icon } from './icons';
 import { statsBody, STATS_CSS, type BuildingStats } from './statsView';
 import { firstAlerts, firstNote, isFirst, lentNotes, onlyLent } from './firstText';
 import { depotKind, depotName, kindOf, SPECIAL_KINDS } from './kinds';
-import type { DepotSnapshot, SiteWait, WayCheck } from '@game/logistics';
+import type { DepotSnapshot, SiteWait, Way, WayCheck } from '@game/logistics';
 import { networkCss } from '@game/renderer/networkColours';
 import { createMinimap, MINIMAP_CSS, type MinimapPin } from './minimap';
 import { createMapLegend, LEGEND_CSS } from './mapLegend';
 import { createLineEditor, LINE_CSS, LINE_HELP, lineCommand, lineIn, type NetworkLines } from './lineEditor';
 import { createKeySheet, KEYS_CSS, type KeyHelp } from './keySheet';
 import { buildingWaits, madeText, siteWaitText, waitText } from './waitText';
-import { closesText, closesWayQuery, CUT_OFF, cutOffAlerts, cutOffTiles } from './wayText';
+import {
+  clearlyLonger,
+  closesText,
+  closesWayQuery,
+  CUT_OFF,
+  cutOffAlerts,
+  cutOffTiles,
+  detourText,
+  isDetour,
+  longerText,
+  ownWayText,
+} from './wayText';
 import { foundingSection, newPosts, routeText, type PostRoute } from './foundingPanel';
 import { createMessageLog, MESSAGES_CSS, type MessageTone } from './messageLog';
 import { BUILDINGS_CSS, createBuildingsWindow, type BuildingRow } from './buildingsWindow';
@@ -1323,6 +1334,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     }
     if (networkOpen && netTab === 'roads' && pickedWay && !placing)
       for (const t of wayTiles(pickedWay)) list.push({ ...t, style: 'route' });
+    if (selected && !placing && !moving && selectedWay && isDetour(selectedWay))
+      for (const t of cutOffTiles(selectedWay.tiles)) list.push({ ...t, style: 'route' });
     if (selected) list.push({ col: selected.col, row: selected.row, style: 'selected' });
     for (const x of squadMen()) list.push({ col: x.col, row: x.row, style: 'selected' });
     if (squad.length > 0 && hover && !placing) list.push({ ...hover, style: 'valid' });
@@ -1394,6 +1407,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       const way = wayAt(hover.col, hover.row);
       for (const [col, row] of way?.closes ?? [])
         for (const t of tilesAround(col, row, 1)) list.push({ ...t, style: 'invalid' });
+      for (const { col, row } of clearlyLonger(way)) list.push({ col, row, style: 'route' });
       list.push({ ...hover, style: check.ok && !way?.self ? 'valid' : 'invalid' });
       // The building itself, see-through, turned as it would stand.
       const facing = facingAt(hover.col, hover.row);
@@ -1502,7 +1516,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         // An answer for a map that changed meanwhile is stale.
         if (!v || !ways.has(k)) return;
         ways.set(k, v);
-        if (placing && hover?.col === col && hover.row === row && closesText(v)) onHover();
+        if (placing && hover?.col === col && hover.row === row) onHover();
       });
     }
     return ways.get(k);
@@ -1615,12 +1629,17 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
             ? ` · joins ${depotName(joins)}`
             : '';
       const turnKey = host.keyName('rotate');
-      const closes = check.ok ? closesText(wayAt(hover.col, hover.row)) : null;
+      const way = check.ok ? wayAt(hover.col, hover.row) : undefined;
+      const closes = closesText(way);
+      const longer = longerText(way, nameAt);
+      const own = ownWayText(way, nameAt);
       tip.textContent = check.ok
         ? `${blueprintName(placing)}${note}: click to place${closes ? ' anyway' : ''} · ${turnKey} to turn · right-click to stop`
         : `${blueprintName(placing)}: ${check.reason}${
             rotation !== null && check.reason === reasonText('no-door') ? ` · ${turnKey} to turn` : ''
           }`;
+      if (own) tip.append(el('div', { class: 'way' }, own));
+      if (longer) tip.prepend(el('div', { class: 'longer' }, longer));
       if (closes) tip.prepend(el('div', { class: 'closes' }, closes));
       tip.className = `ff-tip ${check.ok && !closes ? 'ok' : 'bad'}`;
       tip.hidden = false;
@@ -1852,6 +1871,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
 
   // ---- Selection panel --------------------------------------------------
   let detail: Record<string, unknown> | null = null;
+  /** The way porters walk to what is selected; null while unknown, or if there is none. */
+  let selectedWay: (Way & { tiles: number[] }) | null = null;
   let confirmRemove = false;
 
   function startLinking(house: number): void {
@@ -1902,12 +1923,25 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     squad = [];
     if (thing?.kind !== selected0?.kind || !tabsOf(thing).includes(infoTab)) infoTab = 'general';
     detail = null;
+    selectedWay = null;
     confirmRemove = false;
     lastInfo = '';
     renderInfo();
     renderStock();
     refreshHighlights();
     void pollDetail();
+    void pollWay();
+  }
+
+  /** Ask for the way to what is selected: paths wear, and what is built or torn down moves it. */
+  async function pollWay(): Promise<void> {
+    const thing = selected;
+    if (!thing) return;
+    const way = await query<typeof selectedWay>(`way ${thing.col} ${thing.row}`);
+    if (selected?.kind !== thing.kind || selected.col !== thing.col || selected.row !== thing.row) return;
+    selectedWay = way;
+    renderInfo();
+    refreshHighlights();
   }
 
   async function pollDetail(): Promise<void> {
@@ -2480,6 +2514,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       moving !== null,
       lostAt(selected),
       isCutOff(selected),
+      detourText(selectedWay, nameAt),
       chosenStance?.stance,
     ]);
     if (signature === lastInfo || pressingInfo || typingInfo()) return;
@@ -2990,7 +3025,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       body.splice(end < 0 ? body.length : end, 0, ...supply);
     }
     const lost = lostAt(t);
-    if (lost !== null || isCutOff(t))
+    const detour = detourText(selectedWay, nameAt);
+    if (lost !== null || isCutOff(t) || detour)
       // Under the title, and the tabs where there are any.
       body.splice(
         body.findIndex((n) => n instanceof HTMLElement && n.classList.contains('panel-tabs')) > 0 ? 2 : 1,
@@ -2999,7 +3035,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           'div',
           { class: 'warn' },
           lost === null
-            ? CUT_OFF
+            ? isCutOff(t)
+              ? CUT_OFF
+              : detour!
             : `Outside your borders: stopped, ${lost}. A guard tower nearby can win the land back.`,
         ),
       );
@@ -3950,6 +3988,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
 
   window.setInterval(() => {
     void pollDetail();
+    void pollWay();
     void pollNetwork();
     if (infoTab === 'storage') void stock.poll();
   }, POLL_MS);

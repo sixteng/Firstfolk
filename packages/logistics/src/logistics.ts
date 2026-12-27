@@ -1672,11 +1672,12 @@ function towardsCached(s: LogisticsState, ctx: Ctx, members: number[], target: n
  * where their areas can't touch or either can't reach the other. Links are
  * the same both ways.
  */
-function linkGraph(s: LogisticsState, ctx: Ctx, members: number[]): Int32Array {
+function linkGraph(s: LogisticsState, ctx: Ctx, members: number[], fields = s.fields): Int32Array {
   const n = members.length;
   const w = new Int32Array(n * n).fill(-1);
   for (let i = 0; i < n; i++) {
-    for (let j = i + 1; j < n; j++) w[i * n + j] = w[j * n + i] = link(s, ctx, members[i]!, members[j]!);
+    for (let j = i + 1; j < n; j++)
+      w[i * n + j] = w[j * n + i] = link(s, ctx, members[i]!, members[j]!, fields);
   }
   return w;
 }
@@ -1696,7 +1697,7 @@ function link(s: LogisticsState, ctx: Ctx, u: number, v: number, fields = s.fiel
 function joinedDepots(s: LogisticsState, ctx: Ctx, fields: LogisticsState['fields']): Set<number> {
   const joined = new Set<number>();
   for (const members of s.netAreas.values()) {
-    const queue = [members.includes(s.hq) ? s.hq : members[0]!];
+    const queue = [homeOf(s, members)];
     joined.add(queue[0]!);
     for (let i = 0; i < queue.length; i++)
       for (const d of members)
@@ -1739,12 +1740,118 @@ function cutOffSites(s: LogisticsState, ctx: Ctx, fields = s.fields): number[] {
   return out;
 }
 
+/** The way porters walk to a building or a depot. */
+export interface Way {
+  /**
+   * Where it starts, as [col, row]: the depot that serves the building; for a
+   * depot, the one before it on the way from its network's home.
+   */
+  from: [number, number];
+  /** Steps on foot, and as the crow flies. */
+  steps: number;
+  straight: number;
+}
+
 /** What a building put on a tile would do to the ways around it. */
 export interface WayCheck {
   /** Buildings and sites porters could no longer walk to, as [col, row]. */
   closes: [number, number][];
   /** Porters couldn't walk to the new building itself. */
   self: boolean;
+  /** The way to the new building; null where no depot would serve it, or none can be walked. */
+  way: Way | null;
+  /** Buildings, sites and depots with more steps to walk than now, from the same depot; most added first. */
+  longer: { col: number; row: number; from: [number, number]; before: number; after: number }[];
+}
+
+/** The tiles from depot a to depot b, from either's cost field (see `linkCost`), or null. */
+function linkPath(s: LogisticsState, a: number, b: number, fields = s.fields): Int32Array | null {
+  const out = fields[a]?.pathFromOrigin(s.dCol[b]!, s.dRow[b]!);
+  if (out) return out;
+  return fields[b]?.pathToOrigin(s.dCol[a]!, s.dRow[a]!) ?? null;
+}
+
+/** The home of a network's area depots: the HQ, or the oldest. */
+const homeOf = (s: LogisticsState, members: readonly number[]): number =>
+  members.includes(s.hq) ? s.hq : members[0]!;
+
+/** The area depot whose own site this is, or -1. */
+const areaDepotAt = (s: LogisticsState, ctx: Ctx, site: number): number =>
+  liveAreas(s, ctx).find((d) => s.dSite[d] === site) ?? -1;
+
+/**
+ * Each area depot's neighbour on the way to its network's home; none for a home
+ * itself. Whether a depot has porters doesn't matter: the way leads by it.
+ */
+function towardsHome(s: LogisticsState, ctx: Ctx, fields = s.fields): Towards {
+  const cost = new Map<number, number>();
+  const next = new Map<number, number>();
+  for (const members of s.netAreas.values()) {
+    const home = homeOf(s, members);
+    const ways = towards(members, linkGraph(s, ctx, members, fields), home);
+    for (const [d, c] of ways.cost) cost.set(d, c);
+    for (const [d, n] of ways.next) next.set(d, n);
+  }
+  return { cost, next };
+}
+
+/** Steps from depot a to depot b of its network, over the depots between where that is the cheaper way; -1 = none. */
+function relaySteps(
+  s: LogisticsState,
+  ctx: Ctx,
+  a: number,
+  b: number,
+  fields: LogisticsState['fields'],
+): number {
+  const members = s.netAreas.get(s.dNetwork[a]!) ?? [];
+  const { next } = towards(members, linkGraph(s, ctx, members, fields), a);
+  let steps = 0;
+  for (let at = b; at !== a; at = next.get(at)!) {
+    if (!next.has(at)) return -1;
+    steps += linkPath(s, next.get(at)!, at, fields)?.length ?? 0;
+  }
+  return steps;
+}
+
+/** The way porters walk to a site, with its tiles; null for a home depot, and where there is none. */
+function wayTo(s: LogisticsState, ctx: Ctx, site: number): (Way & { tiles: Int32Array }) | null {
+  const d = areaDepotAt(s, ctx, site);
+  const from = d >= 0 ? (towardsHome(s, ctx).next.get(d) ?? -1) : s.sDepot[site]!;
+  if (from < 0) return null;
+  const [col, row] = [s.sCol[site]!, s.sRow[site]!];
+  const tiles = d >= 0 ? linkPath(s, from, d) : (s.fields[from]?.pathFromOrigin(col, row) ?? null);
+  return tiles && { ...wayFrom(s, from, col, row, tiles.length), tiles };
+}
+
+const wayFrom = (s: LogisticsState, d: number, col: number, row: number, steps: number): Way => ({
+  from: [s.dCol[d]!, s.dRow[d]!],
+  steps,
+  straight: dist(s.dCol[d]!, s.dRow[d]!, col, row),
+});
+
+/** What porters would walk further to with these cost fields than they do now. */
+function longerWays(s: LogisticsState, ctx: Ctx, fields: LogisticsState['fields']): WayCheck['longer'] {
+  const out: WayCheck['longer'] = [];
+  const areas = new Map(liveAreas(s, ctx).map((d) => [s.dSite[d]!, d]));
+  const open = new Set(s.sOpen);
+  const { next } = towardsHome(s, ctx);
+  for (let site = 0; site < s.sCol.length; site++) {
+    if (s.sAlive[site] !== 1 || open.has(site)) continue;
+    const [col, row] = [s.sCol[site]!, s.sRow[site]!];
+    const d = areas.get(site);
+    const from = d === undefined ? s.sDepot[site]! : (next.get(d) ?? -1);
+    if (from < 0 || (fields[from] === s.fields[from] && (d === undefined || fields[d] === s.fields[d])))
+      continue;
+    const steps = (f: LogisticsState['fields']) =>
+      (d === undefined ? f[from]?.pathFromOrigin(col, row) : linkPath(s, from, d, f))?.length ?? -1;
+    const before = steps(s.fields);
+    let after = steps(fields);
+    if (d !== undefined && before >= 0 && (after < 0 || after > before))
+      after = relaySteps(s, ctx, from, d, fields);
+    if (before >= 0 && after > before)
+      out.push({ col, row, from: [s.dCol[from]!, s.dRow[from]!], before, after });
+  }
+  return out.sort((a, b) => b.after - b.before - (a.after - a.before));
 }
 
 /** How far from a new building `waysStayJoined` looks for a way round it. */
@@ -1753,7 +1860,7 @@ const ROUND_IT = 4;
 /**
  * Whether all the open ground right around a new building still joins up close
  * by, so that it closes no way. Most places pass, and spare `checkWays` the
- * cost fields. (A way round that only just leaves a far depot's field is
+ * cost fields no way of which leads through here. (A way round that only just leaves a far depot's field is
  * missed; the alert still tells of that one once it stands.) `walls`: the building's own tiles.
  */
 function waysStayJoined(ctx: Ctx, col: number, row: number, walls: ReadonlyMap<number, number>): boolean {
@@ -1787,6 +1894,30 @@ function waysStayJoined(ctx: Ctx, col: number, row: number, walls: ReadonlyMap<n
 }
 
 /**
+ * Depots of `near` with a way to a building, a site or another depot that leads
+ * over tiles a new building would take. Every other way stays as it is.
+ */
+function depotsCrossed(
+  s: LogisticsState,
+  ctx: Ctx,
+  near: readonly number[],
+  walls: ReadonlyMap<number, number>,
+): Set<number> {
+  const crosses = (path: Int32Array | null | undefined) => path?.some((t) => walls.has(t)) ?? false;
+  const out = new Set<number>();
+  for (const d of near) {
+    const field = s.fields[d];
+    if (s.depotSites[d]!.some((site) => crosses(field?.pathFromOrigin(s.sCol[site]!, s.sRow[site]!))))
+      out.add(d);
+    for (const e of s.netAreas.get(s.dNetwork[d]!) ?? []) {
+      if (e === d || (out.has(d) && out.has(e)) || link(s, ctx, d, e) < 0) continue;
+      if (crosses(field?.pathFromOrigin(s.dCol[e]!, s.dRow[e]!))) out.add(d).add(e);
+    }
+  }
+  return out;
+}
+
+/**
  * The ways as they would be with a building on a tile, turned by `rotation`.
  * `radius`: the area it would have, for a depot.
  */
@@ -1807,22 +1938,41 @@ function checkWays(
   });
   const fields = [...s.fields];
   const stayJoined = waysStayJoined(ctx, col, row, walls);
-  for (const d of stayJoined ? [] : liveAreas(s, ctx)) {
+  const around = liveAreas(s, ctx).filter((d) => {
     const r = fieldRadius(s, ctx, d);
-    if (Math.abs(s.dCol[d]! - col) > r + 1 || Math.abs(s.dRow[d]! - row) > r + 1) continue;
-    fields[d] = pf(ctx).field(profileOf(ctx), s.dCol[d]!, s.dRow[d]!, r, walls);
-  }
+    return Math.abs(s.dCol[d]! - col) <= r + 1 && Math.abs(s.dRow[d]! - row) <= r + 1;
+  });
+  const fieldWith = (d: number) =>
+    pf(ctx).field(profileOf(ctx), s.dCol[d]!, s.dRow[d]!, fieldRadius(s, ctx, d), walls);
+  for (const d of stayJoined ? depotsCrossed(s, ctx, around, walls) : around) fields[d] = fieldWith(d);
   const before = new Set(stayJoined ? [] : cutOffSites(s, ctx));
   const joined = joinedDepots(s, ctx, fields);
   const [doorCol, doorRow] = [col + offsetSteps(row)[door]![0], row + offsetSteps(row)[door]![1]];
   const near = liveAreas(s, ctx).filter(
     (d) => dist(col, row, s.dCol[d]!, s.dRow[d]!) <= level(s, ctx, d).radius + (radius > 0 ? radius + 1 : 0),
   );
+  const reach = near.filter((d) => joined.has(d) && (fields[d]?.costAt(doorCol, doorRow) ?? -1) >= 0);
+  let from = -1;
+  if (radius > 0) {
+    // A depot: the neighbour it has the shortest way home by, in the HQ's network if it touches that.
+    const { cost } = towardsHome(s, ctx, fields);
+    const far = (d: number) => (cost.get(d) ?? 0) + fields[d]!.costAt(doorCol, doorRow);
+    const main = reach.filter((d) => s.hq >= 0 && s.dNetwork[d] === s.dNetwork[s.hq]);
+    for (const d of main.length > 0 ? main : reach) if (from < 0 || far(d) < far(from)) from = d;
+  } else {
+    // As `coverDepot` chooses.
+    const far = (d: number) => dist(col, row, s.dCol[d]!, s.dRow[d]!) + (staffOf(s, d) > 0 ? 0 : 1 << 20);
+    for (const d of reach) if (from < 0 || far(d) < far(from)) from = d;
+  }
+  const field = from < 0 ? null : fields[from] === s.fields[from] ? fieldWith(from) : fields[from]!;
+  const steps = field?.pathFromOrigin(col, row)?.length ?? -1;
   return {
     closes: (stayJoined ? [] : cutOffSites(s, ctx, fields))
       .filter((site) => !before.has(site))
       .map((site) => [s.sCol[site]!, s.sRow[site]!]),
-    self: near.length > 0 && !near.some((d) => joined.has(d) && fields[d]!.costAt(doorCol, doorRow) >= 0),
+    self: near.length > 0 && reach.length === 0,
+    way: steps < 0 ? null : wayFrom(s, from, col, row, steps),
+    longer: longerWays(s, ctx, fields),
   };
 }
 
@@ -3914,7 +4064,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       },
     },
     'closes-way': {
-      help: "Buildings porters could no longer walk to if one stood here, and whether they couldn't walk to it itself",
+      help: 'Buildings porters could no longer walk to, or only by a longer way, if one stood here; and the way to it itself',
       usage: '<col> <row> <rotation 0..5> [radius of its area=0]',
       run(s, args, ctx): WayCheck {
         maxArgs(args, 4);
@@ -3924,8 +4074,19 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
         const radius = intArg(args, 3, 'radius', 0);
         if (rotation < 0 || rotation > 5) throw new Error('<rotation> must be 0..5');
         if (radius < 0 || radius > maxRadius(ctx)) throw new Error(`<radius> must be 0..${maxRadius(ctx)}`);
-        if (!ctx.service('world').layers.inBounds(col, row)) return { closes: [], self: false };
+        if (!ctx.service('world').layers.inBounds(col, row))
+          return { closes: [], self: false, way: null, longer: [] };
         return checkWays(s, ctx, col, row, rotation, radius);
+      },
+    },
+    way: {
+      help: 'The way porters walk to a building or a depot: where from, steps on foot and straight, and its tiles as col, row pairs',
+      usage: '<col> <row>',
+      run(s, args, ctx) {
+        maxArgs(args, 2);
+        const site = siteAt(s, intArg(args, 0, 'col'), intArg(args, 1, 'row'));
+        const way = site < 0 || s.sAlive[site] !== 1 ? null : wayTo(s, ctx, site);
+        return way && { ...way, tiles: [...way.tiles].flatMap((t) => [tileCol(s, t), tileRow(s, t)]) };
       },
     },
     depots: {
