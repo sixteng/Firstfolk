@@ -98,7 +98,8 @@ export interface DrapeItem {
  * to `origin` (place it there with a plain translation). Each vertex is turned
  * by its item's yaw (as a y rotation by that angle), moved to the item's spot,
  * and lifted to the ground there plus its own height. Normals lean with the
- * slope, so the cover is lit like the ground under it.
+ * slope, so the cover is lit like the ground under it. The added attribute
+ * `stand` is each vertex's own height over the ground, for the wind to bend.
  */
 export function drape(
   items: readonly DrapeItem[],
@@ -115,6 +116,7 @@ export function drape(
   for (const name of names) arrays.set(name, new Float32Array(total * first.getAttribute(name).itemSize));
   const pos = arrays.get('position')!;
   const nor = arrays.get('normal');
+  const stand = new Float32Array(total);
   const eps = 0.05;
   let at = 0;
   for (const it of items) {
@@ -135,6 +137,7 @@ export function drape(
       const wx = it.x + lx * c + lz * s;
       const wz = it.z - lx * s + lz * c;
       const h = ground(wx, wz);
+      stand[v] = ly;
       pos[v * 3] = wx - origin.x;
       pos[v * 3 + 1] = h + ly + DRAPE_LIFT - origin.y;
       pos[v * 3 + 2] = wz - origin.z;
@@ -163,6 +166,7 @@ export function drape(
       name,
       new THREE.BufferAttribute(arrays.get(name)!, first.getAttribute(name).itemSize),
     );
+  result.setAttribute('stand', new THREE.BufferAttribute(stand, 1));
   result.computeBoundingSphere();
   return result;
 }

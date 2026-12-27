@@ -37,7 +37,7 @@ import * as THREE from 'three/webgpu';
 import type { Node } from 'three/webgpu';
 import { AMOUNT_STEP, BUILDING_WORKING, SPEED_STEP, SWAY_STEP, WIND_YAW } from './life';
 import { FIRE_GLOW } from './soup';
-import { rainRings, weatherUniforms, windSway } from './weatherEffects';
+import { cropSway, rainRings, weatherUniforms, windSway } from './weatherEffects';
 
 /** Uniforms every material reads: light, season and view mode. Set once per frame. */
 export function sharedUniforms() {
@@ -119,12 +119,13 @@ const grain = (scale: number, amount: number) =>
 /**
  * Material for every model: vertex colours, construction stages, lit windows,
  * a walking bob, and the world-space grain. One material for all models, so
- * any model in the manifest draws the same way. `sways`: a plant, which bends in the wind.
+ * any model in the manifest draws the same way. `sways`: a plant, which bends
+ * in the wind; a field is draped over the ground (see drape.ts).
  */
 export function modelMaterial(
   u: SharedUniforms,
   snowColour: THREE.Color,
-  sways = false,
+  sways: 'plant' | 'field' | null = null,
 ): THREE.MeshStandardNodeMaterial {
   // Vertex colours are read by hand below, so snow can replace them; instance colours still multiply.
   const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.88, metalness: 0 });
@@ -213,7 +214,12 @@ export function modelMaterial(
     const n1 = select(windward, turnY(spun, wind), spun);
     normalLocal.assign(turnY(n1, yaw));
     const still = positionLocal.add(turnY(total, yaw));
-    const placed = sways ? still.add(windSway(u.weather, positionLocal.xz, positionGeometry.y)) : still;
+    const placed =
+      sways === 'plant'
+        ? still.add(windSway(u.weather, positionLocal.xz, positionGeometry.y))
+        : sways === 'field'
+          ? still.add(cropSway(u.weather, positionLocal.xz, attribute('stand', 'float')))
+          : still;
     return select(shown, placed.add(vec3(0, bob, 0)), vec3(0, -1000, 0));
   })();
 

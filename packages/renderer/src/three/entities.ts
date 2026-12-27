@@ -401,6 +401,8 @@ export class Entities {
     private readonly groundVersion: () => number = () => 0,
     /** See-through material for the placement ghost; none: no ghost is drawn. */
     ghostMaterial: THREE.Material | null = null,
+    /** Material for draped fields, which sway in the wind. */
+    private readonly fieldMaterial: THREE.Material = material,
   ) {
     this.ghostPool = ghostMaterial ? new PoolSet(scene, ghostMaterial) : null;
     this.models = new PoolSet(scene, material);
@@ -892,7 +894,9 @@ export class Entities {
     }
     d.used = this.refills;
     const o = d.model.geometry.userData.origin as { x: number; y: number; z: number };
-    this.fixed.pool(`fields:${farmKey}`, d.model).add(this.m.makeTranslation(o.x, o.y, o.z), FINISHED);
+    this.fixed
+      .pool(`fields:${farmKey}`, d.model, true, this.fieldMaterial)
+      .add(this.m.makeTranslation(o.x, o.y, o.z), FINISHED);
   }
 
   /** The heights of some tiles and their neighbours, as a key: the ground a draped model lies on. */

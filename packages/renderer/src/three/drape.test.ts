@@ -78,3 +78,14 @@ describe('drape', () => {
     expect(n.getY(0)).toBeGreaterThan(0.8);
   });
 });
+
+it('keeps how high each vertex stands over the ground, whatever the ground does', () => {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute(
+    'position',
+    new THREE.BufferAttribute(Float32Array.from([0, 0, 0, 1, 0.4, 0, 0, 0.2, 1]), 3),
+  );
+  const hill = (x: number) => 3 + x;
+  const out = drape([{ geometry: g, x: 2, z: 0, yaw: 0 }], hill, { x: 0, y: 0, z: 0 });
+  expect([...out.getAttribute('stand').array].map((h) => Math.round(h * 10) / 10)).toEqual([0, 0.4, 0.2]);
+});

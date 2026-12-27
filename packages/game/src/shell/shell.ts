@@ -581,6 +581,18 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
         'Antialiasing',
       );
       check(
+        'Wind and clouds',
+        () => prefs.graphics.atmosphere,
+        (v) => (prefs.graphics.atmosphere = v),
+        'Drifting cloud shadows, swaying trees and wheat, falling leaves',
+      );
+      check(
+        'Glow and colours',
+        () => prefs.graphics.picture,
+        (v) => (prefs.graphics.picture = v),
+        'Light glows at night, each season has its colours, close views blur softly at the edges',
+      );
+      check(
         'Debug info',
         () => prefs.graphics.showDebugInfo,
         (v) => (prefs.graphics.showDebugInfo = v),

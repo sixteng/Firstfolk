@@ -102,6 +102,23 @@ export const windSway = (w: WeatherUniforms, at: Node<'vec2'>, height: Node<'flo
   return vec3(reach.mul(WIND.x), 0, reach.mul(WIND.y));
 };
 
+/** Standing corn is limber: it bends in waves that run over the field, stubble and furrows hardly. */
+export const cropSway = (w: WeatherUniforms, at: Node<'vec2'>, height: Node<'float'>): Node<'vec3'> => {
+  const wave = sin(
+    w.drift
+      .mul(2.4)
+      .sub(at.dot(WIND).mul(1.7))
+      .add(sin(at.y.mul(0.9)).mul(0.8)),
+  );
+  const reach = wave
+    .mul(0.6)
+    .add(0.4)
+    .mul(w.sway)
+    .mul(smoothstep(0.08, 0.5, height))
+    .mul(0.09);
+  return vec3(reach.mul(WIND.x), 0, reach.mul(WIND.y));
+};
+
 type Kind = 'rain' | 'snow' | 'leaf';
 const COUNT: Record<Kind, number> = { rain: 2600, snow: 2400, leaf: 70 };
 

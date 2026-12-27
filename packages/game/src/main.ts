@@ -506,6 +506,11 @@ function startGame(
   const perf = createPerfOverlay();
   document.body.append(perf.element);
   /** Shows or hides the overlay, and has the worker measure only while it shows. */
+  /** The player's picture settings, which change while the game runs. */
+  const showEffects = () => {
+    renderer?.setOverlay('atmosphere', prefs.graphics.atmosphere);
+    renderer?.setOverlay('picture', prefs.graphics.picture);
+  };
   const showPerf = () => {
     if (perf.visible === prefs.graphics.showPerf) return;
     perf.setVisible(prefs.graphics.showPerf);
@@ -535,6 +540,7 @@ function startGame(
     prefsChanged() {
       hud.hidden = !prefs.graphics.showDebugInfo;
       showPerf();
+      showEffects();
     },
   };
 
@@ -547,6 +553,7 @@ function startGame(
       antialias: prefs.graphics.antialias,
     });
     const r = renderer;
+    showEffects();
     const resize = () => r.resize(canvas.clientWidth, canvas.clientHeight);
     new ResizeObserver(resize).observe(canvas);
     resize();

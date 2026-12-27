@@ -37,6 +37,9 @@ export class PostEffects {
   private readonly blur = uniform(0);
   private readonly tint = uniform(new THREE.Vector3(1, 1, 1));
   private readonly saturation = uniform(1);
+  private readonly corners = uniform(1);
+
+  private readonly season = new THREE.Vector3();
 
   constructor(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.Camera) {
     const scenePass = pass(scene, camera);
@@ -50,15 +53,18 @@ export class PostEffects {
     const colour = mix(picture.rgb, soft.rgb, off.mul(this.blur)).add(halo.rgb.mul(this.glow));
     const grey = vec3(dot(colour, vec3(0.2126, 0.7152, 0.0722)));
     const graded = mix(grey, colour, this.saturation).mul(this.tint);
-    const corner = smoothstep(0.45, 0.85, length(screenUV.sub(0.5))).mul(0.22);
+    const corner = smoothstep(0.45, 0.85, length(screenUV.sub(0.5)))
+      .mul(0.22)
+      .mul(this.corners);
     this.pipeline = new THREE.RenderPipeline(renderer, vec4(graded.mul(float(1).sub(corner)), 1));
   }
 
-  /** `overcast` 0..1 greys the picture a little; `zoom` sets the blur, which only a close view has. */
-  render(season: string, night: number, overcast: number, zoom: number): void {
+  /** `strength` 0..1 fades the colours and corners out. `overcast` 0..1 greys the picture a little; `zoom` sets the blur, which only a close view has. */
+  render(season: string, night: number, overcast: number, zoom: number, strength: number): void {
     const g = SEASON_GRADE[season] ?? SEASON_GRADE['summer']!;
-    this.tint.value.set(...g.tint);
-    this.saturation.value = g.saturation * (1 - 0.18 * overcast);
+    this.tint.value.set(1, 1, 1).lerp(this.season.set(...g.tint), strength);
+    this.corners.value = strength;
+    this.saturation.value = 1 + (g.saturation * (1 - 0.18 * overcast) - 1) * strength;
     this.glow.value = 0.4 + 2.2 * night;
     this.blur.value = Math.min(1, Math.max(0, (zoom - 2.5) / 2));
     this.pipeline.render();

@@ -268,7 +268,8 @@ export async function createThreeRenderer(
   });
   const objectMaterial = modelMaterial(uniforms, pal('snow', 0xeef3f7));
   // Trees, bushes and grass bend in the wind; rocks and stumps don't.
-  const plantMaterial = modelMaterial(uniforms, pal('snow', 0xeef3f7), true);
+  const plantMaterial = modelMaterial(uniforms, pal('snow', 0xeef3f7), 'plant');
+  const fieldMaterial = modelMaterial(uniforms, pal('snow', 0xeef3f7), 'field');
   // The placement ghost: the same models, see-through.
   const ghostMaterial = modelMaterial(uniforms, pal('snow', 0xeef3f7));
   ghostMaterial.transparent = true;
@@ -314,8 +315,10 @@ export async function createThreeRenderer(
     life: true,
     /** Lanterns settlers carry at night (with life effects on). Off for comparisons. */
     lanterns: true,
-    /** Effects over the picture: glow, close-up blur, season colours. With weather on. */
-    post: true,
+    /** Cloud shadows, wind in trees and wheat, falling leaves. A player setting; off for comparisons. */
+    atmosphere: false,
+    /** Effects over the picture: glow, close-up blur, season colours. A player setting. */
+    picture: false,
     /**
      * Prospecting markers: stakes, find chips and searched dots on the ground,
      * and the logistics map's Minerals layer. Surface hints are part of the
@@ -1038,6 +1041,7 @@ export async function createThreeRenderer(
     life,
     () => groundVersion,
     ghostMaterial,
+    fieldMaterial,
   );
   const logisticsMap = new LogisticsMap(scene);
   const borders = new Borders(scene, (x, z) => groundAt(x, z) ?? 0);
@@ -1046,6 +1050,10 @@ export async function createThreeRenderer(
   let shownHighlights: readonly Highlight[] = [];
   let highlightGround = -1;
 
+  /** Falls to 0 as the view zooms out to the logistics map, so nothing jumps where the map takes over. */
+  const nearMap = () => Math.min(1, Math.max(0, (camera.zoom - MAP_ZOOM) / 0.25));
+  /** Whether the air is drawn at all: the player's setting, or a weather asked for by a debug view. */
+  const weatherOn = () => overlays['atmosphere']! || overrides.weather !== null;
   /** Heights round the view, lowest first, for where fog lies. */
   const heights: number[] = [];
   /** Move the weather on and hand it to the materials. Returns how bright lightning is now, 0..1. */
@@ -1053,16 +1061,15 @@ export async function createThreeRenderer(
     const w = uniforms.weather;
     const passed = Math.min(1, Math.max(0, seconds - weatherAt));
     weatherAt = seconds;
-    const on = overrides.weather !== null && !map;
-    if (overrides.weather === null) Object.assign(weather, CLEAR);
-    else easeWeather(weather, WEATHERS[overrides.weather] ?? CLEAR, passed);
+    const on = weatherOn() && !map;
+    easeWeather(weather, WEATHERS[overrides.weather ?? 'clear'] ?? CLEAR, passed);
     w.seconds.value = seconds;
     w.drift.value += passed * (0.5 + 2 * weather.wind);
     w.rain.value = on ? weather.rain : 0;
     w.wet.value = on ? weather.wet : 0;
     w.freshSnow.value = on ? weather.freshSnow : 0;
     w.fog.value = on ? weather.fog : 0;
-    w.clouds.value = on ? weather.clouds : 0;
+    w.clouds.value = on ? weather.clouds * nearMap() : 0;
     w.sway.value = on ? 0.35 + 1.3 * weather.wind : 0;
     w.near.value = Math.min(1, Math.max(0, camera.zoom - 0.8));
     const hx = halfH * aspect;
@@ -1194,7 +1201,7 @@ export async function createThreeRenderer(
       const sky = skyAt(frame?.time, overrides, alpha);
       const halfH = VIEW_HEIGHT / 2 / camera.zoom;
       const flash = updateWeather(now / 1000, sky.season, map, halfH);
-      lighting.apply(sky, uniforms, target, overrides.weather === null ? null : weather, flash);
+      lighting.apply(sky, uniforms, target, weatherOn() ? weather : null, flash);
       lighting.fitShadows(halfH * aspect, halfH / depthForeshortening, camera.zoom >= SHADOW_ZOOM);
       artSeason = Lighting.artSeason(sky);
       uniforms.mapMode.value = Math.min(1, Math.max(0, (MAP_ZOOM - camera.zoom) / (MAP_ZOOM * 0.3)));
@@ -1275,9 +1282,9 @@ export async function createThreeRenderer(
         borders.edges,
       );
       const tOverlays = performance.now();
-      if (overrides.weather !== null && overlays['post']! && !map) {
+      if (overlays['picture']! && !map) {
         post ??= new PostEffects(renderer, scene, camera);
-        post.render(sky.season, uniforms.night.value, weather.overcast, camera.zoom);
+        post.render(sky.season, uniforms.night.value, weather.overcast, camera.zoom, nearMap());
       } else renderer.render(scene, camera);
       const tEnd = performance.now();
       const info = (renderer as unknown as { info?: { render?: { drawCalls?: number; triangles?: number } } })
@@ -1449,6 +1456,7 @@ export async function createThreeRenderer(
       waterSurface.dispose();
       objectMaterial.dispose();
       plantMaterial.dispose();
+      fieldMaterial.dispose();
       precipitation.dispose();
       post?.dispose();
       fallbackTree.geometry.dispose();
