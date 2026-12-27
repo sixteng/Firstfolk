@@ -143,7 +143,7 @@ function countsOf(frame: FrameSnapshot): Record<string, number> {
   return counts;
 }
 
-function frameOf(snapshot: Snapshot): FrameSnapshot {
+function frameOf(snapshot: Snapshot, seed: number): FrameSnapshot {
   const m = snapshot.modules;
   const time = m['time'] as TimeSnapshot | undefined;
   const logistics = m['logistics'] as LogisticsSnapshot | undefined;
@@ -159,6 +159,7 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
   const digs = new Map((knowledge?.digs ?? []).map((d) => [`${d.col},${d.row}`, d.at]));
   return {
     tick: snapshot.tick,
+    seed,
     world: m['world'] as WorldSnapshot | undefined,
     time: time && {
       tickOfDay: time.date.tickOfDay,
@@ -166,6 +167,7 @@ function frameOf(snapshot: Snapshot): FrameSnapshot {
       season: time.date.seasonName,
       day: time.date.day,
       daysPerSeason: time.daysPerSeason,
+      seasons: time.seasons,
     },
     buildings: [
       ...(production?.buildings.map((b) => ({
@@ -509,6 +511,7 @@ function startGame(
   /** The player's picture settings, which change while the game runs. */
   const showEffects = () => {
     renderer?.setOverlay('atmosphere', prefs.graphics.atmosphere);
+    renderer?.setOverlay('weather', prefs.graphics.weather);
     renderer?.setOverlay('picture', prefs.graphics.picture);
   };
   const showPerf = () => {
@@ -633,7 +636,7 @@ function startGame(
       tick = snapshot.tick;
       const world = snapshot.modules['world'] as WorldSnapshot | undefined;
       if (world?.starts) start = world.starts[0] ?? null;
-      const frameSnapshot = frameOf(snapshot);
+      const frameSnapshot = frameOf(snapshot, setup.seed);
       r.update(frameSnapshot);
       if (viewToRestore && world) {
         const v = viewToRestore;

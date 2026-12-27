@@ -8,6 +8,8 @@ export interface Prefs {
     antialias: boolean;
     /** Cloud shadows, wind in trees and wheat, falling leaves. */
     atmosphere: boolean;
+    /** Rain, storms, snow and fog. Looks only. */
+    weather: boolean;
     /** Glow round lights at night, season colours, a light blur when zoomed in close. */
     picture: boolean;
     /** The corner box with seed, tick and state hash. */
@@ -61,6 +63,7 @@ export const DEFAULT_PREFS: Prefs = {
     renderScale: 0,
     antialias: true,
     atmosphere: true,
+    weather: true,
     picture: true,
     showDebugInfo: false,
     showPerf: false,

@@ -44,6 +44,7 @@ import { InstancePool, PoolSet, releaseGeometry } from './pool';
 import { FINISHED, NEVER } from './soup';
 import { PostEffects } from './postEffects';
 import { CLEAR, easeWeather, lightningAt, WEATHERS } from './weather';
+import { weatherOf } from './weatherCalendar';
 import { Precipitation, valleyFog } from './weatherEffects';
 import { createHighlights, pickTile, worldToOffset } from './highlights';
 import { buildTerrain, buildWater, surfaceHeight, type TerrainSource } from './terrain';
@@ -317,6 +318,8 @@ export async function createThreeRenderer(
     lanterns: true,
     /** Cloud shadows, wind in trees and wheat, falling leaves. A player setting; off for comparisons. */
     atmosphere: false,
+    /** Rain, storms, snow and fog as the map's calendar has them. A player setting; off, the sky stays clear. */
+    weather: false,
     /** Effects over the picture: glow, close-up blur, season colours. A player setting. */
     picture: false,
     /**
@@ -329,7 +332,11 @@ export async function createThreeRenderer(
   const overrides: ViewOverrides = { construction: null, hour: null, season: null, weather: null };
   /** The weather as it looks now, on its way to the one chosen. */
   const weather = { ...CLEAR };
-  let weatherAt = 0;
+  /** When it was last moved on, in seconds of animation time; null before the first frame of a game. */
+  let weatherAt: number | null = null;
+  /** The latest lightning, for the thunder, and which strike it was. */
+  const lightning = { count: 0, distance: 0 };
+  let struck = -1;
   const matrix = new THREE.Matrix4();
   const color = new THREE.Color();
   const position = new THREE.Vector3();
@@ -1053,24 +1060,48 @@ export async function createThreeRenderer(
   /** Falls to 0 as the view zooms out to the logistics map, so nothing jumps where the map takes over. */
   const nearMap = () => Math.min(1, Math.max(0, (camera.zoom - MAP_ZOOM) / 0.25));
   /** Whether the air is drawn at all: the player's setting, or a weather asked for by a debug view. */
-  const weatherOn = () => overlays['atmosphere']! || overrides.weather !== null;
+  const weatherOn = () => overlays['atmosphere']! || overlays['weather']! || overrides.weather !== null;
+  /** The weather to go towards: the one a debug view asks for, else the map's own at this date. */
+  const weatherNow = (sky: { hour: number; season: string }): string => {
+    if (overrides.weather !== null) return overrides.weather;
+    const time = frame?.time;
+    if (!overlays['weather'] || !time || frame?.seed === undefined) return 'clear';
+    // Days here run from midnight; the game's run from dawn, so its nights belong to the next.
+    const gameDay = Math.floor(frame.tick / time.ticksPerDay);
+    const day = gameDay + (time.tickOfDay >= time.ticksPerDay * 0.75 ? 1 : 0);
+    const { seasons } = time;
+    return weatherOf(frame.seed, day, sky.hour, (d) =>
+      overrides.season !== null || !seasons
+        ? sky.season
+        : seasons[Math.floor(Math.max(0, d) / time.daysPerSeason) % seasons.length]!,
+    );
+  };
   /** Heights round the view, lowest first, for where fog lies. */
   const heights: number[] = [];
   /** Move the weather on and hand it to the materials. Returns how bright lightning is now, 0..1. */
-  const updateWeather = (seconds: number, season: string, map: boolean, halfH: number): number => {
+  const updateWeather = (
+    seconds: number,
+    sky: { hour: number; season: string },
+    map: boolean,
+    halfH: number,
+  ): number => {
     const w = uniforms.weather;
-    const passed = Math.min(1, Math.max(0, seconds - weatherAt));
-    weatherAt = seconds;
+    // A loaded game opens in the weather it has, rather than under a clear sky.
+    const first = weatherAt === null && frame !== null;
+    const passed = Math.min(1, Math.max(0, seconds - (weatherAt ?? seconds)));
+    if (frame) weatherAt = seconds;
     const on = weatherOn() && !map;
-    easeWeather(weather, WEATHERS[overrides.weather ?? 'clear'] ?? CLEAR, passed);
+    easeWeather(weather, WEATHERS[weatherNow(sky)] ?? CLEAR, first ? Infinity : passed);
+    // Clouds, wind and leaves of a clear day are a setting of their own.
+    const airy = on && (overlays['atmosphere']! || overrides.weather !== null);
     w.seconds.value = seconds;
     w.drift.value += passed * (0.5 + 2 * weather.wind);
     w.rain.value = on ? weather.rain : 0;
     w.wet.value = on ? weather.wet : 0;
     w.freshSnow.value = on ? weather.freshSnow : 0;
     w.fog.value = on ? weather.fog : 0;
-    w.clouds.value = on ? weather.clouds * nearMap() : 0;
-    w.sway.value = on ? 0.35 + 1.3 * weather.wind : 0;
+    w.clouds.value = airy ? weather.clouds * nearMap() : 0;
+    w.sway.value = airy ? 0.35 + 1.3 * weather.wind : 0;
     w.near.value = Math.min(1, Math.max(0, camera.zoom - 0.8));
     const hx = halfH * aspect;
     const hz = halfH / depthForeshortening;
@@ -1090,10 +1121,16 @@ export async function createThreeRenderer(
     precipitation.update(
       on ? weather.rain : 0,
       on ? weather.snowfall : 0,
-      on && season === 'autumn' && weather.snowfall === 0 ? 0.4 + 0.6 * weather.wind : 0,
+      airy && sky.season === 'autumn' && weather.snowfall === 0 ? 0.4 + 0.6 * weather.wind : 0,
       { target, hx, hz, pixel: (2 * halfH) / Math.max(1, canvas.clientHeight) },
     );
-    return on ? lightningAt(seconds, weather.lightning) : 0;
+    const strike = weatherOn() ? lightningAt(seconds, weather.lightning) : null;
+    if (strike && strike.id !== struck) {
+      struck = strike.id;
+      lightning.count++;
+      lightning.distance = strike.distance;
+    }
+    return strike && on ? strike.light : 0;
   };
 
   let stats: FrameStats = {
@@ -1200,7 +1237,7 @@ export async function createThreeRenderer(
       const map = camera.zoom < MAP_ZOOM;
       const sky = skyAt(frame?.time, overrides, alpha);
       const halfH = VIEW_HEIGHT / 2 / camera.zoom;
-      const flash = updateWeather(now / 1000, sky.season, map, halfH);
+      const flash = updateWeather(now / 1000, sky, map, halfH);
       lighting.apply(sky, uniforms, target, weatherOn() ? weather : null, flash);
       lighting.fitShadows(halfH * aspect, halfH / depthForeshortening, camera.zoom >= SHADOW_ZOOM);
       artSeason = Lighting.artSeason(sky);
@@ -1372,7 +1409,17 @@ export async function createThreeRenderer(
         if ((waterDepth[t.data.terrain?.[t.i] ?? 0] ?? 0) > 0) water++;
         else if ((t.data.trees?.[t.i] ?? 0) > 0) trees++;
       }
-      return { hour, season, water: water / SAMPLES ** 2, trees: trees / SAMPLES ** 2 };
+      const air = weatherOn() ? weather : CLEAR;
+      return {
+        hour,
+        season,
+        water: water / SAMPLES ** 2,
+        trees: trees / SAMPLES ** 2,
+        rain: air.rain,
+        snowfall: air.snowfall,
+        wind: air.wind,
+        lightning: { ...lightning },
+      };
     },
 
     mapImage() {

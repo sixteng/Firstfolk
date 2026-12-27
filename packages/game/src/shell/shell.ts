@@ -587,6 +587,12 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
         'Drifting cloud shadows, swaying trees and wheat, falling leaves',
       );
       check(
+        'Weather',
+        () => prefs.graphics.weather,
+        (v) => (prefs.graphics.weather = v),
+        'Rain, storms with lightning, snow and morning fog, by season. It changes nothing in the game',
+      );
+      check(
         'Glow and colours',
         () => prefs.graphics.picture,
         (v) => (prefs.graphics.picture = v),

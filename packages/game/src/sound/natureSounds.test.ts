@@ -5,7 +5,16 @@ import { createNatureSounds, hourShare, type NatureRules } from './natureSounds'
 const rules = list.nature as NatureRules;
 const NEAR = 4;
 const FAR = 0.1;
-const noon = { hour: 12, season: 'summer', water: 0, trees: 0 };
+const noon = {
+  hour: 12,
+  season: 'summer',
+  water: 0,
+  trees: 0,
+  rain: 0,
+  snowfall: 0,
+  wind: 0.3,
+  lightning: { count: 0, distance: 0 },
+};
 const night = { ...noon, hour: 0 };
 
 /** The loops' levels after one update, and calls over ten minutes. */

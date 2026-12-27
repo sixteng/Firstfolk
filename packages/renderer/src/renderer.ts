@@ -10,6 +10,8 @@ export interface FrameTime {
   /** Day within the season, from 0. */
   day: number;
   daysPerSeason: number;
+  /** Season names in order, for the weather of the days around this one. Left out, `season` counts for all. */
+  seasons?: readonly string[];
 }
 
 /** A production building as the renderer draws it. */
@@ -168,6 +170,8 @@ export interface Highlight {
 /** The parts of a simulation snapshot the renderer draws. */
 export interface FrameSnapshot {
   tick: number;
+  /** The map's seed, which decides the weather. Left out, it stays clear. */
+  seed?: number;
   world?: WorldSnapshot;
   time?: FrameTime;
   buildings?: FrameBuilding[];
@@ -232,7 +236,7 @@ export interface ViewOverrides {
   hour: number | null;
   /** Season name, or null to follow the game calendar. */
   season: string | null;
-  /** Weather name (see weather.ts), or null for clear weather. */
+  /** Weather name (see weather.ts), or null to follow the map's own weather (see weatherCalendar.ts). */
   weather: string | null;
 }
 
@@ -281,6 +285,12 @@ export interface Surroundings {
   /** How much of the view is water, and how much is wooded, 0..1. */
   water: number;
   trees: number;
+  /** How hard it rains and snows and how hard the wind blows, 0..1, as drawn: they come and go slowly. */
+  rain: number;
+  snowfall: number;
+  wind: number;
+  /** The latest lightning: `count` goes up by one per strike, `distance` is 0 (right here) to 1 (far off). */
+  lightning: { count: number; distance: number };
 }
 
 /**

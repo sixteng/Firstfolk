@@ -17,10 +17,10 @@ describe('weather', () => {
   it('never flashes more than once in any second', () => {
     let last = -Infinity;
     let strikes = 0;
-    let before = 0;
+    let before: number | null = null;
     for (let t = 0; t < 600; t += 1 / 60) {
-      const now = lightningAt(t, 1);
-      if (now > 0 && before === 0) {
+      const now = lightningAt(t, 1)?.id ?? null;
+      if (now !== null && before === null) {
         strikes++;
         expect(t - last).toBeGreaterThan(1);
         last = t;
@@ -28,6 +28,6 @@ describe('weather', () => {
       before = now;
     }
     expect(strikes).toBeGreaterThan(10);
-    expect(lightningAt(5, 0)).toBe(0);
+    expect(lightningAt(5, 0)).toBeNull();
   });
 });

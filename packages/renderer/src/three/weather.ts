@@ -63,7 +63,7 @@ export function easeWeather(now: WeatherLook, goal: WeatherLook, seconds: number
 }
 
 /** Seconds between chances of lightning, and how long one lights up the land. */
-const STRIKE_EVERY = 9;
+const STRIKE_EVERY = 6;
 const STRIKE_SECONDS = 0.7;
 
 const hash = (n: number) => {
@@ -71,18 +71,30 @@ const hash = (n: number) => {
   return s - Math.floor(s);
 };
 
+/** A flash of lightning, as it looks at one moment. */
+export interface Strike {
+  /** Which one it is: the same number for as long as it lasts, a higher one for the next. */
+  id: number;
+  /** How far away, 0 (right here) to 1 (far off). */
+  distance: number;
+  /** How bright it is now, 0..1. */
+  light: number;
+}
+
 /**
- * How bright lightning is at a moment, 0..1. One strike at most every
- * STRIKE_EVERY seconds: it comes up softly and fades once, never a strobe,
- * so it is safe for people who are sensitive to flashing light.
+ * The lightning at a moment, if any. One strike at most every STRIKE_EVERY
+ * seconds: it comes up softly and fades once, never a strobe, so it is safe
+ * for people who are sensitive to flashing light.
  */
-export function lightningAt(seconds: number, amount: number): number {
-  if (amount <= 0) return 0;
+export function lightningAt(seconds: number, amount: number): Strike | null {
+  if (amount <= 0) return null;
   const n = Math.floor(seconds / STRIKE_EVERY);
-  if (hash(n) > 0.75 * amount) return 0;
-  const since = seconds - n * STRIKE_EVERY - hash(n + 0.5) * (STRIKE_EVERY - STRIKE_SECONDS);
-  if (since < 0 || since > STRIKE_SECONDS) return 0;
+  if (hash(n) > 0.75 * amount) return null;
+  // Not in the first second of its turn, so two can't follow on each other's heels.
+  const since = seconds - n * STRIKE_EVERY - 1 - hash(n + 0.5) * (STRIKE_EVERY - 1 - STRIKE_SECONDS);
+  if (since < 0 || since > STRIKE_SECONDS) return null;
+  const distance = hash(n + 0.25);
   const rise = Math.min(1, since / 0.08);
   const fall = 1 - since / STRIKE_SECONDS;
-  return rise * fall * fall * amount;
+  return { id: n, distance, light: rise * fall * fall * amount * (1 - 0.6 * distance) };
 }
