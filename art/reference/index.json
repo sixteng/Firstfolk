@@ -39,6 +39,10 @@
   "meshHash": "0ad323220d1e9576",
   "image": "bricks.jpg"
  },
+ "builders-hut": {
+  "meshHash": "46581d8d85998391",
+  "image": "builders-hut.jpg"
+ },
  "bush": {
   "meshHash": "5bcf7d8d444f86ab",
   "image": "bush.jpg"

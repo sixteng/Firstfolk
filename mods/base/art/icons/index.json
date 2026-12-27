@@ -31,8 +31,8 @@
  },
  "builders-hut": {
   "kind": "building",
-  "hash": "7c78003f8bd921a6",
-  "placeholder": true
+  "hash": "652b832723f9918b",
+  "placeholder": false
  },
  "butcher": {
   "kind": "building",
