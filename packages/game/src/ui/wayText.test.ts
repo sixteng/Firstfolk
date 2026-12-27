@@ -80,7 +80,8 @@ describe('long ways in words', () => {
 
   it('calls only a long detour one: many steps more, and twice as many', () => {
     expect(isDetour({ steps: 46, straight: 13 })).toBe(true);
-    expect(isDetour({ steps: 22, straight: 3 })).toBe(false);
+    expect(isDetour({ steps: 18, straight: 2 })).toBe(true);
+    expect(isDetour({ steps: 17, straight: 3 })).toBe(false);
     expect(isDetour({ steps: 45, straight: 25 })).toBe(false);
     expect(detourText({ from, steps: 46, straight: 13 }, nameAt)).toBe(
       'Long way from Headquarters: 46 steps, 13 straight',

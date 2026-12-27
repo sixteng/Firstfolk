@@ -29,10 +29,10 @@ type NameAt = (col: number, row: number) => string;
 /**
  * A way is a long detour from this many steps more than straight, and twice as
  * many. Every way bends round a few walls: in the played game to year 4
- * (2026-12-27) none of 48 was this long once its walls were down, and 8 of 43
- * were while they stood.
+ * (2026-12-27) 4 of 48 were this long once its walls were down, all round one
+ * tannery, and 9 of 43 while they stood.
  */
-const DETOUR = 20;
+const DETOUR = 15;
 export const isDetour = (way: Pick<Way, 'steps' | 'straight'>): boolean =>
   way.steps - way.straight >= DETOUR && way.steps >= 2 * way.straight;
 
