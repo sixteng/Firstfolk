@@ -126,6 +126,8 @@ def main(pack, out):
     work_sounds(take, level, save)
     nature_sounds(read, save)
     music(save)
+    fight_sounds(take, level, save)
+    animal_sounds(read, save)
 
 
 def ends(x, fade_in=0.004, fade_out=0.03):
@@ -373,6 +375,33 @@ def music(save):
             s.play(horn(hz("D3" if bar % 8 == 0 else "A2"), 2.4), bar * 3, 0.14, -0.4 if bar % 8 == 0 else 0.4)
     ring, m = s.finished(), int(0.2 * SR)
     tune("music-raid", np.concatenate([ring[-m:], ring, ring[:m]]))
+
+
+def fight_sounds(take, level, save):
+    """No blades: spear and club on wooden shields, blows on bodies, and falls."""
+    for i in range(4):  # the crack of wood, the shield's boom and a touch of its iron rim
+        crack = filt(take(f"opengameart/wood_chop-{(2, 4)[i % 2]}"), "low", 5000)
+        rim = level(take(f"impactPlate_light_00{i}"), 0.22)
+        boom = level(take(f"impactWood_heavy_00{i}"), 0.6)
+        save(f"clash-{i}", ends(mix(0.45, [(0, boom), (0, level(crack, 0.5)), (0.004 * i, rim)]), 0.002, 0.08))
+    for i in range(3):
+        blow = take(f"impactPunch_medium_00{i}")
+        save(f"blow-{i}", ends(0.6 * blow + filt(blow, "high", 400)))  # so small speakers can play it too
+    for i in range(2):  # knees, then the rest
+        knees, rest = take(f"impactSoft_medium_00{i}"), take(f"impactSoft_heavy_00{i}")
+        slap = level(filt(take(f"impactPunch_medium_00{i + 3}"), "high", 250), 0.5)
+        grass = level(take(f"footstep_grass_00{i}"), 0.35)
+        fall = [(0, level(knees, 0.4)), (0.14, level(rest, 0.6)), (0.14, slap), (0.14, grass)]
+        save(f"body-{i}", ends(mix(0.8, fall), 0.002, 0.1))
+
+
+def animal_sounds(read, save):
+    lamb = filt(read("opengameart/sheep-1"), "low", 6000)
+    save("sheep-0", ends(lamb, 0.02, 0.1))
+    slower = np.interp(np.arange(0, len(lamb) - 1, 0.8), np.arange(len(lamb)), lamb)
+    save("sheep-1", ends(slower, 0.02, 0.1))  # its mother, deeper
+    for i, n in enumerate((2, 3)):
+        save(f"pig-{i}", ends(filt(read(f"freesound/pig-{n}"), "high", 150), 0.02, 0.15))
 
 
 if __name__ == "__main__":

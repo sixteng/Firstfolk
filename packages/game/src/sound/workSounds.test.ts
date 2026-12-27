@@ -5,8 +5,10 @@ import { describe, expect, it } from 'vitest';
 import { createWorkSounds, struck, type WorkSoundRules } from './workSounds';
 
 const rules: WorkSoundRules = {
-  jobs: { woodcutter: 'chop', quarry: 'pick' },
-  strikes: { work: [0.5] },
+  jobs: { woodcutter: 'chop', quarry: 'pick', 'sheep-farm': 'sheep' },
+  clips: { attack: 'clash', hit: 'blow' },
+  chance: { sheep: 0.25 },
+  strikes: { work: [0.5], attack: [0.5], hit: [0.1] },
   zoom: { from: 1, full: 4 },
   voices: 2,
 };
@@ -21,7 +23,12 @@ const cutter = (id: number, phase: number, x = 0, job = 'woodcutter'): SeenWorke
 
 function setup() {
   const played: { sound: string; level: number; pan: number }[] = [];
-  const frame = createWorkSounds(rules, (sound, how) => played.push({ sound, ...how }));
+  let roll = 0;
+  const frame = createWorkSounds(
+    rules,
+    (sound, how) => played.push({ sound, ...how }),
+    () => (roll += 0.125) % 1,
+  );
   return { played, frame };
 }
 
@@ -69,11 +76,35 @@ describe('work sounds', () => {
     expect(played.map((p) => p.sound)).toEqual(['chop', 'pick']);
   });
 
+  it('hears a fight before work nearer the middle, and a wound as it comes', () => {
+    const { played, frame } = setup();
+    const soldier = (clip: string, phase: number) => ({ ...cutter(-1, phase, 0.9, 'soldier'), clip });
+    const crowd = (p: number) => [cutter(1, p), cutter(2, p), cutter(3, p)];
+    frame([...crowd(0.4), soldier('attack', 7.4)], 4);
+    frame([...crowd(0.6), soldier('attack', 7.6)], 4);
+    expect(played.map((p) => p.sound)).toEqual(['clash', 'chop']);
+    frame([soldier('hit', 0)], 4);
+    frame([soldier('hit', 0.3)], 4);
+    frame([soldier('attack', 9.7)], 4);
+    expect(played.map((p) => p.sound).slice(2)).toEqual(['blow']);
+  });
+
+  it('hears an animal only now and then', () => {
+    const { played, frame } = setup();
+    for (let p = 0; p < 16; p += 0.25) frame([cutter(1, p, 0, 'sheep-farm')], 4);
+    // Every eighth roll is 0 and the next 0.125: both under 0.25.
+    expect(played).toHaveLength(4);
+  });
+
   it('has a sound and a strike for each job of the base game that is listed', () => {
     const jobs = assets.jobs as Record<string, { work?: string }>;
     for (const [job, sound] of Object.entries(list.work.jobs)) {
       expect(Object.keys(list.sounds)).toContain(sound);
       expect(Object.keys(list.work.strikes)).toContain(jobs[job]!.work ?? 'work');
+    }
+    for (const [clip, sound] of Object.entries(list.work.clips)) {
+      expect(Object.keys(list.sounds)).toContain(sound);
+      expect(Object.keys(list.work.strikes)).toContain(clip);
     }
   });
 });

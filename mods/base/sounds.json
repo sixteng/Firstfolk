@@ -1,5 +1,5 @@
 {
-  "$note": "The game's sounds. sounds: each name's takes (files in mods/base/sounds; a play picks one), volume 0..1, varyPercent = how far the pitch strays each time, gapMs = plays closer together than this are dropped. alerts: the sound of a new line in the alert list or message log by how serious it is, and byId for alerts with a sound of their own (these win over all others); quietSeconds = an alert that was gone for less than this comes back silently. loop = the part of the file (seconds) that repeats, for sounds that go on. work: which job makes which sound (by building type), where in each animation the tool strikes (0..1), from which zoom it is heard, and how many workers at once. nature: how loud each sound is up close (near) and from high above (far), what must be in view (of: water or trees), between which hours, how loud by season, and everySeconds for calls now and then. music: quiet before the first tune and between tunes, and the moods: the first one that fits (by hour, season, or a danger in the alert list) says which tunes; a danger's music cuts in and lasts holdSeconds past its alert. Tunes are marked music, so they load only when they play. Where each file comes from: mods/base/sounds/CREDITS.md.",
+  "$note": "The game's sounds. sounds: each name's takes (files in mods/base/sounds; a play picks one), volume 0..1, varyPercent = how far the pitch strays each time, gapMs = plays closer together than this are dropped. alerts: the sound of a new line in the alert list or message log by how serious it is, and byId for alerts with a sound of their own (these win over all others); quietSeconds = an alert that was gone for less than this comes back silently. loop = the part of the file (seconds) that repeats, for sounds that go on. work: which job makes which sound (by building type), clips for animations that sound the same whoever plays them (fights; heard before work), chance for sounds that don't come every time (animals), where in each animation the tool strikes (0..1), from which zoom it is heard, and how many workers at once. nature: how loud each sound is up close (near) and from high above (far), what must be in view (of: water or trees), between which hours, how loud by season, and everySeconds for calls now and then. music: quiet before the first tune and between tunes, and the moods: the first one that fits (by hour, season, or a danger in the alert list) says which tunes; a danger's music cuts in and lasts holdSeconds past its alert. Tunes are marked music, so they load only when they play. Where each file comes from: mods/base/sounds/CREDITS.md.",
   "sounds": {
     "click": {
       "files": ["click-0.mp3", "click-1.mp3", "click-2.mp3", "click-3.mp3", "click-4.mp3"],
@@ -46,6 +46,21 @@
     },
     "saw": { "files": ["saw-0.mp3", "saw-1.mp3"], "volume": 0.25, "varyPercent": 4, "gapMs": 60 },
     "mow": { "files": ["mow-0.mp3", "mow-1.mp3", "mow-2.mp3"], "volume": 0.2, "varyPercent": 8, "gapMs": 60 },
+    "sheep": { "files": ["sheep-0.mp3", "sheep-1.mp3"], "volume": 0.25, "varyPercent": 8, "gapMs": 3000 },
+    "pig": { "files": ["pig-0.mp3", "pig-1.mp3"], "volume": 0.25, "varyPercent": 8, "gapMs": 3000 },
+    "clash": {
+      "files": ["clash-0.mp3", "clash-1.mp3", "clash-2.mp3", "clash-3.mp3"],
+      "volume": 0.4,
+      "varyPercent": 8,
+      "gapMs": 70
+    },
+    "blow": {
+      "files": ["blow-0.mp3", "blow-1.mp3", "blow-2.mp3"],
+      "volume": 0.5,
+      "varyPercent": 8,
+      "gapMs": 70
+    },
+    "body": { "files": ["body-0.mp3", "body-1.mp3"], "volume": 0.5, "varyPercent": 6, "gapMs": 100 },
     "wind": { "files": ["wind.mp3"], "volume": 0.5, "loop": { "from": 0.2, "to": 12.2 } },
     "water": { "files": ["water.mp3"], "volume": 0.4, "loop": { "from": 0.2, "to": 6.2 } },
     "birds": { "files": ["birds.mp3"], "volume": 0.45, "loop": { "from": 0.2, "to": 25.2 } },
@@ -82,15 +97,23 @@
       "weaponsmith": "anvil",
       "forester": "dig",
       "clay-pit": "dig",
-      "farm": "mow"
+      "farm": "mow",
+      "sheep-farm": "sheep",
+      "pig-farm": "pig"
     },
+    "clips": { "attack": "clash", "hit": "blow", "fall": "body" },
+    "chance": { "sheep": 0.15, "pig": 0.15 },
     "strikes": {
       "work": [0.63],
       "work-hammer": [0.7],
       "work-prospect": [0.37, 0.87],
       "work-dig": [0.18],
       "work-saw": [0.1],
-      "work-mow": [0.1]
+      "work-mow": [0.1],
+      "work-tend": [0.5],
+      "attack": [0.58],
+      "hit": [0.05],
+      "fall": [0.5]
     },
     "zoom": { "from": 0.6, "full": 2.5 },
     "voices": 5

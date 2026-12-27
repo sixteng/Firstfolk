@@ -257,11 +257,11 @@ export interface FrameStats {
   counts: { buildings: number; walkers: number; chunks: number };
 }
 
-/** A worker or builder seen at work in the last frame. */
+/** Someone seen at work, or in a fight, in the last frame. */
 export interface SeenWorker {
-  /** The building they work at or on. */
+  /** The building they work at or on; below zero for soldiers and raiders. */
   id: number;
-  /** Building type, or `builder`. */
+  /** Building type, `builder`, `soldier` or `raider`. */
   job: string;
   /** The animation they play, and how many rounds of it they have done (the fraction is where in it they are). */
   clip: string;
@@ -314,7 +314,7 @@ export interface Renderer {
   camera(): { col: number; row: number; zoom: number };
   /** How much ground the view covers, in world units at hex radius 1 (as `offsetToWorld`). */
   viewSize(): { width: number; depth: number };
-  /** Workers on the canvas in the last frame, for their sounds. Nobody in the logistics map, which draws no settlers. */
+  /** Workers and fighters on the canvas in the last frame, for their sounds. Nobody in the logistics map, which draws no settlers. */
   workersInView(): SeenWorker[];
   /** The place and time in view, for the sounds of nature. */
   surroundings(): Surroundings;

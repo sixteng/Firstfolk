@@ -293,9 +293,9 @@ interface PlacedExtension {
   working: boolean;
 }
 
-/** A worker or builder drawn at their work this frame, in world units. */
+/** Someone drawn at work or in a fight this frame, in world units. */
 export interface DrawnWorker {
-  /** The building they work at or on. */
+  /** The building they work at or on; below zero for soldiers and raiders. */
   id: number;
   job: string;
   clip: string;
@@ -348,7 +348,7 @@ export class Entities {
   private standModels = -1;
   /** Milliseconds the last `draw` spent laying out buildings (0 when nothing changed) and on settlers. */
   readonly timing = { buildings: 0, effects: 0, settlers: 0 };
-  /** Who was drawn at work in the last frame. */
+  /** Who was drawn at work or fighting in the last frame. */
   readonly atWork: DrawnWorker[] = [];
   private readonly settlers: Settlers;
   private readonly walkers = new Map<number, Walker>();
@@ -1367,17 +1367,20 @@ export class Entities {
       }
       w.drawnX = px;
       w.drawnZ = pz;
+      const y = this.groundAt(px, pz);
+      const phase = flinch
+        ? (now - w.hitAt) / 1000 / loop.seconds
+        : loop.units > 0
+          ? w.travelled / loop.units
+          : now / 1000 / loop.seconds + (id % 97) * 0.37;
+      if (fights && w.squad) this.atWork.push({ id: -1 - id, job: w.squad, clip, phase, x: px, y, z: pz });
       this.settlers.add({
         x: px,
-        y: this.groundAt(px, pz),
+        y,
         z: pz,
         yaw: w.yaw,
         clip,
-        phase: flinch
-          ? (now - w.hitAt) / 1000 / loop.seconds
-          : loop.units > 0
-            ? w.travelled / loop.units
-            : now / 1000 / loop.seconds + (id % 97) * 0.37,
+        phase,
         look: lookOfWalker(id),
         role: w.squad ? 'worker' : 'porter',
         good,
@@ -1395,13 +1398,19 @@ export class Entities {
     this.fallen = this.fallen.filter((f) => now - f.at < FALLEN_MS && this.job(f.squad).fall !== undefined);
     for (const f of this.fallen) {
       const job = this.job(f.squad);
+      const clip = job.fall!;
+      const { x, z } = f;
+      const y = this.groundAt(x, z);
+      const phase = (now - f.at) / 1000 / this.settlers.loop(clip).seconds;
+      // Once down they lie still.
+      if (phase < 1) this.atWork.push({ id: -1 - f.id, job: f.squad, clip, phase, x, y, z });
       this.settlers.add({
-        x: f.x,
-        y: this.groundAt(f.x, f.z),
-        z: f.z,
+        x,
+        y,
+        z,
         yaw: f.yaw,
-        clip: job.fall!,
-        phase: (now - f.at) / 1000 / this.settlers.loop(job.fall!).seconds,
+        clip,
+        phase,
         look: lookOfWalker(f.id),
         role: 'worker',
         hat: job.hat,

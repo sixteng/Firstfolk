@@ -153,7 +153,7 @@ packages/
              through Web Audio. Knows nothing about the game; never simulation state.
              The game's list is mods/base/sounds.json, its wiring packages/game/src/sound,
              its files are made by audio/tools/make_sounds.py. Workers sound as their
-             tools strike and nature follows what the view shows (`work` and `nature`
+             tools strike, fighters as their blows land, and nature follows what the view shows (`work` and `nature`
              in the list; packages/game/src/sound): never more than is on screen.
              Music (`music`) plays now and then, by hour, season and danger.
   renderer/  Renderer interface and the three.js implementation: terrain with
