@@ -1,9 +1,8 @@
 import type { MilitarySnapshot, SoldierSnapshot } from '@game/military';
-import { odds, type RaidersSnapshot } from '@game/raiders';
+import type { RaidersSnapshot } from '@game/raiders';
 import { hexDistance, offsetToAxial } from '@game/world';
 
 type Tile = { col: number; row: number };
-type Claims = readonly (Tile & { radius: number })[];
 
 const apart = (a: Tile, b: Tile) => hexDistance(offsetToAxial(a.col, a.row), offsetToAxial(b.col, b.row));
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -54,50 +53,18 @@ export function orderLine(target: SquadTarget, ids: readonly number[]): string {
   }
 }
 
-/** Days of food the hungriest of them has out there. */
-export function foodDays(men: readonly SoldierSnapshot[], ticksPerDay: number): number {
-  return Math.floor(men.reduce((n, x) => Math.min(n, x.fieldTicks), Infinity) / ticksPerDay);
-}
-
-/** What the player should know before giving the order: the odds of a fight, and the food. */
-export function targetText(
-  target: SquadTarget,
-  men: readonly SoldierSnapshot[],
-  army: MilitarySnapshot,
-  raiders: RaidersSnapshot | undefined,
-  claims: Claims,
-  ticksPerDay: number,
-): string {
-  const leave = men.some((x) => x.fighting)
-    ? '. Leaving the fight, each may take one last blow without hitting back'
-    : '';
-  if (target.kind === 'post') return `Right-click: into the ${target.name.toLowerCase()}${leave}`;
-  if (target.kind === 'tile') return `Right-click: go there and stand guard${leave}`;
-  const camp = target.kind === 'camp' ? raiders?.camp : undefined;
-  const band = raiders?.band;
-  const count = camp ? camp.raiders : (band?.raiders ?? 0);
-  const food = `food for ${plural(foodDays(men, ticksPerDay), 'day')}`;
-  if (camp && count === 0) return `Right-click: burn the camp. Nobody defends it now · ${food}`;
-  const spot = camp ?? { col: band!.atCol, row: band!.atRow };
-  const home = claims.some((c) => apart(c, spot) <= c.radius);
-  const { win, fall } = odds({
-    soldiers: men.map((x) => ({
-      strength:
-        x.strength === army.strengthHungry
-          ? army.strengthHungry
-          : home
-            ? army.strengthHome
-            : army.strengthAway,
-      life: army.wounds - x.hits,
-    })),
-    raiders: count,
-    hits: ((camp ?? band)?.hits ?? []).reduce((n, h) => n + h, 0),
-    strength: raiders!.strength,
-    wounds: raiders!.wounds,
-    fleePercent: raiders!.fleePercent,
-  });
-  const what = camp ? 'attack the camp and burn it' : 'attack';
-  return `Right-click: ${what}. ${plural(men.length, 'soldier')} against ${plural(count, 'raider')}: ${Math.round(win * 100)}% to win, about ${fall.toFixed(1)} fall · ${food}`;
+/** What a right-click there does. How a fight would end is for the player to judge. */
+export function targetText(target: SquadTarget): string {
+  switch (target.kind) {
+    case 'post':
+      return `Right-click: into the ${target.name.toLowerCase()}`;
+    case 'camp':
+      return 'Right-click: attack the camp and burn it';
+    case 'raiders':
+      return 'Right-click: attack';
+    case 'tile':
+      return 'Right-click: go there and stand guard';
+  }
 }
 
 /** What one soldier is doing, in words. */
@@ -121,13 +88,11 @@ export function dutyText(x: SoldierSnapshot): string {
 export function squadLines(
   men: readonly SoldierSnapshot[],
   army: MilitarySnapshot,
-  ticksPerDay: number,
 ): { label: string; text: string; warn?: boolean }[] {
   const duties = new Map<string, number>();
   for (const x of men) duties.set(dutyText(x), (duties.get(dutyText(x)) ?? 0) + 1);
   const hurt = men.filter((x) => x.hits > 0);
   const last = hurt.filter((x) => x.hits === army.wounds - 1).length;
-  const days = foodDays(men, ticksPerDay);
   const hungry = men.filter((x) => x.strength === army.strengthHungry).length;
   const haul = men.reduce((n, x) => n + x.haul, 0);
   return [
@@ -148,14 +113,9 @@ export function squadLines(
     },
     {
       label: 'Food',
-      text:
-        hungry > 0
-          ? `${plural(hungry, 'soldier')} hungry, at half strength`
-          : days < 1
-            ? 'Lasts less than a day outside'
-            : `Lasts ${plural(days, 'day')} outside`,
-      warn: hungry > 0 || days < 1,
+      text: hungry > 0 ? `${plural(hungry, 'soldier')} hungry` : 'Everyone has eaten',
+      warn: hungry > 0,
     },
-    ...(haul > 0 ? [{ label: 'Carrying', text: `${haul} goods they won: send them back to unload` }] : []),
+    ...(haul > 0 ? [{ label: 'Carrying', text: `${haul} goods they won` }] : []),
   ];
 }

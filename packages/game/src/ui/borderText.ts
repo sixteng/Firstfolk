@@ -1,10 +1,6 @@
 import type { TerritorySnapshot } from '@game/territory';
 import type { AlertItem } from './alertList';
 
-/** How long a building on lost land has left, in words. */
-export const ruinText = (daysLeft: number): string =>
-  daysLeft <= 1 ? 'falls to ruin within a day' : `falls to ruin in ${daysLeft} days`;
-
 /** Warnings about the borders: buildings on lost land, and guard towers nobody guards. `show` goes to a tile. */
 export function borderAlerts(
   territory: TerritorySnapshot | undefined,
@@ -17,7 +13,6 @@ export function borderAlerts(
     out.push({
       id: 'lost-land',
       text: `${lost.length} ${lost.length === 1 ? 'building' : 'buildings'} outside your borders`,
-      detail: `Stopped. ${lost.length === 1 ? 'It' : 'The first'} ${ruinText(first.daysLeft)}, unless a tower wins the land back.`,
       severity: 'danger',
       actionLabel: 'Show the building',
       action: () => show(first),
@@ -28,9 +23,7 @@ export function borderAlerts(
     out.push({
       id: 'tower-unguarded',
       text: empty.length === 1 ? 'A guard tower has no guard' : `${empty.length} guard towers have no guard`,
-      detail: empty.some((p) => p.network < 0)
-        ? 'It claims no land. Guards come from the depot network that reaches the tower.'
-        : 'It claims no land. No settler is free: take workers off another building, or build homes.',
+      detail: `${empty.length === 1 ? 'It claims' : 'They claim'} no land.`,
       severity: 'warn',
       actionLabel: 'Show the guard tower',
       action: () => show(empty[0]!),

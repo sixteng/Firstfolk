@@ -167,7 +167,7 @@
     "good": "alert-good",
     "warn": "alert-warn",
     "danger": "alert-danger",
-    "byId": { "raiders-gathering": "alert-raid" },
+    "byId": { "raiders-out": "alert-raid" },
     "quietSeconds": 30
   }
 }

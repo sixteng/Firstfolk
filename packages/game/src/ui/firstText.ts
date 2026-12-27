@@ -53,7 +53,7 @@ export function firstNote(
   if (!lent) return null;
   if (lent.from < 0)
     return {
-      text: `${nameOf(depots, site.depot)} has no porters, and no other depot has two to lend it one`,
+      text: `${nameOf(depots, site.depot)} has no porters, so nobody brings its goods`,
       warn: true,
     };
   return { text: `${nameOf(depots, lent.from)} lends ${nameOf(depots, lent.to)} a porter for it` };
@@ -93,7 +93,7 @@ export const firstAlerts = (
   (first?.left ?? []).map((id) => ({
     id: `first-left-${id}`,
     text: `${nameOf(depots, id)} has no porters`,
-    detail: 'First ended there and the lent porter went back. Its buildings still wait for goods.',
+    detail: 'Its buildings still wait for goods.',
     severity: 'warn',
     actionLabel: 'Show the depot',
     action: () => show(id),

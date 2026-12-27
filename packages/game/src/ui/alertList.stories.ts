@@ -5,17 +5,15 @@ import { el } from './dom';
 
 const TOOLS: AlertItem = {
   id: 'supply:tools',
-  text: 'Tools: 2 days left',
-  detail: "4 in stock. At the last few days' rate it lasts 2 days.",
+  text: 'No tools left',
   severity: 'danger',
   actionLabel: 'Open the network panel: stock and stock lines',
 };
-const FOOD: AlertItem = {
-  id: 'supply:food',
-  text: 'Food: 6 days left',
-  detail: "31 in stock. At the last few days' rate it lasts 6 days.",
+const HOMES: AlertItem = {
+  id: 'homes-wanting',
+  text: '3 homes without cloth',
   severity: 'warn',
-  actionLabel: 'Open the network panel: stock and stock lines',
+  actionLabel: 'Show a home that goes without',
 };
 const HQ: AlertItem = {
   id: 'hq-empty',
@@ -27,7 +25,6 @@ const HQ: AlertItem = {
 const COLD: AlertItem = {
   id: 'cold-homes',
   text: '3 cold homes',
-  detail: 'Short of fuel. Cold homes slow work and drive settlers away.',
   severity: 'warn',
   actionLabel: 'Show a cold home',
 };
@@ -56,16 +53,17 @@ export default stories(
   [
     list(
       'Two warnings',
-      'Most urgent first. Red edge: days from trouble; gold edge: a heads-up. Click one to go to it.',
-      [[TOOLS, FOOD]],
+      'Most urgent first. Red edge: trouble now; gold edge: a heads-up. Click one to go to it.',
+      [[TOOLS, HOMES]],
     ),
-    list('Many warnings', 'Every kind at once; the head counts them.', [[TOOLS, HQ, FOOD, COLD]]),
-    list('Only heads-ups', 'No red: the head dot is gold.', [[FOOD, COLD]]),
-    list('A new warning', 'Food was there before; Tools just came: it slides in and glows a few times.', [
-      [FOOD],
-      [TOOLS, FOOD],
-    ]),
-    list('Folded', 'Clicking the head folds the list to one chip.', [[TOOLS, FOOD, COLD]], (root) =>
+    list('Many warnings', 'Every kind at once; the head counts them.', [[TOOLS, HQ, HOMES, COLD]]),
+    list('Only heads-ups', 'No red: the head dot is gold.', [[HOMES, COLD]]),
+    list(
+      'A new warning',
+      'The homes were there before; Tools just came: it slides in and glows a few times.',
+      [[HOMES], [TOOLS, HOMES]],
+    ),
+    list('Folded', 'Clicking the head folds the list to one chip.', [[TOOLS, HOMES, COLD]], (root) =>
       root.querySelector<HTMLButtonElement>('#ui-alerts .head')?.click(),
     ),
     list('None', 'No warnings: nothing shows.', [[]]),

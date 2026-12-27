@@ -60,49 +60,44 @@ export const isFull = (d: StoreLevel, percent: number): boolean =>
 
 /** A store is no longer called full once it is down to this share of the alert's. */
 const EMPTIED_PERCENT = 85;
-/** A good is no longer called low once there is this many times the alert's amount. */
-const RESTOCKED = 2;
+/** A good that ran out is no longer called gone until there are this many again. */
+const RESTOCKED = 10;
 
 const left = (stores: readonly StoreLevel[], good: string): number =>
   stores.reduce((n, d) => n + (d.stock[good] ?? 0), 0);
 
 export const fullKey = (depot: number): string => `depot-full:${depot}`;
-const lowKey = (good: string): string => `low:${good}`;
+const goneKey = (good: string): string => `gone:${good}`;
 
 /**
- * Store alerts (by key) that aren't clearly over: a good just above its
- * warning line, a store with a little room again. They come and go around the
- * line all the time, and that is no news.
+ * Store alerts (by key) that aren't clearly over: a good with a few pieces
+ * again, a store with a little room again. They come and go all the time, and
+ * that is no news.
  */
 export function storesUnsettled(
   stores: readonly (StoreLevel & { id: number })[],
   rules: AlertRules,
 ): string[] {
   return [
-    ...rules.lowGoods.filter((r) => left(stores, r.good) < r.below * RESTOCKED).map((r) => lowKey(r.good)),
+    ...rules.goneGoods.filter((good) => left(stores, good) < RESTOCKED).map(goneKey),
     ...stores
       .filter((d) => isFull(d, (rules.depotFullPercent * EMPTIED_PERCENT) / 100))
       .map((d) => fullKey(d.id)),
   ];
 }
 
-/** Warnings for goods that run low, over all the player's stores (none before there is a store). */
-export function lowGoodsAlerts(
+/** Warnings for goods that have run out, over all the player's stores (none before there is a store). */
+export const goneGoodsAlerts = (
   stores: readonly StoreLevel[],
   rules: AlertRules,
   goodName: (id: string) => string,
-): AlertItem[] {
-  if (stores.length === 0) return [];
-  const out: AlertItem[] = [];
-  for (const rule of rules.lowGoods) {
-    const n = left(stores, rule.good);
-    if (n >= rule.below) continue;
-    out.push({
-      id: lowKey(rule.good),
-      text: n === 0 ? `${goodName(rule.good)}: none left` : `${goodName(rule.good)} low: ${n} left`,
-      detail: rule.why,
-      severity: n === 0 ? 'danger' : 'warn',
-    });
-  }
-  return out;
-}
+): AlertItem[] =>
+  stores.length === 0
+    ? []
+    : rules.goneGoods
+        .filter((good) => left(stores, good) === 0)
+        .map((good) => ({
+          id: goneKey(good),
+          text: `No ${goodName(good).toLowerCase()} left`,
+          severity: 'danger',
+        }));

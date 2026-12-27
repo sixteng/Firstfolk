@@ -1,4 +1,4 @@
-/** Words for rising needs: what homes ask for, what they miss, and why beds stay empty. */
+/** Words for rising needs: what homes ask for, what they miss, and that nobody moves in. */
 import type { HomeNeedSnapshot, HouseSnapshot, TownHomesInfo } from '@game/population';
 import type { OutcomeAlert } from './outcomeText';
 
@@ -39,85 +39,30 @@ export function homeNeedText(n: HomeNeedSnapshot): string {
   return `${pace}, ${stock} in the home`;
 }
 
-/** Missing goods that lie in a depot: the player is short of porters, not of goods. */
-function waitingText(goods: string[], stock: Record<string, number> | undefined, goodName: GoodName): string {
-  const there = goods.filter((g) => (stock?.[g] ?? 0) > 0);
-  if (there.length === 0) return '';
-  const list = listed(there.map((g) => `${stock![g]} ${goodName(g).toLowerCase()}`));
-  return ` There are ${list} in stock: the porters can't keep up.`;
+/** What the home misses, or null while it has all it needs. */
+export function homeMissingText(h: Pick<HouseSnapshot, 'needs'>, goodName: GoodName): string | null {
+  const missing = (h.needs ?? []).filter((n) => n.missing).map((n) => goodName(n.good).toLowerCase());
+  return missing.length === 0 ? null : `Goes without ${listed(missing)}`;
 }
 
-/**
- * What the home misses and when it falls, or null while it has all it needs.
- * `stock`: what its network's depots hold.
- */
-export function homeMissingText(
-  h: Pick<HouseSnapshot, 'level' | 'needs' | 'fallsIn'>,
-  goodName: GoodName,
-  stock?: Record<string, number>,
-): string | null {
-  const lacks = (h.needs ?? []).filter((n) => n.missing);
-  if (lacks.length === 0) return null;
-  const missing = lacks.map((n) => goodName(n.good).toLowerCase());
-  // Clothes go to whoever lacks them, so some in stock are no sign of slow porters.
-  const waiting = waitingText(
-    lacks.filter((n) => n.uses).map((n) => n.good),
-    stock,
-    goodName,
-  );
-  const falls =
-    h.fallsIn === undefined
-      ? ''
-      : ` In ${plural(h.fallsIn, 'day')} it falls to level ${h.level}, and people without a bed leave.`;
-  return `Goes without ${listed(missing)}.${waiting} No newcomers move to this network.${falls}`;
-}
+/** Nobody new moves into a home of this level: the town has outgrown its homes. */
+export const homesHoldBack = (t: TownHomesInfo | undefined, level: number): boolean =>
+  t !== undefined && t.limitedBy >= level && t.settlers >= t.usable;
 
-/** Why beds in a home of this level stay empty, or null when the limit has nothing to do with it. */
-export function emptyBedsText(t: TownHomesInfo | undefined, level: number): string | null {
-  if (!t || t.limitedBy < level || t.settlers < t.usable) return null;
-  const homes = t.limitedBy === 0 ? 'level 1' : `level 1 to ${t.limitedBy + 1}`;
-  return (
-    `Beds stay empty: homes of ${homes} hold at most ${t.limit} settlers in all, ` +
-    `the headquarters' and porters' beds included. Upgrade homes to level ${t.limitedBy + 2} to grow.`
-  );
-}
-
-/** Why free homes of a network wait for clothes, or null when they don't. */
-export function clothesWaitText(wait: { percent: number; need: number } | undefined): string | null {
-  if (!wait) return null;
-  return (
-    `Beds stay empty: newcomers bring no clothes, and the better homes here need ${wait.need}% of settlers ` +
-    `clothed (now ${wait.percent}%). More people come as cloth does.`
-  );
-}
+export const NO_NEWCOMERS_HOMES = 'No newcomers: homes';
+export const NO_NEWCOMERS_CLOTHES = 'No newcomers: clothes';
 
 /** Homes that go without, and a town that has outgrown its homes. */
 export function homesAlerts(t: TownHomesInfo, goodName: GoodName): OutcomeAlert[] {
   const alerts: OutcomeAlert[] = [];
-  if (t.wanting > 0) {
-    const goods = listed(t.missing.map((g) => goodName(g).toLowerCase()));
+  if (t.wanting > 0)
     alerts.push({
       id: 'homes-wanting',
-      text: `${plural(t.wanting, 'home')} without ${goods}${t.fallsIn === undefined ? '' : `: ${plural(t.fallsIn, 'day')}`}`,
-      title:
-        (t.fallsIn === undefined
-          ? ''
-          : `In ${plural(t.fallsIn, 'day')} the first falls a level, then one more every few days. People without a bed leave, and the town's reputation suffers. `) +
-        'No newcomers move there meanwhile.',
-      severity: t.fallsIn !== undefined && t.fallsIn <= 2 ? 'danger' : 'warn',
-    });
-  }
-  const full = emptyBedsText(t, t.limitedBy);
-  if (t.limitedBy >= 0 && full)
-    alerts.push({ id: 'homes-limit', text: 'No newcomers: homes too simple', title: full, severity: 'warn' });
-  if (t.clothesWait)
-    alerts.push({
-      id: 'homes-clothes',
-      text: 'No newcomers: too few clothes',
-      title:
-        'Newcomers bring no clothes. One more would leave too few people clothed for the better homes. ' +
-        'Make more cloth to grow.',
+      text: `${plural(t.wanting, 'home')} without ${listed(t.missing.map((g) => goodName(g).toLowerCase()))}`,
       severity: 'warn',
     });
+  if (t.limitedBy >= 0 && homesHoldBack(t, t.limitedBy))
+    alerts.push({ id: 'homes-limit', text: NO_NEWCOMERS_HOMES, severity: 'warn' });
+  if (t.clothesWait) alerts.push({ id: 'homes-clothes', text: NO_NEWCOMERS_CLOTHES, severity: 'warn' });
   return alerts;
 }

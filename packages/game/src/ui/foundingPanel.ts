@@ -34,7 +34,7 @@ export function partyText(p: PartySnapshot, ticksPerDay: number): string {
   switch (p.state) {
     case 'gathering':
       return p.settlers.have < p.settlers.need && Object.values(p.goods).every((g) => g.have >= g.need)
-        ? 'Waiting for free settlers: the next ones join it'
+        ? 'Waiting for free settlers'
         : 'Gathering goods';
     case 'travelling':
       return `On the road: there in ${left}`;
@@ -170,13 +170,7 @@ export function foundingSection(
     ...(o.locked !== null
       ? [el('div', { class: 'dim' }, o.locked)]
       : short.length > 0
-        ? [
-            el(
-              'div',
-              { class: 'dim' },
-              'Goods are gathered here first. Then the next free settlers join, before they take other jobs.',
-            ),
-          ]
+        ? [el('div', { class: 'dim' }, 'Goods are gathered here first.')]
         : []),
     el('div', { class: 'dim' }, 'The party takes what it needs, even below Keep.'),
     el('div', { class: 'actions' }, pick),

@@ -1,10 +1,9 @@
 import type { RaidersSnapshot } from '@game/raiders';
 import { describe, expect, it } from 'vitest';
-import { campText, raidersAlerts, raidNewsText, type RaidersTextHost } from './raidersText';
+import { raidersAlerts, raidNewsText, type RaidersTextHost } from './raidersText';
 
 const shown: { col: number; row: number }[] = [];
 const host: RaidersTextHost = {
-  ticksPerDay: 600,
   depot: () => 'Depot 3',
   goodName: (g) => g,
   buildingName: (b) => b,
@@ -42,20 +41,18 @@ describe('raider warnings', () => {
     expect(raidersAlerts(snap({ camp }), host)).toEqual([]);
   });
 
-  it('name the depot a band is after, how many they are and how long it takes', () => {
-    const [alert] = raidersAlerts(snap({ camp, band }), host);
-    expect(alert).toMatchObject({
-      text: '3 raiders gathering',
-      detail: 'They are after Depot 3 and can be there in 4 days.',
-      severity: 'danger',
-    });
-    alert!.action!();
-    expect(shown.at(-1)).toMatchObject({ col: 10, row: 11 });
-    const [out] = raidersAlerts(snap({ camp, band: { ...band, state: 'marching', ticksLeft: 300 } }), host);
-    expect(out).toMatchObject({
-      text: '3 raiders on the way to Depot 3',
-      detail: 'They are there within a day.',
-    });
+  it('say what the band does, not how many they are, where they head or when', () => {
+    const say = (over: Partial<typeof band>) => {
+      const { text, detail } = raidersAlerts(snap({ camp, band: { ...band, ...over } }), host)[0] ?? {};
+      return [text, detail];
+    };
+    // Nobody in the town sees them gather.
+    expect(raidersAlerts(snap({ camp, band }), host)).toEqual([]);
+    expect(say({ state: 'marching' })).toEqual(['Raiders have left their camp', undefined]);
+    expect(say({ state: 'robbing' })).toEqual(['Raiders are robbing Depot 3', undefined]);
+    expect(say({ state: 'marching', fighting: true })).toEqual(['Your soldiers are fighting', undefined]);
+    raidersAlerts(snap({ camp, band: { ...band, state: 'marching' } }), host)[0]!.action!();
+    expect(shown.at(-1)).toMatchObject({ col: 50, row: 51 });
   });
 
   it('tell what was taken and what was wrecked', () => {
@@ -82,12 +79,12 @@ describe('raider warnings', () => {
       'Nobody fell. Your soldiers carry home 8 tools. On the ground for your porters: 56 bread.',
     );
     expect(raidNewsText({ ...won, dropped: { ...dropped, reached: false } }, host)!.detail).toContain(
-      'Out of reach of your depots, gone in 8 days: 56 bread.',
+      'Out of reach of your depots: 56 bread.',
     );
     expect(raidNewsText({ ...news, kind: 'burned', lost: dropped.goods }, host)!.detail).toBe(
-      'No raiders for a year. Burned with the camp: 56 bread.',
+      'Burned with the camp: 56 bread.',
     );
+    expect(raidNewsText({ ...news, kind: 'burned' }, host)).not.toHaveProperty('detail');
     expect(raidNewsText({ ...news, kind: 'won', raiders: 0, soldiers: 2 }, host)!.tone).toBe('danger');
-    expect(campText({ ...camp, goods: [{ good: 'bread', amount: 8 }] })).toContain('8 stolen goods');
   });
 });

@@ -1,27 +1,14 @@
-import type { Way, WayCheck } from '@game/logistics';
+import type { Way } from '@game/logistics';
 import type { AlertItem } from './alertList';
 
 /**
- * Ways that are closed or long, in words: what a building about to be placed
- * would shut off or make porters walk round, and what they can't walk to or walk
- * far to now. Facts only: placing it is allowed, and what to take down is the
- * player's to find out.
+ * Ways that are closed or long, in words: what porters can't walk to, or walk
+ * far to, now. What a building about to be placed would do to them isn't told:
+ * that is the player's to see.
  */
 type At = { col: number; row: number };
 
 const buildings = (n: number): string => `${n} ${n === 1 ? 'building' : 'buildings'}`;
-
-/** The query for what a building on a tile would do to the ways; `radius`: a depot's area. */
-export const closesWayQuery = (col: number, row: number, rotation: number, radius: number | null): string =>
-  `closes-way ${col} ${row} ${rotation}${radius ? ` ${radius}` : ''}`;
-
-/** "Closes the way to 16 buildings", for the placement tip; null if it closes none. */
-export function closesText(way: WayCheck | undefined): string | null {
-  if (!way) return null;
-  const n = way.closes.length;
-  if (n === 0) return way.self ? 'Porters can’t walk to it here' : null;
-  return `Closes the way to ${buildings(n)}${way.self ? ', and to itself' : ''}`;
-}
 
 /** What stands on a tile, by name: "Depot 3". */
 type NameAt = (col: number, row: number) => string;
@@ -36,29 +23,7 @@ const DETOUR = 15;
 export const isDetour = (way: Pick<Way, 'steps' | 'straight'>): boolean =>
   way.steps - way.straight >= DETOUR && way.steps >= 2 * way.straight;
 
-/** Steps a building adds to another's way before the placement tip tells: less is an ordinary bend. */
-const CLEARLY_LONGER = 10;
-export const clearlyLonger = (way: WayCheck | undefined): WayCheck['longer'] =>
-  (way?.longer ?? []).filter((w) => w.after - w.before >= CLEARLY_LONGER);
-
 const steps = (n: number): string => `${n} ${n === 1 ? 'step' : 'steps'}`;
-
-/** The way to the building about to be placed: "9 steps from Headquarters, 5 straight"; null if there is none. */
-export const ownWayText = (way: WayCheck | undefined, nameAt: NameAt): string | null =>
-  way?.way
-    ? `Porters walk ${steps(way.way.steps)} from ${nameAt(...way.way.from)}, ${way.way.straight} straight`
-    : null;
-
-/**
- * "Way from Headquarters to Depot 1: 17 to 46 steps, and 3 more ways", for the placement
- * tip; null if none. A depot is named before a building: all it serves lies behind it.
- */
-export function longerText(way: WayCheck | undefined, nameAt: NameAt): string | null {
-  const [most, ...rest] = clearlyLonger(way);
-  if (!most) return null;
-  const more = rest.length === 0 ? '' : `, and ${rest.length} more ${rest.length === 1 ? 'way' : 'ways'}`;
-  return `Way from ${nameAt(...most.from)} to ${nameAt(most.col, most.row)}: ${most.before} to ${steps(most.after)}${more}`;
-}
 
 /** On the panel of a building or depot porters walk a long detour to; null if they don't. */
 export const detourText = (way: Way | null, nameAt: NameAt): string | null =>
@@ -82,7 +47,7 @@ export const cutOffAlerts = (tiles: readonly At[], show: () => void): AlertItem[
           id: 'cut-off',
           keys: tiles.map((t) => `cut-off:${t.col},${t.row}`),
           text: `No way to ${buildings(tiles.length)}`,
-          detail: 'Cut off from the rest of the town. Buildings, water or a cliff stand in the way.',
+          detail: 'Cut off from the rest of the town.',
           severity: 'danger',
           actionLabel: tiles.length === 1 ? 'Show the building' : 'Show the next building',
           action: show,

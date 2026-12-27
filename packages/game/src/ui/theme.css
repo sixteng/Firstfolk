@@ -423,17 +423,6 @@
 .ff-tip.bad {
   border-color: var(--ff-tile);
 }
-.ff-tip .closes {
-  color: #ff9d86;
-  font-weight: 800;
-}
-.ff-tip .longer {
-  color: #ffd27a;
-  font-weight: 800;
-}
-.ff-tip .way {
-  opacity: 0.85;
-}
 /* toast: a note pinned on a board */
 .ff-toast {
   padding: 10px 16px;

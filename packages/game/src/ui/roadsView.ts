@@ -159,7 +159,7 @@ export function roadsTab(d: RoadsTabData, host: RoadsTabHost): Node[] {
         {},
         head('Way', '', 'l'),
         head('Trips', 'Trips with goods a day, both directions'),
-        head('Now', 'How long one trip takes now, on empty paths. Mud makes it longer in spring'),
+        head('Now', 'How long one trip takes now, on empty paths'),
         head('Paved', 'How long it takes once paved, in any season'),
         head('Saves', 'Porter hours a day saved on trips with goods'),
         head('Cost', 'Goods for the tiles still to pave'),

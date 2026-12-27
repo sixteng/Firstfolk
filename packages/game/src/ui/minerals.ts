@@ -126,15 +126,9 @@ export function prospectRows(
     );
   }
   if (area.tiles === 0) {
-    out.push(el('div', { class: 'warn' }, 'No rock in reach: build prospector’s huts at a mountain foot.'));
+    out.push(el('div', { class: 'warn' }, 'No rock in reach'));
   } else if (area.done) {
-    out.push(
-      el(
-        'div',
-        { class: 'dim' },
-        'Area searched. Remove the hut and build the next one further along the mountain.',
-      ),
-    );
+    out.push(el('div', { class: 'dim' }, 'Area searched'));
   }
   return out;
 }
@@ -178,15 +172,9 @@ export function markerPanel(at: FindAt, a: MarkerActions): Node[] {
         ` ${at.order.digs}/${at.order.need}`,
       ),
     );
-    body.push(
-      el(
-        'div',
-        { class: 'dim' },
-        'A prospector’s hut within reach measures it. Without one, the order waits.',
-      ),
-    );
+    body.push(el('div', { class: 'dim' }, 'A prospector’s hut within reach measures it.'));
   } else {
-    body.push(el('div', { class: 'dim' }, 'The size is a rough guess. A deeper survey measures every tile.'));
+    body.push(el('div', { class: 'dim' }, 'The size is a rough guess.'));
   }
   const actions = el('div', { class: 'actions' });
   if (!at.surveyed && !at.order) {

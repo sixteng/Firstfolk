@@ -1,6 +1,6 @@
 import type { TerritorySnapshot, GuardTowerSnapshot } from '@game/territory';
 import { describe, expect, it } from 'vitest';
-import { borderAlerts, ruinText } from './borderText';
+import { borderAlerts } from './borderText';
 
 const tower = (over: Partial<GuardTowerSnapshot>): GuardTowerSnapshot => ({
   id: 0,
@@ -41,7 +41,7 @@ describe('border warnings', () => {
     ];
     const [alert] = borderAlerts(land({ lost }), (at) => seen.push(at.col));
     expect(alert).toMatchObject({ id: 'lost-land', severity: 'danger' });
-    expect(alert!.detail).toContain(ruinText(1));
+    expect(alert).not.toHaveProperty('detail');
     alert!.action!();
     expect(seen).toEqual([2]);
   });

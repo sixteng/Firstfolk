@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { areaFits, isFull, lowGoodsAlerts, storesUnsettled, surveyText, type StoreLevel } from './workArea';
+import { areaFits, goneGoodsAlerts, isFull, storesUnsettled, surveyText, type StoreLevel } from './workArea';
 
 const store = (stock: Record<string, number>, storage = 100, incoming = {}): StoreLevel => ({
   stock,
@@ -10,7 +10,7 @@ const rules = {
   depotFullPercent: 95,
   stoppedDays: 1,
   digDays: 8,
-  lowGoods: [{ good: 'planks', below: 10, why: 'Sites need them.' }],
+  goneGoods: ['planks'],
 };
 const name = (id: string) => (id === 'planks' ? 'Planks' : id);
 
@@ -21,27 +21,22 @@ describe('store warnings', () => {
     expect(isFull(store({}, 0), 95)).toBe(false);
   });
 
-  it('adds up every store before it calls a good low', () => {
-    expect(lowGoodsAlerts([], rules, name)).toEqual([]);
-    expect(lowGoodsAlerts([store({ planks: 6 }), store({ planks: 4 })], rules, name)).toEqual([]);
-    expect(lowGoodsAlerts([store({ planks: 6 }), store({})], rules, name)[0]).toMatchObject({
-      text: 'Planks low: 6 left',
-      severity: 'warn',
-    });
-    expect(lowGoodsAlerts([store({ logs: 5 })], rules, name)[0]).toMatchObject({
-      text: 'Planks: none left',
-      severity: 'danger',
-    });
+  it('says a good is gone only when no store holds any', () => {
+    expect(goneGoodsAlerts([], rules, name)).toEqual([]);
+    expect(goneGoodsAlerts([store({}), store({ planks: 1 })], rules, name)).toEqual([]);
+    expect(goneGoodsAlerts([store({ logs: 5 })], rules, name)).toEqual([
+      { id: 'gone:planks', text: 'No planks left', severity: 'danger' },
+    ]);
   });
 });
 
 describe('stores around their warning line', () => {
   const settled = (planks: number, logs: number) =>
     storesUnsettled([{ id: 3, ...store({ planks, logs }) }], rules);
-  it('counts a good as low until there is twice the amount, a store as full until it has clear room', () => {
-    expect(settled(10, 0)).toEqual(['low:planks']);
-    expect(settled(19, 71)).toEqual(['low:planks', 'depot-full:3']);
-    expect(settled(20, 60)).toEqual([]);
+  it('counts a good as gone until there are ten again, a store as full until it has clear room', () => {
+    expect(settled(9, 0)).toEqual(['gone:planks']);
+    expect(settled(9, 81)).toEqual(['gone:planks', 'depot-full:3']);
+    expect(settled(10, 60)).toEqual([]);
   });
 });
 

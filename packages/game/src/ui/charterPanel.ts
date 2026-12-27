@@ -33,8 +33,6 @@ export interface CharterHelpers {
   send(line: string): void;
   /** Where a good comes from in the Charter's network, in words ("Sawmill ×2, trade house"); "" if nowhere. */
   sources(good: string): string;
-  /** Building names that make a good anywhere, for "build a … first". */
-  makers(good: string): string[];
 }
 
 const PRIORITY_HELP: Record<string, string> = {
@@ -66,17 +64,12 @@ function goodRow(c: CharterSnapshot, g: CharterGoodSnapshot, h: CharterHelpers):
   const parts: Node[] = [line, el('progress', { max: g.need, value: Math.min(g.have, g.need) })];
   if (!done && c.network >= 0) {
     const from = h.sources(g.good);
-    const makers = h.makers(g.good);
     parts.push(
       el(
         'div',
         { class: 'src' },
         `In stock ${g.stock} · `,
-        from
-          ? `from ${from}`
-          : makers.length > 0
-            ? `nobody makes it here yet: build a ${makers.join(' or a ')}`
-            : 'nobody makes it here yet',
+        from ? `from ${from}` : 'nobody makes it here yet',
       ),
     );
     const name = h.goodName(g.good);
@@ -140,9 +133,7 @@ export function charterBody(c: CharterSnapshot, h: CharterHelpers): Node[] {
   const body: Node[] = [];
   const tier = c.tiers[c.tier];
   if (c.built && !c.feeding)
-    body.push(
-      el('div', { class: 'warn' }, "Outside the HQ's network: it orders nothing until a depot links it."),
-    );
+    body.push(el('div', { class: 'warn' }, "Outside the HQ's network: it orders nothing."));
 
   if (!tier) {
     body.push(el('div', {}, `Every charter is filled (${c.tiers.length} of ${c.tiers.length}).`));

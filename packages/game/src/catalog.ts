@@ -50,8 +50,8 @@ export interface CatalogBuilding {
 export interface AlertRules {
   /** A store filled to this share of its room is reported as full. Above the share at which porters start to clear it. */
   depotFullPercent: number;
-  /** Goods to warn about when all stores together hold fewer than `below`. */
-  lowGoods: { good: string; below: number; why: string }[];
+  /** Goods to warn about when no store holds any. */
+  goneGoods: string[];
   /** Warn about a stopped building (no tools, no workers, waiting…) once it has been stopped this many days. */
   stoppedDays: number;
   /** Warn about a mine, quarry or clay pit with no more days of digging left than this. */
@@ -125,7 +125,7 @@ export function catalogOf(data: ProductionData, uis: readonly ModUi[] = [baseUi]
     buildMenu: [...menu.values()],
     // A later mod's `alerts` replaces an earlier one's, key by key.
     alerts: Object.assign(
-      { depotFullPercent: 100, lowGoods: [], stoppedDays: 1, digDays: 16 },
+      { depotFullPercent: 100, goneGoods: [], stoppedDays: 1, digDays: 16 },
       ...uis.map((ui) => ui.alerts),
     ) as AlertRules,
     goodName: (id) => goodById.get(id)?.name ?? id,

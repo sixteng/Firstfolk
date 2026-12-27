@@ -39,7 +39,7 @@ const SITE_WAITS: Readonly<Record<SiteWait['why'], string>> = {
   none: 'none in this network',
   busy: 'porters busy',
   far: 'only in another area',
-  'no-porters': 'no porters at the depot here. Lower the porters at another depot to free some',
+  'no-porters': 'no porters at the depot here',
   'porters-off': 'the depot here is set to 0 porters',
   'no-depot': 'no depot in reach',
   'no-way': 'porters can’t walk to it, the way is blocked',

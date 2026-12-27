@@ -73,31 +73,20 @@ describe('selected soldiers', () => {
     expect(line({ col: 5, row: 5 })).toBe('move-soldiers 5 5 1 4');
   });
 
-  it('show the odds first: better on own land, worse when hungry', () => {
-    const chance = (men: SoldierSnapshot[], claims: { col: number; row: number; radius: number }[] = []) => {
-      const text = targetText({ kind: 'raiders' }, men, army(...men), raiders, claims, 600);
-      expect(text).toContain('food for 4 days');
-      return Number(/(\d+)% to win/.exec(text)![1]);
-    };
-    const two = [man({}), man({ id: 2 })];
-    const away = chance(two);
-    const home = chance(two, [{ col: 30, row: 30, radius: 5 }]);
-    const hungry = chance(two.map((x) => ({ ...x, strength: 50 })));
-    // The design's numbers: 79% at home, 40% hungry.
-    expect(home).toBeGreaterThan(72);
-    expect(home).toBeLessThan(86);
-    expect(away).toBeLessThan(home);
-    expect(hungry).toBeLessThan(away);
-    const camp = targetText({ kind: 'camp', col: 60, row: 60 }, two, army(...two), raiders, [], 600);
-    expect(camp).toContain('Nobody defends it now');
+  it('are told what a click does, not how a fight would end', () => {
+    const say = (at: { col: number; row: number }) => targetText(targetAt(at, raiders, undefined));
+    expect(say({ col: 30, row: 30 })).toBe('Right-click: attack');
+    // That nobody is home now is for the player to find out.
+    expect(say({ col: 60, row: 60 })).toBe('Right-click: attack the camp and burn it');
+    expect(say({ col: 5, row: 5 })).toBe('Right-click: go there and stand guard');
   });
 
   it('say who is hurt, hungry or loaded', () => {
     const men = [man({ hits: 2 }), man({ id: 2, strength: 50, fighting: true, haul: 6 })];
-    const lines = squadLines(men, army(...men), 600).map((l) => l.text);
+    const lines = squadLines(men, army(...men)).map((l) => l.text);
     expect(lines[0]).toBe('1 standing guard, 1 fighting');
     expect(lines[1]).toContain('1 of them one blow from death');
-    expect(lines[2]).toContain('1 soldier hungry');
+    expect(lines[2]).toBe('1 soldier hungry');
     expect(lines[3]).toContain('6 goods');
   });
 });

@@ -14,17 +14,16 @@ const EVENTS: Record<string, string> = {
 
 const capitalized = (id: string) => `${id.charAt(0).toUpperCase()}${id.slice(1)}`;
 
-/** "rank-hamlet" as "the Hamlet era (see Goals)"; "charter-market" as "the Market charter (fill it at the Charter)". */
+/** "rank-hamlet" as "the Hamlet era (see Goals)"; "charter-market" as "the Market charter". */
 function eraText(event: string): string | undefined {
   if (event.startsWith('rank-')) return `the ${capitalized(event.slice(5))} era (see Goals)`;
-  if (event.startsWith('charter-'))
-    return `the ${capitalized(event.slice(8))} charter (fill it at the Charter)`;
+  if (event.startsWith('charter-')) return `the ${capitalized(event.slice(8))} charter`;
   return undefined;
 }
 
 /**
- * What a locked building still needs, in words, with how to get it:
- * "Needs flour and water", "Needs iron ore (prospect the mountains)".
+ * What a locked building still needs, in words: "Needs flour and water",
+ * "Needs an iron ore deposit".
  */
 export function needsText(needs: UnlockNeed, goodName: (good: string) => string): string {
   const parts: string[] = [];
@@ -39,11 +38,7 @@ export function needsText(needs: UnlockNeed, goodName: (good: string) => string)
   if (needs.deposit) {
     const name = goodName(needs.deposit).toLowerCase();
     const a = /^[aeiou]/.test(name) ? 'an' : 'a';
-    parts.push(
-      needs.hidden
-        ? `${a} ${name} deposit (prospect the hills and mountains)`
-        : `${a} ${name} deposit near a depot (it shows on the ground)`,
-    );
+    parts.push(needs.hidden ? `a known ${name} deposit` : `${a} ${name} deposit near a depot`);
   }
   if (needs.event) parts.push(EVENTS[needs.event] ?? eraText(needs.event) ?? needs.event);
   return parts.length > 0 ? `Needs ${either(parts, 'and')}` : '';

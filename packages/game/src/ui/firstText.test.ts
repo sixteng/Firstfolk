@@ -37,7 +37,7 @@ describe('the First switch in words', () => {
     expect(firstNote(first(), at, depots)).toEqual({ text: 'Depot 1 lends Porter lodge 3 a porter for it' });
     expect(firstNote(first({ lent: [] }), at, depots)).toBeNull();
     expect(firstNote(first({ lent: [{ to: 2, from: -1 }] }), at, depots)?.text).toBe(
-      'Depot 2 has no porters, and no other depot has two to lend it one',
+      'Depot 2 has no porters, so nobody brings its goods',
     );
     expect(firstNote(first({ sites: [{ ...at, depot: 4 }] }), at, depots)?.text).toBe(
       'Depot 4 is set to 0 porters, so nobody brings its goods',

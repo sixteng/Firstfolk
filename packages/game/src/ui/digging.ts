@@ -38,12 +38,8 @@ export function digDaysLeft(d: Digger, all: readonly Digger[], ticksPerDay: numb
   return Math.ceil(d.digsLeft / perDay);
 }
 
-/** "120 left", "120 left, about 40 days of digging", "used up". */
-export function digText(digsLeft: number, days: number | null): string {
-  if (digsLeft === 0) return 'Used up';
-  if (days === null) return `${digsLeft} left`;
-  return `${digsLeft} left, about ${days} ${days === 1 ? 'day' : 'days'} of digging`;
-}
+/** "120 left", "Used up". */
+export const digText = (digsLeft: number): string => (digsLeft === 0 ? 'Used up' : `${digsLeft} left`);
 
 /** Diggers with at most `limit` days left, the most pressing first. Used-up ones have stopped: another warning covers them. */
 export function runningOut(
@@ -66,10 +62,9 @@ export function diggingAlerts(
   limit: number,
   show: (id: number) => void,
 ): AlertItem[] {
-  return runningOut(all, ticksPerDay, limit).map(({ digger, days }) => ({
+  return runningOut(all, ticksPerDay, limit).map(({ digger }) => ({
     id: `digging:${digger.id}`,
     text: `${digger.name} nearly dug out`,
-    detail: `${digText(digger.digsLeft, days)}. Find the next deposit before it stops.`,
     severity: 'warn',
     actionLabel: 'Show the building',
     action: () => show(digger.id),

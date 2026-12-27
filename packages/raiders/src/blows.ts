@@ -8,7 +8,7 @@ export interface Blows {
  * One round of a fight. Both sides pair off, and whoever is left over joins a
  * pair, so the bigger side lands more blows. In each pair one of the two is
  * hit: the stronger one less often. `roll(n)` gives a whole number below n.
- * The game and the odds the player is shown both use this.
+ * The one place a blow is decided.
  */
 export function blows(
   soldiers: readonly number[],

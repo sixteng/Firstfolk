@@ -81,8 +81,6 @@ function panel(name: string, notes: string, snap: CharterSnapshot): Story {
           el('span', { class: 'ff-good named amount' }, String(amount), icon(g, goodName(g)), goodName(g)),
         send: action,
         sources: (g) => ({ planks: 'Sawmill ×2', stone: 'Quarry', bread: 'Bakery, trade houses' })[g] ?? '',
-        makers: (g) =>
-          catalog.buildings.filter((b) => catalog.makes(b.id).includes(g)).map((b) => b.name.toLowerCase()),
       });
       root.append(
         el('style', {}, UI_CSS + LINE_CSS + CHARTER_CSS),

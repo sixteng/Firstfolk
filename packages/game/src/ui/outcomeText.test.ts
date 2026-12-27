@@ -8,15 +8,14 @@ import {
   outcomeAlerts,
   ranOutLines,
   reputationChip,
-  supplyAlertText,
   supplyChip,
 } from './outcomeText';
 
-const supply = (id: string, name: string, daysLeft: number | null, alert = true) => ({
+const supply = (id: string, name: string, stock: number, alert = true) => ({
   id,
   name,
-  stock: 10,
-  daysLeft,
+  stock,
+  daysLeft: 2,
   alert,
   ranOutDay: null,
 });
@@ -35,41 +34,34 @@ const base: OutcomeSnapshot = {
 };
 
 describe('outcome texts', () => {
-  it('words supply warnings', () => {
-    expect(supplyAlertText(supply('food', 'Food', 3))).toBe('Food: 3 days left');
-    expect(supplyAlertText(supply('tools', 'Tools', 1))).toBe('Tools: 1 day left');
-    expect(supplyAlertText(supply('firewood', 'Firewood', 2))).toBe('Firewood: 2 winter days');
-    expect(supplyAlertText(supply('food', 'Food', 0))).toBe('Food: none left');
-  });
-
-  it('words the top bar supply chips', () => {
-    expect(supplyChip(supply('food', 'Food', 7, false))).toMatchObject({
-      text: 'Food 10 · 7 days',
+  it('shows the stock of a supply, red only at none', () => {
+    expect(supplyChip(supply('food', 'Food', 7))).toEqual({
+      text: 'Food 7',
+      title: '7 in stock, all networks.',
       severity: 'ok',
     });
-    expect(supplyChip(supply('food', 'Food', 5))).toMatchObject({ severity: 'warn' });
-    expect(supplyChip(supply('food', 'Food', 2))).toMatchObject({ severity: 'danger' });
-    expect(supplyChip(supply('firewood', 'Fuel', 1, false)).text).toBe('Fuel 10 · 1 day');
-    expect(supplyChip(supply('food', 'Food', null, false)).text).toBe('Food 10');
-    const tools = supplyChip(supply('tools', 'Tools', null, false), 5);
-    expect(tools).toMatchObject({ text: 'Tools 10 · 5 stopped', severity: 'danger' });
-    expect(tools.title).toContain('5 buildings stopped for want of tools.');
+    expect(supplyChip(supply('food', 'Food', 1)).severity).toBe('ok');
+    expect(supplyChip(supply('firewood', 'Fuel', 0, false))).toMatchObject({
+      text: 'Fuel 0',
+      severity: 'danger',
+    });
   });
 
-  it('lists alerts most urgent first, and an empty HQ', () => {
+  it('warns of a supply only once it has run out, and of an empty HQ', () => {
     const alerts = outcomeAlerts({
       ...base,
       hqEmptyDays: 2,
       supplies: [
         supply('food', 'Food', 5),
-        supply('tools', 'Tools', 2),
-        supply('firewood', 'Firewood', 9, false),
+        supply('tools', 'Tools', 0),
+        // Not in autumn or winter.
+        supply('firewood', 'Fuel', 0, false),
       ],
     });
-    expect(alerts.map((a) => a.text)).toEqual(['Tools: 2 days left', 'Food: 5 days left', 'HQ empty 2 days']);
-    expect(alerts[2]!.title).toContain('6 more days');
-    expect(alerts.map((a) => a.severity)).toEqual(['danger', 'warn', 'danger']);
-    expect(alerts.map((a) => a.id)).toEqual(['supply:tools', 'supply:food', 'hq-empty']);
+    expect(alerts.map((a) => a.text)).toEqual(['No tools left', 'HQ empty 2 days']);
+    expect(alerts[1]!.title).toContain('6 more days');
+    expect(alerts.map((a) => a.severity)).toEqual(['danger', 'danger']);
+    expect(alerts.map((a) => a.id)).toEqual(['supply:tools', 'hq-empty']);
   });
 
   it('words leaving and defeat', () => {
@@ -83,9 +75,7 @@ describe('outcome texts', () => {
     expect(ranOutLines(o, (d) => `day ${d}`)).toEqual(['Food ran out on day 30']);
   });
 
-  it('says how long food feeds everyone, who is hungry and why nobody comes', () => {
-    const food = { ...supply('food', 'Food', 4), feedsEveryone: true as const };
-    expect(supplyChip(food).title).toContain('feeds everyone for 4 days');
+  it('says who is hungry and that nobody comes', () => {
     const info = {
       stock: 10,
       eaters: 20,
@@ -106,19 +96,26 @@ describe('outcome texts', () => {
       lowReserve: true as const,
     };
     const alerts = foodAlerts(info, growth);
-    expect(alerts.map((a) => a.text)).toEqual(['6 settlers hungry', 'No newcomers: too little food']);
-    expect(alerts[0]!.severity).toBe('danger');
+    expect(alerts.map((a) => a.text)).toEqual(['6 settlers hungry', 'No newcomers: food']);
+    expect(alerts[0]).toMatchObject({
+      title: 'A day or more without food: 2 at work, and 4 who eat from the depots.',
+      severity: 'danger',
+    });
     // Hungry for less than a day, as at a workplace that has just opened: no warning yet.
     expect(foodAlerts({ ...info, longHungryWorkers: 0, longUnfed: 0 }, undefined)).toEqual([]);
-    expect(growthLines(growth, info).join(' ')).toContain('newcomers want to see 5');
+    expect(growthLines(growth, { percent: 60, cold: 0, hungry: 3, healsInDays: 9 })).toEqual([
+      '',
+      'No newcomers: food',
+      '6 settlers hungry',
+      'Reputation: fair',
+    ]);
   });
 
-  it('says what the reputation is and why it fell', () => {
-    expect(reputationChip({ percent: 100, cold: 0, hungry: 0, healsInDays: 0 }).severity).toBe('ok');
-    const low = reputationChip({ percent: 40, cold: 1, hungry: 3, healsInDays: 20 });
-    expect(low).toMatchObject({ text: 'Reputation 40%', severity: 'danger' });
-    expect(low.title).toContain('3 over hunger and 1 over cold homes');
-    expect(low.title).toContain('20 days');
+  it('says whether the reputation is good, fair or poor, without numbers', () => {
+    const chip = (percent: number) => reputationChip({ percent, cold: 1, hungry: 3, healsInDays: 20 });
+    expect(chip(100)).toEqual({ text: 'Reputation: good', title: '', severity: 'ok' });
+    expect(chip(60)).toMatchObject({ text: 'Reputation: fair', severity: 'warn' });
+    expect(chip(40)).toMatchObject({ text: 'Reputation: poor', severity: 'danger' });
   });
 
   it('warns while the town is hungry with nobody at work', () => {

@@ -41,9 +41,7 @@ describe('why a building site waits', () => {
       '1 tools: 5 in the town, porters busy with 14 older orders',
     );
     expect(siteWaitText({ ...busy, ahead: 0 }, () => 'Tools')).toBe('1 tools: 5 in the town, porters busy');
-    expect(say('no-porters')).toBe(
-      '3 planks: no porters at the depot here. Lower the porters at another depot to free some',
-    );
+    expect(say('no-porters')).toBe('3 planks: no porters at the depot here');
   });
 
   it('leaves out goods a stopped building still has some of', () => {

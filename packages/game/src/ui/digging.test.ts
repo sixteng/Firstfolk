@@ -30,9 +30,8 @@ describe('digging left', () => {
   });
 
   it('reads as words', () => {
-    expect(digText(0, 0)).toBe('Used up');
-    expect(digText(5, null)).toBe('5 left');
-    expect(digText(3, 1)).toBe('3 left, about 1 day of digging');
+    expect(digText(0)).toBe('Used up');
+    expect(digText(5)).toBe('5 left');
   });
 
   it('warns once a season or less is left, not of paused or used-up buildings', () => {
@@ -46,6 +45,8 @@ describe('digging left', () => {
     ];
     const alerts = diggingAlerts(all, DAY, 8, (id) => shown.push(id));
     expect(alerts.map((a) => a.id)).toEqual(['digging:3', 'digging:2']);
+    expect(alerts[0]).toMatchObject({ text: 'Quarry nearly dug out' });
+    expect(alerts[0]).not.toHaveProperty('detail');
     alerts[0]!.action!();
     expect(shown).toEqual([3]);
   });

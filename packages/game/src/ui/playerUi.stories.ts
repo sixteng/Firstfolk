@@ -92,12 +92,12 @@ const patchBuilding =
 
 // ------------------------------------------------------------------------ HUD
 
-/** Tools and food running low, and cold homes. */
+/** Tools and food gone, and cold homes. */
 function warnings(m: Parameters<NonNullable<UiOptions['patch']>>[0]): void {
   for (const n of m.population.networks) n.coldHouses = 3;
   for (const s of m.outcome.supplies) {
-    if (s.id === 'tools') Object.assign(s, { stock: 4, daysLeft: 2, alert: true });
-    if (s.id === 'food') Object.assign(s, { stock: 31, daysLeft: 6, alert: true });
+    if (s.id === 'tools') Object.assign(s, { stock: 0, daysLeft: 0, alert: true });
+    if (s.id === 'food') Object.assign(s, { stock: 0, daysLeft: 0, alert: true });
   }
 }
 
@@ -131,7 +131,7 @@ const hud = stories(
   [
     ui('Settled', () => undefined, {
       notes:
-        'Pause and speed, the date with how far the season is, settlers (all networks), Food / Fuel / Tools with days left, porters out.',
+        'Pause and speed, the date with how far the season is, settlers (all networks), Food / Fuel / Tools in stock, porters out.',
     }),
     ui(
       'Paused',
@@ -182,7 +182,7 @@ const hud = stories(
     ),
     ui('Buildings stopped', stopTools, {
       notes:
-        'Buildings stopped for more than a day: one alert with the reasons counted; a click shows them one by one. The Tools chip counts the buildings stopped for tools and turns red.',
+        'Buildings stopped for more than a day: one alert with the reasons counted; a click shows them one by one.',
     }),
     ui('Warnings', () => undefined, {
       patch: warnings,
@@ -268,7 +268,7 @@ const buildMenu = stories(
       { notes: 'When a building type opens up, a green toast names it and its card turns live.' },
     ),
     ui(
-      'Warnings: supplies running low',
+      'Warnings: supplies that ran out',
       (d) =>
         d.push((m) => {
           m.outcome = {
@@ -281,7 +281,7 @@ const buildMenu = stories(
             ],
           };
         }),
-      { notes: 'Red chips in the top bar, most urgent first; hover one for the why.' },
+      { notes: 'Tools and fuel are low, and nothing says so. Food is gone: a red chip and a warning.' },
     ),
     ui(
       'Settlers leaving',
@@ -324,7 +324,7 @@ const buildMenu = stories(
         }),
       {
         notes:
-          'The reputation chip shows only while it is below 90%. Alerts: who is hungry (click shows a hungry workplace), and that newcomers wait for a food reserve.',
+          'The reputation chip shows only while it is below 90%. Alerts: who is hungry (click shows a hungry workplace), and that no newcomers come over food.',
       },
     ),
     ui(
@@ -446,59 +446,6 @@ const placement = stories(
         throw new Error('The world has no free tile away from every depot');
       }),
       { notes: 'Far from every depot area: the tip says it starts a new network.' },
-    ),
-    ui(
-      'Closing the way to others',
-      placeAt('bakery', (d) => {
-        const h = hq(d);
-        const at = d.world.q<{ col: number; row: number } | null>(
-          `build-spot building:bakery ${h.col} ${h.row} 12`,
-        );
-        return must(at ?? undefined, 'free tile');
-      }),
-      {
-        answers: {
-          'closes-way': (_args: string[], w: UiDriver['world']) => ({
-            closes: w
-              .q<{ col: number; row: number }[]>('buildings')
-              .slice(0, 3)
-              .map((b) => [b.col, b.row]),
-            self: false,
-            way: null,
-            longer: [],
-          }),
-        },
-        notes:
-          'Allowed, but the tip says in red how many buildings porters could no longer walk to, and the map marks them.',
-      },
-    ),
-    ui(
-      'Making porters walk round',
-      placeAt('bakery', (d) => {
-        const h = hq(d);
-        const at = d.world.q<{ col: number; row: number } | null>(
-          `build-spot building:bakery ${h.col} ${h.row} 12`,
-        );
-        return must(at ?? undefined, 'free tile');
-      }),
-      {
-        answers: {
-          'closes-way': (_args: string[], w: UiDriver['world']) => {
-            const [h, ...others] = w.q<{ col: number; row: number }[]>('depots');
-            const from = [h!.col, h!.row];
-            return {
-              closes: [],
-              self: false,
-              way: { from, steps: 9, straight: 5 },
-              longer: [...others, ...w.q<{ col: number; row: number }[]>('buildings').slice(0, 2)].map(
-                ({ col, row }) => ({ col, row, from, before: 17, after: 46 }),
-              ),
-            };
-          },
-        },
-        notes:
-          'The tip says how far porters walk to the new building, and which way it makes clearly longer; the map marks what lies at the end of those ways. Ordinary bends are left out.',
-      },
     ),
     ui('A long way to a building', (d) => d.select(must(d.things('building')[0], 'building')), {
       answers: {
@@ -682,7 +629,7 @@ const buildingPanel = stories(
           building(d, (b) => b.id === id, 'forester'),
         );
       },
-      { notes: 'Says why it stands still, what its area holds, and moves the area. The HUD warns too.' },
+      { notes: 'Says that it stands still, what its area holds, and moves the area. The HUD warns too.' },
     ),
     ui(
       'Quarry nearly dug out',
@@ -703,7 +650,7 @@ const buildingPanel = stories(
           building(d, (b) => b.id === id, 'quarry'),
         );
       },
-      { notes: 'What is left and how many days it lasts. Within two seasons of the end the HUD warns too.' },
+      { notes: 'What is left. Within two seasons of the end the HUD warns too.' },
     ),
     recipeStory('farm', 'Recipe: one season', 'The season it runs in under the recipe.'),
     // Every status a finished building can show, from @game/production: a new one gets its story.
@@ -997,7 +944,7 @@ const housePanel = stories(
           { good: 'bricks', uses: { amount: 1, days: 8, stock: 1 }, missing: false },
         ];
       }),
-      { notes: 'What the home needs, what it misses, and the days until it falls a level.' },
+      { notes: 'What the home needs and what it misses.' },
     ),
     ui(
       'Fell a level',
@@ -1022,7 +969,7 @@ const housePanel = stories(
         });
         return patchHouse((h) => (h.residents = 0))(d);
       },
-      { notes: 'The panel says why nobody moves in; the alert says newcomers want better homes.' },
+      { notes: 'The panel and an alert say that no newcomers come, over homes.' },
     ),
     ui(
       'Beds wait for clothes',
@@ -1042,7 +989,7 @@ const housePanel = stories(
         });
         return patchHouse((h) => (h.residents = 2))(d);
       },
-      { notes: 'Newcomers bring no clothes: the panel and an alert say why they stay away.' },
+      { notes: 'The panel and an alert say that no newcomers come, over clothes.' },
     ),
     ui(
       'Mixed fuel',
@@ -1415,13 +1362,13 @@ const bordersPanel = stories(
       'Watchtower going hungry',
       (d) =>
         openPost(d, { type: 'watchtower', food: { units: 0, ticks: 0 }, desertsIn: 3, foodInTown: true }),
-      { notes: 'The warning comes days before the first soldier deserts, and says the land goes too.' },
+      { notes: 'The panel and a warning say they are hungry, not what comes of it.' },
     ),
     ui(
       'Watchtower without soldiers',
       (d) => openPost(d, { type: 'watchtower', soldiers: 0, holding: false }),
       {
-        notes: 'The warning on the right says why nobody comes: here there is no barracks.',
+        notes: 'The warning on the right says it claims no land.',
       },
     ),
     ui(
@@ -1464,7 +1411,7 @@ const bordersPanel = stories(
           ),
         );
       },
-      { notes: 'Stopped, with the days it has left; the warning on the right goes to it.' },
+      { notes: 'Stopped; the warning on the right goes to it.' },
     ),
     ui('House on lost land', async (d) => {
       const h = house(d);

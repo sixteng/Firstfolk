@@ -7,12 +7,13 @@ import type { UnlocksSnapshot } from '@game/unlocks';
 import type { ErasSnapshot } from '@game/eras';
 import { createGoalsPanel, eraName, GOALS_CSS } from './goalsPanel';
 import {
-  clothesWaitText,
-  emptyBedsText,
   homeMissingText,
   homeNeedText,
   homesAlerts,
+  homesHoldBack,
   levelNeedsText,
+  NO_NEWCOMERS_CLOTHES,
+  NO_NEWCOMERS_HOMES,
   type LevelNeeds,
 } from './homesText';
 import { charterBody, charterRemoveText, CHARTER_CSS } from './charterPanel';
@@ -26,7 +27,7 @@ import {
   soldierAlerts,
   STANCE_NAMES,
 } from './soldiersText';
-import { borderAlerts, ruinText } from './borderText';
+import { borderAlerts } from './borderText';
 import type { UiSound } from '../sound/gameSound';
 import { ALERTS_CSS, createAlertList, type AlertItem } from './alertList';
 import { gameCatalog, statusText, type Catalog } from '../catalog';
@@ -37,25 +38,14 @@ import { icon } from './icons';
 import { statsBody, STATS_CSS, type BuildingStats } from './statsView';
 import { firstAlerts, firstNote, isFirst, lentNotes, onlyLent } from './firstText';
 import { depotKind, depotName, depotsWithPorters, kindOf, SPECIAL_KINDS } from './kinds';
-import type { DepotSnapshot, SiteWait, Way, WayCheck } from '@game/logistics';
+import type { DepotSnapshot, SiteWait, Way } from '@game/logistics';
 import { networkCss } from '@game/renderer/networkColours';
 import { createMinimap, MINIMAP_CSS, type MinimapPin } from './minimap';
 import { createMapLegend, LEGEND_CSS } from './mapLegend';
 import { createLineEditor, LINE_CSS, LINE_HELP, lineCommand, lineIn, type NetworkLines } from './lineEditor';
 import { createKeySheet, KEYS_CSS, type KeyHelp } from './keySheet';
 import { buildingWaits, madeText, siteWaitText, waitText } from './waitText';
-import {
-  clearlyLonger,
-  closesText,
-  closesWayQuery,
-  CUT_OFF,
-  cutOffAlerts,
-  cutOffTiles,
-  detourText,
-  isDetour,
-  longerText,
-  ownWayText,
-} from './wayText';
+import { CUT_OFF, cutOffAlerts, cutOffTiles, detourText, isDetour } from './wayText';
 import { foundingSection, newPosts, routeText, type PostRoute } from './foundingPanel';
 import { createMessageLog, MESSAGES_CSS, type MessageTone } from './messageLog';
 import { BUILDINGS_CSS, createBuildingsWindow, type BuildingRow } from './buildingsWindow';
@@ -81,13 +71,13 @@ import {
   areaName,
   fullKey,
   isFull,
-  lowGoodsAlerts,
+  goneGoodsAlerts,
   storesUnsettled,
   surveyText,
   type AreaSurvey,
   type MovingArea,
 } from './workArea';
-import { campText, raidersAlerts, raidNewsText, type RaidersTextHost } from './raidersText';
+import { CAMP, raidersAlerts, raidNewsText, type RaidersTextHost } from './raidersText';
 import { orderLine, soldiersAt, squadLines, targetAt, targetText } from './squad';
 import { needsText } from './unlockText';
 import {
@@ -100,7 +90,7 @@ import {
   reputationChip,
   supplyChip,
 } from './outcomeText';
-import { digDaysLeft, diggingAlerts, digText, runningOut, type Digger } from './digging';
+import { diggingAlerts, digText, runningOut, type Digger } from './digging';
 import { AlertNews } from './alertNews';
 import { spoiledBetween, spoiledText } from './spoiledText';
 import { isClosed, stoppedAlert, StoppedTracker } from './stoppedBuildings';
@@ -365,8 +355,6 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   const facings = new Map<string, number>();
   /** `depot-reach` answers, by query; forgotten with the verdicts. */
   const reaches = new Map<string, number[]>();
-  /** `closes-way` answers, by query (undefined while on their way); forgotten with the verdicts. */
-  const ways = new Map<string, WayCheck | undefined>();
   let thingsSignature = '';
   /** The last build-rule rejection the player was told about; -1 before the first snapshot. */
   let lastRejection = -1;
@@ -930,23 +918,17 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     const soldiers = snap.military?.soldiers ?? 0;
     pop += away + soldiers;
     const onTheRoad = Math.floor((snap.logistics?.porters.length ?? 0) / 4);
-    const finished = index.things.filter((t) => t.kind === 'building' && !isUnderConstruction(t));
-    const noTools = finished.filter((t) => t.kind === 'building' && t.info.status === Status.NoTools).length;
     renderAlerts(nets.reduce((sum, n) => sum + n.coldHouses, 0));
-    const supplies = (index.founded ? (snap.outcome?.supplies ?? []) : []).map((x) =>
-      supplyChip(x, x.id === 'tools' ? noTools : 0),
-    );
+    const supplies = (index.founded ? (snap.outcome?.supplies ?? []) : []).map(supplyChip);
     const reputation = index.founded ? snap.population?.reputation : undefined;
     const standing = reputation ? reputationChip(reputation) : null;
     const settlersTitle = [
       nets.length > 1 ? 'Settlers and home places, all networks:' : 'Settlers and home places:',
       ...nets.map((n) => `${netName(n.network)}: ${n.pop} / ${n.capacity}, ${n.free} free`),
       ...(away > 0 ? [`Away founding a trading post: ${away}`] : []),
-      ...(soldiers > 0
-        ? [`Soldiers: ${soldiers}. They eat, and count toward the settlers your homes allow`]
-        : []),
-      ...growthLines(snap.population?.growth, snap.population?.food, snap.population?.reputation),
-      ...(snap.population?.homes ? homesAlerts(snap.population.homes, goodName).map((a) => a.title) : []),
+      ...(soldiers > 0 ? [`Soldiers: ${soldiers}`] : []),
+      ...growthLines(snap.population?.growth, snap.population?.reputation),
+      ...(snap.population?.homes ? homesAlerts(snap.population.homes, goodName).map((a) => a.text) : []),
     ].join('\n');
     const key = JSON.stringify([
       d && [d.year, d.season, d.day],
@@ -1024,11 +1006,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
 
   /** The HQ, once placed. */
   const hqThing = () => index.things.find((t) => t.kind === 'depot' && t.info.hq) ?? null;
-  /** What becomes of a building on lost land, in words; null on the player's own. */
-  const lostAt = (t: { col: number; row: number }): string | null => {
-    const at = snap.territory?.lost.find((l) => l.col === t.col && l.row === t.row);
-    return at ? ruinText(at.daysLeft) : null;
-  };
+  /** Whether a building stands on land that is no longer the player's. */
+  const isLost = (t: { col: number; row: number }): boolean =>
+    snap.territory?.lost.some((l) => l.col === t.col && l.row === t.row) ?? false;
   /** Buildings porters can't walk to, as "col,row". */
   let cutOff = new Set<string>();
   const isCutOff = (t: { col: number; row: number }) => cutOff.has(`${t.col},${t.row}`);
@@ -1074,7 +1054,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       if (a.id === 'hq-empty')
         return {
           ...a,
-          detail: a.title,
+          ...(a.title ? { detail: a.title } : {}),
           actionLabel: 'Show the headquarters',
           action: () => {
             const hq = hqThing();
@@ -1083,7 +1063,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         };
       return {
         ...a,
-        detail: a.title,
+        ...(a.title ? { detail: a.title } : {}),
         actionLabel: 'Open the network panel: stock and stock lines',
         action: () => {
           const hq = hqThing();
@@ -1095,7 +1075,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     for (const a of food ? foodAlerts(food, snap.population?.growth) : [])
       items.push({
         ...a,
-        detail: a.title,
+        ...(a.title ? { detail: a.title } : {}),
         actionLabel:
           a.id === 'hungry' ? 'Show a hungry workplace' : 'Open the network panel: stock and stock lines',
         action: () => {
@@ -1112,13 +1092,12 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     for (const a of homes ? homesAlerts(homes, goodName) : [])
       items.push({
         ...a,
-        detail: a.title,
         actionLabel:
           a.id === 'homes-wanting'
-            ? 'Show the home that falls first'
+            ? 'Show a home that goes without'
             : a.id === 'homes-clothes'
               ? 'Open the network panel: stock and stock lines'
-              : 'Show a home to upgrade',
+              : 'Show a home',
         action: () => {
           if (a.id === 'homes-clothes') {
             const waiting = snap.population?.networks.find((n) => n.clothesWait);
@@ -1139,7 +1118,6 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       items.push({
         id: 'cold-homes',
         text: `${cold} cold ${cold === 1 ? 'home' : 'homes'}`,
-        detail: 'Short of firewood. Cold homes slow work and drive settlers away.',
         severity: 'warn',
         actionLabel: 'Show a cold home',
         action: () => {
@@ -1150,9 +1128,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       });
     const stores = snap.logistics?.depots ?? [];
     const rules = catalog.alerts;
-    for (const low of lowGoodsAlerts(stores, rules, goodName))
+    for (const gone of goneGoodsAlerts(stores, rules, goodName))
       items.push({
-        ...low,
+        ...gone,
         actionLabel: 'Open the network panel: stock and stock lines',
         action: () => openNetwork(network, 'lines'),
       });
@@ -1162,8 +1140,6 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         id: 'depot-full',
         keys: full.map((d) => fullKey(d.id)),
         text: full.length === 1 ? `${depotName(full[0]!)} full` : `${full.length} depots full`,
-        detail:
-          'No room for more, and no warehouse near enough with room. Build a warehouse or use up goods.',
         severity: 'warn',
         actionLabel: 'Show the full depot',
         action: () => {
@@ -1205,7 +1181,6 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       items.push({
         id: 'no-planting-space',
         text: `${idle.length} ${idle.length === 1 ? 'forester has' : 'foresters have'} no space`,
-        detail: 'No free land to plant in the area. Move the planting area, or no new trees will grow.',
         severity: 'warn',
         actionLabel: 'Show the forester',
         action: () => showThing(idle[0]!),
@@ -1219,9 +1194,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         if (thing) showThing(thing);
       }),
     );
-    const dugOutSoon = new Map(
-      runningOut(digging, ticksPerDay, rules.digDays).map((r) => [r.digger.id, r.days]),
-    );
+    const dugOutSoon = new Set(runningOut(digging, ticksPerDay, rules.digDays).map((r) => r.digger.id));
     const open = index.things.flatMap((t) =>
       t.kind === 'building' && !isUnderConstruction(t) && !isClosed(t.info)
         ? [{ id: t.id, status: t.info.status }]
@@ -1256,7 +1229,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       t ? [{ col: t.col, row: t.row, text, severity }] : [];
     const { camp, band } = snap.raiders ?? {};
     pins = [
-      ...(camp ? [{ col: camp.col, row: camp.row, text: campText(camp), severity: 'danger' as const }] : []),
+      ...(camp ? [{ col: camp.col, row: camp.row, text: CAMP, severity: 'danger' as const }] : []),
       ...(band && band.state !== 'gathering'
         ? [{ col: band.atCol, row: band.atRow, text: 'Raiders', severity: 'danger' as const }]
         : []),
@@ -1274,15 +1247,13 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           const problem = postProblem(t.info, snap.military!);
           if (problem) return pinOf(t, `${buildingName(t.info.type)}: ${problem.text}`, problem.severity);
         }
-        const lost = lostAt(t);
-        if (lost !== null) return pinOf(t, `Outside your borders: ${lost}`, 'danger');
+        if (isLost(t)) return pinOf(t, 'Outside your borders', 'danger');
         if (isCutOff(t)) return pinOf(t, CUT_OFF, 'danger');
         if (t.kind === 'house') return t.info.cold ? pinOf(t, 'Cold home', 'warn') : [];
         if (t.kind !== 'building') return [];
         if (noSpace(t.info)) return pinOf(t, 'Forester: no space to plant', 'warn');
-        const days = dugOutSoon.get(t.id);
-        if (days !== undefined && !stoppedIds.has(t.id))
-          return pinOf(t, `${buildingName(t.info.type)}: ${digText(t.info.digsLeft ?? 0, days)}`, 'warn');
+        if (dugOutSoon.has(t.id) && !stoppedIds.has(t.id))
+          return pinOf(t, `${buildingName(t.info.type)}: ${digText(t.info.digsLeft ?? 0)}`, 'warn');
         return stoppedIds.has(t.id)
           ? pinOf(
               t,
@@ -1410,11 +1381,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         for (const f of findsOf(work.gated)) list.push({ col: f.col, row: f.row, style: 'find' });
       }
       const check = placementAt(hover.col, hover.row);
-      const way = wayAt(hover.col, hover.row);
-      for (const [col, row] of way?.closes ?? [])
-        for (const t of tilesAround(col, row, 1)) list.push({ ...t, style: 'invalid' });
-      for (const { col, row } of clearlyLonger(way)) list.push({ col, row, style: 'route' });
-      list.push({ ...hover, style: check.ok && !way?.self ? 'valid' : 'invalid' });
+      list.push({ ...hover, style: check.ok ? 'valid' : 'invalid' });
       // The building itself, see-through, turned as it would stand.
       const facing = facingAt(hover.col, hover.row);
       renderer.setGhost(
@@ -1509,23 +1476,6 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     if (rotation !== null) return rotation;
     const f = facings.get(canBuildQuery(placing!, col, row, rotation));
     return f === undefined || f < 0 ? null : f;
-  }
-  /** What the blueprint would do to the ways if it stood here; undefined while unknown, or if it can't. */
-  function wayAt(col: number, row: number): WayCheck | undefined {
-    const facing = facingAt(col, row);
-    // The headquarters comes first: there is nothing to cut off yet.
-    if (!placing || !index.founded || facing === null || !placementAt(col, row).ok) return undefined;
-    const k = closesWayQuery(col, row, facing, blueprintRadius(placing, depotRadius));
-    if (!ways.has(k)) {
-      ways.set(k, undefined);
-      void query<WayCheck>(k).then((v) => {
-        // An answer for a map that changed meanwhile is stale.
-        if (!v || !ways.has(k)) return;
-        ways.set(k, v);
-        if (placing && hover?.col === col && hover.row === row) onHover();
-      });
-    }
-    return ways.get(k);
   }
   /** Turn what the player is placing one step: clockwise, or anticlockwise with `back`. */
   function turn(back: boolean): void {
@@ -1635,19 +1585,12 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
             ? ` · joins ${depotName(joins)}`
             : '';
       const turnKey = host.keyName('rotate');
-      const way = check.ok ? wayAt(hover.col, hover.row) : undefined;
-      const closes = closesText(way);
-      const longer = longerText(way, nameAt);
-      const own = ownWayText(way, nameAt);
       tip.textContent = check.ok
-        ? `${blueprintName(placing)}${note}: click to place${closes ? ' anyway' : ''} · ${turnKey} to turn · right-click to stop`
+        ? `${blueprintName(placing)}${note}: click to place · ${turnKey} to turn · right-click to stop`
         : `${blueprintName(placing)}: ${check.reason}${
             rotation !== null && check.reason === reasonText('no-door') ? ` · ${turnKey} to turn` : ''
           }`;
-      if (own) tip.append(el('div', { class: 'way' }, own));
-      if (longer) tip.prepend(el('div', { class: 'longer' }, longer));
-      if (closes) tip.prepend(el('div', { class: 'closes' }, closes));
-      tip.className = `ff-tip ${check.ok && !closes ? 'ok' : 'bad'}`;
+      tip.className = `ff-tip ${check.ok ? 'ok' : 'bad'}`;
       tip.hidden = false;
       if (radius === null) {
         tip.style.left = `${Math.min(pointer.x + 16, window.innerWidth - 300)}px`;
@@ -1674,16 +1617,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       tip.style.top = `${pointer.y + 18}px`;
       tip.hidden = false;
     } else if (squad.length > 0 && hover && snap.military && !box) {
-      const men = squadMen();
-      const target = squadTarget(hover);
-      tip.textContent = targetText(
-        target,
-        men,
-        snap.military,
-        snap.raiders,
-        snap.territory?.claims ?? [],
-        snap.time?.ticksPerDay ?? 600,
-      );
+      tip.textContent = targetText(squadTarget(hover));
       tip.className = 'ff-tip ok';
       tip.style.left = `${Math.min(pointer.x + 16, window.innerWidth - 300)}px`;
       tip.style.top = `${pointer.y + 18}px`;
@@ -2056,20 +1990,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     const range = res.areaRange ?? 0;
     const label = range > 0 ? areaName(res.kind) : 'Left in reach';
     const out: Node[] = [];
-    if (b.digsLeft !== undefined) {
-      const all = diggers();
-      const me = all.find((d) => d.id === b.id);
-      const days = me ? digDaysLeft(me, all, snap.time?.ticksPerDay ?? 600) : null;
-      out.push(row(label, digText(b.digsLeft, days)));
-    } else if (survey) out.push(row(label, range > 0 ? surveyText(survey) : String(survey.left)));
-    if (survey?.kind === 'plant' && survey.workableTiles === 0)
-      out.push(
-        el(
-          'div',
-          { class: 'warn' },
-          'No space to plant: every tile is taken or too close to buildings. Move the area to open land.',
-        ),
-      );
+    if (b.digsLeft !== undefined) out.push(row(label, digText(b.digsLeft)));
+    else if (survey) out.push(row(label, range > 0 ? surveyText(survey) : String(survey.left)));
     if (range === 0) return out;
     const move = el(
       'button',
@@ -2183,12 +2105,12 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   const tierName = (id: string) => catalog.rationTiers.find((t) => t.id === id)?.name ?? capital(id);
   /** A milestone id without its kind, in words: "rank-hamlet" → "Hamlet". */
   const milestoneWord = (m: string) => capital(m.replace(/^(rank|charter)-/, '').replace(/-/g, ' '));
-  /** A milestone an upgrade waits for, in words: "Level 2 needs the Founding charter (see the Charter)". */
+  /** A milestone an upgrade waits for, in words: "Level 2 needs the Founding charter". */
   const waitsFor = (milestone: string | undefined, level: number): { waits?: string } => {
     if (!milestone) return {};
     const tier = snap.charter?.tiers.find((x) => `charter-${x.id}` === milestone);
     const what = tier
-      ? `the ${tier.name} (build and fill the Charter)`
+      ? `the ${tier.name}`
       : milestoneText(eraName(eras, milestone), milestone).replace(/^Needs /, '');
     return { waits: `Level ${level} needs ${what}` };
   };
@@ -2226,22 +2148,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     return d ? d.network : -1;
   };
 
-  /**
-   * After the porters stepper: why a depot has fewer porters than it wants.
-   * Settlers go to the HQ first, then to the other depots in the order they
-   * were built, so the note shows where lowering the count frees hands.
-   */
+  /** After the porters stepper: that a depot has fewer porters than it wants. */
   const porterShort = (d: DepotSnapshot): HTMLElement =>
     d.granted < d.wanted && !onlyLent(snap.logistics?.first, d)
-      ? el(
-          'span',
-          {
-            class: 'warn',
-            title:
-              'Not enough free settlers for every bunk. The HQ is staffed first, then the other depots in the order they were built. Lower the porters at a depot that needs fewer to free settlers for others.',
-          },
-          ' short of settlers',
-        )
+      ? el('span', { class: 'warn' }, ' short of settlers')
       : el('span', {});
 
   /** Under the porters stepper: porters lent for a building marked First. */
@@ -2252,17 +2162,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
 
   /** After the porters stepper: how many are out fetching from a neighbouring depot. */
   const porterFetching = (d: { fetching?: number }): HTMLElement =>
-    d.fetching
-      ? el(
-          'span',
-          {
-            class: 'dim',
-            title:
-              'Nobody was free at the depot that has the goods, so idle porters from here walk over and fetch them.',
-          },
-          ` ${d.fetching} fetching from a neighbour`,
-        )
-      : el('span', {});
+    d.fetching ? el('span', { class: 'dim' }, ` ${d.fetching} fetching from a neighbour`) : el('span', {});
 
   /**
    * A network's settlers, and a button that walks one free settler over from
@@ -2349,11 +2249,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
               { class: 'first-taken' },
               'First is taken by ',
               ...first.sites.flatMap((s, i) => {
-                const b = el(
-                  'button',
-                  { title: 'Show it. Set it to Normal to free its mark' },
-                  nameAt(s.col, s.row),
-                );
+                const b = el('button', { title: 'Show it' }, nameAt(s.col, s.row));
                 b.onclick = () => {
                   const other = index.at(s.col, s.row);
                   if (other) showThing(other);
@@ -2394,15 +2290,6 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
             ? el('span', { class: 'warn' }, 'waiting for goods')
             : 'at work',
       ),
-      ...(!builders && !stalled
-        ? [
-            el(
-              'div',
-              { class: 'dim' },
-              'No settler or builder is free. A Builders’ hut keeps builders ready; or take workers off another building.',
-            ),
-          ]
-        : []),
     ];
   };
 
@@ -2429,7 +2316,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   function renderSquad(): void {
     const army = snap.military!;
     const men = squadMen();
-    const lines = squadLines(men, army, snap.time?.ticksPerDay ?? 600);
+    const lines = squadLines(men, army);
     const band = snap.raiders?.band;
     const chase = band !== undefined && !['gathering', 'fleeing'].includes(band.state);
     const signature = JSON.stringify(['squad', squad, lines, chase]);
@@ -2443,11 +2330,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     info.replaceChildren(
       el('div', { class: 'ff-title' }, men.length === 1 ? '1 soldier' : `${men.length} soldiers`, close),
       ...lines.map((l) => row(l.label, l.warn ? el('span', { class: 'warn' }, l.text) : l.text)),
-      el(
-        'div',
-        { class: 'dim' },
-        'Right-click the map to send them there. On the way they fight nobody, so that also pulls them out of a fight, but the raiders may land one last blow on each as they turn. In a building with food their wounds heal, and the wounded you send there stay in until they are.',
-      ),
+      el('div', { class: 'dim' }, 'Right-click the map to send them there.'),
       el(
         'div',
         { class: 'actions' },
@@ -2460,11 +2343,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
               ),
             ]
           : []),
-        button(
-          'Back to their building',
-          `enter-post -1 ${ids}`,
-          'The wounded, and everyone while raiders are out, rest there until they are healed and the raiders gone. Until then they don’t defend the town',
-        ),
+        button('Back to their building', `enter-post -1 ${ids}`, 'They go back inside'),
       ),
     );
   }
@@ -2518,7 +2397,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         ? [snap.population?.networks, snap.population?.hqBuilders]
         : null,
       moving !== null,
-      lostAt(selected),
+      isLost(selected),
       isCutOff(selected),
       detourText(selectedWay, nameAt),
       chosenStance?.stance,
@@ -2666,11 +2545,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           const crew = snap.population?.networks.find((n) => n.network === net)?.builders;
           body.push(
             ...(crew ? [row('Out building', `${crew.busy} of ${crew.total} in this network`)] : []),
-            el(
-              'div',
-              { class: 'dim' },
-              'These settlers only build: they take no other job, so a site need not wait for a free settler.',
-            ),
+            el('div', { class: 'dim' }, 'These settlers only build.'),
           );
         } else if (b.construction === undefined) {
           body.push(making);
@@ -2710,16 +2585,17 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       for (const n of h.needs ?? [])
         body.push(row(goodName(n.good), el('span', { class: n.missing ? 'warn' : '' }, homeNeedText(n))));
       if (h.cold) body.push(el('div', { class: 'warn' }, 'Cold: out of fuel'));
-      const missing = homeMissingText(h, goodName, networkStock(h.network));
+      const missing = homeMissingText(h, goodName);
       if (missing) body.push(el('div', { class: 'warn' }, missing));
-      const empty =
-        !h.quarters && h.residents < h.capacity ? emptyBedsText(snap.population?.homes, h.level) : null;
-      if (empty) body.push(el('div', { class: 'warn' }, empty));
-      const clothes = clothesWaitText(
-        snap.population?.networks.find((n) => n.network === h.network)?.clothesWait,
-      );
-      if (clothes && !empty && !h.quarters && h.residents < h.capacity)
-        body.push(el('div', { class: 'warn' }, clothes));
+      if (!h.quarters && h.residents < h.capacity) {
+        const clothes = snap.population?.networks.find((n) => n.network === h.network)?.clothesWait;
+        const why = homesHoldBack(snap.population?.homes, h.level)
+          ? NO_NEWCOMERS_HOMES
+          : clothes
+            ? NO_NEWCOMERS_CLOTHES
+            : null;
+        if (why) body.push(el('div', { class: 'warn' }, why));
+      }
       const waits = h.nextNeeds ? (eraName(eras, h.nextNeeds) ?? milestoneWord(h.nextNeeds)) : null;
       const next = houseLevels[h.level + 1];
       const actions = el('div', { class: 'actions' });
@@ -2731,7 +2607,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           cost: h.restoreCost ?? next?.upgradeCost ?? [],
           gives:
             `${h.restoreCost ? 'Restores the home. ' : ''}Room for ${h.capacity} → ${next?.capacity ?? h.capacity} settlers` +
-            (takes ? `. From then on it needs ${takes}, or it falls back` : ''),
+            (takes ? `. From then on it needs ${takes}` : ''),
           ...(waits ? { waits: `Level ${h.level + 2} needs the ${waits} era` } : {}),
           ...(h.upgrading ? { progress: h.upgradeGoods ?? {} } : {}),
           ...withStock(networkStock(h.network)),
@@ -2781,11 +2657,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
             ? netTag(p.network)
             : el('span', { class: 'warn' }, 'none: no depot reaches it, so no guard comes'),
         ),
-        el(
-          'div',
-          { class: 'dim' },
-          'One guard is enough to hold the land. Without any, buildings that stand only on this tower’s land stop, and fall to ruin after a few days.',
-        ),
+        el('div', { class: 'dim' }, 'One guard is enough to hold the land.'),
         el(
           'div',
           { class: 'actions' },
@@ -2836,7 +2708,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         ...(tower
           ? []
           : [row('Recruit', recruitText(p, ticksPerDay)), row('Weapons', String(p.weapons ?? 0))]),
-        ...(p.food ? [row('Food', foodText(p, ticksPerDay))] : []),
+        ...(p.food ? [row('Food', foodText(p))] : []),
         row(
           'Network',
           p.network >= 0
@@ -2851,9 +2723,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
             ? [
                 callOut(
                   army.men.filter((x) => x.post === p.id && x.duty === undefined).map((x) => x.id),
-                  tower
-                    ? `Select them, to send them somewhere. With fewer than ${army.towerHold} left here the land is lost`
-                    : 'Select them, to send them somewhere',
+                  'Select them, to send them somewhere',
                 ),
               ]
             : []),
@@ -2885,10 +2755,6 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           button,
           send: (line) => void send(line),
           sources: (good) => sourcesIn(t.info.network, good),
-          makers: (good) =>
-            catalog.buildings
-              .filter((b) => catalog.makes(b.id).includes(good))
-              .map((b) => b.name.toLowerCase()),
         }),
         el('div', { class: 'actions' }, removeButton('remove-charter', charterRemoveText(t.info), true)),
       );
@@ -3030,9 +2896,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       const end = body.findLastIndex((n) => n instanceof HTMLElement && n.classList.contains('actions'));
       body.splice(end < 0 ? body.length : end, 0, ...supply);
     }
-    const lost = lostAt(t);
+    const lost = isLost(t);
     const detour = detourText(selectedWay, nameAt);
-    if (lost !== null || isCutOff(t) || detour)
+    if (lost || isCutOff(t) || detour)
       // Under the title, and the tabs where there are any.
       body.splice(
         body.findIndex((n) => n instanceof HTMLElement && n.classList.contains('panel-tabs')) > 0 ? 2 : 1,
@@ -3040,11 +2906,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         el(
           'div',
           { class: 'warn' },
-          lost === null
-            ? isCutOff(t)
-              ? CUT_OFF
-              : detour!
-            : `Outside your borders: stopped, ${lost}. A guard tower nearby can win the land back.`,
+          lost ? 'Outside your borders: stopped' : isCutOff(t) ? CUT_OFF : detour!,
         ),
       );
     info.replaceChildren(...body);
@@ -3063,16 +2925,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     const counts = new Map<string, number>();
     for (const a of mine) counts.set(a.type ?? 'depot', (counts.get(a.type ?? 'depot') ?? 0) + 1);
     const list = [...counts].map(([k, n]) => `${n} ${kindOf(k).name.toLowerCase()}${n > 1 ? 's' : ''}`);
-    if (mine.length === 0)
-      return d.hq
-        ? []
-        : [
-            el(
-              'div',
-              { class: 'dim' },
-              'More storage or porters: build a warehouse or a porter lodge in its area',
-            ),
-          ];
+    if (mine.length === 0) return [];
     const held = mine.reduce((n, a) => n + Object.values(a.stock).reduce((x, y) => x + y, 0), 0);
     return [
       row('Add-ons', list.join(', ')),
@@ -3800,11 +3653,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         Object.keys(caps).length > 0
           ? rations
           : el('div', { class: 'dim' }, 'No building here eats yet. Caps show once one does.'),
-        el(
-          'div',
-          { class: 'dim' },
-          'The best meal each kind of building may eat in this network. Lower caps save the better food for others.',
-        ),
+        el('div', { class: 'dim' }, 'The best meal each kind of building may eat in this network.'),
       );
     netPanel.replaceChildren(...body);
   }
@@ -3905,10 +3754,6 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         free: pop?.free ?? 0,
         porters: pop?.porters ?? 0,
         fuel: pop?.firewoodHave ?? 0,
-        fuelDays:
-          pop && pop.firewoodPerWinterDay > 0
-            ? Math.floor(pop.firewoodHave / pop.firewoodPerWinterDay)
-            : null,
         cold: pop?.coldHouses ?? 0,
         penalty: pop?.penaltyPercent ?? 0,
         working,
@@ -3933,7 +3778,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         head('Settlers', 'Settlers and home places'),
         head('Free', 'Settlers free to take work'),
         head('Porters', 'Porters living at its depots'),
-        head('Fuel', 'Fuel homes may burn, counted in firewood, and the winter days it lasts'),
+        head('Fuel', 'Fuel homes may burn, counted in firewood'),
         head('Cold', 'Cold homes, and how much slower settlers work'),
         head('Working', 'Buildings at work, of all finished ones you have not closed'),
         head('Trade', 'Trading posts'),
@@ -3948,11 +3793,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         el('td', {}, `${r.pop} / ${r.capacity}`),
         el('td', {}, String(r.free)),
         el('td', {}, String(r.porters)),
-        el(
-          'td',
-          { class: r.fuelDays !== null && r.fuelDays < 4 ? 'bad' : '' },
-          r.fuelDays === null ? String(r.fuel) : `${r.fuel} · ${r.fuelDays} d`,
-        ),
+        el('td', { class: r.fuel === 0 ? 'bad' : '' }, String(r.fuel)),
         el(
           'td',
           { class: r.cold > 0 ? 'bad' : '' },
@@ -3985,12 +3826,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           el('h3', {}, netName(network)),
           row('Settlers', `${pop.pop} / ${pop.capacity} (${pop.free} free, ${pop.employed} at work)`),
           row('Porters', String(pop.porters)),
-          row(
-            'Fuel',
-            pop.firewoodPerWinterDay > 0
-              ? `${pop.firewoodHave} firewood · ${Math.floor(pop.firewoodHave / pop.firewoodPerWinterDay)} winter days`
-              : `${pop.firewoodHave} firewood`,
-          ),
+          row('Fuel', `${pop.firewoodHave} firewood`),
         ]
       : [];
     return [table, ...facts, ...portersByDepot()];
@@ -4135,9 +3971,6 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   }
 
   const raidersHost: RaidersTextHost = {
-    get ticksPerDay() {
-      return snap.time?.ticksPerDay ?? 600;
-    },
     depot(at) {
       const d = index.depots.find((x) => x.col === at.col && x.row === at.row);
       return d ? depotName(d) : 'a depot that is gone';
@@ -4310,7 +4143,6 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         verdictsAsked.clear();
         facings.clear();
         reaches.clear();
-        ways.clear();
         routes.clear();
         routesFound.clear();
       }

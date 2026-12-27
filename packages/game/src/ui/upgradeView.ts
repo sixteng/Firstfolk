@@ -83,11 +83,7 @@ function shortNote(
   h: Pick<UpgradeHelpers, 'goodName'>,
 ): HTMLElement {
   const list = short.map((g) => `${h.goodName(g).toLowerCase()} (${stock[g] ?? 0} of ${want[g]})`).join(', ');
-  return el(
-    'div',
-    { class: 'warn upgrade-note' },
-    `Not enough in stock: ${list}. The upgrade waits until they are made or traded in.`,
-  );
+  return el('div', { class: 'warn upgrade-note' }, `Not enough in stock: ${list}`);
 }
 
 /** The share of the goods delivered, 0-100. */

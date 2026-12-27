@@ -651,7 +651,7 @@ export function createStatsWindow(host: StatsWindowHost): StatsWindow {
       el(
         'div',
         { class: 'dim note' },
-        'To deliver: units buildings asked for that no porter is bringing yet. Many of them with idle porters means the depots lack the goods.',
+        'To deliver: units buildings asked for that no porter is bringing yet.',
       ),
     ];
   }
