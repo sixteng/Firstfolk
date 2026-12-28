@@ -62,6 +62,10 @@ export interface RaidersConfig {
   wealthDays: number;
   /** Raiders who stay at the camp while a band is out, on top of the band. */
   guards: number;
+  /** Those killed are missing from the next bands: one new raider joins the camp every this many days. */
+  recruitDays: number;
+  /** But never fewer than this many come, however many died. */
+  leastBand: number;
   /**
    * Bands are bold once this milestone is reached ('' = always): only those
    * wreck buildings and grow with the years, the town's wealth and raids that paid.
@@ -120,6 +124,8 @@ export const RAIDERS_DEFAULTS: RaidersConfig = {
   firstBand: 2,
   maxBand: 12,
   guards: 2,
+  recruitDays: 4,
+  leastBand: 2,
   growth: 2,
   maxGrowth: 4,
   yearlyGrowth: 1,
@@ -251,6 +257,12 @@ export interface RaidersState {
     routed: number;
     /** Ticks soldiers have spent burning it down. */
     burning: number;
+    /**
+     * How many live there, those out with a band and the guards too, and the
+     * day the next one joins. Absent while it is full: as many as the years,
+     * the town's wealth and paid raids call for, however fast those rise.
+     */
+    short?: { people: number; joins: number };
   } | null;
   /** Where the last camp burned. Absent until then, and once there is a new one. */
   burnt?: Offset;
@@ -529,7 +541,7 @@ function worth(ctx: Ctx): number {
   return sum;
 }
 
-/** Raiders at the camp now, or in the next band. */
+/** Raiders in a band when nobody they lost is missing: the most that ever come. */
 function strengthOf(s: RaidersState, ctx: Ctx): number {
   const { firstBand, maxBand, yearlyGrowth, growth, maxGrowth, wealthPerRaider } = ctx.config;
   let base = firstBand;
@@ -540,6 +552,34 @@ function strengthOf(s: RaidersState, ctx: Ctx): number {
     base = Math.max(firstBand + yearlyGrowth * years, Math.round(sum / (days * wealthPerRaider)));
   }
   return Math.min(maxBand, base + Math.min(maxGrowth, growth * s.paid));
+}
+
+/** Raiders at the camp now, or in the next band: those who died and were not replaced yet are missing. */
+function readyFor(s: RaidersState, ctx: Ctx): number {
+  const full = strengthOf(s, ctx);
+  const short = s.camp?.short;
+  return short ? Math.min(full, Math.max(ctx.config.leastBand, short.people - ctx.config.guards)) : full;
+}
+
+/** Some of a party are about to fall. Counted before they are gone from it. */
+function mourn(s: RaidersState, ctx: Ctx, party: Party, dead: number): void {
+  const { camp, band } = s;
+  // The camp burned behind them: a new one has its own people.
+  if (!camp || dead === 0) return;
+  const { guards, recruitDays } = ctx.config;
+  camp.short ??= { people: (band ?? party).hits.length + guards, joins: s.day + recruitDays };
+  camp.short.people = Math.max(0, camp.short.people - dead);
+}
+
+/** Dawn: a new raider joins a camp that lost some, until it is full. */
+function recruit(s: RaidersState, ctx: Ctx): void {
+  const { camp } = s;
+  if (!camp?.short) return;
+  if (s.day >= camp.short.joins) {
+    camp.short.people++;
+    camp.short.joins = s.day + ctx.config.recruitDays;
+  }
+  if (camp.short.people >= strengthOf(s, ctx) + ctx.config.guards) delete camp.short;
 }
 
 /** Dawn: look at what the town is worth. */
@@ -553,7 +593,7 @@ function gather(s: RaidersState, ctx: Ctx): void {
   if (!camp) return;
   const { intervalDays, gatherDays } = ctx.config;
   s.next = s.day + intervalDays;
-  const size = strengthOf(s, ctx);
+  const size = readyFor(s, ctx);
   const band: Band = {
     state: BandState.Gathering,
     start: size,
@@ -739,7 +779,9 @@ function fight(s: RaidersState, ctx: Ctx, party: Party, at: Offset): 'none' | 'o
     strength,
     (n) => ctx.rng.nextInt(n),
   );
-  party.hits = party.hits.map((h, i) => h + hit.raiders[i]!).filter((h) => h < wounds);
+  const alive = party.hits.map((h, i) => h + hit.raiders[i]!).filter((h) => h < wounds);
+  mourn(s, ctx, party, party.hits.length - alive.length);
+  party.hits = alive;
   const standing: number[] = [];
   foes.forEach((x, i) => {
     let dead = false;
@@ -815,7 +857,7 @@ function defenders(s: RaidersState, ctx: Ctx): Party | null {
   const { band, camp } = s;
   if (band?.state === BandState.Gathering) return band;
   if (!camp || camp.routed) return null;
-  return camp.home ?? { hits: new Array<number>(band ? ctx.config.guards : strengthOf(s, ctx)).fill(0) };
+  return camp.home ?? { hits: new Array<number>(band ? ctx.config.guards : readyFor(s, ctx)).fill(0) };
 }
 
 /** Soldiers at the camp fight whoever is home, then burn it down. */
@@ -896,6 +938,7 @@ function dawn(s: RaidersState, ctx: Ctx): void {
   const { startYear, warnSeason } = ctx.config;
   if (startYear < 1) return;
   sizeUp(s, ctx);
+  recruit(s, ctx);
   if (!s.camp) {
     const { year, seasonName } = ctx.service('time').date();
     const now = year + 1;
@@ -1001,6 +1044,8 @@ function validate(cfg: RaidersConfig): void {
     firstBand: 1,
     maxBand: cfg.firstBand,
     guards: 0,
+    recruitDays: 1,
+    leastBand: 1,
     growth: 0,
     yearlyGrowth: 0,
     wealthPerRaider: 1,
@@ -1039,7 +1084,8 @@ function validate(cfg: RaidersConfig): void {
  * with its target known, walks to the depot with the most to carry off for the
  * fewest soldiers nearby, and brings what it takes back to the camp. A raid
  * that paid makes the next band bigger, and a big one also wrecks buildings.
- * Bands grow with the town's wealth and the years, so winning buys time, not weaker raiders.
+ * Bands grow with the town's wealth and the years. Those killed are missing until new
+ * ones have joined the camp, so a fight that was lost can still make the next band smaller.
  * Soldiers beside them make them stand and fight: beaten, they drop all they
  * carry and run, and the next band is later. Soldiers who beat those at the camp (a few
  * guards, while a band is out) burn it down, which buys a long quiet.
@@ -1172,11 +1218,13 @@ export const raidersModule = defineModule<RaidersState, RaidersConfig>({
     };
     h.u32(s.camp ? 1 : 0);
     if (s.camp) {
-      const { col, row, routed, burning, home } = s.camp;
+      const { col, row, routed, burning, home, short } = s.camp;
       h.i32(col).i32(row).i32(routed).i32(burning);
       goods(s.camp.goods);
       h.u32(home ? 1 : 0);
       if (home) party(home);
+      // Left out while full, so games without a dead raider hash as they did before.
+      if (short) h.string('short').i32(short.people).i32(short.joins);
     }
     h.i32(s.burnt?.col ?? -1).i32(s.burnt?.row ?? -1);
     const { band } = s;

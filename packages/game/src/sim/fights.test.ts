@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { SimConsole } from '../console/simConsole';
 import { orderLine, targetAt } from '../ui/squad';
 import { createGameSim, FOUND_AT_START } from './createGameSim';
+import { SNAPSHOT_CLASSES } from './saveGame';
 
 const DAY = 600;
 type Tile = { col: number; row: number };
@@ -421,6 +422,66 @@ describe('soldiers against raiders', () => {
     expect(army(c).men.map((x) => x.duty)).toContain('defending');
     // Nobody lands a blow in this fight: it ends when they are hungry and go in.
     until(c, () => army(c).men.some((x) => x.duty === 'posting' && x.strength === 50), 8 * DAY);
+  });
+});
+
+describe('raiders who were killed', () => {
+  type Camp = { camp: { short?: { people: number; joins: number } } | null; day: number };
+  const camp = (c: SimConsole) => c.sim.stateOf<Camp>('raiders').camp!;
+  const eight = { firstBand: 8, growth: 0, yearlyGrowth: 0, strength: 65, fleePercent: 100 };
+  /** Four soldiers lose to a band of eight that never runs, and the band is home again. Returns how many raiders fell. */
+  function lostFight(over: object = {}) {
+    const { c } = start(4, { raiders: { ...eight, ...over } });
+    expect(raiders(c).camp!.raiders).toBe(8);
+    expect(camp(c).short).toBeUndefined();
+    if (!raiders(c).band) ask(c, 'raid');
+    bandOut(c);
+    until(c, () => ids(c).length === 0, 6 * DAY);
+    const dead = 8 - raiders(c).band!.raiders;
+    expect(dead).toBeGreaterThanOrEqual(2);
+    until(c, () => raiders(c).band === undefined, 6 * DAY);
+    return { c, dead };
+  }
+
+  it('are missing from the next band, though the raiders won', () => {
+    const { c, dead } = lostFight({ recruitDays: 90 });
+    // Eight and the two guards lived there.
+    expect(camp(c).short!.people).toBe(10 - dead);
+    expect(raiders(c).camp!.raiders).toBe(8 - dead);
+    until(c, () => raiders(c).band !== undefined, 20 * DAY);
+    expect(raiders(c).band!.raiders).toBe(8 - dead);
+  });
+
+  it('are replaced one by one, until the camp is full and no further', () => {
+    const { c } = lostFight({ recruitDays: 2, intervalDays: 60 });
+    const seen: number[] = [];
+    while (camp(c).short && seen.length < 40) {
+      seen.push(camp(c).short!.people);
+      ask(c, `step ${DAY}`);
+    }
+    for (let k = 2; k < seen.length; k++) expect(seen[k]! - seen[k - 2]!).toBe(1);
+    expect(seen.at(-1)).toBe(9);
+    expect(raiders(c).camp!.raiders).toBe(8);
+    ask(c, `step ${6 * DAY}`);
+    expect(raiders(c).camp!.raiders).toBe(8);
+  });
+
+  it('never leave fewer than two to come', () => {
+    const { c } = start(4, { raiders: { firstBand: 3, growth: 0, yearlyGrowth: 0, recruitDays: 900 } });
+    for (let k = 0; k < 3; k++) {
+      until(c, () => raiders(c).band !== undefined, 30 * DAY);
+      expect(raiders(c).band!.raiders).toBe(k === 0 ? 3 : 2);
+      until(c, () => raiders(c).band === undefined, 6 * DAY);
+    }
+    expect(camp(c).short!.people).toBeGreaterThanOrEqual(0);
+  });
+
+  it('are missed the same in a game that was saved and loaded', () => {
+    const { c } = lostFight();
+    const { sim } = createGameSim(5, [flat], [FOUND_AT_START, { raiders: eight }]);
+    sim.loadState(JSON.parse(JSON.stringify(c.sim.saveState(SNAPSHOT_CLASSES))) as never, SNAPSHOT_CLASSES);
+    expect(sim.stateOf<Camp>('raiders').camp!.short).toEqual(camp(c).short);
+    expect(sim.hash()).toBe(c.sim.hash());
   });
 });
 

@@ -820,6 +820,8 @@
       "firstBand": 2,
       "maxBand": 12,
       "guards": 2,
+      "recruitDays": 4,
+      "leastBand": 2,
       "growth": 2,
       "maxGrowth": 4,
       "yearlyGrowth": 1,

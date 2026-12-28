@@ -137,7 +137,8 @@ packages/
              guarded depot, while two guard the camp. A band grows with the town's wealth
              times the years since the raiders came (`wealthPerRaider`, never below
              `yearlyGrowth`) and with every raid in a row that paid (up to `maxGrowth`), and wrecks one
-             building per `wreckPer` raiders, killing who works there. A town below
+             building per `wreckPer` raiders, killing who works there. Raiders who die are missing
+             from the next bands: one joins the camp every `recruitDays`. A town below
              Hamlet is spared all that for the first `boldYears`. Beaten, a band drops all it carries: soldiers fill their
              hands (tools first), porters fetch the rest inside a depot's area, and
              elsewhere it is gone in `dropDays`. It also decides the blows in a fight (`blows.ts`).

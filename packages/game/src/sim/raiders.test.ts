@@ -99,6 +99,8 @@ describe('raiders', () => {
     expect(had()).toBe(32);
     expect([raid(c), raid(c), raid(c), raid(c)]).toEqual([2, 4, 6, 6]);
     expect(had()).toBe(32 + 8 * (2 + 4 + 6 + 6));
+    // Nobody fought them, so nobody is missing.
+    expect(c.sim.stateOf<{ camp: object }>('raiders').camp).not.toHaveProperty('short');
   });
 
   // Years of four days: a raid every two years. No bigger for raids that paid.
@@ -302,6 +304,8 @@ describe('the New Game setting', () => {
     expect(back.mode).toBe('state');
     expect(raiders(back.console).band!.raiders).toBe(2);
     expect(back.game.sim.stateOf('raiders')).toMatchObject({ paid: 0, wealth: [] });
+    // Its camp is full.
+    expect(back.game.sim.stateOf<{ camp: object }>('raiders').camp).not.toHaveProperty('short');
     ask(back.console, `step ${2 * DAY}`);
     expect(back.game.sim.stateOf<{ wealth: number[] }>('raiders').wealth).toHaveLength(2);
   });
