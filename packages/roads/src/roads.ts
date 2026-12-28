@@ -254,6 +254,7 @@ function addBuildVeto(s: RoadsState, ctx: Ctx): void {
   world.addBuildVeto({
     id: 'roads/paved',
     priority: 120,
+    anyone: true,
     check(col, row, _kind, _type, rotation) {
       const facing = world.facingFor(col, row, rotation);
       if (facing < 0) return null; // no room for a door: World says so

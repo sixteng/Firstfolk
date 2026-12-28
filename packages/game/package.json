@@ -26,6 +26,7 @@
     "@game/raiders": "*",
     "@game/renderer": "*",
     "@game/resources": "*",
+    "@game/rivals": "*",
     "@game/roads": "*",
     "@game/seasons": "*",
     "@game/sim": "*",

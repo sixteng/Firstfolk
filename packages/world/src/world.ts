@@ -124,6 +124,8 @@ export interface WorldService {
    * rather than only where: unlocks, and mountain ground taking only some.
    */
   canBuild(col: number, row: number, kind: BuildKind, type?: string, rotation?: number): string | null;
+  /** The same for people who are not the player: only the ground and what stands there count. */
+  othersCanBuild(col: number, row: number, kind: BuildKind, type?: string): string | null;
   /**
    * For place commands: true if the tile takes it. A false answer is kept in
    * the snapshot so the player's HUD can say why the command did nothing.
@@ -574,6 +576,7 @@ function groundVeto(state: WorldState, config: WorldConfig): BuildVeto {
   return {
     id: 'world/ground',
     priority: 0,
+    anyone: true,
     check(col, row, kind, type) {
       const { layers } = state;
       if (!layers.inBounds(col, row)) return 'off-map';
@@ -807,6 +810,7 @@ function footprintVeto(state: WorldState, water: ReadonlySet<number>): BuildVeto
   return {
     id: 'world/footprint',
     priority: 10,
+    anyone: true,
     check(col, row, _kind, _type, rotation) {
       // On a building or beside one (under its walls): too close.
       if (state.footprint.get(col, row) !== 0) return 'occupied';
@@ -1123,6 +1127,7 @@ export const worldModule = defineModule<WorldState, WorldConfig>({
         cliffStep: config.cliffStep,
         facingFor: (col, row, rotation) => facingAt(state, water, col, row, rotation),
         canBuild: (col, row, kind, type, rotation) => state.build.check(col, row, kind, type, rotation),
+        othersCanBuild: (col, row, kind, type) => state.build.check(col, row, kind, type, undefined, true),
         permitBuild(col, row, kind, type, rotation) {
           const reason = state.build.check(col, row, kind, type, rotation);
           if (reason !== null) state.build.reject(ctx.tick, kind, col, row, reason);

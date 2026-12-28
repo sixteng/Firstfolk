@@ -9,6 +9,7 @@ import { populationModule } from '@game/population';
 import { createProductionModule, mergeProduction, parseProduction } from '@game/production';
 import { raidersModule } from '@game/raiders';
 import { resourcesModule } from '@game/resources';
+import { createRivalsModule } from '@game/rivals';
 import { seasonsModule } from '@game/seasons';
 import { modListHash, orderMods, Simulation, type AnyModule, type ConfigLayer } from '@game/sim';
 import { timeModule } from '@game/time';
@@ -19,6 +20,7 @@ import { roadsModule } from '@game/roads';
 import { territoryModule } from '@game/territory';
 import { erasModule } from '@game/eras';
 import { worldModule } from '@game/world';
+import { craftsOf } from './crafts';
 import { baseGameMods, type GameMod } from './gameMods';
 import { unlockRules } from './unlockRules';
 
@@ -55,8 +57,10 @@ export { baseGameMods, type GameMod } from './gameMods';
  * opens once Milestones says so.
  * Raiders after that: they look at the player's land, stores and workplaces (Land,
  * Storerooms, Workplaces) and grow once Milestones says the town has.
- * The merchant last: goods come and go over an open site by the HQ (Homes,
+ * The merchant after that: goods come and go over an open site by the HQ (Homes,
  * Storerooms, Relays, Network).
+ * The neighbours last: they settle where nobody holds land (Land), build by the
+ * World's own rules and dig out of the same ground (Resources).
  */
 export function gameModules(mods: readonly GameMod[]): AnyModule[] {
   const parsed = [];
@@ -89,6 +93,7 @@ export function gameModules(mods: readonly GameMod[]): AnyModule[] {
     militaryModule,
     raidersModule,
     merchantModule,
+    createRivalsModule(craftsOf(production)),
   ];
 }
 
