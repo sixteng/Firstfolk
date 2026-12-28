@@ -186,6 +186,16 @@ export interface GameRules {
    * a save from before it goes on without.
    */
   storesSpoil: boolean;
+  /** From year 3 a year may bring a dry summer or a hard winter. A save from before them has it off. */
+  badYears: boolean;
+  /** From year 3 a merchant comes once a season and barters. A save from before them has it off. */
+  merchant: boolean;
+  /**
+   * Cold homes drive people out at a pace of their own, faster than hunger.
+   * Always on in a new game (not a choice on the New Game screen); a save from
+   * before it keeps the one pace for both.
+   */
+  coldDrivesOut: boolean;
   /** When wild raiders settle near the borders, if they ever do. A save from before them has them off. */
   raiders: RaidersRule;
 }
@@ -225,6 +235,9 @@ export const NORMAL_RULES: GameRules = {
   risingNeeds: true,
   spoilage: true,
   storesSpoil: true,
+  badYears: true,
+  merchant: true,
+  coldDrivesOut: true,
   raiders: 'year4',
 };
 
@@ -256,6 +269,16 @@ export const RULE_OPTIONS: readonly RuleOption[] = [
     label: 'Food spoils',
     help: 'Fish and meat go bad after some days in store; bread and preserved food keep. Off: all food keeps for ever.',
   },
+  {
+    key: 'badYears',
+    label: 'Bad years',
+    help: 'From year 3 some years bring a dry summer or a hard winter. Off: every year is a usual one.',
+  },
+  {
+    key: 'merchant',
+    label: 'Travelling merchant',
+    help: 'From year 3 a merchant comes to the headquarters once each season and trades goods for goods. Off: nobody comes.',
+  },
 ];
 
 /** Rules with anything missing filled in from the normal ones (older saves have none). */
@@ -273,6 +296,8 @@ export function rulesConfig(rules: Partial<GameRules> | undefined): ConfigLayer 
   const layer: Record<string, Record<string, unknown>> = {};
   if (!r.hiddenDeposits) layer['knowledge'] = { hiddenDeposits: false };
   if (!r.surfaceHints) layer['world'] = { surfaceHintPercent: 0 };
+  if (!r.badYears) layer['seasons'] = { firstYear: 0 };
+  if (!r.merchant) layer['merchant'] = { firstYear: 0 };
   if (!r.borders) layer['territory'] = { enabled: false };
   if (!r.spoilage) layer['production'] = { spoilage: false };
   if (!r.storesSpoil) layer['production'] = { ...layer['production'], storesSpoil: false };
@@ -290,6 +315,7 @@ export function rulesConfig(rules: Partial<GameRules> | undefined): ConfigLayer 
       ...layer['population'],
       homeNeeds: { limits: [], limitsAfter: [], clothedPercent: [], goods: [] },
     };
+  if (!r.coldDrivesOut) layer['population'] = { ...layer['population'], coldLeavePercent: -1 };
   if (r.raiders !== NORMAL_RULES.raiders)
     layer['raiders'] = { startYear: RAIDERS_CHOICES.find((c) => c.id === r.raiders)!.startYear };
   return layer as ConfigLayer;

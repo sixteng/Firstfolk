@@ -4,8 +4,10 @@ import type { PopulationSnapshot } from '@game/population';
 import { Status, type ProductionSnapshot } from '@game/production';
 import { createThreeRenderer, type FrameSnapshot, type Renderer } from '@game/renderer';
 import { TICKS_PER_SECOND, type Snapshot } from '@game/sim';
+import type { SeasonsSnapshot } from '@game/seasons';
 import type { TimeSnapshot } from '@game/time';
 import type { CharterSnapshot } from '@game/charter';
+import type { MerchantSnapshot } from '@game/merchant';
 import type { RaidersSnapshot } from '@game/raiders';
 import type { MilitarySnapshot } from '@game/military';
 import type { TerritorySnapshot } from '@game/territory';
@@ -62,6 +64,9 @@ const PARTY_IDS = 5_000_000;
 const POST_IDS = 6_000_000;
 const SOLDIER_IDS = 7_000_000;
 
+/** The travelling merchant with their donkey. */
+const MERCHANT_ID = 9_000_000;
+
 /** Soldiers outside, for the renderer. Those in a building are part of its look. */
 function soldiersOf(military?: MilitarySnapshot): Int32Array | undefined {
   const out = (military?.men ?? []).filter((x) => x.duty !== undefined);
@@ -115,8 +120,27 @@ function pilesOf(logistics?: LogisticsSnapshot, raiders?: RaidersSnapshot): Int3
   return Int32Array.from([...logistics.piles, ...heap]);
 }
 
+/** The goods the frame's lists count by: logistics', and what the merchant brings that the town never had. */
+function goodsOf(logistics?: LogisticsSnapshot, merchant?: MerchantSnapshot): string[] | undefined {
+  const load = merchant?.visit?.load;
+  return logistics && load && !logistics.goods.includes(load) ? [...logistics.goods, load] : logistics?.goods;
+}
+
 /** Caravans for the renderer, laid out like porters, their goods by logistics' index. */
-function caravansOf(logistics?: LogisticsSnapshot, trade?: TradeSnapshot): Int32Array | undefined {
+function caravansOf(
+  logistics?: LogisticsSnapshot,
+  trade?: TradeSnapshot,
+  merchant?: MerchantSnapshot,
+): Int32Array | undefined {
+  const visit = merchant?.visit;
+  const own = tradeCaravansOf(logistics, trade);
+  if (!logistics || !visit) return own;
+  const good = visit.load ? goodsOf(logistics, merchant)!.indexOf(visit.load) : -1;
+  return Int32Array.from([...(own ?? []), visit.col, visit.row, good, MERCHANT_ID]);
+}
+
+/** The town's own caravans and founding parties. */
+function tradeCaravansOf(logistics?: LogisticsSnapshot, trade?: TradeSnapshot): Int32Array | undefined {
   // Founding parties walk as caravans, with the planks for their post on top.
   const parties = (trade?.parties ?? []).filter((p) => p.state === 'travelling' || p.state === 'returning');
   if (!logistics || !trade || trade.caravans.length + parties.length === 0) return undefined;
@@ -151,8 +175,10 @@ function frameOf(snapshot: Snapshot, seed: number): FrameSnapshot {
   const production = m['production'] as ProductionSnapshot | undefined;
   const trade = m['trade'] as TradeSnapshot | undefined;
   const charter = m['charter'] as CharterSnapshot | undefined;
+  const seasons = m['seasons'] as SeasonsSnapshot | undefined;
   const territory = m['territory'] as TerritorySnapshot | undefined;
   const raiders = m['raiders'] as RaidersSnapshot | undefined;
+  const merchant = m['merchant'] as MerchantSnapshot | undefined;
   const military = m['military'] as MilitarySnapshot | undefined;
   const knowledge = m['knowledge'] as KnowledgeSnapshot | undefined;
   // Where prospectors dig, by their hut's tile.
@@ -168,6 +194,7 @@ function frameOf(snapshot: Snapshot, seed: number): FrameSnapshot {
       day: time.date.day,
       daysPerSeason: time.daysPerSeason,
       seasons: time.seasons,
+      ...(seasons?.now ? { bad: seasons.now } : {}),
     },
     buildings: [
       ...(production?.buildings.map((b) => ({
@@ -303,9 +330,9 @@ function frameOf(snapshot: Snapshot, seed: number): FrameSnapshot {
       hq: d.hq,
       ...(d.type ? { type: kindOf(d.type).art } : {}),
     })),
-    goods: logistics?.goods,
+    goods: goodsOf(logistics, merchant),
     porters: logistics?.porters,
-    caravans: caravansOf(logistics, trade),
+    caravans: caravansOf(logistics, trade, merchant),
     raiders: raidersOf(logistics, raiders),
     raidersState: raidersStateOf(raiders),
     soldiers: soldiersOf(military),

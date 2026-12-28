@@ -1,4 +1,5 @@
 import { defineModule, Simulation, type ConfigLayer, type SimModule } from '@game/sim';
+import { seasonsModule } from '@game/seasons';
 import { timeModule } from '@game/time';
 import { worldModule } from '@game/world';
 import { describe, expect, it } from 'vitest';
@@ -125,6 +126,7 @@ function makeSim(
     seed,
     modules: [
       timeModule,
+      seasonsModule,
       worldModule,
       terrainResourcesModule,
       fixedWorkforceModule,
@@ -260,6 +262,7 @@ describe('production', () => {
       seed: 1,
       modules: [
         timeModule,
+        seasonsModule,
         worldModule,
         terrainResourcesModule,
         fixedWorkforceModule,
@@ -650,6 +653,7 @@ describe('production', () => {
         seed: 1,
         modules: [
           timeModule,
+          seasonsModule,
           worldModule,
           terrainResourcesModule,
           fixedWorkforceModule,
@@ -687,6 +691,7 @@ describe('production', () => {
           seed: 1,
           modules: [
             timeModule,
+            seasonsModule,
             worldModule,
             terrainResourcesModule,
             fixedWorkforceModule,
@@ -776,6 +781,39 @@ describe('production', () => {
     // Spring lasts 10 days of 100 ticks.
     run(sim, 1000);
     expect(stock(sim, 'logs')).toBeGreaterThan(0);
+  });
+
+  it('bears a quarter in a dry summer, also work ended after it, and only what grows in summer', () => {
+    const made = (season: string, firstYear: number, workTicks = 100) => {
+      const data = structuredClone(DATA);
+      Object.assign(
+        data.recipes.find((r) => r.id === 'logs')!,
+        {
+          season,
+          workTicks,
+          outputs: [{ good: 'logs', amount: 4 }],
+        },
+      );
+      const sim = makeSim({ seasons: { firstYear, hardWinter: { chance: 0 } } }, data);
+      // One worker, who starts as summer does, on day 10.
+      place(sim, 'woodcutter');
+      command(sim, 'production/setWorkers', { building: 0, workers: 1 });
+      const amounts: number[] = [];
+      let before = 0;
+      while (sim.tick < 25 * TICKS_PER_DAY) {
+        sim.step();
+        const now = stock(sim, 'logs');
+        if (now > before) amounts.push(now - before);
+        before = Math.max(before, now);
+      }
+      return new Set(amounts);
+    };
+    expect(made('summer', 1)).toEqual(new Set([1]));
+    expect(made('summer', 1, 1050)).toEqual(new Set([1]));
+    expect(made('summer', 2)).toEqual(new Set([4]));
+    expect(made('summer', 0)).toEqual(new Set([4]));
+    expect(made('autumn', 1)).toEqual(new Set([4]));
+    expect(made('', 1)).toEqual(new Set([4]));
   });
 
   it('keeps settings per network', () => {
@@ -1018,6 +1056,7 @@ describe('facing on placement', () => {
       seed: 1,
       modules: [
         timeModule,
+        seasonsModule,
         worldModule,
         facingResources(target),
         fixedWorkforceModule,

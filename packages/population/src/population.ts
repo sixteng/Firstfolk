@@ -13,6 +13,7 @@ import type { HomesService } from '@game/eras';
 import type { PeopleService } from '@game/outcome';
 import type { VictimsService } from '@game/raiders';
 import type { NetworkService, WorkforceService } from '@game/production';
+import type {} from '@game/seasons';
 import type {} from '@game/time';
 import { hexDistance, offsetToAxial } from '@game/world';
 import {
@@ -122,12 +123,14 @@ export interface PopulationConfig {
   /**
    * Settlers leave over cold homes in winter and workplaces without food.
    * After `leaveGraceDays` shortage days in a row, `leavePercent` of those
-   * affected leave each day (at least `leaveMinPerDay`). They move to another
+   * affected leave each day (at least `leaveMinPerDay`). Those with a cold home
+   * go at `coldLeavePercent` instead, unless it is negative. They move to another
    * of the player's networks with room and no shortage first; porters go last.
    */
   leaving: boolean;
   leaveGraceDays: number;
   leavePercent: number;
+  coldLeavePercent: number;
   leaveMinPerDay: number;
   food: FoodConfig;
   reputation: ReputationConfig;
@@ -232,6 +235,7 @@ export const POPULATION_DEFAULTS: PopulationConfig = {
   leaving: true,
   leaveGraceDays: 3,
   leavePercent: 5,
+  coldLeavePercent: -1,
   leaveMinPerDay: 1,
   food: {
     depotMeals: false,
@@ -734,13 +738,23 @@ function stopUpgrade(s: PopulationState, h: number, ctx: Ctx): void {
   s.upgradeNeed[h] = [];
 }
 
-/** Heat a house burns per winter day, in hundredths of a firewood, given its network's clothing. */
-function burnPerDay(s: PopulationState, h: number, p: NetworkPool, ctx: Ctx): number {
+/**
+ * Heat a house burns per winter day, in hundredths of a firewood, given its
+ * network's clothing. `fuelPercent`: of what it burns in a usual winter.
+ */
+function burnPerDay(
+  s: PopulationState,
+  h: number,
+  p: NetworkPool,
+  ctx: Ctx,
+  fuelPercent = ctx.service('seasons').fuelPercent(),
+): number {
   const base = ctx.config.levels[s.houseQuarters[h]! > 0 ? 0 : s.houseLevel[h]!]!.firewoodPerDay;
   const clothedPercent = p.pop > 0 ? Math.floor((p.clothed * 100) / p.pop) : 0;
-  return Math.floor(
+  const usual = Math.floor(
     (base * (100 - Math.floor((ctx.config.clothingFirewoodSaving * clothedPercent) / 100))) / 100,
   );
+  return Math.floor((usual * fuelPercent) / 100);
 }
 
 function addHouse(
@@ -957,10 +971,11 @@ function refresh(s: PopulationState, ctx: Ctx): void {
   }
 
   const needs = needsOf(s, ctx);
+  const fuelPercent = ctx.service('seasons').fuelPercent();
   for (let h = 0; h < s.houseLevel.length; h++) {
     if (s.houseLevel[h] === REMOVED || s.houseNetwork[h]! < 0) continue;
     const site = s.houseSite[h]!;
-    if (cfg.winterNeeds) askFuel(s, h, site, net, cfg);
+    if (cfg.winterNeeds) askFuel(s, h, site, net, cfg, fuelPercent);
     const n = s.houseNetwork[h]!;
     const wanted = clothingWanted.get(n) ?? 0;
     const ask = Math.min(wanted, cfg.clothingBuffer - s.cloth[h]! - s.clothOut[h]!);
@@ -1014,7 +1029,8 @@ function heatIn(s: PopulationState, h: number, cfg: PopulationConfig): number {
  * Top a house's fuel up to `firewoodBuffer`: ask for the best fuel the network
  * has in stock, or for the best allowed one when it has none. Fuel already asked
  * for counts while the network holds some of it: an order the network can't
- * fill must not keep the house from asking for a fallback.
+ * fill must not keep the house from asking for a fallback. In a hard winter it
+ * keeps as much more as it burns: else no store could keep it warm for a day.
  */
 function askFuel(
   s: PopulationState,
@@ -1022,6 +1038,7 @@ function askFuel(
   site: number,
   net: NetworkService,
   cfg: PopulationConfig,
+  fuelPercent: number,
 ): void {
   const n = s.houseNetwork[h]!;
   let chosen = -1;
@@ -1041,7 +1058,7 @@ function askFuel(
   cfg.fuels.forEach((f, k) => {
     if (k === chosen || inStock[k]) heat += s.fuelOut[k]![h]! * f.heat;
   });
-  const missing = cfg.firewoodBuffer * 100 - heat;
+  const missing = cfg.firewoodBuffer * fuelPercent - heat;
   if (missing <= 0) return;
   const fuel = cfg.fuels[chosen]!;
   const ask = Math.floor((missing + fuel.heat - 1) / fuel.heat);
@@ -1244,7 +1261,10 @@ function loseReputation(
 /** Once a day: homes burn fuel, clothes wear, settlers arrive or leave, penalties update. */
 function newDay(s: PopulationState, ctx: Ctx): void {
   const cfg = ctx.config;
-  const winter = ctx.service('time').date().seasonName === cfg.winterSeason;
+  const date = ctx.service('time').date();
+  const winter = date.seasonName === cfg.winterSeason;
+  // On its first dawn a hard winter burns as usual: homes learn of it then, and stock up (see askFuel).
+  const fuelPercent = date.day === 0 ? 100 : ctx.service('seasons').fuelPercent();
   fitFuel(s, cfg);
 
   recountCapacity(s, ctx);
@@ -1276,7 +1296,7 @@ function newDay(s: PopulationState, ctx: Ctx): void {
     if (residents === 0) continue;
     p.occupiedHouses++;
     if (!winter || !cfg.winterNeeds) continue;
-    s.burnAcc[h]! += burnPerDay(s, h, p, ctx);
+    s.burnAcc[h]! += burnPerDay(s, h, p, ctx, fuelPercent);
     while (s.burnAcc[h]! >= 100) {
       // Light the best fuel the house holds (blocked or not: it is already here).
       const k = s.fuel.findIndex((list) => list[h]! > 0);
@@ -1759,14 +1779,15 @@ function dropHouse(s: PopulationState, r: HomeNeedsState, h: number, ctx: Ctx): 
  * Settlers leave over shortages. Per network, those affected are the
  * residents of cold homes once the network has been cold for the grace days,
  * the workers of workplaces hungry that long, and those the depots have had
- * nothing for that long. A share of them goes each
- * day: hungry workers first, then free settlers, then other workers; porters
+ * nothing for that long. A share of them goes each day, the cold at their own
+ * pace: hungry workers first, then free settlers, then other workers; porters
  * last. They move to another network with room and no shortage if there is
  * one; the rest leave the settlement, which costs it reputation.
  */
 function leave(s: PopulationState, ctx: Ctx): void {
   const cfg = ctx.config;
   const grace = cfg.leaveGraceDays;
+  const coldPercent = cfg.coldLeavePercent < 0 ? cfg.leavePercent : cfg.coldLeavePercent;
   let town = 0;
   for (const n of sortedKeys(s.nets)) if (n >= 0) town += s.nets.get(n)!.pop;
   for (const n of sortedKeys(s.nets)) {
@@ -1789,13 +1810,18 @@ function leave(s: PopulationState, ctx: Ctx): void {
     if ((p.unfedDays ?? 0) >= grace) hungry += p.unfed ?? 0;
     const affected = Math.min(p.pop, cold + hungry);
     if (affected === 0) continue;
-    const total = Math.min(
-      affected,
-      Math.max(cfg.leaveMinPerDay, Math.floor((affected * cfg.leavePercent) / 100)),
-    );
+    // Someone both cold and hungry counts once, as cold. The two parts add up before rounding.
+    const coldOnes = Math.min(cold, affected);
+    const share = coldOnes * coldPercent + (affected - coldOnes) * cfg.leavePercent;
+    const total = Math.min(affected, Math.max(cfg.leaveMinPerDay, Math.floor(share / 100)));
     const clothed = Math.floor((total * p.clothed) / Math.max(1, p.pop));
     const moved = moveOut(s, n, total, clothed, total, hungrySites, ctx);
-    const overCold = Math.floor(((total - moved) * cold) / (cold + hungry));
+    // What they left over, by how much each shortage drove out.
+    const byCold = cold * coldPercent;
+    const byBoth = byCold + hungry * cfg.leavePercent;
+    const overCold = Math.floor(
+      byBoth > 0 ? ((total - moved) * byCold) / byBoth : ((total - moved) * cold) / (cold + hungry),
+    );
     loseReputation(s, { cold: overCold, hungry: total - moved - overCold }, town, ctx);
     ctx.emit('population/left', {
       network: n,
@@ -1987,7 +2013,7 @@ const founded = (s: PopulationState): boolean =>
 
 export const populationModule = defineModule<PopulationState, PopulationConfig>({
   id: 'population',
-  needs: ['time', 'world', 'network'],
+  needs: ['time', 'seasons', 'world', 'network'],
   provides: ['workforce', 'people', 'homes', 'victims'],
   defaults: POPULATION_DEFAULTS,
 

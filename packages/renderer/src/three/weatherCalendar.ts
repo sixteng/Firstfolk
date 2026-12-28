@@ -7,7 +7,7 @@
 /** A kind of weather that may come over the land: how likely per day, by season, and when it comes. */
 interface Spell {
   weather: string;
-  /** Chance per day in percent, by season. Seasons left out never have it. */
+  /** Chance per day in percent, by season (dry-summer and hard-winter are seasons too). Seasons left out never have it. */
   percent: Readonly<Record<string, number>>;
   /** The hours of the day it may start, and how many hours it lasts (at least, at most). */
   starts: readonly [number, number];
@@ -37,17 +37,23 @@ const SPELLS: readonly Spell[] = [
     hours: [18, 32],
     clouds: true,
   },
-  { weather: 'snow', percent: { winter: 25 }, starts: [2, 22], hours: [18, 44], clouds: true },
+  {
+    weather: 'snow',
+    percent: { winter: 25, 'hard-winter': 55 },
+    starts: [2, 22],
+    hours: [18, 44],
+    clouds: true,
+  },
   // Lies in the valleys from before dawn until the sun has burnt it off.
   {
     weather: 'fog',
-    percent: { spring: 12, summer: 3, autumn: 22, winter: 8 },
+    percent: { spring: 12, summer: 3, autumn: 22, winter: 8, 'hard-winter': 6 },
     starts: [2, 4],
     hours: [6, 8],
   },
   {
     weather: 'cloudy',
-    percent: { spring: 14, summer: 12, autumn: 14, winter: 14 },
+    percent: { spring: 14, summer: 12, 'dry-summer': 5, autumn: 14, winter: 14, 'hard-winter': 14 },
     starts: [5, 14],
     hours: [12, 30],
   },
@@ -91,7 +97,8 @@ function spellOf(
 
 /**
  * The weather (a name in WEATHERS) at an hour, 0..24, of a day counted from the
- * game's first. `seasonOf` gives a day's season name.
+ * game's first. `seasonOf` gives a day's season name; a dry summer or hard
+ * winter only once it is there.
  */
 export function weatherOf(
   seed: number,
@@ -99,11 +106,13 @@ export function weatherOf(
   hour: number,
   seasonOf: (day: number) => string,
 ): string {
+  // Rain from the last day of spring doesn't reach into a dry summer.
+  const dry = seasonOf(day) === 'dry-summer';
   let around = 'clear';
   // The latest to start wins; tomorrow's may already send its clouds.
   for (let d = day + 1; d >= day - DAYS_BACK; d--) {
     const s = spellOf(seed, d, seasonOf(d));
-    if (!s) continue;
+    if (!s || (dry && (s.spell.weather === 'rain' || s.spell.weather === 'storm'))) continue;
     const at = hour + (day - d) * 24;
     if (at >= s.from && at < s.to) {
       if (s.spell.weather !== 'storm') return s.spell.weather;

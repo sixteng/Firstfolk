@@ -9,6 +9,34 @@
       "daysPerSeason": 8,
       "seasons": ["spring", "summer", "autumn", "winter"]
     },
+    "seasons": {
+      "firstYear": 3,
+      "drySummer": { "season": "summer", "chance": 1, "harvestPercent": 25 },
+      "hardWinter": { "season": "winter", "chance": 1, "fuelPercent": 400 },
+      "usualChance": 1
+    },
+    "merchant": {
+      "firstYear": 3,
+      "day": 1,
+      "stayDays": 2,
+      "distance": 40,
+      "pricePercent": 200,
+      "offers": 2,
+      "wanted": 2,
+      "goods": [
+        { "good": "cloth", "value": 3, "most": 8, "sells": 3, "wants": 1 },
+        { "good": "leather", "value": 3, "most": 8, "sells": 2, "wants": 1 },
+        { "good": "iron", "value": 3, "most": 8, "sells": 2, "wants": 0 },
+        { "good": "tools", "value": 3, "most": 8, "sells": 0, "wants": 1 },
+        { "good": "beer", "value": 2, "most": 16, "sells": 1, "wants": 1 },
+        { "good": "bricks", "value": 1, "most": 16, "sells": 1, "wants": 1 },
+        { "good": "bread", "value": 1, "most": 16, "sells": 1, "wants": 4 },
+        { "good": "preserved-food", "value": 1, "most": 16, "sells": 1, "wants": 1 },
+        { "good": "fish", "value": 1, "most": 16, "sells": 0, "wants": 1 },
+        { "good": "meat", "value": 1, "most": 16, "sells": 0, "wants": 1 },
+        { "good": "planks", "value": 1, "most": 16, "sells": 0, "wants": 2 }
+      ]
+    },
     "world": {
       "widthChunks": 128,
       "heightChunks": 128,
@@ -391,6 +419,7 @@
       "start": { "settlers": 20, "quarters": 20, "clothed": true },
       "constructHouses": true,
       "hqBuilders": 2,
+      "coldLeavePercent": 15,
       "levelMilestones": ["", "rank-hamlet", "rank-village"],
       "food": {
         "depotMeals": true,

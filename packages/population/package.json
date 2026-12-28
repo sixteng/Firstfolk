@@ -11,6 +11,7 @@
     "@game/eras": "*",
     "@game/outcome": "*",
     "@game/production": "*",
+    "@game/seasons": "*",
     "@game/sim": "*",
     "@game/time": "*",
     "@game/world": "*"

@@ -1,5 +1,6 @@
 import { instantNetworkModule } from '@game/production';
 import { defineModule, Simulation, type DeepPartial } from '@game/sim';
+import { seasonsModule } from '@game/seasons';
 import { timeModule } from '@game/time';
 import { worldModule } from '@game/world';
 import { describe, expect, it } from 'vitest';
@@ -39,7 +40,7 @@ const NEEDS = {
 function town(population: DeepPartial<PopulationConfig> = {}, stock: Record<string, number> = {}, width = 0) {
   const sim = new Simulation({
     seed: 1,
-    modules: [timeModule, worldModule, instantNetworkModule, populationModule, milestones],
+    modules: [timeModule, seasonsModule, worldModule, instantNetworkModule, populationModule, milestones],
     config: [
       {
         time: { ticksPerDay: DAY, daysPerSeason: 100, seasons: ['spring'] },

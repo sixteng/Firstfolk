@@ -3,9 +3,11 @@ import type { DepotSnapshot, LogisticsSnapshot } from '@game/logistics';
 import type { HouseSnapshot, PopulationSnapshot } from '@game/population';
 import type { BuildingSnapshot, ProductionSnapshot, SiteSnapshot } from '@game/production';
 import type { Highlight } from '@game/renderer';
+import type { MerchantSnapshot } from '@game/merchant';
 import type { RaidersSnapshot } from '@game/raiders';
 import type { RoadsSnapshot } from '@game/roads';
 import type { Snapshot } from '@game/sim';
+import type { SeasonsSnapshot } from '@game/seasons';
 import type { TimeSnapshot } from '@game/time';
 import type { CharterSnapshot } from '@game/charter';
 import type { MilitarySnapshot, PostSnapshot } from '@game/military';
@@ -56,6 +58,7 @@ export interface UiSnapshot {
   unlocks?: UnlocksSnapshot;
   outcome?: OutcomeSnapshot;
   time?: TimeSnapshot;
+  seasons?: SeasonsSnapshot;
   production?: ProductionSnapshot;
   population?: PopulationSnapshot;
   logistics?: LogisticsSnapshot;
@@ -65,6 +68,7 @@ export interface UiSnapshot {
   roads?: RoadsSnapshot;
   territory?: TerritorySnapshot;
   raiders?: RaidersSnapshot;
+  merchant?: MerchantSnapshot;
   military?: MilitarySnapshot;
 }
 
@@ -75,6 +79,7 @@ export function uiSnapshot(snapshot: Snapshot): UiSnapshot {
     unlocks: m['unlocks'] as UnlocksSnapshot | undefined,
     outcome: m['outcome'] as OutcomeSnapshot | undefined,
     time: m['time'] as TimeSnapshot | undefined,
+    seasons: m['seasons'] as SeasonsSnapshot | undefined,
     production: m['production'] as ProductionSnapshot | undefined,
     population: m['population'] as PopulationSnapshot | undefined,
     logistics: m['logistics'] as LogisticsSnapshot | undefined,
@@ -84,6 +89,7 @@ export function uiSnapshot(snapshot: Snapshot): UiSnapshot {
     roads: m['roads'] as RoadsSnapshot | undefined,
     territory: m['territory'] as TerritorySnapshot | undefined,
     raiders: m['raiders'] as RaidersSnapshot | undefined,
+    merchant: m['merchant'] as MerchantSnapshot | undefined,
     military: m['military'] as MilitarySnapshot | undefined,
   };
 }
@@ -249,6 +255,7 @@ const REASONS: Record<string, string> = {
   'not-mountain': 'A mountain depot stands only on mountain ground',
   occupied: 'Something already stands here',
   'raider-camp': 'Raiders camp here',
+  merchant: 'A travelling merchant needs this place',
   'not-walkable': 'Porters could not reach a depot here',
   'no-depot': 'No depot reaches here',
   'already-founded': 'The settlement is founded already',

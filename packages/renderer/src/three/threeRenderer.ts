@@ -23,7 +23,7 @@ import type {
 } from '../renderer';
 import { TilePaths } from './tilePaths';
 import { Entities, tileHash } from './entities';
-import { Lighting, skyAt } from './lighting';
+import { Lighting, skyAt, type Sky } from './lighting';
 import { LifeEffects } from './lifeEffects';
 import { Borders } from './borders';
 import { LogisticsMap, type MineralMark } from './logisticsMap';
@@ -1065,7 +1065,7 @@ export async function createThreeRenderer(
   /** Whether the air is drawn at all: the player's setting, or a weather asked for by a debug view. */
   const weatherOn = () => overlays['atmosphere']! || overlays['weather']! || overrides.weather !== null;
   /** The weather to go towards: the one a debug view asks for, else the map's own at this date. */
-  const weatherNow = (sky: { hour: number; season: string }): string => {
+  const weatherNow = (sky: Sky): string => {
     if (overrides.weather !== null) return overrides.weather;
     const time = frame?.time;
     if (!overlays['weather'] || !time || frame?.seed === undefined) return 'clear';
@@ -1073,11 +1073,13 @@ export async function createThreeRenderer(
     const gameDay = Math.floor(frame.tick / time.ticksPerDay);
     const day = gameDay + (time.tickOfDay >= time.ticksPerDay * 0.75 ? 1 : 0);
     const { seasons } = time;
-    return weatherOf(frame.seed, day, sky.hour, (d) =>
-      overrides.season !== null || !seasons
-        ? sky.season
-        : seasons[Math.floor(Math.max(0, d) / time.daysPerSeason) % seasons.length]!,
-    );
+    const seasonAt = (d: number) => Math.floor(Math.max(0, d) / time.daysPerSeason);
+    return weatherOf(frame.seed, day, sky.hour, (d) => {
+      if (overrides.season !== null || !seasons) return sky.bad ?? sky.season;
+      // Only the days of the season the game is in are known to be bad ones.
+      if (sky.bad && seasonAt(d) === seasonAt(gameDay)) return sky.bad;
+      return seasons[seasonAt(d) % seasons.length]!;
+    });
   };
   /** How much of the view is water, and how much is wooded, 0..1. */
   const landInView = (): { water: number; trees: number } => {
@@ -1180,12 +1182,7 @@ export async function createThreeRenderer(
   /** Heights round the view, lowest first, for where fog lies. */
   const heights: number[] = [];
   /** Move the weather on and hand it to the materials. Returns how bright lightning is now, 0..1. */
-  const updateWeather = (
-    seconds: number,
-    sky: { hour: number; season: string },
-    map: boolean,
-    halfH: number,
-  ): number => {
+  const updateWeather = (seconds: number, sky: Sky, map: boolean, halfH: number): number => {
     const w = uniforms.weather;
     // A loaded game opens in the weather it has, rather than under a clear sky.
     const first = weatherAt === null && frame !== null;
@@ -1424,7 +1421,7 @@ export async function createThreeRenderer(
       const tOverlays = performance.now();
       if (overlays['picture']! && !map) {
         post ??= new PostEffects(renderer, scene, camera);
-        post.render(sky.season, uniforms.night.value, weather.overcast, camera.zoom, nearMap());
+        post.render(sky.bad ?? sky.season, uniforms.night.value, weather.overcast, camera.zoom, nearMap());
       } else renderer.render(scene, camera);
       const tEnd = performance.now();
       const info = (renderer as unknown as { info?: { render?: { drawCalls?: number; triangles?: number } } })

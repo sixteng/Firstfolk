@@ -1,0 +1,21 @@
+{
+  "name": "@game/merchant",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Merchant module: a travelling merchant visits the headquarters once a season and barters goods at a poor price.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@game/eras": "*",
+    "@game/pathfinding": "*",
+    "@game/production": "*",
+    "@game/raiders": "*",
+    "@game/roads": "*",
+    "@game/sim": "*",
+    "@game/time": "*",
+    "@game/trade": "*",
+    "@game/world": "*"
+  }
+}

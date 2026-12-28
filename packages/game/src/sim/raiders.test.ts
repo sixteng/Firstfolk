@@ -6,7 +6,7 @@ import { SimConsole } from '../console/simConsole';
 import { createGameSim, FOUND_AT_START } from './createGameSim';
 import { NORMAL_MAP, NORMAL_RULES, rulesConfig } from './mapSettings';
 import raidsSave from './saves/raids-before-wealth.json';
-import { checkSave, restoreGame, saveGame, SNAPSHOT_CLASSES, startGame, type SaveGame } from './saveGame';
+import { checkSave, restoreGame, saveGame, SNAPSHOT_CLASSES, startGame } from './saveGame';
 
 const flat = {
   id: 'flat',
@@ -297,7 +297,7 @@ describe('the New Game setting', () => {
 
   it('a save from when every raid changed the size of the next band goes on under today’s rules', () => {
     // From main 1757d5b: a Hamlet with a band of two on its way.
-    const back = restoreGame(structuredClone(raidsSave) as unknown as SaveGame);
+    const back = restoreGame(checkSave(structuredClone(raidsSave)).save!);
     expect(back.warnings).toEqual([]);
     expect(back.mode).toBe('state');
     expect(raiders(back.console).band!.raiders).toBe(2);

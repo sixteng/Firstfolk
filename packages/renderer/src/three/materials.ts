@@ -47,7 +47,11 @@ export function sharedUniforms() {
     /** Colour vegetation shifts towards with the season, and how far. */
     seasonColour: uniform(new THREE.Color(0xffffff)),
     seasonMix: uniform(0),
-    /** 0 no snow, 1 the whole map down to the snow cap's southern limit. */
+    /** 0..1: how far a dry summer has dried out the crops. */
+    parched: uniform(0),
+    /** 0..1: how deep a hard winter's snow lies on roofs and fields, and how far its ice reaches. Only with frost. */
+    deepSnow: uniform(0),
+    /** 0 no snow, 1 the whole map down to the snow cap's southern limit, above that further (a hard winter). */
     snowCover: uniform(0),
     /** Map depth (z) in world units, for latitude. */
     mapDepth: uniform(1),
@@ -77,6 +81,8 @@ export { BUILDING_WORKING };
 
 /** Warm orange of live fire's glow (linear). */
 export const FIRE_COLOUR = vec3(1.0, 0.46, 0.14);
+/** Crops and soil dried out (linear). */
+const PARCHED = vec3(0.56, 0.42, 0.15);
 /** What an idle fire's faces darken towards. */
 const EMBER_DARK = vec3(0.32, 0.12, 0.06);
 
@@ -244,15 +250,26 @@ export function modelMaterial(
     // Snow settles on what faces up, as far south as the terrain's snow reaches.
     // With frost, sloping roofs carry it in patches too: enough to look wintry, thin enough to tell them apart.
     const patches = smoothstep(-0.25, 0.3, mx_noise_float(positionWorld.xz.mul(2.7)));
-    const sloping = smoothstep(0.35, 0.6, normalWorld.y).mul(patches).mul(u.weather.frost).mul(0.6);
+    const deep = u.deepSnow.mul(u.weather.frost);
+    const sloping = smoothstep(0.35, 0.6, normalWorld.y)
+      .mul(max(patches, deep.mul(0.75)))
+      .mul(u.weather.frost)
+      .mul(deep.mul(0.4).add(0.6));
     const snow = max(smoothstep(0.55, 0.85, normalWorld.y), sloping)
       .mul(snowAt(u, mx_noise_float(positionWorld.xz.mul(1.1))))
-      .mul(smoothstep(0.08, 0.3, positionGeometry.y));
+      // Low things stand clear of it, except the bare fields in a hard winter.
+      .mul(
+        sways === 'field'
+          ? max(smoothstep(0.08, 0.3, positionGeometry.y), deep.mul(0.75))
+          : smoothstep(0.08, 0.3, positionGeometry.y),
+      );
     // Live fire that isn't burning (nobody in) dulls to embers.
     const cold = select(alight, float(0), fireAmount).mul(0.75);
     const base = mix(vertexColour.mul(g), EMBER_DARK, cold)
       .mul(float(1).sub(u.weather.wet.mul(0.18)))
       .toVar();
+    // A dry summer: the green of the crops goes to straw.
+    if (sways === 'field') base.assign(mix(base, PARCHED.mul(g), u.parched.mul(0.6)));
     // Rain on roofs: the sky shines in the wet, and drops splash.
     const top = smoothstep(0.35, 0.7, normalWorld.y).mul(smoothstep(0.25, 0.5, positionGeometry.y));
     if (!sways) {
@@ -535,6 +552,7 @@ export function waterMaterial(
   // Thin ice grows out from the shore where the winter's snow lies, never far: boats and fishers go on as ever.
   const cold = seasonSnow(u, mx_noise_float(xz.mul(1.1)))
     .mul(u.snowCover)
+    .mul(u.deepSnow.mul(0.4).add(1))
     .mul(u.weather.frost);
   const rim = below.add(mx_noise_float(xz.mul(0.8)).mul(0.07)).add(mx_noise_float(xz.mul(3.1)).mul(0.03));
   const ice = smoothstep(0.03, -0.03, rim.sub(cold.mul(0.24))).mul(smoothstep(0.02, 0.15, cold));

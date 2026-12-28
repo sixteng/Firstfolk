@@ -49,6 +49,29 @@ describe('weather calendar', () => {
     }
   });
 
+  it('has no rain in a dry summer and more snow in a hard winter, and shows neither before', () => {
+    const hours = { snow: 0, hardSnow: 0, normalRain: 0 };
+    for (let seed = 0; seed < 60; seed++) {
+      // Year 1's summer is days 8 to 15, its winter 24 to 31.
+      const inSeason = (name: string, bad: string) => (d: number) =>
+        seasonOf(d) === name ? bad : seasonOf(d);
+      for (let h = 8 * 24; h < 16 * 24; h++) {
+        const day = Math.floor(h / 24);
+        expect(['rain', 'storm']).not.toContain(
+          weatherOf(seed, day, h % 24, inSeason('summer', 'dry-summer')),
+        );
+        if (['rain', 'storm'].includes(weatherOf(seed, day, h % 24, seasonOf))) hours.normalRain++;
+      }
+      for (let h = 24 * 24; h < 32 * 24; h++) {
+        const day = Math.floor(h / 24);
+        if (weatherOf(seed, day, h % 24, seasonOf) === 'snow') hours.snow++;
+        if (weatherOf(seed, day, h % 24, inSeason('winter', 'hard-winter')) === 'snow') hours.hardSnow++;
+      }
+    }
+    expect(hours.normalRain).toBeGreaterThan(0);
+    expect(hours.hardSnow).toBeGreaterThan(1.6 * hours.snow);
+  });
+
   it('never changes back and forth within a few hours', () => {
     let last = '';
     let changes = 0;

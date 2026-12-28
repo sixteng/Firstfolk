@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@game/raiders": "*",
+    "@game/seasons": "*",
     "@game/sim": "*",
     "@game/time": "*",
     "@game/world": "*"

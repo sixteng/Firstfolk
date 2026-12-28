@@ -73,6 +73,11 @@ packages/
              seeded RNG, state hash, layered config, mod ordering. No dependencies.
   world/     Hex grid, 64×64 chunks, typed map layers, the World module.
   time/      Time module: calendar and the "wake me at tick N" scheduler.
+  seasons/   Seasons module: which years bring a dry summer (farms bring in less) or a
+             hard winter (homes burn more fuel, and keep more at hand). The map's seed
+             decides, and it tells only of seasons that have begun. The New Game switch
+             "Bad years" turns it off. All numbers are config. Console: `season`;
+             `view season dry-summer` shows how it looks.
   population/ Housing and population: pooled settlers per network, houses,
              growth, winter firewood, clothing, migration, porters. Provides Workforce.
              Rising needs (population.homeNeeds): plain homes take a town only so far
@@ -137,6 +142,14 @@ packages/
              hands (tools first), porters fetch the rest inside a depot's area, and
              elsewhere it is gone in `dropDays`. It also decides the blows in a fight (`blows.ts`).
              A New Game choice (off, year 3 or 4). All numbers are config. Console: `raid`, `raiders`.
+  merchant/  Travelling merchant module: from `firstYear` (3) a trader with a donkey
+             walks to the headquarters once a season, stays `stayDays` and leaves.
+             The seed picks two goods for sale and two they want; they take goods
+             worth `pricePercent` (200) of what they give, and bring at most `most` of
+             each. The player says how often they want a deal; porters carry both
+             ways, and what isn't there when the merchant packs up isn't traded. The
+             New Game switch "Travelling merchant" turns it off. All numbers are config
+             (`firstYear` 0 = no merchant). Console: `merchant`, `merchant-trade`.
   production/ Production module: data-driven goods, buildings and recipes, plus
              stand-ins (instant network, fixed worker pool) for testing it on
              its own. Data format: DATA_FORMAT.md.

@@ -10,6 +10,8 @@ export interface FrameTime {
   /** Day within the season, from 0. */
   day: number;
   daysPerSeason: number;
+  /** A bad season the game is in now: 'dry-summer' or 'hard-winter'. Never of one to come. */
+  bad?: string;
   /** Season names in order, for the weather of the days around this one. Left out, `season` counts for all. */
   seasons?: readonly string[];
 }
@@ -234,7 +236,7 @@ export interface ViewOverrides {
   construction: number | null;
   /** Hour of day 0..24, or null to follow the game clock. */
   hour: number | null;
-  /** Season name, or null to follow the game calendar. */
+  /** Season name, 'dry-summer' or 'hard-winter', or null to follow the game calendar. */
   season: string | null;
   /** Weather name (see weather.ts), or null to follow the map's own weather (see weatherCalendar.ts). */
   weather: string | null;

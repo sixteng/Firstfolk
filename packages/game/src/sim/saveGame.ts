@@ -2,7 +2,7 @@ import { CostField } from '@game/pathfinding';
 import type { ConfigLayer, EncodedState, SnapshotClasses } from '@game/sim';
 import { hashHex, SimConsole, type SimConsoleOptions } from '../console/simConsole';
 import { createGameSim, type GameMod, type GameSim } from './createGameSim';
-import { difficultyConfig, isDifficulty, type Difficulty } from './difficulty';
+import { difficultyConfig, isDifficulty, startRules, type Difficulty } from './difficulty';
 import { optionalGameMods, optionalModsById, RETIRED_MODS } from './gameMods';
 import {
   encodeMapCode,
@@ -148,8 +148,9 @@ export function startGame(
     [...optionalModsById(setup.optionalMods ?? []), ...mods],
     [
       mapConfig(setup.map),
-      rulesConfig(setup.rules),
       difficultyConfig(setup.difficulty),
+      // After the difficulty: an old save's rules also switch off what a difficulty now sets.
+      rulesConfig({ ...startRules(setup.difficulty), ...setup.rules }),
       startedWithConfig(setup.startedWith),
     ],
   );
@@ -164,7 +165,7 @@ export function saveGame(setup: GameSetup, game: GameSim, console: SimConsole): 
     version: SAVE_VERSION,
     seed: setup.seed,
     map: { ...setup.map },
-    rules: rulesOf(setup.rules),
+    rules: rulesOf({ ...startRules(setup.difficulty), ...setup.rules }),
     ...(setup.difficulty && setup.difficulty !== 'normal' ? { difficulty: setup.difficulty } : {}),
     ...(setup.optionalMods?.length ? { optionalMods: [...setup.optionalMods] } : {}),
     startedWith: startedWithOf(game),
@@ -289,12 +290,18 @@ export function checkSave(value: unknown): { save: SaveGame | null; problem: str
   // One from before everyone ate keeps its old food rules: its farms were never meant to feed everyone.
   // One from before food went bad in depots keeps its stores: its larders were filled to last.
   // One from before homes had rising needs keeps its homes as they were.
+  // One from before bad years has none: nobody laid in stores for them.
+  // One from before the merchant never sees one.
+  // One from before the cold had its own pace keeps the one pace for cold and hunger.
   // One from before the raiders never meets them: it had no word of them, and no soldiers to train.
   v['rules'] = {
     borders: false,
     everyoneEats: false,
     storesSpoil: false,
     risingNeeds: false,
+    badYears: false,
+    merchant: false,
+    coldDrivesOut: false,
     raiders: 'off',
     ...rules,
   };
