@@ -73,6 +73,11 @@ packages/
              seeded RNG, state hash, layered config, mod ordering. No dependencies.
   world/     Hex grid, 64×64 chunks, typed map layers, the World module.
   time/      Time module: calendar and the "wake me at tick N" scheduler.
+  seasons/   Seasons module: which years bring a dry summer (farms bring in less) or a
+             hard winter (homes burn more fuel, and keep more at hand). The map's seed
+             decides, and it tells only of seasons that have begun. The New Game switch
+             "Bad years" turns it off. All numbers are config. Console: `season`;
+             `view season dry-summer` shows how it looks.
   population/ Housing and population: pooled settlers per network, houses,
              growth, winter firewood, clothing, migration, porters. Provides Workforce.
              Rising needs (population.homeNeeds): plain homes take a town only so far
