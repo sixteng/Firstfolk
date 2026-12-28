@@ -485,6 +485,16 @@ export const resourcesModule = defineModule<ResourcesState, ResourcesConfig>({
         });
         return cycles;
       },
+      tiles(resource, col, row) {
+        const source = s.sources.get(resource);
+        if (!source) return 0;
+        const season = ctx.service('time').date().seasonName;
+        let n = 0;
+        f.around(col, row, source.reach, (x, y) => {
+          if (f.workable(source, x, y, season)) n++;
+        });
+        return n;
+      },
       facing(resource, col, row) {
         const source = s.sources.get(resource);
         if (source?.kind !== 'deposit' && source?.kind !== 'fish') return null;

@@ -12,16 +12,18 @@ import {
   type ModuleContext,
 } from '@game/sim';
 import {
+  CHUNK_SIZE,
   FOOTPRINT_LAYER,
   FOOTPRINT_WALL,
   hexDistance,
+  offsetSteps,
   offsetToAxial,
   type DenseLayerWriter,
 } from '@game/world';
 
 /** Map layer of land ownership: 0 = nobody's, else the owner's player number + 1. */
 export const TERRITORY_LAYER = 'territory';
-/** The layer value of the one player there is today. */
+/** The layer value of the player's land. Other people's is above it: they hold land through `LandService.stake`. */
 export const PLAYER = 1;
 /** Building type of a guard tower, for build rules and `production.siteCosts`. */
 const TOWER = 'guard-tower';
@@ -84,6 +86,12 @@ export interface LandService {
    * the land back, so it does not fall to ruin itself.
    */
   giveUp(site: number, gone?: boolean): void;
+  /** Whose land a tile is: 0 = nobody's, 1 = the player's, above that other people's. */
+  ownerAt(col: number, row: number): number;
+  /** Someone who is not the player (`owner` above 1) holds the land within `radius` tiles of a tile, as far as it is free. */
+  stake(owner: number, col: number, row: number, radius: number): void;
+  /** They hold it no longer. */
+  unstake(owner: number, col: number, row: number): void;
 }
 
 declare module '@game/sim' {
@@ -125,6 +133,8 @@ export interface TerritoryState {
   outposts?: { site: number; col: number; row: number }[];
   /** Other modules' buildings that hold land, or did and still stand. Absent until the first. */
   forts?: { site: number; col: number; row: number; radius: number; holding: number }[];
+  /** Where other people hold land, in the order they came to. Absent until the first. */
+  stakes?: { owner: number; col: number; row: number; radius: number }[];
   /**
    * Buildings on lost land, in the order lost: tile, the time of day it was
    * lost and the dawns since.
@@ -172,11 +182,25 @@ function claimed(s: TerritoryState, ctx: Ctx, col: number, row: number): boolean
   return false;
 }
 
+/** Whose a tile is once one of its owner's claims is gone: still theirs under another, else whoever else claims it. */
+function heir(s: TerritoryState, ctx: Ctx, col: number, row: number, owner: number): number {
+  const stakes = s.stakes?.filter((x) => within(col, row, x.col, x.row, x.radius)) ?? [];
+  if (stakes.some((x) => x.owner === owner)) return owner;
+  if (claimed(s, ctx, col, row)) return PLAYER;
+  return stakes[0]?.owner ?? 0;
+}
+
 /** Take what nobody owns yet within `radius`: the first claim on a tile keeps it. */
-function claim(s: TerritoryState, ctx: Ctx, col: number, row: number, radius: number): void {
+function claim(s: TerritoryState, ctx: Ctx, col: number, row: number, radius: number, owner = PLAYER): void {
+  landChanged(s);
   eachWithin(ctx, col, row, radius, (c, r) => {
-    if (s.owner.get(c, r) === 0) s.owner.set(c, r, PLAYER);
+    if (s.owner.get(c, r) === 0) s.owner.set(c, r, owner);
   });
+  if (owner === PLAYER) regain(s, ctx);
+}
+
+/** Buildings on lost land that is the player's again go on. */
+function regain(s: TerritoryState, ctx: Ctx): void {
   for (let i = s.lostCol.length - 1; i >= 0; i--) {
     const at = { col: s.lostCol[i]!, row: s.lostRow[i]! };
     if (s.owner.get(at.col, at.row) !== PLAYER) continue;
@@ -185,12 +209,22 @@ function claim(s: TerritoryState, ctx: Ctx, col: number, row: number, radius: nu
   }
 }
 
-/** A tower no longer holds land: the tiles no other claim covers are nobody's, and what stands there stops. */
-function release(s: TerritoryState, ctx: Ctx, col: number, row: number, radius: number): void {
+/** A tower no longer holds land: the tiles no other claim covers are nobody's, and what the player has there stops. */
+function release(
+  s: TerritoryState,
+  ctx: Ctx,
+  col: number,
+  row: number,
+  radius: number,
+  owner = PLAYER,
+): void {
+  landChanged(s);
   eachWithin(ctx, col, row, radius, (c, r) => {
-    if (s.owner.get(c, r) !== PLAYER || claimed(s, ctx, c, r)) return;
-    s.owner.set(c, r, 0);
-    if (!isCentre(s.footprint.get(c, r))) return;
+    if (s.owner.get(c, r) !== owner) return;
+    const next = heir(s, ctx, c, r, owner);
+    if (next === owner) return;
+    s.owner.set(c, r, next);
+    if (owner !== PLAYER || !isCentre(s.footprint.get(c, r))) return;
     // A finished tower can always be manned again: it stays, and wins its land back.
     if (s.site.some((site, p) => site >= 0 && s.built[p] && s.col[p] === c && s.row[p] === r)) return;
     if (s.forts?.some((f) => f.col === c && f.row === r)) return;
@@ -200,6 +234,44 @@ function release(s: TerritoryState, ctx: Ctx, col: number, row: number, radius: 
     s.lostDawns.push(0);
     ctx.emit('territory/lost', { col: c, row: r });
   });
+  if (owner !== PLAYER) regain(s, ctx);
+}
+
+/** The land's outline per owner, worked out from who owns each tile. View only, so it is kept outside the state. */
+const outlines = new WeakMap<TerritoryState, TerritorySnapshot['borders']>();
+const landChanged = (s: TerritoryState) => outlines.delete(s);
+
+/** Every side of an owned tile with someone else's (or nobody's) land beyond it. */
+function bordersOf(s: TerritoryState, ctx: Ctx): TerritorySnapshot['borders'] {
+  let out = outlines.get(s);
+  if (!out) {
+    const edges = new Map<number, number[]>();
+    const { size, layers } = ctx.service('world');
+    for (let i = 0; i < size.widthChunks * size.heightChunks; i++) {
+      const chunk = s.owner.chunk(i);
+      if (!chunk) continue;
+      const col0 = (i % size.widthChunks) * CHUNK_SIZE;
+      const row0 = Math.floor(i / size.widthChunks) * CHUNK_SIZE;
+      chunk.forEach((owner, k) => {
+        if (owner === 0) return;
+        const col = col0 + (k % CHUNK_SIZE);
+        const row = row0 + Math.floor(k / CHUNK_SIZE);
+        offsetSteps(row).forEach(([dc, dr], dir) => {
+          const on = layers.inBounds(col + dc, row + dr);
+          if (on && s.owner.get(col + dc, row + dr) === owner) return;
+          const list = edges.get(owner);
+          if (list) list.push(col, row, dir);
+          else edges.set(owner, [col, row, dir]);
+        });
+      });
+    }
+    out = [...edges.keys()]
+      .sort((a, b) => a - b)
+      .map((owner) => ({ owner, edges: Int32Array.from(edges.get(owner)!) }));
+    outlines.set(s, out);
+  }
+  // Copies: the snapshot's arrays are handed over to the page.
+  return out.map((b) => ({ owner: b.owner, edges: b.edges.slice() }));
 }
 
 function forgetLost(s: TerritoryState, i: number): void {
@@ -349,6 +421,8 @@ export interface TerritorySnapshot {
   enabled: boolean;
   /** Where land is claimed: the HQ first, then the outposts, then watchtowers and guard towers that hold theirs. */
   claims: { col: number; row: number; radius: number }[];
+  /** The outline of each owner's land (1 = the player): tile and side (as `offsetSteps`) of every edge, three numbers each. */
+  borders: { owner: number; edges: Int32Array }[];
   towers: GuardTowerSnapshot[];
   /** Buildings on lost land, and the days (rounded up) before they fall to ruin. */
   lost: { col: number; row: number; daysLeft: number }[];
@@ -394,7 +468,17 @@ function snapshotOf(s: TerritoryState, ctx: Ctx): TerritorySnapshot {
     row: s.lostRow[i]!,
     daysLeft: Math.max(1, ruinDays - daysLost(s, i, tickOfDay)),
   }));
-  return { enabled, claims, towers, lost, hqRadius, outpostRadius, towerRadius, towerMaxGuards };
+  return {
+    enabled,
+    claims,
+    borders: bordersOf(s, ctx),
+    towers,
+    lost,
+    hqRadius,
+    outpostRadius,
+    towerRadius,
+    towerMaxGuards,
+  };
 }
 
 /**
@@ -450,7 +534,8 @@ export const territoryModule = defineModule<TerritoryState, TerritoryConfig>({
         const owner = s.owner.get(col, row);
         if (owner === PLAYER) return null;
         // A founding party settles on land nobody owns.
-        const settles = owner === 0 && kind === 'depot' && ctx.config.outposts.includes(type ?? '');
+        if (owner !== 0) return 'their-land';
+        const settles = kind === 'depot' && ctx.config.outposts.includes(type ?? '');
         return settles ? null : 'not-your-land';
       },
     });
@@ -477,6 +562,18 @@ export const territoryModule = defineModule<TerritoryState, TerritoryConfig>({
         if (!f.holding) return;
         f.holding = 0;
         release(s, ctx, f.col, f.row, f.radius);
+      },
+      ownerAt: (col, row) => (ctx.service('world').layers.inBounds(col, row) ? s.owner.get(col, row) : 0),
+      stake(owner, col, row, radius) {
+        if (owner <= PLAYER) throw new Error('land: only others stake land');
+        (s.stakes ??= []).push({ owner, col, row, radius });
+        claim(s, ctx, col, row, radius, owner);
+      },
+      unstake(owner, col, row) {
+        const x = s.stakes?.find((o) => o.owner === owner && o.col === col && o.row === row);
+        if (!x) return;
+        s.stakes = s.stakes!.filter((o) => o !== x);
+        release(s, ctx, col, row, x.radius, owner);
       },
     } satisfies LandService,
   }),
@@ -607,7 +704,7 @@ export const territoryModule = defineModule<TerritoryState, TerritoryConfig>({
       },
     },
     'tile-owner': {
-      help: "Whose land a tile is: 0 = nobody's, 1 = yours",
+      help: "Whose land a tile is: 0 = nobody's, 1 = yours, 2 = the neighbours'",
       usage: '<col> <row>',
       run(s, args, ctx) {
         maxArgs(args, 2);
@@ -656,6 +753,11 @@ export const territoryModule = defineModule<TerritoryState, TerritoryConfig>({
     if (s.forts) {
       h.string('forts').u32(s.forts.length);
       for (const f of s.forts) h.i32(f.site).i32(f.col).i32(f.row).i32(f.radius).i32(f.holding);
+    }
+    // Only games where other people have held land.
+    if (s.stakes) {
+      h.string('stakes').u32(s.stakes.length);
+      for (const x of s.stakes) h.i32(x.owner).i32(x.col).i32(x.row).i32(x.radius);
     }
   },
 

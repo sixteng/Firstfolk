@@ -401,6 +401,7 @@ function campGround(ctx: Ctx, at: Offset, ground: ReadonlySet<number>): boolean 
     layers.inBounds(t.col, t.row) &&
     ground.has(terrain.get(t.col, t.row)) &&
     footprint.get(t.col, t.row) === 0 &&
+    ctx.service('land').ownerAt(t.col, t.row) === 0 &&
     Math.abs(height.get(t.col, t.row) - height.get(at.col, at.row)) <= ctx.config.campSlope;
   if (!fits(at)) return false;
   for (let dir = 0; dir < 6; dir++) if (!fits(neighbor(at.col, at.row, dir))) return false;
@@ -1126,6 +1127,7 @@ export const raidersModule = defineModule<RaidersState, RaidersConfig>({
     world.addBuildVeto({
       id: 'raiders/camp',
       priority: 95,
+      anyone: true,
       check: (col, row) =>
         s.camp && apart(s.camp, { col, row }) <= ctx.config.campRadius ? 'raider-camp' : null,
     });

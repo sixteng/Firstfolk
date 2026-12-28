@@ -37,6 +37,159 @@
         { "good": "planks", "value": 1, "most": 16, "sells": 0, "wants": 2 }
       ]
     },
+    "rivals": {
+      "enabled": false,
+      "fromYear": 3,
+      "toYear": 5,
+      "lookAgainDays": 8,
+      "searchRadius": 150,
+      "searchStep": 6,
+      "searchPerTick": 3,
+      "gap": 24,
+      "farCost": 1,
+      "maxWalk": 300,
+      "worth": [
+        { "deposit": "stone", "percent": 50, "cap": 300 },
+        { "deposit": "coal", "percent": 40, "cap": 300 },
+        { "deposit": "iron-ore", "percent": 40, "cap": 200 },
+        { "deposit": "salt", "percent": 40, "cap": 100 },
+        { "deposit": "clay", "percent": 10, "cap": 100 }
+      ],
+      "must": [{ "deposit": "stone", "amount": 100 }],
+      "depositReach": 40,
+      "minRoom": 35,
+      "minFields": 8,
+      "minWater": 6,
+      "minTrees": 5,
+      "tiePercent": 75,
+      "people": 20,
+      "goods": [
+        { "good": "planks", "amount": 40 },
+        { "good": "stone", "amount": 24 },
+        { "good": "logs", "amount": 10 },
+        { "good": "bread", "amount": 60 },
+        { "good": "fish", "amount": 30 },
+        { "good": "firewood", "amount": 50 },
+        { "good": "tools", "amount": 8 },
+        { "good": "wooden-tools", "amount": 6 }
+      ],
+      "leanings": [
+        {
+          "id": "trade",
+          "chance": 1,
+          "goals": [
+            { "good": "cloth", "percent": 200 },
+            { "good": "preserved-food", "percent": 200 }
+          ],
+          "towers": 5,
+          "landTowers": 0
+        },
+        {
+          "id": "land",
+          "chance": 1,
+          "goals": [{ "good": "stone", "percent": 150 }],
+          "towers": 7,
+          "landTowers": 3
+        },
+        {
+          "id": "weapons",
+          "chance": 1,
+          "goals": [
+            { "good": "weapons", "percent": 300 },
+            { "good": "iron", "percent": 150 }
+          ],
+          "towers": 5,
+          "landTowers": 0
+        }
+      ],
+      "homeRadius": 14,
+      "towerRadius": 9,
+      "seekRadius": 60,
+      "seekLeast": 40,
+      "seeks": [
+        { "resource": "stone-deposit", "deposit": "stone" },
+        { "resource": "coal-seam", "deposit": "coal" },
+        { "resource": "ore-seam", "deposit": "iron-ore" },
+        { "resource": "salt-deposit", "deposit": "salt" }
+      ],
+      "workplaces": [
+        { "building": "woodcutter", "peoplePer": 6 },
+        { "building": "sawmill", "peoplePer": 30 },
+        { "building": "quarry", "peoplePer": 40 },
+        { "building": "fisher", "peoplePer": 4 },
+        { "building": "farm", "peoplePer": 12 },
+        { "building": "mill", "peoplePer": 40 },
+        { "building": "well", "peoplePer": 40 },
+        { "building": "bakery", "peoplePer": 40 },
+        { "building": "coal-mine", "peoplePer": 40 },
+        { "building": "charcoal-burner", "peoplePer": 40 },
+        { "building": "iron-mine", "peoplePer": 40 },
+        { "building": "smelter", "peoplePer": 60 },
+        { "building": "toolsmith", "peoplePer": 80 },
+        { "building": "woodworker", "peoplePer": 80 },
+        { "building": "sheep-farm", "peoplePer": 30 },
+        { "building": "weaver", "peoplePer": 60 },
+        { "building": "salt-works", "peoplePer": 60 },
+        { "building": "smokehouse", "peoplePer": 60 },
+        { "building": "weaponsmith", "peoplePer": 80 }
+      ],
+      "goals": [
+        { "goods": ["fish", "bread"], "perTen": 20, "least": 10, "weight": 100 },
+        { "goods": ["planks"], "perTen": 6, "least": 14, "weight": 90 },
+        { "goods": ["stone"], "perTen": 4, "least": 12, "weight": 80 },
+        { "goods": ["firewood", "coal", "charcoal"], "perTen": 25, "least": 15, "weight": 85 },
+        { "goods": ["tools", "wooden-tools"], "perTen": 2, "least": 2, "weight": 60 },
+        { "goods": ["preserved-food"], "perTen": 3, "least": 0, "weight": 20 },
+        { "goods": ["cloth"], "perTen": 2, "least": 0, "weight": 20 },
+        { "goods": ["iron"], "perTen": 2, "least": 0, "weight": 20 },
+        { "goods": ["weapons"], "perTen": 2, "least": 0, "weight": 15 },
+        { "goods": ["logs"], "perTen": 4, "least": 8, "weight": 75, "between": true },
+        { "goods": ["wheat"], "perTen": 24, "least": 10, "weight": 95, "between": true },
+        { "goods": ["flour"], "perTen": 5, "least": 4, "weight": 92, "between": true },
+        { "goods": ["water"], "perTen": 5, "least": 4, "weight": 50, "between": true },
+        { "goods": ["iron-ore"], "perTen": 3, "least": 2, "weight": 20, "between": true },
+        { "goods": ["wool"], "perTen": 3, "least": 2, "weight": 18, "between": true },
+        { "goods": ["salt"], "perTen": 2, "least": 2, "weight": 18, "between": true },
+        { "goods": ["offcuts"], "perTen": 0, "least": 0, "weight": 1, "between": true }
+      ],
+      "houseCost": [{ "good": "planks", "amount": 2 }],
+      "towerCost": [
+        { "good": "planks", "amount": 2 },
+        { "good": "stone", "amount": 1 }
+      ],
+      "houseTicks": 240,
+      "towerTicks": 240,
+      "houseRoom": 6,
+      "builders": 2,
+      "handsPercent": 60,
+      "workPercent": 75,
+      "tools": [
+        { "good": "tools", "ticks": 24000 },
+        { "good": "wooden-tools", "ticks": 7200 }
+      ],
+      "bareHandsPercent": 40,
+      "food": ["fish", "bread", "meat", "preserved-food"],
+      "mealDays": 8,
+      "heatPerHead": 25,
+      "coldSeason": "winter",
+      "fuels": [
+        { "good": "firewood", "heat": 100 },
+        { "good": "charcoal", "heat": 250 },
+        { "good": "coal", "heat": 300 }
+      ],
+      "graceDays": 3,
+      "hungryLeavePercent": 5,
+      "coldLeavePercent": 15,
+      "growFlat": 10,
+      "growPerHead": 1,
+      "growFoodDays": 12,
+      "mostPeople": 70,
+      "leastPeople": 6,
+      "idleDays": 16,
+      "profile": "porter",
+      "walkers": 6,
+      "walkTicks": 7
+    },
     "world": {
       "widthChunks": 128,
       "heightChunks": 128,

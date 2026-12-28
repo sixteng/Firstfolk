@@ -179,6 +179,8 @@ export interface ResourceService {
    * runs out for good (a deposit). Null for one that never does.
    */
   left?(resource: string, col: number, row: number): number | null;
+  /** Optional: how many tiles in reach of (col, row) could be worked right now, to compare places by. */
+  tiles?(resource: string, col: number, row: number): number;
   /**
    * Optional: the tile a building at (col, row) working this resource should
    * face: the nearest deposit or water in its reach, whatever the season. Null

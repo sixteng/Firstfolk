@@ -26,6 +26,7 @@ import { Entities, tileHash } from './entities';
 import { Lighting, skyAt, type Sky } from './lighting';
 import { LifeEffects } from './lifeEffects';
 import { Borders } from './borders';
+import { Flags } from './flags';
 import { LogisticsMap, type MineralMark } from './logisticsMap';
 import {
   FLAG_LAND,
@@ -1055,6 +1056,7 @@ export async function createThreeRenderer(
   );
   const logisticsMap = new LogisticsMap(scene);
   const borders = new Borders(scene, (x, z) => groundAt(x, z) ?? 0);
+  const flags = new Flags(scene, (x, z) => groundAt(x, z) ?? 0);
   const highlights = createHighlights(scene, HEX_RADIUS, (x, z) => groundAt(x, z) ?? 0);
   /** The highlights shown, and the ground they were laid on: laid again when chunks arrive. */
   let shownHighlights: readonly Highlight[] = [];
@@ -1248,7 +1250,8 @@ export async function createThreeRenderer(
       frame = snapshot;
       const now = animClock();
       entities.update(snapshot, now);
-      borders.set(snapshot.claims ?? []);
+      borders.set(snapshot.borders ?? []);
+      flags.set(snapshot.buildings ?? []);
       logisticsMap.track(entities.walkerPositions(now));
       const world = snapshot.world;
       if (!world) return;
@@ -1406,6 +1409,7 @@ export async function createThreeRenderer(
       const pixel = VIEW_HEIGHT / camera.zoom / Math.max(1, canvas.clientHeight);
       const goods = frame?.goods ?? [];
       borders.draw(!map, groundVersion);
+      flags.draw(!map, groundVersion);
       logisticsMap.draw(
         frame,
         map ? entities.walkerPositions(now) : [],
@@ -1582,6 +1586,7 @@ export async function createThreeRenderer(
       life.dispose();
       logisticsMap.dispose();
       borders.dispose();
+      flags.dispose();
       lighting.dispose();
       library.dispose();
       highlights.dispose();
