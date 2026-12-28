@@ -54,6 +54,8 @@ export interface NetworkService {
    * marked First gets one of those goods until it has them.
    */
   ahead?(site: number, on: boolean): void;
+  /** Did the player mark a site First? */
+  isFirst?(site: number): boolean;
   /** Optional: units of a good a site asked for and nobody is bringing yet. */
   waiting?(site: number, good: string): number;
   /**
@@ -95,7 +97,8 @@ export interface WorkforceService {
   /**
    * Ask for up to `count` workers for a site. Returns how many were given.
    * With `first`, those it didn't get are kept for it: until it asks again or
-   * releases, free settlers go to no other site of the network.
+   * releases, free settlers go to no other site of the network, except to one
+   * marked First, or that began to wait like this earlier.
    */
   claim(site: number, count: number, first?: boolean): number;
   /**

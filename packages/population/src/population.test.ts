@@ -172,6 +172,35 @@ describe('population pool', () => {
     expect(t.workforce.claim(other, 4)).toBe(4);
   });
 
+  it('gives the next free settler to the site that began waiting first, or is marked First', () => {
+    const next = (marked?: 'party' | 'barracks') => {
+      const t = makeSim({ population: { start: { settlers: 8, quarters: 10, clothed: true } } });
+      t.run('population/found', { col: 5, row: 5 });
+      // The site with the lower id is the one that starts later.
+      const [work, barracks, party] = [t.site(1, 1), t.site(2, 2), t.site(3, 3)];
+      const { network } = t.sim.stateOf<{ network: NetworkService }>('probe');
+      network.isFirst = (site) => site === { party, barracks, none: -1 }[marked ?? 'none'];
+      expect(t.workforce.claim(work, 8)).toBe(8);
+      expect(t.workforce.claim(party, 1, true)).toBe(0);
+      t.steps(1);
+      expect(t.workforce.claim(barracks, 1, true)).toBe(0);
+      t.steps(1);
+      t.workforce.release(work, 1);
+      // Whoever asks first now, only one of them gets it.
+      const got = {
+        barracks: t.workforce.claim(barracks, 1, true),
+        party: t.workforce.claim(party, 1, true),
+      };
+      t.workforce.release(work, 1);
+      // The other one is next.
+      const later = got.party ? t.workforce.claim(barracks, 1, true) : t.workforce.claim(party, 1, true);
+      return { ...got, later };
+    };
+    expect(next()).toEqual({ barracks: 0, party: 1, later: 1 });
+    expect(next('party')).toEqual({ barracks: 0, party: 1, later: 1 });
+    expect(next('barracks')).toEqual({ barracks: 1, party: 0, later: 1 });
+  });
+
   it('a removed house no longer counts as a home', () => {
     const t = makeSim({ population: { start: { settlers: 4, quarters: 4, clothed: true } } });
     t.run('population/found', { col: 5, row: 5 });

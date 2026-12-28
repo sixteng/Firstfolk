@@ -333,6 +333,8 @@ export interface SiteRecord {
   unmet: number;
   /** Of those, how many the next free settlers are kept for (see `claim`). Absent when none. */
   first?: number;
+  /** The tick it began to wait for those. Absent when it doesn't, and in older saves until it asks again. */
+  firstSince?: number;
   /** It feeds its workers itself (see WorkforceService.feedsWorkers). Absent when not. */
   feeds?: boolean;
   /** Where the workplace is, -1 until efficiency is first asked. */
@@ -1288,6 +1290,18 @@ function takeBackFuel(
 }
 
 /**
+ * Of two sites that each want the next free settlers kept for them: does `a` go
+ * before `b`? The one marked First does, else the one that began to wait
+ * earlier. One of them always does, or each would keep the settlers from the other.
+ */
+function goesBefore(s: PopulationState, net: NetworkService, a: number, b: number): boolean {
+  const marked = (site: number) => net.isFirst?.(site) ?? false;
+  if (marked(a) !== marked(b)) return marked(a);
+  const since = (site: number) => s.sites.get(site)!.firstSince ?? Infinity;
+  return since(a) === since(b) ? a < b : since(a) < since(b);
+}
+
+/**
  * Who sleeps where, per house, given the people each network has to house.
  * Houses fill in id order. With rising needs the better homes fill first
  * (after the HQ and trading posts), so nobody lives in plain ones on the
@@ -2155,10 +2169,22 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
         const reserved = Math.max(0, porterFloor(s, rec.network, ctx) - p.porters);
         // Settlers another site was promised first.
         let kept = 0;
-        for (const r of s.sites.values()) if (r !== rec && r.network === rec.network) kept += r.first ?? 0;
+        for (const [other, r] of s.sites)
+          if (
+            r !== rec &&
+            r.network === rec.network &&
+            r.first &&
+            !(first && goesBefore(s, net, site, other))
+          )
+            kept += r.first;
         const given = Math.max(0, Math.min(count, free(p) - reserved - kept));
-        if (first && given < count) rec.first = count - given;
-        else if (first) delete rec.first;
+        if (first && given < count) {
+          rec.first = count - given;
+          rec.firstSince ??= ctx.tick;
+        } else if (first) {
+          delete rec.first;
+          delete rec.firstSince;
+        }
         rec.workers += given;
         rec.unmet = count - given;
         p.employed += given;
@@ -2173,6 +2199,7 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
         if (!rec) return;
         rec.unmet = 0;
         delete rec.first;
+        delete rec.firstSince;
         const n = Math.max(0, Math.min(count, rec.workers));
         rec.workers -= n;
         pool(s, rec.network).employed -= n;
@@ -2832,6 +2859,11 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
     const promised = sites.filter((site) => s.sites.get(site)!.first);
     if (promised.length > 0) h.string('promised').u32(promised.length);
     for (const site of promised) h.i32(site).i32(s.sites.get(site)!.first!);
+    const since = promised.filter((site) => s.sites.get(site)!.firstSince !== undefined);
+    if (since.length > 0) {
+      h.string('since');
+      for (const site of since) h.i32(site).i32(s.sites.get(site)!.firstSince!);
+    }
     // Only games that lost land.
     if (s.lost && s.lost.length > 0) {
       h.string('lost').u32(s.lost.length);

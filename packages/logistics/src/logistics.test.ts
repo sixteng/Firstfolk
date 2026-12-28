@@ -1116,6 +1116,7 @@ describe('logistics', () => {
       first(sim, 24, 32);
       run(sim, 1);
       expect(s.sFirst).toEqual([sites[0], sites[2], sites[3]]);
+      expect(sites.map((site) => net.isFirst!(site))).toEqual([true, false, true, true]);
       // A building that is gone or built frees its mark by itself.
       net.removeSite(sites[0]!);
       p(sim).built(sites[2]!);

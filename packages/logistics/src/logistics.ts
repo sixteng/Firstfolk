@@ -3351,6 +3351,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
         ahead(site, on) {
           if (s.sAlive[site] === 1) setAhead(s, site, on);
         },
+        isFirst: (site) => s.sFirst?.includes(site) ?? false,
         waiting(site, good) {
           const g = s.goodIndex.get(good);
           return s.rSite.reduce((n, x, i) => (x === site && s.rGood[i] === g ? n + s.rOpen[i]! : n), 0);
