@@ -142,6 +142,14 @@ packages/
              hands (tools first), porters fetch the rest inside a depot's area, and
              elsewhere it is gone in `dropDays`. It also decides the blows in a fight (`blows.ts`).
              A New Game choice (off, year 3 or 4). All numbers are config. Console: `raid`, `raiders`.
+  merchant/  Travelling merchant module: from `firstYear` (3) a trader with a donkey
+             walks to the headquarters once a season, stays `stayDays` and leaves.
+             The seed picks two goods for sale and two they want; they take goods
+             worth `pricePercent` (200) of what they give, and bring at most `most` of
+             each. The player says how often they want a deal; porters carry both
+             ways, and what isn't there when the merchant packs up isn't traded. The
+             New Game switch "Travelling merchant" turns it off. All numbers are config
+             (`firstYear` 0 = no merchant). Console: `merchant`, `merchant-trade`.
   production/ Production module: data-driven goods, buildings and recipes, plus
              stand-ins (instant network, fixed worker pool) for testing it on
              its own. Data format: DATA_FORMAT.md.

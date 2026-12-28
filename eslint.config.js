@@ -12,6 +12,7 @@ const SIM_CODE = [
   'packages/world/src/**',
   'packages/time/src/**',
   'packages/seasons/src/**',
+  'packages/merchant/src/**',
   'packages/production/src/**',
   'packages/pathfinding/src/**',
   'packages/logistics/src/**',

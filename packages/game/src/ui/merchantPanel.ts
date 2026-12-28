@@ -15,9 +15,11 @@ export const MERCHANT_CSS = `
 .merchant-sale .head { font-weight: 700; }
 .merchant-deal { font-size: 13px; white-space: nowrap; }
 .merchant-deal .times { display: flex; align-items: center; gap: 4px; }
+.merchant-deal .times input { width: 44px; }
 .merchant-deal .times button { padding: 2px 8px 3px; font-size: 13px; }
 .merchant-wants { display: grid; gap: 2px; font-size: 13px; margin: 2px 0 6px; }
-.merchant-wants > div { display: flex; justify-content: space-between; gap: 6px; }
+.merchant-wants > div { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.merchant-wants .dim { text-align: right; }
 `;
 
 type Trade = NonNullable<VisitSnapshot['trade']>;
@@ -129,7 +131,7 @@ export function merchantBody(trade: Trade, h: MerchantHelpers): Node[] {
             { class: 'dim' },
             [
               `in stock ${h.stock(w.good)}`,
-              ...(w.coming > 0 ? [`${w.coming} asked for`] : []),
+              ...(w.coming > 0 ? [`${w.coming} to bring`] : []),
               ...(w.here > 0 ? [`${w.here} brought`] : []),
             ].join(' · '),
           ),
