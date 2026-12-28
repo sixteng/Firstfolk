@@ -67,6 +67,29 @@ describe('bad years in the base game', () => {
     expect(back).toMatchObject({ mode: 'state', hash: save.hash, warnings: [] });
   });
 
+  it('cold drives people out faster than hunger, but not in older saves', () => {
+    const setup = { seed: 3, map: { ...NORMAL_MAP, size: 0 } };
+    const pace = (s: Parameters<typeof startGame>[0]) => {
+      const { config } = startGame(s).game.sim.options;
+      const layers = config!.map((l) => (l['population'] ?? {}) as Record<string, number>);
+      return ['leavePercent', 'coldLeavePercent'].map((k) => layers.reduce((v, l) => l[k] ?? v, 5));
+    };
+    expect(pace(setup)).toEqual([5, 15]);
+    expect(pace({ ...setup, difficulty: 'easy' })).toEqual([2, 6]);
+    expect(pace({ ...setup, difficulty: 'hard' })).toEqual([10, 25]);
+
+    // An older save has no word of it. Cold then goes at the pace of hunger, whatever the difficulty.
+    const made = startGame({ ...setup, difficulty: 'hard' });
+    const save = JSON.parse(
+      JSON.stringify(saveGame({ ...setup, difficulty: 'hard' }, made.game, made.console)),
+    );
+    expect(save.rules.coldDrivesOut).toBe(true);
+    delete save.rules.coldDrivesOut;
+    const old = checkSave(save).save!;
+    expect(old.rules).toMatchObject({ coldDrivesOut: false });
+    expect(pace(old)).toEqual([10, -1]);
+  });
+
   it('are the same after loading', () => {
     const setup = { seed: 3, map: { ...NORMAL_MAP, size: 0 }, rules: NORMAL_RULES };
     const made = startGame(setup);

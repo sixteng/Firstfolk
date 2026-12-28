@@ -123,12 +123,14 @@ export interface PopulationConfig {
   /**
    * Settlers leave over cold homes in winter and workplaces without food.
    * After `leaveGraceDays` shortage days in a row, `leavePercent` of those
-   * affected leave each day (at least `leaveMinPerDay`). They move to another
+   * affected leave each day (at least `leaveMinPerDay`). Those with a cold home
+   * go at `coldLeavePercent` instead, unless it is negative. They move to another
    * of the player's networks with room and no shortage first; porters go last.
    */
   leaving: boolean;
   leaveGraceDays: number;
   leavePercent: number;
+  coldLeavePercent: number;
   leaveMinPerDay: number;
   food: FoodConfig;
   reputation: ReputationConfig;
@@ -233,6 +235,7 @@ export const POPULATION_DEFAULTS: PopulationConfig = {
   leaving: true,
   leaveGraceDays: 3,
   leavePercent: 5,
+  coldLeavePercent: -1,
   leaveMinPerDay: 1,
   food: {
     depotMeals: false,
@@ -1776,14 +1779,15 @@ function dropHouse(s: PopulationState, r: HomeNeedsState, h: number, ctx: Ctx): 
  * Settlers leave over shortages. Per network, those affected are the
  * residents of cold homes once the network has been cold for the grace days,
  * the workers of workplaces hungry that long, and those the depots have had
- * nothing for that long. A share of them goes each
- * day: hungry workers first, then free settlers, then other workers; porters
+ * nothing for that long. A share of them goes each day, the cold at their own
+ * pace: hungry workers first, then free settlers, then other workers; porters
  * last. They move to another network with room and no shortage if there is
  * one; the rest leave the settlement, which costs it reputation.
  */
 function leave(s: PopulationState, ctx: Ctx): void {
   const cfg = ctx.config;
   const grace = cfg.leaveGraceDays;
+  const coldPercent = cfg.coldLeavePercent < 0 ? cfg.leavePercent : cfg.coldLeavePercent;
   let town = 0;
   for (const n of sortedKeys(s.nets)) if (n >= 0) town += s.nets.get(n)!.pop;
   for (const n of sortedKeys(s.nets)) {
@@ -1806,13 +1810,18 @@ function leave(s: PopulationState, ctx: Ctx): void {
     if ((p.unfedDays ?? 0) >= grace) hungry += p.unfed ?? 0;
     const affected = Math.min(p.pop, cold + hungry);
     if (affected === 0) continue;
-    const total = Math.min(
-      affected,
-      Math.max(cfg.leaveMinPerDay, Math.floor((affected * cfg.leavePercent) / 100)),
-    );
+    // Someone both cold and hungry counts once, as cold. The two parts add up before rounding.
+    const coldOnes = Math.min(cold, affected);
+    const share = coldOnes * coldPercent + (affected - coldOnes) * cfg.leavePercent;
+    const total = Math.min(affected, Math.max(cfg.leaveMinPerDay, Math.floor(share / 100)));
     const clothed = Math.floor((total * p.clothed) / Math.max(1, p.pop));
     const moved = moveOut(s, n, total, clothed, total, hungrySites, ctx);
-    const overCold = Math.floor(((total - moved) * cold) / (cold + hungry));
+    // What they left over, by how much each shortage drove out.
+    const byCold = cold * coldPercent;
+    const byBoth = byCold + hungry * cfg.leavePercent;
+    const overCold = Math.floor(
+      byBoth > 0 ? ((total - moved) * byCold) / byBoth : ((total - moved) * cold) / (cold + hungry),
+    );
     loseReputation(s, { cold: overCold, hungry: total - moved - overCold }, town, ctx);
     ctx.emit('population/left', {
       network: n,

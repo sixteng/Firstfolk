@@ -188,6 +188,12 @@ export interface GameRules {
   storesSpoil: boolean;
   /** From year 3 a year may bring a dry summer or a hard winter. A save from before them has it off. */
   badYears: boolean;
+  /**
+   * Cold homes drive people out at a pace of their own, faster than hunger.
+   * Always on in a new game (not a choice on the New Game screen); a save from
+   * before it keeps the one pace for both.
+   */
+  coldDrivesOut: boolean;
   /** When wild raiders settle near the borders, if they ever do. A save from before them has them off. */
   raiders: RaidersRule;
 }
@@ -228,6 +234,7 @@ export const NORMAL_RULES: GameRules = {
   spoilage: true,
   storesSpoil: true,
   badYears: true,
+  coldDrivesOut: true,
   raiders: 'year4',
 };
 
@@ -299,6 +306,7 @@ export function rulesConfig(rules: Partial<GameRules> | undefined): ConfigLayer 
       ...layer['population'],
       homeNeeds: { limits: [], limitsAfter: [], clothedPercent: [], goods: [] },
     };
+  if (!r.coldDrivesOut) layer['population'] = { ...layer['population'], coldLeavePercent: -1 };
   if (r.raiders !== NORMAL_RULES.raiders)
     layer['raiders'] = { startYear: RAIDERS_CHOICES.find((c) => c.id === r.raiders)!.startYear };
   return layer as ConfigLayer;

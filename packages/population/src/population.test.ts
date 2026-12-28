@@ -917,6 +917,65 @@ describe('leaving', () => {
     expect(t.state().leftTotal).toBe(2);
   });
 
+  it('cold has its own pace, added to hunger before rounding; left out, it goes at the pace of hunger', () => {
+    /** Who left after one day with all 20 in a cold home and `hungry` of them without food. */
+    const left = (hungry: number, leavePercent: number, coldLeavePercent?: number) => {
+      const t = makeSim({
+        population: {
+          start: { settlers: 20, quarters: 20, clothed: true },
+          firewoodBuffer: 0,
+          clothingFirewoodSaving: 0,
+          leaveGraceDays: 1,
+          leavePercent,
+          ...(coldLeavePercent === undefined ? {} : { coldLeavePercent }),
+        },
+      });
+      t.run('population/found', { col: 5, row: 5 });
+      if (hungry > 0) {
+        t.until(WINTER_START - 2);
+        const work = t.site(6, 6);
+        t.workforce.claim(work, hungry);
+        t.run('probe/hungry', { site: work, hungry: true });
+      }
+      t.until(WINTER_START + 1);
+      return t.state().leftTotal;
+    };
+    expect(left(0, 5)).toBe(1);
+    expect(left(0, 5, 25)).toBe(5);
+    expect(left(0, 5, 0)).toBe(1);
+    expect(left(0, 5, 100)).toBe(20);
+    // All 20 are cold, so the 4 hungry ones among them count once.
+    expect(left(4, 50, 25)).toBe(5);
+  });
+
+  it('the cold and the hungry add up before rounding, and each counts for its part of the loss', () => {
+    const t = makeSim({
+      population: {
+        start: { settlers: 20, quarters: 10, clothed: true },
+        levels: [{ capacity: 10, firewoodPerDay: 1000, upgradeCost: [] }],
+        firewoodBuffer: 10,
+        clothingFirewoodSaving: 0,
+        leaveGraceDays: 1,
+        leavePercent: 5,
+        coldLeavePercent: 25,
+        reputation: { lossPoints: 100, minTown: 1, healDays: 10 },
+      },
+      // Enough for one of the two homes.
+      stock: [{ good: 'firewood', amount: 10 }],
+    });
+    t.run('population/found', { col: 5, row: 5 });
+    t.run('population/placeHouse', { col: 9, row: 5 });
+    t.until(WINTER_START - 2);
+    const work = t.site(6, 6);
+    t.workforce.claim(work, 10);
+    t.run('probe/hungry', { site: work, hungry: true });
+    t.until(WINTER_START + 1);
+    expect(t.pool().shortHouses).toBe(1);
+    // 10 cold at 25% and 10 hungry at 5%: 2.5 + 0.5. Apart they would round down to 2.
+    expect(t.state().leftTotal).toBe(3);
+    expect(t.state().losses).toMatchObject([{ cold: 2, hungry: 1 }]);
+  });
+
   it('can be switched off', () => {
     const t = makeSim({
       population: {

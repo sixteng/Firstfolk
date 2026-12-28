@@ -21,9 +21,9 @@ export const DIFFICULTIES: readonly DifficultyOption[] = [
   {
     id: 'easy',
     label: 'Easy',
-    help: 'Plenty of food to start with. Settlers put up with shortages for 5 days, then 2% of those affected leave each day. People forget it within half a year. Deposits hold half as much again.',
+    help: 'Plenty of food to start with. Settlers put up with shortages for 5 days, then 2% of the hungry and 6% of the cold leave each day. People forget it within half a year. Deposits hold half as much again.',
     layer: {
-      population: { leaveGraceDays: 5, leavePercent: 2, reputation: { healDays: 16 } },
+      population: { leaveGraceDays: 5, leavePercent: 2, coldLeavePercent: 6, reputation: { healDays: 16 } },
       logistics: {
         startFood: [
           { good: 'bread', amount: 100 },
@@ -36,15 +36,15 @@ export const DIFFICULTIES: readonly DifficultyOption[] = [
   {
     id: 'normal',
     label: 'Normal',
-    help: 'Food for the first three weeks. Settlers put up with shortages for 3 days, then 5% of those affected leave each day. For a year, fewer newcomers come.',
+    help: 'Food for the first three weeks. Settlers put up with shortages for 3 days, then 5% of the hungry and 15% of the cold leave each day. For a year, fewer newcomers come.',
     layer: {},
   },
   {
     id: 'hard',
     label: 'Hard',
-    help: 'Little food to start with. Settlers put up with shortages for 2 days, then 10% of those affected leave each day. For a year and a half, fewer newcomers come. Deposits hold a quarter less.',
+    help: 'Little food to start with. Settlers put up with shortages for 2 days, then 10% of the hungry and 25% of the cold leave each day. For a year and a half, fewer newcomers come. Deposits hold a quarter less.',
     layer: {
-      population: { leaveGraceDays: 2, leavePercent: 10, reputation: { healDays: 48 } },
+      population: { leaveGraceDays: 2, leavePercent: 10, coldLeavePercent: 25, reputation: { healDays: 48 } },
       logistics: {
         startFood: [
           { good: 'bread', amount: 50 },

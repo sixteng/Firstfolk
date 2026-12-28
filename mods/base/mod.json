@@ -397,6 +397,7 @@
       "start": { "settlers": 20, "quarters": 20, "clothed": true },
       "constructHouses": true,
       "hqBuilders": 2,
+      "coldLeavePercent": 15,
       "levelMilestones": ["", "rank-hamlet", "rank-village"],
       "food": {
         "depotMeals": true,

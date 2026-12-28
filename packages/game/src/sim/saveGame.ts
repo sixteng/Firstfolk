@@ -148,8 +148,9 @@ export function startGame(
     [...optionalModsById(setup.optionalMods ?? []), ...mods],
     [
       mapConfig(setup.map),
-      rulesConfig({ ...startRules(setup.difficulty), ...setup.rules }),
       difficultyConfig(setup.difficulty),
+      // After the difficulty: an old save's rules also switch off what a difficulty now sets.
+      rulesConfig({ ...startRules(setup.difficulty), ...setup.rules }),
       startedWithConfig(setup.startedWith),
     ],
   );
@@ -290,6 +291,7 @@ export function checkSave(value: unknown): { save: SaveGame | null; problem: str
   // One from before food went bad in depots keeps its stores: its larders were filled to last.
   // One from before homes had rising needs keeps its homes as they were.
   // One from before bad years has none: nobody laid in stores for them.
+  // One from before the cold had its own pace keeps the one pace for cold and hunger.
   // One from before the raiders never meets them: it had no word of them, and no soldiers to train.
   v['rules'] = {
     borders: false,
@@ -297,6 +299,7 @@ export function checkSave(value: unknown): { save: SaveGame | null; problem: str
     storesSpoil: false,
     risingNeeds: false,
     badYears: false,
+    coldDrivesOut: false,
     raiders: 'off',
     ...rules,
   };
