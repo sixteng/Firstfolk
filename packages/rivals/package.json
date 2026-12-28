@@ -1,0 +1,19 @@
+{
+  "name": "@game/rivals",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Rivals module: other people settle within reach of the player, claim land and live off it.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@game/pathfinding": "*",
+    "@game/production": "*",
+    "@game/seasons": "*",
+    "@game/sim": "*",
+    "@game/territory": "*",
+    "@game/time": "*",
+    "@game/world": "*"
+  }
+}

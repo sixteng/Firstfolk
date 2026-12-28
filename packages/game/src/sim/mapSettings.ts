@@ -191,6 +191,11 @@ export interface GameRules {
   /** From year 3 a merchant comes once a season and barters. A save from before them has it off. */
   merchant: boolean;
   /**
+   * Other people settle on free land in years 3 to 5 and claim more of it. Off
+   * unless the player picks it, until they can be dealt with. Needs borders.
+   */
+  neighbour: boolean;
+  /**
    * Cold homes drive people out at a pace of their own, faster than hunger.
    * Always on in a new game (not a choice on the New Game screen); a save from
    * before it keeps the one pace for both.
@@ -237,6 +242,7 @@ export const NORMAL_RULES: GameRules = {
   storesSpoil: true,
   badYears: true,
   merchant: true,
+  neighbour: false,
   coldDrivesOut: true,
   raiders: 'year4',
 };
@@ -279,6 +285,11 @@ export const RULE_OPTIONS: readonly RuleOption[] = [
     label: 'Travelling merchant',
     help: 'From year 3 a merchant comes to the headquarters once each season and trades goods for goods. Off: nobody comes.',
   },
+  {
+    key: 'neighbour',
+    label: 'Neighbours (early version)',
+    help: 'Other people may settle on free land and claim more of it. You cannot trade or fight with them yet. Needs borders.',
+  },
 ];
 
 /** Rules with anything missing filled in from the normal ones (older saves have none). */
@@ -298,6 +309,7 @@ export function rulesConfig(rules: Partial<GameRules> | undefined): ConfigLayer 
   if (!r.surfaceHints) layer['world'] = { surfaceHintPercent: 0 };
   if (!r.badYears) layer['seasons'] = { firstYear: 0 };
   if (!r.merchant) layer['merchant'] = { firstYear: 0 };
+  if (r.neighbour) layer['rivals'] = { enabled: true };
   if (!r.borders) layer['territory'] = { enabled: false };
   if (!r.spoilage) layer['production'] = { spoilage: false };
   if (!r.storesSpoil) layer['production'] = { ...layer['production'], storesSpoil: false };

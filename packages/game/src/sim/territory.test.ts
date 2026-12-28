@@ -1,5 +1,6 @@
 import type { ConfigLayer } from '@game/sim';
-import type { TerritorySnapshot } from '@game/territory';
+import type { LandService, TerritorySnapshot } from '@game/territory';
+import { offsetSteps } from '@game/world';
 import { describe, expect, it } from 'vitest';
 import { SimConsole } from '../console/simConsole';
 import { createGameSim, FOUND_AT_START } from './createGameSim';
@@ -64,6 +65,62 @@ function settle(c: SimConsole, depot: Tile) {
   const cutter = spot(c, 'building:woodcutter', depot);
   c.exec(`place woodcutter ${cutter.col} ${cutter.row}; step 60`);
 }
+
+describe('borders between two owners', () => {
+  const service = (c: SimConsole) =>
+    (c.sim as unknown as { services: Map<string, LandService> }).services.get('land')!;
+
+  it('the first claim keeps a tile; given up, it goes to whoever else claims it', () => {
+    const { c, hq } = start();
+    const at = spot(c, 'building:guard-tower', { col: hq.col + 6, row: hq.row }, 1);
+    // Theirs reaches into the HQ's land, and what the tower would have won.
+    const them = { col: hq.col + 16, row: hq.row };
+    service(c).stake(2, them.col, them.row, 8);
+    expect(owner(c, { col: hq.col + 8, row: hq.row })).toBe(1);
+    expect(owner(c, { col: hq.col + 9, row: hq.row })).toBe(2);
+    expect(reason(c, 'house', { col: hq.col + 9, row: hq.row })).toBe('their-land');
+    c.exec(`guard-tower ${at.col} ${at.row}; step 21`);
+    expect(land(c).towers).toMatchObject([{ holding: true }]);
+    expect(owner(c, { col: hq.col + 9, row: hq.row })).toBe(2);
+
+    // Each has a border of their own.
+    expect(land(c).borders.map((b) => b.owner)).toEqual([1, 2]);
+    // They go: the tower, which claimed the same ground, has it now.
+    service(c).unstake(2, them.col, them.row);
+    expect(owner(c, { col: hq.col + 9, row: hq.row })).toBe(1);
+    expect(land(c).borders.map((b) => b.owner)).toEqual([1]);
+    // And the other way round: they claim it too, and get it once the tower has no guard.
+    service(c).stake(2, them.col, them.row, 8);
+    expect(owner(c, { col: hq.col + 9, row: hq.row })).toBe(1);
+    c.exec('guards 0 0; step 21');
+    expect(owner(c, { col: hq.col + 9, row: hq.row })).toBe(2);
+  });
+
+  it('a building on land that went to someone else falls to ruin', () => {
+    const { c, hq, depot } = outpost();
+    settle(c, depot);
+    service(c).stake(2, hq.col + 16, hq.row, 8);
+    c.exec('guards 0 0; step 21');
+    expect(owner(c, depot)).toBe(2);
+    expect(land(c).lost.length).toBeGreaterThan(0);
+    c.exec(`step ${4 * DAY}`);
+    expect(ask(c, 'depots')).toHaveLength(1);
+  });
+
+  it('the outline follows who owns each tile', () => {
+    const { c, hq } = start();
+    service(c).stake(2, hq.col + 16, hq.row, 8);
+    for (const { owner: who, edges } of land(c).borders)
+      for (let i = 0; i < edges.length; i += 3) {
+        const [col, row, side] = [edges[i]!, edges[i + 1]!, edges[i + 2]!];
+        const [dc, dr] = offsetSteps(row)[side]!;
+        expect(owner(c, { col, row })).toBe(who);
+        expect(owner(c, { col: col + dc, row: row + dr })).not.toBe(who);
+      }
+    // Round 8 steps of land: 6 sides of 8 tiles with 2 edges each, and one more at each corner.
+    expect(land(c).borders[0]!.edges.length / 3).toBe(6 * (2 * 8 + 1));
+  });
+});
 
 describe('borders', () => {
   it('let players build only on their own land, which the HQ claims first', () => {

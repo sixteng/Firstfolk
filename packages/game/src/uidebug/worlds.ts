@@ -49,6 +49,7 @@ const UI_MODULES = [
   'territory',
   'military',
   'merchant',
+  'rivals',
 ];
 /** Console names that only read, besides modules' queries. */
 const READ_ONLY = new Set(['help', 'tick', 'hash', 'history', 'stats']);

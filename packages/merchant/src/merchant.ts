@@ -365,6 +365,7 @@ export const merchantModule = defineModule<MerchantState, MerchantConfig>({
     world.addBuildVeto({
       id: 'merchant/spot',
       priority: 95,
+      anyone: true,
       check: (col, row) =>
         s.visit && s.visit.state !== Merchant.Leaving && apart(tileAt(s, s.visit.spot), { col, row }) <= 1
           ? 'merchant'

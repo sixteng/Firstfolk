@@ -21,6 +21,11 @@ export interface BuildVeto {
   /** Lower runs first. World's ground rules are 0. */
   priority: number;
   /**
+   * It is about the ground and what stands there, so it holds for everyone who
+   * builds. Left out: a rule for the player only (their land, what they unlocked).
+   */
+  anyone?: boolean;
+  /**
    * `type` names what exactly goes up (a building type, "trade-house"), when the caller knows it: unlocks and mountain ground care.
    * `rotation` (0..5 steps of 60°) is the way the player turned it; left out, World picks the door.
    */
@@ -82,9 +87,17 @@ export class BuildRules {
     this.vetoes.sort((a, b) => a.priority - b.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   }
 
-  /** The first veto's reason, or null if the tile takes it. */
-  check(col: number, row: number, kind: BuildKind, type?: string, rotation?: number): string | null {
+  /** The first veto's reason, or null if the tile takes it. `others`: for someone who is not the player. */
+  check(
+    col: number,
+    row: number,
+    kind: BuildKind,
+    type?: string,
+    rotation?: number,
+    others = false,
+  ): string | null {
     for (const veto of this.vetoes) {
+      if (others && !veto.anyone) continue;
       const reason = veto.check(col, row, kind, type, rotation);
       if (reason !== null) return reason;
     }

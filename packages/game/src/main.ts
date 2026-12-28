@@ -9,6 +9,7 @@ import type { TimeSnapshot } from '@game/time';
 import type { CharterSnapshot } from '@game/charter';
 import type { MerchantSnapshot } from '@game/merchant';
 import type { RaidersSnapshot } from '@game/raiders';
+import type { RivalsSnapshot } from '@game/rivals';
 import type { MilitarySnapshot } from '@game/military';
 import type { TerritorySnapshot } from '@game/territory';
 import type { TradeSnapshot } from '@game/trade';
@@ -74,6 +75,20 @@ function soldiersOf(military?: MilitarySnapshot): Int32Array | undefined {
   return Int32Array.from(
     out.flatMap((x) => [x.col, x.row, 2 * x.hits + (x.fighting ? 1 : 0), SOLDIER_IDS + x.id]),
   );
+}
+
+/** The neighbours' buildings, and the people seen walking between them. */
+const RIVAL_IDS = 10_000_000;
+const RIVAL_WALKER_IDS = 11_000_000;
+
+/** Everyone out carrying: the player's porters, and the neighbours' people, who show no goods. */
+function portersOf(logistics?: LogisticsSnapshot, rivals?: RivalsSnapshot): Int32Array | undefined {
+  const out = rivals?.town?.walkers ?? [];
+  if (!logistics || out.length === 0) return logistics?.porters;
+  return Int32Array.from([
+    ...logistics.porters,
+    ...out.flatMap((w) => [w.col, w.row, -1, RIVAL_WALKER_IDS + w.id]),
+  ]);
 }
 
 /** The raiders' camp and its band. */
@@ -179,6 +194,7 @@ function frameOf(snapshot: Snapshot, seed: number): FrameSnapshot {
   const territory = m['territory'] as TerritorySnapshot | undefined;
   const raiders = m['raiders'] as RaidersSnapshot | undefined;
   const merchant = m['merchant'] as MerchantSnapshot | undefined;
+  const rivals = m['rivals'] as RivalsSnapshot | undefined;
   const military = m['military'] as MilitarySnapshot | undefined;
   const knowledge = m['knowledge'] as KnowledgeSnapshot | undefined;
   // Where prospectors dig, by their hut's tile.
@@ -295,6 +311,18 @@ function frameOf(snapshot: Snapshot, seed: number): FrameSnapshot {
           workers: 0,
           garrison: { job: 'soldier', count: p.soldiers, training: p.recruit?.state === 'training' },
         })) ?? []),
+      // The neighbours' town. Their homes are lit: somebody lives there.
+      ...(rivals?.town?.buildings.map((b) => ({
+        id: RIVAL_IDS + b.row * 10_000 + b.col,
+        type: b.type,
+        col: b.col,
+        row: b.row,
+        level: 0,
+        working: b.working || b.type === 'house' || b.type === 'hq',
+        workers: 0,
+        owner: rivals.town!.owner,
+        ...(b.built < 100 ? { construction: b.built } : {}),
+      })) ?? []),
       // The Charter: busy while porters bring it goods.
       ...(charter?.built
         ? [
@@ -331,14 +359,14 @@ function frameOf(snapshot: Snapshot, seed: number): FrameSnapshot {
       ...(d.type ? { type: kindOf(d.type).art } : {}),
     })),
     goods: goodsOf(logistics, merchant),
-    porters: logistics?.porters,
+    porters: portersOf(logistics, rivals),
     caravans: caravansOf(logistics, trade, merchant),
     raiders: raidersOf(logistics, raiders),
     raidersState: raidersStateOf(raiders),
     soldiers: soldiersOf(military),
     piles: pilesOf(logistics, raiders),
     tradeLinks: tradeLinksOf(trade),
-    ...(territory ? { claims: territory.claims } : {}),
+    ...(territory ? { borders: territory.borders } : {}),
     minerals: knowledge && { hidden: knowledge.hidden, revealAll: !knowledge.hiddenDeposits },
   };
 }

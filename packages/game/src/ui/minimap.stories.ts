@@ -1,6 +1,7 @@
 /** The minimap over a made-up island, for the UI gallery (which draws no map). */
-import type { MapImage } from '@game/renderer';
+import { hexCss, ownerColour, type FrameBorder, type MapImage } from '@game/renderer';
 import { networkCss } from '@game/renderer/networkColours';
+import { hexDistance, offsetSteps, offsetToAxial } from '@game/world';
 import { stories, type Story } from '../uidebug/stories';
 import { el } from './dom';
 import { createMinimap, MINIMAP_CSS, type MinimapMarks } from './minimap';
@@ -18,11 +19,28 @@ function island(): MapImage {
   return { cellTiles: 16, w: n, h: n, pixels, chunks: new Map(), chunkPixels: 16, version: 0 };
 }
 
+/** The outline of an owner's land, made of claims. */
+function landOf(owner: number, claims: { col: number; row: number; radius: number }[]): FrameBorder {
+  const own = (col: number, row: number) =>
+    claims.some((c) => hexDistance(offsetToAxial(c.col, c.row), offsetToAxial(col, row)) <= c.radius);
+  const edges: number[] = [];
+  for (let row = 1000; row < 1200; row++)
+    for (let col = 800; col < 1100; col++)
+      if (own(col, row))
+        offsetSteps(row).forEach(([dc, dr], dir) => {
+          if (!own(col + dc, row + dr)) edges.push(col, row, dir);
+        });
+  return { owner, edges: Int32Array.from(edges) };
+}
+
 const TOWN: MinimapMarks = {
-  claims: [
-    { col: 900, row: 1100, radius: 30 },
-    { col: 928, row: 1118, radius: 9 },
-    { col: 1020, row: 1040, radius: 9 },
+  borders: [
+    landOf(1, [
+      { col: 900, row: 1100, radius: 30 },
+      { col: 928, row: 1118, radius: 9 },
+      { col: 1020, row: 1040, radius: 9 },
+    ]),
+    landOf(2, [{ col: 964, row: 1130, radius: 19 }]),
   ],
   areas: [
     { col: 900, row: 1100, radius: 12, colour: networkCss(0) },
@@ -39,6 +57,7 @@ const TOWN: MinimapMarks = {
     { col: 907, row: 1096, site: false },
     { col: 930, row: 1120, site: false },
     { col: 1014, row: 1046, site: true },
+    { col: 964, row: 1130, site: false, colour: hexCss(ownerColour(2)) },
   ],
   starts: [],
   startRadius: 0,
@@ -92,7 +111,7 @@ export default stories(
     ),
     map('Before founding', 'Where the headquarters may go.', {
       ...TOWN,
-      claims: [],
+      borders: [],
       areas: [],
       depots: [],
       buildings: [],
