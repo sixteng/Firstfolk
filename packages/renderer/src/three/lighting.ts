@@ -12,7 +12,16 @@ export interface Sky {
   season: string;
   /** 0 at the first day of the season, 1 at its end. */
   through: number;
+  /** 'dry-summer' or 'hard-winter' while it is one. */
+  bad: string | null;
 }
+
+/** The season a bad one is, for views that ask for it by name. */
+const BAD_SEASONS: Readonly<Record<string, string>> = { 'dry-summer': 'summer', 'hard-winter': 'winter' };
+
+/** The plain season a view override asks for, or null. */
+export const overriddenSeason = (overrides: ViewOverrides): string | null =>
+  overrides.season === null ? null : (BAD_SEASONS[overrides.season] ?? overrides.season);
 
 export function skyAt(time: FrameTime | undefined, overrides: ViewOverrides, tickFraction: number): Sky {
   const ticksPerDay = time?.ticksPerDay ?? 600;
@@ -22,8 +31,14 @@ export function skyAt(time: FrameTime | undefined, overrides: ViewOverrides, tic
   const days = time?.daysPerSeason ?? 8;
   return {
     hour: overrides.hour ?? clockHour,
-    season: overrides.season ?? time?.season ?? 'summer',
+    season: overriddenSeason(overrides) ?? time?.season ?? 'summer',
     through: overrides.season !== null ? 0.5 : ((time?.day ?? 0) + tickOfDay / ticksPerDay) / days,
+    bad:
+      overrides.season === null
+        ? (time?.bad ?? null)
+        : overrides.season in BAD_SEASONS
+          ? overrides.season
+          : null,
   };
 }
 
@@ -50,6 +65,15 @@ const SEASON_TINT: Record<string, [number, number]> = {
   autumn: [0xc9a640, 0.42],
   winter: [0x8f9a7a, 0.45],
 };
+
+/** Dry grass: what a dry summer's land leans to instead, once it has set in. */
+const DRY_TINT: [number, number] = [0xcdb35a, 0.5];
+
+/**
+ * How far a dry summer or a hard winter has set in, 0..1: nothing on its first
+ * morning, so the season before has nothing to blend towards, all of it after two days.
+ */
+export const setIn = (sky: Pick<Sky, 'through'>): number => smooth(0, 0.25, sky.through);
 
 /** Light under a grey sky. */
 const HEMI_GREY = new THREE.Color(0xd5dfe8);
@@ -145,7 +169,11 @@ export class Lighting {
 
     // Season tint, blended into the next season over the last fifth of this one.
     const order = ['spring', 'summer', 'autumn', 'winter'];
-    const now = SEASON_TINT[sky.season] ?? SEASON_TINT['summer']!;
+    const usual = SEASON_TINT[sky.season] ?? SEASON_TINT['summer']!;
+    const dry = sky.bad === 'dry-summer' ? setIn(sky) : 0;
+    const now: [number, number] = dry > 0 ? [DRY_TINT[0], DRY_TINT[1] * dry] : usual;
+    // The crops stand parched until the harvest is in sight.
+    u.parched.value = dry * (1 - smooth(0.85, 1, sky.through));
     const nextName = order[(order.indexOf(sky.season) + 1) % 4]!;
     const next = SEASON_TINT[nextName] ?? now;
     const blend = smooth(0.8, 1, sky.through);
@@ -167,7 +195,10 @@ export class Lighting {
 
     // Snow: grows through winter from the north, melts early in spring.
     let snow = 0;
-    if (sky.season === 'winter')
+    if (sky.bad === 'hard-winter')
+      // Sooner, and further south than any usual winter's; spring starts as ever.
+      snow = Math.min(0.25 + 1.05 * setIn(sky), 1.3 - 0.85 * smooth(0.85, 1, sky.through));
+    else if (sky.season === 'winter')
       snow = Math.min(0.25 + 0.75 * smooth(0, 0.5, sky.through), 1 - 0.55 * smooth(0.8, 1, sky.through));
     else if (sky.season === 'spring') snow = 0.45 * (1 - smooth(0, 0.2, sky.through));
     else if (sky.season === 'autumn') snow = 0.2 * smooth(0.85, 1, sky.through);

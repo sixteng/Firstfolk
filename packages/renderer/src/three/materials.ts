@@ -47,7 +47,9 @@ export function sharedUniforms() {
     /** Colour vegetation shifts towards with the season, and how far. */
     seasonColour: uniform(new THREE.Color(0xffffff)),
     seasonMix: uniform(0),
-    /** 0 no snow, 1 the whole map down to the snow cap's southern limit. */
+    /** 0..1: how far a dry summer has dried out the crops. */
+    parched: uniform(0),
+    /** 0 no snow, 1 the whole map down to the snow cap's southern limit, above that further (a hard winter). */
     snowCover: uniform(0),
     /** Map depth (z) in world units, for latitude. */
     mapDepth: uniform(1),
@@ -77,6 +79,8 @@ export { BUILDING_WORKING };
 
 /** Warm orange of live fire's glow (linear). */
 export const FIRE_COLOUR = vec3(1.0, 0.46, 0.14);
+/** Crops and soil dried out (linear). */
+const PARCHED = vec3(0.56, 0.42, 0.15);
 /** What an idle fire's faces darken towards. */
 const EMBER_DARK = vec3(0.32, 0.12, 0.06);
 
@@ -253,6 +257,8 @@ export function modelMaterial(
     const base = mix(vertexColour.mul(g), EMBER_DARK, cold)
       .mul(float(1).sub(u.weather.wet.mul(0.18)))
       .toVar();
+    // A dry summer: the green of the crops goes to straw.
+    if (sways === 'field') base.assign(mix(base, PARCHED.mul(g), u.parched.mul(0.6)));
     // Rain on roofs: the sky shines in the wet, and drops splash.
     const top = smoothstep(0.35, 0.7, normalWorld.y).mul(smoothstep(0.25, 0.5, positionGeometry.y));
     if (!sways) {

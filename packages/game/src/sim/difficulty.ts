@@ -1,4 +1,5 @@
 import type { ConfigLayer } from '@game/sim';
+import { NORMAL_RULES, type GameRules } from './mapSettings';
 
 /**
  * Difficulty presets: config layers put over the mods, like the map settings.
@@ -12,6 +13,8 @@ export interface DifficultyOption {
   label: string;
   help: string;
   layer: ConfigLayer;
+  /** Rules a new game starts with where they aren't the normal ones. The player may still change them. */
+  rules?: Partial<GameRules>;
 }
 
 export const DIFFICULTIES: readonly DifficultyOption[] = [
@@ -54,12 +57,19 @@ export const DIFFICULTIES: readonly DifficultyOption[] = [
   {
     id: 'sandbox',
     label: 'Sandbox',
-    help: 'Normal rules, but the settlement never falls: no defeat. The headquarters may go anywhere on the map.',
+    help: 'Normal rules, but the settlement never falls: no defeat. The headquarters may go anywhere on the map. Bad years are off unless you switch them on.',
     layer: { outcome: { defeat: false }, world: { build: { startZoneRadius: 0 } } },
+    rules: { badYears: false },
   },
 ];
 
 export const isDifficulty = (v: unknown): v is Difficulty => DIFFICULTIES.some((d) => d.id === v);
+
+/** The rules a new game of this difficulty starts with, unless the player picks others. */
+export const startRules = (difficulty: Difficulty | undefined): GameRules => ({
+  ...NORMAL_RULES,
+  ...DIFFICULTIES.find((d) => d.id === (difficulty ?? 'normal'))!.rules,
+});
 
 /** The config layer for a difficulty; Normal when none is given (saves from before difficulty). */
 export function difficultyConfig(difficulty: Difficulty | undefined): ConfigLayer {

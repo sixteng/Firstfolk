@@ -9,6 +9,12 @@
       "daysPerSeason": 8,
       "seasons": ["spring", "summer", "autumn", "winter"]
     },
+    "seasons": {
+      "firstYear": 3,
+      "drySummer": { "season": "summer", "chance": 1, "harvestPercent": 25 },
+      "hardWinter": { "season": "winter", "chance": 1, "fuelPercent": 400 },
+      "usualChance": 1
+    },
     "world": {
       "widthChunks": 128,
       "heightChunks": 128,

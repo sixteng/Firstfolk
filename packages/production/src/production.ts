@@ -15,6 +15,7 @@ import {
 } from '@game/sim';
 // Type-only: declared by raiders, who wreck workplaces.
 import type { WorkplaceService } from '@game/raiders';
+import type {} from '@game/seasons';
 import type {} from '@game/time';
 import { hexDistance, offsetSteps, offsetToAxial } from '@game/world';
 import { compileProduction, type CompiledBuilding, type CompiledData, type LocalAmount } from './compile';
@@ -815,10 +816,14 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     const recipe = type.recipes[s.recipe[b]!]!;
     if (s.progress[b]! >= recipe.workTicks * 100) {
       const net = ctx.service('network');
+      // What grows in one season only bears less in a bad one.
+      const share = recipe.season ? ctx.service('seasons').harvestPercent(recipe.season) : 100;
       for (const out of [...recipe.outputs, ...recipe.byproducts]) {
-        s.doorstep[b]![out.local]! += out.amount;
-        net.offer(s.site[b]!, out.good, out.amount);
-        record(s, b, out.local, out.amount);
+        const amount = Math.floor((out.amount * share) / 100);
+        if (amount === 0) continue;
+        s.doorstep[b]![out.local]! += amount;
+        net.offer(s.site[b]!, out.good, amount);
+        record(s, b, out.local, amount);
       }
       s.recipe[b] = -1;
       s.progress[b] = 0;
@@ -1127,7 +1132,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
 
   return defineModule<ProductionState, ProductionConfig>({
     id: 'production',
-    needs: ['time', 'world', 'resources', 'workforce', 'network'],
+    needs: ['time', 'seasons', 'world', 'resources', 'workforce', 'network'],
     provides: ['meals', 'workplaces'],
     defaults: PRODUCTION_DEFAULTS,
 

@@ -26,6 +26,7 @@
     "@game/renderer": "*",
     "@game/resources": "*",
     "@game/roads": "*",
+    "@game/seasons": "*",
     "@game/sim": "*",
     "@game/territory": "*",
     "@game/time": "*",

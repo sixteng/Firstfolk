@@ -6,6 +6,7 @@ import type { Highlight } from '@game/renderer';
 import type { RaidersSnapshot } from '@game/raiders';
 import type { RoadsSnapshot } from '@game/roads';
 import type { Snapshot } from '@game/sim';
+import type { SeasonsSnapshot } from '@game/seasons';
 import type { TimeSnapshot } from '@game/time';
 import type { CharterSnapshot } from '@game/charter';
 import type { MilitarySnapshot, PostSnapshot } from '@game/military';
@@ -56,6 +57,7 @@ export interface UiSnapshot {
   unlocks?: UnlocksSnapshot;
   outcome?: OutcomeSnapshot;
   time?: TimeSnapshot;
+  seasons?: SeasonsSnapshot;
   production?: ProductionSnapshot;
   population?: PopulationSnapshot;
   logistics?: LogisticsSnapshot;
@@ -75,6 +77,7 @@ export function uiSnapshot(snapshot: Snapshot): UiSnapshot {
     unlocks: m['unlocks'] as UnlocksSnapshot | undefined,
     outcome: m['outcome'] as OutcomeSnapshot | undefined,
     time: m['time'] as TimeSnapshot | undefined,
+    seasons: m['seasons'] as SeasonsSnapshot | undefined,
     production: m['production'] as ProductionSnapshot | undefined,
     population: m['population'] as PopulationSnapshot | undefined,
     logistics: m['logistics'] as LogisticsSnapshot | undefined,

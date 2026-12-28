@@ -134,6 +134,21 @@ const hud = stories(
         'Pause and speed, the date with how far the season is, settlers (all networks), Food / Fuel / Tools in stock, porters out.',
     }),
     ui(
+      'A hard winter starts',
+      async (d) => {
+        d.push((m) => {
+          m.seasons = { now: 'hard-winter' };
+        });
+        await d.settle();
+      },
+      {
+        patch: (m) => {
+          m.seasons = { now: null };
+        },
+        notes: "Said once, as it starts; the date's tooltip says the same while it lasts.",
+      },
+    ),
+    ui(
       'Paused',
       (d) => {
         d.ui.setClock({ paused: true, speed: 1 });

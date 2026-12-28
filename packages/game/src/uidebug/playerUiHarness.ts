@@ -24,6 +24,7 @@ import { MapIndex, type Thing } from '../ui/placement';
 import { createPlayerUi, type PlayerUi } from '../ui/playerUi';
 import type { KnowledgeSnapshot } from '@game/knowledge';
 import type { MilitarySnapshot } from '@game/military';
+import type { SeasonsSnapshot } from '@game/seasons';
 import type { TerritorySnapshot } from '@game/territory';
 import type { StoryContext } from './stories';
 import type { World, WorldName } from './worlds';
@@ -31,6 +32,7 @@ import type { World, WorldName } from './worlds';
 /** The snapshot's modules the UI reads, typed, for stories to change. */
 export interface UiModules {
   time: TimeSnapshot;
+  seasons: SeasonsSnapshot;
   population: PopulationSnapshot;
   logistics: LogisticsSnapshot;
   trade: TradeSnapshot;

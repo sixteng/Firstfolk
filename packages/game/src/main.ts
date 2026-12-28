@@ -4,6 +4,7 @@ import type { PopulationSnapshot } from '@game/population';
 import { Status, type ProductionSnapshot } from '@game/production';
 import { createThreeRenderer, type FrameSnapshot, type Renderer } from '@game/renderer';
 import { TICKS_PER_SECOND, type Snapshot } from '@game/sim';
+import type { SeasonsSnapshot } from '@game/seasons';
 import type { TimeSnapshot } from '@game/time';
 import type { CharterSnapshot } from '@game/charter';
 import type { RaidersSnapshot } from '@game/raiders';
@@ -151,6 +152,7 @@ function frameOf(snapshot: Snapshot, seed: number): FrameSnapshot {
   const production = m['production'] as ProductionSnapshot | undefined;
   const trade = m['trade'] as TradeSnapshot | undefined;
   const charter = m['charter'] as CharterSnapshot | undefined;
+  const seasons = m['seasons'] as SeasonsSnapshot | undefined;
   const territory = m['territory'] as TerritorySnapshot | undefined;
   const raiders = m['raiders'] as RaidersSnapshot | undefined;
   const military = m['military'] as MilitarySnapshot | undefined;
@@ -168,6 +170,7 @@ function frameOf(snapshot: Snapshot, seed: number): FrameSnapshot {
       day: time.date.day,
       daysPerSeason: time.daysPerSeason,
       seasons: time.seasons,
+      ...(seasons?.now ? { bad: seasons.now } : {}),
     },
     buildings: [
       ...(production?.buildings.map((b) => ({

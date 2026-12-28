@@ -8,6 +8,7 @@ import { populationModule } from '@game/population';
 import { createProductionModule, mergeProduction, parseProduction } from '@game/production';
 import { raidersModule } from '@game/raiders';
 import { resourcesModule } from '@game/resources';
+import { seasonsModule } from '@game/seasons';
 import { modListHash, orderMods, Simulation, type AnyModule, type ConfigLayer } from '@game/sim';
 import { timeModule } from '@game/time';
 import { tradeModule } from '@game/trade';
@@ -24,12 +25,13 @@ export { baseGameMods, type GameMod } from './gameMods';
 
 /**
  * The game's modules in tick order. The order is part of the rules, so it is
- * fixed here and never depends on load order: Time, World, Knowledge, Resources,
+ * fixed here and never depends on load order: Time, Seasons, World, Knowledge, Resources,
  * Pathfinding, Logistics, Population, Production, Trade, then mod event handlers. A
  * module can only use services from modules before it: Logistics walks porters
  * with Pathfinding and provides Network; Population needs Network (which
  * network a house is in, firewood deliveries); Production needs both. Logistics
  * gets its porters from Population through events, so it needs nothing from it.
+ * both ask Seasons whether the year is a bad one.
  * Map resources come from World's deposits, trees and water bodies through the
  * Resources module, which asks Knowledge what the player has prospected (a
  * prospector's hut searches through it; mines need a known find). Trade comes last: it moves goods between networks with
@@ -64,6 +66,7 @@ export function gameModules(mods: readonly GameMod[]): AnyModule[] {
   const production = mergeProduction(parsed);
   return [
     timeModule,
+    seasonsModule,
     worldModule,
     knowledgeModule,
     resourcesModule,

@@ -5,6 +5,7 @@ import {
   type WorkforceService,
 } from '@game/production';
 import { defineModule, Simulation, type DeepPartial, type Services } from '@game/sim';
+import { seasonsModule } from '@game/seasons';
 import { timeModule } from '@game/time';
 import { worldModule } from '@game/world';
 import { describe, expect, it } from 'vitest';
@@ -83,15 +84,18 @@ interface Setup {
   population?: DeepPartial<PopulationConfig>;
   stock?: { good: string; amount: number }[];
   networkWidth?: number;
+  /** The first year with a hard winter; none when left out. */
+  hardFrom?: number;
 }
 
-function makeSim({ population = {}, stock = [], networkWidth = 0 }: Setup = {}) {
+function makeSim({ population = {}, stock = [], networkWidth = 0, hardFrom = 0 }: Setup = {}) {
   const sim = new Simulation({
     seed: 1,
-    modules: [timeModule, worldModule, instantNetworkModule, populationModule, probe],
+    modules: [timeModule, seasonsModule, worldModule, instantNetworkModule, populationModule, probe],
     config: [
       {
         time: { ticksPerDay: TICKS_PER_DAY, daysPerSeason: 2, seasons: ['spring', 'winter'] },
+        seasons: { firstYear: hardFrom, drySummer: { chance: 0 } },
         world: { widthChunks: 1, heightChunks: 1, generator: 'flat' },
         instantNetwork: { networkWidth, startStock: stock },
         population: {
@@ -418,6 +422,63 @@ describe('winter', () => {
         }),
       ).toThrow(/twice/);
       expect(() => makeSim({ population: { fuels: [{ good: 'coal', heat: 0 }] } })).toThrow(/heat/);
+    });
+  });
+
+  describe('a hard winter', () => {
+    /** 10 settlers burning 3 firewood a day in a usual winter; winters last 4 days. */
+    const burnt = (hardFrom: number, amount: number) => {
+      const t = makeSim({
+        population: {
+          start: { settlers: 10, quarters: 10, clothed: true },
+          levels: [{ capacity: 10, firewoodPerDay: 300, upgradeCost: [] }],
+          clothingFirewoodSaving: 0,
+        },
+        stock: [{ good: 'firewood', amount }],
+        hardFrom,
+      });
+      t.run('population/found', warm);
+      const net = t.sim.stateOf<{ network: NetworkService }>('probe').network;
+      const left = () => net.stock(0, 'firewood') + t.state().fuel[0]![0]!;
+      const forecast = () =>
+        (t.sim.query('population', []) as { firewoodPerWinterDay: number }[])[0]!.firewoodPerWinterDay;
+      return { t, left, forecast };
+    };
+
+    it('burns four times as much from its second dawn, and full stores keep homes warm', () => {
+      const { t, left } = burnt(1, 100);
+      t.until(WINTER_START + 1);
+      expect(left()).toBe(97);
+      t.until(WINTER_START + TICKS_PER_DAY + 1);
+      expect(left()).toBe(85);
+      expect(t.pool().shortHouses).toBe(0);
+      // The next spring: homes keep what they have, and ask for no more than usual.
+      t.until(WINTER_START + 2 * TICKS_PER_DAY + 5);
+      expect(left()).toBe(85);
+    });
+
+    it('leaves homes cold where a usual winter would not', () => {
+      const cold = (hardFrom: number) => {
+        const { t } = burnt(hardFrom, 8);
+        t.until(WINTER_START + TICKS_PER_DAY + 1);
+        return t.pool().shortHouses;
+      };
+      expect(cold(0)).toBe(0);
+      expect(cold(1)).toBe(1);
+    });
+
+    it('does not show in the forecast before it begins', () => {
+      const { t, forecast } = burnt(2, 100);
+      const seen = new Set<number>();
+      // Through the first winter and the next spring, to the last tick before the hard one.
+      while (t.sim.tick < 3 * WINTER_START) {
+        t.sim.step();
+        if (t.sim.tick > 1) seen.add(forecast());
+        expect(t.state().fuelOut[0]![0]! + t.state().fuel[0]![0]!).toBeLessThanOrEqual(4);
+      }
+      expect(seen).toEqual(new Set([3]));
+      t.sim.step();
+      expect(forecast()).toBe(12);
     });
   });
 
@@ -1078,7 +1139,7 @@ describe('network changes', () => {
   const setup = () => {
     const sim = new Simulation({
       seed: 1,
-      modules: [timeModule, worldModule, movableNetwork, populationModule],
+      modules: [timeModule, seasonsModule, worldModule, movableNetwork, populationModule],
       config: [
         {
           time: { ticksPerDay: TICKS_PER_DAY },

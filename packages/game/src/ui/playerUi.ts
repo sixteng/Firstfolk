@@ -60,6 +60,8 @@ import { createStockWindow, STOCK_CSS } from './stockWindow';
 import { recipeRows } from './recipeView';
 import type { Stance } from '@game/military';
 import { hexDistance, offsetToAxial, type Offset } from '@game/world';
+import type { BadSeason } from '@game/seasons';
+import { BAD_SEASON_TEXT, badSeasonNews } from './seasonText';
 import { levelRow, materialsList, upgradeSection, type UpgradeInfo } from './upgradeView';
 import { EXTENSION_CSS, extensionSection, milestoneText, type ExtensionTypeInfo } from './extensionView';
 import {
@@ -536,6 +538,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   let deserted: Map<number, number> | null = null;
   /** The season (counted from the start) at the last snapshot; -1 before the first. */
   let lastSeason = -1;
+  /** The bad season at the last snapshot; undefined before the first. */
+  let lastBadSeason: BadSeason | null | undefined;
   /** The newest filled charter tier told about; -1 until the first snapshot. */
   let lastCharter = -1;
   uiRoot.append(
@@ -908,6 +912,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   function renderTop(): void {
     const d = snap.time?.date;
     const perSeason = snap.time?.daysPerSeason ?? 0;
+    const bad = snap.seasons?.now ?? null;
     const nets = snap.population?.networks ?? [];
     let pop = 0;
     let capacity = 0;
@@ -943,6 +948,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     ].join('\n');
     const key = JSON.stringify([
       d && [d.year, d.season, d.day],
+      bad,
       perSeason,
       pop,
       capacity,
@@ -973,9 +979,14 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       parts.push(
         chip(
           `Year ${d.year + 1} · ${capital(d.seasonName)}, day ${d.day + 1}`,
-          perSeason > 0
-            ? `${capital(d.seasonName)}: day ${d.day + 1} of ${perSeason}, ${left === 1 ? 'this is the last day' : `${left} days left`}`
-            : '',
+          [
+            ...(perSeason > 0
+              ? [
+                  `${capital(d.seasonName)}: day ${d.day + 1} of ${perSeason}, ${left === 1 ? 'this is the last day' : `${left} days left`}`,
+                ]
+              : []),
+            ...(bad ? [BAD_SEASON_TEXT[bad]] : []),
+          ].join('\n'),
           [],
           'date',
         ),
@@ -4021,6 +4032,21 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     }
   }
 
+  /** Say when a dry summer or a hard winter starts. */
+  function tellBadSeason(): void {
+    const now = snap.seasons?.now ?? null;
+    const before = lastBadSeason;
+    lastBadSeason = now;
+    // A game loaded in the middle of one: the date's tooltip has it.
+    if (before === undefined) return;
+    const text = badSeasonNews(before, now);
+    if (!text) return;
+    say(text);
+    host.sound?.news('warn');
+    messages.add({ day: today(), text, tone: 'warn' });
+    renderBuildBar();
+  }
+
   /** Once a season is over: what went bad in it, if anything did. */
   async function tellSpoiled(): Promise<void> {
     if (!snap.time) return;
@@ -4180,6 +4206,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       tellDesertions();
       tellLeaving();
       void tellSpoiled();
+      tellBadSeason();
       showDefeat();
       if (selected) {
         selected = index.same(selected) ?? null;

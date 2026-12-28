@@ -22,6 +22,8 @@ export interface TimeService {
   /** The tick being simulated. */
   now(): number;
   date(): GameDate;
+  /** Where a season comes in the year, from 0; -1 if there is none of that name. */
+  seasonIndex(name: string): number;
   /** Ticks in one day. */
   readonly ticksPerDay: number;
   /**
@@ -109,6 +111,7 @@ export const timeModule = defineModule<TimeState, TimeConfig>({
     time: {
       now: () => state.tick,
       date: () => dateAt(state.tick, ctx.config),
+      seasonIndex: (name) => ctx.config.seasons.indexOf(name),
       ticksPerDay: ctx.config.ticksPerDay,
       wakeAt(tick, topic, data) {
         if (!Number.isInteger(tick) || tick <= state.tick) {

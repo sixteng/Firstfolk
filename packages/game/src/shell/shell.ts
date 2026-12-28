@@ -2,13 +2,12 @@
 /// settings. It never touches the simulation: it hands the host a game to start
 /// and asks the host to save.
 import { el } from '../ui/dom';
-import { DIFFICULTIES, type Difficulty } from '../sim/difficulty';
+import { DIFFICULTIES, startRules, type Difficulty } from '../sim/difficulty';
 import { optionalGameMods } from '../sim/gameMods';
 import {
   encodeMapCode,
   MAP_OPTIONS,
   NORMAL_MAP,
-  NORMAL_RULES,
   parseMapCode,
   RAIDERS_CHOICES,
   RULE_OPTIONS,
@@ -253,7 +252,8 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
       grid.append(el('label', { title: option.help }, option.label), select);
     }
     // Game rules: not part of the map, so not in the seed code.
-    let rules: GameRules = { ...NORMAL_RULES };
+    let difficulty: Difficulty = 'normal';
+    let rules: GameRules = startRules(difficulty);
     const ruleBoxes = new Map<(typeof RULE_OPTIONS)[number]['key'], HTMLInputElement>();
     const ruleGrid = el('div', { class: 'shell-form' });
     for (const option of RULE_OPTIONS) {
@@ -289,7 +289,6 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
       modBoxes.push(box);
       ruleGrid.append(el('label', { title: help }, mod.title ?? mod.id), box);
     }
-    let difficulty: Difficulty = 'normal';
     const level = el('select', {});
     for (const d of DIFFICULTIES) level.append(el('option', { value: d.id, title: d.help }, d.label));
     level.value = difficulty;
@@ -301,6 +300,9 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
     levelHelp();
     level.onchange = () => {
       difficulty = level.value as Difficulty;
+      // Bad years follow the difficulty until the player says otherwise; the other rules stay as picked.
+      rules = { ...rules, badYears: startRules(difficulty).badYears };
+      ruleBoxes.get('badYears')!.checked = rules.badYears;
       levelHelp();
     };
     ruleGrid.prepend(levelLabel, level);
@@ -337,7 +339,7 @@ export function createShell(root: HTMLElement, host: ShellHost, prefs: Prefs): S
           'Normal settings',
           () => {
             map = { ...NORMAL_MAP };
-            rules = { ...NORMAL_RULES };
+            rules = startRules(difficulty);
             for (const [key, box] of ruleBoxes) box.checked = rules[key];
             showRaiders();
             optional = [];

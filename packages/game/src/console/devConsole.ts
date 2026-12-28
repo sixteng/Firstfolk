@@ -173,7 +173,7 @@ export function createDevConsole(host: DevConsoleHost, root: HTMLElement): GameC
     {
       name: 'view',
       usage: '[construction|hour|season|weather] [value|off]',
-      help: 'Override what the view shows, for playtests and art review (never the game): construction 0..100 for every building, hour 0..24, season name, weather (clear, cloudy, rain, storm, snow, fog; looks only). "off" follows the game again',
+      help: 'Override what the view shows, for playtests and art review (never the game): construction 0..100 for every building, hour 0..24, season name (also dry-summer, hard-winter), weather (clear, cloudy, rain, storm, snow, fog; looks only). "off" follows the game again',
       run: ({ args }) => {
         const [name, value] = args;
         if (name !== undefined) {

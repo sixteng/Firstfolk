@@ -8,6 +8,7 @@ import {
 } from '@game/production';
 import { defineModule, Simulation, type ConfigLayer } from '@game/sim';
 import { knowledgeModule } from '@game/knowledge';
+import { seasonsModule } from '@game/seasons';
 import { timeModule } from '@game/time';
 import {
   hexDistance,
@@ -302,6 +303,7 @@ describe('resources', () => {
       seed: 3,
       modules: [
         timeModule,
+        seasonsModule,
         worldModule,
         knowledgeModule,
         resourcesModule,
@@ -511,6 +513,7 @@ describe('planting (forester)', () => {
       seed: 3,
       modules: [
         timeModule,
+        seasonsModule,
         worldModule,
         knowledgeModule,
         resourcesModule,

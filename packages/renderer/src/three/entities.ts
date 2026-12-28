@@ -14,6 +14,7 @@ import type { SharedUniforms } from './materials';
 import { drape, subdivideGround, type DrapeItem } from './drape';
 import { fightLines } from './fightLines';
 import { keepClear, type Aside } from './keepClear';
+import { overriddenSeason } from './lighting';
 import { buildingInstZ, poolFloor } from './life';
 import {
   courseCount,
@@ -1091,7 +1092,11 @@ export class Entities {
     view: GroundView | null = null,
   ): void {
     const f = this.frame;
-    const fieldStage = fieldStageAt(overrides.season ?? f?.time?.season ?? 'summer', f?.time, overrides);
+    const fieldStage = fieldStageAt(
+      overriddenSeason(overrides) ?? f?.time?.season ?? 'summer',
+      f?.time,
+      overrides,
+    );
     const ground = this.groundVersion();
     // Only what is on screen (and a margin) is drawn; the rect moves in steps, so most frames reuse it.
     const rect = view ? drawRectOf(view) : null;

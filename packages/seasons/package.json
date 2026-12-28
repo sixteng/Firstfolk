@@ -1,0 +1,14 @@
+{
+  "name": "@game/seasons",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Seasons module: which years bring a dry summer or a hard winter, and how much the fields bear and homes burn then.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@game/sim": "*",
+    "@game/time": "*"
+  }
+}

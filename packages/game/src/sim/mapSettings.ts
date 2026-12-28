@@ -186,6 +186,8 @@ export interface GameRules {
    * a save from before it goes on without.
    */
   storesSpoil: boolean;
+  /** From year 3 a year may bring a dry summer or a hard winter. A save from before them has it off. */
+  badYears: boolean;
   /** When wild raiders settle near the borders, if they ever do. A save from before them has them off. */
   raiders: RaidersRule;
 }
@@ -225,6 +227,7 @@ export const NORMAL_RULES: GameRules = {
   risingNeeds: true,
   spoilage: true,
   storesSpoil: true,
+  badYears: true,
   raiders: 'year4',
 };
 
@@ -256,6 +259,11 @@ export const RULE_OPTIONS: readonly RuleOption[] = [
     label: 'Food spoils',
     help: 'Fish and meat go bad after some days in store; bread and preserved food keep. Off: all food keeps for ever.',
   },
+  {
+    key: 'badYears',
+    label: 'Bad years',
+    help: 'From year 3 some years bring a dry summer or a hard winter. Off: every year is a usual one.',
+  },
 ];
 
 /** Rules with anything missing filled in from the normal ones (older saves have none). */
@@ -273,6 +281,7 @@ export function rulesConfig(rules: Partial<GameRules> | undefined): ConfigLayer 
   const layer: Record<string, Record<string, unknown>> = {};
   if (!r.hiddenDeposits) layer['knowledge'] = { hiddenDeposits: false };
   if (!r.surfaceHints) layer['world'] = { surfaceHintPercent: 0 };
+  if (!r.badYears) layer['seasons'] = { firstYear: 0 };
   if (!r.borders) layer['territory'] = { enabled: false };
   if (!r.spoilage) layer['production'] = { spoilage: false };
   if (!r.storesSpoil) layer['production'] = { ...layer['production'], storesSpoil: false };
