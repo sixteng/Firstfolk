@@ -31,11 +31,12 @@ def mail_faces(p, verts, parity):
     facets, which reads as rings at play zoom."""
     if not verts:
         return
-    tone = {}
+    p.paint(verts, MAIL_LIGHT, False)
+    # face by face: neighbours on a flat stretch share a normal, so a colour function can't tell them apart
     for f in {f for v in verts for f in v.link_faces}:
-        f.normal_update()
-        tone[tuple(round(c, 3) for c in f.normal)] = MAIL_LIGHT if parity(f.calc_center_median()) % 2 else MAIL_DARK
-    p.paint(verts, lambda co, n: tone[tuple(round(c, 3) for c in n)], False)
+        c = MAIL_LIGHT if parity(f.calc_center_median()) % 2 else MAIL_DARK
+        for loop in f.loops:
+            loop[p.col] = (*kit.grime(c, loop.vert.co, f.normal), 1.0)
 
 
 def mail_ring(p, z0, z1, r0, r1, at, yaw=0.0, flat=.62, seg=12, k=0):

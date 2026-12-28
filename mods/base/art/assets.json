@@ -13,7 +13,7 @@
    },
    "source": "art/assets/goods/armour.py",
    "reference": "art/reference/armour.jpg",
-   "meshHash": "1be6ff6e67b055e8",
+   "meshHash": "07f2708f3b258d7b",
    "variants": [
     {
      "file": "models/armour/v0.glb",
