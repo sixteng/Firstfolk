@@ -5,6 +5,7 @@ import type { BuildingSnapshot, ProductionSnapshot, SiteSnapshot } from '@game/p
 import type { Highlight } from '@game/renderer';
 import type { MerchantSnapshot } from '@game/merchant';
 import type { RaidersSnapshot } from '@game/raiders';
+import type { RivalsSnapshot } from '@game/rivals';
 import type { RoadsSnapshot } from '@game/roads';
 import type { Snapshot } from '@game/sim';
 import type { SeasonsSnapshot } from '@game/seasons';
@@ -68,6 +69,7 @@ export interface UiSnapshot {
   roads?: RoadsSnapshot;
   territory?: TerritorySnapshot;
   raiders?: RaidersSnapshot;
+  rivals?: RivalsSnapshot;
   merchant?: MerchantSnapshot;
   military?: MilitarySnapshot;
 }
@@ -89,6 +91,7 @@ export function uiSnapshot(snapshot: Snapshot): UiSnapshot {
     roads: m['roads'] as RoadsSnapshot | undefined,
     territory: m['territory'] as TerritorySnapshot | undefined,
     raiders: m['raiders'] as RaidersSnapshot | undefined,
+    rivals: m['rivals'] as RivalsSnapshot | undefined,
     merchant: m['merchant'] as MerchantSnapshot | undefined,
     military: m['military'] as MilitarySnapshot | undefined,
   };

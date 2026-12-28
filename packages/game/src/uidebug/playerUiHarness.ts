@@ -11,6 +11,7 @@ import type { PopulationSnapshot } from '@game/population';
 import type { ProductionSnapshot } from '@game/production';
 import type { Highlight, Renderer } from '@game/renderer';
 import type { RaidersSnapshot } from '@game/raiders';
+import type { RivalsSnapshot } from '@game/rivals';
 import type { RoadsSnapshot } from '@game/roads';
 import type { Snapshot } from '@game/sim';
 import type { TimeSnapshot } from '@game/time';
@@ -45,6 +46,7 @@ export interface UiModules {
   roads: RoadsSnapshot;
   territory: TerritorySnapshot;
   raiders: RaidersSnapshot;
+  rivals: RivalsSnapshot;
   military: MilitarySnapshot;
   world: { rejections: BuildRejection[] };
 }

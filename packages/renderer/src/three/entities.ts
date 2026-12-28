@@ -1198,10 +1198,12 @@ export class Entities {
       for (const standing of standingOf(f)) {
         const look = lookOf(standing.type);
         const at = offsetToWorld(standing.col, standing.row);
+        // Nobody of the player's lives with the neighbours.
+        const home = look.residents && (standing.building.owner ?? 1) === 1;
         const shown = !rect || (at.x >= rect.x0 && at.x <= rect.x1 && at.y >= rect.z0 && at.y <= rect.z1);
         // Homes off screen still send their commuters into view.
         if (!shown) {
-          if (look.residents && standing.construction === undefined && overrides.construction === null)
+          if (home && standing.construction === undefined && overrides.construction === null)
             this.homes.push({
               col: standing.col,
               row: standing.row,
@@ -1257,7 +1259,7 @@ export class Entities {
         this.placed.push({ standing, look, spec, variant: v, site, finished, lit, working });
         if (finished && standing.building.tiers) this.drawTierMarks(standing.building, site);
         if (finished) this.drawExtensions(standing, site, season, lit, working);
-        if (look.residents && finished) this.homes.push(site);
+        if (home && finished) this.homes.push(site);
       }
       for (const p of this.placed) {
         const b = p.standing.building;

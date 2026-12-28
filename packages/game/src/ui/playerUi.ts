@@ -1,6 +1,6 @@
 import type { ProspectArea } from '@game/knowledge';
 import { Status } from '@game/production';
-import type { Highlight, Renderer } from '@game/renderer';
+import { hexCss, ownerColour, type Highlight, type Renderer } from '@game/renderer';
 import { ROTATIONS, type Snapshot } from '@game/sim';
 import type { ImportTo, PartySnapshot, TradeHouseSnapshot, TradeWait } from '@game/trade';
 import type { UnlocksSnapshot } from '@game/unlocks';
@@ -88,6 +88,7 @@ import {
 } from './workArea';
 import { MERCHANT_CSS, MERCHANT_NAME, merchantBody, merchantNewsText } from './merchantPanel';
 import { bandSeen, CAMP, raidersAlerts, raidNewsText, type RaidersTextHost } from './raidersText';
+import { neighbourAt, neighbourName, neighbourNewsText } from './neighbours';
 import { orderLine, soldiersAt, squadLines, targetAt, targetText } from './squad';
 import { needsText } from './unlockText';
 import {
@@ -493,7 +494,15 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       depots: index.depots
         .filter((d) => d.parent === undefined)
         .map((d) => ({ col: d.col, row: d.row, colour: networkCss(d.network), hq: d.hq })),
-      buildings: things.map((t) => ({ col: t.col, row: t.row, site: isUnderConstruction(t) })),
+      buildings: [
+        ...things.map((t) => ({ col: t.col, row: t.row, site: isUnderConstruction(t) })),
+        ...(snap.rivals?.town?.buildings ?? []).map((b) => ({
+          col: b.col,
+          row: b.row,
+          site: b.built < 100,
+          colour: hexCss(ownerColour(snap.rivals!.town!.owner)),
+        })),
+      ],
       starts: index.founded ? [] : (startZone?.starts ?? []),
       startRadius: startZone?.radius ?? 0,
       pins,
@@ -543,6 +552,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   let lastRaid = -1;
   /** The last news of the merchant the player was told; -1 before the first snapshot. */
   let lastMerchant = -1;
+  /** The same for the neighbours. */
+  let lastNeighbours = -1;
   /** Soldiers who had deserted from each post when the player was last told; null before the first snapshot. */
   let deserted: Map<number, number> | null = null;
   /** The season (counted from the start) at the last snapshot; -1 before the first. */
@@ -1647,6 +1658,12 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     } else if (squad.length > 0 && hover && snap.military && !box) {
       tip.textContent = targetText(squadTarget(hover));
       tip.className = 'ff-tip ok';
+      tip.style.left = `${Math.min(pointer.x + 16, window.innerWidth - 300)}px`;
+      tip.style.top = `${pointer.y + 18}px`;
+      tip.hidden = false;
+    } else if (hover && !placing && neighbourAt(snap.rivals, hover)) {
+      tip.textContent = neighbourName(neighbourAt(snap.rivals, hover)!, buildingName);
+      tip.className = 'ff-tip';
       tip.style.left = `${Math.min(pointer.x + 16, window.innerWidth - 300)}px`;
       tip.style.top = `${pointer.y + 18}px`;
       tip.hidden = false;
@@ -4118,6 +4135,28 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     }
   }
 
+  /** Say when other people settle or leave, once each. */
+  function tellNeighbours(): void {
+    const news = snap.rivals?.news ?? [];
+    const before = lastNeighbours;
+    lastNeighbours = news.at(-1)?.seq ?? 0;
+    if (before < 0) return;
+    for (const n of news) {
+      if (n.seq <= before) continue;
+      const told = neighbourNewsText(n);
+      say(told.text);
+      host.sound?.news('warn');
+      messages.add({
+        ...told,
+        day: n.day,
+        tone: 'warn',
+        actionLabel: 'Show where',
+        action: () => renderer.lookAt(n.col, n.row),
+      });
+      renderBuildBar();
+    }
+  }
+
   /** Say when hungry soldiers desert. */
   function tellDesertions(): void {
     const posts = snap.military?.posts ?? [];
@@ -4284,6 +4323,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         .map((t) => `${t.kind}:${t.id}:${t.col},${t.row}`)
         .sort()
         .concat(snap.raiders?.camp ? [`camp:${snap.raiders.camp.col},${snap.raiders.camp.row}`] : [])
+        .concat((snap.rivals?.town?.buildings ?? []).map((b) => `neighbour:${b.col},${b.row}`))
         .concat(snap.merchant?.visit ? [`merchant:${snap.merchant.visit.state}`] : [])
         .join(';');
       // New finds change where mines may go, too.
@@ -4311,6 +4351,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       tellParties();
       tellRaids();
       tellMerchant();
+      tellNeighbours();
       tellDesertions();
       tellLeaving();
       void tellSpoiled();

@@ -59,6 +59,8 @@ export interface FrameBuilding {
    * `<type>.<id>` or `ext.<id>` model, else a small placeholder shed.
    */
   extensions?: string[];
+  /** Whose it is, as for borders. Above 1 (other people's) a flag in their colour stands beside it. Left out: the player's. */
+  owner?: number;
 }
 
 export interface FrameHouse {

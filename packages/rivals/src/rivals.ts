@@ -66,8 +66,8 @@ export interface RivalsSnapshot {
     col: number;
     row: number;
     buildings: RivalBuilding[];
-    /** People on their way, for looks only: from a tile to the next, in percent. */
-    walkers: { id: number; from: Offset; to: Offset; percent: number }[];
+    /** People out and about, for looks only. */
+    walkers: { id: number; col: number; row: number }[];
   };
   news: RivalsNews[];
 }
@@ -205,15 +205,8 @@ function snapshotOf(s: RivalsState, ctx: Ctx): RivalsSnapshot {
   const walkers = waysOf(s, ctx, town).map((way, id) => {
     // There and back, each at another moment.
     const legs = 2 * (way.length - 1);
-    const at = ctx.tick + id * 97;
-    const leg = Math.floor(at / walkTicks) % legs;
-    const tile = (n: number) => way[n < way.length ? n : legs - n]!;
-    return {
-      id,
-      from: tile(leg),
-      to: tile(leg + 1),
-      percent: Math.floor(((at % walkTicks) * 100) / walkTicks),
-    };
+    const leg = Math.floor((ctx.tick + id * 97) / walkTicks) % legs;
+    return { id, ...way[leg < way.length ? leg : legs - leg]! };
   });
   const r = rulesNow(ctx);
   return {

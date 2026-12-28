@@ -255,7 +255,14 @@ export class LogisticsMap {
       }
       for (const b of frame?.buildings ?? []) {
         const p = offsetToWorld(b.col, b.row);
-        const colour = b.construction !== undefined ? 0xb0a080 : b.working ? 0x5fbf4a : 0xe0a030;
+        const colour =
+          (b.owner ?? 1) > 1
+            ? ownerColour(b.owner!)
+            : b.construction !== undefined
+              ? 0xb0a080
+              : b.working
+                ? 0x5fbf4a
+                : 0xe0a030;
         this.add(this.icons, p.x, y(b.col, b.row), p.y, pixel * 6, pixel * 6, 0, colour);
       }
       for (const h of frame?.houses ?? []) {

@@ -49,7 +49,7 @@ export function worthOf(
     if (land.ownerAt(t.col, t.row) !== 0) taken = true;
     if (wet.get(t.col, t.row) > 0) water++;
     if (!level(t)) return;
-    open++;
+    if (world.othersCanBuild(t.col, t.row, 'house') === null) open++;
     if (grown.get(t.col, t.row) > 0) trees++;
     else if (fertile.get(t.col, t.row) >= 60) fields++;
   });
