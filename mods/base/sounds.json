@@ -98,6 +98,7 @@
       "smelter": "anvil",
       "toolsmith": "anvil",
       "weaponsmith": "anvil",
+      "armourer": "anvil",
       "forester": "dig",
       "clay-pit": "dig",
       "farm": "mow",

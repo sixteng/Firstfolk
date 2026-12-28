@@ -49,7 +49,7 @@ describe('base mod data', () => {
   it('parses without problems and validates without errors', () => {
     const parsed = parseProduction(base);
     expect(parsed.problems).toEqual([]);
-    const errors = analyse(parsed.data, { maxChainSteps: 4 }).issues.filter((i) => i.severity === 'error');
+    const errors = analyse(parsed.data, { maxChainSteps: 5 }).issues.filter((i) => i.severity === 'error');
     expect(errors).toEqual([]);
   });
 

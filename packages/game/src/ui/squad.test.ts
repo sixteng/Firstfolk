@@ -23,6 +23,7 @@ const army = (...men: SoldierSnapshot[]): MilitarySnapshot => ({
   soldiers: men.length,
   men,
   wounds: 3,
+  armourWounds: 1,
   strengthHome: 100,
   strengthAway: 80,
   strengthHungry: 50,
@@ -88,5 +89,14 @@ describe('selected soldiers', () => {
     expect(lines[1]).toContain('1 of them one blow from death');
     expect(lines[2]).toBe('1 soldier hungry');
     expect(lines[3]).toContain('6 goods');
+  });
+
+  it('say who wears armour, and count the blow it takes', () => {
+    const men = [man({ hits: 2, armoured: true }), man({ id: 2 })];
+    const lines = squadLines(men, army(...men));
+    expect(lines.find((l) => l.label === 'Wounds')!.text).toBe('1 soldier hurt');
+    expect(lines.find((l) => l.label === 'Armour')!.text).toBe('1 of 2 wear it');
+    const last = [man({ hits: 3, armoured: true })];
+    expect(squadLines(last, army(...last))[1]!.text).toContain('one blow from death');
   });
 });

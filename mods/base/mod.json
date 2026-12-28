@@ -337,13 +337,14 @@
         { "good": "bread", "amount": 75 },
         { "good": "fish", "amount": 20 }
       ],
-      "firstGoods": ["fish", "bread", "meat", "preserved-food", "weapons"],
+      "firstGoods": ["fish", "bread", "meat", "preserved-food", "weapons", "armour"],
       "defaultMin": 20,
       "defaultMax": 20,
       "lineDefaults": [
         { "good": "wheat", "min": 120, "max": 120 },
         { "good": "bread", "min": 40, "max": 60 },
-        { "good": "weapons", "min": 2, "max": 4 }
+        { "good": "weapons", "min": 2, "max": 4 },
+        { "good": "armour", "min": 0, "max": 4 }
       ],
       "porterSpeed": 10,
       "crowdPercent": 25,
@@ -454,7 +455,7 @@
       }
     },
     "production": {
-      "maxChainSteps": 4,
+      "maxChainSteps": 5,
       "toolGood": "tools",
       "toolWear": true,
       "toolLifeTicks": 24000,
@@ -815,10 +816,10 @@
       "boldYears": 1,
       "carry": 8,
       "shyCarry": 4,
-      "loot": ["bread", "fish", "meat", "preserved-food", "tools", "wooden-tools", "weapons"],
+      "loot": ["bread", "fish", "meat", "preserved-food", "tools", "wooden-tools", "weapons", "armour"],
       "food": ["bread", "fish", "meat", "preserved-food"],
       "foodPercent": 25,
-      "pickUp": ["tools", "wooden-tools", "weapons"],
+      "pickUp": ["tools", "wooden-tools", "weapons", "armour"],
       "dropDays": 8,
       "robTicks": 150,
       "wreckPer": 3,
@@ -835,6 +836,8 @@
     "military": {
       "after": "rank-hamlet",
       "weapon": "weapons",
+      "armour": "armour",
+      "armourWounds": 1,
       "trainTicks": 1800,
       "barracksBeds": 6,
       "towerRadius": 15,

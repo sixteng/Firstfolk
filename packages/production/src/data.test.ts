@@ -7,7 +7,7 @@ describe('production data', () => {
   it('reads the base game without problems or errors', () => {
     const { data, problems } = parseProduction(baseProduction);
     expect(problems).toEqual([]);
-    const { issues, steps } = validateProduction(data, { maxChainSteps: 4 });
+    const { issues, steps } = validateProduction(data, { maxChainSteps: 5 });
     expect(issues.filter((i) => i.level === 'error')).toEqual([]);
     // Iron ore, iron, tools: three steps.
     expect(steps.get('iron-ore')).toBe(1);

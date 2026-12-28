@@ -96,6 +96,13 @@ describe('raider warnings', () => {
       'Burned with the camp: 56 bread.',
     );
     expect(raidNewsText({ ...news, kind: 'burned' }, host)).not.toHaveProperty('detail');
-    expect(raidNewsText({ ...news, kind: 'won', raiders: 0, soldiers: 2 }, host)!.tone).toBe('danger');
+    const lost = { ...news, kind: 'won' as const, raiders: 0, soldiers: 2 };
+    expect(raidNewsText(lost, host)).toMatchObject({
+      tone: 'danger',
+      detail: '2 of your soldiers fell. The raiders took their weapons.',
+    });
+    expect(raidNewsText({ ...lost, worn: [{ good: 'armour', amount: 1 }] }, host)!.detail).toContain(
+      'The raiders took their weapons and armour.',
+    );
   });
 });

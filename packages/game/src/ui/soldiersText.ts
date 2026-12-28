@@ -114,6 +114,14 @@ export function goOut(p: PostSnapshot, stance: Stance = p.stance): { text: strin
   };
 }
 
+/** Who of those in a post wears armour: "2 of 3 wear it". */
+export const armourText = (p: PostSnapshot): string =>
+  p.armoured ? `${p.armoured} of ${p.soldiers} wear it` : 'None';
+
+/** What armour does. */
+export const armourNote = (army: MilitarySnapshot): string =>
+  `A soldier in armour falls after ${army.wounds + army.armourWounds} wounds, one without after ${army.wounds}.`;
+
 export const postNote = (p: PostSnapshot, army: MilitarySnapshot): string =>
   p.type === 'watchtower'
     ? `It takes ${army.towerHold} soldiers to hold the land.`

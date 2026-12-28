@@ -8,7 +8,15 @@ import { encodeMapCode, MAP_OPTIONS, NORMAL_MAP, parseMapCode, type MapSettings 
 import { difficultyConfig, type Difficulty } from './difficulty';
 import { worldFingerprint } from './worldFingerprint';
 import soldiersSave from './saves/soldiers-before-raiders.json';
-import { checkSave, restoreGame, saveGame, startGame, type GameSetup, type SaveGame } from './saveGame';
+import {
+  checkSave,
+  restoreGame,
+  saveGame,
+  SNAPSHOT_CLASSES,
+  startGame,
+  type GameSetup,
+  type SaveGame,
+} from './saveGame';
 
 const SMALL: MapSettings = { ...NORMAL_MAP, size: 0 };
 
@@ -64,6 +72,47 @@ describe('save and load', () => {
     expect(hashHex(again.game.sim.hash())).toBe(hashHex(game.sim.hash()));
     expect(army().posts[1]).toMatchObject({ type: 'watchtower', soldiers: 2, holding: true });
     for (const x of soldiers) expect(Number.isInteger(x.fed)).toBe(true);
+  });
+
+  it('lets a game from before the armourer build one at Village, and keeps its settings', () => {
+    const { save } = checkSave(structuredClone(soldiersSave));
+    const { game, console: c } = restoreGame(save!);
+    const locked = () =>
+      (c.exec('unlocks').value as { locked: { building: string }[] }).locked.map((l) => l.building);
+    expect(locked()).toContain('armourer');
+    const types = (c.exec('building-types').value as { id: string }[]).map((t) => t.id);
+    expect(types).toContain('armourer');
+    const buildings = c.exec('buildings').value as { type: string }[];
+    expect(buildings.every((b) => types.includes(b.type))).toBe(true);
+    c.exec('milestone rank-village; step 11');
+    expect(locked()).not.toContain('armourer');
+    const again = restoreGame(JSON.parse(JSON.stringify(saveGame(save!, game, c))) as SaveGame);
+    expect(again).toMatchObject({ mode: 'state' });
+  });
+
+  it('keeps blocked goods and food settings when a new good and building come in before them', () => {
+    const setup = { seed: 4242, map: SMALL };
+    const { game, console: c } = playSome(setup, 50);
+    c.exec('block-input bakery firewood on; block-input weaponsmith coal on; ration sawmill good; step');
+    const settings = c.exec('production-settings').value as { blocked: unknown[] };
+    expect(settings.blocked).toHaveLength(2);
+    const later = startGame(setup, {}, [
+      {
+        id: 'amber',
+        version: '1',
+        dependencies: ['base'],
+        production: {
+          goods: [{ id: 'amber', name: 'Amber' }],
+          buildings: [{ id: 'amber-digger', name: 'Amber digger', maxWorkers: 1 }],
+          recipes: [{ id: 'amber', building: 'amber-digger', outputs: [{ good: 'amber', amount: 1 }] }],
+        },
+      },
+    ]);
+    later.game.sim.loadState(game.sim.saveState(SNAPSHOT_CLASSES), SNAPSHOT_CLASSES);
+    const now = later.console.exec('production-settings').value as { rationCaps: object };
+    expect(now).toMatchObject({ ...settings, rationCaps: { sawmill: 'good', 'amber-digger': 'simple' } });
+    const types = later.console.exec('building-types').value as { id: string }[];
+    expect(types.map((t) => t.id)).toContain('amber-digger');
   });
 
   it('replays a saved game to the same state hash', () => {

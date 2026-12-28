@@ -117,8 +117,9 @@ packages/
   military/  Soldiers module: a barracks turns a free settler and one weapon into a
              soldier; watchtowers with `towerHold` of them claim land through the
              `land` service. Soldiers eat at their post, and after `desertDays`
-             hungry days one deserts each dawn, weapon and all. Opens with the
-             milestone `after` (Hamlet). All numbers are config. Console:
+             hungry days one deserts each dawn, weapon and all. One good can be `armour`:
+             soldiers put it on when their post gets some, and fall after
+             `armourWounds` more wounds. Opens with the milestone `after` (Hamlet). All numbers are config. Console:
              `barracks`, `watchtower`, `soldiers`, `dismiss-soldier`,
              `remove-post`, `military`. Each soldier has their own hunger, wounds
              and orders (`move-soldiers`, `attack-raiders`, `enter-post`), and

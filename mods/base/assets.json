@@ -285,6 +285,13 @@
         "sign": "iron"
       }
     },
+    "armourer": {
+      "placeholder": {
+        "shape": "house",
+        "roof": "roof_tile",
+        "sign": "stone"
+      }
+    },
     "weaponsmith": {
       "placeholder": {
         "shape": "house",
@@ -446,6 +453,11 @@
       "tool": "tool-hammer",
       "work": "work-hammer"
     },
+    "armourer": {
+      "hat": "hat-smith",
+      "tool": "tool-hammer",
+      "work": "work-hammer"
+    },
     "weaponsmith": {
       "hat": "hat-smith",
       "tool": "tool-hammer",
@@ -557,6 +569,10 @@
       "$note": "Placeholder: the tools block in wood colours until wooden tools art is made.",
       "shape": "block",
       "colour": "plank"
+    },
+    "armour": {
+      "shape": "block",
+      "colour": "#8a7a68"
     },
     "weapons": {
       "shape": "block",

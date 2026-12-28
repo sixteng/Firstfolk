@@ -123,12 +123,14 @@ export function raidNewsText(
         detail: `${fallen(news)} ${wonGoods(news, host)}`.trim(),
         tone: 'good',
       };
-    case 'won':
+    case 'won': {
+      const took = ['weapons', ...(news.worn ?? []).map((g) => host.goodName(g.good).toLowerCase())];
       return {
         text: 'Raiders fought off your soldiers',
-        detail: `${fallen(news)} The raiders took their weapons.`,
+        detail: `${fallen(news)} The raiders took their ${took.join(' and ')}.`,
         tone: 'danger',
       };
+    }
     case 'burned': {
       const won = wonGoods(news, host);
       return {

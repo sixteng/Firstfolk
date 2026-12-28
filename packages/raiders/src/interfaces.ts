@@ -68,8 +68,8 @@ export interface SoldiersService {
   guards(col: number, row: number): number;
   /** Soldiers beside this tile and ready to fight, in id order, with their strength in percent. */
   fighters(col: number, row: number): { id: number; strength: number }[];
-  /** Wound a soldier. True if they die of it. */
-  hit(id: number): boolean;
+  /** Wound a soldier. Null if they live; if they die of it, the goods they wore besides their weapon. */
+  hit(id: number): string[] | null;
   /** Give won goods to these soldiers to carry home, the first ones first. Returns what they had hands for. */
   take(
     ids: readonly number[],

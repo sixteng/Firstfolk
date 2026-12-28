@@ -63,6 +63,7 @@ describe('building unlocks', () => {
     expect(needs['iron-mine']).toEqual({ deposit: 'iron-ore', hidden: true });
     expect(needs['clay-pit']).toEqual({ deposit: 'clay' });
     expect(needs['weaponsmith']).toEqual({ event: 'military' });
+    expect(needs['armourer']).toEqual({ event: 'rank-village' });
     expect(needs['trade-house']).toEqual({ event: 'rank-hamlet' });
   });
 
