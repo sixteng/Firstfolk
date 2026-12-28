@@ -23,7 +23,7 @@ import type {
 } from '../renderer';
 import { TilePaths } from './tilePaths';
 import { Entities, tileHash } from './entities';
-import { Lighting, setIn, skyAt, type Sky } from './lighting';
+import { Lighting, skyAt, type Sky } from './lighting';
 import { LifeEffects } from './lifeEffects';
 import { Borders } from './borders';
 import { LogisticsMap, type MineralMark } from './logisticsMap';
@@ -1222,11 +1222,7 @@ export async function createThreeRenderer(
       airy && sky.season === 'autumn' && weather.snowfall === 0 ? 0.4 + 0.6 * weather.wind : 0,
       { target, hx, hz, pixel: (2 * halfH) / Math.max(1, canvas.clientHeight) },
     );
-    // A hard winter's roofs carry more snow, and its ice reaches further out.
-    w.frost.value =
-      overlays['weather']! || overrides.weather !== null
-        ? 1 + (sky.bad === 'hard-winter' ? 0.5 * setIn(sky) : 0)
-        : 0;
+    w.frost.value = overlays['weather']! || overrides.weather !== null ? 1 : 0;
     updateSmallLife(seconds, sky, airy, hx, hz, (2 * halfH) / Math.max(1, canvas.clientHeight));
     const strike = weatherOn() ? lightningAt(seconds, weather.lightning) : null;
     if (strike && strike.id !== struck) {
@@ -1425,7 +1421,7 @@ export async function createThreeRenderer(
       const tOverlays = performance.now();
       if (overlays['picture']! && !map) {
         post ??= new PostEffects(renderer, scene, camera);
-        post.render(sky.season, uniforms.night.value, weather.overcast, camera.zoom, nearMap());
+        post.render(sky.bad ?? sky.season, uniforms.night.value, weather.overcast, camera.zoom, nearMap());
       } else renderer.render(scene, camera);
       const tEnd = performance.now();
       const info = (renderer as unknown as { info?: { render?: { drawCalls?: number; triangles?: number } } })

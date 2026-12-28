@@ -18,12 +18,14 @@ import {
 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 
-/** Colour mood by season: a tint over the picture, and how strong its colours are. */
+/** Colour mood by season (a dry summer and a hard winter have their own): a tint over the picture, and how strong its colours are. */
 const SEASON_GRADE: Record<string, { tint: [number, number, number]; saturation: number }> = {
   spring: { tint: [1.0, 1.02, 0.98], saturation: 1.08 },
   summer: { tint: [1.03, 1.0, 0.94], saturation: 1.06 },
   autumn: { tint: [1.04, 0.99, 0.93], saturation: 1.02 },
   winter: { tint: [0.98, 1.01, 1.07], saturation: 0.95 },
+  'dry-summer': { tint: [1.05, 1.0, 0.91], saturation: 1.02 },
+  'hard-winter': { tint: [0.92, 0.99, 1.1], saturation: 0.82 },
 };
 
 /**

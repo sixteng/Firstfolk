@@ -193,6 +193,8 @@ export class Lighting {
     );
     u.seasonMix.value = mix;
 
+    u.deepSnow.value = sky.bad === 'hard-winter' ? setIn(sky) * (1 - smooth(0.85, 1, sky.through)) : 0;
+
     // Snow: grows through winter from the north, melts early in spring.
     let snow = 0;
     if (sky.bad === 'hard-winter')
