@@ -118,11 +118,12 @@ export interface FrameFigure {
   pace?: number;
 }
 
-/** Land the player holds: every tile within `radius` steps of a tile. */
-export interface FrameClaim {
-  col: number;
-  row: number;
-  radius: number;
+/** The outline of one owner's land. */
+export interface FrameBorder {
+  /** Whose land it goes around: 1 = the player's, above that other people's. */
+  owner: number;
+  /** Every side with someone else's or nobody's land beyond it: col, row, side (World's `offsetSteps` order), per side. */
+  edges: Int32Array;
 }
 
 /** A see-through building where the player is about to place one, turned as it would stand. */
@@ -206,8 +207,8 @@ export interface FrameSnapshot {
    * world chunks, in the knowledge layer.
    */
   minerals?: { hidden: boolean[]; revealAll: boolean };
-  /** The player's land, drawn as one border around all of it. Left out in a game without borders. */
-  claims?: readonly FrameClaim[];
+  /** Everyone's land, one border around all of each owner's. Left out in a game without borders. */
+  borders?: readonly FrameBorder[];
   /** Finds for the logistics map's Minerals layer: col, row, deposit kind index, per find. */
   mineralFinds?: Int32Array;
 }

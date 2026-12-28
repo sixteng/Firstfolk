@@ -2,7 +2,7 @@ import { offsetToWorld } from '@game/world';
 import * as THREE from 'three/webgpu';
 import type { FrameSnapshot } from '../renderer';
 import { SQRT3, type Walking } from './entities';
-import { BORDER_CASING, BORDER_COLOUR, edgeEnds, type BorderEdge } from './borders';
+import { BORDER_CASING, edgeEnds, ownerColour, type BorderEdge } from './borders';
 import { networkColour } from '../networkColours';
 
 /** Trade links between trade houses. */
@@ -49,7 +49,7 @@ export class LogisticsMap {
   private readonly group = new THREE.Group();
   private readonly areas: THREE.InstancedMesh;
   private readonly rings: THREE.InstancedMesh;
-  /** The player's border, over the depot areas. */
+  /** Everyone's borders, over the depot areas. */
   private readonly border: THREE.InstancedMesh;
   private readonly links: THREE.InstancedMesh;
   private readonly depots: THREE.InstancedMesh;
@@ -166,7 +166,7 @@ export class LogisticsMap {
     goodColour: (good: number) => THREE.Color,
     /** Known finds and surface hints for the Minerals layer, or null when the layer is off. */
     minerals: readonly MineralMark[] | null = null,
-    /** The sides of tiles the player's border runs along. */
+    /** The sides of tiles the borders run along. */
     border: readonly BorderEdge[] = [],
   ): void {
     for (const mesh of this.all()) mesh.count = 0;
@@ -183,14 +183,12 @@ export class LogisticsMap {
       }
     }
     if (full) {
-      // The border: the dark casing of all of it first, so the pale line runs unbroken over it.
-      for (const [width, colour] of [
-        [pixel * 5, BORDER_CASING],
-        [pixel * 2.5, BORDER_COLOUR],
-      ] as const) {
+      // The borders: the dark casing of all of them first, so the pale lines run unbroken over it.
+      for (const casing of [true, false]) {
         for (const e of border) {
           const { x0, z0, x1, z1 } = edgeEnds(e);
-          this.bar(this.border, x0, z0, x1, z1, y(e.col, e.row), width, colour);
+          const colour = casing ? BORDER_CASING : ownerColour(e.owner);
+          this.bar(this.border, x0, z0, x1, z1, y(e.col, e.row), pixel * (casing ? 5 : 2.5), colour);
         }
       }
       // Links between depots whose areas touch: that is what makes them one network.

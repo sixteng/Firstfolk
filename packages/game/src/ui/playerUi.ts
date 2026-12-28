@@ -486,7 +486,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   const renderMinimap = () => {
     const things = index.things.filter((t) => t.kind !== 'depot');
     minimap.setMarks({
-      claims: snap.territory?.claims ?? [],
+      borders: snap.territory?.borders ?? [],
       areas: index.depots
         .filter((d) => d.radius > 0)
         .map((d) => ({ col: d.col, row: d.row, radius: d.radius, colour: networkCss(d.network) })),

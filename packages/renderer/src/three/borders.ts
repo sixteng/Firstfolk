@@ -1,52 +1,35 @@
-import { hexDistance, offsetToAxial, offsetToWorld } from '@game/world';
+import { offsetToWorld } from '@game/world';
 import * as THREE from 'three/webgpu';
-import type { FrameClaim } from '../renderer';
-import { edgeBand, RIM, worldToOffset } from './highlights';
+import type { FrameBorder } from '../renderer';
+import { edgeBand, RIM } from './highlights';
 
 /** The player's border: a pale line with a dark one outside it, so it reads on grass, forest and snow alike. */
 export const BORDER_COLOUR = 0xfff1c9;
 export const BORDER_CASING = 0x2e2018;
+/** Other people's borders, by owner from 2 up, and the colour of the flags on their buildings. */
+const OTHERS_COLOURS = [0xd46cf0];
 /** How far above the ground the line lies. */
 const LIFT = 0.06;
+
+/** The colour of an owner's border and flags (1 = the player). */
+export const ownerColour = (owner: number): number =>
+  owner <= 1 ? BORDER_COLOUR : OTHERS_COLOURS[(owner - 2) % OTHERS_COLOURS.length]!;
 
 /** One side of a tile with someone else's (or nobody's) land beyond it, in the numbering of `areaEdges`. */
 export interface BorderEdge {
   col: number;
   row: number;
   side: number;
+  /** Whose land it goes around. */
+  owner: number;
 }
 
-/**
- * The outline of all claims together. Only tiles on a claim's rim can have the
- * border, so this stays quick for a big settlement.
- */
-export function borderEdges(claims: readonly FrameClaim[]): BorderEdge[] {
-  const centres = claims.map((c) => ({ at: offsetToAxial(c.col, c.row), radius: c.radius }));
-  const seen = new Set<string>();
+/** The sides of everyone's borders. World counts a tile's sides the other way round from `areaEdges`. */
+export function borderEdges(borders: readonly FrameBorder[]): BorderEdge[] {
   const out: BorderEdge[] = [];
-  centres.forEach(({ at, radius }, n) => {
-    const claim = claims[n]!;
-    // Claims that can reach this one's rim or the tiles just past it.
-    const near = centres.filter((o) => hexDistance(o.at, at) <= o.radius + radius + 1);
-    const owned = (col: number, row: number) => {
-      const a = offsetToAxial(col, row);
-      return near.some((o) => hexDistance(o.at, a) <= o.radius);
-    };
-    for (let row = claim.row - radius; row <= claim.row + radius; row++) {
-      for (let col = claim.col - radius - 1; col <= claim.col + radius + 1; col++) {
-        if (hexDistance(at, offsetToAxial(col, row)) !== radius) continue;
-        const key = `${col},${row}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        const c = offsetToWorld(col, row, 1);
-        for (let side = 0; side < 6; side++) {
-          const [dx, dz] = RIM[side * 2]!;
-          const next = worldToOffset(c.x + dx * 2, c.y + dz * 2, 1);
-          if (!owned(next.col, next.row)) out.push({ col, row, side });
-        }
-      }
-    }
-  });
+  for (const { owner, edges } of borders)
+    for (let i = 0; i + 2 < edges.length; i += 3)
+      out.push({ col: edges[i]!, row: edges[i + 1]!, side: (6 - edges[i + 2]!) % 6, owner });
   return out;
 }
 
@@ -58,22 +41,35 @@ export function edgeEnds(e: BorderEdge): { x0: number; z0: number; x1: number; z
   return { x0: c.x + a[0], z0: c.y + a[1], x1: c.x + b[0], z1: c.y + b[1] };
 }
 
+interface Band {
+  mesh: THREE.Mesh;
+  outer: number;
+  inner: number;
+  lift: number;
+}
+
 /**
- * The player's border on the ground. It follows the terrain and lies behind
+ * Everyone's borders on the ground. It follows the terrain and lies behind
  * trees and buildings, showing faintly through them. Zoomed out, the logistics map draws the same edges as
  * lines of a fixed width on screen instead.
  */
 export class Borders {
   edges: readonly BorderEdge[] = [];
-  private readonly meshes: { mesh: THREE.Mesh; outer: number; inner: number; lift: number }[];
-  private key = '';
+  /** Bands by owner, made when they first have land. */
+  private readonly meshes = new Map<number, Band[]>();
+  private borders: readonly FrameBorder[] = [];
   /** The ground the lines were laid on: laid again when chunks arrive or land is levelled. */
   private ground = -1;
 
   constructor(
     private readonly scene: THREE.Scene,
     private readonly groundAt: (x: number, z: number) => number,
-  ) {
+  ) {}
+
+  private bandsOf(owner: number): Band[] {
+    const known = this.meshes.get(owner);
+    if (known) return known;
+    const colour = ownerColour(owner);
     const band = (
       color: number,
       outer: number,
@@ -97,38 +93,47 @@ export class Borders {
       mesh.frustumCulled = false;
       mesh.renderOrder = order;
       mesh.visible = false;
-      scene.add(mesh);
+      this.scene.add(mesh);
       return { mesh, outer, inner, lift };
     };
-    this.meshes = [
+    const bands = [
       band(BORDER_CASING, 1, 0.76, LIFT, 8),
-      band(BORDER_COLOUR, 0.95, 0.81, LIFT + 0.01, 9),
+      band(colour, 0.95, 0.81, LIFT + 0.01, 9),
       // Faintly through the trees, or a border in a forest would come and go.
-      band(BORDER_COLOUR, 0.95, 0.81, LIFT + 0.01, 890, true),
+      band(colour, 0.95, 0.81, LIFT + 0.01, 890, true),
     ];
+    this.meshes.set(owner, bands);
+    return bands;
   }
 
-  set(claims: readonly FrameClaim[]): void {
-    const key = claims.map((c) => `${c.col},${c.row},${c.radius}`).join(' ');
-    if (key === this.key) return;
-    this.key = key;
-    this.edges = borderEdges(claims);
+  set(borders: readonly FrameBorder[]): void {
+    const same = (a: FrameBorder, b: FrameBorder | undefined) =>
+      a.owner === b?.owner && a.edges.length === b.edges.length && a.edges.every((v, i) => v === b.edges[i]);
+    if (borders.length === this.borders.length && borders.every((b, i) => same(b, this.borders[i]))) return;
+    this.borders = borders;
+    this.edges = borderEdges(borders);
     this.ground = -1;
   }
 
   draw(visible: boolean, groundVersion: number): void {
-    const shown = visible && this.edges.length > 0;
-    for (const b of this.meshes) {
-      b.mesh.visible = shown;
-      if (!shown || this.ground === groundVersion) continue;
-      b.mesh.geometry.dispose();
-      b.mesh.geometry = edgeBand(this.edges, 1, b.outer, b.inner, b.lift, this.groundAt);
+    const owners = new Set(this.borders.map((b) => b.owner));
+    for (const owner of owners) this.bandsOf(owner);
+    const stale = visible && this.ground !== groundVersion;
+    for (const [owner, bands] of this.meshes) {
+      const shown = visible && owners.has(owner);
+      const edges = shown && stale ? this.edges.filter((e) => e.owner === owner) : [];
+      for (const b of bands) {
+        b.mesh.visible = shown;
+        if (!shown || !stale) continue;
+        b.mesh.geometry.dispose();
+        b.mesh.geometry = edgeBand(edges, 1, b.outer, b.inner, b.lift, this.groundAt);
+      }
     }
-    if (shown) this.ground = groundVersion;
+    if (stale) this.ground = groundVersion;
   }
 
   dispose(): void {
-    for (const { mesh } of this.meshes) {
+    for (const { mesh } of [...this.meshes.values()].flat()) {
       this.scene.remove(mesh);
       mesh.geometry.dispose();
       (mesh.material as THREE.Material).dispose();

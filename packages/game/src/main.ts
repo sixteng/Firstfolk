@@ -338,7 +338,7 @@ function frameOf(snapshot: Snapshot, seed: number): FrameSnapshot {
     soldiers: soldiersOf(military),
     piles: pilesOf(logistics, raiders),
     tradeLinks: tradeLinksOf(trade),
-    ...(territory ? { claims: territory.claims } : {}),
+    ...(territory ? { borders: territory.borders } : {}),
     minerals: knowledge && { hidden: knowledge.hidden, revealAll: !knowledge.hiddenDeposits },
   };
 }

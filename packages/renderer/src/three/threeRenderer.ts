@@ -1248,7 +1248,7 @@ export async function createThreeRenderer(
       frame = snapshot;
       const now = animClock();
       entities.update(snapshot, now);
-      borders.set(snapshot.claims ?? []);
+      borders.set(snapshot.borders ?? []);
       logisticsMap.track(entities.walkerPositions(now));
       const world = snapshot.world;
       if (!world) return;

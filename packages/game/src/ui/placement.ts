@@ -269,6 +269,7 @@ const REASONS: Record<string, string> = {
   road: 'On a paved road',
   'no-find': 'No known find of this mineral in reach',
   'not-your-land': 'Not your land',
+  'their-land': 'Other people hold this land',
   'no-borders': 'This game has no borders: every place is yours to build on',
   'not-connected': 'Too far from your depots: only a party from a trading post can start a new network',
   'too-close': 'Too close: a new trading post stands clear of every network',

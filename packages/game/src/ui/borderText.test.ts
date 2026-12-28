@@ -17,6 +17,7 @@ const tower = (over: Partial<GuardTowerSnapshot>): GuardTowerSnapshot => ({
 const land = (over: Partial<TerritorySnapshot>): TerritorySnapshot => ({
   enabled: true,
   claims: [],
+  borders: [],
   towers: [],
   lost: [],
   hqRadius: 30,

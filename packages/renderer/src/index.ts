@@ -1,6 +1,6 @@
 export { CATALOG_PREFIX, withArtCatalog, type ArtCatalog, type AssetManifest } from './assets';
 export type {
-  FrameClaim,
+  FrameBorder,
   FrameFigure,
   FrameStats,
   FrameSnapshot,
@@ -14,7 +14,7 @@ export type {
   Surroundings,
   ViewOverrides,
 } from './renderer';
-export { BORDER_CASING, BORDER_COLOUR } from './three/borders';
+export { BORDER_CASING, BORDER_COLOUR, borderEdges, edgeEnds, ownerColour } from './three/borders';
 export { hexCss, networkColour, networkCss, NETWORK_COLOURS } from './networkColours';
 export { createThreeRenderer } from './three/threeRenderer';
 export { tileHash } from './three/entities';
