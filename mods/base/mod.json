@@ -27,7 +27,7 @@
         { "good": "cloth", "value": 3, "most": 8, "sells": 3, "wants": 1 },
         { "good": "leather", "value": 3, "most": 8, "sells": 2, "wants": 1 },
         { "good": "iron", "value": 3, "most": 8, "sells": 2, "wants": 0 },
-        { "good": "tools", "value": 3, "most": 8, "sells": 2, "wants": 1 },
+        { "good": "tools", "value": 3, "most": 8, "sells": 0, "wants": 1 },
         { "good": "beer", "value": 2, "most": 16, "sells": 1, "wants": 1 },
         { "good": "bricks", "value": 1, "most": 16, "sells": 1, "wants": 1 },
         { "good": "bread", "value": 1, "most": 16, "sells": 1, "wants": 4 },

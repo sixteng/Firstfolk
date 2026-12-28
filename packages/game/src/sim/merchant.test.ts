@@ -1,3 +1,4 @@
+import type { ErasConfig } from '@game/eras';
 import type { HistorySnapshot } from '@game/history';
 import type { MerchantConfig, MerchantSnapshot } from '@game/merchant';
 import { offerOf } from '@game/merchant';
@@ -201,6 +202,17 @@ describe('the travelling merchant', () => {
       return look(c);
     };
     expect(trade(1)).toEqual(trade(0));
+  });
+
+  it('sells nothing that an era asks the player to bring home', () => {
+    const config = baseGameMods()[0]!.config!;
+    const { goods } = config['merchant'] as unknown as MerchantConfig;
+    const { eras } = config['eras'] as unknown as ErasConfig;
+    const asked = eras
+      .flatMap((e) => e.milestones ?? [])
+      .flatMap((m) => (m.kind === 'stock' ? m.goods! : []));
+    expect(asked).toContain('tools');
+    expect(goods.filter((g) => g.sells > 0 && asked.includes(g.good))).toEqual([]);
   });
 
   it('is a switch: on in a new game, off in older saves, which keep their hash', () => {
