@@ -66,7 +66,8 @@ declare module '@game/sim' {
     'trade/traffic': TradeTraffic;
     /** A founding party set up a trading post: the depot at `site` starts a network. */
     'trade/founded': { site: number; col: number; row: number };
-    /** A caravan unloaded an order at the buyer's trade house (sites of both houses). For statistics. */
+    /** A caravan unloaded an order at the buyer's trade house (sites of both houses), or the
+     * travelling merchant took or gave goods at `fromSite` or `toSite` (the other is -1). For statistics. */
     'trade/arrived': { fromSite: number; toSite: number; good: string; amount: number };
   }
 }

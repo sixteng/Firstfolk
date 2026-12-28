@@ -23,6 +23,7 @@ import { preloadIcons } from '../ui/icons';
 import { MapIndex, type Thing } from '../ui/placement';
 import { createPlayerUi, type PlayerUi } from '../ui/playerUi';
 import type { KnowledgeSnapshot } from '@game/knowledge';
+import type { MerchantSnapshot } from '@game/merchant';
 import type { MilitarySnapshot } from '@game/military';
 import type { SeasonsSnapshot } from '@game/seasons';
 import type { TerritorySnapshot } from '@game/territory';
@@ -33,6 +34,7 @@ import type { World, WorldName } from './worlds';
 export interface UiModules {
   time: TimeSnapshot;
   seasons: SeasonsSnapshot;
+  merchant: MerchantSnapshot;
   population: PopulationSnapshot;
   logistics: LogisticsSnapshot;
   trade: TradeSnapshot;

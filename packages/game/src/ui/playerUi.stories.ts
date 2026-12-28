@@ -3,6 +3,7 @@
  * the real UI on a played world (see uidebug/worlds.ts) and gets to its state
  * the way a player would; patches make the rarer states.
  */
+import type { MerchantSnapshot } from '@game/merchant';
 import type { PostSnapshot } from '@game/military';
 import { Status } from '@game/production';
 import { gameCatalog, statusText } from '../catalog';
@@ -101,6 +102,34 @@ function warnings(m: Parameters<NonNullable<UiOptions['patch']>>[0]): void {
   }
 }
 
+/** The merchant at the headquarters, with some of a deal done. */
+const visiting = (): MerchantSnapshot => ({
+  visit: {
+    state: 'here',
+    col: 0,
+    row: 0,
+    load: 'cloth',
+    trade: {
+      ticksLeft: 900,
+      sells: [
+        { good: 'cloth', most: 8 },
+        { good: 'beer', most: 16 },
+      ],
+      wants: [
+        { good: 'bread', here: 2, coming: 10 },
+        { good: 'planks', here: 0, coming: 0 },
+      ],
+      deals: [
+        { sell: 'cloth', pay: 'bread', get: 1, give: 6, want: 5, done: 3 },
+        { sell: 'cloth', pay: 'planks', get: 1, give: 6, want: 0, done: 0 },
+        { sell: 'beer', pay: 'bread', get: 1, give: 4, want: 0, done: 0 },
+        { sell: 'beer', pay: 'planks', get: 1, give: 4, want: 0, done: 0 },
+      ],
+    },
+  },
+  news: [{ seq: 1, day: 20, kind: 'arrived', col: 0, row: 0 }],
+});
+
 /** Buildings stopped for want of tools (and one with no resource), long enough for the alert. */
 async function stopTools(d: UiDriver): Promise<void> {
   let n = 0;
@@ -127,11 +156,45 @@ const hud = stories(
     'ui/keySheet.ts',
     'ui/messageLog.ts',
     'ui/mapLegend.ts',
+    'ui/merchantPanel.ts',
   ],
   [
     ui('Settled', () => undefined, {
       notes:
         'Pause and speed, the date with how far the season is, settlers (all networks), Food / Fuel / Tools in stock, porters out.',
+    }),
+    ui(
+      'The merchant: trading',
+      async (d) => {
+        d.push((m) => (m.merchant = visiting()));
+        await d.settle();
+        d.click('#ui-top button[title*="merchant"]');
+      },
+      {
+        notes:
+          'Opened from the Merchant chip in the top bar, or by a click on the merchant. What is for sale, what is wanted, the price, and nothing about whether it is wise.',
+      },
+    ),
+    ui('The merchant has left', async (d) => {
+      d.push((m) => (m.merchant = visiting()));
+      await d.settle();
+      d.push(
+        (m) =>
+          (m.merchant = {
+            news: [
+              ...visiting().news,
+              {
+                seq: 2,
+                day: 21,
+                kind: 'left',
+                col: 0,
+                row: 0,
+                got: [{ good: 'cloth', amount: 3 }],
+                gave: [{ good: 'bread', amount: 18 }],
+              },
+            ],
+          }),
+      );
     }),
     ui(
       'A hard winter starts',
