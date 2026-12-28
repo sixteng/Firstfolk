@@ -16,7 +16,7 @@ import {
   type ModuleContext,
 } from '@game/sim';
 import type { LandService } from '@game/territory';
-import { hexDistance, offsetToAxial } from '@game/world';
+import { hexDistance, neighbor, offsetToAxial } from '@game/world';
 
 /** Building types, for build rules and `production.siteCosts`. */
 export type PostType = 'barracks' | 'watchtower';
@@ -247,6 +247,33 @@ function room(s: MilitaryState, ctx: Ctx, post: number): number {
 function wayTo(s: MilitaryState, ctx: Ctx, from: number, to: number): Int32Array | null {
   const [a, b] = [at(s, from), at(s, to)];
   return pf(ctx).route(pf(ctx).profile(ctx.config.profile), a.col, a.row, b.col, b.row);
+}
+
+/** How far beside a tile nobody can stand on an order looks for ground: past the middle of the largest building. */
+const BESIDE = 4;
+
+/** Whether a soldier could step onto a tile from beside it. */
+function open(ctx: Ctx, to: { col: number; row: number }): boolean {
+  const profile = pf(ctx).profile(ctx.config.profile);
+  const { layers } = ctx.service('world');
+  for (let dir = 0; dir < 6; dir++) {
+    const from = neighbor(to.col, to.row, dir);
+    if (!layers.inBounds(from.col, from.row)) continue;
+    if (pf(ctx).stepCost(profile, from.col, from.row, to.col, to.row) > 0) return true;
+  }
+  return false;
+}
+
+/** The tile an order sends soldiers to: the one asked for, or the nearest open one beside a building there. */
+function standAt(s: MilitaryState, ctx: Ctx, to: { col: number; row: number }): number {
+  if (open(ctx, to)) return tileOf(s, to);
+  const { layers } = ctx.service('world');
+  const near: { col: number; row: number }[] = [];
+  for (let row = to.row - BESIDE; row <= to.row + BESIDE; row++)
+    for (let col = to.col - BESIDE; col <= to.col + BESIDE; col++)
+      if (layers.inBounds(col, row) && apart({ col, row }, to) <= BESIDE) near.push({ col, row });
+  near.sort((a, b) => apart(a, to) - apart(b, to) || tileOf(s, a) - tileOf(s, b));
+  return tileOf(s, near.find((t) => open(ctx, t)) ?? to);
 }
 
 /** Put a soldier outside on a way, with food for the road from the post they leave. */
@@ -1079,12 +1106,13 @@ export const militaryModule = defineModule<MilitaryState, MilitaryConfig>({
       p.wanted = Math.min(p.wanted, all.length - 1);
       workforce(ctx).dismiss?.(p.site, x.clothed);
     },
-    /** { soldiers: id[], col, row }: go there and stand guard. On the way they fight nobody, so this also pulls them out of a fight, at the price of one last blow. */
+    /** { soldiers: id[], col, row }: go there and stand guard, beside a building if one is on the tile. On the way they fight nobody, so this also pulls them out of a fight, at the price of one last blow. */
     'military/move'(s, d, ctx) {
       if (!isObj(d) || !isInt(d['col']) || !isInt(d['row'])) return;
       const to = { col: d['col'], row: d['row'] };
       if (!ctx.service('world').layers.inBounds(to.col, to.row)) return;
-      for (const x of named(s, d)) order(s, ctx, x, Duty.Order, tileOf(s, to));
+      const goal = standAt(s, ctx, to);
+      for (const x of named(s, d)) order(s, ctx, x, Duty.Order, goal);
     },
     /** { soldiers: id[] }: go after the raiders, wherever they are. */
     'military/attack'(s, d, ctx) {

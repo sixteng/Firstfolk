@@ -4,6 +4,7 @@ import type { ConfigLayer } from '@game/sim';
 import { hexDistance, offsetToAxial } from '@game/world';
 import { describe, expect, it } from 'vitest';
 import { SimConsole } from '../console/simConsole';
+import { orderLine, targetAt } from '../ui/squad';
 import { createGameSim, FOUND_AT_START } from './createGameSim';
 
 const DAY = 600;
@@ -104,6 +105,18 @@ describe('soldiers against raiders', () => {
     expect(raiders(c).camp!.raiders).toBe(2);
     until(c, () => army(c).men.every((x) => x.duty === undefined), DAY);
     expect(stock()['bread']).toBeGreaterThan(0);
+  });
+
+  it('sent onto a building stand on the open tile nearest to it, by console and by right-click', () => {
+    const { c, hq } = start(2, { raiders: { startYear: 90 } });
+    // A tile inside the headquarters' walls, one row up from its door.
+    const inside = { col: hq.col, row: hq.row - 1 };
+    ask(c, orderLine(targetAt(inside, undefined, undefined), ids(c)));
+    until(c, () => army(c).men.every((x) => x.there), DAY);
+    const [a, b] = army(c).men;
+    expect(steps(a!, inside)).toBeGreaterThan(0);
+    expect(steps(a!, inside)).toBeLessThanOrEqual(4);
+    expect(steps(a!, b!)).toBe(0);
   });
 
   it('die in a fight they lose, and the raiders take their weapons and rob all the same', () => {
