@@ -133,7 +133,7 @@ export const RIVALS_DEFAULTS: RivalsConfig = {
   minFields: 15,
   minWater: 10,
   minTrees: 5,
-  tiePercent: 90,
+  tiePercent: 75,
   people: 20,
   goods: [],
   leanings: [{ id: 'land', chance: 1, goals: [], towers: 6, landTowers: 2 }],

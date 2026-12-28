@@ -2,7 +2,7 @@ import type { RivalBuilding, RivalsNews, RivalsSnapshot } from '@game/rivals';
 
 /** The neighbours in words. What the player isn't told: why they came, what they lack and what they plan. */
 export function neighbourNewsText(news: RivalsNews): { text: string } {
-  return { text: news.kind === 'settled' ? 'Other people have settled nearby' : 'Your neighbours have left' };
+  return { text: news.kind === 'settled' ? 'Other people have settled' : 'Your neighbours have left' };
 }
 
 /** The neighbours' building on a tile. */

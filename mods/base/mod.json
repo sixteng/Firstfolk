@@ -61,7 +61,7 @@
       "minFields": 8,
       "minWater": 6,
       "minTrees": 5,
-      "tiePercent": 90,
+      "tiePercent": 75,
       "people": 20,
       "goods": [
         { "good": "planks", "amount": 40 },
