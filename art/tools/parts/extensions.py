@@ -15,6 +15,7 @@ from kit import C, mix, mul
 
 # kit metres, authoring frame (before a variant's mirror; mirrored variants mirror the sockets too)
 EXT_SOCKETS = {
+    "armourer": [(-3.4, 0.0), (3.2, 0.3), (-1.0, 2.9), (0.9, 2.9)],
     "bakery": [(-3.6, 0.0), (3.1, 0.6), (-0.8, 2.5), (1.0, 2.8)],
     "brewery": [(-3.4, 0.0), (3.3, 0.0), (-0.2, 2.5), (1.4, 2.6)],
     "butcher": [(-2.8, -0.5), (2.4, -0.1), (-1.9, 2.6), (1.0, 2.8)],

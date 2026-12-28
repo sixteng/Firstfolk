@@ -2,7 +2,7 @@
 
 usage:
   python art/tools/goods_overview.py OUT.jpg [--samples N] [--units]
-  python art/tools/goods_overview.py --each DIR [--samples N]
+  python art/tools/goods_overview.py --each DIR [--samples N] [--only ID,ID]
 
 These are EXTRA pictures on top of build.py's own art/reference/<id>.jpg. They live in
 art/reference/extra/ (see ASSET_SPEC "Reference images"); regenerate them with every change to a good:
@@ -11,6 +11,7 @@ art/reference/extra/ (see ASSET_SPEC "Reference images"); regenerate them with e
   python art/tools/goods_overview.py --each art/reference/extra
 
 --units: close-up of the carried units only (no piles), to check the details.
+--only:  with --each, just these goods.
 --each:  one picture per good, DIR/<id>-pile.jpg: every variant of the unit, the full pile, and a
          settler for scale.
 
@@ -145,7 +146,8 @@ def main(argv):
     if "--each" in argv:
         d = os.path.abspath(argv[argv.index("--each") + 1])
         os.makedirs(d, exist_ok=True)
-        for g in goods:
+        only = argv[argv.index("--only") + 1].split(",") if "--only" in argv else goods
+        for g in only:
             render(["_carrier", g], built, assets, os.path.join(d, f"{g}-pile.jpg"), False, samples, 2, 1100)
         return
     units = "--units" in argv

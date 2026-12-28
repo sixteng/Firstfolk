@@ -5,6 +5,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 
 ## building
 
+### Armourer (`armourer`)
+
+![armourer](armourer.jpg)
+
 ### Bakery (`bakery`)
 
 ![bakery](bakery.jpg)
@@ -306,6 +310,10 @@ Buildings: finished variants in the back row, construction stages 0, 1, 2, 3, 4.
 ![woodworker.extra-workplace](woodworker.extra-workplace.jpg)
 
 ## good
+
+### Armour (`armour`)
+
+![armour](armour.jpg)
 
 ### Beer (`beer`)
 

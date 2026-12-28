@@ -1,4 +1,14 @@
 {
+ "armour": {
+  "kind": "good",
+  "hash": "0b98ac2ec0990b2d",
+  "placeholder": false
+ },
+ "armourer": {
+  "kind": "building",
+  "hash": "716debc8109423bd",
+  "placeholder": false
+ },
  "bakery": {
   "kind": "building",
   "hash": "121090dd737bc9ff",

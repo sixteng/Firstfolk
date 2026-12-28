@@ -1,6 +1,7 @@
 // In-game review of the watchtower and the barracks (batch 10, worker H) through the game's own renderer:
 // flat and on the steep preset, by day and by night, manned (working) and empty (idle), and turned.
 // Needs `npm run dev` on :5173. Usage: node art/tools/military_shots.mjs [id ...]
+// Other buildings work too (e.g. armourer): there 'manned' means working and 'empty' idle.
 // Writes art/reference/extra/<id>-ingame.png.
 import fs from 'node:fs';
 import { Buffer } from 'node:buffer';
@@ -19,6 +20,7 @@ const steep = { centre: 0, ring: [null, null, null, null, null, null], flatten: 
 const MANNED = 7, EMPTY = 6;   // indexes into STATES in galleryLayout.ts
 const cases = [
   ['flat, day, manned', MANNED, null, 0, 11],
+  ['flat, day, empty', EMPTY, null, 0, 11],
   ['flat, night, manned', MANNED, null, 0, 22],
   ['flat, night, empty', EMPTY, null, 0, 22],
   ['turned 120°', MANNED, null, 2, 11],
@@ -30,6 +32,7 @@ const W = 440, H = 690;
 fs.mkdirSync('art/reference/extra', { recursive: true });
 for (const type of ids) {
   const shots = [];
+  const workshop = !['watchtower', 'barracks', 'guard-tower'].includes(type);
   for (const [label, state, edit, rot, hour] of cases) {
     const id = `b:${type}:${state}`;
     await p.evaluate(({ id, edit, rot, hour }) => {
@@ -42,7 +45,7 @@ for (const type of ids) {
     }, { id, edit, rot, hour });
     await p.evaluate(() => window.gallery.ready());
     await p.waitForTimeout(700);
-    shots.push([label, (await p.screenshot({ clip: { x: 180, y: 20, width: W, height: H } })).toString('base64')]);
+    shots.push([workshop ? label.replace('manned', 'working').replace('empty', 'idle') : label, (await p.screenshot({ clip: { x: 180, y: 20, width: W, height: H } })).toString('base64')]);
     await p.evaluate((id) => window.gallery.setTerrain(id, null), id);
   }
   const png = await p.evaluate(async ({ shots, W, H }) => {

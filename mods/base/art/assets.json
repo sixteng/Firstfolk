@@ -1,6 +1,457 @@
 {
  "version": 1,
  "assets": {
+  "armour": {
+   "id": "armour",
+   "kind": "good",
+   "name": "Armour",
+   "stack": {
+    "cols": 2,
+    "rows": 2,
+    "step": [0.34, 0.085, 0.23],
+    "max": 8
+   },
+   "source": "art/assets/goods/armour.py",
+   "reference": "art/reference/armour.jpg",
+   "meshHash": "1be6ff6e67b055e8",
+   "variants": [
+    {
+     "file": "models/armour/v0.glb",
+     "tris": 342,
+     "bounds": {
+      "min": [-0.1522, -0.0346, -0.0844],
+      "max": [0.1938, 0.095, 0.0844]
+     },
+     "sockets": {}
+    }
+   ]
+  },
+  "armourer": {
+   "id": "armourer",
+   "kind": "building",
+   "size": "small",
+   "variants": [
+    {
+     "file": "models/armourer/v0.glb",
+     "tris": 7894,
+     "bounds": {
+      "min": [-1.231, -0.0091, -0.6688],
+      "max": [1.2615, 1.7283, 0.9997]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.06, 0.0, 0.5513],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.06, 0.0, 1.0013],
+       "yaw": 0.0
+      },
+      "socket_ext_0": {
+       "pos": [-1.7, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.6, 0.0, -0.15],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.5, 0.0, -1.45],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.45, 0.0, -1.45],
+       "yaw": 0.0
+      },
+      "socket_glow_0": {
+       "pos": [0.6041, 0.0, 0.4475],
+       "yaw": 0.0
+      },
+      "socket_hub_0": {
+       "pos": [0.9791, 0.31, 0.01],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [0.5641, 0.0, -0.6763],
+       "yaw": 0.0
+      },
+      "socket_in_1": {
+       "pos": [-0.8891, 0.0, -0.8263],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [0.5391, 0.0, 0.9013],
+       "yaw": 0.0
+      },
+      "socket_smoke_0": {
+       "pos": [0.6041, 1.7383, -0.02],
+       "yaw": 0.0
+      },
+      "socket_spark_0": {
+       "pos": [0.8641, 0.36, 0.6013],
+       "yaw": 0.0
+      },
+      "socket_work_0": {
+       "pos": [1.1141, 0.0, 0.6113],
+       "yaw": -1.5708
+      }
+     }
+    },
+    {
+     "file": "models/armourer/v1.glb",
+     "tris": 7970,
+     "bounds": {
+      "min": [-1.2498, -0.0061, -0.6741],
+      "max": [1.2187, 1.7454, 1.0017]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.06, 0.0, 0.5566],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.06, 0.0, 1.0066],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.7, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.6, 0.0, -0.15],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.5, 0.0, -1.45],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.45, 0.0, -1.45],
+       "yaw": -0.0
+      },
+      "socket_glow_0": {
+       "pos": [-0.5924, 0.0, 0.4475],
+       "yaw": -0.0
+      },
+      "socket_hub_0": {
+       "pos": [-0.9674, 0.31, 0.01],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.5524, 0.0, -0.6816],
+       "yaw": -0.0
+      },
+      "socket_in_1": {
+       "pos": [0.8774, 0.0, -0.8316],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.5274, 0.0, 0.9066],
+       "yaw": -0.0
+      },
+      "socket_smoke_0": {
+       "pos": [-0.5924, 1.7554, -0.02],
+       "yaw": -0.0
+      },
+      "socket_spark_0": {
+       "pos": [-0.8524, 0.36, 0.6066],
+       "yaw": -0.0
+      },
+      "socket_work_0": {
+       "pos": [-1.1024, 0.0, 0.6166],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/armourer/v2.glb",
+     "tris": 7850,
+     "bounds": {
+      "min": [-1.2068, -0.008, -0.6717],
+      "max": [1.2371, 1.7613, 0.9991]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.06, 0.0, 0.5542],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.06, 0.0, 1.0042],
+       "yaw": 0.0
+      },
+      "socket_ext_0": {
+       "pos": [-1.7, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.6, 0.0, -0.15],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.5, 0.0, -1.45],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.45, 0.0, -1.45],
+       "yaw": 0.0
+      },
+      "socket_glow_0": {
+       "pos": [0.5797, 0.0, 0.4475],
+       "yaw": 0.0
+      },
+      "socket_hub_0": {
+       "pos": [0.9547, 0.31, 0.01],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [0.5397, 0.0, -0.6792],
+       "yaw": 0.0
+      },
+      "socket_in_1": {
+       "pos": [-0.8647, 0.0, -0.8292],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [0.5147, 0.0, 0.9042],
+       "yaw": 0.0
+      },
+      "socket_smoke_0": {
+       "pos": [0.5797, 1.7713, -0.02],
+       "yaw": 0.0
+      },
+      "socket_spark_0": {
+       "pos": [0.8397, 0.36, 0.6042],
+       "yaw": 0.0
+      },
+      "socket_work_0": {
+       "pos": [1.0897, 0.0, 0.6142],
+       "yaw": -1.5708
+      }
+     }
+    },
+    {
+     "file": "models/armourer/v3.glb",
+     "tris": 7754,
+     "bounds": {
+      "min": [-1.2371, -0.0084, -0.6785],
+      "max": [1.2024, 1.7139, 1.0076]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.06, 0.0, 0.561],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.06, 0.0, 1.011],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.7, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.6, 0.0, -0.15],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.5, 0.0, -1.45],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.45, 0.0, -1.45],
+       "yaw": -0.0
+      },
+      "socket_glow_0": {
+       "pos": [-0.5797, 0.0, 0.4475],
+       "yaw": -0.0
+      },
+      "socket_hub_0": {
+       "pos": [-0.9547, 0.31, 0.01],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.5397, 0.0, -0.686],
+       "yaw": -0.0
+      },
+      "socket_in_1": {
+       "pos": [0.8647, 0.0, -0.836],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.5147, 0.0, 0.911],
+       "yaw": -0.0
+      },
+      "socket_smoke_0": {
+       "pos": [-0.5797, 1.7239, -0.02],
+       "yaw": -0.0
+      },
+      "socket_spark_0": {
+       "pos": [-0.8397, 0.36, 0.611],
+       "yaw": -0.0
+      },
+      "socket_work_0": {
+       "pos": [-1.0897, 0.0, 0.621],
+       "yaw": 1.5708
+      }
+     }
+    },
+    {
+     "file": "models/armourer/v4.glb",
+     "tris": 7958,
+     "bounds": {
+      "min": [-1.2191, -0.0067, -0.686],
+      "max": [1.2529, 1.7061, 1.0167]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [0.06, 0.0, 0.5685],
+       "yaw": 0.0
+      },
+      "socket_entry": {
+       "pos": [0.06, 0.0, 1.0185],
+       "yaw": 0.0
+      },
+      "socket_ext_0": {
+       "pos": [-1.7, 0.0, -0.0],
+       "yaw": 0.0
+      },
+      "socket_ext_1": {
+       "pos": [1.6, 0.0, -0.15],
+       "yaw": 0.0
+      },
+      "socket_ext_2": {
+       "pos": [-0.5, 0.0, -1.45],
+       "yaw": 0.0
+      },
+      "socket_ext_3": {
+       "pos": [0.45, 0.0, -1.45],
+       "yaw": 0.0
+      },
+      "socket_glow_0": {
+       "pos": [0.5955, 0.0, 0.4475],
+       "yaw": 0.0
+      },
+      "socket_hub_0": {
+       "pos": [0.9705, 0.31, 0.01],
+       "yaw": 0.0
+      },
+      "socket_in_0": {
+       "pos": [0.5555, 0.0, -0.6935],
+       "yaw": 0.0
+      },
+      "socket_in_1": {
+       "pos": [-0.8805, 0.0, -0.8435],
+       "yaw": 0.0
+      },
+      "socket_out_0": {
+       "pos": [0.5305, 0.0, 0.9185],
+       "yaw": 0.0
+      },
+      "socket_smoke_0": {
+       "pos": [0.5955, 1.7161, -0.02],
+       "yaw": 0.0
+      },
+      "socket_spark_0": {
+       "pos": [0.8555, 0.36, 0.6185],
+       "yaw": 0.0
+      },
+      "socket_work_0": {
+       "pos": [1.1055, 0.0, 0.6285],
+       "yaw": -1.5708
+      }
+     }
+    },
+    {
+     "file": "models/armourer/v5.glb",
+     "tris": 7894,
+     "bounds": {
+      "min": [-1.255, -0.0088, -0.6873],
+      "max": [1.2257, 1.7486, 1.0186]
+     },
+     "sockets": {
+      "socket_door": {
+       "pos": [-0.06, 0.0, 0.5698],
+       "yaw": -0.0
+      },
+      "socket_entry": {
+       "pos": [-0.06, 0.0, 1.0198],
+       "yaw": -0.0
+      },
+      "socket_ext_0": {
+       "pos": [1.7, 0.0, -0.0],
+       "yaw": -0.0
+      },
+      "socket_ext_1": {
+       "pos": [-1.6, 0.0, -0.15],
+       "yaw": -0.0
+      },
+      "socket_ext_2": {
+       "pos": [0.5, 0.0, -1.45],
+       "yaw": -0.0
+      },
+      "socket_ext_3": {
+       "pos": [-0.45, 0.0, -1.45],
+       "yaw": -0.0
+      },
+      "socket_glow_0": {
+       "pos": [-0.5976, 0.0, 0.4475],
+       "yaw": -0.0
+      },
+      "socket_hub_0": {
+       "pos": [-0.9726, 0.31, 0.01],
+       "yaw": -0.0
+      },
+      "socket_in_0": {
+       "pos": [-0.5576, 0.0, -0.6948],
+       "yaw": -0.0
+      },
+      "socket_in_1": {
+       "pos": [0.8826, 0.0, -0.8448],
+       "yaw": -0.0
+      },
+      "socket_out_0": {
+       "pos": [-0.5326, 0.0, 0.9198],
+       "yaw": -0.0
+      },
+      "socket_smoke_0": {
+       "pos": [-0.5976, 1.7586, -0.02],
+       "yaw": -0.0
+      },
+      "socket_spark_0": {
+       "pos": [-0.8576, 0.36, 0.6198],
+       "yaw": -0.0
+      },
+      "socket_work_0": {
+       "pos": [-1.1076, 0.0, 0.6298],
+       "yaw": 1.5708
+      }
+     }
+    }
+   ],
+   "name": "Armourer",
+   "effects": {
+    "smoke_0": {
+     "kind": "hearth",
+     "rate": 1.1
+    },
+    "glow_0": {
+     "radius": 1.1
+    },
+    "spark_0": {
+     "rate": 0.8
+    },
+    "hub_0": {
+     "motion": "pump",
+     "axis": "up",
+     "speed": 0.8,
+     "amount": 0.04
+    }
+   },
+   "source": "art/assets/buildings/armourer.py",
+   "reference": "art/reference/armourer.jpg",
+   "meshHash": "d030e5b3c70ae4b9",
+   "maxStage": 5
+  },
   "bakery": {
    "id": "bakery",
    "kind": "building",

@@ -1,4 +1,12 @@
 {
+ "armour": {
+  "meshHash": "1be6ff6e67b055e8",
+  "image": "armour.jpg"
+ },
+ "armourer": {
+  "meshHash": "d030e5b3c70ae4b9",
+  "image": "armourer.jpg"
+ },
  "bakery": {
   "meshHash": "7e3b97d9fb5097be",
   "image": "bakery.jpg"
