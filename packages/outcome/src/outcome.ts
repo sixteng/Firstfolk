@@ -122,6 +122,8 @@ export interface OutcomeSnapshot {
   supplies: SupplySnapshot[];
   /** Settlers who gave up and left the settlement, and why. */
   left: { total: number; cold: number; hungry: number; homes?: number };
+  /** Settlers raiders killed at work. Absent while there are none. */
+  killed?: number;
   defeat: {
     day: number;
     reason: DefeatReason;
@@ -149,6 +151,8 @@ declare module '@game/sim' {
       hungry: number;
       homes?: number;
     };
+    /** Population: raiders killed settlers at their work. */
+    'population/killed': { count: number };
     /** The settlement fell. Sent once. */
     'outcome/defeat': { reason: DefeatReason; day: number };
   }
@@ -178,6 +182,8 @@ export interface OutcomeState {
   leftHungry: number;
   /** Left because their home fell a level. Absent until the first. */
   leftHomes?: number;
+  /** Killed by raiders at work. Absent until the first. */
+  killed?: number;
   defeatDay: number;
   /** Index into REASONS, -1 while standing. */
   defeatReason: number;
@@ -309,6 +315,7 @@ function snapshot(s: OutcomeState, ctx: Ctx): OutcomeSnapshot {
       hungry: s.leftHungry,
       ...(s.leftHomes ? { homes: s.leftHomes } : {}),
     },
+    ...(s.killed ? { killed: s.killed } : {}),
     defeat: s.defeatReason >= 0 ? { day: s.defeatDay, reason: REASONS[s.defeatReason]!, ranOut } : null,
   };
 }
@@ -365,6 +372,9 @@ export const outcomeModule = defineModule<OutcomeState, OutcomeConfig>({
       s.leftCold += c;
       s.leftHungry += count - c;
     },
+    'population/killed'(s, { count }) {
+      s.killed = (s.killed ?? 0) + count;
+    },
   },
 
   commands: {
@@ -396,6 +406,7 @@ export const outcomeModule = defineModule<OutcomeState, OutcomeConfig>({
     h.i32(s.founded).i32(s.day).i32(s.hqEmpty).i32(s.leftTotal).i32(s.leftCold).i32(s.leftHungry);
     h.i32(s.defeatDay).i32(s.defeatReason);
     if (s.leftHomes) h.string('homes').i32(s.leftHomes);
+    if (s.killed) h.string('killed').i32(s.killed);
     if (s.stalled) h.string('stalled').i32(s.stalled);
     h.u32(s.samples.length);
     s.samples.forEach((samples, i) => {

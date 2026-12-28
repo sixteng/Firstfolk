@@ -334,6 +334,7 @@ const buildMenu = stories(
           m.outcome = {
             ...m.outcome,
             left: { total: 14, cold: 9, hungry: 5 },
+            killed: 6,
             defeat: {
               day: 37,
               reason: 'population',

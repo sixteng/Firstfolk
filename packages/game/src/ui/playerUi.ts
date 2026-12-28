@@ -4088,6 +4088,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           left > 0
             ? `${left} settlers gave up and left: ${o.left.cold} over cold homes, ${o.left.hungry} over hunger${o.left.homes ? `, ${o.left.homes} when their home fell a level` : ''}.`
             : 'Nobody left over shortages.',
+          o.killed ? ` Raiders killed ${o.killed === 1 ? '1 settler' : `${o.killed} settlers`}.` : '',
         ),
         actions,
       ),

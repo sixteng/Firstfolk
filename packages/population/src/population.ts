@@ -2279,6 +2279,7 @@ export const populationModule = defineModule<PopulationState, PopulationConfig>(
           killed += k;
         }
         loseReputation(s, { killed }, town, ctx);
+        if (killed > 0) ctx.emit('population/killed', { count: killed });
         return killed;
       },
     } satisfies VictimsService,

@@ -222,6 +222,7 @@ describe('raiders', () => {
       reputation: { percent: number; killed?: number };
     };
     expect(town.reputation).toMatchObject({ killed: 1 });
+    expect(ask(c, 'outcome')).toMatchObject({ killed: 1, left: { total: 0 } });
     expect(town.reputation.percent).toBeLessThan(100);
     expect(ask(c, 'piles')).toEqual([]);
     expect((ask(c, `can-build house ${cutter.col} ${cutter.row}`) as { reason: string }).reason).toBeNull();
