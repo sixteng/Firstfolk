@@ -107,8 +107,26 @@ describe('the Charter', () => {
     c.exec(`add-stock bread ${charter(c).floor + meals - good(c, 'bread').stock} ${hq.network}`);
     c.exec('charter-approve bread all; step 100');
     expect(good(c, 'bread')).toMatchObject({ coming: 0, have: 0, stock: charter(c).floor + meals });
-    c.exec('charter-priority high; step 60');
-    expect(good(c, 'bread').coming).toBe(meals);
+    c.exec('charter-priority normal; step 60');
+    expect(good(c, 'bread').coming).toBe(meals - Math.floor(meals / 2));
+  });
+
+  it('at high priority takes the last of a good before homes and workshops, and leaves it again off high', () => {
+    const { c, hq } = start();
+    placeNearHq(c, hq);
+    const net = hq.network;
+    // Every plank there is, and a home being built that waits for some.
+    c.exec('charter-priority high; charter-approve planks 40; step 6000');
+    expect(good(c, 'planks')).toMatchObject({ stock: 0, have: 32 });
+    // Below the floor it still asks, and what comes in goes to it.
+    c.exec(`add-stock planks 3 ${net}; step 1500`);
+    expect(good(c, 'planks')).toMatchObject({ stock: 0, have: 35 });
+    expect(good(c, 'planks').waiting).toBeGreaterThan(0);
+    // Off high: those orders were made below the floor and go back.
+    c.exec('charter-priority normal; step 60');
+    expect(good(c, 'planks')).toMatchObject({ coming: 0, waiting: 0 });
+    c.exec(`add-stock planks 3 ${net}; step 1500`);
+    expect(good(c, 'planks')).toMatchObject({ stock: 3, have: 35 });
   });
 
   it('stops at an approved amount, and when the approval is taken back', () => {

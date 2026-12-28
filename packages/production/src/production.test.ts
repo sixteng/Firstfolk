@@ -451,6 +451,45 @@ describe('production', () => {
     expect(stock(sim, 'firewood')).toBeGreaterThan(20);
   });
 
+  it('without a full batch of any alternative, asks for the only one the network makes, or has', () => {
+    // A smokehouse in a network with fishers only used to wait for meat for good.
+    const smoke = parseProduction({
+      goods: ['fish', 'meat', 'smoked', 'tools'].map((id) => ({ id, name: id, group: 'food', endUse: true })),
+      buildings: ['fisher', 'hunter', 'smokehouse'].map((id) => ({ id, name: id, maxWorkers: 1 })),
+      recipes: [
+        { id: 'fish', building: 'fisher', workTicks: 40, inputs: [], outputs: [g('fish')] },
+        { id: 'meat', building: 'hunter', workTicks: 40, inputs: [], outputs: [g('meat')] },
+        {
+          id: 'smoked',
+          building: 'smokehouse',
+          workTicks: 10,
+          inputs: [[g('meat', 2), g('fish', 2)]],
+          outputs: [g('smoked')],
+        },
+      ],
+      rationTiers: [],
+    }).data;
+    const asks = (makers: string[], had: [string, number][] = []) => {
+      const sim = makeSim({}, smoke);
+      for (const [good, amount] of had) command(sim, 'network/addStock', { network: 0, good, amount });
+      makers.forEach((m, i) => place(sim, m, 5 + 4 * i, 10));
+      place(sim, 'smokehouse');
+      run(sim, 20);
+      const of = building(sim, makers.length);
+      expect(of.type).toBe('smokehouse');
+      return net(sim).reqGood.filter((good) => good !== 'tools');
+    };
+    expect(new Set(asks(['fisher']))).toEqual(new Set(['fish']));
+    expect(new Set(asks(['hunter']))).toEqual(new Set(['meat']));
+    // Both made, or neither: the first of the recipe, as before.
+    expect(new Set(asks(['fisher', 'hunter']))).toEqual(new Set(['meat']));
+    expect(new Set(asks([]))).toEqual(new Set(['meat']));
+    // None made: the only one it has.
+    expect(new Set(asks([], [['fish', 1]]))).toEqual(new Set(['fish']));
+    // What is made wins over a leftover of the other.
+    expect(new Set(asks(['fisher'], [['meat', 1]]))).toEqual(new Set(['fish']));
+  });
+
   it('needs a tool per active worker, and tools wear out', () => {
     const sim = makeSim({
       instantNetwork: { startStock: [g('tools', 1)] },

@@ -24,7 +24,8 @@ interface Probe {
   pickedUp: SiteGoods[];
   ruin: (at: { col: number; row: number }) => void;
   /** Stands where production tells that a building stands, and population that porters were lent. */
-  built: (site: number) => void;
+  built: (site: number, tools?: boolean) => void;
+  equipped: (site: number) => void;
   lend: (lent: { to: number; from: number }[]) => void;
   porters: (site: number, porters: number) => void;
   /** Depots (by site) last told to be urgent or not. */
@@ -40,7 +41,8 @@ const probe = defineModule<Probe, object>({
     delivered: [],
     pickedUp: [],
     ruin: (at) => ctx.emit('territory/ruined', at),
-    built: (site) => ctx.emit('production/built', { building: 0, site }),
+    built: (site, tools) => ctx.emit('production/built', { building: 0, site, ...(tools ? { tools } : {}) }),
+    equipped: (site) => ctx.emit('production/equipped', { site }),
     lend: (lent) => ctx.emit('workforce/lent', { lent }),
     porters: (site, porters) => ctx.emit('workforce/porters', { site, porters }),
     urgent: new Map(),
@@ -1121,6 +1123,25 @@ describe('logistics', () => {
       expect(s.sFirst).toEqual([sites[3]]);
     });
 
+    it('keeps the mark on a finished building until its workers have tools', () => {
+      const { sim, s, net } = setup([20]);
+      const old = net.addSite(23, 31);
+      const bakery = net.addSite(17, 31);
+      net.request(old, 'tools', 5);
+      first(sim, 17, 31);
+      run(sim, 1);
+      p(sim).built(bakery, true);
+      net.request(bakery, 'tools', 1);
+      run(sim, 1);
+      expect(s.sFirst).toEqual([bakery]);
+      add(s.dStock, 0, goodId(sim, 'tools'), 2);
+      run(sim, 1000);
+      expect(p(sim).delivered.map((e) => e.site)).toEqual([bakery, old]);
+      p(sim).equipped(bakery);
+      run(sim, 1);
+      expect(s.sFirst).toEqual([]);
+    });
+
     it('gets goods another area wants for itself, but not what a First site there needs', () => {
       const got = (marks: number[]) => {
         const { sim, s, net, ore } = setup([20, 33], { relayTurn: 0 });
@@ -1171,6 +1192,25 @@ describe('logistics', () => {
       run(sim, 2);
       expect(state().first.left).toEqual([]);
     });
+  });
+
+  it('a site that is ahead gets a good before all others, down to the last unit, but after First ones', () => {
+    const order = (mark: boolean) => {
+      const sim = makeSim({ logistics: { startStock: [] } });
+      command(sim, 'logistics/placeDepot', { col: 20, row: 30 });
+      run(sim, 1);
+      const { net } = p(sim);
+      const [home, charter, forge] = [net.addSite(23, 31), net.addSite(17, 31), net.addSite(20, 33)];
+      for (const site of [home, forge, charter]) net.request(site, 'ore', 2);
+      net.ahead!(charter, true);
+      if (mark) command(sim, 'logistics/setFirst', { col: 20, row: 33, on: true });
+      add(log(sim).dStock, 0, goodId(sim, 'ore'), 2);
+      run(sim, 600);
+      const got = [home, charter, forge].map((site) => units(p(sim).delivered, site, 'ore'));
+      return { got, waits: sim.query('site-waits', ['23', '31']) };
+    };
+    expect(order(false).got).toEqual([0, 2, 0]);
+    expect(order(true).got).toEqual([0, 0, 2]);
   });
 
   describe('fetching from the next depot when nobody is in (relayFetch)', () => {

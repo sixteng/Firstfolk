@@ -457,6 +457,24 @@ describe('winter', () => {
       expect(left()).toBe(85);
     });
 
+    it('gives back open orders above the usual store when it ends, not what lies in a home', () => {
+      // Far too little firewood: the home still waits for most of its 16.
+      const { t } = burnt(1, 5);
+      t.until(WINTER_START + 2 * TICKS_PER_DAY - 1);
+      const ordered = () => t.state().fuelOut[0]![0]!;
+      expect(ordered() + t.state().fuel[0]![0]!).toBeGreaterThan(4);
+      t.until(WINTER_START + 2 * TICKS_PER_DAY + 1);
+      expect(ordered()).toBe(4 - t.state().fuel[0]![0]!);
+
+      // One that has more than the usual store keeps it.
+      const full = burnt(1, 100).t;
+      full.until(WINTER_START + 2 * TICKS_PER_DAY - 1);
+      const had = full.state().fuel[0]![0]!;
+      expect(had).toBeGreaterThan(4);
+      full.until(WINTER_START + 2 * TICKS_PER_DAY + 5);
+      expect(full.state().fuel[0]![0]).toBe(had);
+    });
+
     it('leaves homes cold where a usual winter would not', () => {
       const cold = (hardFrom: number) => {
         const { t } = burnt(hardFrom, 8);
@@ -480,6 +498,27 @@ describe('winter', () => {
       t.sim.step();
       expect(forecast()).toBe(12);
     });
+  });
+
+  it('homes nobody lives in ask for no fuel', () => {
+    const t = makeSim({
+      population: { start: { settlers: 4, quarters: 4, clothed: true }, constructHouses: false },
+    });
+    t.run('population/found', warm);
+    t.run('population/placeHouse', { col: 9, row: 5 });
+    t.steps(3);
+    const at = (h: number) => t.state().fuelOut[0]![h]! + t.state().fuel[0]![h]!;
+    const empty = t.state().houseCol.indexOf(9);
+    expect(at(1 - empty)).toBeGreaterThan(0);
+    expect(at(empty)).toBe(0);
+    // Its people are coming at the next dawn: now it does.
+    t.pool().incoming = 2;
+    t.steps(1);
+    expect(at(empty)).toBeGreaterThan(0);
+    // They don't after all: the orders go back.
+    t.pool().incoming = 0;
+    t.steps(1);
+    expect(at(empty)).toBe(0);
   });
 
   it('spring ends the penalty', () => {

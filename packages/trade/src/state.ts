@@ -57,7 +57,8 @@ export interface TradeState {
   lA: number[];
   lB: number[];
 
-  // Orders the supplier is gathering, oldest first. Removed once a caravan loads them.
+  // Orders the supplier is gathering, oldest first, at most a caravan's load each.
+  // Removed once a caravan has loaded all of it.
   oFrom: number[];
   oTo: number[];
   oGood: number[];
@@ -66,6 +67,11 @@ export interface TradeState {
   oGathered: number[];
   /** 1 = the importer is gone: what arrives goes back to the supplier's network. */
   oCancelled: number[];
+  /**
+   * Tick the first unit now on the doorstep for the order lay ready, -1 = none does.
+   * Absent until a unit first is (and in older saves).
+   */
+  oReady?: number[];
 
   // Caravans.
   cHouse: number[];

@@ -36,6 +36,9 @@ export function mostTimes(trade: Trade, deal: Deal): number {
   return Math.max(deal.done, Math.floor((most - beside) / deal.get));
 }
 
+/** The console line that sets how often to do a deal, without the number. */
+export const dealLine = (d: Pick<Deal, 'sell' | 'pay'>): string => `merchant-trade ${d.sell} ${d.pay}`;
+
 /** Pieces of a good the player has asked for, of all the merchant brought. */
 export const askedFor = (trade: Trade, good: string): number =>
   trade.deals.reduce((n, d) => (d.sell === good ? n + d.want * d.get : n), 0);
@@ -46,8 +49,8 @@ export interface MerchantHelpers {
   goodNamed(good: string, amount: number | string): HTMLElement;
   goodLabel(good: string): HTMLElement;
   goodName(good: string): string;
-  /** Sends a console line. */
-  send(line: string): void;
+  /** The player wants a deal this often, in all. */
+  ask(deal: Deal, times: number): void;
   ticksPerDay: number;
   /** What the headquarters' network has of a good. */
   stock(good: string): number;
@@ -58,7 +61,7 @@ function dealRow(trade: Trade, d: Deal, h: MerchantHelpers): HTMLElement {
   const what = `${d.give} ${h.goodName(d.pay)} for ${d.get} ${h.goodName(d.sell)}`;
   const ask = (n: number) => {
     const times = Math.max(d.done, Math.min(most, n));
-    if (times !== d.want) h.send(`merchant-trade ${d.sell} ${d.pay} ${times}`);
+    if (times !== d.want) h.ask(d, times);
     return times;
   };
   const step = (label: string, by: number, title: string) => {

@@ -107,6 +107,40 @@ describe('trade', () => {
     expect(trade(sim).oFrom).toHaveLength(0);
   });
 
+  it('lets one order grow, and sends it off full, or a day after its first piece lay ready', () => {
+    /** One piece at a time comes into B, every 60 ticks; A wants far more. Loads of all caravans that left. */
+    const loads = (every: number, ticks: number) => {
+      const sim = makeSim({ trade: { caravan: { waitTicks: 200 } } });
+      twoNetworks(sim);
+      command(sim, 'network/setLine', { network: A, good: 'iron', min: 100, max: 100 });
+      const left: { tick: number; load: number }[] = [];
+      let first = -1;
+      for (let i = 0; i < ticks; i++) {
+        if (i % every === 0) command(sim, 'network/addStock', { network: B, good: 'iron', amount: 1 });
+        const before = [...trade(sim).cState];
+        sim.step();
+        const s = trade(sim);
+        // Never two orders side by side that both have room left.
+        expect(s.oAmount.filter((n) => n < 6).length).toBeLessThanOrEqual(1);
+        if (first < 0 && s.oGathered[0]! > 0) first = sim.tick;
+        s.cState.forEach((st, c) => {
+          if (st === Caravan.Out && before[c] === Caravan.Idle)
+            left.push({ tick: sim.tick - first, load: s.cAmount[c]! });
+        });
+      }
+      return left;
+    };
+    // Six pieces, a full load, come within the day: it doesn't wait on.
+    const quick = loads(20, 400);
+    expect(quick[0]!.load).toBe(6);
+    expect(quick[0]!.tick).toBeLessThan(190);
+    // Slower: after a day it goes with what is there.
+    const slow = loads(60, 400);
+    expect(slow[0]!.load).toBeGreaterThan(1);
+    expect(slow[0]!.load).toBeLessThan(6);
+    expect(Math.abs(slow[0]!.tick - 200)).toBeLessThanOrEqual(2);
+  });
+
   it("never takes stock below the supplier's Min", () => {
     const sim = makeSim();
     twoNetworks(sim);

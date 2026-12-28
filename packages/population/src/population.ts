@@ -972,10 +972,15 @@ function refresh(s: PopulationState, ctx: Ctx): void {
 
   const needs = needsOf(s, ctx);
   const fuelPercent = ctx.service('seasons').fuelPercent();
+  const tomorrow = cfg.winterNeeds ? lodgers(s, ctx, (p) => p.pop + p.incoming) : [];
   for (let h = 0; h < s.houseLevel.length; h++) {
     if (s.houseLevel[h] === REMOVED || s.houseNetwork[h]! < 0) continue;
     const site = s.houseSite[h]!;
-    if (cfg.winterNeeds) askFuel(s, h, site, net, cfg, fuelPercent);
+    if (cfg.winterNeeds) {
+      // Homes nobody lives in, now or from the next dawn, want none.
+      if (s.houseResidents[h]! > 0 || tomorrow[h]! > 0) askFuel(s, h, site, net, cfg, fuelPercent);
+      else takeBackFuel(s, h, site, net, cfg, 0);
+    }
     const n = s.houseNetwork[h]!;
     const wanted = clothingWanted.get(n) ?? 0;
     const ask = Math.min(wanted, cfg.clothingBuffer - s.cloth[h]! - s.clothOut[h]!);
@@ -1258,6 +1263,58 @@ function loseReputation(
   today.cost += Math.floor((count * lossPoints * 100) / Math.max(1, minTown, town));
 }
 
+/**
+ * Take back a house's orders for fuel nobody is bringing yet, the worst fuel
+ * first, until what it holds and has on order is `heat` hundredths of a firewood.
+ */
+function takeBackFuel(
+  s: PopulationState,
+  h: number,
+  site: number,
+  net: NetworkService,
+  cfg: PopulationConfig,
+  heat: number,
+): void {
+  let over = heatIn(s, h, cfg) - heat;
+  cfg.fuels.forEach((f, k) => (over += s.fuelOut[k]![h]! * f.heat));
+  for (let k = cfg.fuels.length - 1; k >= 0; k--) {
+    const fuel = cfg.fuels[k]!;
+    const units = Math.min(s.fuelOut[k]![h]!, Math.floor(over / fuel.heat));
+    if (units <= 0) continue;
+    const back = net.withdraw?.(site, fuel.good, units) ?? 0;
+    s.fuelOut[k]![h]! -= back;
+    over -= back * fuel.heat;
+  }
+}
+
+/**
+ * Who sleeps where, per house, given the people each network has to house.
+ * Houses fill in id order. With rising needs the better homes fill first
+ * (after the HQ and trading posts), so nobody lives in plain ones on the
+ * strength of better ones that stand empty.
+ */
+function lodgers(s: PopulationState, ctx: Ctx, people: (p: NetworkPool) => number): number[] {
+  const cfg = ctx.config;
+  const left = new Map<number, number>();
+  for (const n of sortedKeys(s.nets)) {
+    const p = s.nets.get(n)!;
+    left.set(n, people(p) - p.porters);
+  }
+  const out = s.houseLevel.map(() => 0);
+  const order = s.houseLevel.map((_, h) => h);
+  if (needsOn(cfg.homeNeeds)) {
+    const rank = (h: number) => (s.houseQuarters[h]! > 0 ? cfg.levels.length : s.houseLevel[h]!);
+    order.sort((a, b) => rank(b) - rank(a) || a - b);
+  }
+  for (const h of order) {
+    if (s.houseLevel[h] === REMOVED) continue;
+    const n = s.houseNetwork[h]!;
+    out[h] = Math.max(0, Math.min(capacityOf(s, h, ctx), left.get(n) ?? 0));
+    left.set(n, (left.get(n) ?? 0) - out[h]);
+  }
+  return out;
+}
+
 /** Once a day: homes burn fuel, clothes wear, settlers arrive or leave, penalties update. */
 function newDay(s: PopulationState, ctx: Ctx): void {
   const cfg = ctx.config;
@@ -1268,32 +1325,20 @@ function newDay(s: PopulationState, ctx: Ctx): void {
   fitFuel(s, cfg);
 
   recountCapacity(s, ctx);
-  const residentsLeft = new Map<number, number>();
   for (const n of sortedKeys(s.nets)) {
     const p = s.nets.get(n)!;
     p.occupiedHouses = 0;
     p.shortHouses = 0;
-    residentsLeft.set(n, p.pop - p.porters);
   }
 
-  // Fill houses in id order, then heat the occupied ones. With rising needs
-  // the better homes fill first (after the HQ and trading posts), so nobody
-  // lives in plain ones on the strength of better ones that stand empty.
-  const order = s.houseLevel.map((_, h) => h);
-  if (needsOn(cfg.homeNeeds)) {
-    const rank = (h: number) => (s.houseQuarters[h]! > 0 ? cfg.levels.length : s.houseLevel[h]!);
-    order.sort((a, b) => rank(b) - rank(a) || a - b);
-  }
-  for (const h of order) {
+  // Fill the houses, then heat the occupied ones.
+  const residents = lodgers(s, ctx, (p) => p.pop);
+  for (let h = 0; h < s.houseLevel.length; h++) {
     s.houseShort[h] = 0;
     if (s.houseLevel[h] === REMOVED) continue;
-    const n = s.houseNetwork[h]!;
-    const p = pool(s, n);
-    const cap = capacityOf(s, h, ctx);
-    const residents = Math.max(0, Math.min(cap, residentsLeft.get(n) ?? 0));
-    residentsLeft.set(n, (residentsLeft.get(n) ?? 0) - residents);
-    s.houseResidents[h] = residents;
-    if (residents === 0) continue;
+    const p = pool(s, s.houseNetwork[h]!);
+    s.houseResidents[h] = residents[h]!;
+    if (residents[h] === 0) continue;
     p.occupiedHouses++;
     if (!winter || !cfg.winterNeeds) continue;
     s.burnAcc[h]! += burnPerDay(s, h, p, ctx, fuelPercent);
@@ -1311,6 +1356,12 @@ function newDay(s: PopulationState, ctx: Ctx): void {
       s.burnAcc[h]! -= cfg.fuels[k]!.heat;
     }
   }
+
+  // A winter is over: what homes still have on order beyond the usual store goes back.
+  if (date.day === 0 && !winter && cfg.winterNeeds)
+    for (let h = 0; h < s.houseLevel.length; h++)
+      if (s.houseLevel[h] !== REMOVED)
+        takeBackFuel(s, h, s.houseSite[h]!, ctx.service('network'), cfg, cfg.firewoodBuffer * 100);
 
   // Hand stored clothing out to unclothed settlers.
   for (let h = 0; h < s.houseLevel.length; h++) {

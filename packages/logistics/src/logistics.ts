@@ -254,6 +254,10 @@ export interface LogisticsState {
 
   /** Sites the player marked First, sorted, at most `firstMax`. Absent until one first is. */
   sFirst?: number[];
+  /** Of those, buildings that stand and stay First only until their workers have tools. Absent until one is. */
+  sFirstTools?: number[];
+  /** Sites that come before all but First ones (see NetworkService.ahead). Absent until one does. */
+  sAhead?: number[];
   /** The depots and lodges population was told a First site needs a porter at, sorted. */
   dUrgent?: number[];
   /**
@@ -825,14 +829,61 @@ const firstAreas = (s: LogisticsState): number[] =>
 const wasLent = (s: LogisticsState, d: number): boolean =>
   s.dLent?.some((l) => l.from >= 0 && parentOf(s, l.to) === d) ?? false;
 
-/** A site is no longer First: the player's choice, it is built, or it is gone. */
+/** A site is no longer First: the player's choice, it is built (and has its tools), or it is gone. */
 function endFirst(s: LogisticsState, site: number): void {
   if (!s.sFirst?.includes(site)) return;
   s.sFirst = s.sFirst.filter((x) => x !== site);
+  if (s.sFirstTools) s.sFirstTools = s.sFirstTools.filter((x) => x !== site);
   const d = s.sDepot[site]!;
   if (d < 0 || !wasLent(s, d) || firstAreas(s).includes(d) || s.dLeft?.includes(d)) return;
   s.dLeft = [...(s.dLeft ?? []), d].sort((a, b) => a - b);
 }
+
+/** Give a site its place before the others, or take it away. */
+function setAhead(s: LogisticsState, site: number, on: boolean): void {
+  if ((s.sAhead?.includes(site) ?? false) === on) return;
+  const list = (s.sAhead ?? []).filter((x) => x !== site);
+  if (on) list.push(site);
+  s.sAhead = list.sort((a, b) => a - b);
+}
+
+/** Can the porters of a site's area bring it things? */
+function served(s: LogisticsState, site: number): boolean {
+  const d = s.sDepot[site]!;
+  if (d < 0 || staffOf(s, d) === 0) return false;
+  return site === s.dSite[d] || (s.fields[d]?.costAt(s.sCol[site]!, s.sRow[site]!) ?? -1) >= 0;
+}
+
+/**
+ * Is a unit of a good kept from the network's other sites, because a site
+ * that is ahead still waits for as many as the network has? Only what porters
+ * can get at counts.
+ */
+function heldBack(s: LogisticsState, network: number, g: number): boolean {
+  if (!s.sAhead || s.sAhead.length === 0) return false;
+  let need = 0;
+  for (let i = 0; i < s.rSite.length; i++) {
+    const site = s.rSite[i]!;
+    if (s.rGood[i] !== g || s.rOpen[i] === 0 || !s.sAhead.includes(site) || !served(s, site)) continue;
+    if (s.dNetwork[s.sDepot[site]!] === network) need += s.rOpen[i]!;
+  }
+  if (need === 0) return false;
+  let have = 0;
+  for (const d of s.netAreas.get(network) ?? []) {
+    if (staffOf(s, d) === 0) continue;
+    have += groupStock(s, d, g);
+    for (const site of s.depotSites[d]!) have += val(s.sPile, site, g) - val(s.sTaken, site, g);
+  }
+  return have <= need;
+}
+
+/** May a site get a unit of a good now? Not one kept for a site that is ahead, unless the player marked it First. */
+const mayGet = (s: LogisticsState, site: number, g: number): boolean =>
+  !s.sAhead ||
+  s.sAhead.includes(site) ||
+  (s.sFirst?.includes(site) ?? false) ||
+  s.sDepot[site]! < 0 ||
+  !heldBack(s, s.dNetwork[s.sDepot[site]!]!, g);
 
 /**
  * Tell population which depots a First site needs a porter at: one home per
@@ -1200,7 +1251,7 @@ function stationJob(s: LogisticsState, ctx: Ctx, p: number): void {
   for (let i = 0; i < s.rSite.length; i++) {
     if (s.rSite[i] !== site || s.rOpen[i] === 0) continue;
     const g = s.rGood[i]!;
-    if (val(s.dStock, d, g) <= 0) continue;
+    if (val(s.dStock, d, g) <= 0 || !mayGet(s, site, g)) continue;
     const way = pathToSite(s, ctx, d, site);
     if (!way) return;
     leaveDepot(s, p);
@@ -1296,6 +1347,7 @@ function unCollect(s: LogisticsState, p: number): void {
 function abandonSite(s: LogisticsState, ctx: Ctx, site: number): void {
   if (s.sAlive[site] !== 1) return;
   endFirst(s, site);
+  setAhead(s, site, false);
   if (sum(s.sPile[site] ?? []) <= 0) {
     removeSite(s, ctx, site);
     return;
@@ -1348,6 +1400,7 @@ function redirectHome(s: LogisticsState, ctx: Ctx, p: number, g: number): void {
 function removeSite(s: LogisticsState, ctx: Ctx, site: number): void {
   if (!s.sAlive[site]) return;
   endFirst(s, site);
+  setAhead(s, site, false);
   s.sAlive[site] = 0;
   if (halted(s, site)) s.sHalt = s.sHalt!.filter((x) => x !== site);
   if (s.sOpen?.includes(site)) s.sOpen = s.sOpen.filter((x) => x !== site);
@@ -2202,7 +2255,12 @@ function fairRelays(
     for (const x of others) {
       const turned = s.goods.map((_, k) => (k + ctx.tick) % s.goods.length);
       for (const g of [...first, ...turned]) {
-        if (!lacks(x, g) || groupStock(s, d, g) - (marked ? val(marked, d, g) : 0) <= 0) continue;
+        if (
+          !lacks(x, g) ||
+          heldBack(s, s.dNetwork[d]!, g) ||
+          groupStock(s, d, g) - (marked ? val(marked, d, g) : 0) <= 0
+        )
+          continue;
         const paths = towardsCached(s, ctx, members, x);
         const cost = paths.cost.get(d);
         if (cost === undefined) break;
@@ -2220,13 +2278,14 @@ function fairRelays(
 const firstGoods = (s: LogisticsState, ctx: Ctx): number[] =>
   ctx.config.firstGoods.map((good) => s.goodIndex.get(good) ?? -1).filter((g) => g >= 0);
 
-/** Per area and good: units its First sites still need brought. Null when nothing is marked. */
+/** Per area and good: units its First sites, and those ahead of the rest, still need brought. Null when there are none. */
 function firstNeeds(s: LogisticsState): number[][] | null {
-  if (!s.sFirst || s.sFirst.length === 0) return null;
+  const sites = [...(s.sFirst ?? []), ...(s.sAhead ?? [])];
+  if (sites.length === 0) return null;
   const out: number[][] = s.dLevel.map(() => []);
   for (let i = 0; i < s.rSite.length; i++) {
     const d = s.sDepot[s.rSite[i]!]!;
-    if (d >= 0 && s.rOpen[i]! > 0 && s.sFirst.includes(s.rSite[i]!)) add(out, d, s.rGood[i]!, s.rOpen[i]!);
+    if (d >= 0 && s.rOpen[i]! > 0 && sites.includes(s.rSite[i]!)) add(out, d, s.rGood[i]!, s.rOpen[i]!);
   }
   return out;
 }
@@ -2350,8 +2409,12 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
     }
     return openAt;
   };
-  /** Move units one hop at a time toward the areas that ask for them: these goods, or all. */
-  const relays = (openAt: number[][], only?: readonly number[]): void => {
+  /**
+   * Move units one hop at a time toward the areas that ask for them: these
+   * goods, or all. `marked`: only First sites and those ahead are counted, and
+   * the good an area lacks the least of goes first: one tool before eight flour.
+   */
+  const relays = (openAt: number[][], only?: readonly number[], marked = false): void => {
     const { relayFetch } = ctx.config;
     for (const [, members] of [...s.netAreas].sort((a, b) => a[0] - b[0])) {
       if (members.length < 2) continue;
@@ -2370,9 +2433,14 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
       for (const x of byPriority) {
         const goods = openAt[x]!;
         let paths: Towards | null = null;
-        for (const g of only ?? goods.keys()) {
+        const turns = marked
+          ? [...goods.keys()].sort((a, b) => (goods[a] ?? 0) - (goods[b] ?? 0) || a - b)
+          : (only ?? goods.keys());
+        for (const g of turns) {
           let deficit = (goods[g] ?? 0) - groupStock(s, x, g) - val(s.dInbound, x, g);
           if (deficit <= 0) continue;
+          // What is kept for a site that is ahead travels only with the marked ones.
+          if (!marked && heldBack(s, s.dNetwork[x]!, g)) continue;
           // Nothing to do unless some depot has spare stock and, where only its own porters go, one of them in.
           if (!sparing(g).some((e) => e !== x && (relayFetch || hasIdle(e)) && spare(e, g))) continue;
           while (deficit > 0) {
@@ -2453,7 +2521,7 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
   // Then what First sites wait for. Counting only their needs, an area has
   // everything else to spare, also what its own sites want.
   const marked = firstNeeds(s);
-  if (marked) relays(marked);
+  if (marked) relays(marked, undefined, true);
   collect(first, missing(openBefore));
 
   // 1. Requests in each depot's own area: from its stores' stock, or straight from a doorstep nearby.
@@ -2462,10 +2530,13 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
     const d = s.sDepot[s.rSite[i]!]!;
     if (s.rOpen[i] !== 0 && d >= 0 && (hasIdle(d) || s.rSite[i] === s.dSite[d])) openHere[d]!.push(i);
   }
-  // Food and the like, then what First sites want, then the oldest. A First
+  // Food and the like, then what First sites want, then those ahead of the rest, then the oldest. A First
   // site gets what it asks the least of first: its one tool must not wait for
   // eight units of flour that are no use without it.
-  const rank = (i: number) => (first.includes(s.rGood[i]!) ? 0 : s.sFirst?.includes(s.rSite[i]!) ? 1 : 2);
+  const rank = (i: number) => {
+    if (first.includes(s.rGood[i]!)) return 0;
+    return s.sFirst?.includes(s.rSite[i]!) ? 1 : s.sAhead?.includes(s.rSite[i]!) ? 2 : 3;
+  };
   if (first.length > 0 || marked)
     for (const list of openHere)
       list.sort((a, b) => rank(a) - rank(b) || (rank(a) === 1 ? s.rOpen[a]! - s.rOpen[b]! : 0) || a - b);
@@ -2476,7 +2547,7 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
       // The depot's own site (the HQ's quarters): handed over from stock, no walk.
       if (s.rSite[i] === s.dSite[d]) {
         const g = s.rGood[i]!;
-        while (s.rOpen[i]! > 0 && val(s.dStock, d, g) > 0) {
+        while (s.rOpen[i]! > 0 && val(s.dStock, d, g) > 0 && mayGet(s, s.rSite[i]!, g)) {
           stockOut(s, d, g);
           s.rOpen[i]!--;
           ctx.emit('network/delivered', { site: s.dSite[d]!, good: s.goods[g]!, amount: 1 });
@@ -2488,7 +2559,7 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
       const far = field.costAt(s.sCol[site]!, s.sRow[site]!) < 0;
       if (far && !buildingDepot(s, site)) continue;
       const g = s.rGood[i]!;
-      while (s.rOpen[i]! > 0 && hasIdle(d)) {
+      while (s.rOpen[i]! > 0 && hasIdle(d) && mayGet(s, site, g)) {
         const store = storeWith(s, d, g, s.sCol[site]!, s.sRow[site]!);
         if (store >= 0) {
           const leg = pathToSite(s, ctx, store, site);
@@ -2920,6 +2991,8 @@ export interface DepotSnapshot {
   fetching?: number;
   granted: number;
   wanted: number;
+  /** The most porters it may want. */
+  porterSlots: number;
   priority: number;
   /** Its land was lost: it stands idle until it is won back or falls to ruin. */
   lost?: boolean;
@@ -2971,6 +3044,7 @@ export interface FirstSnapshot {
  * Why units a site asked for aren't there yet:
  * - `coming`: a porter is bringing them, or bringing them to the site's area;
  * - `none`: its network has none left to send;
+ * - `kept`: what there is goes to a site that is ahead (see NetworkService.ahead);
  * - `busy`: its area has some, and its porters have other work first;
  * - `far`: only other areas have some, and nobody has set out with it yet;
  * - `no-porters`: its area has nobody to carry anything, though its depot wants porters;
@@ -2981,8 +3055,8 @@ export interface FirstSnapshot {
 export interface SiteWait {
   good: string;
   units: number;
-  why: 'coming' | 'none' | 'busy' | 'far' | 'no-porters' | 'porters-off' | 'no-depot' | 'no-way';
-  /** With `busy` and `far`: units its network has, in stores and on doorsteps nobody is on the way to. */
+  why: 'coming' | 'none' | 'kept' | 'busy' | 'far' | 'no-porters' | 'porters-off' | 'no-depot' | 'no-way';
+  /** With `kept`, `busy` and `far`: units its network has, in stores and on doorsteps nobody is on the way to. */
   stock?: number;
   /** With `busy`: units the area's porters bring before these: older requests, or only First ones if it is First. */
   ahead?: number;
@@ -3014,13 +3088,13 @@ function siteWaits(s: LogisticsState, site: number): SiteWait[] {
     !buildingDepot(s, site) &&
     site !== s.dSite[d] &&
     field.costAt(s.sCol[site]!, s.sRow[site]!) < 0;
-  const isFirst = (x: number) => s.sFirst?.includes(x) ?? false;
+  const rank = (x: number) => (s.sFirst?.includes(x) ? 0 : s.sAhead?.includes(x) ? 1 : 2);
   /** Units asked for in area d that come before the site's first request for a good. */
   const ahead = (g: number): number => {
     const mine = s.rSite.findIndex((x, i) => x === site && s.rGood[i] === g && s.rOpen[i]! > 0);
     return s.rSite.reduce((n, x, i) => {
       if (x === site || s.sDepot[x] !== d) return n;
-      const before = isFirst(x) === isFirst(site) ? i < mine : isFirst(x);
+      const before = rank(x) === rank(site) ? i < mine : rank(x) < rank(site);
       return before ? n + s.rOpen[i]! : n;
     }, 0);
   };
@@ -3031,6 +3105,7 @@ function siteWaits(s: LogisticsState, site: number): SiteWait[] {
       if (cutOff) return 'no-way';
       if (staffOf(s, d) === 0)
         return groupOf(s, d).some((e) => s.dWanted[e]! > 0) ? 'no-porters' : 'porters-off';
+      if ([d, ...others].some((e) => has(e, g)) && !mayGet(s, site, g)) return 'kept';
       if (has(d, g)) return 'busy';
       if (val(s.dInbound, d, g) > 0) return 'coming';
       return others.some((e) => has(e, g)) ? 'far' : 'none';
@@ -3039,7 +3114,7 @@ function siteWaits(s: LogisticsState, site: number): SiteWait[] {
       good: s.goods[g]!,
       units,
       why,
-      ...(why === 'busy' || why === 'far'
+      ...(why === 'kept' || why === 'busy' || why === 'far'
         ? { stock: [d, ...others].reduce((n, e) => n + held(e, g), 0) }
         : {}),
       ...(why === 'busy' ? { ahead: ahead(g) } : {}),
@@ -3108,6 +3183,7 @@ function depotSnapshots(s: LogisticsState, ctx: Ctx): DepotSnapshot[] {
       ...(fetching[d]! > 0 ? { fetching: fetching[d]! } : {}),
       granted: s.dGranted[d]!,
       wanted: s.dWanted[d]!,
+      porterSlots: level(s, ctx, d).porterSlots,
       priority: s.dPriority[d]!,
       ...(upgradeGoods(s, ctx, d) ? { upgrading: upgradeGoods(s, ctx, d)! } : {}),
       ...(networkNameOf(s, s.dNetwork[d]!) ? { networkName: networkNameOf(s, s.dNetwork[d]!) } : {}),
@@ -3271,6 +3347,13 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
             left -= n;
           }
           return amount - left;
+        },
+        ahead(site, on) {
+          if (s.sAlive[site] === 1) setAhead(s, site, on);
+        },
+        waiting(site, good) {
+          const g = s.goodIndex.get(good);
+          return s.rSite.reduce((n, x, i) => (x === site && s.rGood[i] === g ? n + s.rOpen[i]! : n), 0);
         },
         offer(site, good, amount) {
           if (!s.sAlive[site] || !isInt(amount) || amount <= 0) return;
@@ -3714,9 +3797,14 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       const b = s.bSite.indexOf(site);
       if (b >= 0) s.bSite[b] = -1;
     },
-    /** Production's own building stands: a First site was marked to get it built. */
-    'production/built'(s, { site }) {
-      endFirst(s, site);
+    /** Production's own building stands. A First site was marked to get it working: one that needs tools stays First until it has them. */
+    'production/built'(s, { site, tools }) {
+      if (!tools) endFirst(s, site);
+      else if (s.sFirst?.includes(site))
+        s.sFirstTools = [...(s.sFirstTools ?? []), site].sort((a, b) => a - b);
+    },
+    'production/equipped'(s, { site }) {
+      if (s.sFirstTools?.includes(site)) endFirst(s, site);
     },
     'construction/finished'(s, { site }, ctx) {
       endFirst(s, site);
@@ -3939,6 +4027,14 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       h.string('first');
       for (const list of [s.sFirst, s.dUrgent, s.dLent?.flatMap((l) => [l.to, l.from]), s.dLeft])
         ints(list ?? []);
+    }
+    if (s.sFirstTools && s.sFirstTools.length > 0) {
+      h.string('first-tools');
+      ints(s.sFirstTools);
+    }
+    if (s.sAhead && s.sAhead.length > 0) {
+      h.string('ahead');
+      ints(s.sAhead);
     }
     // Depot types only in games that have a typed depot, so the rest keep their hashes.
     if (s.dType || s.bType) {
@@ -4246,8 +4342,11 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       usage: '<col> <row>',
       run(s, args) {
         maxArgs(args, 2);
-        const site = siteAt(s, intArg(args, 0, 'col'), intArg(args, 1, 'row'));
-        return site < 0 ? [] : siteWaits(s, site);
+        const [col, row] = [intArg(args, 0, 'col'), intArg(args, 1, 'row')];
+        // A trading post far away is two sites on one tile: its depot and its doorstep.
+        return s.sCol.flatMap((c, site) =>
+          s.sAlive[site] && c === col && s.sRow[site] === row ? siteWaits(s, site) : [],
+        );
       },
     },
     jobs: {

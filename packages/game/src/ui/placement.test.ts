@@ -32,6 +32,7 @@ const depot = (col: number, row: number, radius = 6): DepotSnapshot => ({
   busy: 0,
   granted: 0,
   wanted: 4,
+  porterSlots: 4,
   priority: 0,
   stock: {},
   incoming: {},
@@ -118,7 +119,19 @@ describe('placement', () => {
     expect(canBuildQuery({ id: 'trade-house' }, 3, 4)).toBe('can-build building 3 4 trade-house');
     const withTrade = new MapIndex({
       trade: {
-        houses: [{ id: 3, col: 9, row: 12, network: 0, priority: 0, caravans: 2, wanted: 2, links: [] }],
+        houses: [
+          {
+            id: 3,
+            col: 9,
+            row: 12,
+            network: 0,
+            priority: 0,
+            caravans: 2,
+            wanted: 2,
+            maxCaravans: 6,
+            links: [],
+          },
+        ],
         goods: [],
         caravans: new Int32Array(),
       },

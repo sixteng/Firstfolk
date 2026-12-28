@@ -1,6 +1,7 @@
 import type { PartySnapshot } from '@game/trade';
 import { describe, expect, it } from 'vitest';
 import { daysText, newPosts, partyShort, partyText, partyWaits } from './foundingPanel';
+import { siteWaitText } from './waitText';
 
 const party = (state: PartySnapshot['state'], over: Partial<PartySnapshot> = {}): PartySnapshot => ({
   house: 0,
@@ -43,10 +44,21 @@ describe('founding a trading post, in words', () => {
     expect(partyShort(founding, { planks: 14 }, 8)).toEqual([]);
   });
 
-  it('names the goods a party waits for that the network has none of', () => {
+  it('says why the goods a party waits for are not there, as sites do', () => {
     const p = party('gathering', { goods: { planks: { have: 3, need: 14 }, stone: { have: 0, need: 4 } } });
-    expect(partyWaits(p, { planks: 2 }, (g) => g)).toEqual(['stone: 4 missing, stock 0']);
-    expect(partyWaits(party('travelling'), {}, (g) => g)).toEqual([]);
+    const waits = [
+      { good: 'planks', units: 2, why: 'coming' as const },
+      // Some of these go to another network by caravan.
+      { good: 'planks', units: 15, why: 'busy' as const, stock: 30, ahead: 6 },
+      { good: 'stone', units: 4, why: 'no-porters' as const },
+      { good: 'bread', units: 6, why: 'none' as const },
+    ];
+    expect(partyWaits(p, waits).map((w) => siteWaitText(w, (g) => g))).toEqual([
+      '2 planks: on the way',
+      '9 planks: 30 in the town, porters busy with 6 older orders',
+      '4 stone: no porters at the depot here',
+    ]);
+    expect(partyWaits(party('travelling'), waits)).toEqual([]);
   });
 
   it('notices a post when its party is done, not when the party turned back', () => {

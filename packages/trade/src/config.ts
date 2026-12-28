@@ -12,6 +12,11 @@ export interface CaravanConfig {
   capacity: number;
   /** Each caravan step wears the tile like this many porter footsteps. */
   wearSteps: number;
+  /**
+   * An order grows up to a caravan's load while it waits. It leaves once full,
+   * or this many ticks after its first unit lay ready, with what is there.
+   */
+  waitTicks: number;
 }
 
 /**
@@ -54,7 +59,7 @@ export interface TradeConfig {
 }
 
 export const TRADE_DEFAULTS: TradeConfig = {
-  caravan: { profile: 'porter', speed: 10, capacity: 6, wearSteps: 3 },
+  caravan: { profile: 'porter', speed: 10, capacity: 6, wearSteps: 3, waitTicks: 600 },
   caravansPerHouse: 2,
   maxCaravans: 6,
   planEvery: 50,
@@ -76,6 +81,9 @@ export function checkConfig(c: TradeConfig): void {
   const natural = (v: number) => Number.isInteger(v) && v >= 0;
   if (!posInt(c.caravan.speed) || !posInt(c.caravan.capacity) || !natural(c.caravan.wearSteps)) {
     throw new Error('trade: caravan speed and capacity must be positive integers, wearSteps non-negative');
+  }
+  if (!natural(c.caravan.waitTicks)) {
+    throw new Error('trade: caravan waitTicks must be a non-negative integer');
   }
   if (!natural(c.caravansPerHouse) || !natural(c.maxCaravans) || c.caravansPerHouse > c.maxCaravans) {
     throw new Error('trade: caravansPerHouse must be a non-negative integer, at most maxCaravans');

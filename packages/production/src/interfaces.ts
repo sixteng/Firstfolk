@@ -49,6 +49,14 @@ export interface NetworkService {
    */
   withdraw?(site: number, good: string, amount: number): number;
   /**
+   * Optional: whether a site comes before the others. Units it waits for are
+   * kept for it, down to the network's last: nobody but sites the player
+   * marked First gets one of those goods until it has them.
+   */
+  ahead?(site: number, on: boolean): void;
+  /** Optional: units of a good a site asked for and nobody is bringing yet. */
+  waiting?(site: number, good: string): number;
+  /**
    * `amount` new units are waiting on a site's doorstep. Offers add up. Each
    * unit taken away arrives as a 'network/pickedUp' event.
    */

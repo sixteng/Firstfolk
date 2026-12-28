@@ -36,6 +36,7 @@ const good = (
     have,
     back: Math.floor(have / 2),
     coming,
+    waiting: 0,
     stock,
     approved,
     others,

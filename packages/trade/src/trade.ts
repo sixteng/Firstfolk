@@ -197,13 +197,22 @@ function plan(s: TradeState, ctx: Ctx): void {
           continue;
         }
         const m = networkOf(s, ctx, from);
-        const amount = Math.min(deficit, spare.get(m)!, capacity);
-        s.oFrom.push(from);
-        s.oTo.push(to);
-        s.oGood.push(g);
-        s.oAmount.push(amount);
-        s.oGathered.push(0);
-        s.oCancelled.push(0);
+        // An order still here takes more first, up to a caravan's load.
+        const open = s.oFrom.findIndex(
+          (f, o) =>
+            f === from && s.oTo[o] === to && s.oGood[o] === g && !s.oCancelled[o] && s.oAmount[o]! < capacity,
+        );
+        const amount = Math.min(deficit, spare.get(m)!, open < 0 ? capacity : capacity - s.oAmount[open]!);
+        if (open >= 0) s.oAmount[open]! += amount;
+        else {
+          s.oFrom.push(from);
+          s.oTo.push(to);
+          s.oGood.push(g);
+          s.oAmount.push(amount);
+          s.oGathered.push(0);
+          s.oCancelled.push(0);
+          s.oReady?.push(-1);
+        }
         net(ctx).request(s.hSite[from]!, line.good, amount);
         spare.set(m, spare.get(m)! - amount);
         deficit -= amount;
@@ -316,18 +325,42 @@ export function tradeWaits(s: TradeState, ctx: Ctx, network: number): TradeWait[
 }
 
 function removeOrder(s: TradeState, o: number): void {
-  for (const list of [s.oFrom, s.oTo, s.oGood, s.oAmount, s.oGathered, s.oCancelled]) list.splice(o, 1);
+  for (const list of [s.oFrom, s.oTo, s.oGood, s.oAmount, s.oGathered, s.oCancelled, s.oReady])
+    list?.splice(o, 1);
 }
 
-/** Orders that are fully gathered leave with the first idle caravan of their house. */
+/** Since when an order has had something ready to go, noted as it first does; -1 while it has nothing. */
+function readySince(s: TradeState, ctx: Ctx, o: number): number {
+  if (s.oGathered[o] === 0) return -1;
+  const ready = (s.oReady ??= s.oFrom.map(() => -1));
+  if (ready[o] === -1) ready[o] = ctx.tick;
+  return ready[o]!;
+}
+
+/** The importer is gone: what lies ready goes back to the supplier's network, what is still on its way follows. */
+function cancelOrder(s: TradeState, ctx: Ctx, o: number): void {
+  if (s.oCancelled[o]) return;
+  s.oCancelled[o] = 1;
+  unload(s, ctx, s.oFrom[o]!, s.oGood[o]!, s.oGathered[o]!);
+}
+
+/**
+ * Orders leave with the first idle caravan of their house once they fill it,
+ * or once they have waited long enough, with what is there. The rest of such
+ * an order stays, and grows on.
+ */
 function dispatch(s: TradeState, ctx: Ctx): void {
+  const { capacity, waitTicks } = ctx.config.caravan;
   for (let o = 0; o < s.oFrom.length;) {
-    if (s.oGathered[o]! < s.oAmount[o]!) {
-      o++;
+    if (s.oCancelled[o]) {
+      if (s.oGathered[o]! < s.oAmount[o]!) o++;
+      else removeOrder(s, o);
       continue;
     }
-    if (s.oCancelled[o]) {
-      removeOrder(s, o);
+    const since = readySince(s, ctx, o);
+    const load = s.oGathered[o]!;
+    if (since < 0 || (load < capacity && ctx.tick - since < waitTicks)) {
+      o++;
       continue;
     }
     const from = s.oFrom[o]!;
@@ -346,17 +379,25 @@ function dispatch(s: TradeState, ctx: Ctx): void {
     const path = route(s, ctx, houseTile(s, from), houseTile(s, to));
     if (!path) {
       // The way was cut since the order: the goods go back to the supplier's network.
-      unload(s, ctx, from, s.oGood[o]!, s.oAmount[o]!);
+      unload(s, ctx, from, s.oGood[o]!, load);
+      net(ctx).withdraw?.(s.hSite[from]!, s.goods[s.oGood[o]!]!, s.oAmount[o]! - load);
+      removeOrder(s, o);
     } else {
       s.cState[c] = Caravan.Out;
       s.cGood[c] = s.oGood[o]!;
-      s.cAmount[c] = s.oAmount[o]!;
+      s.cAmount[c] = load;
       s.cTarget[c] = to;
       s.cPath[c] = path;
       s.cStep[c] = 0;
       s.cProgress[c] = 0;
+      if (load >= s.oAmount[o]!) removeOrder(s, o);
+      else {
+        s.oAmount[o]! -= load;
+        s.oGathered[o] = 0;
+        s.oReady![o] = -1;
+        o++;
+      }
     }
-    removeOrder(s, o);
   }
 }
 
@@ -512,7 +553,7 @@ function removeHouse(s: TradeState, ctx: Ctx, h: number, ruin = false): void {
     if (s.oFrom[o] === h) {
       if (ruin) unload(s, ctx, h, s.oGood[o]!, s.oGathered[o]!);
       removeOrder(s, o);
-    } else if (s.oTo[o] === h) s.oCancelled[o] = 1;
+    } else if (s.oTo[o] === h) cancelOrder(s, ctx, o);
   }
   for (let i = s.lA.length - 1; i >= 0; i--) {
     if (s.lA[i] === h || s.lB[i] === h) {
@@ -543,6 +584,8 @@ export interface TradeHouseSnapshot {
   priority: number;
   caravans: number;
   wanted: number;
+  /** The most caravans it may want. */
+  maxCaravans: number;
   /** Houses this one is linked to. */
   links: number[];
   /** The trading post a founding party set up: it is a depot too, and comes down with it. */
@@ -577,6 +620,7 @@ function houseSnapshots(s: TradeState, ctx: Ctx): TradeHouseSnapshot[] {
       priority: s.hPriority[h]!,
       caravans: s.hDrivers[h]!,
       wanted: s.hWanted[h]!,
+      maxCaravans: ctx.config.maxCaravans,
       links: links.sort((a, b) => a - b),
       ...(isPost(s, h) ? { post: true } : {}),
     };
@@ -811,6 +855,11 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
     h.u32(s.hPile.length);
     for (const row of s.hPile) ints(row);
     for (const path of s.cPath) h.bytes(path);
+    // Only games with an order that has goods ready: the others hash as before orders waited to fill up.
+    if (s.oReady?.some((t) => t >= 0)) {
+      h.string('ready');
+      ints(s.oReady);
+    }
     hashParties(s, h);
   },
 

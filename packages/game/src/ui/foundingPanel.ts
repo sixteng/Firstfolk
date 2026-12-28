@@ -1,6 +1,8 @@
+import type { SiteWait } from '@game/logistics';
 import type { FoundingInfo, PartySnapshot } from '@game/trade';
 import { el } from './dom';
 import { materialsList } from './upgradeView';
+import { siteWaitText } from './waitText';
 
 /**
  * Founding a trading post far away, in words and rows: the tip while its place
@@ -45,16 +47,20 @@ export function partyText(p: PartySnapshot, ticksPerDay: number): string {
   }
 }
 
-/** What keeps a gathering party waiting, good by good. It takes what it needs even below Keep. */
-export function partyWaits(
-  p: PartySnapshot,
-  stock: Record<string, number> | undefined,
-  goodName: (good: string) => string,
-): string[] {
+/**
+ * What a gathering party waits for, and why it isn't there yet, as building
+ * sites say it. `waits`: all its trading post asked for, what caravans take to
+ * other networks too, so no more than the party itself still needs.
+ */
+export function partyWaits(p: PartySnapshot, waits: readonly SiteWait[]): SiteWait[] {
   if (p.state !== 'gathering') return [];
-  return Object.entries(p.goods)
-    .filter(([good, g]) => g.have < g.need && (stock?.[good] ?? 0) === 0)
-    .map(([good, g]) => `${goodName(good)}: ${g.need - g.have} missing, stock 0`);
+  const missing = new Map(Object.entries(p.goods).map(([good, g]) => [good, g.need - g.have]));
+  return waits.flatMap((w) => {
+    const units = Math.min(w.units, missing.get(w.good) ?? 0);
+    if (units <= 0) return [];
+    missing.set(w.good, missing.get(w.good)! - units);
+    return [{ ...w, units }];
+  });
 }
 
 /** Goods and settlers a party would wait for, given what its network has. Empty: it can leave at once. */
@@ -95,6 +101,8 @@ export function foundingSection(
     house: number;
     founding: FoundingInfo;
     party?: PartySnapshot;
+    /** What the house's site waits for (the `site-waits` query). */
+    waits: readonly SiteWait[];
     stock?: Record<string, number>;
     freeSettlers: number;
     /** What it still needs before the player may send parties; null when open. */
@@ -125,7 +133,9 @@ export function foundingSection(
         ? [
             h.row('Settlers', `${p.settlers.have} / ${p.settlers.need}`),
             h.row('Goods', materialsList(p.goods, { goodAmount: h.goodAmount })),
-            ...partyWaits(p, o.stock, h.goodName).map((text) => el('div', { class: 'warn' }, text)),
+            ...partyWaits(p, o.waits).map((w) =>
+              el('div', { class: w.why === 'coming' ? 'dim' : 'warn' }, siteWaitText(w, h.goodName)),
+            ),
           ]
         : []),
       el(

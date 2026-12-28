@@ -69,7 +69,9 @@ export function homeMissingText(h: Pick<HouseSnapshot, 'needs'>, goodName: GoodN
 export const homesHoldBack = (t: TownHomesInfo | undefined, level: number): boolean =>
   t !== undefined && t.limitedBy >= level && t.settlers >= t.usable;
 
-export const NO_NEWCOMERS_HOMES = 'No newcomers: homes';
+/** The town has as many settlers as its homes' limits allow, empty beds or not. */
+export const noNewcomersLimit = (t: Pick<TownHomesInfo, 'usable'>): string =>
+  `No newcomers: limit of ${t.usable} settlers reached`;
 export const NO_NEWCOMERS_CLOTHES = 'No newcomers: clothes';
 
 /** Homes that go without, and a town that has outgrown its homes. */
@@ -82,7 +84,7 @@ export function homesAlerts(t: TownHomesInfo, goodName: GoodName): OutcomeAlert[
       severity: 'warn',
     });
   if (t.limitedBy >= 0 && homesHoldBack(t, t.limitedBy))
-    alerts.push({ id: 'homes-limit', text: NO_NEWCOMERS_HOMES, severity: 'warn' });
+    alerts.push({ id: 'homes-limit', text: noNewcomersLimit(t), severity: 'warn' });
   if (t.clothesWait) alerts.push({ id: 'homes-clothes', text: NO_NEWCOMERS_CLOTHES, severity: 'warn' });
   return alerts;
 }

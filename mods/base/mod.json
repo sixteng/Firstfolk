@@ -450,7 +450,7 @@
       }
     },
     "trade": {
-      "caravan": { "profile": "porter", "speed": 10, "capacity": 6, "wearSteps": 3 },
+      "caravan": { "profile": "porter", "speed": 10, "capacity": 6, "wearSteps": 3, "waitTicks": 600 },
       "caravansPerHouse": 2,
       "maxCaravans": 6,
       "planEvery": 50,

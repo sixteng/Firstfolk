@@ -37,6 +37,7 @@ export function waitText(w: TradeWait, networkName: (n: number) => string): stri
 const SITE_WAITS: Readonly<Record<SiteWait['why'], string>> = {
   coming: 'on the way',
   none: 'none in this network',
+  kept: 'kept for the Charter',
   busy: 'porters busy',
   far: 'only in another area',
   'no-porters': 'no porters at the depot here',

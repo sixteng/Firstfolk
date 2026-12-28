@@ -40,15 +40,16 @@ export interface CharterConfig {
    */
   batch: number;
   /**
-   * Priority of a new Charter. It only ever takes what the player approved, and
-   * only stock above the floor. low: and only what is left after every other
+   * Priority of a new Charter. It only ever takes what the player approved.
+   * low: only stock above the floor, and only what is left after every other
    * open request in the network for that good (workshops, construction,
-   * trade). normal: after half of them. high: any stock above the floor.
+   * trade). normal: above the floor, after half of them. high: before all of
+   * them, down to the last unit.
    */
   priority: CharterPriority;
   /**
-   * Units of each good an approved delivery always leaves in the network.
-   * It may go below the network's own Keep, never below this.
+   * Units of each good an approved delivery leaves in the network, except at
+   * high priority. It may go below the network's own Keep, never below this.
    */
   floor: number;
   /**
@@ -192,11 +193,26 @@ const othersWait = (ctx: Ctx, network: number, good: string, asked: number): num
 
 /**
  * Units the Charter may order: stock above the floor, less what other sites
- * wait for: all of it at low priority, half at normal, none at high.
+ * wait for: all of it at low priority, half at normal. At high priority it
+ * orders whatever the stock, and what comes in goes to it first.
  */
 export function freeToTake(priority: CharterPriority, above: number, others: number): number {
-  const share = priority === 'low' ? others : priority === 'normal' ? Math.floor(others / 2) : 0;
-  return above - share;
+  if (priority === 'high') return Infinity;
+  return above - (priority === 'low' ? others : Math.floor(others / 2));
+}
+
+const isHigh = (s: CharterState): boolean => PRIORITIES[s.priority] === 'high';
+
+/** The player picks a priority. Off high, orders nobody is bringing yet go back: they were made below the floor. */
+function setPriority(s: CharterState, ctx: Ctx, priority: number): void {
+  const wasHigh = isHigh(s);
+  s.priority = priority;
+  if (s.site < 0 || !s.built) return;
+  net(ctx).ahead?.(s.site, isHigh(s));
+  if (wasHigh && !isHigh(s))
+    tierOf(s, ctx)?.goods.forEach(({ good }, i) => {
+      s.asked[i]! -= net(ctx).withdraw?.(s.site, good, s.asked[i]!) ?? 0;
+    });
 }
 
 /** Take back orders for good `i` of the tier past what is approved. Units a porter already carries still come. */
@@ -210,6 +226,8 @@ function trim(s: CharterState, ctx: Ctx, i: number): void {
 function plan(s: CharterState, ctx: Ctx): void {
   const tier = tierOf(s, ctx);
   const n = feedNetwork(s, ctx);
+  // Also for one built, or loaded from an older save, with its priority already high.
+  if (s.site >= 0 && s.built) net(ctx).ahead?.(s.site, isHigh(s));
   if (!tier || n < 0) return;
   tier.goods.forEach(({ good }, i) => {
     trim(s, ctx, i);
@@ -339,6 +357,8 @@ export interface CharterGoodSnapshot {
   back: number;
   /** On order, not here yet. */
   coming: number;
+  /** Of those, units nobody is bringing yet. */
+  waiting: number;
   /** Units the player lets it have for this tier in all, those delivered included. */
   approved: number;
   /** The feeding network's stock (0 while there is none). */
@@ -367,7 +387,7 @@ export interface CharterSnapshot {
   finished: { seq: number; tick: number; tier: number }[];
   /** Units given back over the game. */
   released: number;
-  /** Units of each good it always leaves in the network. */
+  /** Units of each good it leaves in the network, except at high priority. */
   floor: number;
 }
 
@@ -391,6 +411,7 @@ function snapshotOf(s: CharterState, ctx: Ctx): CharterSnapshot {
         have: s.delivered[i]!,
         back: refund(ctx, s.delivered[i]!),
         coming: s.asked[i]!,
+        waiting: s.site >= 0 ? (net(ctx).waiting?.(s.site, good) ?? 0) : 0,
         approved: s.approved?.[i] ?? 0,
         stock: network >= 0 ? net(ctx).stock(network, good) : 0,
         others: network >= 0 ? othersWait(ctx, network, good, s.asked[i]!) : 0,
@@ -407,7 +428,7 @@ function snapshotOf(s: CharterState, ctx: Ctx): CharterSnapshot {
  * placed in the HQ's network. Each tier is a big mixed order that porters fill
  * bit by bit, like a construction site; there is no big store. Nothing goes
  * there until the player approves it, good by good; approved goods may take the
- * network below its Keep, down to a fixed floor. A finished tier emits 'unlocks/milestone' "charter-<tier id>", which
+ * network below its Keep, down to a fixed floor (at high priority, to the last). A finished tier emits 'unlocks/milestone' "charter-<tier id>", which
  * unlock rules, house, workshop and depot levels and the eras can wait for.
  */
 export const charterModule = defineModule<CharterState, CharterConfig>({
@@ -472,9 +493,9 @@ export const charterModule = defineModule<CharterState, CharterConfig>({
       remove(s, ctx);
     },
     /** { priority: low | normal | high } */
-    'charter/setPriority'(s, d) {
+    'charter/setPriority'(s, d, ctx) {
       const p = PRIORITIES.indexOf((isObj(d) ? d['priority'] : undefined) as CharterPriority);
-      if (p >= 0) s.priority = p;
+      if (p >= 0) setPriority(s, ctx, p);
     },
     /** { good, amount }: the Charter may have this many units of a good for the current tier, in all. 0 = none. */
     'charter/approve'(s, d, ctx) {
@@ -536,7 +557,7 @@ export const charterModule = defineModule<CharterState, CharterConfig>({
       parse: (args) => (maxArgs(args, 0), {}),
     },
     'charter-priority': {
-      help: 'Set the Charter priority: low (after everything else), normal or high',
+      help: 'Set the Charter priority: low (after everything else), normal, or high (before homes and workshops, down to the last unit)',
       usage: '<low|normal|high>',
       command: 'charter/setPriority',
       parse: (args) => (maxArgs(args, 1), { priority: wordArg(args, 0, 'priority') }),

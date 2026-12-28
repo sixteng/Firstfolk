@@ -95,7 +95,10 @@ packages/
              depot fetches them (logistics.relayFetch). The player may mark up
              to logistics.firstMax buildings or sites First: porters serve them
              right after food, and a depot with nobody in it is lent a porter
-             for them. Goods with spoilDays go
+             for them. A new building keeps its mark until its workers have
+             tools. A site can also be put ahead of all but First ones, down to
+             the last unit (NetworkService.ahead: the Charter at high
+             priority). Goods with spoilDays go
              bad in stores and on doorsteps, oldest first (production.storesSpoil;
              the New Game switch "Food spoils" turns all spoilage off). Provides
              Network.
@@ -106,7 +109,8 @@ packages/
   trade/     Trade houses (logistics layer 3): a network imports up to each
              line's Keep (or Make up to, for a hub) from stock other networks
              hold above their Keep; caravans walk goods between trade houses and
-             wear the route in. Trade links, priorities.
+             wear the route in. An order grows until a caravan is full, or until
+             its first piece has waited `caravan.waitTicks`. Trade links, priorities.
              A trade house (shown as "Trading post") also sends founding parties:
              it gathers goods and settlers, they walk to a tile clear of every
              network and build a trading post there: a small depot, homes, a trade

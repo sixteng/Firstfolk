@@ -393,8 +393,10 @@ declare module '@game/sim' {
     'production/dayReport': ProductionDayReport;
     /** A building finished a cycle. */
     'production/produced': { building: number; recipe: string };
-    /** A construction site was finished: the building starts hiring. */
-    'production/built': { building: number; site: number };
+    /** A construction site was finished: the building starts hiring. `tools`: its workers need tools first. */
+    'production/built': { building: number; site: number; tools?: boolean };
+    /** Tools came, or workers left, and every worker of the building now has a tool. */
+    'production/equipped': { site: number };
     /** An extension was finished and takes effect. `extension`: its type id. */
     'production/extended': { building: number; extension: string };
     /** A workplace's workers ran out of food (`hungry`), or ate again, or the workplace went. */
@@ -832,6 +834,18 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     return Status.Working;
   }
 
+  /** Does a finished, staffed building of the network make a good? */
+  function isMade(s: ProductionState, network: number, good: string, ctx: Ctx): boolean {
+    for (let b = 0; b < s.type.length; b++) {
+      if (s.type[b] === REMOVED || s.built[b]! >= 0 || s.workersWanted[b] === 0) continue;
+      const makes = s.tables.buildings[s.type[b]!]!.recipes.some(
+        (r, i) => !recipeOff(s, b, i) && [...r.outputs, ...r.byproducts].some((o) => o.good === good),
+      );
+      if (makes && ctx.service('network').networkOf(s.site[b]!) === network) return true;
+    }
+    return false;
+  }
+
   /** Ask the network to top up the input buffer. */
   function refreshRequests(s: ProductionState, b: number, network: number, ctx: Ctx): void {
     const type = s.tables.buildings[s.type[b]!]!;
@@ -842,11 +856,17 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     const target = new Array<number>(type.bufferGoods.length).fill(0);
     const season = ctx.service('time').date().seasonName;
 
-    const want = (slot: LocalAmount[], units: number) => {
+    /** With no full cycle's worth of any alternative: the only one the network makes, else the only one it has. */
+    const onlyOne = (alts: LocalAmount[]): LocalAmount | undefined => {
+      const made = alts.filter((a) => isMade(s, network, a.good, ctx));
+      if (made.length > 0) return made.length === 1 ? made[0] : undefined;
+      const had = alts.filter((a) => s.buffer[b]![a.local]! + net.stock(network, a.good) > 0);
+      return had.length === 1 ? had[0] : undefined;
+    };
+    const want = (slot: LocalAmount[], units: number, input = false) => {
+      const alts = slot.filter((a) => !s.blocked.has(blockKey(network, s.type[b]!, a.good)));
       let chosen: LocalAmount | null = null;
-      for (const alt of slot) {
-        if (s.blocked.has(blockKey(network, s.type[b]!, alt.good))) continue;
-        chosen ??= alt;
+      for (const alt of alts) {
         // An alternative counts only if a full cycle's worth is in reach: a
         // leftover unit in the buffer must not hold out for more that isn't coming.
         const have = s.buffer[b]![alt.local]!;
@@ -855,6 +875,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
           break;
         }
       }
+      chosen ??= (input && alts.length > 1 ? onlyOne(alts) : undefined) ?? alts[0] ?? null;
       if (chosen) target[chosen.local] = Math.max(target[chosen.local]!, chosen.amount * units);
     };
 
@@ -864,7 +885,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
       if (recipe.outputs.length > 0 && atMax(s, b, net, network, recipe.outputs[0]!)) return;
       const cycles = ctx.config.bufferCycles + extBonus(s, b, ctx.config, 'bufferBonus');
       for (const slot of usableSlots(s, b, recipe.slots, net, network)) {
-        if (slot.length > 0) want(slot, cycles * workers);
+        if (slot.length > 0) want(slot, cycles * workers, true);
       }
     });
     if (type.rations && type.meals.length > 0) {
@@ -899,7 +920,8 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     const work = { built: s.built, builders: s.builders, need: s.buildNeed };
     if (!advanceSite(work, b, s.site[b]!, s.col[b]!, s.row[b]!, cost, network, ctx)) return;
     s.status[b] = Status.NoWorkers;
-    ctx.emit('production/built', { building: b, site: s.site[b]! });
+    const tools = s.tables.buildings[s.type[b]!]!.toolLocals.length > 0;
+    ctx.emit('production/built', { building: b, site: s.site[b]!, ...(tools ? { tools } : {}) });
   }
 
   /** Another module's site: built like a building, then handed back with 'construction/finished'. */
@@ -1052,12 +1074,20 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     return null;
   }
 
+  /** Say so if everyone at work has a tool. */
+  function tellEquipped(s: ProductionState, b: number, ctx: Ctx): void {
+    const type = s.tables.buildings[s.type[b]!]!;
+    if (type.toolLocals.length === 0 || s.built[b]! >= 0 || s.workers[b] === 0) return;
+    if (toolsHeld(s.buffer[b]!, type) >= s.workers[b]!) ctx.emit('production/equipped', { site: s.site[b]! });
+  }
+
   function setWorkers(s: ProductionState, b: number, count: number, ctx: Ctx): void {
     const max = maxWorkersOf(s, b, ctx.config);
     s.workersWanted[b] = Math.max(0, Math.min(count, max));
     if (s.workers[b]! > s.workersWanted[b]!) {
       ctx.service('workforce').release(s.site[b]!, s.workers[b]! - s.workersWanted[b]!);
       s.workers[b] = s.workersWanted[b]!;
+      tellEquipped(s, b, ctx);
     }
   }
 
@@ -1972,6 +2002,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
         }
         s.buffer[b]![local]! += left;
         s.outstanding[b]![local] = Math.max(0, s.outstanding[b]![local]! - left);
+        if (def.toolLocals.includes(local)) tellEquipped(s, b, ctx);
         if (s.tables.spoilDays.has(good)) {
           const batches = s.batches[b]!;
           const n = batches.length;

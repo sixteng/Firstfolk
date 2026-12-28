@@ -38,17 +38,25 @@ export interface CharterHelpers {
 const PRIORITY_HELP: Record<string, string> = {
   low: 'Low: only what is left after workshops, construction, trade and the next day’s meals',
   normal: 'Normal: shares the stock with what others ask for',
-  high: 'High: before others',
+  high: 'High: before homes and workshops, down to the last one',
 };
+
+/** What an approved delivery leaves in the network. */
+const staysText = (c: CharterSnapshot): string =>
+  c.priority === 'high'
+    ? 'at high priority none has to stay'
+    : `at least ${c.floor} of each good stay in the network`;
 
 /** Why a good of the tier doesn't come, or null while it does or is all here. */
 export function charterWait(c: CharterSnapshot, g: CharterGoodSnapshot): string | null {
-  if (g.have >= g.need || g.coming > 0) return null;
+  if (g.have >= g.need || g.coming > g.waiting) return null;
   if (g.approved === 0) return 'Not approved: none of it leaves the network';
   if (g.have >= g.approved) return `The approved ${g.approved} are here`;
+  if (c.priority === 'high') return g.stock > 0 ? null : 'None in stock';
+  if (g.coming > 0) return null;
   const above = g.stock - c.floor;
   if (above <= 0) return `Blocked: at least ${c.floor} stay, stock ${g.stock}`;
-  const first = c.priority === 'low' ? g.others : c.priority === 'normal' ? Math.floor(g.others / 2) : 0;
+  const first = c.priority === 'low' ? g.others : Math.floor(g.others / 2);
   if (first >= above) return `Blocked: others ask for ${g.others} first, stock ${g.stock}`;
   return null;
 }
@@ -59,7 +67,7 @@ function goodRow(c: CharterSnapshot, g: CharterGoodSnapshot, h: CharterHelpers):
     'div',
     { class: 'line' },
     h.goodNamed(g.good, `${g.have}/${g.need}`),
-    el('span', { class: 'dim' }, g.coming > 0 ? `${g.coming} coming` : ''),
+    el('span', { class: 'dim' }, g.coming > g.waiting ? `${g.coming - g.waiting} coming` : ''),
   );
   const parts: Node[] = [line, el('progress', { max: g.need, value: Math.min(g.have, g.need) })];
   if (!done && c.network >= 0) {
@@ -79,7 +87,7 @@ function goodRow(c: CharterSnapshot, g: CharterGoodSnapshot, h: CharterHelpers):
       max: g.need,
       value: g.approved,
       class: 'line-amount',
-      title: `How many ${name.toLowerCase()} may go to this charter in all, those here included. They may take the network below its Keep; at least ${c.floor} always stay`,
+      title: `How many ${name.toLowerCase()} may go to this charter in all, those here included. They may take the network below its Keep; ${staysText(c)}`,
       'aria-label': `Approved ${name}`,
     });
     box.onchange = () => {
@@ -168,7 +176,7 @@ export function charterBody(c: CharterSnapshot, h: CharterHelpers): Node[] {
     el(
       'div',
       { class: 'dim' },
-      `Only what you approve comes here, even below Keep; at least ${c.floor} of each good stay in the network. Goods here no longer count as stock.`,
+      `Only what you approve comes here, even below Keep; ${staysText(c)}. Goods here no longer count as stock.`,
     ),
   );
   if (c.released > 0) body.push(h.row('Taken back', String(c.released)));

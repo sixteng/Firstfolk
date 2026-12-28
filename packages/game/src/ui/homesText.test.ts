@@ -57,7 +57,10 @@ describe('words for rising needs', () => {
   it('warns of homes going without, and of a town at its limit', () => {
     expect(homesAlerts({ ...town, settlers: 40 }, name)).toEqual([]);
     const alerts = homesAlerts({ ...town, wanting: 3, missing: ['cloth', 'bricks'], fallsIn: 2 }, name);
-    expect(alerts.map((a) => a.text)).toEqual(['3 homes without cloth and bricks', 'No newcomers: homes']);
+    expect(alerts.map((a) => a.text)).toEqual([
+      '3 homes without cloth and bricks',
+      'No newcomers: limit of 50 settlers reached',
+    ]);
     // Not even the colour says how long they have.
     expect(alerts[0]!.severity).toBe('warn');
   });

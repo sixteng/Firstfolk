@@ -16,7 +16,7 @@ import {
   limitText,
   levelNeedsText,
   NO_NEWCOMERS_CLOTHES,
-  NO_NEWCOMERS_HOMES,
+  noNewcomersLimit,
   type LevelNeeds,
 } from './homesText';
 import { charterBody, charterRemoveText, CHARTER_CSS } from './charterPanel';
@@ -50,6 +50,7 @@ import { createMinimap, MINIMAP_CSS, type MinimapPin } from './minimap';
 import { createMapLegend, LEGEND_CSS } from './mapLegend';
 import { createLineEditor, LINE_CSS, LINE_HELP, lineCommand, lineIn, type NetworkLines } from './lineEditor';
 import { createKeySheet, KEYS_CSS, type KeyHelp } from './keySheet';
+import { createWishes } from './wishes';
 import { buildingWaits, madeText, siteWaitText, waitText } from './waitText';
 import { CUT_OFF, cutOffAlerts, cutOffTiles, detourText, isDetour } from './wayText';
 import { daysText, foundingSection, newPosts, routeText, type PostRoute } from './foundingPanel';
@@ -86,7 +87,7 @@ import {
   type AreaSurvey,
   type MovingArea,
 } from './workArea';
-import { MERCHANT_CSS, MERCHANT_NAME, merchantBody, merchantNewsText } from './merchantPanel';
+import { dealLine, MERCHANT_CSS, MERCHANT_NAME, merchantBody, merchantNewsText } from './merchantPanel';
 import { bandSeen, CAMP, raidersAlerts, raidNewsText, type RaidersTextHost } from './raidersText';
 import { orderLine, soldiersAt, squadLines, targetAt, targetText } from './squad';
 import { needsText } from './unlockText';
@@ -1927,16 +1928,19 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     const trading = tradeHouseOf(selected);
     if (trading) {
       const { id, network: n } = trading;
-      const [houses, balance, waits] = await Promise.all([
+      const gathers = snap.trade?.parties?.some((p) => p.house === id && p.state === 'gathering');
+      const [houses, balance, waits, partyWaits] = await Promise.all([
         query<{ id: number; doorstep: Record<string, number> }[]>('trade-houses'),
         query<TradeLine[]>(`trade-balance ${n}`),
         query<TradeWait[]>(`trade-waits ${n}`),
+        gathers ? query<SiteWait[]>(`site-waits ${trading.col} ${trading.row}`) : null,
       ]);
       if (tradeHouseOf(selected)?.id === id) {
         detail = {
           doorstep: houses?.find((h) => h.id === id)?.doorstep ?? {},
           balance: balance ?? [],
           waits: waits ?? [],
+          partyWaits: partyWaits ?? [],
         };
         renderInfo();
       }
@@ -2100,14 +2104,42 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     };
     return select;
   };
-  const stepper = (value: string, minus: string | null, plus: string | null) =>
-    el(
+  /** Numbers set with + and −, until the game has them. */
+  const wishes = createWishes(
+    async (line) => {
+      const r = await send(line);
+      return r.ok ? ((r.value as { tick?: number } | undefined)?.tick ?? 0) : null;
+    },
+    () => renderInfo(),
+  );
+  /**
+   * − and + around a number the player sets. `line`: the console line that sets
+   * it, without the number. `have`: how many there are now. `next`: where a
+   * step goes, if not just one up or down.
+   */
+  const stepper = (
+    line: string,
+    now: number,
+    min: number,
+    max: number,
+    have?: number,
+    next = (from: number, by: number) => from + by,
+  ) => {
+    const value = wishes.of(line, now);
+    const step = (label: string, by: number) => {
+      const to = next(value, by);
+      const b = el('button', to === value || to < min || to > max ? { disabled: true } : {}, label);
+      b.onclick = () => wishes.set(line, to);
+      return b;
+    };
+    return el(
       'span',
       { class: 'stepper' },
-      minus ? button('−', minus) : el('button', { disabled: true }, '−'),
-      el('b', {}, value),
-      plus ? button('+', plus) : el('button', { disabled: true }, '+'),
+      step('−', -1),
+      el('b', {}, have === undefined ? String(value) : `${have} / ${value}`),
+      step('+', 1),
     );
+  };
   const goodsList = (goods: Record<string, number> | undefined): Node | string => {
     const entries = Object.entries(goods ?? {}).filter(([, n]) => n > 0);
     return entries.length === 0
@@ -2359,7 +2391,11 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     refreshHighlights();
   }
 
-  function renderMerchant(trade: NonNullable<VisitSnapshot['trade']>): void {
+  function renderMerchant(now: NonNullable<VisitSnapshot['trade']>): void {
+    const trade = {
+      ...now,
+      deals: now.deals.map((d) => ({ ...d, want: wishes.of(dealLine(d), d.want) })),
+    };
     const held = networkStock(index.depots.find((d) => d.hq)?.network ?? -1) ?? {};
     const ticksPerDay = snap.time?.ticksPerDay ?? 600;
     const signature = JSON.stringify([
@@ -2381,7 +2417,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         goodNamed,
         goodLabel,
         goodName,
-        send: (line) => void send(line),
+        ask: (deal, times) => wishes.set(dealLine(deal), times),
         ticksPerDay,
         stock: (good) => held[good] ?? 0,
       }),
@@ -2480,6 +2516,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       isCutOff(selected),
       detourText(selectedWay, nameAt),
       chosenStance?.stance,
+      wishes.count(),
     ]);
     if (signature === lastInfo || pressingInfo || typingInfo()) return;
     lastInfo = signature;
@@ -2611,11 +2648,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         body.push(
           row(
             hut ? 'Builders kept' : 'Workers',
-            stepper(
-              `${b.workers} / ${b.workersWanted}`,
-              b.workersWanted > 0 ? `workers ${b.id} ${b.workersWanted - 1}` : null,
-              b.workersWanted < b.maxWorkers ? `workers ${b.id} ${b.workersWanted + 1}` : null,
-            ),
+            stepper(`workers ${b.id}`, b.workersWanted, 0, b.maxWorkers, b.workers),
             el('span', { class: 'dim' }, ` max ${b.maxWorkers}`),
           ),
           row('Network', net >= 0 ? netTag(net) : el('span', { class: 'warn' }, 'none: no depot reaches it')),
@@ -2670,8 +2703,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       if (missing) body.push(el('div', { class: 'warn' }, missing));
       if (!h.quarters && h.residents < h.capacity) {
         const clothes = snap.population?.networks.find((n) => n.network === h.network)?.clothesWait;
-        const why = homesHoldBack(snap.population?.homes, h.level)
-          ? NO_NEWCOMERS_HOMES
+        const town = snap.population?.homes;
+        const why = homesHoldBack(town, h.level)
+          ? noNewcomersLimit(town!)
           : clothes
             ? NO_NEWCOMERS_CLOTHES
             : null;
@@ -2724,11 +2758,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         ),
         row(
           'Guards',
-          stepper(
-            `${p.guards} / ${p.wanted}`,
-            p.wanted > 0 ? `guards ${p.id} ${p.wanted - 1}` : null,
-            p.wanted < max ? `guards ${p.id} ${p.wanted + 1}` : null,
-          ),
+          stepper(`guards ${p.id}`, p.wanted, 0, max, p.guards),
           el('span', { class: 'dim' }, ` max ${max}`),
         ),
         ...(p.hungry ? [row('Fed', el('span', { class: 'warn' }, 'Hungry: no food here'))] : []),
@@ -2758,10 +2788,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         army.armourWounds > 0 &&
         (lockedNeeds('armourer') === null || p.armoured !== undefined || army.men.some((x) => x.armoured));
       // One soldier can't hold a tower: its stepper goes from the fewest who can to none.
-      const step = (by: number) => {
-        const n = p.wanted + by;
-        const to = tower && n < army.towerHold ? (by < 0 ? 0 : army.towerHold) : n;
-        return to === p.wanted || to < 0 || to > max ? null : `soldiers ${p.id} ${to}`;
+      const step = (from: number, by: number) => {
+        const n = from + by;
+        return tower && n < army.towerHold ? (by < 0 ? 0 : army.towerHold) : n;
       };
       const ticksPerDay = snap.time?.ticksPerDay ?? 600;
       body.push(
@@ -2779,7 +2808,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           : []),
         row(
           tower ? 'Soldiers' : 'Keep ready',
-          stepper(`${p.soldiers} / ${p.wanted}`, step(-1), step(1)),
+          stepper(`soldiers ${p.id}`, p.wanted, 0, max, p.soldiers, step),
           el('span', { class: 'dim' }, ` max ${max}`),
         ),
         ...(outside ? [row('Outside', outside)] : []),
@@ -2911,23 +2940,12 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
             ]),
         row(
           'Porters',
-          stepper(
-            `${d.staff} / ${d.wanted}`,
-            d.wanted > 0 ? `porters ${d.id} ${d.wanted - 1}` : null,
-            `porters ${d.id} ${d.wanted + 1}`,
-          ),
+          stepper(`porters ${d.id}`, d.wanted, 0, d.porterSlots, d.staff),
           porterShort(d),
           porterFetching(d),
         ),
         ...lentRows(d),
-        row(
-          'Priority',
-          stepper(
-            String(d.priority),
-            d.priority > -9 ? `priority ${d.id} ${d.priority - 1}` : null,
-            d.priority < 9 ? `priority ${d.id} ${d.priority + 1}` : null,
-          ),
-        ),
+        row('Priority', stepper(`priority ${d.id}`, d.priority, -9, 9)),
         row('Area', `${d.radius} tiles`),
         row('Storage', `${stored} / ${d.storage}`),
         ...addOnRows(d),
@@ -3039,11 +3057,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       out.push(
         row(
           'Porters',
-          stepper(
-            `${d.staff} / ${d.wanted}`,
-            d.wanted > 0 ? `porters ${d.id} ${d.wanted - 1}` : null,
-            `porters ${d.id} ${d.wanted + 1}`,
-          ),
+          stepper(`porters ${d.id}`, d.wanted, 0, d.porterSlots, d.staff),
           porterShort(d),
           porterFetching(d),
         ),
@@ -3148,6 +3162,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         house: h.id,
         founding,
         ...(party ? { party } : {}),
+        waits: (detail?.['partyWaits'] as SiteWait[] | undefined) ?? [],
         ...withStock(networkStock(h.network)),
         freeSettlers: snap.population?.networks.find((n) => n.network === h.network)?.free ?? 0,
         locked: lockedNeeds(founding.type),
@@ -3219,22 +3234,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     actions.append(link, lineList, ...(remove ? [remove] : []));
     return [
       row('Network', h.network >= 0 ? netTag(h.network) : el('span', { class: 'warn' }, 'none')),
-      row(
-        'Caravans',
-        stepper(
-          `${h.caravans} / ${h.wanted}`,
-          h.wanted > 0 ? `caravans ${h.id} ${h.wanted - 1}` : null,
-          `caravans ${h.id} ${h.wanted + 1}`,
-        ),
-      ),
-      row(
-        'Priority',
-        stepper(
-          String(h.priority),
-          h.priority > -9 ? `trade-priority ${h.id} ${h.priority - 1}` : null,
-          h.priority < 9 ? `trade-priority ${h.id} ${h.priority + 1}` : null,
-        ),
-      ),
+      row('Caravans', stepper(`caravans ${h.id}`, h.wanted, 0, h.maxCaravans, h.caravans)),
+      row('Priority', stepper(`trade-priority ${h.id}`, h.priority, -9, 9)),
       row('Doorstep', goodsList(detail?.['doorstep'] as Record<string, number> | undefined)),
       ...foundingRows(h),
       el('h3', {}, 'Links'),
@@ -4265,6 +4266,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       const m = snapshot.modules;
       snap = uiSnapshot(snapshot);
       if (chosenStance && snapshot.tick > chosenStance.tick) chosenStance = null;
+      wishes.seen(snapshot.tick);
       netName = networkNamer(snap.logistics?.depots ?? []);
       if (buildingsWindow.isOpen()) buildingsWindow.update(buildingRows());
       if (snap.time) statsWindow.onDay(Math.floor(snap.time.tick / Math.max(1, snap.time.ticksPerDay)));

@@ -20,8 +20,10 @@ declare module '@game/sim' {
     'workforce/porters': { site: number; porters: number };
     /** Population → logistics: which urgent depots were lent a porter, and by which (-1 = none had two). */
     'workforce/lent': { lent: { to: number; from: number }[] };
-    /** Production → logistics: a building of its own stands. */
-    'production/built': { building: number; site: number };
+    /** Production → logistics: a building of its own stands. `tools`: its workers need tools first. */
+    'production/built': { building: number; site: number; tools?: boolean };
+    /** Production → logistics: every worker of a building now has a tool. */
+    'production/equipped': { site: number };
     /** Population → logistics: people walking between two tiles, e.g. a daily commute. Wears paths. */
     'population/traffic': { fromCol: number; fromRow: number; toCol: number; toRow: number; amount: number };
   }
