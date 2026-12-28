@@ -1,6 +1,8 @@
 import type { MilitarySnapshot, PostSnapshot } from '@game/military';
 import { describe, expect, it } from 'vitest';
 import {
+  armourNote,
+  armourText,
   desertions,
   foodText,
   goOut,
@@ -34,6 +36,7 @@ const army = (...posts: PostSnapshot[]): MilitarySnapshot => ({
   soldiers: posts.reduce((n, p) => n + p.soldiers, 0),
   men: [],
   wounds: 3,
+  armourWounds: 1,
   strengthHome: 100,
   strengthAway: 80,
   strengthHungry: 50,
@@ -110,6 +113,14 @@ describe('soldier panel texts', () => {
     expect(recruitText(training, 600)).toBe('In training, 2 days left');
     expect(foodText(post({ food: { units: 1, ticks: 1100 } }))).toBe('1 unit');
     expect(foodText(post({ food: { units: 0, ticks: 0 } }))).toBe('None: hungry');
+  });
+});
+
+describe('armour', () => {
+  it('is counted, and says what it does', () => {
+    expect(armourText(post({}))).toBe('None');
+    expect(armourText(post({ soldiers: 3, armoured: 2 }))).toBe('2 of 3 wear it');
+    expect(armourNote(army())).toBe('A soldier in armour falls after 4 wounds, one without after 3.');
   });
 });
 

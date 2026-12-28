@@ -92,7 +92,8 @@ export function squadLines(
   const duties = new Map<string, number>();
   for (const x of men) duties.set(dutyText(x), (duties.get(dutyText(x)) ?? 0) + 1);
   const hurt = men.filter((x) => x.hits > 0);
-  const last = hurt.filter((x) => x.hits === army.wounds - 1).length;
+  const last = hurt.filter((x) => x.hits === army.wounds + (x.armoured ? army.armourWounds : 0) - 1).length;
+  const armoured = men.filter((x) => x.armoured).length;
   const hungry = men.filter((x) => x.strength === army.strengthHungry).length;
   const haul = men.reduce((n, x) => n + x.haul, 0);
   return [
@@ -111,6 +112,7 @@ export function squadLines(
           : `${plural(hurt.length, 'soldier')} hurt${last > 0 ? `, ${last} of them one blow from death` : ''}`,
       warn: last > 0,
     },
+    ...(armoured > 0 ? [{ label: 'Armour', text: `${armoured} of ${men.length} wear it` }] : []),
     {
       label: 'Food',
       text: hungry > 0 ? `${plural(hungry, 'soldier')} hungry` : 'Everyone has eaten',

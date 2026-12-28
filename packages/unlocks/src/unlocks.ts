@@ -214,6 +214,19 @@ function hashState(s: UnlocksState, h: Hasher): void {
  * per player once there are several.
  */
 export function createUnlocksModule(dataRules: readonly UnlockRule[]) {
+  /** The rules of a game, one per building. Copies: loading a save writes over a game's rules in place. */
+  const rulesFor = (config: UnlocksConfig): UnlockRule[] => {
+    const byBuilding = new Map<string, UnlockRule>();
+    for (const r of dataRules) byBuilding.set(r.building, r);
+    for (const r of config.rules) byBuilding.set(r.building, r);
+    return structuredClone([...byBuilding.values()]).sort((a, b) =>
+      a.building < b.building ? -1 : a.building > b.building ? 1 : 0,
+    );
+  };
+  /** Open from the start: rules without a condition, or every rule when unlocks are off. */
+  const openAtStart = (config: UnlocksConfig, r: UnlockRule): boolean =>
+    !config.enabled || (!r.inputs?.length && !r.deposit && !r.event?.length);
+
   return defineModule<UnlocksState, UnlocksConfig>({
     id: 'unlocks',
     needs: ['world', 'stores'],
@@ -222,12 +235,7 @@ export function createUnlocksModule(dataRules: readonly UnlockRule[]) {
 
     init(ctx) {
       if (!(ctx.config.checkTicks >= 1)) throw new Error('unlocks.checkTicks must be 1 or more');
-      const byBuilding = new Map<string, UnlockRule>();
-      for (const r of dataRules) byBuilding.set(r.building, r);
-      for (const r of ctx.config.rules) byBuilding.set(r.building, r);
-      const rules = [...byBuilding.values()].sort((a, b) =>
-        a.building < b.building ? -1 : a.building > b.building ? 1 : 0,
-      );
+      const rules = rulesFor(ctx.config);
       const s: UnlocksState = {
         rules,
         open: new Uint8Array(rules.length),
@@ -237,9 +245,8 @@ export function createUnlocksModule(dataRules: readonly UnlockRule[]) {
         log: [],
         held: new Set(),
       };
-      // Open from the start: rules without a condition, or every rule when unlocks are off.
       rules.forEach((r, i) => {
-        if (!ctx.config.enabled || (!r.inputs?.length && !r.deposit && !r.event?.length)) s.open[i] = 1;
+        if (openAtStart(ctx.config, r)) s.open[i] = 1;
       });
       ctx.service('world').addBuildVeto({
         id: 'unlocks/locked',
@@ -344,6 +351,19 @@ export function createUnlocksModule(dataRules: readonly UnlockRule[]) {
           };
         },
       },
+    },
+
+    /** A save from before some buildings were added gets their rules. The others keep the ones it has. */
+    upgrade(s, ctx) {
+      const old = s.rules;
+      const added = rulesFor(ctx.config).filter((r) => !old.some((o) => o.building === r.building));
+      if (added.length === 0) return;
+      const wasOpen = new Set(old.filter((_, i) => s.open[i]));
+      s.rules = [...old, ...added].sort((a, b) => (a.building < b.building ? -1 : 1));
+      s.open = Uint8Array.from(s.rules, (r) =>
+        Number(wasOpen.has(r) || (added.includes(r) && openAtStart(ctx.config, r))),
+      );
+      s.log = s.log.map((v, i) => (i % 2 === 0 ? v : s.rules.indexOf(old[v]!)));
     },
 
     hash: hashState,

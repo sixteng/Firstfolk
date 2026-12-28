@@ -140,9 +140,10 @@ function progress(bot: ScenarioBot, toppedUp: Record<string, number>): void {
       // Only one try per type: a type with nowhere to go is a finding, not a loop.
       built.add(type);
     }
-    if (locked.size === 0 || (locked.size === 1 && locked.has('weaponsmith'))) break;
+    if ([...locked].every((b) => b === 'weaponsmith' || b === 'armourer')) break;
   }
-  // The military isn't in the game yet: its milestone stands in for it.
+  // The eras these two wait for are out of this scenario's reach.
   bot.act('milestone military');
+  bot.act('milestone rank-village');
   bot.advance(bot.ticksPerDay);
 }

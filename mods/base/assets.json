@@ -446,6 +446,11 @@
       "tool": "tool-hammer",
       "work": "work-hammer"
     },
+    "armourer": {
+      "hat": "hat-smith",
+      "tool": "tool-hammer",
+      "work": "work-hammer"
+    },
     "weaponsmith": {
       "hat": "hat-smith",
       "tool": "tool-hammer",

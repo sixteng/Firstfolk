@@ -1,6 +1,12 @@
 {
   "goods": [
     {
+      "id": "armour",
+      "name": "Armour",
+      "group": "metal",
+      "endUse": true
+    },
+    {
       "id": "beer",
       "name": "Beer",
       "group": "food",
@@ -157,6 +163,30 @@
     }
   ],
   "buildings": [
+    {
+      "id": "armourer",
+      "name": "Armourer",
+      "maxWorkers": 1,
+      "rations": true,
+      "cost": [
+        {
+          "good": "planks",
+          "amount": 4
+        },
+        {
+          "good": "stone",
+          "amount": 4
+        },
+        {
+          "good": "bricks",
+          "amount": 3
+        }
+      ],
+      "buildTicks": 420,
+      "unlock": {
+        "event": "rank-village"
+      }
+    },
     {
       "id": "bakery",
       "name": "Bakery",
@@ -638,6 +668,31 @@
     }
   ],
   "recipes": [
+    {
+      "id": "armour",
+      "building": "armourer",
+      "workTicks": 800,
+      "inputs": [
+        [
+          {
+            "good": "iron",
+            "amount": 1
+          }
+        ],
+        [
+          {
+            "good": "leather",
+            "amount": 2
+          }
+        ]
+      ],
+      "outputs": [
+        {
+          "good": "armour",
+          "amount": 1
+        }
+      ]
+    },
     {
       "id": "beer",
       "building": "brewery",

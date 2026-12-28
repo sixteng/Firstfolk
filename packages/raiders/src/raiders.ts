@@ -181,6 +181,8 @@ interface Party {
     start: number;
     /** Soldiers who fell in it: their weapons are the winner's. */
     fallen: number;
+    /** And what else they wore. Absent while nothing. */
+    worn?: Goods[];
   };
 }
 
@@ -225,6 +227,8 @@ export interface RaidNews {
   /** wrecked: what it was, and how many died in it. */
   building?: string;
   killed?: number;
+  /** won: what the fallen wore besides their weapons, if anything. */
+  worn?: Goods[];
   /** beaten, won: raiders and soldiers who fell. */
   raiders?: number;
   soldiers?: number;
@@ -688,6 +692,24 @@ function comeHome(s: RaidersState, ctx: Ctx, band: Band): void {
 
 // --- Fights --------------------------------------------------------------------
 
+type Fight = NonNullable<Party['fight']>;
+
+/** A soldier takes a blow. True if they fall: what they had counts for the fight. */
+function strike(ctx: Ctx, f: Fight, id: number): boolean {
+  const worn = soldiers(ctx).hit(id);
+  if (!worn) return false;
+  f.fallen++;
+  for (const good of worn) addGoods((f.worn ??= []), good, 1);
+  return true;
+}
+
+/** What those who fell in a fight leave to the winner. */
+function leavings(to: Batch[], f: Fight | undefined): void {
+  if (!f) return;
+  addGoods(to, 'weapons', f.fallen);
+  for (const { good, amount } of f.worn ?? []) addGoods(to, good, amount);
+}
+
 /**
  * A tick of whatever fight there is between a party on a tile and the soldiers
  * beside it. 'on' while it lasts, 'beaten' once they are.
@@ -702,6 +724,7 @@ function fight(s: RaidersState, ctx: Ctx, party: Party, at: Offset): 'none' | 'o
         ...at,
         raiders: party.fight.start - party.hits.length,
         soldiers: party.fight.fallen,
+        ...(party.fight.worn ? { worn: party.fight.worn } : {}),
       });
     delete party.fight;
     return 'none';
@@ -720,9 +743,8 @@ function fight(s: RaidersState, ctx: Ctx, party: Party, at: Offset): 'none' | 'o
   const standing: number[] = [];
   foes.forEach((x, i) => {
     let dead = false;
-    for (let k = 0; k < hit.soldiers[i]! && !dead; k++) dead = soldiers(ctx).hit(x.id);
-    if (dead) f.fallen++;
-    else standing.push(x.id);
+    for (let k = 0; k < hit.soldiers[i]! && !dead; k++) dead = strike(ctx, f, x.id);
+    if (!dead) standing.push(x.id);
   });
   const down = f.start - party.hits.length;
   if (party.hits.length > 0 && (standing.length === 0 || down * 100 < f.start * fleePercent)) return 'on';
@@ -742,21 +764,21 @@ function pickUp(ctx: Ctx, at: Offset, goods: readonly Batch[]): { taken: Goods[]
 }
 
 /**
- * They lost: what they carried and the weapons of the fallen are the soldiers'.
+ * They lost: what they carried and what the fallen had are the soldiers'.
  * On the road they drop what the soldiers have no hands for; at the camp it
  * goes on the heap there.
  */
 function beaten(s: RaidersState, ctx: Ctx, party: Party, at: Offset, loot: Batch[], heap?: Goods[]): void {
-  const { fallen, start } = party.fight!;
+  const f = party.fight!;
   const spoils = loot.map((g) => ({ ...g }));
-  addGoods(spoils, 'weapons', fallen);
+  leavings(spoils, f);
   const { taken, left } = pickUp(ctx, at, spoils);
   const news: Omit<RaidNews, 'seq' | 'day'> = {
     kind: 'beaten',
     ...at,
     goods: taken,
-    raiders: start - party.hits.length,
-    soldiers: fallen,
+    raiders: f.start - party.hits.length,
+    soldiers: f.fallen,
   };
   if (heap) for (const { good, amount } of left) addGoods(heap, good, amount);
   else if (left.length > 0) {
@@ -776,9 +798,9 @@ function setBack(s: RaidersState, ctx: Ctx): void {
 /** Raiders out on the road: they stand and fight whoever stops them. True while they do. */
 function fightOnRoad(s: RaidersState, ctx: Ctx, band: Band): boolean {
   const at = tileAt(s, band.tile);
-  const fallen = band.fight?.fallen ?? 0;
+  const before = band.fight;
   const how = fight(s, ctx, band, at);
-  if (how === 'none') addGoods(band.loot, 'weapons', fallen);
+  if (how === 'none') leavings(band.loot, before);
   if (how !== 'beaten') return how === 'on';
   beaten(s, ctx, band, at, band.loot);
   setBack(s, ctx);
@@ -806,11 +828,11 @@ function siege(s: RaidersState, ctx: Ctx): void {
   if (band?.fight && !gathering && apart(at, tileAt(s, band.tile)) <= 1) return;
   const party = defenders(s, ctx);
   if (party && party.hits.length > 0) {
-    const fallen = party.fight?.fallen ?? 0;
+    const before = party.fight;
     const how = fight(s, ctx, party, at);
     if (how === 'on' && !gathering) camp.home = party;
     if (how === 'none') {
-      addGoods(camp.goods, 'weapons', fallen);
+      leavings(camp.goods, before);
       delete camp.home;
     }
     if (how === 'beaten') {
@@ -862,10 +884,11 @@ function lastBlow(s: RaidersState, ctx: Ctx, left: { id: number; strength: numbe
   else if (camp && apart(camp, left) <= 1) party = defenders(s, ctx);
   if (!party || party.hits.length === 0) return;
   const { blowTicks, strength } = ctx.config;
-  if (ctx.rng.nextInt(left.strength + strength) < left.strength || !soldiers(ctx).hit(left.id)) return;
-  // The fallen count for the fight, so their weapon is the winner's.
-  party.fight ??= { left: blowTicks, start: party.hits.length, fallen: 0 };
-  party.fight.fallen++;
+  if (ctx.rng.nextInt(left.strength + strength) < left.strength) return;
+  // If they fall it counts for the fight, so what they had is the winner's.
+  const f = party.fight ?? { left: blowTicks, start: party.hits.length, fallen: 0 };
+  if (!strike(ctx, f, left.id)) return;
+  party.fight = f;
   if (camp && party !== band) camp.home = party;
 }
 
@@ -1142,6 +1165,10 @@ export const raidersModule = defineModule<RaidersState, RaidersConfig>({
       const f = p.fight;
       h.u32(f ? 1 : 0);
       if (f) h.i32(f.left).i32(f.start).i32(f.fallen);
+      if (f?.worn) {
+        h.string('worn');
+        goods(f.worn);
+      }
     };
     h.u32(s.camp ? 1 : 0);
     if (s.camp) {

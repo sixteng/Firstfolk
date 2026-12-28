@@ -1411,6 +1411,9 @@ const bordersPanel = stories(
         notes: 'The setting says who goes out when raiders come near, and warns that the wounded will.',
       },
     ),
+    ui('Barracks with two in armour', (d) =>
+      openPost(d, { type: 'barracks', wanted: 4, soldiers: 4, armoured: 2 }),
+    ),
     ui('Barracks where the wounded rest', (d) =>
       openPost(d, { type: 'barracks', wanted: 4, soldiers: 4, wounded: 2, stance: 'healthy' }),
     ),

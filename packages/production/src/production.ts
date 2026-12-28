@@ -2014,6 +2014,33 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
       },
     },
 
+    /**
+     * A save from before some goods or buildings were added gets today's data,
+     * so the player can build them. If anything it knew has changed since, it
+     * keeps the data it was made with: its buildings are laid out by that.
+     */
+    upgrade(s, ctx) {
+      if (s.dataHash === dataHash) return;
+      const tables = compileProduction(data, toolGoodsOf(ctx.config), ctx.config.everyoneEats);
+      const old = s.tables;
+      const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+      const typeNow = old.buildings.map((b) => tables.buildingIndex.get(b.id) ?? -1);
+      if (typeNow.some((t, i) => t < 0 || !same(tables.buildings[t], old.buildings[i]))) return;
+      if (!same(old.tierIds, tables.tierIds)) return;
+      const known = new Set(old.buildings.flatMap((b) => [...b.bufferGoods, ...b.doorstepGoods]));
+      const goodsThen = goodIds.filter((g) => known.has(g));
+      const pairNow = (pair: number) => pair - (pair % 1024) + typeNow[pair % 1024]!;
+      s.type = s.type.map((t) => (t === REMOVED ? t : typeNow[t]!));
+      s.rationCaps = new Map([...s.rationCaps].map(([pair, tier]) => [pairNow(pair), tier]));
+      s.blocked = new Set(
+        [...s.blocked].map(
+          (k) => pairNow(Math.floor(k / 4096)) * 4096 + goodIndex.get(goodsThen[k % 4096]!)!,
+        ),
+      );
+      s.tables = tables;
+      s.dataHash = dataHash;
+    },
+
     hash(s, h) {
       h.u32(s.dataHash).u32(s.day).u32(s.type.length);
       const ints = (list: number[]) => {

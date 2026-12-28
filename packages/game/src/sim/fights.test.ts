@@ -190,6 +190,58 @@ describe('soldiers against raiders', () => {
     expect(raiders(c).band!.loot).toContainEqual({ good: 'weapons', amount: fell });
   });
 
+  it('take a wound more in armour, and the raiders take that too', () => {
+    const { c } = start(1, { raiders: { firstBand: 1, maxBand: 1, strength: 10_000 } });
+    ask(c, `add-stock armour 1 0`);
+    until(c, () => army(c).men[0]!.armoured === true, 3 * DAY);
+    bandOut(c);
+    let most = 0;
+    until(
+      c,
+      () => {
+        most = Math.max(most, ...army(c).men.map((x) => x.hits));
+        return ids(c).length === 0;
+      },
+      6 * DAY,
+    );
+    expect(most).toBe(3);
+    until(c, () => kinds(c).includes('won'), DAY);
+    const worn = [{ good: 'armour', amount: 1 }];
+    expect(raiders(c).news.find((n) => n.kind === 'won')).toMatchObject({ soldiers: 1, worn });
+    until(c, () => raiders(c).band === undefined, 8 * DAY);
+    expect(raiders(c).camp!.goods).toEqual(expect.arrayContaining([{ good: 'weapons', amount: 1 }, ...worn]));
+  });
+
+  it('win back the armour of their fallen', () => {
+    const { c } = start(4, { raiders: { firstBand: 4 } });
+    ask(c, `add-stock armour 4 0`);
+    until(c, () => army(c).men.every((x) => x.armoured), 3 * DAY);
+    bandOut(c);
+    // One of them is as good as dead.
+    c.sim.stateOf<{ soldiers: { hits: number }[] }>('military').soldiers[0]!.hits = 3;
+    until(c, () => kinds(c).includes('beaten'), 6 * DAY);
+    const news = raiders(c).news.find((n) => n.kind === 'beaten')!;
+    const fell = 4 - ids(c).length;
+    expect(news.soldiers).toBe(fell);
+    expect(fell).toBeGreaterThan(0);
+    expect(news.goods).toEqual(
+      expect.arrayContaining([
+        { good: 'weapons', amount: fell },
+        { good: 'armour', amount: fell },
+      ]),
+    );
+  });
+
+  it('lose armour in store to thieves', () => {
+    const { c } = start(0);
+    ask(c, 'add-stock armour 3 0');
+    until(c, () => kinds(c).includes('robbed'), 30 * DAY);
+    const store = (ask(c, 'depots') as { stock: Record<string, number> }[])[0]!.stock;
+    const robbed = raiders(c).news.find((n) => n.kind === 'robbed')!;
+    const took = robbed.goods!.find((g) => g.good === 'armour')?.amount ?? 0;
+    expect((store['armour'] ?? 0) + took).toBe(3);
+  });
+
   it('get hungry on the march and turn back by themselves', () => {
     const { c, hq } = start(2);
     const men = ids(c);

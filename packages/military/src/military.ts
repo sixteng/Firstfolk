@@ -31,6 +31,10 @@ export interface MilitaryConfig {
   after: string;
   /** The good a settler needs to become a soldier. */
   weapon: string;
+  /** The good a soldier wears, one each, if their barracks or watchtower gets hold of one. '' = none in this game. */
+  armour: string;
+  /** Wounds more it takes until a soldier in armour dies. */
+  armourWounds: number;
   /** Training, in ticks. A barracks trains one recruit at a time. */
   trainTicks: number;
   /** Soldiers a barracks has beds for. */
@@ -78,6 +82,8 @@ export interface MilitaryConfig {
 export const MILITARY_DEFAULTS: MilitaryConfig = {
   after: '',
   weapon: 'weapons',
+  armour: '',
+  armourWounds: 1,
   trainTicks: 1800,
   barracksBeds: 6,
   towerRadius: 15,
@@ -129,6 +135,9 @@ interface Post {
   weaponAsked: number;
   recruit: number;
   trainLeft: number;
+  /** Armour here that nobody has put on yet, and asked for. Absent while none. */
+  armour?: number;
+  armourAsked?: number;
   /** 1 once a soldier found no way to or from here: tried again next dawn, as looking is slow. */
   noWay: number;
   /** Soldiers who have deserted from here. Only for what the snapshot shows, so not in the hash. Absent while none have. */
@@ -165,6 +174,8 @@ export interface Soldier {
   /** Wounds, and ticks spent healing the latest. */
   hits: number;
   heal: number;
+  /** 1 once they wear armour, for good. Absent without. */
+  armour?: 1;
   /** Goods they won, on the way home with them. Absent when none. */
   haul?: { good: string; amount: number }[];
   /** 1 while they keep inside on orders: until they are whole and no raiders are out, or sent somewhere. */
@@ -380,6 +391,45 @@ function train(s: MilitaryState, ctx: Ctx, post: number): void {
   if (clothed === null) return;
   p.weapons--;
   s.soldiers.push({ id: s.nextId++, post, clothed, fed: 0, hungryDays: 0, hits: 0, heal: 0 });
+  dress(s, post);
+}
+
+/** Soldiers in a post put on the armour lying there, in id order. */
+function dress(s: MilitaryState, post: number): void {
+  const p = s.posts[post]!;
+  if (!p.armour) return;
+  for (const x of here(s, post)) {
+    if (x.armour || !p.armour) continue;
+    x.armour = 1;
+    p.armour--;
+  }
+}
+
+/**
+ * Armour for a post's soldiers who have none, those outside included. It is
+ * only asked for while the network has some, so nobody waits for what no one
+ * makes. What lies here with nobody left to wear it goes back to the stores.
+ */
+function armUp(s: MilitaryState, ctx: Ctx, post: number): void {
+  const good = ctx.config.armour;
+  if (good === '') return;
+  dress(s, post);
+  const p = s.posts[post]!;
+  const network = net(ctx).networkOf(p.site);
+  const bare = s.soldiers.filter((x) => x.post === post && !x.armour).length;
+  const lying = p.armour ?? 0;
+  const want = network >= 0 && net(ctx).stock(network, good) > 0 ? Math.max(0, bare - lying) : 0;
+  let asked = p.armourAsked ?? 0;
+  if (asked > want) asked -= net(ctx).withdraw?.(p.site, good, asked - want) ?? 0;
+  if (asked < want) {
+    net(ctx).request(p.site, good, want - asked);
+    asked = want;
+  }
+  p.armourAsked = asked;
+  if (lying > bare && network >= 0 && !p.recruit) {
+    net(ctx).offer(p.site, good, lying - bare);
+    p.armour = bare;
+  }
 }
 
 /** Barracks take on recruits for empty places in watchtowers and for the soldiers they keep ready. */
@@ -507,7 +557,7 @@ function heal(ctx: Ctx, x: Soldier): void {
   x.heal = 0;
 }
 
-/** Dawn: hungry soldiers lose patience. Those out on an order turn back; then one a day per post leaves with their weapon. */
+/** Dawn: hungry soldiers lose patience. Those out on an order turn back; then one a day per post leaves with their weapon and armour. */
 function dawn(s: MilitaryState, ctx: Ctx): void {
   for (const x of s.soldiers) {
     x.hungryDays = isHungry(ctx, x) ? x.hungryDays + 1 : 0;
@@ -689,6 +739,7 @@ function remove(s: MilitaryState, ctx: Ctx, post: number): void {
   if (!stands(p)) return;
   const { site, type } = p;
   let weapons = p.weapons;
+  let armour = p.armour ?? 0;
   if (p.recruit) workforce(ctx).release(site, 1);
   else workforce(ctx).release(site, 0);
   p.built = 0;
@@ -696,10 +747,15 @@ function remove(s: MilitaryState, ctx: Ctx, post: number): void {
   // Those here first; those on their way find another post from where they are.
   for (const x of s.soldiers.filter((y) => y.post === post)) {
     const atPost = !x.walk;
-    if (!rehome(s, ctx, x) && atPost) weapons++;
+    if (rehome(s, ctx, x) || !atPost) continue;
+    weapons++;
+    if (x.armour) armour++;
   }
   if (weapons > 0) net(ctx).offer(site, ctx.config.weapon, weapons);
+  if (armour > 0) net(ctx).offer(site, ctx.config.armour, armour);
   p.weapons = 0;
+  delete p.armour;
+  delete p.armourAsked;
   p.site = -1;
   land(ctx).giveUp(site, true);
   ctx.emit('construction/demolished', { site, kind: type });
@@ -737,6 +793,7 @@ function validate(cfg: MilitaryConfig): void {
     'carry',
     'speed',
     'planEvery',
+    'armourWounds',
   ] as const)
     if (!isInt(cfg[key]) || cfg[key] < 1) throw new Error(`military: ${key} must be 1 or more`);
   if (cfg.towerHold > cfg.towerMax) throw new Error('military: towerHold must be at most towerMax');
@@ -760,6 +817,8 @@ export interface PostSnapshot {
   away: number;
   /** Of those here: the wounded. */
   wounded: number;
+  /** Of those here: how many wear armour. Left out while nobody does. */
+  armoured?: number;
   /** Of those here: how many won't go out by themselves if raiders come near, by setting. Under `all` they rest on orders. */
   keptIn: Record<Stance, number>;
   /** Who goes out by themselves when raiders come near. */
@@ -794,8 +853,9 @@ export interface SoldierSnapshot {
   there?: boolean;
   /** Sent inside to rest: they stay in until they are whole and no raiders are out. */
   resting?: true;
-  /** Wounds; they die at `wounds`. */
+  /** Wounds; they die at `wounds`, in armour at `armourWounds` more. */
   hits: number;
+  armoured?: true;
   strength: number;
   /** Ticks until they are hungry outside, on the food they have or would take along. */
   fieldTicks: number;
@@ -812,6 +872,8 @@ export interface MilitarySnapshot {
   /** Every soldier, in id order. */
   men: SoldierSnapshot[];
   wounds: number;
+  /** Wounds more a soldier in armour takes; 0 in a game without armour. */
+  armourWounds: number;
   /** Strength of a fed soldier on own land and off it, and of a hungry one. */
   strengthHome: number;
   strengthAway: number;
@@ -830,6 +892,7 @@ function postSnapshot(s: MilitaryState, ctx: Ctx, id: number): PostSnapshot {
   const p = s.posts[id]!;
   const all = here(s, id);
   const soldiers = all.length;
+  const armoured = all.filter((x) => x.armour).length;
   const away = s.soldiers.filter((x) => x.post === id && x.walk && x.walk.duty !== Duty.Post).length;
   const out: PostSnapshot = {
     id,
@@ -852,6 +915,7 @@ function postSnapshot(s: MilitaryState, ctx: Ctx, id: number): PostSnapshot {
     holding: p.type === 'watchtower' && holders(s, id) >= ctx.config.towerHold,
     network: net(ctx).networkOf(p.site),
     ...(p.deserted ? { deserted: p.deserted } : {}),
+    ...(armoured > 0 ? { armoured } : {}),
   };
   if (ctx.config.meals && (soldiers > 0 || p.food > 0)) {
     const ticks = all.reduce((n, x) => n + x.fed, 0) + p.food * ctx.config.mealTicks;
@@ -883,6 +947,7 @@ function soldierSnapshot(s: MilitaryState, ctx: Ctx, x: Soldier): SoldierSnapsho
     ...(w?.duty === Duty.Order ? { there: w.there === 1 } : {}),
     ...(x.rest ? { resting: true as const } : {}),
     hits: x.hits,
+    ...(x.armour ? { armoured: true as const } : {}),
     strength: strength(s, ctx, x),
     fieldTicks: Math.floor((x.fed + food * mealTicks) / fieldHunger),
     fighting: fighting(s, x),
@@ -911,6 +976,7 @@ function snapshotOf(s: MilitaryState, ctx: Ctx): MilitarySnapshot {
     soldiers: s.soldiers.length,
     men: s.soldiers.map((x) => soldierSnapshot(s, ctx, x)),
     wounds,
+    armourWounds: ctx.config.armour === '' ? 0 : ctx.config.armourWounds,
     strengthHome,
     strengthAway,
     strengthHungry,
@@ -954,7 +1020,7 @@ function hashOld(s: MilitaryState, h: Hasher): void {
  * of them claims the land around it (Land, from territory). They eat where they
  * are stationed; hungry ones desert one by one, which costs the weapon, the
  * settler and some reputation, and in the end the land. Soldiers near raiders
- * go for them by themselves; the player can also send any of them anywhere.
+ * go for them by themselves; with armour they take a wound more. The player can also send any of them anywhere.
  * Whoever leads the raiders decides the blows, through the Soldiers service.
  */
 export const militaryModule = defineModule<MilitaryState, MilitaryConfig>({
@@ -999,12 +1065,12 @@ export const militaryModule = defineModule<MilitaryState, MilitaryConfig>({
           .map((x) => ({ id: x.id, strength: strength(s, ctx, x) })),
       hit(id) {
         const x = s.soldiers.find((y) => y.id === id);
-        if (!x) return false;
+        if (!x) return null;
         x.heal = 0;
-        if (++x.hits < ctx.config.wounds) return false;
+        if (++x.hits < ctx.config.wounds + (x.armour ? ctx.config.armourWounds : 0)) return null;
         s.soldiers = s.soldiers.filter((y) => y !== x);
         workforce(ctx).die?.();
-        return true;
+        return x.armour ? [ctx.config.armour] : [];
       },
       take(ids, goods) {
         const left = goods.map((g) => ({ ...g }));
@@ -1060,6 +1126,8 @@ export const militaryModule = defineModule<MilitaryState, MilitaryConfig>({
     if (!plan) return;
     station(s, ctx);
     recruit(s, ctx);
+    // After the weapons and the food, so those were asked for first.
+    s.posts.forEach((p, i) => stands(p) && armUp(s, ctx, i));
     s.posts.forEach((p, i) => stands(p) && holdLand(s, ctx, i));
   },
 
@@ -1093,7 +1161,7 @@ export const militaryModule = defineModule<MilitaryState, MilitaryConfig>({
       if (stance === 0) delete s.posts[id]!.stance;
       else s.posts[id]!.stance = stance;
     },
-    /** { post }: a soldier in a barracks is a settler again. The weapon stays there, and it keeps one fewer ready. */
+    /** { post }: a soldier in a barracks is a settler again. The weapon stays there, armour goes back to the stores, and it keeps one fewer ready. */
     'military/dismiss'(s, d, ctx) {
       const id = postArg(s, d);
       if (id < 0 || s.posts[id]!.type !== 'barracks') return;
@@ -1103,6 +1171,7 @@ export const militaryModule = defineModule<MilitaryState, MilitaryConfig>({
       if (!x) return;
       s.soldiers = s.soldiers.filter((y) => y !== x);
       p.weapons++;
+      if (x.armour) p.armour = (p.armour ?? 0) + 1;
       p.wanted = Math.min(p.wanted, all.length - 1);
       workforce(ctx).dismiss?.(p.site, x.clothed);
     },
@@ -1146,11 +1215,16 @@ export const militaryModule = defineModule<MilitaryState, MilitaryConfig>({
       if (p && !p.built) p.site = -1;
     },
     'network/delivered'(s, { site, good, amount }, ctx) {
-      const p = s.posts.find((x) => x.site === site);
+      const id = s.posts.findIndex((x) => x.site === site);
+      const p = s.posts[id];
       if (!p || !p.built) return;
       if (good === ctx.config.weapon) {
         p.weapons += amount;
         p.weaponAsked = Math.max(0, p.weaponAsked - amount);
+      } else if (good === ctx.config.armour) {
+        p.armour = (p.armour ?? 0) + amount;
+        p.armourAsked = Math.max(0, (p.armourAsked ?? 0) - amount);
+        dress(s, id);
       } else if (ctx.config.food.includes(good)) {
         p.food += amount;
         p.foodAsked = Math.max(0, p.foodAsked - amount);
@@ -1297,6 +1371,11 @@ export const militaryModule = defineModule<MilitaryState, MilitaryConfig>({
       const flags = p.lost + 2 * (p.stance ?? 0);
       for (const v of [p.site, p.col, p.row, p.built, flags, p.wanted, p.food, p.foodAsked]) h.i32(v);
       for (const v of [p.weapons, p.weaponAsked, p.recruit, p.trainLeft, p.noWay]) h.i32(v);
+      // Only games with armour, so the rest keep their hashes.
+      if (p.armour || p.armourAsked)
+        h.string('armour')
+          .i32(p.armour ?? 0)
+          .i32(p.armourAsked ?? 0);
     }
     h.u32(s.soldiers.length);
     for (const x of s.soldiers) {
@@ -1304,7 +1383,7 @@ export const militaryModule = defineModule<MilitaryState, MilitaryConfig>({
       h.u32(x.haul?.length ?? 0);
       for (const g of x.haul ?? []) h.string(g.good).i32(g.amount);
       const w = x.walk;
-      h.u32((w ? 1 : 0) + (x.rest ? 2 : 0));
+      h.u32((w ? 1 : 0) + (x.rest ? 2 : 0) + (x.armour ? 4 : 0));
       if (!w) continue;
       for (const v of [w.duty, w.goal, w.there, w.tile, w.step, w.progress, w.food]) h.i32(v);
       h.bytes(w.path);

@@ -32,6 +32,11 @@ const claims = (c: SimConsole) => (c.sim.snapshot().modules['territory'] as Terr
 const settlers = (c: SimConsole) => (ask(c, 'outcome') as { population: number }).population;
 const stock = (c: SimConsole, good: string) =>
   (ask(c, 'stock 0') as { good: string; stock: number }[]).find((r) => r.good === good)?.stock ?? 0;
+/** Units of armour asked for and not on the way yet. */
+const waiting = (c: SimConsole) => {
+  const s = c.sim.stateOf<{ goods: string[]; rGood: number[]; rOpen: number[] }>('logistics');
+  return s.rOpen.reduce((n, open, i) => n + (s.goods[s.rGood[i]!] === 'armour' ? open : 0), 0);
+};
 const spot = (c: SimConsole, kind: string, near: Tile, radius = 5) =>
   ask(c, `build-spot ${kind} ${near.col} ${near.row} ${radius}`) as Tile;
 
@@ -196,6 +201,84 @@ describe('soldiers', () => {
     expect(settlers(c)).toBe(people);
     c.exec(`step ${3 * DAY}`);
     expect(stock(c, 'weapons')).toBe(6);
+  });
+
+  it('put on armour when some comes, and train and serve without it until then', () => {
+    const { c } = garrison(3);
+    c.exec(`soldiers 0 1; step ${6 * DAY}`);
+    expect(army(c).men.map((x) => x.armoured)).toEqual([undefined, undefined, undefined]);
+    // Nothing is asked for that nobody has.
+    expect(waiting(c)).toBe(0);
+    c.exec(`add-stock armour 2 0; step ${3 * DAY}`);
+    expect(army(c).men.filter((x) => x.armoured)).toHaveLength(2);
+    expect(stock(c, 'armour')).toBe(0);
+    expect(waiting(c)).toBe(0);
+    c.exec(`add-stock armour 4 0; step ${3 * DAY}`);
+    // One each, and the rest stays in store.
+    expect(army(c).men.every((x) => x.armoured)).toBe(true);
+    expect(post(c, 1)).toMatchObject({ soldiers: 2, armoured: 2 });
+    expect(stock(c, 'armour')).toBe(3);
+  });
+
+  it('take their armour along to another post, and give it back when dismissed', () => {
+    const { c } = garrison(2);
+    c.exec(`add-stock armour 2 0; step ${3 * DAY}`);
+    expect(post(c, 1)).toMatchObject({ armoured: 2 });
+    c.exec(`soldiers 1 0; step ${3 * DAY}`);
+    expect(post(c, 0)).toMatchObject({ soldiers: 2, armoured: 2 });
+    c.exec(`dismiss-soldier 0; step ${3 * DAY}`);
+    expect(post(c, 0)).toMatchObject({ soldiers: 1, armoured: 1 });
+    expect(stock(c, 'armour')).toBe(1);
+    // Torn down with nowhere to go: a settler again, weapon and armour on the pile.
+    c.exec(`remove-post 1; step; remove-post 0; step ${3 * DAY}`);
+    expect(army(c)).toMatchObject({ posts: [], soldiers: 0 });
+    expect(stock(c, 'armour')).toBe(2);
+    expect(stock(c, 'weapons')).toBe(2);
+  });
+
+  it('take armour along when they desert', () => {
+    const { c } = garrison(2, NO_FOOD);
+    c.exec(`add-stock armour 2 0; step ${3 * DAY}`);
+    expect(post(c, 1)).toMatchObject({ armoured: 2 });
+    for (let d = 0; d < 40 && army(c).soldiers > 0; d++) {
+      starve(c);
+      c.exec(`step ${DAY}`);
+    }
+    expect(army(c).soldiers).toBe(0);
+    c.exec(`step ${2 * DAY}`);
+    expect(stock(c, 'armour')).toBe(0);
+  });
+
+  it('never ask for armour in a game that has none', () => {
+    const { c } = garrison(2, { military: { armour: '' } });
+    c.exec(`add-stock armour 2 0; step ${3 * DAY}`);
+    expect(army(c)).toMatchObject({ armourWounds: 0 });
+    expect(army(c).men.some((x) => x.armoured)).toBe(false);
+    expect(stock(c, 'armour')).toBe(2);
+  });
+
+  it('save and load with armour on, and on its way', () => {
+    const setup = { seed: 5, map: { ...NORMAL_MAP } };
+    const { game, console: c } = startGame(setup);
+    const at = (ask(c, 'map') as { starts: Tile[] }).starts[0]!;
+    c.exec(`found ${at.col} ${at.row}; step 5`);
+    c.exec(
+      'milestone military; step 11; add-stock weapons 3 0; add-stock planks 40 0; add-stock stone 40 0; add-stock bricks 4 0',
+    );
+    const [hq] = ask(c, 'depots') as Tile[];
+    put(c, 'barracks', hq!);
+    c.exec('soldiers 0 3');
+    while (army(c).soldiers < 3 && c.sim.tick < 40 * DAY) c.exec('step 25');
+    c.exec('add-stock armour 3 0');
+    for (let k = 0; k < 400 && !army(c).men.some((x) => x.armoured); k++) c.exec('step 2');
+    expect(army(c).men.filter((x) => x.armoured).length).toBeLessThan(3);
+    const copy = JSON.parse(JSON.stringify(saveGame(setup, game, c)));
+    const back = restoreGame(copy);
+    expect(back).toMatchObject({ mode: 'state', warnings: [], hash: copy.hash });
+    c.exec(`step ${2 * DAY}`);
+    back.console.exec(`step ${2 * DAY}`);
+    expect(back.game.sim.hash()).toBe(game.sim.hash());
+    expect(army(back.console).men.every((x) => x.armoured)).toBe(true);
   });
 
   it('are not in games without borders', () => {

@@ -21,6 +21,8 @@ import {
 } from './homesText';
 import { charterBody, charterRemoveText, CHARTER_CSS } from './charterPanel';
 import {
+  armourNote,
+  armourText,
   desertions,
   foodText,
   goOut,
@@ -838,7 +840,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       buildingTypes.map((t) => t.id),
       index.founded,
       // Without borders there is no land to hold, and nobody to arm.
-      snap.territory?.enabled ? [] : ['guard-tower', 'watchtower', 'barracks', 'weaponsmith'],
+      snap.territory?.enabled ? [] : ['guard-tower', 'watchtower', 'barracks', 'weaponsmith', 'armourer'],
     );
   }
   /** Number keys pick a tab while the build menu is open. */
@@ -2225,7 +2227,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
             'First',
             on,
             `${line} on`,
-            `Porters bring its goods right after food and weapons. Everything else in the area waits longer. ${first.max} at most`,
+            `Porters bring its goods right after food, weapons and armour. Everything else in the area waits longer. ${first.max} at most`,
             full,
           ),
         ),
@@ -2663,6 +2665,10 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       const max = tower ? army.towerMax : army.barracksBeds;
       const out = goOut(p, stanceOf(p));
       const outside = outsideText(p);
+      // Not before the town can make it, unless someone has some.
+      const armour =
+        army.armourWounds > 0 &&
+        (lockedNeeds('armourer') === null || p.armoured !== undefined || army.men.some((x) => x.armoured));
       // One soldier can't hold a tower: its stepper goes from the fewest who can to none.
       const step = (by: number) => {
         const n = p.wanted + by;
@@ -2699,6 +2705,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         ...(tower
           ? []
           : [row('Recruit', recruitText(p, ticksPerDay)), row('Weapons', String(p.weapons ?? 0))]),
+        ...(armour ? [row('Armour', armourText(p))] : []),
         ...(p.food ? [row('Food', foodText(p))] : []),
         row(
           'Network',
@@ -2707,6 +2714,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
             : el('span', { class: 'warn' }, 'none: no depot reaches it, so nothing is brought'),
         ),
         el('div', { class: 'dim' }, postNote(p, army)),
+        ...(armour ? [el('div', { class: 'dim' }, armourNote(army))] : []),
         el(
           'div',
           { class: 'actions' },
@@ -2723,7 +2731,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
                 button(
                   'Dismiss one',
                   `dismiss-soldier ${p.id}`,
-                  'A soldier goes back to being a settler. The weapon stays here, the training is lost',
+                  'A soldier goes back to being a settler. The weapon stays here, armour goes back to the stores, the training is lost',
                 ),
               ]
             : []),
