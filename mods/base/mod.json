@@ -812,7 +812,7 @@
       "wealthOfBetterHome": 10,
       "wealthDays": 16,
       "boldAfter": "rank-hamlet",
-      "boldYears": 2,
+      "boldYears": 1,
       "carry": 8,
       "shyCarry": 4,
       "loot": ["bread", "fish", "meat", "preserved-food", "tools", "wooden-tools", "weapons"],
