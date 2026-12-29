@@ -1,6 +1,6 @@
 import type { MilitarySnapshot, MilitaryState } from '@game/military';
 import type { RivalsSnapshot, RivalsState, Town } from '@game/rivals';
-import type { StoreroomService } from '@game/raiders';
+import type { RaidersSnapshot, StoreroomService } from '@game/raiders';
 import type { ConfigLayer } from '@game/sim';
 import type { LandService, TerritorySnapshot } from '@game/territory';
 import type { TradeSnapshot } from '@game/trade';
@@ -44,8 +44,8 @@ function until(c: SimConsole, done: () => boolean, days: number): void {
 }
 
 /** Neighbours who neither work, eat nor leave, and buildings that stand at once. What happens is up to the soldiers. */
-function fresh(settings: ConfigLayer = {}): SimConsole {
-  const rules = rulesConfig({ ...NORMAL_RULES, neighbour: true, merchant: false, raiders: 'off' });
+function fresh(settings: ConfigLayer = {}, raiders: 'off' | 'year3' = 'off'): SimConsole {
+  const rules = rulesConfig({ ...NORMAL_RULES, neighbour: true, merchant: false, raiders });
   const still: ConfigLayer = {
     population: { food: { depotMeals: false }, clothingGood: 'bricks', constructHouses: false },
     production: { storesSpoil: false, construction: false },
@@ -65,6 +65,7 @@ function fresh(settings: ConfigLayer = {}): SimConsole {
         { goods: ['weapons'], perTen: 0, least: 0, weight: 1 },
       ],
       wares: [],
+      soldiers: { carry: 8 },
       war: { fromYear: 1 },
       demandLeast: 12,
       ...settings,
@@ -75,8 +76,8 @@ function fresh(settings: ConfigLayer = {}): SimConsole {
 }
 
 /** They have come. `men`: soldiers of theirs, at home. */
-function start(men = 0, settings: ConfigLayer = {}): { c: SimConsole; hq: Tile } {
-  const c = fresh(settings);
+function start(men = 0, settings: ConfigLayer = {}, raiders?: 'year3'): { c: SimConsole; hq: Tile } {
+  const c = fresh(settings, raiders);
   ask(c, 'step 10; neighbours-come');
   until(c, () => !!town(c), 4);
   const [hq] = ask(c, 'depots') as Tile[];
@@ -182,8 +183,8 @@ describe('a war', () => {
   });
 
   /** A tower of the player's over woods they were asked to leave alone. */
-  function overWoods(type: 'tower' | 'watchtower', men: number, held = 0) {
-    const { c, hq } = start(men);
+  function overWoods(type: 'tower' | 'watchtower', men: number, held = 0, raiders?: 'year3') {
+    const { c, hq } = start(men, {}, raiders);
     const at = outpost(c, hq, type, held);
     refused(c, 'logs');
     Object.assign(town(c).dealings!.refused!, { kind: 'stop', resource: 'forest' });
@@ -218,6 +219,11 @@ describe('a war', () => {
       const [n] = news(c);
       ask(c, 'step 10');
       expect(people - town(c).people).toBe(n!.war!.dead);
+      // Nothing from nothing: a fallen soldier of theirs takes their weapon along, one of the player's leaves it.
+      until(c, () => !seen(c).town!.armies, 6);
+      ask(c, `step ${DAY}`);
+      expect(theirs(c, 'weapons') + soldiers(c)).toBe(men - n!.war!.dead + n!.war!.killed);
+      expect(army(c).soldiers).toBe((men === 5 ? 4 : 2) - n!.war!.killed);
       expect(owner(c, at)).toBe(n!.kind === 'lost' ? 2 : 1);
       return n!;
     });
@@ -253,6 +259,20 @@ describe('a war', () => {
     until(c, () => !seen(c).town!.armies, 5);
     expect([mine(c, 'cloth'), theirs(c, 'cloth')]).toEqual([0, 12]);
   }, 30_000);
+
+  it('goes on beside raiders: soldiers fight both, and what follows is the same from a save', () => {
+    const { c, at } = overWoods('watchtower', 14, 4, 'year3');
+    ask(c, 'raid');
+    const band = () => (c.sim.snapshot().modules['raiders'] as RaidersSnapshot).band;
+    until(c, () => !!band() || news(c).length > 0, 20);
+    until(c, () => !!seen(c).town!.armies || news(c).length > 0, 40);
+    const again = fresh({}, 'year3');
+    again.sim.loadState(JSON.parse(JSON.stringify(c.sim.saveState(SNAPSHOT_CLASSES))), SNAPSHOT_CLASSES);
+    for (const x of [c, again]) ask(x, `step ${4 * DAY}`);
+    expect(again.sim.hash()).toBe(c.sim.hash());
+    expect(news(c).length).toBeGreaterThan(0);
+    expect([1, 2]).toContain(owner(c, at));
+  });
 });
 
 describe('an attack by the player', () => {

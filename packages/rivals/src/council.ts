@@ -13,6 +13,7 @@ import {
   held,
   HOME,
   HOUSE,
+  isAngry,
   leaningOf,
   NEIGHBOUR,
   room,
@@ -160,7 +161,8 @@ const nearHome = (s: Sitting) => (at: Offset) => -apart(at, s.t.buildings[0]!);
 function towerTowards(s: Sitting, goal: Offset): Plan | null {
   const { r, t } = s;
   const towers = count(t, TOWER);
-  if (towers >= leaningOf(r, t).towers || (towers + 1) * 6 > t.people) return null;
+  const most = leaningOf(r, t).towers + (isAngry(t) ? r.config.soldiers.moreTowers : 0);
+  if (towers >= most || (towers + 1) * 6 > t.people) return null;
   const at = spot(s, 'building', TOWER, (x) => -apart(x, goal));
   if (!at) return null;
   // It must win real ground towards it, or they would never get there.
@@ -217,7 +219,8 @@ function place(s: Sitting, craft: Craft): Plan | null {
   if (at) return plan(at);
   // None on their land: the nearest that is nobody's. What the player holds is out of the question.
   const home = t.buildings[0]!;
-  const free = depositsNear(ctx, home, r.config.seekRadius).filter(
+  const far = isAngry(t) ? Math.max(r.config.seekRadius, r.config.soldiers.seekRadius) : r.config.seekRadius;
+  const free = depositsNear(ctx, home, far).filter(
     (d) => d.kind === seek.deposit && land.ownerAt(d.col, d.row) === 0,
   );
   const holds = t.buildings.filter((b) => radiusOf(r, b) > 0);

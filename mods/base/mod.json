@@ -220,6 +220,8 @@
         "trainDays": 3,
         "weight": 200,
         "foodAhead": 16,
+        "seekRadius": 90,
+        "moreTowers": 5,
         "strengthHome": 100,
         "strengthAway": 80,
         "strengthHungry": 50,
@@ -227,7 +229,7 @@
         "healTicks": 1200,
         "blowTicks": 30,
         "fleePercent": 50,
-        "carry": 8,
+        "carry": 20,
         "atHome": 2,
         "holders": 2
       },

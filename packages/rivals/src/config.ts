@@ -37,6 +37,9 @@ export interface SoldierRules {
   weight: number;
   /** Days of food in store below which food comes before arms. Below half of it nobody becomes a soldier. */
   foodAhead: number;
+  /** Refused, they look for iron and coal this far from home, and put up this many more towers to reach it. */
+  seekRadius: number;
+  moreTowers: number;
   /** Strength in percent on their own land, on any other, and with nothing left to eat. */
   strengthHome: number;
   strengthAway: number;
@@ -277,6 +280,8 @@ export const RIVALS_DEFAULTS: RivalsConfig = {
     trainDays: 3,
     weight: 200,
     foodAhead: 16,
+    seekRadius: 90,
+    moreTowers: 5,
     strengthHome: 100,
     strengthAway: 80,
     strengthHungry: 50,
@@ -284,7 +289,7 @@ export const RIVALS_DEFAULTS: RivalsConfig = {
     healTicks: 1200,
     blowTicks: 30,
     fleePercent: 50,
-    carry: 8,
+    carry: 20,
     atHome: 2,
     holders: 2,
   },
