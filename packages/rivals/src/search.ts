@@ -96,21 +96,20 @@ export function look(config: RivalsConfig, s: Search, ctx: Ctx): boolean {
 
 /**
  * They make up their minds: one of the best places with a way to the player's
- * headquarters. Only among places about as good does chance decide. Takes the
- * places it turned down off the list; null when none is left.
+ * headquarters. Only among places about as good does chance decide. Tries one
+ * place a call, as a way that isn't there takes long to look for, and takes it
+ * off the list. Null if it won't do: ask again while the list holds any.
  */
 export function choose(config: RivalsConfig, s: Search, ctx: Ctx): Offset | null {
   const hq = ctx.service('land').claims()[0];
-  const world = ctx.service('world');
+  if (!hq) s.found = [];
+  if (!hq || s.found.length === 0) return null;
+  const best = s.found[0]!.score;
+  const as = s.found.filter((f) => f.score * 100 >= best * config.tiePercent || f === s.found[0]);
+  const pick = as[ctx.rng.nextInt(as.length)]!;
+  s.found = s.found.filter((f) => f !== pick);
+  const door = ctx.service('world').doorOf(hq.col, hq.row) ?? hq;
   const pf = ctx.service('pathfinding');
-  while (hq && s.found.length > 0) {
-    const best = s.found[0]!.score;
-    const as = s.found.filter((f) => f.score * 100 >= best * config.tiePercent || f === s.found[0]);
-    const pick = as[ctx.rng.nextInt(as.length)]!;
-    s.found = s.found.filter((f) => f !== pick);
-    const door = world.doorOf(hq.col, hq.row) ?? hq;
-    const way = pf.route(pf.profile(config.profile), pick.col, pick.row, door.col, door.row);
-    if (way && way.length <= config.maxWalk) return { col: pick.col, row: pick.row };
-  }
-  return null;
+  const way = pf.route(pf.profile(config.profile), pick.col, pick.row, door.col, door.row);
+  return way && way.length <= config.maxWalk ? { col: pick.col, row: pick.row } : null;
 }

@@ -458,9 +458,10 @@ export const createRivalsModule = (crafts: readonly Craft[]) =>
       const r = rulesNow(ctx);
       if (s.search && look(r.config, s.search, ctx)) {
         const at = choose(r.config, s.search, ctx);
-        s.search = null;
+        const more = !at && s.search.found.length > 0;
+        if (!more) s.search = null;
         if (at) settle(s, r, ctx, at);
-        else s.day = today(ctx) + r.config.lookAgainDays;
+        else if (!more) s.day = today(ctx) + r.config.lookAgainDays;
       }
       if (!s.town) return;
       tickTown(r, ctx, s.town);

@@ -88,6 +88,18 @@ describe('pathfinding', () => {
     expect(pf.route(0, 5, 5, 5, 5)).toEqual(new Int32Array(0));
   });
 
+  it('finds the same routes again, whatever was looked for in between', () => {
+    const { pf } = setup();
+    const asked: [number, number, number, number][] = [
+      [10, 10, 100, 90],
+      [100, 90, 12, 14],
+      [60, 5, 61, 120],
+    ];
+    const fresh = asked.map((a) => setup().pf.route(0, ...a));
+    for (let round = 0; round < 3; round++)
+      asked.forEach((a, i) => expect(pf.route(0, ...a)).toEqual(fresh[i]));
+  });
+
   it('agrees with the cost field on the cheapest cost', () => {
     const { pf } = setup();
     const field = pf.field(0, 30, 30, 20);

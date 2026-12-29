@@ -177,6 +177,20 @@ export interface PathfindingState {
   service: PathfindingService | null;
 }
 
+/** One chunk's tiles in a route search. A tile counts as seen or closed when it carries the search's number. */
+interface SearchPage {
+  seen: Int32Array;
+  closed: Int32Array;
+  cost: Int32Array;
+  parent: Int32Array;
+}
+
+/** Pages kept between route searches, 64 kB each. */
+const MAX_PAGES = 256;
+
+const tileInChunk = (col: number, row: number) =>
+  ((row & (CHUNK_SIZE - 1)) << CHUNK_SHIFT) | (col & (CHUNK_SIZE - 1));
+
 function compileProfile(p: TravelProfileConfig, world: WorldService, terrainCount: number): Profile {
   const terrainCost = new Uint16Array(terrainCount);
   let min = Infinity;
@@ -283,7 +297,7 @@ export const pathfindingModule = defineModule<PathfindingState, PathfindingConfi
         table = buildTable(p, chunk);
         state.tables.set(key, table);
       }
-      return table[((row & (CHUNK_SIZE - 1)) << CHUNK_SHIFT) | (col & (CHUNK_SIZE - 1))]!;
+      return table[tileInChunk(col, row)]!;
     }
 
     const entryLayers = new Map<string, DenseLayerReader | null>();
@@ -338,6 +352,45 @@ export const pathfindingModule = defineModule<PathfindingState, PathfindingConfi
       return entry + (dh > 0 ? dh * profile.slopeUp : -dh * profile.slopeDown);
     }
 
+    // What the route search under way knows of each tile, a page per chunk it came to.
+    // Pages are kept for the next search: a mark from an older one counts as empty.
+    const pages = new Map<number, SearchPage>();
+    let search = 0;
+
+    function startSearch(): void {
+      if (pages.size > MAX_PAGES || search === 0x7fffffff) {
+        pages.clear();
+        search = 0;
+      }
+      search++;
+    }
+
+    function pageOf(chunk: number): SearchPage {
+      let page = pages.get(chunk);
+      if (!page) {
+        page = {
+          seen: new Int32Array(CHUNK_TILES),
+          closed: new Int32Array(CHUNK_TILES),
+          cost: new Int32Array(CHUNK_TILES),
+          parent: new Int32Array(CHUNK_TILES),
+        };
+        pages.set(chunk, page);
+      }
+      return page;
+    }
+
+    /** The tiles of the route just found, after the start up to and including the goal. */
+    function wayBack(start: number, goal: number): Int32Array {
+      const tiles: number[] = [];
+      for (let at = goal; at !== start;) {
+        tiles.push(at);
+        const col = at % width;
+        const row = (at - col) / width;
+        at = pageOf(chunkIndex(layers.size, col, row)).parent[tileInChunk(col, row)]!;
+      }
+      return Int32Array.from(tiles.reverse());
+    }
+
     function checkProfile(p: number): void {
       if (!profiles[p]) throw new Error(`No travel profile ${p}`);
     }
@@ -361,40 +414,44 @@ export const pathfindingModule = defineModule<PathfindingState, PathfindingConfi
         const goalAxial = offsetToAxial(toCol, toRow);
         const heuristic = (col: number, row: number) =>
           hexDistance(offsetToAxial(col, row), goalAxial) * minStep;
-        const g = new Map<number, number>([[start, 0]]);
-        const parent = new Map<number, number>();
-        const closed = new Set<number>();
+        startSearch();
+        const first = pageOf(chunkIndex(layers.size, fromCol, fromRow));
+        const at0 = tileInChunk(fromCol, fromRow);
+        first.seen[at0] = search;
+        first.cost[at0] = 0;
+        let settled = 0;
         heap.clear();
         heap.push(heuristic(fromCol, fromRow), start);
         while (heap.size > 0) {
           const t = heap.pop();
-          if (closed.has(t)) continue;
-          if (t === goal) {
-            const tiles: number[] = [];
-            for (let at = goal; at !== start; at = parent.get(at)!) tiles.push(at);
-            tiles.reverse();
-            heap.clear();
-            return Int32Array.from(tiles);
-          }
-          closed.add(t);
-          if (closed.size > ctx.config.maxSearchTiles) break;
           const col = t % width;
           const row = (t - col) / width;
-          const base = g.get(t)!;
+          const page = pageOf(chunkIndex(layers.size, col, row));
+          const i = tileInChunk(col, row);
+          if (page.closed[i] === search) continue;
+          if (t === goal) {
+            heap.clear();
+            return wayBack(start, goal);
+          }
+          page.closed[i] = search;
+          if (++settled > ctx.config.maxSearchTiles) break;
+          const base = page.cost[i]!;
           const steps = offsetSteps(row);
           for (let d = 0; d < 6; d++) {
             const nc = col + steps[d]![0];
             const nr = row + steps[d]![1];
+            if (!layers.inBounds(nc, nr)) continue;
+            const next = pageOf(chunkIndex(layers.size, nc, nr));
+            const n = tileInChunk(nc, nr);
+            if (next.closed[n] === search) continue;
             const c = stepCost(p, col, row, nc, nr);
             if (c === 0) continue;
-            const n = nr * width + nc;
-            if (closed.has(n)) continue;
             const ng = base + c;
-            const old = g.get(n);
-            if (old !== undefined && old <= ng) continue;
-            g.set(n, ng);
-            parent.set(n, t);
-            heap.push(ng + heuristic(nc, nr), n);
+            if (next.seen[n] === search && next.cost[n]! <= ng) continue;
+            next.seen[n] = search;
+            next.cost[n] = ng;
+            next.parent[n] = t;
+            heap.push(ng + heuristic(nc, nr), nr * width + nc);
           }
         }
         heap.clear();
