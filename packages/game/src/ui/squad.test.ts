@@ -74,6 +74,17 @@ describe('selected soldiers', () => {
     expect(line({ col: 5, row: 5 })).toBe('move-soldiers 5 5 1 4');
   });
 
+  it('attack a finished tower of the neighbours, but only walk to their other buildings', () => {
+    const tower = { type: 'guard-tower', col: 5, row: 5, built: 100, working: true };
+    const go = (b: object) => {
+      const rivals = { news: [], town: { buildings: [{ ...tower, ...b }] } } as never;
+      return orderLine(targetAt({ col: 5, row: 5 }, undefined, undefined, rivals), [1, 4]);
+    };
+    expect(go({})).toBe('attack-neighbours 5 5 1 4');
+    expect(go({ built: 60 })).toBe('move-soldiers 5 5 1 4');
+    expect(go({ type: 'hq' })).toBe('move-soldiers 5 5 1 4');
+  });
+
   it('are told what a click does, not how a fight would end', () => {
     const say = (at: { col: number; row: number }) => targetText(targetAt(at, raiders, undefined));
     expect(say({ col: 30, row: 30 })).toBe('Right-click: attack');

@@ -1297,6 +1297,14 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       ...(band && bandSeen(band)
         ? [{ col: band.atCol, row: band.atRow, text: 'Raiders', severity: 'danger' as const }]
         : []),
+      ...(snap.rivals?.town?.armies ?? [])
+        .filter((a) => a.inSight)
+        .map((a) => ({
+          col: a.col,
+          row: a.row,
+          text: 'The neighbours’ soldiers',
+          severity: 'danger' as const,
+        })),
       ...full.flatMap((d) =>
         pinOf(
           index.things.find((t) => t.kind === 'depot' && t.id === d.id),
@@ -1706,7 +1714,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       thing?.kind === 'post' && thing.info.built
         ? { id: thing.id, name: buildingName(thing.info.type) }
         : undefined;
-    return targetAt(at, snap.raiders, post);
+    return targetAt(at, snap.raiders, post, snap.rivals);
   }
 
   /** Shift and drag: the box drawn around soldiers, from where it began. */

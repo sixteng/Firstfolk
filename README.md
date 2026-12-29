@@ -173,9 +173,17 @@ packages/
              `fairPrice` the worse they miss it. `wares` says which goods and what each is
              worth. A buyer who came lately makes them work for it (`customerDays`), and
              cloth wears out, so a town that sells grows bigger.
-             New Game switch "Neighbours", off unless picked. All numbers are config.
+             Once a season they may send a messenger with a demand (`demands.ts`): goods,
+             or that the player stops working their land. A refusal ends trade for a year
+             and stands (`refusalIsFinal`; false: paying later takes it back). Refused,
+             they make weapons and train one of `onePer` people (`arms.ts`), and from
+             `war.fromYear` march for what they asked for (`war.ts`), when they are more
+             than those who would defend it: a tower or trading post falls once the ground
+             beside it was held for `holdTicks`, a store is robbed. The player's soldiers
+             can take their guard towers. Their home can't fall yet.
+             New Game switch "Neighbours", on in new games, off in older saves. All numbers are config.
              Console: `neighbours`, `neighbours-place`, `neighbours-come`, `neighbours-remove`,
-             `neighbours-stock`.
+             `neighbours-stock`, `answer-neighbours`, `attack-neighbours`.
   production/ Production module: data-driven goods, buildings and recipes, plus
              stand-ins (instant network, fixed worker pool) for testing it on
              its own. Data format: DATA_FORMAT.md.

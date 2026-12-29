@@ -60,7 +60,8 @@ export { baseGameMods, type GameMod } from './gameMods';
  * The merchant after that: goods come and go over an open site by the HQ (Homes,
  * Storerooms, Relays, Network).
  * The neighbours last: they settle where nobody holds land (Land), build by the
- * World's own rules and dig out of the same ground (Resources).
+ * World's own rules, dig out of the same ground (Resources) and fight the
+ * player's soldiers (Soldiers, from military).
  */
 export function gameModules(mods: readonly GameMod[]): AnyModule[] {
   const parsed = [];

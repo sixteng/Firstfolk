@@ -264,6 +264,34 @@ const hud = stories(
           'The alert and the panel say what, how much and until when, with Pay and Refuse. Pay is off while the headquarters has too little. Nothing on why, or on what a refusal leads to.',
       },
     ),
+    ui(
+      'The neighbours’ soldiers at a watchtower',
+      async (d) => {
+        const { col, row } = must(d.modules.rivals.town, 'neighbours');
+        const at = { col: col + 3, row, place: 'watchtower' };
+        d.push((m) => {
+          m.rivals.town!.armies = [
+            { id: 1, col: col + 4, row, hits: [0, 0, 1], fighting: false, inSight: true, at, home: false },
+          ];
+        });
+        await d.settle();
+      },
+      {
+        patch: neighboursNear,
+        notes:
+          'That they are there and where, with a mark on the minimap. Not how many, or what they came for.',
+      },
+    ),
+    ui(
+      'The neighbours took a guard tower',
+      async (d) => {
+        const war = { place: 'guard-tower', dead: 2, killed: 1 };
+        d.push((m) => (m.rivals.news = [{ seq: 1, day: 100, kind: 'lost', col: 60, row: 60, war }]));
+        await d.settle();
+        d.click('#ui-bottom button[title*="essage"]');
+      },
+      { patch: neighboursNear, notes: 'What was lost and who fell. Not whether they will come again.' },
+    ),
     ui('A caravan came back from the neighbours with its load', async (d) => {
       const news = { day: 20, with: 'neighbours', sell: 'stone', pay: 'bread', gave: 0 };
       d.push((m) => (m.trade.news = [{ ...news, seq: 1, kind: 'home', got: 2, gave: 6 }]));

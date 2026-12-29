@@ -29,6 +29,7 @@ import { garrisonPosts, type Post } from './garrison';
 import type { Model, ModelLibrary } from './models';
 import type { LifeEffects } from './lifeEffects';
 import { PoolSet } from './pool';
+import { Pennants } from './flags';
 import { Settlers, walkPhase, workDress } from './settlers';
 import { FINISHED } from './soup';
 import { artId, buildingSpec, lookOf, standingOf, type KindLook, type Standing } from './standing';
@@ -215,11 +216,15 @@ const FALLEN_MS = 2500;
 interface Fallen {
   id: number;
   squad: 'raider' | 'soldier';
+  owner: number;
   x: number;
   z: number;
   yaw: number;
   at: number;
 }
+
+/** Raiders and other people's soldiers: those the player's soldiers fight. */
+const isFoe = (w: Pick<Walker, 'squad' | 'owner'>): boolean => w.squad === 'raider' || w.owner > 1;
 
 interface Walker {
   fromX: number;
@@ -245,6 +250,8 @@ interface Walker {
   caravan: boolean;
   /** The job of a raider or soldier: they walk as a loose group. Null for everyone else. */
   squad: 'raider' | 'soldier' | null;
+  /** Whose soldier, as for borders: 1 = the player. */
+  owner: number;
   fighting: boolean;
   /** How far a raider or soldier has stepped aside for the other side by now (see keepClear). */
   aside: Aside;
@@ -354,6 +361,7 @@ export class Entities {
   private readonly settlers: Settlers;
   private readonly walkers = new Map<number, Walker>();
   private fallen: Fallen[] = [];
+  private readonly pennants: Pennants;
   private frame: FrameSnapshot | null = null;
   private serial = 0;
   private readonly m = new THREE.Matrix4();
@@ -410,6 +418,7 @@ export class Entities {
     this.goods = new PoolSet(scene, material, true);
     this.fixed = new PoolSet(scene, material);
     this.fixedGoods = new PoolSet(scene, material, true);
+    this.pennants = new Pennants(scene);
     this.settlers = new Settlers(
       scene,
       lib,
@@ -543,12 +552,22 @@ export class Entities {
     this.track(frame.caravans, true, now);
     this.track(frame.raiders, false, now, 'raider', frame.raidersState);
     this.track(frame.soldiers, false, now, 'soldier');
+    const others = frame.otherSoldiers;
+    if (others) this.track(others.men, false, now, 'soldier', undefined, others.owner);
     for (const [id, w] of this.walkers) {
       if (w.seen === this.serial) continue;
       this.walkers.delete(id);
       // Gone in the middle of a fight: they fell.
       if (w.squad && w.fighting)
-        this.fallen.push({ id, squad: w.squad, x: w.drawnX, z: w.drawnZ, yaw: w.yaw, at: now });
+        this.fallen.push({
+          id,
+          squad: w.squad,
+          owner: w.owner,
+          x: w.drawnX,
+          z: w.drawnZ,
+          yaw: w.yaw,
+          at: now,
+        });
     }
     // Cached walks hold while the buildings stand where they did.
     const places: number[] = [];
@@ -570,6 +589,7 @@ export class Entities {
     now: number,
     squad: Walker['squad'] = null,
     states?: Int32Array,
+    owner = 1,
   ): void {
     if (!porters) return;
     for (let i = 0; i + 3 < porters.length; i += 4) {
@@ -602,6 +622,7 @@ export class Entities {
           lastZ: p.y,
           caravan,
           squad,
+          owner,
           fighting,
           hits,
           hitAt: -Infinity,
@@ -1125,6 +1146,7 @@ export class Entities {
     this.models.begin();
     this.goods.begin();
     this.settlers.begin();
+    this.pennants.begin();
     this.atWork.length = 0;
     if (f && !map) {
       for (const p of this.placed) {
@@ -1139,6 +1161,7 @@ export class Entities {
     this.models.end();
     this.goods.end();
     this.settlers.end();
+    this.pennants.end();
     this.timing.buildings = t1 - t0;
     this.timing.effects = t2 - t1;
     this.timing.settlers = performance.now() - t2;
@@ -1306,13 +1329,13 @@ export class Entities {
     const porterJob = this.job('porter');
     const lines = fightLines(
       [...this.walkers].flatMap(([id, w]) =>
-        w.squad && w.fighting ? [{ id, raider: w.squad === 'raider', x: w.toX, z: w.toZ }] : [],
+        w.squad && w.fighting ? [{ id, raider: isFoe(w), x: w.toX, z: w.toZ }] : [],
       ),
     );
     const clear = keepClear(
       [...this.walkers].flatMap(([id, w]) =>
         w.squad && !w.fighting
-          ? [{ id, raider: w.squad === 'raider', x: w.lastX, z: w.lastZ, yaw: w.yaw, side: w.aside.side }]
+          ? [{ id, raider: isFoe(w), x: w.lastX, z: w.lastZ, yaw: w.yaw, side: w.aside.side }]
           : [],
       ),
     );
@@ -1398,8 +1421,9 @@ export class Entities {
         hat: job.hat,
         tool: good === undefined ? job.tool : undefined,
         back: job.back,
-        unlit: w.squad === 'raider',
+        unlit: isFoe(w),
       });
+      if (w.owner > 1) this.pennants.add(px, y, pz, w.yaw, w.owner);
     }
     this.drawFallen(now);
   }
@@ -1583,6 +1607,14 @@ export class Entities {
         look,
         role: 'worker',
       });
+      if ((b.owner ?? 1) > 1)
+        this.pennants.add(
+          x,
+          poolFloor(post, site.hx, site.hz, site.base, this.groundAt(x, z)) + post.y,
+          z,
+          site.yaw + post.yaw,
+          b.owner!,
+        );
     };
     const posts = garrisonPosts(site.sockets, g.count, site.yaw);
     for (const [k, post] of posts.entries()) stand(post, k, job.work ?? 'idle');
@@ -1732,6 +1764,7 @@ export class Entities {
     this.fixed.dispose();
     this.fixedGoods.dispose();
     this.settlers.dispose();
+    this.pennants.dispose();
   }
 }
 

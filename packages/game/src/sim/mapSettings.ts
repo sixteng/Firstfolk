@@ -191,8 +191,8 @@ export interface GameRules {
   /** From year 3 a merchant comes once a season and barters. A save from before them has it off. */
   merchant: boolean;
   /**
-   * Other people settle on free land in years 3 to 5 and claim more of it. Off
-   * unless the player picks it, until they can be dealt with. Needs borders.
+   * Other people settle on free land in years 3 to 5 and claim more of it.
+   * A save from before them has none. Needs borders.
    */
   neighbour: boolean;
   /**
@@ -242,7 +242,7 @@ export const NORMAL_RULES: GameRules = {
   storesSpoil: true,
   badYears: true,
   merchant: true,
-  neighbour: false,
+  neighbour: true,
   coldDrivesOut: true,
   raiders: 'year4',
 };
@@ -287,8 +287,8 @@ export const RULE_OPTIONS: readonly RuleOption[] = [
   },
   {
     key: 'neighbour',
-    label: 'Neighbours (early version)',
-    help: 'Other people may settle on free land and claim more of it. Your caravans can trade with them; you cannot fight them yet. Needs borders.',
+    label: 'Neighbours',
+    help: 'Other people may settle on free land and claim more of it. They trade, ask for things, and can take land by force. Off: the land beyond yours stays free. Needs borders.',
   },
 ];
 

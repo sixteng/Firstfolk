@@ -194,6 +194,8 @@ export interface FrameSnapshot {
   raidersState?: Int32Array;
   /** Soldiers outside a building: col, row, twice their wounds plus 1 while fighting, id, per soldier. */
   soldiers?: Int32Array;
+  /** Other people's soldiers, laid out like `soldiers`: each carries a pennant in `owner`'s colour. */
+  otherSoldiers?: { owner: number; men: Int32Array };
   /** Doorstep piles: col, row, good index, amount. */
   piles?: Int32Array;
   /**

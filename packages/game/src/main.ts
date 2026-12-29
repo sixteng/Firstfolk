@@ -82,6 +82,25 @@ const RIVAL_IDS = 10_000_000;
 const RIVAL_WALKER_IDS = 11_000_000;
 const MESSENGER = 999;
 
+const RIVAL_SOLDIER_IDS = 12_000_000;
+const RIVAL_GARRISON_IDS = 13_000_000;
+
+/** The neighbours' soldiers on the road, and those who fight before a building of theirs. */
+function rivalSoldiersOf(rivals?: RivalsSnapshot): FrameSnapshot['otherSoldiers'] {
+  const { armies = [], buildings = [], owner = 0 } = rivals?.town ?? {};
+  const men = [
+    ...armies.flatMap((a) =>
+      a.hits.map((h, i) => [a.col, a.row, 2 * h + (a.fighting ? 1 : 0), RIVAL_SOLDIER_IDS + a.id * 100 + i]),
+    ),
+    ...buildings.flatMap(({ fighting, soldiers = [] }, k) =>
+      fighting
+        ? soldiers.map((h, i) => [fighting.col, fighting.row, 2 * h + 1, RIVAL_GARRISON_IDS + k * 100 + i])
+        : [],
+    ),
+  ];
+  return men.length > 0 ? { owner, men: Int32Array.from(men.flat()) } : undefined;
+}
+
 /** Everyone out carrying: the player's porters, and the neighbours' people, who show no goods. */
 function portersOf(logistics?: LogisticsSnapshot, rivals?: RivalsSnapshot): Int32Array | undefined {
   const { walkers = [], messenger } = rivals?.town ?? {};
@@ -323,6 +342,7 @@ function frameOf(snapshot: Snapshot, seed: number): FrameSnapshot {
         working: b.working || b.type === 'house' || b.type === 'hq',
         workers: 0,
         owner: rivals.town!.owner,
+        ...(b.soldiers && !b.fighting ? { garrison: { job: 'soldier', count: b.soldiers.length } } : {}),
         ...(b.built < 100 ? { construction: b.built } : {}),
       })) ?? []),
       // The Charter: busy while porters bring it goods.
@@ -366,6 +386,7 @@ function frameOf(snapshot: Snapshot, seed: number): FrameSnapshot {
     raiders: raidersOf(logistics, raiders),
     raidersState: raidersStateOf(raiders),
     soldiers: soldiersOf(military),
+    otherSoldiers: rivalSoldiersOf(rivals),
     piles: pilesOf(logistics, raiders),
     tradeLinks: tradeLinksOf(trade),
     ...(territory ? { borders: territory.borders } : {}),

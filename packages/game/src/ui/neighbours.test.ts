@@ -1,6 +1,6 @@
 import type { DemandSnapshot, RivalsSnapshot } from '@game/rivals';
 import { describe, expect, it } from 'vitest';
-import { demandAlerts, demandText, neighbourNewsText } from './neighbours';
+import { armyAlerts, demandAlerts, demandText, neighbourNewsText } from './neighbours';
 
 const words = {
   goodName: (g: string) => g[0]!.toUpperCase() + g.slice(1),
@@ -59,5 +59,45 @@ describe('demands in words', () => {
       detail: 'You did not give them 12 Cloth.',
     });
     expect(say('trading').text).toBe('The neighbours trade with you again');
+  });
+});
+
+describe('war in words', () => {
+  const army = { id: 1, col: 5, row: 6, hits: [0, 1], fighting: false, inSight: true, home: false };
+  const alerts = (town: object) =>
+    armyAlerts({ news: [], town: { buildings: [], ...town } } as never, words, () => {}).map((a) => a.text);
+
+  it('their soldiers are told of once somebody sees them, without how many or why', () => {
+    expect(alerts({})).toEqual([]);
+    expect(alerts({ armies: [{ ...army, inSight: false }] })).toEqual([]);
+    expect(alerts({ armies: [{ ...army, home: true }] })).toEqual([]);
+    expect(alerts({ armies: [army] })).toEqual(['Soldiers of the neighbours are in sight']);
+    expect(alerts({ armies: [army, { ...army, at: { col: 5, row: 5, place: 'watchtower' } }] })).toEqual([
+      'The neighbours’ soldiers are at your watchtower',
+    ]);
+  });
+
+  it('a fight comes first, at a tower of theirs too', () => {
+    const fight = ['Your soldiers fight the neighbours’ soldiers'];
+    expect(alerts({ armies: [army, { ...army, fighting: true }] })).toEqual(fight);
+    expect(alerts({ buildings: [{ col: 1, row: 1, fighting: { col: 1, row: 2 } }] })).toEqual(fight);
+  });
+
+  it('afterwards say what was lost or held, and who fell', () => {
+    const say = (kind: string, war: object) =>
+      neighbourNewsText({ seq: 1, day: 1, col: 0, row: 0, kind, war } as never, words);
+    expect(say('lost', { place: 'watchtower', dead: 2, killed: 1 })).toMatchObject({
+      text: 'The neighbours have taken your watchtower',
+      detail: '2 of their soldiers and 1 of yours fell.',
+      tone: 'danger',
+    });
+    const goods = [{ good: 'iron', amount: 9 }];
+    expect(say('robbed', { place: 'depot', dead: 0, killed: 0, goods }).detail).toBe(
+      'Nobody fell. They took 9 Iron.',
+    );
+    expect(say('held', { place: 'watchtower', dead: 3, killed: 0 }).tone).toBe('good');
+    expect(say('won', { place: 'guard-tower', dead: 1, killed: 2 }).text).toBe(
+      'Your soldiers have taken a tower of the neighbours',
+    );
   });
 });

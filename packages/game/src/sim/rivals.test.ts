@@ -180,13 +180,14 @@ describe('neighbours', () => {
     expect(seen(again)).toEqual(seen(c));
   }, 30_000);
 
-  it('are off unless picked, in the Sandbox too, in older saves and without borders', () => {
-    expect(NORMAL_RULES.neighbour).toBe(false);
-    expect(startRules('sandbox').neighbour).toBe(false);
-    expect(rulesConfig(NORMAL_RULES)['rivals']).toBeUndefined();
+  it('come in new games, the Sandbox too, but not in older saves or without borders', () => {
+    expect(NORMAL_RULES.neighbour).toBe(true);
+    expect(startRules('sandbox').neighbour).toBe(true);
+    expect(rulesConfig(NORMAL_RULES)['rivals']).toEqual({ enabled: true });
+    expect(rulesConfig({ ...NORMAL_RULES, neighbour: false })['rivals']).toBeUndefined();
     expect(state(start(5, { territory: { enabled: false } })).day).toBe(0);
 
-    const setup = { seed: 3, map: { ...NORMAL_MAP, size: 0 }, rules: { ...NORMAL_RULES } };
+    const setup = { seed: 3, map: { ...NORMAL_MAP, size: 0 }, rules: { ...NORMAL_RULES, neighbour: false } };
     const made = startGame(setup);
     made.console.exec('step 50');
     const save = JSON.parse(JSON.stringify(saveGame(setup, made.game, made.console)));

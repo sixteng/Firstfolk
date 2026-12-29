@@ -1,5 +1,6 @@
 import type { MilitarySnapshot, SoldierSnapshot } from '@game/military';
 import type { RaidersSnapshot } from '@game/raiders';
+import type { RivalsSnapshot } from '@game/rivals';
 import { hexDistance, offsetToAxial } from '@game/world';
 
 type Tile = { col: number; row: number };
@@ -11,6 +12,7 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 export type SquadTarget =
   | { kind: 'raiders' }
   | { kind: 'camp'; col: number; row: number }
+  | { kind: 'tower'; col: number; row: number }
   | { kind: 'post'; post: number; name: string }
   | { kind: 'tile'; col: number; row: number };
 
@@ -25,6 +27,7 @@ export function targetAt(
   at: Tile,
   raiders: RaidersSnapshot | undefined,
   post: { id: number; name: string } | undefined,
+  rivals?: RivalsSnapshot,
 ): SquadTarget {
   const band = raiders?.band;
   const camp = raiders?.camp;
@@ -37,6 +40,12 @@ export function targetAt(
     return { kind: 'raiders' };
   if (camp && apart(camp, at) <= 1) return { kind: 'camp', col: camp.col, row: camp.row };
   if (post) return { kind: 'post', post: post.id, name: post.name };
+  const buildings = rivals?.town?.buildings ?? [];
+  // Their home can't be taken, nor what isn't a tower: soldiers only walk there.
+  if (
+    buildings.some((b) => b.type === 'guard-tower' && b.built === 100 && b.col === at.col && b.row === at.row)
+  )
+    return { kind: 'tower', col: at.col, row: at.row };
   return { kind: 'tile', col: at.col, row: at.row };
 }
 
@@ -48,6 +57,8 @@ export function orderLine(target: SquadTarget, ids: readonly number[]): string {
       return `attack-raiders ${who}`;
     case 'post':
       return `enter-post ${target.post} ${who}`;
+    case 'tower':
+      return `attack-neighbours ${target.col} ${target.row} ${who}`;
     default:
       return `move-soldiers ${target.col} ${target.row} ${who}`;
   }
@@ -62,6 +73,8 @@ export function targetText(target: SquadTarget): string {
       return 'Right-click: attack the camp and burn it';
     case 'raiders':
       return 'Right-click: attack';
+    case 'tower':
+      return 'Right-click: attack the neighbours and take their tower';
     case 'tile':
       return 'Right-click: go there and stand guard';
   }

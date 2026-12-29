@@ -25,7 +25,7 @@ import {
   type DemandNews,
   type DemandSnapshot,
 } from './demands';
-import { placeOf, there } from './walk';
+import { doorOf, placeOf, there } from './walk';
 import { choose, look, worthOf, type Search } from './search';
 import {
   attack,
@@ -103,8 +103,8 @@ export interface RivalBuilding {
   working: boolean;
   /** The wounds of each soldier in it, for the renderer. Left out while there are none. */
   soldiers?: number[];
-  /** The player's soldiers fight them there. */
-  fighting?: true;
+  /** The player's soldiers fight them there, on this tile by its door. */
+  fighting?: Offset;
 }
 
 /** Soldiers of theirs under way. */
@@ -327,9 +327,9 @@ function waysOf(s: RivalsState, ctx: Ctx, town: Town): Offset[][] {
   return out;
 }
 
-function garrisonOf(town: Town, width: number, b: Building): Partial<RivalBuilding> {
+function garrisonOf(town: Town, width: number, b: Building, ctx: Ctx): Partial<RivalBuilding> {
   const g = inside(town, width, b);
-  return g ? { soldiers: [...g.hits], ...(g.fight ? { fighting: true } : {}) } : {};
+  return g ? { soldiers: [...g.hits], ...(g.fight ? { fighting: doorOf(ctx, b) } : {}) } : {};
 }
 
 /** Tiles from the player's land at which somebody sees soldiers coming. */
@@ -381,7 +381,7 @@ function snapshotOf(s: RivalsState, ctx: Ctx): RivalsSnapshot {
         row: b.row,
         built: stands(b) ? 100 : Math.floor(((ticksOf(r, b) - b.toBuild) * 100) / ticksOf(r, b)),
         working: b.staff > 0,
-        ...garrisonOf(town, s.width, b),
+        ...garrisonOf(town, s.width, b, ctx),
       })),
       walkers,
       ...(messenger ? { messenger } : {}),
