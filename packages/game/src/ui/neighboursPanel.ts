@@ -237,9 +237,7 @@ export function neighboursBody(p: PartnerSnapshot, h: NeighboursHelpers): Node[]
           'span',
           { class: 'set' },
           ...state(a),
-          small('Break', 'You go back on your word: no new agreement for a year', () =>
-            h.send(`break-agreement ${a.id}`),
-          ),
+          small('Break', 'You go back on your word', () => h.send(`break-agreement ${a.id}`)),
         ),
       ),
     );
