@@ -34,8 +34,16 @@ export interface StoreroomService {
 
 /** Provided by production. */
 export interface WorkplaceService {
-  /** Finished workplaces. */
-  standing(): { type: string; col: number; row: number }[];
+  /**
+   * Finished workplaces. `works`: the map resources each works now, and the
+   * middle of its work area; left out for one that works none or is switched off.
+   */
+  standing(): {
+    type: string;
+    col: number;
+    row: number;
+    works?: { resource: string; col: number; row: number }[];
+  }[];
 }
 
 /** Provided by population. */

@@ -1,5 +1,6 @@
 import type { ModuleContext } from '@game/sim';
 import type { Craft, CraftRecipe, Goal, Leaning, RivalsConfig, Ware } from './config';
+import type { Dealings } from './demands';
 
 /** The land layer's value for the neighbours' land. */
 export const NEIGHBOUR = 2;
@@ -46,6 +47,8 @@ export interface Town {
   lacks: string;
   /** Person-days since the last piece of clothing wore out. Absent until they first wear any. */
   worn?: number;
+  /** What they ask of the player, and how that went. Absent until their first dawn with demands. */
+  dealings?: Dealings;
   /** What changed hands, by season and good, oldest first. Absent until the first trade. */
   traded?: Traded[];
 }
@@ -167,7 +170,7 @@ export function spare(r: Rules, t: Town, good: string): number {
 }
 
 /** What was traded in the last `customerDays` days. */
-const lately = (r: Rules, t: Town, ctx: Ctx): Traded[] => {
+export const lately = (r: Rules, t: Town, ctx: Ctx): Traded[] => {
   const { ticksPerDay } = ctx.service('time');
   const since = Math.floor(ctx.tick / ticksPerDay) - r.config.customerDays;
   return (t.traded ?? []).filter((x) => x.last > since);

@@ -661,6 +661,19 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     return false;
   }
 
+  /** The map resources a building works, and where: nothing without workers wanted or with the recipe switched off. */
+  function worksOf(
+    s: ProductionState,
+    b: number,
+  ): { works?: { resource: string; col: number; row: number }[] } {
+    if (s.workersWanted[b] === 0) return {};
+    const { col, row } = s.areas?.get(b) ?? { col: s.col[b]!, row: s.row[b]! };
+    const works = s.tables.buildings[s.type[b]!]!.recipes.flatMap((r, i) =>
+      r.resource && !recipeOff(s, b, i) ? [{ resource: r.resource, col, row }] : [],
+    );
+    return works.length > 0 ? { works } : {};
+  }
+
   function recipeOff(s: ProductionState, b: number, r: number): boolean {
     return ((s.recipesOff?.get(b) ?? 0) & (1 << r)) !== 0;
   }
@@ -1190,7 +1203,7 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
           s.type.flatMap((t, b) =>
             t === REMOVED || s.built[b] !== -1
               ? []
-              : [{ type: s.tables.buildings[t]!.id, col: s.col[b]!, row: s.row[b]! }],
+              : [{ type: s.tables.buildings[t]!.id, col: s.col[b]!, row: s.row[b]!, ...worksOf(s, b) }],
           ),
       } satisfies WorkplaceService,
     }),

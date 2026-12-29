@@ -25,6 +25,8 @@ function fresh(settings: ConfigLayer = {}): SimConsole {
     trade: { constructHouses: false },
     population: { food: { depotMeals: false } },
     production: { storesSpoil: false },
+    // Demands have tests of their own.
+    rivals: { demandLeast: 1_000_000 },
   };
   const { sim } = createGameSim(5, [], [mapConfig(NORMAL_MAP), rules, FOUND_AT_START, still, settings]);
   return new SimConsole(sim, { seed: 5 });

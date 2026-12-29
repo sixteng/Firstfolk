@@ -1,4 +1,5 @@
 import type { AbroadNews, PartnerSnapshot } from '@game/trade';
+import type { AlertItem } from './alertList';
 import { el } from './dom';
 
 /**
@@ -69,6 +70,8 @@ export interface NeighboursHelpers {
   wished(line: string, now: number): number;
   order(line: string, loads: number): void;
   send(line: string): void;
+  /** What they ask for and wait for an answer to: the words, the days left and the answers. */
+  demand?: { text: string; daysLeft: number; buttons: NonNullable<AlertItem['buttons']> };
 }
 
 /** The panel's body under its title. */
@@ -88,7 +91,26 @@ export function neighboursBody(p: PartnerSnapshot, h: NeighboursHelpers): Node[]
     ...(d.noWay ? [el('span', { class: 'warn' }, 'No way there')] : []),
   ];
 
-  const out: Node[] = [el('h3', {}, 'They sell')];
+  const out: Node[] = [];
+  if (h.demand) {
+    const { text, daysLeft, buttons } = h.demand;
+    out.push(
+      el('h3', {}, 'Their messenger waits'),
+      el('div', {}, text),
+      h.row('Days left', `${daysLeft}`),
+      el(
+        'div',
+        { class: 'actions' },
+        ...buttons.map(({ label, title, off, act }) => {
+          const b = el('button', { title, ...(off ? { disabled: true } : {}) }, label);
+          b.onclick = act;
+          return b;
+        }),
+      ),
+    );
+  }
+  if (p.closed) return [...out, el('div', { class: 'dim' }, 'They don’t trade with you.')];
+  out.push(el('h3', {}, 'They sell'));
   const nothing = () => el('div', { class: 'dim' }, 'Nothing now');
   if (p.sells.length === 0 || p.wants.length === 0)
     out.push(
@@ -248,6 +270,7 @@ const ENDED = {
   broken: 'You did not keep it.',
   lacked: 'They could not keep it.',
   gone: 'They are gone.',
+  closed: 'They no longer trade with you.',
 } as const;
 
 /** What to say of a caravan's return or an agreement. `quiet`: only in the messages. */

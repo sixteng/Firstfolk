@@ -89,7 +89,14 @@ import {
 } from './workArea';
 import { dealLine, MERCHANT_CSS, MERCHANT_NAME, merchantBody, merchantNewsText } from './merchantPanel';
 import { bandSeen, CAMP, raidersAlerts, raidNewsText, type RaidersTextHost } from './raidersText';
-import { neighbourAt, neighbourName, neighbourNewsText } from './neighbours';
+import {
+  demandAlerts,
+  demandButtons,
+  demandText,
+  neighbourAt,
+  neighbourName,
+  neighbourNewsText,
+} from './neighbours';
 import {
   abroadNewsText,
   neighboursBody,
@@ -1228,6 +1235,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         if (thing) showThing(thing);
       }),
     );
+    items.unshift(...demandAlerts(snap.rivals, names, (line) => void send(line), openNeighbours));
     const raids = raidersAlerts(snap.raiders, raidersHost);
     items.unshift(...raids.filter((a) => a.severity === 'danger'));
     items.push(...raids.filter((a) => a.severity !== 'danger'));
@@ -2472,6 +2480,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   }
 
   function renderNeighbours(): void {
+    const demand = snap.rivals?.town?.demand;
     const partner = snap.trade?.partners?.find((p) => p.id === 'neighbours');
     const posts = (snap.trade?.houses ?? []).filter((h) => h.network >= 0);
     // Posts of one network are told apart by a number.
@@ -2490,6 +2499,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     const signature = JSON.stringify([
       'neighbours',
       partner,
+      demand,
       houses,
       barterPick,
       partner?.wants.map((g) => held[g]),
@@ -2521,6 +2531,15 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
             wished: (line, now) => wishes.of(line, now),
             order: (line, loads) => wishes.set(line, loads),
             send: (line) => void send(line),
+            ...(demand
+              ? {
+                  demand: {
+                    text: demandText(demand, names),
+                    daysLeft: demand.daysLeft,
+                    buttons: demandButtons(demand, names, (line) => void send(line)),
+                  },
+                }
+              : {}),
           })
         : []),
     );
@@ -4172,6 +4191,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     show: (at) => renderer.lookAt(at.col, at.row),
   };
 
+  const names = { goodName, buildingName };
+
   /** Write what raiders did into the message log, once each. */
   function tellRaids(): void {
     const news = snap.raiders?.news ?? [];
@@ -4223,7 +4244,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     }
   }
 
-  /** Say when other people settle or leave, once each. */
+  /** Say when other people settle, ask for something, take it badly or leave, once each. */
   function tellNeighbours(): void {
     const news = snap.rivals?.news ?? [];
     const before = lastNeighbours;
@@ -4231,13 +4252,15 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     if (before < 0) return;
     for (const n of news) {
       if (n.seq <= before) continue;
-      const told = neighbourNewsText(n);
-      say(told.text);
-      host.sound?.news('warn');
+      const told = neighbourNewsText(n, names);
+      // An alert says so too, with the answers.
+      if (n.kind !== 'demand') {
+        say(told.text);
+        host.sound?.news(told.tone);
+      }
       messages.add({
         ...told,
         day: n.day,
-        tone: 'warn',
         actionLabel: 'Show where',
         action: () => renderer.lookAt(n.col, n.row),
       });

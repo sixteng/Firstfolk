@@ -80,8 +80,8 @@ export interface AbroadNews {
   /** home: what the caravan bought, and what for. */
   got: number;
   gave: number;
-  /** ended: `broken` by the player, or the partner `lacked` the goods, or is `gone`. */
-  why?: 'broken' | 'lacked' | 'gone';
+  /** ended: `broken` by the player, or the partner `lacked` the goods, is `gone`, or `closed` their door. */
+  why?: 'broken' | 'lacked' | 'gone' | 'closed';
 }
 
 export interface Abroad {
@@ -108,6 +108,8 @@ export interface PartnerSnapshot {
   rates: { sell: string; pay: string; get: number; give: number }[];
   /** The same by agreement, and the most loads a season they would promise. Empty while they make none. */
   terms: { sell: string; pay: string; get: number; give: number; most: number }[];
+  /** They don't trade with the player at all for now: the rest is empty then. Left out while they do. */
+  closed?: true;
   /** They make no new agreement for now. */
   sour: boolean;
   /** Most loads in one order. */
@@ -141,7 +143,7 @@ export function addPartner(s: TradeState, p: TradePartner): void {
 const partnerOf = (s: TradeState, id: string) => partners.get(s)?.find((p) => p.id === id);
 const marketOf = (s: TradeState, id: string): Market | null => {
   const p = partnerOf(s, id);
-  return p?.door() ? p.market() : null;
+  return p?.door() && !p.closed() ? p.market() : null;
 };
 
 const abroadOf = (s: TradeState): Abroad =>
@@ -263,7 +265,7 @@ export function planAbroad(
   for (const d of [...(s.abroad?.deals ?? [])]) {
     const m = marketOf(s, d.with);
     if (!m) {
-      if (d.terms) endAgreement(s, ctx, d, 'gone', drop);
+      if (d.terms) endAgreement(s, ctx, d, partnerOf(s, d.with)?.door() ? 'closed' : 'gone', drop);
       else endDeal(s, d, drop);
       continue;
     }
@@ -327,7 +329,8 @@ export function setOut(s: TradeState, d: Deal, caravan: number, load: Load): voi
 /** A caravan is at the partner's door: they give what they still can and take that much of the payment. */
 export function handOver(s: TradeState, ctx: Ctx, t: Trip, drop: DropOrder): void {
   const p = partnerOf(s, t.with);
-  if (p?.door()) {
+  const open = p !== undefined && p.door() !== null && !p.closed();
+  if (open) {
     t.got = p.trade(t);
     t.took = Math.ceil((t.give * t.got) / t.get);
   }
@@ -339,7 +342,7 @@ export function handOver(s: TradeState, ctx: Ctx, t: Trip, drop: DropOrder): voi
   s.cGood[t.caravan] = goodId(s, bought ? t.sell : t.pay);
   s.cAmount[t.caravan] = bought ? t.got : t.give;
   const d = s.abroad!.deals.find((x) => x.id === t.deal);
-  if (!d || !p?.door()) return;
+  if (!d || !open) return;
   if (d.terms) {
     if (t.got < t.get) endAgreement(s, ctx, d, 'lacked', drop);
     else d.terms.done++;
@@ -483,8 +486,10 @@ export function breakOff(s: TradeState, ctx: Ctx, id: unknown, drop: DropOrder):
 export function partnerSnapshots(s: TradeState, ctx: Ctx): PartnerSnapshot[] {
   const out: PartnerSnapshot[] = [];
   for (const { id } of partners.get(s) ?? []) {
-    const m = marketOf(s, id);
-    if (!m) continue;
+    const p = partnerOf(s, id)!;
+    if (!p.door()) continue;
+    const closed = p.closed();
+    const m: Market = closed ? { sells: [], wants: [] } : p.market();
     const { capacity } = ctx.config.caravan;
     const sour = isSour(s, ctx, id);
     const open = (list: Market['sells'], way: 'sell' | 'pay') =>
@@ -514,6 +519,7 @@ export function partnerSnapshots(s: TradeState, ctx: Ctx): PartnerSnapshot[] {
       wants: open(m.wants, 'pay'),
       rates,
       terms,
+      ...(closed ? { closed } : {}),
       sour,
       mostLoads: ctx.config.abroad.mostLoads,
       orders: mine.filter((d) => !d.terms).map((d) => ({ ...common(d), left: d.left })),

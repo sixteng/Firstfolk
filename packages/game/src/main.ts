@@ -80,10 +80,12 @@ function soldiersOf(military?: MilitarySnapshot): Int32Array | undefined {
 /** The neighbours' buildings, and the people seen walking between them. */
 const RIVAL_IDS = 10_000_000;
 const RIVAL_WALKER_IDS = 11_000_000;
+const MESSENGER = 999;
 
 /** Everyone out carrying: the player's porters, and the neighbours' people, who show no goods. */
 function portersOf(logistics?: LogisticsSnapshot, rivals?: RivalsSnapshot): Int32Array | undefined {
-  const out = rivals?.town?.walkers ?? [];
+  const { walkers = [], messenger } = rivals?.town ?? {};
+  const out = messenger ? [...walkers, { id: MESSENGER, ...messenger }] : walkers;
   if (!logistics || out.length === 0) return logistics?.porters;
   return Int32Array.from([
     ...logistics.porters,

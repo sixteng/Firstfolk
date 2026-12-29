@@ -6,9 +6,10 @@ import {
   CHUNK_SIZE,
   type Offset,
 } from '@game/world';
-import type { Craft } from './config';
+import type { Craft, Goal } from './config';
 import {
   count,
+  held,
   HOME,
   HOUSE,
   leaningOf,
@@ -16,6 +17,7 @@ import {
   room,
   stands,
   stock,
+  targetOf,
   TOWER,
   want,
   type Building,
@@ -272,15 +274,46 @@ function afford(s: Sitting, plan: Plan): Plan | null {
   return first && first.cost.every((c) => stock(s.r, s.t, c.good) >= c.amount) ? first : null;
 }
 
+/** The goals they fall short of, worst first. */
+const shortOf = (s: Sitting) =>
+  s.r.config.goals
+    .filter((g) => !g.between)
+    // What they can't make at all comes first, however much they brought.
+    .map((g, i) => ({ g, i, want: g.goods.some((good) => made(s, good)) ? want(s.r, s.t, g) : g.weight }))
+    .filter((x) => x.want > 0)
+    .sort((a, b) => b.want - a.want || a.i - b.i);
+
+/** Goals they have less than half of what they want for, by their first good. */
+export const wanting = (r: Rules, t: Town): string[] =>
+  r.config.goals.filter((g) => !g.between && held(r, t, g) * 2 < targetOf(r, t, g)).map((g) => g.goods[0]!);
+
+/**
+ * What they miss most and can neither make nor claim land for, worst first.
+ * What they do make, but not nearly enough of for a season (`long`), counts too.
+ * `missing`: what is lacking on the way there, the good itself for one they would dig.
+ */
+export function unmet(
+  r: Rules,
+  t: Town,
+  ctx: Ctx,
+  long: readonly string[],
+): { goal: Goal; missing: string }[] {
+  const s: Sitting = { r, t, ctx, own: null, asked: new Set(), missing: '', not: [] };
+  const out: { goal: Goal; missing: string }[] = [];
+  for (const { g } of shortOf(s)) {
+    s.missing = '';
+    s.asked = new Set();
+    if (want(r, t, g) === 0) continue;
+    if (!long.includes(g.goods[0]!) && g.goods.some((good) => made(s, good) || getMore(s, good))) continue;
+    out.push({ goal: g, missing: s.missing || g.goods[0]! });
+  }
+  return out;
+}
+
 /** What they put up next, if anything; `not`: spots that were tried and won't do. */
 export function decide(r: Rules, t: Town, ctx: Ctx, not: readonly Offset[] = []): Plan | null {
   const s: Sitting = { r, t, ctx, own: null, asked: new Set(), missing: '', not };
-  const goals = r.config.goals
-    .filter((g) => !g.between)
-    // What they can't make at all comes first, however much they brought.
-    .map((g, i) => ({ g, i, want: g.goods.some((good) => made(s, good)) ? want(r, t, g) : g.weight }))
-    .filter((x) => x.want > 0)
-    .sort((a, b) => b.want - a.want || a.i - b.i);
+  const goals = shortOf(s);
   t.lacks = '';
   if (t.people >= room(r, t) && t.hungry === 0 && t.people < r.config.mostPeople) {
     const at = spot(s, 'house', HOUSE, nearHome(s));

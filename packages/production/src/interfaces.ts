@@ -192,6 +192,8 @@ export interface ResourceService {
   left?(resource: string, col: number, row: number): number | null;
   /** Optional: how many tiles in reach of (col, row) could be worked right now, to compare places by. */
   tiles?(resource: string, col: number, row: number): number;
+  /** Optional: whether a building at (col, row) could work a tile now that passes a test, one on somebody's land for example. */
+  reaches?(resource: string, col: number, row: number, test: (col: number, row: number) => boolean): boolean;
   /**
    * Optional: the tile a building at (col, row) working this resource should
    * face: the nearest deposit or water in its reach, whatever the season. Null

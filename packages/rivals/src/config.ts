@@ -133,6 +133,19 @@ export interface RivalsConfig {
   /** Days a workplace may find nothing to work before they tear it down. */
   idleDays: number;
 
+  /** What they ask the player for at first, and by how many percent more each time it was met. */
+  demandLeast: number;
+  demandGrowth: number;
+  /** But at most this, or this percent of what the player has of it, whichever is more. */
+  demandMost: number;
+  demandShare: number;
+  /** Seasons without a new demand after one was met. */
+  peaceSeasons: number;
+  /** A refused demand can't be paid later. Off: it can, for as long as they hold it against the player. */
+  refusalIsFinal: boolean;
+  /** How their messengers and soldiers walk on the travel profile below: the cost they cover per tick. */
+  walkSpeed: number;
+
   /** Travel profile (see the pathfinding config) of the people seen walking about, how many, and ticks per step. For looks only. */
   profile: string;
   walkers: number;
@@ -198,6 +211,13 @@ export const RIVALS_DEFAULTS: RivalsConfig = {
   sellWeight: 5,
   customerDays: 16,
   idleDays: 16,
+  demandLeast: 12,
+  demandGrowth: 150,
+  demandMost: 40,
+  demandShare: 33,
+  peaceSeasons: 2,
+  refusalIsFinal: true,
+  walkSpeed: 10,
   profile: 'porter',
   walkers: 6,
   walkTicks: 7,
@@ -260,6 +280,12 @@ export function checkConfig(c: RivalsConfig, crafts: readonly Craft[]): void {
     ['price', c.fairPrice],
     ['sellWeight', 1],
     ['customerDays', 0],
+    ['demandLeast', 1],
+    ['demandGrowth', 100],
+    ['demandMost', c.demandLeast],
+    ['demandShare', 0],
+    ['peaceSeasons', 0],
+    ['walkSpeed', 1],
     ['walkers', 0],
     ['walkTicks', 1],
   ];

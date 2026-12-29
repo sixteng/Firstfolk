@@ -495,6 +495,16 @@ export const resourcesModule = defineModule<ResourcesState, ResourcesConfig>({
         });
         return n;
       },
+      reaches(resource, col, row, test) {
+        const source = s.sources.get(resource);
+        if (!source) return false;
+        const season = ctx.service('time').date().seasonName;
+        let found = false;
+        f.around(col, row, source.reach, (x, y) => {
+          found ||= test(x, y) && f.workable(source, x, y, season);
+        });
+        return found;
+      },
       facing(resource, col, row) {
         const source = s.sources.get(resource);
         if (source?.kind !== 'deposit' && source?.kind !== 'fish') return null;

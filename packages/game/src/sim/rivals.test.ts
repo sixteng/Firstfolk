@@ -150,7 +150,9 @@ describe('neighbours', () => {
   }, 30_000);
 
   it('starve and leave when they have nothing to eat, and their land is free again', () => {
-    const c = start(5, { rivals: { goods: [{ good: 'planks', amount: 10 }], workplaces: [] } });
+    const c = start(5, {
+      rivals: { goods: [{ good: 'planks', amount: 10 }], workplaces: [], demandLeast: 1_000_000 },
+    });
     const home = come(c);
     ask(c, `step ${60 * DAY}`);
     expect(seen(c).town).toBeUndefined();

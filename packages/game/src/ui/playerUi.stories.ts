@@ -241,6 +241,29 @@ const hud = stories(
           'Opened by a click on their town. What they sell, what a load costs in each good they want, then orders and agreements. Nothing about their stores or plans.',
       },
     ),
+    ui(
+      'The neighbours ask for something',
+      async (d) => {
+        const { col, row } = must(d.modules.rivals.town, 'neighbours');
+        d.push((m) => {
+          m.rivals.town!.demand = {
+            kind: 'goods',
+            good: 'cloth',
+            amount: 12,
+            buildings: [],
+            daysLeft: 8,
+            have: 9,
+          };
+        });
+        d.clickTile(col, row);
+        await d.settle();
+      },
+      {
+        patch: neighboursNear,
+        notes:
+          'The alert and the panel say what, how much and until when, with Pay and Refuse. Pay is off while the headquarters has too little. Nothing on why, or on what a refusal leads to.',
+      },
+    ),
     ui('A caravan came back from the neighbours with its load', async (d) => {
       const news = { day: 20, with: 'neighbours', sell: 'stone', pay: 'bread', gave: 0 };
       d.push((m) => (m.trade.news = [{ ...news, seq: 1, kind: 'home', got: 2, gave: 6 }]));

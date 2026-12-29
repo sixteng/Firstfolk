@@ -64,6 +64,8 @@ export interface TradePartner {
   /** The tile caravans come to, or null while there is nobody. */
   door(): { col: number; row: number } | null;
   market(): Market;
+  /** They want nothing to do with the player for now: no trade, and caravans on their way there turn home at the door. */
+  closed(): boolean;
   /**
    * A caravan is at the door with `give` of `pay` for `get` of `sell`. Returns
    * how much of `sell` they hand over, and keeps the same share of the payment,

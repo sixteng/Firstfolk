@@ -27,6 +27,7 @@ export interface TimeService {
   /** Ticks in one day. */
   readonly ticksPerDay: number;
   readonly daysPerYear: number;
+  readonly daysPerSeason: number;
   /**
    * Book a wake-up: at `tick`, a 'time/wake' event carries `topic` and `data`.
    * Lets sleeping things (a growing tree, a wild chunk) avoid ticking every tick.
@@ -115,6 +116,7 @@ export const timeModule = defineModule<TimeState, TimeConfig>({
       seasonIndex: (name) => ctx.config.seasons.indexOf(name),
       ticksPerDay: ctx.config.ticksPerDay,
       daysPerYear: ctx.config.daysPerSeason * ctx.config.seasons.length,
+      daysPerSeason: ctx.config.daysPerSeason,
       wakeAt(tick, topic, data) {
         if (!Number.isInteger(tick) || tick <= state.tick) {
           throw new Error(`wakeAt(${tick}) must be a later tick than ${state.tick}`);

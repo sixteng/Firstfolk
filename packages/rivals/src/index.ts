@@ -6,4 +6,5 @@ export {
   type RivalsSnapshot,
   type RivalsState,
 } from './rivals';
+export type { DemandSnapshot } from './demands';
 export type { Town } from './town';

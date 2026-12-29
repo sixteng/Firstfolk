@@ -1,6 +1,7 @@
 // Type-only: these interfaces are declared by their first consumers.
 import type {} from '@game/pathfinding';
 import type {} from '@game/production';
+import type {} from '@game/raiders';
 import type {} from '@game/seasons';
 import { defineModule, intArg, isInt, isObj, maxArgs, wordArg } from '@game/sim';
 import type {} from '@game/territory';
@@ -10,6 +11,19 @@ import type { Offset } from '@game/world';
 import { marketOf, trade } from './barter';
 import { checkConfig, RIVALS_DEFAULTS, type Craft, type RivalsConfig } from './config';
 import { decide, openGround } from './council';
+import {
+  answer,
+  demandsAtDawn,
+  demandSnapshot,
+  hashDealings,
+  isClosed,
+  messengerAt,
+  tickDemands,
+  today,
+  type Demand,
+  type DemandNews,
+  type DemandSnapshot,
+} from './demands';
 import { choose, look, worthOf, type Search } from './search';
 import {
   assign,
@@ -36,9 +50,15 @@ export interface RivalsNews {
   /** Counts up over the game. */
   seq: number;
   day: number;
-  kind: 'settled' | 'left';
+  /**
+   * demand: a messenger is at the headquarters. met, refused: what became of
+   * it. trading: they trade with the player again.
+   */
+  kind: 'settled' | 'left' | 'demand' | 'met' | 'refused' | 'trading';
   col: number;
   row: number;
+  /** demand, met, refused: what they asked for. */
+  asked?: { kind: Demand['kind']; good: string; amount: number };
 }
 
 export interface RivalsState {
@@ -70,20 +90,40 @@ export interface RivalsSnapshot {
     buildings: RivalBuilding[];
     /** People out and about, for looks only. */
     walkers: { id: number; col: number; row: number }[];
+    /** Where their messenger is. */
+    messenger?: Offset;
+    /** What they wait for an answer to. */
+    demand?: DemandSnapshot;
   };
   news: RivalsNews[];
 }
 
-const NEWS_KEPT = 4;
+const NEWS_KEPT = 8;
 /** Ticks between two buildings' turns to do their day's work. */
 const TURN = 8;
 
-const today = (ctx: Ctx) => Math.floor(ctx.tick / ctx.service('time').ticksPerDay);
-
-function tell(s: RivalsState, ctx: Ctx, kind: RivalsNews['kind'], at: Offset): void {
-  s.news.push({ seq: ++s.seq, day: today(ctx), kind, col: at.col, row: at.row });
+function tell(
+  s: RivalsState,
+  ctx: Ctx,
+  kind: RivalsNews['kind'],
+  at: Offset,
+  more: Partial<RivalsNews> = {},
+): void {
+  s.news.push({ seq: ++s.seq, day: today(ctx), kind, col: at.col, row: at.row, ...more });
   if (s.news.length > NEWS_KEPT) s.news.shift();
 }
+
+/** News of a demand happens at their home, but for the messenger's arrival. */
+const demandNews =
+  (s: RivalsState, ctx: Ctx, town: Town): DemandNews =>
+  (kind, about) =>
+    tell(
+      s,
+      ctx,
+      kind,
+      (kind === 'demand' && messengerAt(town, s.width)) || town.buildings[0]!,
+      about ? { asked: { kind: about.kind, good: about.good, amount: about.amount } } : {},
+    );
 
 /** The ground is theirs to build on: puts a building down. False if it got no door. */
 function putUp(s: RivalsState, ctx: Ctx, town: Town, type: string, at: Offset, toBuild: number): boolean {
@@ -171,6 +211,7 @@ function dawn(s: RivalsState, r: Rules, ctx: Ctx, town: Town): void {
     }
   }
   assign(r, town, ctx);
+  demandsAtDawn(r, town, ctx, s.width, demandNews(s, ctx, town));
 }
 
 function tickTown(r: Rules, ctx: Ctx, town: Town): void {
@@ -226,6 +267,8 @@ function snapshotOf(s: RivalsState, ctx: Ctx): RivalsSnapshot {
     return { id, ...way[leg < way.length ? leg : legs - leg]! };
   });
   const r = rulesNow(ctx);
+  const demand = demandSnapshot(r, town, ctx);
+  const messenger = messengerAt(town, s.width);
   return {
     town: {
       owner: NEIGHBOUR,
@@ -239,6 +282,8 @@ function snapshotOf(s: RivalsState, ctx: Ctx): RivalsSnapshot {
         working: b.staff > 0,
       })),
       walkers,
+      ...(messenger ? { messenger } : {}),
+      ...(demand ? { demand } : {}),
     },
     news,
   };
@@ -255,7 +300,18 @@ const rulesNow = (ctx: Ctx): Rules => rulesOfGame.get(ctx.config)!;
 export const createRivalsModule = (crafts: readonly Craft[]) =>
   defineModule<RivalsState, RivalsConfig>({
     id: 'rivals',
-    needs: ['time', 'seasons', 'world', 'resources', 'pathfinding', 'land', 'partners'],
+    needs: [
+      'time',
+      'seasons',
+      'world',
+      'resources',
+      'pathfinding',
+      'land',
+      'partners',
+      'network',
+      'storerooms',
+      'workplaces',
+    ],
     provides: [],
     defaults: RIVALS_DEFAULTS,
 
@@ -285,6 +341,7 @@ export const createRivalsModule = (crafts: readonly Craft[]) =>
           return home ? (ctx.service('world').doorOf(home.col, home.row) ?? home) : null;
         },
         market: () => (s.town ? marketOf(rulesNow(ctx), s.town) : { sells: [], wants: [] }),
+        closed: () => s.town !== null && isClosed(s.town, ctx),
         trade: (load) => (s.town ? trade(rulesNow(ctx), s.town, ctx, load) : 0),
       });
       return s;
@@ -301,10 +358,17 @@ export const createRivalsModule = (crafts: readonly Craft[]) =>
         if (at) settle(s, r, ctx, at);
         else s.day = today(ctx) + r.config.lookAgainDays;
       }
-      if (s.town) tickTown(r, ctx, s.town);
+      if (!s.town) return;
+      tickTown(r, ctx, s.town);
+      tickDemands(s.town, ctx, s.width, demandNews(s, ctx, s.town));
     },
 
     commands: {
+      /** { pay }: the player's answer to what they ask. Paying takes the whole amount, below Keep too. */
+      'rivals/answer'(s, d, ctx) {
+        if (!s.town || !isObj(d) || typeof d['pay'] !== 'boolean') return;
+        answer(rulesNow(ctx), s.town, ctx, s.width, d['pay'], demandNews(s, ctx, s.town));
+      },
       /** Dev only: they set out now. */
       'rivals/come'(s, _d, ctx) {
         if (!s.town && !s.search && ctx.service('land').enabled) s.search = { next: 0, found: [] };
@@ -357,6 +421,7 @@ export const createRivalsModule = (crafts: readonly Craft[]) =>
       }
       // Towns from before they wore and traded anything hash as they did.
       if (t.worn !== undefined) h.string('worn').i32(t.worn);
+      if (t.dealings) hashDealings(t.dealings, h);
       if (t.traded) {
         h.string('traded').u32(t.traded.length);
         for (const x of t.traded) {
@@ -367,6 +432,17 @@ export const createRivalsModule = (crafts: readonly Craft[]) =>
     },
 
     console: {
+      'answer-neighbours': {
+        help: 'Answer what the neighbours ask for: pay it from the headquarters, or refuse',
+        usage: '<pay|refuse>',
+        command: 'rivals/answer',
+        parse: (args) => {
+          maxArgs(args, 1);
+          const word = wordArg(args, 0, 'answer');
+          if (word !== 'pay' && word !== 'refuse') throw new Error('<answer> must be pay or refuse');
+          return { pay: word === 'pay' };
+        },
+      },
       'neighbours-come': {
         help: 'Other people set out to settle near you now (dev)',
         command: 'rivals/come',
@@ -414,6 +490,7 @@ export const createRivalsModule = (crafts: readonly Craft[]) =>
                 .map((g) => [g.goods[0], wantOf(r, t, g.goods[0]!)]),
             ),
             buildings: t.buildings.map((b) => ({ ...b })),
+            dealings: t.dealings ? structuredClone(t.dealings) : null,
             traded: (t.traded ?? []).map((x) => ({ ...x })),
           };
         },

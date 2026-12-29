@@ -205,6 +205,12 @@
         { "good": "tools", "value": 3, "sells": false, "buys": true, "extra": 0 },
         { "good": "weapons", "value": 5, "sells": false, "buys": true, "extra": 0 }
       ],
+      "demandLeast": 12,
+      "demandGrowth": 150,
+      "demandMost": 40,
+      "demandShare": 33,
+      "peaceSeasons": 2,
+      "refusalIsFinal": true,
       "mostPeople": 70,
       "leastPeople": 6,
       "idleDays": 16,
