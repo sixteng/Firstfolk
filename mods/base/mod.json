@@ -82,14 +82,16 @@
             { "good": "preserved-food", "percent": 200 }
           ],
           "towers": 5,
-          "landTowers": 0
+          "landTowers": 0,
+          "selling": 200
         },
         {
           "id": "land",
           "chance": 1,
           "goals": [{ "good": "stone", "percent": 150 }],
           "towers": 7,
-          "landTowers": 3
+          "landTowers": 3,
+          "selling": 100
         },
         {
           "id": "weapons",
@@ -99,7 +101,8 @@
             { "good": "iron", "percent": 150 }
           ],
           "towers": 5,
-          "landTowers": 0
+          "landTowers": 0,
+          "selling": 100
         }
       ],
       "homeRadius": 14,
@@ -183,6 +186,25 @@
       "growFlat": 10,
       "growPerHead": 1,
       "growFoodDays": 12,
+      "clothing": { "good": "cloth", "days": 48 },
+      "price": 150,
+      "fairPrice": 100,
+      "sellWeight": 30,
+      "customerDays": 16,
+      "wares": [
+        { "good": "stone", "value": 2, "sells": true, "buys": true, "extra": 24 },
+        { "good": "coal", "value": 2, "sells": true, "buys": false, "extra": 6 },
+        { "good": "salt", "value": 2, "sells": true, "buys": false, "extra": 6 },
+        { "good": "cloth", "value": 3, "sells": true, "buys": true, "extra": 6 },
+        { "good": "iron", "value": 3, "sells": true, "buys": true, "extra": 0 },
+        { "good": "preserved-food", "value": 1, "sells": false, "buys": true, "extra": 0 },
+        { "good": "bread", "value": 1, "sells": false, "buys": true, "extra": 0 },
+        { "good": "planks", "value": 1, "sells": false, "buys": true, "extra": 0 },
+        { "good": "fish", "value": 1, "sells": false, "buys": true, "extra": 0 },
+        { "good": "firewood", "value": 1, "sells": false, "buys": true, "extra": 0 },
+        { "good": "tools", "value": 3, "sells": false, "buys": true, "extra": 0 },
+        { "good": "weapons", "value": 5, "sells": false, "buys": true, "extra": 0 }
+      ],
       "mostPeople": 70,
       "leastPeople": 6,
       "idleDays": 16,
@@ -608,6 +630,7 @@
       "maxCaravans": 6,
       "planEvery": 50,
       "constructHouses": true,
+      "abroad": { "mostLoads": 20, "betterBy": 25, "misses": 2 },
       "founding": {
         "type": "trading-post",
         "cost": [

@@ -90,6 +90,14 @@ import {
 import { dealLine, MERCHANT_CSS, MERCHANT_NAME, merchantBody, merchantNewsText } from './merchantPanel';
 import { bandSeen, CAMP, raidersAlerts, raidNewsText, type RaidersTextHost } from './raidersText';
 import { neighbourAt, neighbourName, neighbourNewsText } from './neighbours';
+import {
+  abroadNewsText,
+  neighboursBody,
+  NEIGHBOURS_CSS,
+  NEIGHBOURS_NAME,
+  pickFrom,
+  type BarterPick,
+} from './neighboursPanel';
 import { orderLine, soldiersAt, squadLines, targetAt, targetText } from './squad';
 import { needsText } from './unlockText';
 import {
@@ -276,6 +284,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         LINE_CSS +
         ROADS_CSS +
         MERCHANT_CSS +
+        NEIGHBOURS_CSS +
         EXTENSION_CSS,
     ),
   );
@@ -301,6 +310,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   let squad: number[] = [];
   /** The merchant's panel is open. Never together with a selected thing, marker or soldiers. */
   let bartering = false;
+  /** The neighbours' panel likewise, and what is picked in it. */
+  let visiting = false;
+  let barterPick: BarterPick = { house: -1, sell: '', pay: '', loads: 1 };
   /** The merchant, while they are here to trade. */
   const merchantHere = () => (snap.merchant?.visit?.trade ? snap.merchant.visit : undefined);
   const squadMen = () => (snap.military?.men ?? []).filter((x) => squad.includes(x.id));
@@ -555,6 +567,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
   let lastMerchant = -1;
   /** The same for the neighbours. */
   let lastNeighbours = -1;
+  /** And for trade with them. */
+  let lastAbroad = -1;
   /** Soldiers who had deserted from each post when the player was last told; null before the first snapshot. */
   let deserted: Map<number, number> | null = null;
   /** The season (counted from the start) at the last snapshot; -1 before the first. */
@@ -1357,6 +1371,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     for (const x of squadMen()) list.push({ col: x.col, row: x.row, style: 'selected' });
     const seller = bartering ? merchantHere() : undefined;
     if (seller && !placing) list.push({ col: seller.col, row: seller.row, style: 'selected' });
+    const home = visiting ? snap.rivals?.town : undefined;
+    if (home && !placing) list.push({ col: home.col, row: home.row, style: 'selected' });
     if (squad.length > 0 && hover && !placing) list.push({ ...hover, style: 'valid' });
     // A selected building that works the map (prospector, woodcutter, mine): its reach.
     if (selected?.kind === 'building' && !placing) {
@@ -1466,7 +1482,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       at = await query<FindAt>(`find-at ${t.col} ${t.row}`);
       if (at?.state === 'find') break;
     }
-    if (selected || placing || bartering) return;
+    if (selected || placing || bartering || visiting) return;
     marker = at && at.state === 'find' ? at : null;
     lastInfo = '';
     renderInfo();
@@ -1820,6 +1836,11 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       host.sound?.play('click');
       return;
     }
+    if (!thing && neighbourAt(snap.rivals, tile)) {
+      openNeighbours();
+      host.sound?.play('click');
+      return;
+    }
     select(thing);
     if (thing) host.sound?.play('click');
     // Nothing built there: maybe a marker stake.
@@ -1918,6 +1939,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     marker = null;
     squad = [];
     bartering = false;
+    visiting = false;
     if (thing?.kind !== selected0?.kind || !tabsOf(thing).includes(infoTab)) infoTab = 'general';
     detail = null;
     selectedWay = null;
@@ -2441,6 +2463,69 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     );
   }
 
+  /** The neighbours' town instead of whatever is selected. */
+  function openNeighbours(): void {
+    select(null);
+    visiting = true;
+    renderInfo();
+    refreshHighlights();
+  }
+
+  function renderNeighbours(): void {
+    const partner = snap.trade?.partners?.find((p) => p.id === 'neighbours');
+    const posts = (snap.trade?.houses ?? []).filter((h) => h.network >= 0);
+    // Posts of one network are told apart by a number.
+    const houses = posts.map((h) => {
+      const same = posts.filter((x) => x.network === h.network);
+      const name = netName(h.network);
+      return { id: h.id, name: same.length > 1 ? `${name} ${same.indexOf(h) + 1}` : name };
+    });
+    if (partner)
+      barterPick = pickFrom(
+        partner,
+        houses.map((h) => h.id),
+        barterPick,
+      );
+    const held = networkStock(posts.find((h) => h.id === barterPick.house)?.network ?? -1) ?? {};
+    const signature = JSON.stringify([
+      'neighbours',
+      partner,
+      houses,
+      barterPick,
+      partner?.wants.map((g) => held[g]),
+      wishes.count(),
+    ]);
+    const choosing = document.activeElement?.matches('#ui-info select') ?? false;
+    if (signature === lastInfo || pressingInfo || choosing) return;
+    lastInfo = signature;
+    info.hidden = false;
+    info.classList.remove('wide');
+    const close = el('button', { class: 'close', title: 'Close (Esc)' }, '✕');
+    close.onclick = () => select(null);
+    info.replaceChildren(
+      el('div', { class: 'ff-title' }, NEIGHBOURS_NAME, close),
+      ...(partner
+        ? neighboursBody(partner, {
+            row,
+            goodAmount,
+            goodLabel,
+            goodName,
+            houses,
+            stock: (good) => held[good] ?? 0,
+            pick: barterPick,
+            repick: (change) => {
+              barterPick = { ...barterPick, ...change };
+              renderNeighbours();
+            },
+            stepper,
+            wished: (line, now) => wishes.of(line, now),
+            order: (line, loads) => wishes.set(line, loads),
+            send: (line) => void send(line),
+          })
+        : []),
+    );
+  }
+
   /** The selected soldiers' panel. */
   function renderSquad(): void {
     const army = snap.military!;
@@ -2509,6 +2594,8 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     const trade = bartering ? merchantHere()?.trade : undefined;
     if (!selected && trade) return renderMerchant(trade);
     bartering = false;
+    if (!selected && visiting && snap.rivals?.town) return renderNeighbours();
+    visiting = false;
     if (!selected) {
       info.hidden = true;
       return;
@@ -4158,6 +4245,24 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     }
   }
 
+  /** Say what caravans to the neighbours bring home and how agreements end, once each. */
+  function tellAbroad(): void {
+    const news = snap.trade?.news ?? [];
+    const before = lastAbroad;
+    lastAbroad = news.at(-1)?.seq ?? 0;
+    if (before < 0) return;
+    for (const n of news) {
+      if (n.seq <= before) continue;
+      const { text, detail, quiet } = abroadNewsText(n, goodName);
+      if (!quiet) {
+        say(text);
+        host.sound?.news('warn');
+      }
+      messages.add({ text, detail, day: n.day, tone: quiet ? 'good' : 'warn' });
+      renderBuildBar();
+    }
+  }
+
   /** Say when hungry soldiers desert. */
   function tellDesertions(): void {
     const posts = snap.military?.posts ?? [];
@@ -4354,6 +4459,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       tellRaids();
       tellMerchant();
       tellNeighbours();
+      tellAbroad();
       tellDesertions();
       tellLeaving();
       void tellSpoiled();
@@ -4391,7 +4497,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       else if (placing) stopPlacing();
       else if (!palette.hidden) togglePalette();
       else if (infoTab !== 'general' && selected) setTab('general');
-      else if (selected || squad.length > 0 || bartering) select(null);
+      else if (selected || squad.length > 0 || bartering || visiting) select(null);
       else if (marker) {
         marker = null;
         renderInfo();

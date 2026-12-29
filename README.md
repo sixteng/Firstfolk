@@ -111,6 +111,12 @@ packages/
              hold above their Keep; caravans walk goods between trade houses and
              wear the route in. An order grows until a caravan is full, or until
              its first piece has waited `caravan.waitTicks`. Trade links, priorities.
+             Other people trade too (`abroad.ts`): a module adds itself to the `partners`
+             service with its door, its market and what it does with a load. Caravans take the
+             payment there, from above Keep, and bring the goods back on the same trip:
+             some loads, until stopped, or an agreement of so many a season at a better
+             price (`trade.abroad`). What can't be traded comes home. Console: `partners`,
+             `barter`, `agree`, `break-agreement`.
              A trade house (shown as "Trading post") also sends founding parties:
              it gathers goods and settlers, they walk to a tile clear of every
              network and build a trading post there: a small depot, homes, a trade
@@ -162,8 +168,14 @@ packages/
              has real buildings, land and digging, but one pile of goods and no
              porters. Short of something, they build what makes it, or put a guard
              tower towards the nearest that nobody owns. They can starve and leave.
+             They trade (`barter.ts`): for sale is what they hold beyond their own needs
+             (and `extra`), they buy only what they are short of, and `price` falls to
+             `fairPrice` the worse they miss it. `wares` says which goods and what each is
+             worth. A buyer who came lately makes them work for it (`customerDays`), and
+             cloth wears out, so a town that sells grows bigger.
              New Game switch "Neighbours", off unless picked. All numbers are config.
-             Console: `neighbours`, `neighbours-place`, `neighbours-come`, `neighbours-remove`.
+             Console: `neighbours`, `neighbours-place`, `neighbours-come`, `neighbours-remove`,
+             `neighbours-stock`.
   production/ Production module: data-driven goods, buildings and recipes, plus
              stand-ins (instant network, fixed worker pool) for testing it on
              its own. Data format: DATA_FORMAT.md.

@@ -1,7 +1,8 @@
 import type { ConfigLayer } from '@game/sim';
 import type { TerritorySnapshot } from '@game/territory';
 import type { RivalsSnapshot, RivalsState } from '@game/rivals';
-import { hexDistance, offsetToAxial } from '@game/world';
+import type { PathfindingService } from '@game/pathfinding';
+import { hexDistance, offsetToAxial, type WorldService } from '@game/world';
 import { describe, expect, it } from 'vitest';
 import { SimConsole } from '../console/simConsole';
 import { createGameSim, FOUND_AT_START } from './createGameSim';
@@ -80,6 +81,39 @@ describe('neighbours', () => {
     expect(owner(c, left)).toBe(1);
     const taken = come(c);
     expect(apart(taken, left)).toBeGreaterThan(30);
+  });
+
+  it('build somewhere else when a spot takes no building or would close them in', () => {
+    for (const trouble of ['no door', 'shut in']) {
+      const c = start();
+      come(c);
+      const services = (c.sim as unknown as { services: Map<string, unknown> }).services;
+      const world = services.get('world') as WorldService;
+      const pathfinding = services.get('pathfinding') as PathfindingService;
+      const { occupy, vacate } = world;
+      const { field } = pathfinding;
+      let bad: Tile | null = null;
+      let stands = false;
+      world.occupy = (col, row, rotation) => {
+        bad ??= { col, row };
+        const here = bad.col === col && bad.row === row;
+        if (here && trouble === 'no door') return -1;
+        if (here) stands = true;
+        return occupy(col, row, rotation);
+      };
+      world.vacate = (col, row) => {
+        if (bad?.col === col && bad.row === row) stands = false;
+        vacate(col, row);
+      };
+      pathfinding.field = (...args) =>
+        stands ? Object.assign(Object.create(field(...args)), { costAt: () => -1 }) : field(...args);
+      ask(c, `step ${DAY}`);
+      expect(bad).not.toBeNull();
+      expect(stands).toBe(false);
+      const built = seen(c).town!.buildings.slice(1);
+      expect(built).toHaveLength(1);
+      expect(built[0]).not.toMatchObject(bad!);
+    }
   });
 
   it('live off what they have: a building that is gone makes nothing more', () => {

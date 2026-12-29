@@ -81,21 +81,38 @@ interface Sitting {
   own: Offset[] | null;
   asked: Set<string>;
   missing: string;
+  /** Spots that turned out not to take a building today. */
+  not: readonly Offset[];
 }
 
 const radiusOf = (r: Rules, b: Building): number =>
   b.type === HOME ? r.config.homeRadius : b.type === TOWER ? r.config.towerRadius : 0;
+
+/** What their door has a way to, some tiles past what they hold. */
+function wayOut(r: Rules, t: Town, ctx: Ctx) {
+  const home = t.buildings[0]!;
+  const door = ctx.service('world').doorOf(home.col, home.row) ?? home;
+  const reach = 8 + Math.max(...t.buildings.map((b) => apart(b, home) + radiusOf(r, b)));
+  const pf = ctx.service('pathfinding');
+  return { home, reach, field: pf.field(pf.profile(r.config.profile), door.col, door.row, reach) };
+}
+
+/** How much ground their door has a way to: a building that costs them much of it closes them in. */
+export function openGround(r: Rules, t: Town, ctx: Ctx): number {
+  const { home, reach, field } = wayOut(r, t, ctx);
+  let n = 0;
+  eachWithin(ctx, home, reach, 1, (at) => {
+    if (field.costAt(at.col, at.row) >= 0) n++;
+  });
+  return n;
+}
 
 function ownLand(s: Sitting): Offset[] {
   if (s.own) return s.own;
   const { r, t, ctx } = s;
   const land = ctx.service('land');
   const world = ctx.service('world');
-  const home = t.buildings[0]!;
-  const door = world.doorOf(home.col, home.row) ?? home;
-  const reach = Math.max(...t.buildings.map((b) => apart(b, home) + radiusOf(r, b)));
-  const pf = ctx.service('pathfinding');
-  const field = pf.field(pf.profile(r.config.profile), door.col, door.row, reach);
+  const field = wayOut(r, t, ctx).field;
   const seen = new Set<number>();
   s.own = [];
   for (const b of t.buildings) {
@@ -129,7 +146,7 @@ function spot(
 ): Offset | null {
   const ranked = ownLand(s)
     .map((at, i) => ({ at, i, n: score(at) }))
-    .filter((x) => x.n > -Infinity)
+    .filter((x) => x.n > -Infinity && !s.not.some((o) => o.col === x.at.col && o.row === x.at.row))
     .sort((a, b) => b.n - a.n || a.i - b.i);
   return ranked.find((x) => fits(s, x.at, kind, type))?.at ?? null;
 }
@@ -255,9 +272,9 @@ function afford(s: Sitting, plan: Plan): Plan | null {
   return first && first.cost.every((c) => stock(s.r, s.t, c.good) >= c.amount) ? first : null;
 }
 
-/** What they put up next, if anything. */
-export function decide(r: Rules, t: Town, ctx: Ctx): Plan | null {
-  const s: Sitting = { r, t, ctx, own: null, asked: new Set(), missing: '' };
+/** What they put up next, if anything; `not`: spots that were tried and won't do. */
+export function decide(r: Rules, t: Town, ctx: Ctx, not: readonly Offset[] = []): Plan | null {
+  const s: Sitting = { r, t, ctx, own: null, asked: new Set(), missing: '', not };
   const goals = r.config.goals
     .filter((g) => !g.between)
     // What they can't make at all comes first, however much they brought.

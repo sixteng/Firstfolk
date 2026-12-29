@@ -50,6 +50,34 @@ export interface OutpostService {
   }): { site: number; doorstep: number } | null;
 }
 
+/** What a partner has for sale and is short of now. Never one good on both sides. */
+export interface Market {
+  /** `value`: what a piece is worth against the others. `amount`: units beyond their own needs. */
+  sells: { good: string; value: number; amount: number }[];
+  /** `amount`: units they are short of. `percent`: they take goods worth this much of what they give. */
+  wants: { good: string; value: number; amount: number; percent: number }[];
+}
+
+/** Other people caravans can trade with. */
+export interface TradePartner {
+  id: string;
+  /** The tile caravans come to, or null while there is nobody. */
+  door(): { col: number; row: number } | null;
+  market(): Market;
+  /**
+   * A caravan is at the door with `give` of `pay` for `get` of `sell`. Returns
+   * how much of `sell` they hand over, and keeps the same share of the payment,
+   * rounded up. `promised`: by agreement, so they go short themselves to keep it.
+   */
+  trade(load: { sell: string; get: number; pay: string; give: number; promised: boolean }): number;
+}
+
+/** Provided by trade. */
+export interface PartnerService {
+  /** Called once per game, while the partner's module is set up. */
+  add(partner: TradePartner): void;
+}
+
 /** Caravans walked these tiles (row * mapWidth + col) this tick; each step wears like `amount` footsteps. */
 export interface TradeTraffic {
   tiles: number[];
@@ -60,6 +88,7 @@ declare module '@game/sim' {
   interface Services {
     stockLines: StockLineService;
     outposts: OutpostService;
+    partners: PartnerService;
   }
   interface SimEvents {
     /** Trade → logistics: caravan footsteps, so trade routes wear in like porter paths. */
@@ -67,7 +96,8 @@ declare module '@game/sim' {
     /** A founding party set up a trading post: the depot at `site` starts a network. */
     'trade/founded': { site: number; col: number; row: number };
     /** A caravan unloaded an order at the buyer's trade house (sites of both houses), or the
-     * travelling merchant took or gave goods at `fromSite` or `toSite` (the other is -1). For statistics. */
+     * travelling merchant took or gave goods at `fromSite` or `toSite` (the other is -1), or a caravan
+     * paid other people (`toSite` -1) or came home with their goods (`fromSite` -1). For statistics. */
     'trade/arrived': { fromSite: number; toSite: number; good: string; amount: number };
   }
 }

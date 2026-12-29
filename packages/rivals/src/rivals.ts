@@ -2,12 +2,14 @@
 import type {} from '@game/pathfinding';
 import type {} from '@game/production';
 import type {} from '@game/seasons';
-import { defineModule, intArg, isInt, isObj, maxArgs } from '@game/sim';
+import { defineModule, intArg, isInt, isObj, maxArgs, wordArg } from '@game/sim';
 import type {} from '@game/territory';
 import type {} from '@game/time';
+import type {} from '@game/trade';
 import type { Offset } from '@game/world';
+import { marketOf, trade } from './barter';
 import { checkConfig, RIVALS_DEFAULTS, type Craft, type RivalsConfig } from './config';
-import { decide } from './council';
+import { decide, openGround } from './council';
 import { choose, look, worthOf, type Search } from './search';
 import {
   assign,
@@ -149,9 +151,24 @@ function dawn(s: RivalsState, r: Rules, ctx: Ctx, town: Town): void {
       town.buildings.findLast((b) => b.type === TOWER)!,
     );
   if (town.buildings.every(stands)) {
-    const plan = decide(r, town, ctx);
-    if (plan && putUp(s, ctx, town, plan.type, plan, plan.ticks))
-      for (const c of plan.cost) town.goods[r.index.get(c.good)!]! -= c.amount;
+    // Levelling the ground can leave a building without a way in: then the next best spot, not that one for ever.
+    const not: Offset[] = [];
+    while (not.length < 4) {
+      const plan = decide(r, town, ctx, not);
+      if (!plan) break;
+      const open = openGround(r, town, ctx);
+      if (putUp(s, ctx, town, plan.type, plan, plan.ticks)) {
+        // Nobody walls themselves in: the last way out of town stays free.
+        if (openGround(r, { ...town, buildings: town.buildings.slice(0, -1) }, ctx) < open - 60) {
+          takeDown(s, ctx, town, town.buildings.at(-1)!);
+          not.push(plan);
+          continue;
+        }
+        for (const c of plan.cost) town.goods[r.index.get(c.good)!]! -= c.amount;
+        break;
+      }
+      not.push(plan);
+    }
   }
   assign(r, town, ctx);
 }
@@ -238,7 +255,7 @@ const rulesNow = (ctx: Ctx): Rules => rulesOfGame.get(ctx.config)!;
 export const createRivalsModule = (crafts: readonly Craft[]) =>
   defineModule<RivalsState, RivalsConfig>({
     id: 'rivals',
-    needs: ['time', 'seasons', 'world', 'resources', 'pathfinding', 'land'],
+    needs: ['time', 'seasons', 'world', 'resources', 'pathfinding', 'land', 'partners'],
     provides: [],
     defaults: RIVALS_DEFAULTS,
 
@@ -261,6 +278,15 @@ export const createRivalsModule = (crafts: readonly Craft[]) =>
           (config.fromYear - 1) * year + ctx.rng.nextInt((config.toYear - config.fromYear + 1) * year) || 1;
       }
       rulesOfGame.set(config, rulesOf(config, crafts));
+      ctx.service('partners').add({
+        id: 'neighbours',
+        door() {
+          const home = s.town?.buildings[0];
+          return home ? (ctx.service('world').doorOf(home.col, home.row) ?? home) : null;
+        },
+        market: () => (s.town ? marketOf(rulesNow(ctx), s.town) : { sells: [], wants: [] }),
+        trade: (load) => (s.town ? trade(rulesNow(ctx), s.town, ctx, load) : 0),
+      });
       return s;
     },
 
@@ -288,6 +314,12 @@ export const createRivalsModule = (crafts: readonly Craft[]) =>
         if (!s.town || !isObj(d) || !isInt(d['col']) || !isInt(d['row'])) return;
         const b = s.town.buildings.find((x) => x.col === d['col'] && x.row === d['row']);
         if (b && b !== s.town.buildings[0]) takeDown(s, ctx, s.town, b);
+      },
+      /** Dev only { good, amount }: they have so much of a good now. */
+      'rivals/stock'(s, d, ctx) {
+        if (!s.town || !isObj(d) || typeof d['good'] !== 'string' || !isInt(d['amount'])) return;
+        const i = rulesNow(ctx).index.get(d['good']);
+        if (i !== undefined) s.town.goods[i] = Math.max(0, d['amount']);
       },
     },
 
@@ -323,6 +355,15 @@ export const createRivalsModule = (crafts: readonly Craft[]) =>
         h.string(b.type);
         for (const n of [b.col, b.row, b.toBuild, b.staff, b.work, b.part, b.idle]) h.i32(n);
       }
+      // Towns from before they wore and traded anything hash as they did.
+      if (t.worn !== undefined) h.string('worn').i32(t.worn);
+      if (t.traded) {
+        h.string('traded').u32(t.traded.length);
+        for (const x of t.traded) {
+          h.string(x.good);
+          for (const n of [x.year, x.season, x.got, x.gave, x.last]) h.i32(n);
+        }
+      }
     },
 
     console: {
@@ -336,6 +377,15 @@ export const createRivalsModule = (crafts: readonly Craft[]) =>
         usage: '<col> <row>',
         command: 'rivals/remove',
         parse: (args) => (maxArgs(args, 2), { col: intArg(args, 0, 'col'), row: intArg(args, 1, 'row') }),
+      },
+      'neighbours-stock': {
+        help: 'Set what the neighbours have of a good (dev)',
+        usage: '<good> <amount>',
+        command: 'rivals/stock',
+        parse: (args) => (
+          maxArgs(args, 2),
+          { good: wordArg(args, 0, 'good'), amount: intArg(args, 1, 'amount') }
+        ),
       },
     },
 
@@ -364,6 +414,7 @@ export const createRivalsModule = (crafts: readonly Craft[]) =>
                 .map((g) => [g.goods[0], wantOf(r, t, g.goods[0]!)]),
             ),
             buildings: t.buildings.map((b) => ({ ...b })),
+            traded: (t.traded ?? []).map((x) => ({ ...x })),
           };
         },
       },

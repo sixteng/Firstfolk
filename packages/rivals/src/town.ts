@@ -1,5 +1,5 @@
 import type { ModuleContext } from '@game/sim';
-import type { Craft, CraftRecipe, Goal, Leaning, RivalsConfig } from './config';
+import type { Craft, CraftRecipe, Goal, Leaning, RivalsConfig, Ware } from './config';
 
 /** The land layer's value for the neighbours' land. */
 export const NEIGHBOUR = 2;
@@ -44,6 +44,22 @@ export interface Town {
   cold: number;
   /** The good they want and have no way to get now; '' = none. */
   lacks: string;
+  /** Person-days since the last piece of clothing wore out. Absent until they first wear any. */
+  worn?: number;
+  /** What changed hands, by season and good, oldest first. Absent until the first trade. */
+  traded?: Traded[];
+}
+
+export interface Traded {
+  /** From 0, as the calendar counts them. */
+  year: number;
+  season: number;
+  good: string;
+  /** Units they got and gave. */
+  got: number;
+  gave: number;
+  /** The day of the last of it. */
+  last: number;
 }
 
 export type Ctx = ModuleContext<RivalsConfig>;
@@ -59,6 +75,7 @@ export interface Rules {
   peoplePer: Map<string, number>;
   /** The goal each good serves. */
   goalOf: Map<string, Goal>;
+  wares: Map<string, Ware>;
 }
 
 export function rulesOf(config: RivalsConfig, all: readonly Craft[]): Rules {
@@ -94,6 +111,9 @@ export function rulesOf(config: RivalsConfig, all: readonly Craft[]): Rules {
   ])
     goods.add(g.good);
   const list = [...goods].sort();
+  for (const w of config.wares)
+    // They would lose it without a word.
+    if (!goalOf.has(w.good)) throw new Error(`rivals.wares: they have no use for "${w.good}"`);
   return {
     config,
     goods: list,
@@ -102,6 +122,7 @@ export function rulesOf(config: RivalsConfig, all: readonly Craft[]): Rules {
     makers,
     peoplePer: new Map(config.workplaces.map((w) => [w.building, w.peoplePer])),
     goalOf,
+    wares: new Map(config.wares.map((w) => [w.good, w])),
   };
 }
 
@@ -119,12 +140,18 @@ export const count = (t: Town, type: string): number =>
 const taste = (r: Rules, t: Town, goal: Goal): number =>
   leaningOf(r, t).goals.find((g) => goal.goods.includes(g.good))?.percent ?? 100;
 
+/** Units they want in store for a goal, and units they have. */
+export const targetOf = (r: Rules, t: Town, goal: Goal): number =>
+  Math.floor(((goal.least * 10 + goal.perTen * t.people) * taste(r, t, goal)) / 1000);
+export const held = (r: Rules, t: Town, goal: Goal): number =>
+  goal.goods.reduce((n, g) => n + stock(r, t, g), 0);
+
 /** How much they miss what a goal is for: 0 with enough in store, its whole weight with nothing. */
 export function want(r: Rules, t: Town, goal: Goal): number {
   const percent = taste(r, t, goal);
-  const target = Math.floor(((goal.least * 10 + goal.perTen * t.people) * percent) / 1000);
+  const target = targetOf(r, t, goal);
   if (target <= 0) return 0;
-  const have = goal.goods.reduce((n, g) => n + stock(r, t, g), 0);
+  const have = held(r, t, goal);
   return Math.max(0, Math.floor(((target - have) * goal.weight * percent) / (target * 100)));
 }
 
@@ -133,15 +160,46 @@ export const wantOf = (r: Rules, t: Town, good: string): number => {
   return goal ? want(r, t, goal) : 0;
 };
 
+/** Units of a good they can do without. */
+export function spare(r: Rules, t: Town, good: string): number {
+  const goal = r.goalOf.get(good);
+  return goal ? Math.max(0, Math.min(stock(r, t, good), held(r, t, goal) - targetOf(r, t, goal))) : 0;
+}
+
+/** What was traded in the last `customerDays` days. */
+const lately = (r: Rules, t: Town, ctx: Ctx): Traded[] => {
+  const { ticksPerDay } = ctx.service('time');
+  const since = Math.floor(ctx.tick / ticksPerDay) - r.config.customerDays;
+  return (t.traded ?? []).filter((x) => x.last > since);
+};
+
+/**
+ * How much they want to make a good: what they miss first, then some to sell.
+ * With a customer, selling is as urgent as what the customer brings is missed,
+ * and they make as much again as they sold.
+ */
+function urge(r: Rules, t: Town, good: string, trade: readonly Traded[]): number {
+  const missed = wantOf(r, t, good);
+  const ware = r.wares.get(good);
+  if (missed > 0 || !ware?.sells) return missed;
+  let extra = Math.floor((ware.extra * leaningOf(r, t).selling) / 100);
+  let weight = r.config.sellWeight;
+  for (const x of trade) {
+    if (x.good === good) extra += x.gave;
+    if (x.got > 0) weight = Math.max(weight, wantOf(r, t, x.good));
+  }
+  return spare(r, t, good) < extra ? weight : 0;
+}
+
 /**
  * The good of each slot they would use now, or null while something is not
  * there, or is missed more than what it would make: nobody smokes their last fish.
  */
 function inputsOf(r: Rules, t: Town, recipe: CraftRecipe, worth: number): Job['inputs'] | null {
-  const spare = (good: string) => r.goalOf.get(good)?.between || wantOf(r, t, good) < worth;
+  const free = (good: string) => r.goalOf.get(good)?.between || wantOf(r, t, good) < worth;
   const out = [];
   for (const slot of recipe.inputs) {
-    const pick = slot.find((a) => stock(r, t, a.good) >= a.amount && spare(a.good));
+    const pick = slot.find((a) => stock(r, t, a.good) >= a.amount && free(a.good));
     if (!pick) return null;
     out.push(pick);
   }
@@ -155,11 +213,11 @@ interface Job {
 }
 
 /** The recipe a workplace works at now: the one whose good they miss most, of those it can. */
-function recipeOf(r: Rules, t: Town, craft: Craft, season: string): Job | null {
+function recipeOf(r: Rules, t: Town, craft: Craft, season: string, trade: readonly Traded[]): Job | null {
   let best: Job | null = null;
   for (const recipe of craft.recipes) {
     if (recipe.season !== '' && recipe.season !== season) continue;
-    const w = recipe.outputs.reduce((n, o) => Math.max(n, wantOf(r, t, o.good)), 0);
+    const w = recipe.outputs.reduce((n, o) => Math.max(n, urge(r, t, o.good, trade)), 0);
     if (w === 0 || (best && w <= best.want)) continue;
     const inputs = inputsOf(r, t, recipe, w);
     if (inputs) best = { recipe, want: w, inputs };
@@ -174,6 +232,7 @@ const canWork = (ctx: Ctx, recipe: CraftRecipe, b: Building): boolean =>
 export function assign(r: Rules, t: Town, ctx: Ctx): void {
   const { config } = r;
   const season = ctx.service('time').date().seasonName;
+  const trade = lately(r, t, ctx);
   let hands = Math.floor((t.people * config.handsPercent) / 100);
   const jobs: { b: Building; want: number; workers: number }[] = [];
   for (const b of t.buildings) {
@@ -194,7 +253,7 @@ export function assign(r: Rules, t: Town, ctx: Ctx): void {
         continue;
       }
       b.idle = 0;
-      const now = recipeOf(r, t, craft, season);
+      const now = recipeOf(r, t, craft, season, trade);
       if (now) jobs.push({ b, want: now.want, workers: craft.workers });
     }
   }
@@ -232,9 +291,10 @@ export function work(r: Rules, t: Town, ctx: Ctx, b: Building): void {
   const time = ctx.service('time');
   const season = time.date().seasonName;
   const day = Math.floor((time.ticksPerDay * r.config.workPercent) / 100);
+  const trade = lately(r, t, ctx);
   b.work += withTools(r, t, craft, b.staff * day);
   for (;;) {
-    const now = recipeOf(r, t, craft, season);
+    const now = recipeOf(r, t, craft, season, trade);
     if (!now || !canWork(ctx, now.recipe, b)) {
       // Nothing (more) to do: the rest of the day is lost.
       b.work = 0;
@@ -293,6 +353,14 @@ export function live(r: Rules, t: Town, ctx: Ctx): void {
     }
   }
   t.cold = freezing ? t.cold + 1 : 0;
+
+  const { clothing } = config;
+  if (stock(r, t, clothing.good) > 0) {
+    t.worn = (t.worn ?? 0) + t.people;
+    const out = Math.min(Math.floor(t.worn / clothing.days), stock(r, t, clothing.good));
+    add(r, t, clothing.good, -out);
+    t.worn %= clothing.days;
+  }
 
   const percent =
     (t.hungry > config.graceDays ? config.hungryLeavePercent : 0) +

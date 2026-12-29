@@ -288,7 +288,7 @@ export const RULE_OPTIONS: readonly RuleOption[] = [
   {
     key: 'neighbour',
     label: 'Neighbours (early version)',
-    help: 'Other people may settle on free land and claim more of it. You cannot trade or fight with them yet. Needs borders.',
+    help: 'Other people may settle on free land and claim more of it. Your caravans can trade with them; you cannot fight them yet. Needs borders.',
   },
 ];
 

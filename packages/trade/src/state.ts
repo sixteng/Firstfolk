@@ -3,6 +3,7 @@ import type { PathfindingService } from '@game/pathfinding';
 import type { NetworkService, WorkforceService } from '@game/production';
 import type { ModuleContext } from '@game/sim';
 import { hexDistance, offsetToAxial } from '@game/world';
+import type { Abroad } from './abroad';
 import type { TradeConfig } from './config';
 import type { Party } from './founding';
 import './interfaces';
@@ -12,9 +13,9 @@ export const enum Caravan {
   Gone = -1,
   /** At its trade house, waiting for a load. */
   Idle = 0,
-  /** Carrying a load to another trade house. */
+  /** Carrying a load to another trade house, or a payment to other people. */
   Out = 1,
-  /** Walking home, usually empty. */
+  /** Walking home, empty unless it traded with other people. */
   Back = 2,
 }
 
@@ -60,6 +61,7 @@ export interface TradeState {
   // Orders the supplier is gathering, oldest first, at most a caravan's load each.
   // Removed once a caravan has loaded all of it.
   oFrom: number[];
+  /** The importer's house; below -1 it is a load for other people (see abroad.ts). */
   oTo: number[];
   oGood: number[];
   oAmount: number[];
@@ -84,7 +86,7 @@ export interface TradeState {
   /** Good carried, -1 = none. */
   cGood: number[];
   cAmount: number[];
-  /** House an Out caravan is heading to. */
+  /** House an Out caravan is heading to, -1 = to other people (see abroad.ts). */
   cTarget: number[];
 
   /**
@@ -94,6 +96,8 @@ export interface TradeState {
   posts?: { house: number; site: number }[];
   /** Founding parties, in the order sent (see founding.ts). Absent until the first. */
   parties?: Party[];
+  /** Trade with other people (see abroad.ts). Absent until the first deal. */
+  abroad?: Abroad;
 
   // Derived, not hashed.
   goodIndex: Map<string, number>;

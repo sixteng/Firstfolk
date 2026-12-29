@@ -7,7 +7,7 @@ import type { MerchantSnapshot } from '@game/merchant';
 import type { PostSnapshot } from '@game/military';
 import { Status } from '@game/production';
 import { gameCatalog, statusText } from '../catalog';
-import { mountPlayerUi, type UiDriver, type UiOptions } from '../uidebug/playerUiHarness';
+import { mountPlayerUi, type UiDriver, type UiModules, type UiOptions } from '../uidebug/playerUiHarness';
 import { stories, type Story, type StoryContext } from '../uidebug/stories';
 import { SPECIAL_KINDS } from './kinds';
 import { NEW_DEPOT_RADIUS, networksTouched, type Thing } from './placement';
@@ -130,6 +130,58 @@ const visiting = (): MerchantSnapshot => ({
   news: [{ seq: 1, day: 20, kind: 'arrived', col: 0, row: 0 }],
 });
 
+/** Neighbours to trade with, an order under way and an agreement that fell short once. */
+function neighboursNear(m: UiModules): void {
+  const [col, row] = [m.logistics.depots[0]!.col + 4, m.logistics.depots[0]!.row + 6];
+  m.rivals = {
+    town: {
+      owner: 2,
+      col,
+      row,
+      buildings: [{ type: 'hq', col, row, built: 100, working: true }],
+      walkers: [],
+    },
+    news: [],
+  };
+  const house = m.trade.houses[0]?.id ?? 0;
+  m.trade.partners = [
+    {
+      id: 'neighbours',
+      sells: ['stone', 'cloth'],
+      wants: ['bread', 'tools', 'planks'],
+      rates: [
+        { sell: 'stone', pay: 'bread', get: 2, give: 6 },
+        { sell: 'stone', pay: 'tools', get: 6, give: 5 },
+        { sell: 'stone', pay: 'planks', get: 2, give: 5 },
+        { sell: 'cloth', pay: 'bread', get: 1, give: 5 },
+        { sell: 'cloth', pay: 'tools', get: 5, give: 6 },
+      ],
+      terms: [
+        { sell: 'stone', pay: 'bread', get: 2, give: 5, most: 4 },
+        { sell: 'stone', pay: 'tools', get: 6, give: 4, most: 1 },
+      ],
+      sour: false,
+      mostLoads: 20,
+      orders: [{ id: 1, house, sell: 'stone', pay: 'bread', left: 3, onTheWay: 1, noWay: false }],
+      agreements: [
+        {
+          id: 2,
+          house,
+          sell: 'cloth',
+          pay: 'tools',
+          loads: 2,
+          get: 6,
+          give: 6,
+          done: 1,
+          missed: 1,
+          onTheWay: 0,
+          noWay: false,
+        },
+      ],
+    },
+  ];
+}
+
 /** Buildings stopped for want of tools (and one with no resource), long enough for the alert. */
 async function stopTools(d: UiDriver): Promise<void> {
   let n = 0;
@@ -157,6 +209,7 @@ const hud = stories(
     'ui/messageLog.ts',
     'ui/mapLegend.ts',
     'ui/merchantPanel.ts',
+    'ui/neighboursPanel.ts',
   ],
   [
     ui('Settled', () => undefined, {
@@ -175,6 +228,25 @@ const hud = stories(
           'Opened from the Merchant chip in the top bar, or by a click on the merchant. What is for sale, what is wanted, the price, and nothing about whether it is wise.',
       },
     ),
+    ui(
+      'The neighbours: trading',
+      async (d) => {
+        const { col, row } = must(d.modules.rivals.town, 'neighbours');
+        d.clickTile(col, row);
+        await d.settle();
+      },
+      {
+        patch: neighboursNear,
+        notes:
+          'Opened by a click on their town. What they sell, what a load costs in each good they want, then orders and agreements. Nothing about their stores or plans.',
+      },
+    ),
+    ui('A caravan came back from the neighbours with its load', async (d) => {
+      const news = { day: 20, with: 'neighbours', sell: 'stone', pay: 'bread', gave: 0 };
+      d.push((m) => (m.trade.news = [{ ...news, seq: 1, kind: 'home', got: 2, gave: 6 }]));
+      await d.settle();
+      d.push((m) => (m.trade.news = [{ ...news, seq: 2, kind: 'home', got: 0 }]));
+    }),
     ui('The merchant has left', async (d) => {
       d.push((m) => (m.merchant = visiting()));
       await d.settle();

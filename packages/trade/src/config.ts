@@ -42,6 +42,16 @@ export interface FoundingConfig {
   lines: { good: string; min: number; max: number }[];
 }
 
+/** Trade with other people (see abroad.ts). */
+export interface AbroadConfig {
+  /** Most loads one order can ask for, and most a season in one agreement. */
+  mostLoads: number;
+  /** Percent points an agreement takes off the price, though never under what the goods are worth. */
+  betterBy: number;
+  /** Seasons an agreement may fall short before it ends. */
+  misses: number;
+}
+
 export interface TradeConfig {
   caravan: CaravanConfig;
   /** Caravans a new trade house asks for. Each needs a driver from the workforce. */
@@ -56,6 +66,7 @@ export interface TradeConfig {
    */
   constructHouses: boolean;
   founding: FoundingConfig;
+  abroad: AbroadConfig;
 }
 
 export const TRADE_DEFAULTS: TradeConfig = {
@@ -74,6 +85,7 @@ export const TRADE_DEFAULTS: TradeConfig = {
     caravans: 1,
     lines: [],
   },
+  abroad: { mostLoads: 20, betterBy: 25, misses: 2 },
 };
 
 export function checkConfig(c: TradeConfig): void {
@@ -97,5 +109,7 @@ export function checkConfig(c: TradeConfig): void {
     throw new Error('trade: founding cost and supplies need a good and a whole amount of 1 or more');
   if (!f.lines.every((l) => l.good !== '' && natural(l.min) && natural(l.max)))
     throw new Error('trade: founding lines need a good, and min and max as whole numbers from 0');
+  if (!posInt(c.abroad.mostLoads) || !natural(c.abroad.betterBy) || !posInt(c.abroad.misses))
+    throw new Error('trade: abroad needs whole mostLoads and misses of 1 or more, and betterBy of 0 or more');
   if (!posInt(c.planEvery)) throw new Error('trade: planEvery must be a positive integer');
 }

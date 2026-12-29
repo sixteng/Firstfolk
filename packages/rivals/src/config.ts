@@ -21,6 +21,20 @@ export interface Leaning {
   /** Towers they put up at most, and how many of them for the land alone. */
   towers: number;
   landTowers: number;
+  /** Percent of the usual amount they make to sell. */
+  selling: number;
+}
+
+/** A good they deal in. */
+export interface Ware {
+  good: string;
+  /** What a piece is worth against the others. */
+  value: number;
+  /** Whether they sell it (only what they don't need) and buy it (only while they are short of it). */
+  sells: boolean;
+  buys: boolean;
+  /** Units beyond their own needs they go on making, to sell. */
+  extra: number;
 }
 
 export interface RivalsConfig {
@@ -103,9 +117,19 @@ export interface RivalsConfig {
   growFlat: number;
   growPerHead: number;
   growFoodDays: number;
+  /** What they wear, '' = nothing: one unit lasts one person this many days. */
+  clothing: { good: string; days: number };
   mostPeople: number;
   /** With fewer than this they give up and go. */
   leastPeople: number;
+  /** They take goods worth `price` percent of what they give, down to `fairPrice` for what they have none of. */
+  price: number;
+  fairPrice: number;
+  wares: Ware[];
+  /** How badly they want to make something only to sell it, against the goals' weights. */
+  sellWeight: number;
+  /** Days a trade counts: they make as much to sell again, for what it brought them. */
+  customerDays: number;
   /** Days a workplace may find nothing to work before they tear it down. */
   idleDays: number;
 
@@ -136,7 +160,7 @@ export const RIVALS_DEFAULTS: RivalsConfig = {
   tiePercent: 75,
   people: 20,
   goods: [],
-  leanings: [{ id: 'land', chance: 1, goals: [], towers: 6, landTowers: 2 }],
+  leanings: [{ id: 'land', chance: 1, goals: [], towers: 6, landTowers: 2, selling: 100 }],
   homeRadius: 14,
   towerRadius: 9,
   seekRadius: 60,
@@ -165,8 +189,14 @@ export const RIVALS_DEFAULTS: RivalsConfig = {
   growFlat: 10,
   growPerHead: 1,
   growFoodDays: 12,
+  clothing: { good: '', days: 48 },
   mostPeople: 70,
   leastPeople: 6,
+  price: 150,
+  fairPrice: 100,
+  wares: [],
+  sellWeight: 5,
+  customerDays: 16,
   idleDays: 16,
   profile: 'porter',
   walkers: 6,
@@ -226,6 +256,10 @@ export function checkConfig(c: RivalsConfig, crafts: readonly Craft[]): void {
     ['mostPeople', 1],
     ['leastPeople', 0],
     ['idleDays', 1],
+    ['fairPrice', 1],
+    ['price', c.fairPrice],
+    ['sellWeight', 1],
+    ['customerDays', 0],
     ['walkers', 0],
     ['walkTicks', 1],
   ];
@@ -255,4 +289,9 @@ export function checkConfig(c: RivalsConfig, crafts: readonly Craft[]): void {
     if (!Number.isInteger(w.peoplePer) || w.peoplePer < 1)
       throw new Error(`rivals.workplaces: ${w.building} needs a whole peoplePer of at least 1`);
   }
+  if (c.clothing.good !== '' && (!Number.isInteger(c.clothing.days) || c.clothing.days < 1))
+    throw new Error('rivals.clothing needs whole days of at least 1');
+  for (const w of c.wares)
+    if (!Number.isInteger(w.value) || w.value < 1 || !Number.isInteger(w.extra) || w.extra < 0)
+      throw new Error(`rivals.wares: ${w.good} needs a whole value of at least 1 and extra of at least 0`);
 }

@@ -1,5 +1,26 @@
-import { defineModule, intArg, isInt, maxArgs, placeArgs, rotationOf } from '@game/sim';
+import { defineModule, intArg, isInt, maxArgs, placeArgs, rotationOf, wordArg } from '@game/sim';
 import { offsetSteps } from '@game/world';
+import {
+  addPartner,
+  agree,
+  barter,
+  breakOff,
+  cameHome,
+  dealOfOrder,
+  dropHouse,
+  handOver,
+  hashAbroad,
+  newSeason,
+  noWay,
+  partnerSnapshots,
+  planAbroad,
+  readyLoad,
+  setOut,
+  tripOf,
+  wayTo,
+  type AbroadNews,
+  type PartnerSnapshot,
+} from './abroad';
 import { checkConfig, TRADE_DEFAULTS, type TradeConfig } from './config';
 import {
   dropParty,
@@ -49,7 +70,8 @@ import {
 
 /**
  * Units on their way into network `n`: ordered and still being gathered,
- * on a caravan heading there, or left on one of its trade houses' doorsteps.
+ * on a caravan heading there (or bringing it home from other people), or left on
+ * one of its trade houses' doorsteps.
  * They count toward the import target, so an importer never over-orders.
  */
 function inbound(s: TradeState, ctx: Ctx, n: number, g: number): number {
@@ -60,6 +82,10 @@ function inbound(s: TradeState, ctx: Ctx, n: number, g: number): number {
   for (let c = 0; c < s.cState.length; c++) {
     if (s.cState[c] === Caravan.Out && s.cGood[c] === g && networkOf(s, ctx, s.cTarget[c]!) === n)
       units += s.cAmount[c]!;
+  }
+  for (const t of s.abroad?.trips ?? []) {
+    if (t.sell !== s.goods[g] || networkOf(s, ctx, s.cHouse[t.caravan]!) !== n) continue;
+    units += s.cState[t.caravan] === Caravan.Out ? t.get : t.got;
   }
   for (let h = 0; h < s.hAlive.length; h++) {
     if (val(s.hPile, h, g) > 0 && networkOf(s, ctx, h) === n) units += val(s.hPile, h, g);
@@ -337,6 +363,17 @@ function readySince(s: TradeState, ctx: Ctx, o: number): number {
   return ready[o]!;
 }
 
+/** An order is off at once: what lies ready goes back, and what comes in later follows (see 'network/delivered'). */
+function dropOrder(s: TradeState, ctx: Ctx, o: number): void {
+  const from = s.oFrom[o]!;
+  unload(s, ctx, from, s.oGood[o]!, s.oGathered[o]!);
+  net(ctx).withdraw?.(s.hSite[from]!, s.goods[s.oGood[o]!]!, s.oAmount[o]! - s.oGathered[o]!);
+  removeOrder(s, o);
+}
+
+/** `dropOrder` for the deals with other people. */
+const dropping = (s: TradeState, ctx: Ctx) => (o: number) => dropOrder(s, ctx, o);
+
 /** The importer is gone: what lies ready goes back to the supplier's network, what is still on its way follows. */
 function cancelOrder(s: TradeState, ctx: Ctx, o: number): void {
   if (s.oCancelled[o]) return;
@@ -359,7 +396,11 @@ function dispatch(s: TradeState, ctx: Ctx): void {
     }
     const since = readySince(s, ctx, o);
     const load = s.oGathered[o]!;
-    if (since < 0 || (load < capacity && ctx.tick - since < waitTicks)) {
+    const waited = ctx.tick - since >= waitTicks;
+    // A load for other people: the payment goes, once it buys what a caravan can carry home.
+    const deal = dealOfOrder(s, s.oTo[o]!);
+    const bargain = deal && since >= 0 ? readyLoad(s, ctx, deal, load, waited) : null;
+    if (since < 0 || (deal ? !bargain : load < capacity && !waited)) {
       o++;
       continue;
     }
@@ -376,21 +417,26 @@ function dispatch(s: TradeState, ctx: Ctx): void {
       continue;
     }
     const to = s.oTo[o]!;
-    const path = route(s, ctx, houseTile(s, from), houseTile(s, to));
+    const path = deal ? wayTo(s, ctx, deal) : route(s, ctx, houseTile(s, from), houseTile(s, to));
     if (!path) {
       // The way was cut since the order: the goods go back to the supplier's network.
-      unload(s, ctx, from, s.oGood[o]!, load);
-      net(ctx).withdraw?.(s.hSite[from]!, s.goods[s.oGood[o]!]!, s.oAmount[o]! - load);
-      removeOrder(s, o);
+      if (deal) noWay(ctx, deal);
+      dropOrder(s, ctx, o);
     } else {
       s.cState[c] = Caravan.Out;
       s.cGood[c] = s.oGood[o]!;
-      s.cAmount[c] = load;
-      s.cTarget[c] = to;
+      s.cAmount[c] = bargain ? bargain.give : load;
+      s.cTarget[c] = deal ? -1 : to;
       s.cPath[c] = path;
       s.cStep[c] = 0;
       s.cProgress[c] = 0;
-      if (load >= s.oAmount[o]!) removeOrder(s, o);
+      if (deal && bargain) {
+        setOut(s, deal, c, bargain);
+        // What the price of today doesn't take stays here.
+        s.oGathered[o]! -= bargain.give;
+        s.oAmount[o]! -= bargain.give;
+        dropOrder(s, ctx, o);
+      } else if (load >= s.oAmount[o]!) removeOrder(s, o);
       else {
         s.oAmount[o]! -= load;
         s.oGathered[o] = 0;
@@ -412,7 +458,13 @@ function sendHome(s: TradeState, ctx: Ctx, c: number): void {
 }
 
 function arrive(s: TradeState, ctx: Ctx, c: number): void {
+  const trip = tripOf(s, c);
   if (s.cState[c] === Caravan.Out) {
+    if (trip) {
+      handOver(s, ctx, trip, dropping(s, ctx));
+      sendHome(s, ctx, c);
+      return;
+    }
     const to = s.cTarget[c]!;
     if (s.hAlive[to]) {
       unload(s, ctx, to, s.cGood[c]!, s.cAmount[c]!);
@@ -428,7 +480,8 @@ function arrive(s: TradeState, ctx: Ctx, c: number): void {
     sendHome(s, ctx, c);
     return;
   }
-  // Home. Anything still carried (its buyer was gone) goes to this network.
+  // Home. Anything still carried (its buyer was gone, or it was bought from other people) goes to this network.
+  if (trip) cameHome(s, ctx, trip);
   if (s.cAmount[c]! > 0) unload(s, ctx, s.cHouse[c]!, s.cGood[c]!, s.cAmount[c]!);
   s.cState[c] = Caravan.Idle;
   s.cGood[c] = -1;
@@ -540,6 +593,7 @@ function openHouse(
 /** The trade house goes. A ruin leaves goods gathered for its orders on the ground. */
 function removeHouse(s: TradeState, ctx: Ctx, h: number, ruin = false): void {
   if (!s.hAlive[h]) return;
+  dropHouse(s, ctx, h, (o) => (ruin ? dropOrder(s, ctx, o) : removeOrder(s, o)));
   // Its caravans and what they carry are lost; caravans heading here turn back.
   for (let c = 0; c < s.cState.length; c++) {
     if (s.cState[c] === Caravan.Gone) continue;
@@ -600,6 +654,10 @@ export interface TradeSnapshot {
   founding?: FoundingInfo;
   /** Trade houses being built: col, row. */
   building?: { col: number; row: number }[];
+  /** Other people to trade with, and what is agreed with them. Left out where there are none. */
+  partners?: PartnerSnapshot[];
+  /** The latest news of that trade, oldest first. */
+  news?: AbroadNews[];
   goods: string[];
   /** Travelling caravans: col, row, good index (-1 = empty), caravan id, per caravan. */
   caravans: Int32Array;
@@ -629,11 +687,22 @@ function houseSnapshots(s: TradeState, ctx: Ctx): TradeHouseSnapshot[] {
 
 const isPost = (s: TradeState, h: number) => s.posts?.some((p) => p.house === h) ?? false;
 
+const dealArgs = (args: readonly string[]) => (
+  maxArgs(args, 4),
+  {
+    house: intArg(args, 0, 'house'),
+    sell: wordArg(args, 1, 'good for sale'),
+    pay: wordArg(args, 2, 'good wanted'),
+    loads: intArg(args, 3, 'loads'),
+  }
+);
+
 const STATE_NAMES = ['idle', 'out', 'back'];
 
 export const tradeModule = defineModule<TradeState, TradeConfig>({
   id: 'trade',
-  needs: ['world', 'pathfinding', 'network', 'stockLines', 'outposts', 'workforce'],
+  needs: ['time', 'world', 'pathfinding', 'network', 'stockLines', 'outposts', 'workforce'],
+  provides: ['partners'],
   defaults: TRADE_DEFAULTS,
 
   init(ctx) {
@@ -675,10 +744,18 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
     };
   },
 
+  provide: (s) => ({ partners: { add: (p) => addPartner(s, p) } }),
+
   tick(s, ctx) {
     if (ctx.tick % ctx.config.planEvery === 0) {
       staff(s, ctx);
       plan(s, ctx);
+      const above = (n: number, good: string) => {
+        const g = s.goodIndex.get(good);
+        const promised = g === undefined ? 0 : outgoing(s, ctx, n, g);
+        return net(ctx).stock(n, good) - promised - ctx.service('stockLines').line(n, good).min;
+      };
+      planAbroad(s, ctx, above, dropping(s, ctx));
     }
     dispatch(s, ctx);
     move(s, ctx);
@@ -727,6 +804,23 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
       const h = houseArg(s, d);
       if (h >= 0) recall(s, ctx, h);
     },
+    /** { house, sell, pay, loads }: so many loads of `sell` from other people for `pay`. -1 = until stopped, 0 = no more. */
+    'trade/barter'(s, d, ctx) {
+      const h = houseArg(s, d);
+      const o = obj(d);
+      if (h >= 0 && o && isInt(o['loads']))
+        barter(s, ctx, h, o['sell'], o['pay'], o['loads'], dropping(s, ctx));
+    },
+    /** { house, sell, pay, loads }: promise so many loads each season, at a better price. */
+    'trade/agree'(s, d, ctx) {
+      const h = houseArg(s, d);
+      const o = obj(d);
+      if (h >= 0 && o && isInt(o['loads'])) agree(s, ctx, h, o['sell'], o['pay'], o['loads']);
+    },
+    /** { id }: go back on an agreement. */
+    'trade/breakOff'(s, d, ctx) {
+      breakOff(s, ctx, obj(d)?.['id'], dropping(s, ctx));
+    },
     /** { house, count }: caravans wanted, up to maxCaravans. */
     'trade/setCaravans'(s, d, ctx) {
       const h = houseArg(s, d);
@@ -762,6 +856,9 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
   },
 
   on: {
+    'time/dayStarted'(s, _day, ctx) {
+      if (s.abroad && ctx.service('time').date().day === 0) newSeason(s, ctx, dropping(s, ctx));
+    },
     'construction/cancel'(s, { site }) {
       const b = s.bSite.indexOf(site);
       if (b >= 0) s.bSite[b] = -1;
@@ -861,6 +958,7 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
       ints(s.oReady);
     }
     hashParties(s, h);
+    hashAbroad(s, h);
   },
 
   console: {
@@ -906,6 +1004,24 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
         { house: intArg(args, 0, 'house'), priority: intArg(args, 1, 'priority') }
       ),
     },
+    barter: {
+      help: 'Order loads of a good from other people for one of yours, by caravan (see `partners`): -1 = until stopped, 0 = no more',
+      usage: '<house> <good for sale> <good wanted> <loads>',
+      command: 'trade/barter',
+      parse: dealArgs,
+    },
+    agree: {
+      help: 'Promise other people so many loads each season, at a better price (see `partners`)',
+      usage: '<house> <good for sale> <good wanted> <loads>',
+      command: 'trade/agree',
+      parse: dealArgs,
+    },
+    'break-agreement': {
+      help: 'Go back on an agreement: they make no new one for a year',
+      usage: '<agreement>',
+      command: 'trade/breakOff',
+      parse: (args) => (maxArgs(args, 1), { id: intArg(args, 0, 'agreement') }),
+    },
     'trade-link': {
       help: 'Link two trade houses. A house with links trades only with them; with none, with any unlinked house',
       usage: '<house> <house>',
@@ -921,6 +1037,10 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
   },
 
   queries: {
+    partners: {
+      help: 'Other people to trade with: what they sell and want, what a load costs, your orders and agreements',
+      run: (s, args, ctx) => (maxArgs(args, 0), partnerSnapshots(s, ctx)),
+    },
     'trade-houses': {
       help: 'List trade houses: place, network, priority, caravans, links, goods left on the doorstep',
       run(s, args, ctx) {
@@ -1053,11 +1173,14 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
     for (let b = 0; b < s.bSite.length; b++)
       if (s.bSite[b]! >= 0) building.push({ col: s.bCol[b]!, row: s.bRow[b]! });
     const founding = foundingInfo(ctx);
+    const partners = partnerSnapshots(s, ctx);
     return {
       houses: houseSnapshots(s, ctx),
       ...(s.parties ? { parties: partySnapshots(s, ctx) } : {}),
       ...(founding ? { founding } : {}),
       building,
+      ...(partners.length > 0 ? { partners } : {}),
+      ...(s.abroad ? { news: s.abroad.news.map((n) => ({ ...n })) } : {}),
       goods: [...s.goods],
       caravans: Int32Array.from(caravans),
     };
