@@ -18,6 +18,8 @@ export interface EnemyGroup {
   raiding: boolean;
   /** The way they are walking, to head them off. Left out while they stand still. */
   way?: Way;
+  /** The building (its tile) they are trying to take: everyone in it comes out to them, also those kept in. */
+  besieges?: number;
 }
 
 /** Provided by military. */
@@ -50,6 +52,12 @@ export interface SoldiersService {
     ids: readonly number[],
     goods: readonly { good: string; amount: number }[],
   ): { good: string; amount: number }[];
+  /** Send these soldiers to a tile, to stand there and fight whoever is beside them. Returns how many can get there. */
+  order(ids: readonly number[], col: number, row: number): number;
+  /** Soldiers sent to this tile, those already there included. */
+  sentTo(col: number, row: number): number;
+  /** These soldiers took what stood on a free tile: it is a watchtower of the player's now, with as many of them in it as it has room for. */
+  seize(ids: readonly number[], col: number, row: number): void;
 }
 
 declare module '@game/sim' {

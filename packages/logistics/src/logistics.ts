@@ -3826,6 +3826,10 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       const d = liveDepots(s).find((x) => s.dCol[x] === col && s.dRow[x] === row);
       if (d !== undefined) removeDepot(s, ctx, d, true);
     },
+    'land/taken'(s, { col, row }, ctx) {
+      const d = liveDepots(s).find((x) => s.dCol[x] === col && s.dRow[x] === row);
+      if (d !== undefined) removeDepot(s, ctx, d);
+    },
     'world/footprint'(s, { col, row, occupied }, ctx) {
       footprintChanged(s, ctx, col, row, occupied);
     },

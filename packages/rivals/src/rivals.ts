@@ -8,9 +8,10 @@ import type {} from '@game/territory';
 import type {} from '@game/time';
 import type {} from '@game/trade';
 import type { Offset } from '@game/world';
+import { ArmyState, hashArms, inside, muster, heal, unheld } from './arms';
 import { marketOf, trade } from './barter';
 import { checkConfig, RIVALS_DEFAULTS, type Craft, type RivalsConfig } from './config';
-import { decide, openGround } from './council';
+import { apart, decide, openGround } from './council';
 import {
   answer,
   demandsAtDawn,
@@ -24,7 +25,18 @@ import {
   type DemandNews,
   type DemandSnapshot,
 } from './demands';
+import { placeOf, there } from './walk';
 import { choose, look, worthOf, type Search } from './search';
+import {
+  attack,
+  disperse,
+  parting,
+  tickWar,
+  warAtDawn,
+  type WarHost,
+  type WarNews,
+  type WarNewsKind,
+} from './war';
 import {
   assign,
   count,
@@ -35,6 +47,7 @@ import {
   NEIGHBOUR,
   room,
   rulesOf,
+  soldiersOf,
   stands,
   TOWER,
   wantOf,
@@ -52,9 +65,11 @@ export interface RivalsNews {
   day: number;
   /**
    * demand: a messenger is at the headquarters. met, refused: what became of
-   * it. trading: they trade with the player again.
+   * it. trading: they trade with the player again. lost, robbed, held,
+   * left-off: what became of a place of the player's they came for. won,
+   * stood: of a tower of theirs the player went for.
    */
-  kind: 'settled' | 'left' | 'demand' | 'met' | 'refused' | 'trading';
+  kind: 'settled' | 'left' | 'demand' | 'met' | 'refused' | 'trading' | WarNewsKind;
   col: number;
   row: number;
   /** demand, met, refused: what they asked for. */
@@ -63,6 +78,8 @@ export interface RivalsNews {
   again?: true;
   /** refused: the player worked their land again after all, on the tile this happened at. */
   broken?: true;
+  /** News of a war: the place, who fell and what was carried off. */
+  war?: WarNews;
 }
 
 export interface RivalsState {
@@ -84,6 +101,24 @@ export interface RivalBuilding {
   built: number;
   /** Somebody is at work there. */
   working: boolean;
+  /** The wounds of each soldier in it, for the renderer. Left out while there are none. */
+  soldiers?: number[];
+  /** The player's soldiers fight them there. */
+  fighting?: true;
+}
+
+/** Soldiers of theirs under way. */
+export interface RivalArmy {
+  id: number;
+  col: number;
+  row: number;
+  hits: number[];
+  fighting: boolean;
+  /** On or beside the player's land, where somebody sees them. */
+  inSight: boolean;
+  /** What they do to a place of the player's now. Left out on the road. */
+  at?: { col: number; row: number; place: string };
+  home: boolean;
 }
 
 export interface RivalsSnapshot {
@@ -96,6 +131,8 @@ export interface RivalsSnapshot {
     walkers: { id: number; col: number; row: number }[];
     /** Where their messenger is. */
     messenger?: Offset;
+    /** Their soldiers out of town. Left out while there are none. */
+    armies?: RivalArmy[];
     /** What they wait for an answer to. */
     demand?: DemandSnapshot;
   };
@@ -141,6 +178,33 @@ function putUp(s: RivalsState, ctx: Ctx, town: Town, type: string, at: Offset, t
   return true;
 }
 
+const warHost = (s: RivalsState, ctx: Ctx, town: Town): WarHost => ({
+  width: s.width,
+  tell: (kind, at, war) => tell(s, ctx, kind, at, { war }),
+  dealt: demandNews(s, ctx, town),
+  putUp(at) {
+    if (!putUp(s, ctx, town, TOWER, at, 0)) return null;
+    const { towerRadius } = ctx.config;
+    ctx.service('land').stake(NEIGHBOUR, at.col, at.row, towerRadius);
+    ctx.service('land').conquer(NEIGHBOUR, at.col, at.row, towerRadius);
+    return town.buildings.at(-1)!;
+  },
+  takeDown: (b) => takeDown(s, ctx, town, b),
+});
+
+/** Dawn: what stands on land that is no longer theirs falls to ruin after some days. */
+function ruin(s: RivalsState, ctx: Ctx, town: Town): void {
+  const land = ctx.service('land');
+  for (const b of town.buildings.slice(1)) {
+    if (land.ownerAt(b.col, b.row) === NEIGHBOUR) delete b.lost;
+    // A finished tower holds what land there is.
+    else if (b.type !== TOWER || !stands(b)) {
+      b.lost = (b.lost ?? 0) + 1;
+      if (b.lost > ctx.config.war.ruinDays) takeDown(s, ctx, town, b);
+    }
+  }
+}
+
 function takeDown(s: RivalsState, ctx: Ctx, town: Town, b: Building): void {
   town.buildings = town.buildings.filter((x) => x !== b);
   ctx.service('world').vacate(b.col, b.row);
@@ -178,6 +242,7 @@ function leave(s: RivalsState, ctx: Ctx, town: Town): void {
   tell(s, ctx, 'left', home);
   for (const b of [...town.buildings].reverse()) takeDown(s, ctx, town, b);
   s.town = null;
+  disperse(ctx);
   // The land stays empty after them.
   s.day = -1;
 }
@@ -190,14 +255,12 @@ function dawn(s: RivalsState, r: Rules, ctx: Ctx, town: Town): void {
     return;
   }
   for (const b of town.buildings.filter((x) => x.idle >= r.config.idleDays)) takeDown(s, ctx, town, b);
-  // Too few to hold what they took: the farthest tower goes.
-  if (count(town, TOWER) * 6 > town.people + 6)
-    takeDown(
-      s,
-      ctx,
-      town,
-      town.buildings.findLast((b) => b.type === TOWER)!,
-    );
+  ruin(s, ctx, town);
+  // Too few to hold what they took: the farthest tower without a soldier goes.
+  if (count(town, TOWER) * 6 > town.people + 6) {
+    const far = town.buildings.findLast((b) => unheld(town, s.width, b));
+    if (far) takeDown(s, ctx, town, far);
+  }
   if (town.buildings.every(stands)) {
     // Levelling the ground can leave a building without a way in: then the next best spot, not that one for ever.
     const not: Offset[] = [];
@@ -218,6 +281,8 @@ function dawn(s: RivalsState, r: Rules, ctx: Ctx, town: Town): void {
       not.push(plan);
     }
   }
+  muster(r, town, s.width, today(ctx));
+  warAtDawn(r, town, ctx, warHost(s, ctx, town));
   assign(r, town, ctx);
   demandsAtDawn(r, town, ctx, s.width, demandNews(s, ctx, town));
 }
@@ -262,6 +327,33 @@ function waysOf(s: RivalsState, ctx: Ctx, town: Town): Offset[][] {
   return out;
 }
 
+function garrisonOf(town: Town, width: number, b: Building): Partial<RivalBuilding> {
+  const g = inside(town, width, b);
+  return g ? { soldiers: [...g.hits], ...(g.fight ? { fighting: true } : {}) } : {};
+}
+
+/** Tiles from the player's land at which somebody sees soldiers coming. */
+const SIGHT = 6;
+
+function armiesOf(s: RivalsState, ctx: Ctx, town: Town): RivalArmy[] {
+  const armies = town.arms?.armies ?? [];
+  if (armies.length === 0) return [];
+  const claims = ctx.service('land').claims();
+  return armies.map((x) => {
+    const at = placeOf(s.width, x.tile);
+    const busy = x.state === ArmyState.Out && there(x);
+    return {
+      id: x.id,
+      ...at,
+      hits: [...x.hits],
+      fighting: x.fight !== undefined,
+      inSight: claims.some((c) => apart(c, at) <= c.radius + SIGHT),
+      ...(busy ? { at: { ...placeOf(s.width, x.goal), place: x.place } } : {}),
+      home: x.state === ArmyState.Back || x.state === ArmyState.Fleeing,
+    };
+  });
+}
+
 function snapshotOf(s: RivalsState, ctx: Ctx): RivalsSnapshot {
   const news = s.news.map((n) => ({ ...n }));
   const { town } = s;
@@ -277,6 +369,7 @@ function snapshotOf(s: RivalsState, ctx: Ctx): RivalsSnapshot {
   const r = rulesNow(ctx);
   const demand = demandSnapshot(r, town, ctx);
   const messenger = messengerAt(town, s.width);
+  const armies = armiesOf(s, ctx, town);
   return {
     town: {
       owner: NEIGHBOUR,
@@ -288,9 +381,11 @@ function snapshotOf(s: RivalsState, ctx: Ctx): RivalsSnapshot {
         row: b.row,
         built: stands(b) ? 100 : Math.floor(((ticksOf(r, b) - b.toBuild) * 100) / ticksOf(r, b)),
         working: b.staff > 0,
+        ...garrisonOf(town, s.width, b),
       })),
       walkers,
       ...(messenger ? { messenger } : {}),
+      ...(armies.length > 0 ? { armies } : {}),
       ...(demand ? { demand } : {}),
     },
     news,
@@ -319,6 +414,7 @@ export const createRivalsModule = (crafts: readonly Craft[]) =>
       'network',
       'storerooms',
       'workplaces',
+      'soldiers',
     ],
     provides: [],
     defaults: RIVALS_DEFAULTS,
@@ -369,6 +465,8 @@ export const createRivalsModule = (crafts: readonly Craft[]) =>
       if (!s.town) return;
       tickTown(r, ctx, s.town);
       tickDemands(s.town, ctx, s.width, demandNews(s, ctx, s.town));
+      heal(r, s.town, ctx);
+      tickWar(r, s.town, ctx, warHost(s, ctx, s.town));
     },
 
     commands: {
@@ -376,6 +474,13 @@ export const createRivalsModule = (crafts: readonly Craft[]) =>
       'rivals/answer'(s, d, ctx) {
         if (!s.town || !isObj(d) || typeof d['pay'] !== 'boolean') return;
         answer(rulesNow(ctx), s.town, ctx, s.width, d['pay'], demandNews(s, ctx, s.town));
+      },
+      /** { soldiers: id[], col, row }: go for the tower of theirs on this tile. That is war. */
+      'rivals/attack'(s, d, ctx) {
+        if (!s.town || !isObj(d) || !isInt(d['col']) || !isInt(d['row']) || !Array.isArray(d['soldiers']))
+          return;
+        const at = { col: d['col'], row: d['row'] };
+        attack(s.town, ctx, warHost(s, ctx, s.town), d['soldiers'].filter(isInt), at);
       },
       /** Dev only: they set out now. */
       'rivals/come'(s, _d, ctx) {
@@ -399,6 +504,9 @@ export const createRivalsModule = (crafts: readonly Craft[]) =>
       'time/dayStarted'(s, { day }, ctx) {
         if (s.town) dawn(s, rulesNow(ctx), ctx, s.town);
         else if (s.day > 0 && day >= s.day && !s.search) s.search = { next: 0, found: [] };
+      },
+      'soldiers/left'(s, left, ctx) {
+        if (s.town) parting(rulesNow(ctx), s.town, ctx, s.width, left);
       },
       'world/footprint'(s) {
         // Something new may stand in the way of the people walking about.
@@ -426,10 +534,13 @@ export const createRivalsModule = (crafts: readonly Craft[]) =>
       for (const b of t.buildings) {
         h.string(b.type);
         for (const n of [b.col, b.row, b.toBuild, b.staff, b.work, b.part, b.idle]) h.i32(n);
+        if (b.lost !== undefined) h.string('lost').i32(b.lost);
+        if (b.won) h.string('won');
       }
       // Towns from before they wore and traded anything hash as they did.
       if (t.worn !== undefined) h.string('worn').i32(t.worn);
       if (t.dealings) hashDealings(t.dealings, h);
+      if (t.arms) hashArms(t.arms, h);
       if (t.traded) {
         h.string('traded').u32(t.traded.length);
         for (const x of t.traded) {
@@ -450,6 +561,16 @@ export const createRivalsModule = (crafts: readonly Craft[]) =>
           if (word !== 'pay' && word !== 'refuse') throw new Error('<answer> must be pay or refuse');
           return { pay: word === 'pay' };
         },
+      },
+      'attack-neighbours': {
+        help: 'Send soldiers to take a tower of the neighbours',
+        usage: '<col> <row> <id> [id…]',
+        command: 'rivals/attack',
+        parse: (args) => ({
+          col: intArg(args, 0, 'col'),
+          row: intArg(args, 1, 'row'),
+          soldiers: args.slice(2).map((_, i) => intArg(args, i + 2, 'soldier')),
+        }),
       },
       'neighbours-come': {
         help: 'Other people set out to settle near you now (dev)',
@@ -498,6 +619,8 @@ export const createRivalsModule = (crafts: readonly Craft[]) =>
                 .map((g) => [g.goods[0], wantOf(r, t, g.goods[0]!)]),
             ),
             buildings: t.buildings.map((b) => ({ ...b })),
+            soldiers: soldiersOf(t),
+            arms: t.arms ? structuredClone(t.arms) : null,
             dealings: t.dealings ? structuredClone(t.dealings) : null,
             traded: (t.traded ?? []).map((x) => ({ ...x })),
           };

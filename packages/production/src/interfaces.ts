@@ -262,5 +262,11 @@ declare module '@game/sim' {
      * goes and leaves nothing, and a tower's land goes with it.
      */
     'raiders/wrecked': { col: number; row: number };
+    /**
+     * Other people took the player's guard tower, watchtower or trading post on
+     * this tile: it is no longer the player's, with all that is still in it, and
+     * the land it held is nobody's.
+     */
+    'land/taken': { col: number; row: number };
   }
 }

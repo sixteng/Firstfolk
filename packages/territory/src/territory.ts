@@ -90,6 +90,13 @@ export interface LandService {
   ownerAt(col: number, row: number): number;
   /** Someone who is not the player (`owner` above 1) holds the land within `radius` tiles of a tile, as far as it is free. */
   stake(owner: number, col: number, row: number, radius: number): void;
+  /**
+   * A place that just changed hands (held or staked by its new owner already)
+   * brings the land around it along: what the loser still has within `radius`
+   * by other claims, as far as none of those is as near. The land of the
+   * player's headquarters stays.
+   */
+  conquer(owner: number, col: number, row: number, radius: number): void;
   /** They hold it no longer. */
   unstake(owner: number, col: number, row: number): void;
 }
@@ -209,6 +216,19 @@ function regain(s: TerritoryState, ctx: Ctx): void {
   }
 }
 
+/** A tile is no longer the player's: what they have there stops. */
+function lose(s: TerritoryState, ctx: Ctx, col: number, row: number): void {
+  if (!isCentre(s.footprint.get(col, row))) return;
+  // A finished tower can always be manned again: it stays, and wins its land back.
+  if (s.site.some((site, p) => site >= 0 && s.built[p] && s.col[p] === col && s.row[p] === row)) return;
+  if (s.forts?.some((f) => f.col === col && f.row === row)) return;
+  s.lostCol.push(col);
+  s.lostRow.push(row);
+  s.lostAt.push(ctx.service('time').date().tickOfDay);
+  s.lostDawns.push(0);
+  ctx.emit('territory/lost', { col, row });
+}
+
 /** A tower no longer holds land: the tiles no other claim covers are nobody's, and what the player has there stops. */
 function release(
   s: TerritoryState,
@@ -224,17 +244,31 @@ function release(
     const next = heir(s, ctx, c, r, owner);
     if (next === owner) return;
     s.owner.set(c, r, next);
-    if (owner !== PLAYER || !isCentre(s.footprint.get(c, r))) return;
-    // A finished tower can always be manned again: it stays, and wins its land back.
-    if (s.site.some((site, p) => site >= 0 && s.built[p] && s.col[p] === c && s.row[p] === r)) return;
-    if (s.forts?.some((f) => f.col === c && f.row === r)) return;
-    s.lostCol.push(c);
-    s.lostRow.push(r);
-    s.lostAt.push(ctx.service('time').date().tickOfDay);
-    s.lostDawns.push(0);
-    ctx.emit('territory/lost', { col: c, row: r });
+    if (owner === PLAYER) lose(s, ctx, c, r);
   });
   if (owner !== PLAYER) regain(s, ctx);
+}
+
+/** The land around a place that was taken goes to its new owner (see LandService.conquer). */
+function conquer(s: TerritoryState, ctx: Ctx, owner: number, col: number, row: number, radius: number): void {
+  landChanged(s);
+  const mine = claimsOf(s, ctx);
+  const others = s.stakes ?? [];
+  const far = (a: { col: number; row: number }, c: number, r: number) =>
+    hexDistance(offsetToAxial(a.col, a.row), offsetToAxial(c, r));
+  eachWithin(ctx, col, row, radius, (c, r) => {
+    const was = s.owner.get(c, r);
+    if (was === 0 || was === owner) return;
+    const claims = was === PLAYER ? mine : others.filter((x) => x.owner === was);
+    const near = far({ col, row }, c, r);
+    // The first of the player's claims is the headquarters'.
+    const safe = (x: (typeof claims)[number], i: number) =>
+      was === PLAYER && i === 0 ? x.radius : Math.min(x.radius, near);
+    if (claims.some((x, i) => far(x, c, r) <= safe(x, i))) return;
+    s.owner.set(c, r, owner);
+    if (was === PLAYER) lose(s, ctx, c, r);
+  });
+  if (owner === PLAYER) regain(s, ctx);
 }
 
 /** The land's outline per owner, worked out from who owns each tile. View only, so it is kept outside the state. */
@@ -569,6 +603,7 @@ export const territoryModule = defineModule<TerritoryState, TerritoryConfig>({
         (s.stakes ??= []).push({ owner, col, row, radius });
         claim(s, ctx, col, row, radius, owner);
       },
+      conquer: (owner, col, row, radius) => conquer(s, ctx, owner, col, row, radius),
       unstake(owner, col, row) {
         const x = s.stakes?.find((o) => o.owner === owner && o.col === col && o.row === row);
         if (!x) return;
@@ -657,6 +692,10 @@ export const territoryModule = defineModule<TerritoryState, TerritoryConfig>({
       if (i >= 0) forgetLost(s, i);
     },
     'raiders/wrecked'(s, { col, row }, ctx) {
+      const p = s.site.findIndex((site, i) => site >= 0 && s.col[i] === col && s.row[i] === row);
+      if (p >= 0) remove(s, ctx, p, true);
+    },
+    'land/taken'(s, { col, row }, ctx) {
       const p = s.site.findIndex((site, i) => site >= 0 && s.col[i] === col && s.row[i] === row);
       if (p >= 0) remove(s, ctx, p, true);
     },

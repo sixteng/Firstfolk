@@ -90,6 +90,7 @@ import {
 import { dealLine, MERCHANT_CSS, MERCHANT_NAME, merchantBody, merchantNewsText } from './merchantPanel';
 import { bandSeen, CAMP, raidersAlerts, raidNewsText, type RaidersTextHost } from './raidersText';
 import {
+  armyAlerts,
   demandAlerts,
   demandButtons,
   demandText,
@@ -1235,6 +1236,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
         if (thing) showThing(thing);
       }),
     );
+    items.unshift(...armyAlerts(snap.rivals, names, (at) => renderer.lookAt(at.col, at.row)));
     items.unshift(...demandAlerts(snap.rivals, names, (line) => void send(line), openNeighbours));
     const raids = raidersAlerts(snap.raiders, raidersHost);
     items.unshift(...raids.filter((a) => a.severity === 'danger'));

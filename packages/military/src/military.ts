@@ -656,8 +656,10 @@ function duties(s: MilitaryState, ctx: Ctx): void {
     s.posts.forEach((p, i) => {
       if (!stands(p) || !out.some((e) => apart(p, e.at) <= sight)) return;
       const tile = tileOf(s, p);
+      // Nobody sits by while their own building is taken.
+      const all = out.some((e) => e.group.besieges === tile);
       for (const x of here(s, i))
-        if (!staysIn(x, stanceOf(p))) setOut(s, x, Duty.Sortie, tile, new Int32Array(0), pack);
+        if (all || !staysIn(x, stanceOf(p))) setOut(s, x, Duty.Sortie, tile, new Int32Array(0), pack);
     });
   /** Those who stand and fight whoever comes to them: a camp's guards. */
   const posted = [
@@ -726,12 +728,14 @@ function named(s: MilitaryState, d: unknown): Soldier[] {
   return Array.isArray(ids) ? s.soldiers.filter((x) => ids.includes(x.id)) : [];
 }
 
-function order(s: MilitaryState, ctx: Ctx, x: Soldier, duty: Duty, goal: number): void {
+/** False if there is no way. */
+function order(s: MilitaryState, ctx: Ctx, x: Soldier, duty: Duty, goal: number): boolean {
   const path = wayTo(s, ctx, whereIs(s, x), goal);
-  if (!path) return;
+  if (!path) return false;
   if (duty === Duty.Order) turnBack(s, ctx, x);
   setOut(s, x, duty, goal, path, ctx.config.pack);
   delete x.rest;
+  return true;
 }
 
 /** A watchtower gains its land with enough soldiers, and loses it with fewer. */
@@ -751,6 +755,7 @@ function place(
   col: number,
   row: number,
   rotation?: number,
+  built = !ctx.config.construct,
 ): void {
   const site = net(ctx).addSite(col, row, rotation);
   s.posts.push({
@@ -758,7 +763,7 @@ function place(
     site,
     col,
     row,
-    built: ctx.config.construct ? 0 : 1,
+    built: built ? 1 : 0,
     lost: 0,
     wanted: type === 'watchtower' ? ctx.config.towerWanted : 0,
     food: 0,
@@ -770,11 +775,11 @@ function place(
     trainLeft: 0,
     noWay: 0,
   });
-  if (ctx.config.construct) ctx.emit('construction/start', { site, kind: type, col, row });
+  if (!built) ctx.emit('construction/start', { site, kind: type, col, row });
 }
 
-/** A finished building comes down. Its soldiers move on, and what they can't take stays as a pile. */
-function remove(s: MilitaryState, ctx: Ctx, post: number): void {
+/** A finished building comes down. Its soldiers move on, and what they can't take stays as a pile, or is lost with one that was `taken`. */
+function remove(s: MilitaryState, ctx: Ctx, post: number, taken = false): void {
   const p = s.posts[post]!;
   if (!stands(p)) return;
   const { site, type } = p;
@@ -791,14 +796,15 @@ function remove(s: MilitaryState, ctx: Ctx, post: number): void {
     weapons++;
     if (x.armour) armour++;
   }
-  if (weapons > 0) net(ctx).offer(site, ctx.config.weapon, weapons);
-  if (armour > 0) net(ctx).offer(site, ctx.config.armour, armour);
+  if (weapons > 0 && !taken) net(ctx).offer(site, ctx.config.weapon, weapons);
+  if (armour > 0 && !taken) net(ctx).offer(site, ctx.config.armour, armour);
   p.weapons = 0;
   delete p.armour;
   delete p.armourAsked;
   p.site = -1;
   land(ctx).giveUp(site, true);
-  ctx.emit('construction/demolished', { site, kind: type });
+  if (taken) net(ctx).removeSite(site);
+  else ctx.emit('construction/demolished', { site, kind: type });
 }
 
 const postArg = (s: MilitaryState, d: unknown): number => {
@@ -1142,6 +1148,29 @@ export const militaryModule = defineModule<MilitaryState, MilitaryConfig>({
           .map((g, i) => ({ good: g.good, amount: g.amount - left[i]!.amount }))
           .filter((g) => g.amount > 0);
       },
+      order(ids, col, row) {
+        const goal = standAt(s, ctx, { col, row });
+        let n = 0;
+        for (const x of s.soldiers) if (ids.includes(x.id) && order(s, ctx, x, Duty.Order, goal)) n++;
+        return n;
+      },
+      sentTo: (col, row) => {
+        const goal = tileOf(s, { col, row });
+        return s.soldiers.filter((x) => x.walk?.duty === Duty.Order && x.walk.goal === goal).length;
+      },
+      seize(ids, col, row) {
+        place(s, ctx, 'watchtower', col, row, undefined, true);
+        const post = s.posts.length - 1;
+        const p = s.posts[post]!;
+        const men = s.soldiers.filter((x) => ids.includes(x.id)).slice(0, ctx.config.towerMax);
+        p.wanted = men.length;
+        for (const x of men) {
+          x.post = post;
+          if (x.walk) enter(s, ctx, x);
+        }
+        holdLand(s, ctx, post);
+        if (men.length >= ctx.config.towerHold) land(ctx).conquer(1, col, row, ctx.config.towerRadius);
+      },
     } satisfies SoldiersService,
   }),
 
@@ -1307,6 +1336,10 @@ export const militaryModule = defineModule<MilitaryState, MilitaryConfig>({
       const id = s.posts.findIndex((x) => x.site >= 0 && x.col === col && x.row === row);
       if (id >= 0) remove(s, ctx, id);
     },
+    'land/taken'(s, { col, row }, ctx) {
+      const id = s.posts.findIndex((x) => x.site >= 0 && x.col === col && x.row === row);
+      if (id >= 0) remove(s, ctx, id, true);
+    },
     'time/dayStarted'(s, _day, ctx) {
       dawn(s, ctx);
     },
@@ -1457,7 +1490,8 @@ export const militaryModule = defineModule<MilitaryState, MilitaryConfig>({
     if (!s.others) return;
     h.string('others').u32(s.others.length);
     for (const g of s.others) {
-      h.i32(g.tile).i32((g.raiding ? 1 : 0) + (g.way ? 2 : 0));
+      h.i32(g.tile).i32((g.raiding ? 1 : 0) + (g.way ? 2 : 0) + (g.besieges === undefined ? 0 : 4));
+      if (g.besieges !== undefined) h.i32(g.besieges);
       if (g.way) h.i32(g.way.step).i32(g.way.speed).bytes(g.way.path);
     }
   },

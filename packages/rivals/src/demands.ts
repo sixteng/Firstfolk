@@ -160,7 +160,7 @@ function send(t: Town, ctx: Ctx, width: number, demand: Demand): boolean {
   return true;
 }
 
-function sendBack(t: Town, ctx: Ctx, width: number): void {
+export function sendBack(t: Town, ctx: Ctx, width: number): void {
   const m = t.dealings?.messenger;
   if (!m) return;
   const home = doorOf(ctx, t.buildings[0]!);
@@ -237,6 +237,8 @@ export function answer(
 export function demandsAtDawn(r: Rules, t: Town, ctx: Ctx, width: number, tell: DemandNews): void {
   const day = today(ctx);
   const d = dealingsOf(t);
+  // A war settles what was refused, however long it takes.
+  if (t.arms?.war) return;
   if (d.refused && d.refused.until <= day) delete d.refused;
   if (d.promise && d.promise.until <= day) delete d.promise;
   if (d.closed !== undefined && d.closed <= day) reopen(t, ctx, tell);

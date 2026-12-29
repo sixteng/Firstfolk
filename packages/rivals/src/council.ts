@@ -8,6 +8,7 @@ import {
 } from '@game/world';
 import type { Craft, Goal } from './config';
 import {
+  armsWant,
   count,
   held,
   HOME,
@@ -279,7 +280,11 @@ const shortOf = (s: Sitting) =>
   s.r.config.goals
     .filter((g) => !g.between)
     // What they can't make at all comes first, however much they brought.
-    .map((g, i) => ({ g, i, want: g.goods.some((good) => made(s, good)) ? want(s.r, s.t, g) : g.weight }))
+    .map((g, i) => ({
+      g,
+      i,
+      want: g.goods.some((good) => made(s, good)) ? want(s.r, s.t, g) : armsWant(s.r, s.t, g) || g.weight,
+    }))
     .filter((x) => x.want > 0)
     .sort((a, b) => b.want - a.want || a.i - b.i);
 

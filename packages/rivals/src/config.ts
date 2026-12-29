@@ -25,6 +25,56 @@ export interface Leaning {
   selling: number;
 }
 
+/** Their soldiers. They fight, heal and eat outside as the player's do: keep those numbers as in `military`. */
+export interface SoldierRules {
+  /** What makes one of them a soldier. */
+  weapon: string;
+  /** At most one in so many people is one. */
+  onePer: number;
+  /** Days from one new soldier to the next. */
+  trainDays: number;
+  /** How much they want to make weapons while soldiers are missing, against the goals' weights. */
+  weight: number;
+  /** Days of food in store below which food comes before arms. Below half of it nobody becomes a soldier. */
+  foodAhead: number;
+  /** Strength in percent on their own land, on any other, and with nothing left to eat. */
+  strengthHome: number;
+  strengthAway: number;
+  strengthHungry: number;
+  wounds: number;
+  healTicks: number;
+  blowTicks: number;
+  /** They run once this many percent of them are down. */
+  fleePercent: number;
+  /** Units one soldier carries off. */
+  carry: number;
+  /** Soldiers who always stay at home, and those left to hold a place they took. */
+  atHome: number;
+  holders: number;
+}
+
+/** When they go to war, and what for. */
+export interface WarRules {
+  /** After a refusal they come from this year on. */
+  fromYear: number;
+  /** Days of food they take along at least, and at most for a place far away, and how much of a unit one soldier eats a day outside, in percent. */
+  foodDays: number;
+  mostDays: number;
+  eatPercent: number;
+  /** Ticks somebody has to hold the ground beside a place to take it, and to rob a depot. */
+  holdTicks: number;
+  robTicks: number;
+  /** Days without another attack after a war, and those without a fight that end one the player started. */
+  quietDays: number;
+  overDays: number;
+  /** Units of what they asked for that make a place worth it. */
+  worthLeast: number;
+  /** Dawns after which what stands on lost land is a ruin. */
+  ruinDays: number;
+  /** Days goods they dropped lie outside every depot's area. */
+  dropDays: number;
+}
+
 /** A good they deal in. */
 export interface Ware {
   good: string;
@@ -146,6 +196,9 @@ export interface RivalsConfig {
   /** How their messengers and soldiers walk on the travel profile below: the cost they cover per tick. */
   walkSpeed: number;
 
+  soldiers: SoldierRules;
+  war: WarRules;
+
   /** Travel profile (see the pathfinding config) of the people seen walking about, how many, and ticks per step. For looks only. */
   profile: string;
   walkers: number;
@@ -218,6 +271,36 @@ export const RIVALS_DEFAULTS: RivalsConfig = {
   peaceSeasons: 2,
   refusalIsFinal: true,
   walkSpeed: 10,
+  soldiers: {
+    weapon: 'weapons',
+    onePer: 5,
+    trainDays: 3,
+    weight: 200,
+    foodAhead: 16,
+    strengthHome: 100,
+    strengthAway: 80,
+    strengthHungry: 50,
+    wounds: 3,
+    healTicks: 1200,
+    blowTicks: 30,
+    fleePercent: 50,
+    carry: 8,
+    atHome: 2,
+    holders: 2,
+  },
+  war: {
+    fromYear: 4,
+    foodDays: 4,
+    mostDays: 20,
+    eatPercent: 50,
+    holdTicks: 300,
+    robTicks: 150,
+    quietDays: 32,
+    overDays: 32,
+    worthLeast: 12,
+    ruinDays: 3,
+    dropDays: 8,
+  },
   profile: 'porter',
   walkers: 6,
   walkTicks: 7,
@@ -294,6 +377,13 @@ export function checkConfig(c: RivalsConfig, crafts: readonly Craft[]): void {
     if (!Number.isInteger(v) || v < least)
       throw new Error(`rivals.${key} must be a whole number of at least ${least}`);
   }
+  for (const [name, part] of [
+    ['soldiers', c.soldiers],
+    ['war', c.war],
+  ] as const)
+    for (const [key, v] of Object.entries(part))
+      if (key !== 'weapon' && (!Number.isInteger(v) || (v as number) < (key === 'atHome' ? 0 : 1)))
+        throw new Error(`rivals.${name}.${key} must be a whole number of at least 1`);
   for (const key of [
     'minRoom',
     'minFields',

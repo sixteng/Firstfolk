@@ -1,10 +1,93 @@
-import type { DemandSnapshot, RivalBuilding, RivalsNews, RivalsSnapshot } from '@game/rivals';
+import type { DemandSnapshot, RivalBuilding, RivalsNews, RivalsSnapshot, WarNews } from '@game/rivals';
 import type { AlertItem } from './alertList';
 import type { MessageTone } from './messageLog';
 
 export interface NeighbourWords {
   goodName(good: string): string;
   buildingName(id: string): string;
+}
+
+/** "2 of their soldiers and 1 of yours fell." */
+function fallen({ dead, killed }: WarNews): string {
+  if (dead === 0 && killed === 0) return 'Nobody fell.';
+  if (dead === 0) return `${killed} of your soldiers fell.`;
+  return `${dead} of their soldiers${killed > 0 ? ` and ${killed} of yours` : ''} fell.`;
+}
+
+/** What came of a war for one place. Who won and who fell, not why they came or whether they will again. */
+function warText(
+  kind: RivalsNews['kind'],
+  war: WarNews,
+  words: NeighbourWords,
+): { text: string; detail: string; tone: MessageTone } | null {
+  const place = words.buildingName(war.place).toLowerCase();
+  const goods = (war.goods ?? []).map((g) => `${g.amount} ${words.goodName(g.good)}`).join(', ');
+  const took = goods ? ` They took ${goods}.` : '';
+  switch (kind) {
+    case 'lost':
+      return {
+        text: `The neighbours have taken your ${place}`,
+        detail: `${fallen(war)}${took}`,
+        tone: 'danger',
+      };
+    case 'robbed':
+      return { text: `The neighbours robbed your ${place}`, detail: `${fallen(war)}${took}`, tone: 'danger' };
+    case 'held':
+      return {
+        text: 'Your soldiers beat the neighbours’ soldiers',
+        detail: `${fallen(war)}${goods ? ` Your soldiers carry home ${goods}.` : ''}`,
+        tone: 'good',
+      };
+    case 'left-off':
+      return { text: 'The neighbours’ soldiers have turned back', detail: fallen(war), tone: 'warn' };
+    case 'won':
+      return {
+        text: 'Your soldiers have taken a tower of the neighbours',
+        detail: fallen(war),
+        tone: 'good',
+      };
+    case 'stood':
+      return { text: 'The neighbours still hold their tower', detail: fallen(war), tone: 'warn' };
+    default:
+      return null;
+  }
+}
+
+/** Their soldiers where someone can see them, as the raiders: what they do now, not how many or why. */
+export function armyAlerts(
+  rivals: RivalsSnapshot | undefined,
+  words: NeighbourWords,
+  show: (at: { col: number; row: number }) => void,
+): AlertItem[] {
+  const { armies = [], buildings = [] } = rivals?.town ?? {};
+  const fight = armies.find((a) => a.fighting) ?? buildings.find((b) => b.fighting);
+  if (fight)
+    return [
+      {
+        id: 'neighbours-fight',
+        everyTime: true,
+        text: 'Your soldiers fight the neighbours’ soldiers',
+        severity: 'danger',
+        actionLabel: 'Show the fight',
+        action: () => show(fight),
+      },
+    ];
+  const seen = armies.filter((a) => a.inSight && !a.home);
+  const army = seen.find((a) => a.at) ?? seen[0];
+  if (!army) return [];
+  const place = army.at && words.buildingName(army.at.place).toLowerCase();
+  return [
+    {
+      id: 'neighbours-army',
+      everyTime: true,
+      text: place
+        ? `The neighbours’ soldiers are at your ${place}`
+        : 'Soldiers of the neighbours are in sight',
+      severity: 'danger',
+      actionLabel: 'Show the soldiers',
+      action: () => show(army),
+    },
+  ];
 }
 
 /** What they ask for, as a sentence. */
@@ -26,7 +109,11 @@ export function neighbourNewsText(
 ): { text: string; detail?: string; tone: MessageTone } {
   const { asked } = news;
   const goods = asked && asked.kind === 'goods' ? `${asked.amount} ${words.goodName(asked.good)}` : '';
+  const war = news.war && warText(news.kind, news.war, words);
+  if (war) return war;
   switch (news.kind) {
+    default:
+      return { text: 'News of the neighbours', tone: 'warn' };
     case 'settled':
       return { text: 'Other people have settled', tone: 'warn' };
     case 'left':

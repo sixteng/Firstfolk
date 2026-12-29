@@ -1,5 +1,6 @@
 import type { ModuleContext } from '@game/sim';
 import type { Craft, CraftRecipe, Goal, Leaning, RivalsConfig, Ware } from './config';
+import type { Arms } from './arms';
 import type { Dealings } from './demands';
 
 /** The land layer's value for the neighbours' land. */
@@ -22,6 +23,10 @@ export interface Building {
   part: number;
   /** Days in a row there was nothing left to work. */
   idle: number;
+  /** Dawns since the land under it stopped being theirs: nobody works there, and after some it falls to ruin. Absent while it is theirs. */
+  lost?: number;
+  /** 1 for a place they took from the player. Absent otherwise. */
+  won?: 1;
 }
 
 /** Everything the neighbours are. Goods are one pile: nobody carries them about. */
@@ -49,6 +54,8 @@ export interface Town {
   worn?: number;
   /** What they ask of the player, and how that went. Absent until their first dawn with demands. */
   dealings?: Dealings;
+  /** Their soldiers and wars. Absent until the first of either. */
+  arms?: Arms;
   /** What changed hands, by season and good, oldest first. Absent until the first trade. */
   traded?: Traded[];
 }
@@ -79,6 +86,8 @@ export interface Rules {
   /** The goal each good serves. */
   goalOf: Map<string, Goal>;
   wares: Map<string, Ware>;
+  /** What a weapon is made from, and what that is made from, but for fuel they burn anyway. */
+  armsFrom: Set<string>;
 }
 
 export function rulesOf(config: RivalsConfig, all: readonly Craft[]): Rules {
@@ -113,7 +122,19 @@ export function rulesOf(config: RivalsConfig, all: readonly Craft[]): Rules {
     ...config.towerCost,
   ])
     goods.add(g.good);
+  goods.add(config.soldiers.weapon);
   const list = [...goods].sort();
+  const armsFrom = new Set<string>();
+  const from = [config.soldiers.weapon];
+  for (const good of from)
+    for (const x of (makers.get(good) ?? []).flatMap((c) => c.recipes))
+      if (x.outputs.some((o) => o.good === good))
+        for (const slot of x.inputs)
+          // Where there is a choice (fuels), any will do: they have some of it at home.
+          if (slot.length === 1 && !armsFrom.has(slot[0]!.good)) {
+            armsFrom.add(slot[0]!.good);
+            from.push(slot[0]!.good);
+          }
   for (const w of config.wares)
     // They would lose it without a word.
     if (!goalOf.has(w.good)) throw new Error(`rivals.wares: they have no use for "${w.good}"`);
@@ -126,6 +147,7 @@ export function rulesOf(config: RivalsConfig, all: readonly Craft[]): Rules {
     peoplePer: new Map(config.workplaces.map((w) => [w.building, w.peoplePer])),
     goalOf,
     wares: new Map(config.wares.map((w) => [w.good, w])),
+    armsFrom,
   };
 }
 
@@ -149,8 +171,40 @@ export const targetOf = (r: Rules, t: Town, goal: Goal): number =>
 export const held = (r: Rules, t: Town, goal: Goal): number =>
   goal.goods.reduce((n, g) => n + stock(r, t, g), 0);
 
+/** All their soldiers, wherever they are. */
+export const soldiersOf = (t: Town): number =>
+  [...(t.arms?.garrisons ?? []), ...(t.arms?.armies ?? [])].reduce((n, g) => n + g.hits.length, 0);
+
+/** Someone gave them a reason to arm, and nobody has settled it yet. */
+export const isAngry = (t: Town): boolean => !!t.dealings?.refused || !!t.arms?.war || !!t.arms?.quiet;
+
+/** Soldiers they want: one in so many of them when angry, else only as many as their towers need guards. */
+export const soldiersWanted = (r: Rules, t: Town): number =>
+  Math.min(
+    Math.floor(t.people / r.config.soldiers.onePer),
+    isAngry(t) ? Infinity : t.buildings.filter((b) => b.type === TOWER && stands(b)).length,
+  );
+
+/** Food for some time ahead. */
+export const wellFed = (r: Rules, t: Town, days: number): boolean =>
+  t.hungry === 0 && food(r, t) * r.config.mealDays >= t.people * days;
+
+/** What arming adds to a goal: weapons come before everything while soldiers are missing, then what they are made from. 0 while they go short of food. */
+export function armsWant(r: Rules, t: Town, goal: Goal): number {
+  const { weapon, weight } = r.config.soldiers;
+  if (!isAngry(t)) return 0;
+  const isWeapon = goal.goods.includes(weapon);
+  if (!isWeapon && !goal.goods.some((g) => r.armsFrom.has(g))) return 0;
+  const missing = soldiersWanted(r, t) - soldiersOf(t) - stock(r, t, weapon);
+  if (missing <= 0 || !wellFed(r, t, r.config.soldiers.foodAhead)) return 0;
+  if (isWeapon) return weight;
+  return held(r, t, goal) < missing ? weight - 1 : 0;
+}
+
 /** How much they miss what a goal is for: 0 with enough in store, its whole weight with nothing. */
 export function want(r: Rules, t: Town, goal: Goal): number {
+  const arms = armsWant(r, t, goal);
+  if (arms > 0) return arms;
   const percent = taste(r, t, goal);
   const target = targetOf(r, t, goal);
   if (target <= 0) return 0;
@@ -236,15 +290,19 @@ export function assign(r: Rules, t: Town, ctx: Ctx): void {
   const { config } = r;
   const season = ctx.service('time').date().seasonName;
   const trade = lately(r, t, ctx);
-  let hands = Math.floor((t.people * config.handsPercent) / 100);
+  // Soldiers have stopped working, and a tower with one of them needs no guard.
+  let hands = Math.max(0, Math.floor((t.people * config.handsPercent) / 100) - soldiersOf(t));
+  const width = ctx.service('world').layers.widthTiles;
+  const manned = new Set((t.arms?.garrisons ?? []).filter((g) => g.hits.length > 0).map((g) => g.tile));
   const jobs: { b: Building; want: number; workers: number }[] = [];
   for (const b of t.buildings) {
     b.staff = 0;
+    if (b.lost !== undefined) continue;
     if (!stands(b)) {
       b.staff = Math.min(hands, config.builders);
       hands -= b.staff;
     } else if (b.type === TOWER) {
-      b.staff = Math.min(hands, 1);
+      b.staff = manned.has(b.row * width + b.col) ? 0 : Math.min(hands, 1);
       hands -= b.staff;
     } else {
       const craft = r.crafts.get(b.type);
@@ -330,7 +388,8 @@ export const room = (r: Rules, t: Town): number =>
 /** Dawn: they eat and heat, and some leave or come. */
 export function live(r: Rules, t: Town, ctx: Ctx): void {
   const { config } = r;
-  t.meal += t.people;
+  // An army eats what it took along.
+  t.meal += t.people - (t.arms?.armies ?? []).reduce((n, a) => n + a.hits.length, 0);
   let short = false;
   while (t.meal >= config.mealDays) {
     t.meal -= config.mealDays;

@@ -1,0 +1,371 @@
+import type { MilitarySnapshot, MilitaryState } from '@game/military';
+import type { RivalsSnapshot, RivalsState, Town } from '@game/rivals';
+import type { StoreroomService } from '@game/raiders';
+import type { ConfigLayer } from '@game/sim';
+import type { LandService, TerritorySnapshot } from '@game/territory';
+import type { TradeSnapshot } from '@game/trade';
+import type { WorldService } from '@game/world';
+import { describe, expect, it } from 'vitest';
+import { SimConsole } from '../console/simConsole';
+import { createGameSim, FOUND_AT_START } from './createGameSim';
+import { mapConfig, NORMAL_MAP, NORMAL_RULES, rulesConfig } from './mapSettings';
+import { SNAPSHOT_CLASSES } from './saveGame';
+
+const DAY = 600;
+type Tile = { col: number; row: number };
+
+function ask(c: SimConsole, line: string): unknown {
+  const r = c.exec(line);
+  if (!r.ok) throw new Error(`${line}: ${r.text}`);
+  return r.value;
+}
+const seen = (c: SimConsole) => c.sim.snapshot().modules['rivals'] as RivalsSnapshot;
+const town = (c: SimConsole): Town => c.sim.stateOf<RivalsState>('rivals').town!;
+const news = (c: SimConsole) => seen(c).news.filter((n) => n.war);
+const army = (c: SimConsole) => c.sim.snapshot().modules['military'] as MilitarySnapshot;
+const owner = (c: SimConsole, t: Tile) => (ask(c, `tile-owner ${t.col} ${t.row}`) as { owner: number }).owner;
+const today = (c: SimConsole) => Math.floor(c.sim.tick / DAY);
+const theirs = (c: SimConsole, good: string) =>
+  (ask(c, 'neighbours') as { goods: Record<string, number> }).goods[good] ?? 0;
+const soldiers = (c: SimConsole) => (ask(c, 'neighbours') as { soldiers: number }).soldiers;
+/** Units in all the player's stores. */
+const mine = (c: SimConsole, good: string): number =>
+  (c.sim as unknown as { services: Map<string, StoreroomService> }).services
+    .get('storerooms')!
+    .storerooms()
+    .reduce((n, x) => n + (x.held.find((h) => h.good === good)?.amount ?? 0), 0);
+const closed = (c: SimConsole) => (c.sim.snapshot().modules['trade'] as TradeSnapshot).partners![0]!.closed;
+function until(c: SimConsole, done: () => boolean, days: number): void {
+  for (let t = 0; t < days * DAY; t += 10) {
+    if (done()) return;
+    ask(c, 'step 10');
+  }
+  throw new Error('never happened');
+}
+
+/** Neighbours who neither work, eat nor leave, and buildings that stand at once. What happens is up to the soldiers. */
+function fresh(settings: ConfigLayer = {}): SimConsole {
+  const rules = rulesConfig({ ...NORMAL_RULES, neighbour: true, merchant: false, raiders: 'off' });
+  const still: ConfigLayer = {
+    population: { food: { depotMeals: false }, clothingGood: 'bricks', constructHouses: false },
+    production: { storesSpoil: false, construction: false },
+    logistics: { constructDepots: false },
+    outcome: { defeat: false },
+    trade: { constructHouses: false, founding: { buildTicks: 1 } },
+    territory: { hqRadius: 9, construct: false, guardMeals: false },
+    military: { construct: false, meals: false },
+    rivals: {
+      handsPercent: 0,
+      mealDays: 100_000,
+      heatPerHead: 0,
+      clothing: { good: '' },
+      goals: [
+        { goods: ['cloth'], perTen: 0, least: 200, weight: 100 },
+        { goods: ['bread'], perTen: 0, least: 0, weight: 1 },
+        { goods: ['weapons'], perTen: 0, least: 0, weight: 1 },
+      ],
+      wares: [],
+      war: { fromYear: 1 },
+      demandLeast: 12,
+      ...settings,
+    },
+  };
+  const { sim } = createGameSim(5, [], [mapConfig(NORMAL_MAP), rules, FOUND_AT_START, still]);
+  return new SimConsole(sim, { seed: 5 });
+}
+
+/** They have come. `men`: soldiers of theirs, at home. */
+function start(men = 0, settings: ConfigLayer = {}): { c: SimConsole; hq: Tile } {
+  const c = fresh(settings);
+  ask(c, 'step 10; neighbours-come');
+  until(c, () => !!town(c), 4);
+  const [hq] = ask(c, 'depots') as Tile[];
+  ask(c, `add-stock cloth -${mine(c, 'cloth')}; neighbours-stock bread 100; milestone military; step`);
+  if (men > 0) arm(c, men);
+  return { c, hq: hq! };
+}
+const home = (c: SimConsole) => {
+  const b = town(c).buildings[0]!;
+  return b.row * c.sim.stateOf<RivalsState>('rivals').width + b.col;
+};
+function arm(c: SimConsole, men: number): void {
+  town(c).people = Math.max(town(c).people, men * 5);
+  town(c).arms = {
+    garrisons: [{ tile: home(c), hits: new Array<number>(men).fill(0) }],
+    armies: [],
+    sieges: [],
+    nextId: 0,
+    trained: 0,
+  };
+}
+/** The player refused them a good: they may come for it. */
+function refused(c: SimConsole, good = 'cloth'): void {
+  const until = today(c) + 32;
+  const asked = { kind: 'goods' as const, good, amount: 12, resource: '', until };
+  town(c).dealings = { next: until, asked: 1, short: [], refused: asked, closed: until };
+}
+/** A depot beyond the headquarters' land with a tower of the player's beside it. */
+function outpost(c: SimConsole, hq: Tile, type: 'tower' | 'watchtower', men = 0): Tile {
+  const spot = (kind: string, near: Tile, far: number) =>
+    ask(c, `build-spot ${kind} ${near.col} ${near.row} ${far}`) as Tile;
+  const first = spot('building:guard-tower', { col: hq.col + 6, row: hq.row }, 3);
+  ask(c, `guard-tower ${first.col} ${first.row}; step 30`);
+  const depot = spot('depot', { col: hq.col + 10, row: hq.row }, 4);
+  ask(c, `depot ${depot.col} ${depot.row}; step 30`);
+  const kind = type === 'tower' ? 'guard-tower' : 'watchtower';
+  const at = spot(`building:${kind}`, { col: hq.col + 15, row: hq.row }, 4);
+  ask(c, `${kind} ${at.col} ${at.row}; step 30`);
+  if (men > 0) station(c, men);
+  return at;
+}
+/** Soldiers in the player's newest barracks or watchtower. */
+function station(c: SimConsole, men: number): void {
+  const s = c.sim.stateOf<MilitaryState>('military');
+  const post = s.posts.length - 1;
+  s.posts[post]!.wanted = men;
+  for (let k = 0; k < men; k++)
+    s.soldiers.push({ id: s.nextId++, post, clothed: 0, fed: 1, hungryDays: 0, hits: 0, heal: 0 });
+  ask(c, 'step 30');
+}
+
+describe('soldiers of the neighbours', () => {
+  it('are people of theirs with a weapon each: few in peace, one in five once they were refused', () => {
+    const { c } = start();
+    town(c).people = 30;
+    ask(c, `neighbours-stock weapons 10; step ${10 * DAY}`);
+    // No tower to stand in, no reason to arm.
+    expect(soldiers(c)).toBe(0);
+    refused(c);
+    ask(c, `step ${30 * DAY}`);
+    expect(town(c).people).toBe(30);
+    expect([soldiers(c), theirs(c, 'weapons')]).toEqual([6, 4]);
+    expect(seen(c).town!.buildings[0]!.soldiers).toEqual([0, 0, 0, 0, 0, 0]);
+  });
+});
+
+describe('a war', () => {
+  it('follows a refusal: they rob the store that holds it when no place gives it', () => {
+    const { c } = start(5);
+    refused(c);
+    ask(c, 'add-stock cloth 30');
+    until(c, () => news(c).length > 0, 20);
+    expect(news(c)[0]).toMatchObject({
+      kind: 'robbed',
+      war: { place: 'depot', dead: 0, killed: 0, goods: [{ good: 'cloth', amount: 24 }] },
+    });
+    until(c, () => !seen(c).town!.armies, 5);
+    expect([mine(c, 'cloth'), theirs(c, 'cloth')]).toEqual([6, 24]);
+    // Two went hungry for nothing: they ate on the way, and brought back the rest.
+    expect(theirs(c, 'bread')).toBeLessThan(100);
+    expect(theirs(c, 'bread')).toBeGreaterThan(94);
+    // It is settled, and quiet for a year.
+    expect(closed(c)).toBeUndefined();
+    ask(c, `add-stock cloth 30; step ${20 * DAY}`);
+    expect(news(c)).toHaveLength(1);
+  });
+
+  it('never comes without a cause, before its year, or when the place has as many defenders', () => {
+    const { c } = start(5);
+    ask(c, `add-stock cloth 11; step ${20 * DAY}`);
+    expect(news(c)).toEqual([]);
+    const early = start(5, { war: { fromYear: 4 } }).c;
+    refused(early);
+    ask(early, `add-stock cloth 30; step ${20 * DAY}`);
+    expect(town(early).arms!.war).toBeUndefined();
+    const { c: held, hq } = start(5);
+    refused(held);
+    const at = ask(held, `build-spot building:barracks ${hq.col} ${hq.row} 6`) as Tile;
+    ask(held, `barracks ${at.col} ${at.row}; step`);
+    station(held, 3);
+    ask(held, `add-stock cloth 30; step ${20 * DAY}`);
+    expect(news(held)).toEqual([]);
+  });
+
+  /** A tower of the player's over woods they were asked to leave alone. */
+  function overWoods(type: 'tower' | 'watchtower', men: number, held = 0) {
+    const { c, hq } = start(men);
+    const at = outpost(c, hq, type, held);
+    refused(c, 'logs');
+    Object.assign(town(c).dealings!.refused!, { kind: 'stop', resource: 'forest' });
+    return { c, at };
+  }
+
+  it('takes a tower for what its land gives: the land is theirs, and what stood on it falls to ruin', () => {
+    const { c, at } = overWoods('tower', 5);
+    until(c, () => news(c).length > 0, 20);
+    expect(news(c)[0]).toMatchObject({ kind: 'lost', war: { place: 'guard-tower', dead: 0, killed: 0 } });
+    ask(c, 'step 10');
+    expect(owner(c, at)).toBe(2);
+    expect(seen(c).town!.buildings.find((b) => b.col === at.col && b.row === at.row)).toMatchObject({
+      type: 'guard-tower',
+      built: 100,
+      soldiers: [0, 0],
+    });
+    expect((c.sim.snapshot().modules['territory'] as TerritorySnapshot).towers).toHaveLength(1);
+    expect(town(c).arms!.war).toBeUndefined();
+  });
+
+  it('is fought at a watchtower: whoever defends it stops the clock, and it holds or falls with them', () => {
+    const outcomes = [5, 14].map((men) => {
+      const { c, at } = overWoods('watchtower', men, 2);
+      const people = town(c).people;
+      if (men === 5) {
+        // More come than defend it when they set out: the rest are there before them.
+        until(c, () => !!seen(c).town!.armies, 40);
+        station(c, 2);
+      }
+      until(c, () => news(c).length > 0, 40);
+      const [n] = news(c);
+      ask(c, 'step 10');
+      expect(people - town(c).people).toBe(n!.war!.dead);
+      expect(owner(c, at)).toBe(n!.kind === 'lost' ? 2 : 1);
+      return n!;
+    });
+    expect(outcomes.map((n) => n.kind)).toEqual(['held', 'lost']);
+    expect(outcomes[1]!.war!.killed).toBeGreaterThan(0);
+  });
+
+  it('takes a trading post with what they can carry; its people lose their homes', () => {
+    const { c, hq } = start(5);
+    ask(c, 'milestone rank-hamlet; step');
+    const house = ask(c, `build-spot building:trade-house ${hq.col + 3} ${hq.row} 6`) as Tile;
+    ask(c, `trade-house ${house.col} ${house.row}`);
+    for (const g of ['planks 30', 'stone 12', 'bricks 6', 'wooden-tools 6', 'bread 60', 'firewood 20'])
+      ask(c, `add-stock ${g}`);
+    ask(c, `step ${2 * DAY}`);
+    const near = { col: hq.col + 30, row: hq.row };
+    const at = ask(c, `build-spot depot:trading-post ${near.col} ${near.row} 12`) as Tile;
+    ask(c, `found-post 0 ${at.col} ${at.row}`);
+    const depots = () => ask(c, 'depots') as (Tile & { network: number })[];
+    until(c, () => depots().length > 1, 12);
+    ask(c, `add-stock cloth 40 ${depots()[1]!.network}; step`);
+    refused(c);
+    until(c, () => news(c).length > 0, 20);
+    expect(news(c)[0]).toMatchObject({ kind: 'lost', war: { place: 'trading-post' } });
+    // What they came for first, then the rest of what three can carry.
+    const goods = news(c)[0]!.war!.goods!;
+    expect(goods[0]).toEqual({ good: 'cloth', amount: 12 });
+    expect(goods.reduce((n, g) => n + g.amount, 0)).toBe(24);
+    ask(c, 'step 10');
+    expect(depots()).toHaveLength(1);
+    expect((c.sim.snapshot().modules['trade'] as TradeSnapshot).houses).toHaveLength(1);
+    expect(owner(c, at)).toBe(2);
+    until(c, () => !seen(c).town!.armies, 5);
+    expect([mine(c, 'cloth'), theirs(c, 'cloth')]).toEqual([0, 12]);
+  }, 30_000);
+});
+
+describe('an attack by the player', () => {
+  /** A tower of theirs with `held` soldiers, and `men` soldiers of the player's in a barracks. */
+  function ready(men: number, held: number, atHome = 0) {
+    const { c, hq } = start(atHome);
+    const { services } = c.sim as unknown as { services: Map<string, LandService> };
+    const at = ask(c, `build-spot building:barracks ${hq.col} ${hq.row} 6`) as Tile;
+    ask(c, `barracks ${at.col} ${at.row}; step`);
+    station(c, men);
+    const world = services.get('world') as unknown as WorldService;
+    const base = town(c).buildings[0]!;
+    // On the edge of their land that faces the player.
+    const dx = Math.sign(hq.col - base.col);
+    let spot: Tile | null = null;
+    for (let k = 10; k > 4 && !spot; k--)
+      for (let dy = -6; dy <= 6 && !spot; dy++) {
+        const t = { col: base.col + dx * k, row: base.row + dy };
+        if (world.othersCanBuild(t.col, t.row, 'building', 'guard-tower') === null) spot = t;
+      }
+    world.occupy(spot!.col, spot!.row);
+    const { width } = c.sim.stateOf<RivalsState>('rivals');
+    town(c).buildings.push({
+      type: 'guard-tower',
+      ...spot!,
+      toBuild: 0,
+      staff: 0,
+      work: 0,
+      part: 0,
+      idle: 0,
+    });
+    services.get('land')!.stake(2, spot!.col, spot!.row, 9);
+    const tile = spot!.row * width + spot!.col;
+    if (held > 0) {
+      if (atHome === 0) arm(c, 0);
+      town(c).arms!.garrisons.push({ tile, hits: new Array<number>(held).fill(0) });
+    }
+    const ids = army(c).men.map((x) => x.id);
+    return { c, hq, tower: spot!, ids, go: `attack-neighbours ${spot!.col} ${spot!.row} ${ids.join(' ')}` };
+  }
+
+  it('ends trade at once, and wins a watchtower with those who took it', () => {
+    const { c, tower, go, ids } = ready(4, 0);
+    ask(c, `${go}; step`);
+    expect(closed(c)).toBe(true);
+    until(c, () => news(c).length > 0, 12);
+    expect(news(c)[0]).toMatchObject({ kind: 'won', war: { dead: 0, killed: 0 } });
+    ask(c, 'step 30');
+    expect(owner(c, tower)).toBe(1);
+    const post = army(c).posts.find((p) => p.type === 'watchtower')!;
+    expect(post).toMatchObject({ ...tower, built: true, soldiers: 4, holding: true });
+    expect(army(c).men.map((x) => x.id)).toEqual(ids);
+    expect(town(c).buildings.some((b) => b.col === tower.col && b.row === tower.row)).toBe(false);
+    // A year without a fight, and it is over.
+    ask(c, `step ${31 * DAY}`);
+    expect(closed(c)).toBe(true);
+    ask(c, `step ${2 * DAY}`);
+    expect(closed(c)).toBeUndefined();
+  });
+
+  it('is fought off by enough of them, with help from their home; passing by is no attack', () => {
+    const { c, tower, go, ids } = ready(2, 1, 8);
+    const people = town(c).people;
+    ask(c, `move-soldiers ${tower.col} ${tower.row} ${ids.join(' ')}; step ${3 * DAY}`);
+    expect(town(c).arms!.war).toBeUndefined();
+    expect(army(c).soldiers).toBe(2);
+    ask(c, go);
+    until(c, () => news(c).length > 0, 12);
+    expect(news(c)[0]).toMatchObject({ kind: 'stood', war: { killed: 2 } });
+    expect(army(c).soldiers).toBe(0);
+    expect(people - town(c).people).toBe(news(c)[0]!.war!.dead);
+    // They have the weapons of the fallen.
+    ask(c, 'step 20');
+    expect(theirs(c, 'weapons')).toBe(2);
+    // And come for something of the player's, with no quiet year in between.
+    expect(town(c).arms!.quiet).toBeUndefined();
+  });
+
+  it('is answered: they take their tower back', () => {
+    const { c, tower, go } = ready(3, 0, 7);
+    // Everyone at home stays there: nobody comes to help this time.
+    town(c).arms!.garrisons[0]!.hits = [0, 0];
+    ask(c, go);
+    until(c, () => news(c).length > 0, 12);
+    town(c).arms!.garrisons.find((g) => g.tile === home(c))!.hits = new Array<number>(14).fill(0);
+    until(c, () => news(c).length > 1, 20);
+    expect(news(c)[1]).toMatchObject({ kind: 'lost', war: { place: 'watchtower', killed: 3 } });
+    ask(c, 'step 10');
+    expect(owner(c, tower)).toBe(2);
+    expect(town(c).arms!.war).toBeUndefined();
+    expect(closed(c)).toBeUndefined();
+  });
+
+  it('goes on the same from a save on the march and in the fight, and ends when they leave', () => {
+    const { c, go } = ready(4, 2, 6);
+    const copy = () => {
+      const again = fresh();
+      again.sim.loadState(JSON.parse(JSON.stringify(c.sim.saveState(SNAPSHOT_CLASSES))), SNAPSHOT_CLASSES);
+      expect(again.sim.hash()).toBe(c.sim.hash());
+      return again;
+    };
+    ask(c, `${go}; step 200`);
+    const march = copy();
+    until(c, () => seen(c).town!.buildings.some((b) => b.fighting), 12);
+    ask(c, 'step 7');
+    const fight = copy();
+    const end = c.sim.tick + 3 * DAY;
+    for (const x of [c, march, fight]) ask(x, `step ${end - x.sim.tick}`);
+    expect([march.sim.hash(), fight.sim.hash()]).toEqual([c.sim.hash(), c.sim.hash()]);
+    // Everyone gone in the middle of it.
+    town(march).people = 1;
+    ask(march, `step ${2 * DAY}`);
+    expect(seen(march).town).toBeUndefined();
+    expect(army(march).men.every((x) => !x.fighting)).toBe(true);
+  });
+});
