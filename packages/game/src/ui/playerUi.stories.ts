@@ -288,7 +288,7 @@ const hud = stories(
         const war = { place: 'guard-tower', dead: 2, killed: 1 };
         d.push((m) => (m.rivals.news = [{ seq: 1, day: 100, kind: 'lost', col: 60, row: 60, war }]));
         await d.settle();
-        d.click('#ui-bottom button[title*="essage"]');
+        d.key('KeyH');
       },
       { patch: neighboursNear, notes: 'What was lost and who fell. Not whether they will come again.' },
     ),
