@@ -18,6 +18,7 @@ import {
   setOut,
   tripOf,
   wayTo,
+  type Above,
   type AbroadNews,
   type PartnerSnapshot,
 } from './abroad';
@@ -373,6 +374,15 @@ function dropOrder(s: TradeState, ctx: Ctx, o: number): void {
 
 /** `dropOrder` for the deals with other people. */
 const dropping = (s: TradeState, ctx: Ctx) => (o: number) => dropOrder(s, ctx, o);
+
+/** What a network could pay other people with. */
+const aboveKeep =
+  (s: TradeState, ctx: Ctx): Above =>
+  (n, good) => {
+    const g = s.goodIndex.get(good);
+    const promised = g === undefined ? 0 : outgoing(s, ctx, n, g);
+    return net(ctx).stock(n, good) - promised - ctx.service('stockLines').line(n, good).min;
+  };
 
 /** The importer is gone: what lies ready goes back to the supplier's network, what is still on its way follows. */
 function cancelOrder(s: TradeState, ctx: Ctx, o: number): void {
@@ -750,12 +760,7 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
     if (ctx.tick % ctx.config.planEvery === 0) {
       staff(s, ctx);
       plan(s, ctx);
-      const above = (n: number, good: string) => {
-        const g = s.goodIndex.get(good);
-        const promised = g === undefined ? 0 : outgoing(s, ctx, n, g);
-        return net(ctx).stock(n, good) - promised - ctx.service('stockLines').line(n, good).min;
-      };
-      planAbroad(s, ctx, above, dropping(s, ctx));
+      planAbroad(s, ctx, aboveKeep(s, ctx), dropping(s, ctx));
     }
     dispatch(s, ctx);
     move(s, ctx);
@@ -1039,7 +1044,7 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
   queries: {
     partners: {
       help: 'Other people to trade with: what they sell and want, what a load costs, your orders and agreements',
-      run: (s, args, ctx) => (maxArgs(args, 0), partnerSnapshots(s, ctx)),
+      run: (s, args, ctx) => (maxArgs(args, 0), partnerSnapshots(s, ctx, aboveKeep(s, ctx))),
     },
     'trade-houses': {
       help: 'List trade houses: place, network, priority, caravans, links, goods left on the doorstep',
@@ -1173,7 +1178,7 @@ export const tradeModule = defineModule<TradeState, TradeConfig>({
     for (let b = 0; b < s.bSite.length; b++)
       if (s.bSite[b]! >= 0) building.push({ col: s.bCol[b]!, row: s.bRow[b]! });
     const founding = foundingInfo(ctx);
-    const partners = partnerSnapshots(s, ctx);
+    const partners = partnerSnapshots(s, ctx, aboveKeep(s, ctx));
     return {
       houses: houseSnapshots(s, ctx),
       ...(s.parties ? { parties: partySnapshots(s, ctx) } : {}),

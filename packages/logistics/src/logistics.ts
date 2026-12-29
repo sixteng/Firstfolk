@@ -3026,6 +3026,11 @@ export interface LogisticsSnapshot {
   first?: FirstSnapshot;
   /** Buildings and sites in a depot's area that porters can't walk to: col, row pairs. */
   cutOff?: number[];
+  /**
+   * Depots that want porters and have none while goods in their area wait to
+   * be brought or fetched: `sites` are the buildings and sites there, as col, row pairs.
+   */
+  unmanned?: { depot: number; sites: number[] }[];
 }
 
 /** The First switch: what is marked, and which porters were lent for it. */
@@ -3060,6 +3065,29 @@ export interface SiteWait {
   stock?: number;
   /** With `busy`: units the area's porters bring before these: older requests, or only First ones if it is First. */
   ahead?: number;
+}
+
+/** Depots without the porters they want, whose area has work for them. */
+function unmanned(s: LogisticsState, ctx: Ctx): NonNullable<LogisticsSnapshot['unmanned']> {
+  const out: NonNullable<LogisticsSnapshot['unmanned']> = [];
+  for (const d of liveAreas(s, ctx)) {
+    const group = groupOf(s, d);
+    if (staffOf(s, d) > 0 || group.some((e) => s.dGranted[e]! > 0) || !group.some((e) => s.dWanted[e]! > 0))
+      continue;
+    const sites: number[] = [];
+    const waiting = new Set<number>();
+    s.rSite.forEach((site, i) => s.rOpen[i]! > 0 && waiting.add(site));
+    let work = false;
+    for (let site = 0; site < s.sCol.length; site++) {
+      if (!s.sAlive[site] || s.sDepot[site] !== d || halted(s, site)) continue;
+      // Porters couldn't walk there either way.
+      if (site !== s.dSite[d] && (s.fields[d]?.costAt(s.sCol[site]!, s.sRow[site]!) ?? -1) < 0) continue;
+      if (s.sAlive[site] === 1) sites.push(s.sCol[site]!, s.sRow[site]!);
+      work ||= waiting.has(site) || sum(s.sPile[site]) > 0;
+    }
+    if (work) out.push({ depot: d, sites });
+  }
+  return out;
 }
 
 /** What a site still waits for, one entry per good and reason, in the order it was asked for. */
@@ -4480,6 +4508,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
       keeps: Object.fromEntries((s.fresh?.keeps ?? []).flatMap((n, g) => (n > 0 ? [[s.goods[g]!, n]] : []))),
       piles: Int32Array.from(piles),
       cutOff: cutOffSites(s, ctx).flatMap((site) => [s.sCol[site]!, s.sRow[site]!]),
+      unmanned: unmanned(s, ctx),
       upgradeNeeds: ctx.config.upgradeMilestones.map((_, level) => levelWaitsFor(s, ctx, level) ?? ''),
       first: {
         max: ctx.config.firstMax,

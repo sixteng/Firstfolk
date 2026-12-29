@@ -162,6 +162,37 @@ describe('trade with the neighbours', () => {
     until(c, () => caravans(c).length > 0);
   }, 30_000);
 
+  it('says what each order waits for, and keeps it until it is stopped', () => {
+    const c = start();
+    const network = trade(c).houses[0]!.network;
+    const wait = () => them(c).orders[0]?.wait;
+    ask(c, `add-stock bread ${40 - stock(c, 'bread')}; line bread 38 200 ${network} to-nothing`);
+    ask(c, 'barter 0 stone bread -1; step 30');
+    // A load is 6 bread, and 2 are above Keep.
+    expect(wait()).toEqual({ why: 'keep', short: 4 });
+    ask(c, `line bread 0 200 ${network} to-nothing; step 30`);
+    expect(wait()).toEqual({ why: 'carrier' });
+    give(c, { bread: 60 });
+    expect(wait()).toEqual({ why: 'unwanted' });
+    give(c, { bread: 0, stone: 0 });
+    expect(wait()).toEqual({ why: 'unsold' });
+    // They shut their door: the payment goes back, the order stays, and goes on afterwards.
+    give(c, { stone: 50 });
+    until(
+      c,
+      () => caravans(c).length === 0 && (ask(c, 'trade-orders') as { gathered: number }[])[0]!.gathered > 0,
+    );
+    town(c).dealings = { next: 1_000, asked: 0, short: [], closed: Math.floor(c.sim.tick / DAY) + 3 };
+    ask(c, 'step 120');
+    expect(ask(c, 'trade-orders')).toEqual([]);
+    expect(them(c)).toMatchObject({ closed: true, orders: [{ left: -1 }] });
+    expect(wait()).toBeUndefined();
+    until(c, () => !them(c).closed);
+    until(c, () => caravans(c).length > 0);
+    ask(c, 'barter 0 stone bread 0; step 1');
+    expect(them(c).orders).toEqual([]);
+  }, 30_000);
+
   it('brings the payment home when they have nothing left to give, or give less', () => {
     for (const left of [20, 21]) {
       const c = start();

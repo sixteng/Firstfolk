@@ -1,4 +1,4 @@
-import type { AbroadNews, PartnerSnapshot } from '@game/trade';
+import type { AbroadNews, LoadWait, PartnerSnapshot } from '@game/trade';
 import type { AlertItem } from './alertList';
 import { el } from './dom';
 
@@ -53,6 +53,20 @@ export const barterLine = (d: { house: number; sell: string; pay: string }): str
 
 export const loadsText = (n: number): string => (n < 0 ? 'until stopped' : n === 1 ? '1 load' : `${n} loads`);
 
+/** What the next load waits for. That there is a shortage, not how to end it. */
+export function loadWaitText(w: LoadWait, pay: string): string {
+  switch (w.why) {
+    case 'keep':
+      return `Waiting for ${w.short} ${pay} above Keep`;
+    case 'carrier':
+      return 'Waiting for a porter or caravan';
+    case 'unwanted':
+      return 'They don’t want this now';
+    case 'unsold':
+      return 'They don’t sell this now';
+  }
+}
+
 export interface NeighboursHelpers {
   row(label: string, ...value: (Node | string)[]): HTMLElement;
   goodAmount(good: string, amount: number | string): HTMLElement;
@@ -90,6 +104,8 @@ export function neighboursBody(p: PartnerSnapshot, h: NeighboursHelpers): Node[]
     ...(d.onTheWay > 0 ? [el('span', { class: 'dim' }, `${d.onTheWay} on the way`)] : []),
     ...(d.noWay ? [el('span', { class: 'warn' }, 'No way there')] : []),
   ];
+  const waits = (d: { pay: string; wait?: LoadWait }): Node[] =>
+    d.wait ? [el('div', { class: 'dim' }, loadWaitText(d.wait, h.goodName(d.pay)))] : [];
 
   const out: Node[] = [];
   if (h.demand) {
@@ -109,7 +125,33 @@ export function neighboursBody(p: PartnerSnapshot, h: NeighboursHelpers): Node[]
       ),
     );
   }
-  if (p.closed) return [...out, el('div', { class: 'dim' }, 'They don’t trade with you.')];
+  /** Every order until the player stops it, while they don't trade too. */
+  const orders = (): Node[] => {
+    const shown = p.orders.filter((o) => h.wished(barterLine(o), o.left) !== 0);
+    return [
+      ...(shown.length > 0 ? [el('h3', {}, 'Your orders')] : []),
+      ...shown.map((o) => {
+        const line = barterLine(o);
+        return el(
+          'div',
+          { class: 'barter-order' },
+          el(
+            'span',
+            {},
+            `${h.goodName(o.sell)} for ${h.goodName(o.pay)}: ${loadsText(h.wished(line, o.left))}${from(o.house)}`,
+            ...waits(o),
+          ),
+          el(
+            'span',
+            { class: 'set' },
+            ...state(o),
+            small('Stop', 'No more loads', () => h.order(line, 0)),
+          ),
+        );
+      }),
+    ];
+  };
+  if (p.closed) return [...out, el('div', { class: 'dim' }, 'They don’t trade with you.'), ...orders()];
   out.push(el('h3', {}, 'They sell'));
   const nothing = () => el('div', { class: 'dim' }, 'Nothing now');
   if (p.sells.length === 0 || p.wants.length === 0)
@@ -218,28 +260,7 @@ export function neighboursBody(p: PartnerSnapshot, h: NeighboursHelpers): Node[]
   }
   if (p.sour) out.push(el('div', { class: 'dim' }, 'They make no new agreements with you for now.'));
 
-  const shown = p.orders.filter((o) => h.wished(barterLine(o), o.left) !== 0);
-  if (shown.length > 0) out.push(el('h3', {}, 'Your orders'));
-  for (const o of shown) {
-    const line = barterLine(o);
-    out.push(
-      el(
-        'div',
-        { class: 'barter-order' },
-        el(
-          'span',
-          {},
-          `${h.goodName(o.sell)} for ${h.goodName(o.pay)}: ${loadsText(h.wished(line, o.left))}${from(o.house)}`,
-        ),
-        el(
-          'span',
-          { class: 'set' },
-          ...state(o),
-          small('Stop', 'No more loads', () => h.order(line, 0)),
-        ),
-      ),
-    );
-  }
+  out.push(...orders());
   if (p.agreements.length > 0) out.push(el('h3', {}, 'Agreements'));
   for (const a of p.agreements)
     out.push(
@@ -254,6 +275,7 @@ export function neighboursBody(p: PartnerSnapshot, h: NeighboursHelpers): Node[]
           ...(a.missed > 0
             ? [el('span', { class: 'warn' }, ` ${a.missed} ${a.missed === 1 ? 'season' : 'seasons'} missed`)]
             : []),
+          ...waits(a),
         ),
         el(
           'span',

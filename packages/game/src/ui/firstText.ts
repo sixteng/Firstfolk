@@ -91,7 +91,8 @@ export const firstAlerts = (
   show: (depot: number) => void,
 ): AlertItem[] =>
   (first?.left ?? []).map((id) => ({
-    id: `first-left-${id}`,
+    // The same line as `unmannedAlerts`: one depot is told of once.
+    id: `no-porters-${id}`,
     text: `${nameOf(depots, id)} has no porters`,
     detail: 'Its buildings still wait for goods.',
     severity: 'warn',

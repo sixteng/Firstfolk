@@ -1,6 +1,6 @@
 import './interfaces';
 
-export type { Abroad, AbroadNews, Deal, PartnerSnapshot, Terms, Trip } from './abroad';
+export type { Abroad, AbroadNews, Deal, LoadWait, PartnerSnapshot, Terms, Trip } from './abroad';
 export {
   TRADE_DEFAULTS,
   type AbroadConfig,

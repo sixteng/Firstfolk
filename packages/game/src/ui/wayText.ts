@@ -1,5 +1,6 @@
-import type { Way } from '@game/logistics';
+import type { LogisticsSnapshot, Way } from '@game/logistics';
 import type { AlertItem } from './alertList';
+import { depotName } from './kinds';
 
 /**
  * Ways that are closed or long, in words: what porters can't walk to, or walk
@@ -56,3 +57,29 @@ export const cutOffAlerts = (tiles: readonly At[], show: () => void): AlertItem[
 
 /** On the panel, and the minimap's pin, of a building (or a depot with porters of its own) that is cut off. */
 export const CUT_OFF = 'Cut off: the way from the rest of the town is blocked';
+
+type Logistics = Pick<LogisticsSnapshot, 'unmanned' | 'first'> & {
+  depots: readonly { id: number; hq: boolean; type?: string }[];
+};
+const noPorters = (l: Logistics, id: number): string => {
+  const d = l.depots.find((x) => x.id === id);
+  return `${d ? depotName(d) : 'A depot'} has no porters`;
+};
+
+/** Depots that want porters and have none while goods wait there. Those First left empty have their own line. */
+export const unmannedAlerts = (l: Logistics | undefined, show: (depot: number) => void): AlertItem[] =>
+  (l?.unmanned ?? [])
+    .filter((u) => !l!.first?.left.includes(u.depot))
+    .map(({ depot }) => ({
+      id: `no-porters-${depot}`,
+      text: noPorters(l!, depot),
+      severity: 'warn',
+      actionLabel: 'Show the depot',
+      action: () => show(depot),
+    }));
+
+/** The same on the panel of a building in that depot's area; null anywhere else. */
+export function unmannedText(l: Logistics | undefined, at: At): string | null {
+  const u = l?.unmanned?.find((x) => cutOffTiles(x.sites).some((t) => t.col === at.col && t.row === at.row));
+  return u ? noPorters(l!, u.depot) : null;
+}

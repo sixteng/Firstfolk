@@ -162,7 +162,39 @@ function neighboursNear(m: UiModules): void {
       ],
       sour: false,
       mostLoads: 20,
-      orders: [{ id: 1, house, sell: 'stone', pay: 'bread', left: 3, onTheWay: 1, noWay: false }],
+      orders: [
+        { id: 1, house, sell: 'stone', pay: 'bread', left: 3, onTheWay: 1, noWay: false },
+        {
+          id: 3,
+          house,
+          sell: 'stone',
+          pay: 'planks',
+          left: 2,
+          onTheWay: 0,
+          noWay: false,
+          wait: { why: 'keep', short: 4 },
+        },
+        {
+          id: 4,
+          house,
+          sell: 'stone',
+          pay: 'tools',
+          left: -1,
+          onTheWay: 0,
+          noWay: false,
+          wait: { why: 'carrier' },
+        },
+        {
+          id: 5,
+          house,
+          sell: 'stone',
+          pay: 'cloth',
+          left: 1,
+          onTheWay: 0,
+          noWay: false,
+          wait: { why: 'unwanted' },
+        },
+      ],
       agreements: [
         {
           id: 2,
@@ -263,6 +295,75 @@ const hud = stories(
         notes:
           'The alert and the panel say what, how much and until when, with Pay and Refuse. Pay is off while the headquarters has too little. Nothing on why, or on what a refusal leads to.',
       },
+    ),
+    ui(
+      'A demand in the messages, once',
+      async (d) => {
+        const asked = { kind: 'goods' as const, good: 'cloth', amount: 12 };
+        d.push((m) => {
+          m.rivals.news = [
+            {
+              seq: 1,
+              day: Math.floor(m.time.tick / m.time.ticksPerDay),
+              kind: 'demand',
+              col: 60,
+              row: 60,
+              asked,
+            },
+          ];
+          m.rivals.town!.demand = { ...asked, buildings: [], daysLeft: 8, have: 9 };
+        });
+        await d.settle();
+        d.key('KeyH');
+      },
+      {
+        patch: neighboursNear,
+        notes: 'The alert tells of it, with Pay and Refuse. The messages have it once.',
+      },
+    ),
+    ui(
+      'The neighbours trade again a season after they robbed a depot',
+      async (d) => {
+        const goods = [{ good: 'cloth', amount: 24 }];
+        const at = { col: 60, row: 60 };
+        d.push((m) => {
+          m.rivals.news = [
+            { seq: 1, day: 100, kind: 'robbed', ...at, war: { place: 'depot', dead: 0, killed: 1, goods } },
+            { seq: 2, day: 108, kind: 'trading', ...at },
+          ];
+        });
+        await d.settle();
+        d.key('KeyH');
+      },
+      { patch: neighboursNear, notes: 'Eight days lie between the two.' },
+    ),
+    ui(
+      'The neighbours don’t trade, and orders stand',
+      async (d) => {
+        const { col, row } = must(d.modules.rivals.town, 'neighbours');
+        d.push((m) => {
+          const p = m.trade.partners![0]!;
+          Object.assign(p, { closed: true, sells: [], wants: [], rates: [], terms: [], agreements: [] });
+          p.orders = p.orders.map(({ wait: _, ...o }) => ({ ...o, onTheWay: 0 }));
+        });
+        d.clickTile(col, row);
+        await d.settle();
+      },
+      { patch: neighboursNear, notes: 'Orders stay until the player stops them, and go on when trade does.' },
+    ),
+    ui(
+      'A depot without porters',
+      async (d) => {
+        const b = d.modules.production.buildings.find((x) => x.construction === undefined)!;
+        d.push((m) => {
+          const depot = m.logistics.depots.find((x) => !x.hq) ?? m.logistics.depots[0]!;
+          Object.assign(depot, { staff: 0, granted: 0 });
+          m.logistics.unmanned = [{ depot: depot.id, sites: [b.col, b.row] }];
+        });
+        d.clickTile(b.col, b.row);
+        await d.settle();
+      },
+      { notes: 'The alert names the depot, a click shows it. Buildings in its area say the same.' },
     ),
     ui(
       'The neighbours’ soldiers at a watchtower',

@@ -94,6 +94,18 @@ export interface Abroad {
   sour: { with: string; until: number }[];
 }
 
+/**
+ * What the next load of an order or agreement waits for:
+ * - `keep`: `short` more units of its payment above the network's Keep;
+ * - `carrier`: a porter to bring the payment, or a caravan to take it;
+ * - `unwanted`: they want no more of the payment now;
+ * - `unsold`: they have none of the good for sale now.
+ */
+export interface LoadWait {
+  why: 'keep' | 'carrier' | 'unwanted' | 'unsold';
+  short?: number;
+}
+
 interface Load {
   get: number;
   give: number;
@@ -122,6 +134,8 @@ export interface PartnerSnapshot {
     left: number;
     onTheWay: number;
     noWay: boolean;
+    /** Left out when no load is to leave, there is no way, or they don't trade at all. */
+    wait?: LoadWait;
   }[];
   agreements: ({
     id: number;
@@ -130,6 +144,7 @@ export interface PartnerSnapshot {
     pay: string;
     onTheWay: number;
     noWay: boolean;
+    wait?: LoadWait;
   } & Omit<Terms, 'first'>)[];
 }
 
@@ -255,18 +270,19 @@ function endAgreement(s: TradeState, ctx: Ctx, d: Deal, why: AbroadNews['why'], 
   ];
 }
 
+/** Units of a good a network has above its Keep and what it has promised. */
+export type Above = (network: number, good: string) => number;
+
 /** Order the payment for the next load of each deal: one at a time, and only from stock above Keep. */
-export function planAbroad(
-  s: TradeState,
-  ctx: Ctx,
-  above: (network: number, good: string) => number,
-  drop: DropOrder,
-): void {
+export function planAbroad(s: TradeState, ctx: Ctx, above: Above, drop: DropOrder): void {
   for (const d of [...(s.abroad?.deals ?? [])]) {
     const m = marketOf(s, d.with);
     if (!m) {
-      if (d.terms) endAgreement(s, ctx, d, partnerOf(s, d.with)?.door() ? 'closed' : 'gone', drop);
-      else endDeal(s, d, drop);
+      const there = partnerOf(s, d.with)?.door();
+      if (d.terms) endAgreement(s, ctx, d, there ? 'closed' : 'gone', drop);
+      else if (!there) endDeal(s, d, drop);
+      // The order stands until the player stops it: it goes on once they trade again.
+      else if (orderOf(s, d) >= 0) drop(orderOf(s, d));
       continue;
     }
     const n = networkOf(s, ctx, d.house);
@@ -483,7 +499,26 @@ export function breakOff(s: TradeState, ctx: Ctx, id: unknown, drop: DropOrder):
 
 // --- Views ----------------------------------------------------------------------------
 
-export function partnerSnapshots(s: TradeState, ctx: Ctx): PartnerSnapshot[] {
+/** Why the next load of a deal has not left. Undefined: there is none to leave, or no way. */
+function waitOf(s: TradeState, ctx: Ctx, d: Deal, m: Market, above: Above): LoadWait | undefined {
+  if (toGo(s, d) < 1 || d.again > 0) return undefined;
+  const load = fullLoad(s, ctx, d, m);
+  if (!load) {
+    const sold = m.sells.some((x) => x.good === d.sell && x.amount > spoken(s, d.with, d.sell, 'sell'));
+    return { why: sold ? 'unwanted' : 'unsold' };
+  }
+  const o = orderOf(s, d);
+  const since = o < 0 ? -1 : (s.oReady?.[o] ?? -1);
+  const waited = since >= 0 && ctx.tick - since >= ctx.config.caravan.waitTicks;
+  if (o >= 0 && s.oGathered[o]! > 0 && readyLoad(s, ctx, d, s.oGathered[o]!, waited))
+    return { why: 'carrier' };
+  const n = networkOf(s, ctx, d.house);
+  const spare = n < 0 ? 0 : Math.max(0, above(n, d.pay));
+  const short = load.give - (o < 0 ? 0 : s.oAmount[o]!) - spare;
+  return short > 0 ? { why: 'keep', short } : { why: 'carrier' };
+}
+
+export function partnerSnapshots(s: TradeState, ctx: Ctx, above: Above): PartnerSnapshot[] {
   const out: PartnerSnapshot[] = [];
   for (const { id } of partners.get(s) ?? []) {
     const p = partnerOf(s, id)!;
@@ -505,14 +540,18 @@ export function partnerSnapshots(s: TradeState, ctx: Ctx): PartnerSnapshot[] {
         if (offer) terms.push({ sell, pay, ...offer });
       }
     const mine = (s.abroad?.deals ?? []).filter((d) => d.with === id);
-    const common = (d: Deal) => ({
-      id: d.id,
-      house: d.house,
-      sell: d.sell,
-      pay: d.pay,
-      onTheWay: underway(s, d),
-      noWay: d.again > 0,
-    });
+    const common = (d: Deal) => {
+      const wait = closed ? undefined : waitOf(s, ctx, d, m, above);
+      return {
+        id: d.id,
+        house: d.house,
+        sell: d.sell,
+        pay: d.pay,
+        onTheWay: underway(s, d),
+        noWay: d.again > 0,
+        ...(wait ? { wait } : {}),
+      };
+    };
     out.push({
       id,
       sells: open(m.sells, 'sell'),

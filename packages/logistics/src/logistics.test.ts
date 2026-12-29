@@ -856,6 +856,30 @@ describe('logistics', () => {
     expect(sim.query('site-waits', ['5', '5'])).toEqual([]);
   });
 
+  it('says which depots want porters and have none while goods wait there', () => {
+    const sim = makeSim({ logistics: { startStock: [] } });
+    for (const col of [20, 33]) command(sim, 'logistics/placeDepot', { col, row: 30 });
+    run(sim, 1);
+    command(sim, 'logistics/setPorters', { depot: 1, count: 0 });
+    run(sim, 2);
+    const unmanned = () => (sim.snapshot().modules['logistics'] as LogisticsSnapshot).unmanned;
+    const { net } = p(sim);
+    const site = net.addSite(36, 31);
+    net.request(site, 'ore', 1);
+    // None wanted: that is the player's choice.
+    expect(unmanned()).toEqual([]);
+    log(sim).dWanted[1] = 1;
+    expect(unmanned()).toEqual([{ depot: 1, sites: [33, 30, 36, 31] }]);
+    // Nothing asked for: no news, until something lies there to fetch.
+    net.withdraw!(site, 'ore', 1);
+    expect(unmanned()).toEqual([]);
+    net.offer(site, 'ore', 1);
+    expect(unmanned()).toHaveLength(1);
+    p(sim).porters(log(sim).dSite[1]!, 1);
+    run(sim, 2);
+    expect(unmanned()).toEqual([]);
+  });
+
   it('says when a site got walled in, so porters can’t walk to it (site-waits)', () => {
     const sim = makeSim({ world: { cliffStep: 4 }, logistics: { startStock: [] } });
     command(sim, 'logistics/placeDepot', { col: 30, row: 30 });

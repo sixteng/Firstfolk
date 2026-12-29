@@ -159,9 +159,15 @@ describe('a war', () => {
     // Two went hungry for nothing: they ate on the way, and brought back the rest.
     expect(theirs(c, 'bread')).toBeLessThan(100);
     expect(theirs(c, 'bread')).toBeGreaterThan(94);
-    // It is settled, and quiet for a year.
-    expect(closed(c)).toBeUndefined();
+    // It is settled, and quiet for a year. They won, so trade stays closed for a season.
+    const trading = () => seen(c).news.filter((n) => n.kind === 'trading');
+    const over = news(c)[0]!.day;
+    expect(closed(c)).toBe(true);
+    until(c, () => !closed(c), 10);
+    expect(today(c)).toBe(over + 8);
+    expect(trading()).toMatchObject([{ day: over + 8 }]);
     ask(c, `add-stock cloth 30; step ${20 * DAY}`);
+    expect(trading()).toHaveLength(1);
     expect(news(c)).toHaveLength(1);
   });
 
@@ -207,6 +213,7 @@ describe('a war', () => {
   });
 
   it('is fought at a watchtower: whoever defends it stops the clock, and it holds or falls with them', () => {
+    const shut: (true | undefined)[] = [];
     const outcomes = [5, 14].map((men) => {
       const { c, at } = overWoods('watchtower', men, 2);
       const people = town(c).people;
@@ -218,6 +225,7 @@ describe('a war', () => {
       until(c, () => news(c).length > 0, 40);
       const [n] = news(c);
       ask(c, 'step 10');
+      shut.push(closed(c));
       expect(people - town(c).people).toBe(n!.war!.dead);
       // Nothing from nothing: a fallen soldier of theirs takes their weapon along, one of the player's leaves it.
       until(c, () => !seen(c).town!.armies, 6);
@@ -228,6 +236,8 @@ describe('a war', () => {
       return n!;
     });
     expect(outcomes.map((n) => n.kind)).toEqual(['held', 'lost']);
+    // Beaten, they trade again at once. After a place they took, not for a season.
+    expect(shut).toEqual([undefined, true]);
     expect(outcomes[1]!.war!.killed).toBeGreaterThan(0);
   });
 
@@ -363,7 +373,9 @@ describe('an attack by the player', () => {
     ask(c, 'step 10');
     expect(owner(c, tower)).toBe(2);
     expect(town(c).arms!.war).toBeUndefined();
-    expect(closed(c)).toBeUndefined();
+    // They won, so trade opens a season later.
+    expect(closed(c)).toBe(true);
+    until(c, () => !closed(c), 10);
   });
 
   it('goes on the same from a save on the march and in the fight, and ends when they leave', () => {

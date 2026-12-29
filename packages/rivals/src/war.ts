@@ -243,7 +243,7 @@ export function warAtDawn(r: Rules, t: Town, ctx: Ctx, host: WarHost): void {
   const day = today(ctx);
   const { war } = a;
   if (war?.byPlayer && day - war.last >= rules.overDays) {
-    endWar(t, ctx, host, war.lost.length > 0);
+    endWar(t, ctx, host, war.lost.length > 0 ? 'lost' : 'over');
     return;
   }
   if (a.armies.some((x) => x.state === ArmyState.Out || x.state === ArmyState.In) || a.sieges.length > 0)
@@ -280,16 +280,22 @@ export function warAtDawn(r: Rules, t: Town, ctx: Ctx, host: WarHost): void {
   );
 }
 
-/** It is over: trade opens again. Whoever brought it on by a refusal has a while without another, whoever attacked them has not. */
-function endWar(t: Town, ctx: Ctx, host: WarHost, lost: boolean): void {
+/**
+ * It is over. Trade opens again: at once, or after a season where they got what
+ * they came for (`won`). Whoever brought it on by a refusal has a while without
+ * another, whoever attacked them has not.
+ */
+function endWar(t: Town, ctx: Ctx, host: WarHost, how: 'lost' | 'won' | 'over'): void {
   const a = t.arms!;
   const d = dealingsOf(t);
   if (a.war && !a.war.byPlayer) a.quiet = today(ctx) + ctx.config.war.quietDays;
   delete a.war;
-  if (lost) d.asked = 0;
+  if (how === 'lost') d.asked = 0;
   delete d.refused;
-  d.next = Math.max(d.next, today(ctx) + ctx.service('time').daysPerSeason);
-  reopen(t, ctx, host.dealt);
+  const season = today(ctx) + ctx.service('time').daysPerSeason;
+  d.next = Math.max(d.next, season);
+  if (how === 'won') d.closed = season;
+  else reopen(t, ctx, host.dealt);
   // The player's soldiers are still at one of their towers: then the next war has begun.
   if (a.sieges.length > 0) declare(t, ctx, host);
 }
@@ -438,12 +444,12 @@ function beaten(r: Rules, t: Town, ctx: Ctx, host: WarHost, x: Army, at: Offset)
   const over = x.state === ArmyState.Out && !t.arms!.war?.byPlayer;
   if (x.hits.length === 0) t.arms!.armies = t.arms!.armies.filter((y) => y !== x);
   else turnHome(t, ctx, host.width, x, ArmyState.Fleeing);
-  if (over) endWar(t, ctx, host, true);
+  if (over) endWar(t, ctx, host, 'lost');
 }
 
 /** They got what they came for. */
 function got(t: Town, ctx: Ctx, host: WarHost): void {
-  if (t.arms!.war) endWar(t, ctx, host, false);
+  if (t.arms!.war) endWar(t, ctx, host, 'won');
 }
 
 /** Nothing came of it, and nobody was beaten: they may come again. */

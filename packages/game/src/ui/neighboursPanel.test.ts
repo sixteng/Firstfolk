@@ -1,7 +1,7 @@
 import type { AbroadNews, PartnerSnapshot } from '@game/trade';
 import { describe, expect, it } from 'vitest';
 import { gameCatalog } from '../catalog';
-import { abroadNewsText, barterLine, loadsText, pickFrom } from './neighboursPanel';
+import { abroadNewsText, barterLine, loadsText, loadWaitText, pickFrom } from './neighboursPanel';
 
 const { goodName } = gameCatalog();
 const partner: PartnerSnapshot = {
@@ -33,6 +33,14 @@ describe('trade with the neighbours in words', () => {
   it('says how many loads, and the console line for them', () => {
     expect([-1, 1, 3].map(loadsText)).toEqual(['until stopped', '1 load', '3 loads']);
     expect(barterLine({ house: 4, sell: 'stone', pay: 'bread' })).toBe('barter 4 stone bread');
+  });
+
+  it('says what a load waits for', () => {
+    const say = (w: Parameters<typeof loadWaitText>[0]) => loadWaitText(w, 'Bread');
+    expect(say({ why: 'keep', short: 4 })).toBe('Waiting for 4 Bread above Keep');
+    expect(say({ why: 'carrier' })).toBe('Waiting for a porter or caravan');
+    expect(say({ why: 'unwanted' })).toBe('They don’t want this now');
+    expect(say({ why: 'unsold' })).toBe('They don’t sell this now');
   });
 
   it('tells what happened, without a reason of theirs or advice', () => {

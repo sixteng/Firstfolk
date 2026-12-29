@@ -102,7 +102,7 @@ export function demandText(
     : `They ask you to take no more ${words.goodName(d.good)} from their land.`;
 }
 
-/** The neighbours in words. What the player isn't told: why they came, what they lack and what they plan. */
+/** The neighbours in words; the alert tells of a demand (`demandAlerts`). What the player isn't told: why they came, what they lack and what they plan. */
 export function neighbourNewsText(
   news: RivalsNews,
   words: NeighbourWords,
@@ -118,12 +118,6 @@ export function neighbourNewsText(
       return { text: 'Other people have settled', tone: 'warn' };
     case 'left':
       return { text: 'Your neighbours have left', tone: 'warn' };
-    case 'demand':
-      return {
-        text: 'A messenger from the neighbours',
-        ...(asked ? { detail: demandText(asked, words) } : {}),
-        tone: 'warn',
-      };
     case 'met':
       return goods
         ? { text: 'You paid the neighbours', detail: `${goods}.`, tone: 'good' }

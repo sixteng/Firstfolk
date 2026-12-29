@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { cutOffAlerts, cutOffTiles, detourText, isDetour } from './wayText';
+import { cutOffAlerts, cutOffTiles, detourText, isDetour, unmannedAlerts, unmannedText } from './wayText';
 
 const nameAt = (col: number) => (col === 0 ? 'Headquarters' : `Depot ${col}`);
 
@@ -29,5 +29,30 @@ describe('long ways in words', () => {
     );
     expect(detourText({ from, steps: 9, straight: 5 }, nameAt)).toBeNull();
     expect(detourText(null, nameAt)).toBeNull();
+  });
+});
+
+describe('a depot without porters', () => {
+  const l = {
+    depots: [
+      { id: 0, hq: true },
+      { id: 14, hq: false },
+    ],
+    unmanned: [{ depot: 14, sites: [5, 6, 7, 8] }],
+  };
+  it('is told of by name, on the buildings there too', () => {
+    const shown: number[] = [];
+    const [alert] = unmannedAlerts(l, (id) => shown.push(id));
+    expect(alert).toMatchObject({ text: 'Depot 14 has no porters', severity: 'warn' });
+    alert!.action!();
+    expect(shown).toEqual([14]);
+    expect(unmannedText(l, { col: 7, row: 8 })).toBe('Depot 14 has no porters');
+    expect(unmannedText(l, { col: 6, row: 7 })).toBeNull();
+    expect(unmannedAlerts(undefined, () => {})).toEqual([]);
+  });
+
+  it('is told of once when First left it empty', () => {
+    const first = { max: 3, sites: [], lent: [], left: [14] };
+    expect(unmannedAlerts({ ...l, first }, () => {})).toEqual([]);
   });
 });

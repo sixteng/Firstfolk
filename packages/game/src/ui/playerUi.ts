@@ -52,7 +52,15 @@ import { createLineEditor, LINE_CSS, LINE_HELP, lineCommand, lineIn, type Networ
 import { createKeySheet, KEYS_CSS, type KeyHelp } from './keySheet';
 import { createWishes } from './wishes';
 import { buildingWaits, madeText, siteWaitText, waitText } from './waitText';
-import { CUT_OFF, cutOffAlerts, cutOffTiles, detourText, isDetour } from './wayText';
+import {
+  CUT_OFF,
+  cutOffAlerts,
+  cutOffTiles,
+  detourText,
+  isDetour,
+  unmannedAlerts,
+  unmannedText,
+} from './wayText';
 import { daysText, foundingSection, newPosts, routeText, type PostRoute } from './foundingPanel';
 import { createMessageLog, MESSAGES_CSS, type MessageTone } from './messageLog';
 import { BUILDINGS_CSS, createBuildingsWindow, type BuildingRow } from './buildingsWindow';
@@ -1211,11 +1219,13 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
           if (thing) showThing(thing);
         },
       });
+    const showDepot = (id: number) => {
+      const thing = index.things.find((t) => t.kind === 'depot' && t.id === id);
+      if (thing) showThing(thing);
+    };
     items.push(
-      ...firstAlerts(snap.logistics?.first, stores, (id) => {
-        const thing = index.things.find((t) => t.kind === 'depot' && t.id === id);
-        if (thing) showThing(thing);
-      }),
+      ...firstAlerts(snap.logistics?.first, stores, showDepot),
+      ...unmannedAlerts(snap.logistics, showDepot),
     );
     const borders = borderAlerts(snap.territory, (at) => {
       const thing = index.at(at.col, at.row);
@@ -2648,6 +2658,7 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       isLost(selected),
       isCutOff(selected),
       detourText(selectedWay, nameAt),
+      unmannedText(snap.logistics, selected),
       chosenStance?.stance,
       wishes.count(),
     ]);
@@ -3135,13 +3146,17 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
       body.splice(end < 0 ? body.length : end, 0, ...supply);
     }
     const lost = isLost(t);
-    const detour = detourText(selectedWay, nameAt);
-    if (lost || isCutOff(t) || detour)
+    const note = lost
+      ? OUTSIDE
+      : isCutOff(t)
+        ? CUT_OFF
+        : (unmannedText(snap.logistics, t) ?? detourText(selectedWay, nameAt));
+    if (note)
       // Under the title, and the tabs where there are any.
       body.splice(
         body.findIndex((n) => n instanceof HTMLElement && n.classList.contains('panel-tabs')) > 0 ? 2 : 1,
         0,
-        el('div', { class: 'warn' }, lost ? OUTSIDE : isCutOff(t) ? CUT_OFF : detour!),
+        el('div', { class: 'warn' }, note),
       );
     info.replaceChildren(...body);
   }
@@ -4262,12 +4277,11 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     if (before < 0) return;
     for (const n of news) {
       if (n.seq <= before) continue;
+      // The alert with the answers tells of a demand, in the messages too.
+      if (n.kind === 'demand') continue;
       const told = neighbourNewsText(n, names);
-      // An alert says so too, with the answers.
-      if (n.kind !== 'demand') {
-        say(told.text);
-        host.sound?.news(told.tone);
-      }
+      say(told.text);
+      host.sound?.news(told.tone);
       messages.add({
         ...told,
         day: n.day,
