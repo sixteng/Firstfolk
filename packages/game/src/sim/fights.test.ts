@@ -1,5 +1,6 @@
+import { blows } from '@game/combat';
 import type { MilitarySnapshot } from '@game/military';
-import { blows, type RaidersSnapshot } from '@game/raiders';
+import type { RaidersSnapshot } from '@game/raiders';
 import type { ConfigLayer } from '@game/sim';
 import { hexDistance, offsetToAxial } from '@game/world';
 import { describe, expect, it } from 'vitest';

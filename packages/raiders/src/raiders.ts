@@ -1,4 +1,12 @@
 // Type-only: these services are declared by their provider or first consumer.
+import {
+  fightOn,
+  lastBlow,
+  type FightHost,
+  type Goods,
+  type Party,
+  type SoldiersService,
+} from '@game/combat';
 import type {} from '@game/eras';
 import type { PathfindingService } from '@game/pathfinding';
 import type {} from '@game/production';
@@ -14,8 +22,7 @@ import {
   type DenseLayerReader,
   type Offset,
 } from '@game/world';
-import { blows } from './blows';
-import type { Batch, SoldiersService, Storeroom, StoreroomService, WorkplaceService } from './interfaces';
+import type { Batch, Storeroom, StoreroomService, WorkplaceService } from './interfaces';
 
 /** Every number is data (mods/base/mod.json `raiders`). */
 export interface RaidersConfig {
@@ -169,28 +176,6 @@ export const enum BandState {
   Fleeing = 4,
 }
 const STATE_NAMES = ['gathering', 'marching', 'robbing', 'returning', 'fleeing'] as const;
-
-interface Goods {
-  good: string;
-  amount: number;
-}
-
-/** Raiders who fight as one. */
-interface Party {
-  /** Wounds of each one still standing. */
-  hits: number[];
-  /** Absent while they fight nobody. */
-  fight?: {
-    /** Ticks until the next blows. */
-    left: number;
-    /** How many of them there were at its start. */
-    start: number;
-    /** Soldiers who fell in it: their weapons are the winner's. */
-    fallen: number;
-    /** And what else they wore. Absent while nothing. */
-    worn?: Goods[];
-  };
-}
 
 interface Band extends Party {
   state: BandState;
@@ -733,19 +718,14 @@ function comeHome(s: RaidersState, ctx: Ctx, band: Band): void {
 
 // --- Fights --------------------------------------------------------------------
 
-type Fight = NonNullable<Party['fight']>;
-
-/** A soldier takes a blow. True if they fall: what they had counts for the fight. */
-function strike(ctx: Ctx, f: Fight, id: number): boolean {
-  const worn = soldiers(ctx).hit(id);
-  if (!worn) return false;
-  f.fallen++;
-  for (const good of worn) addGoods((f.worn ??= []), good, 1);
-  return true;
-}
+const hostOf = (s: RaidersState, ctx: Ctx, party: Party): FightHost => ({
+  roll: (n) => ctx.rng.nextInt(n),
+  hit: (id) => soldiers(ctx).hit(id),
+  fell: (dead) => mourn(s, ctx, party, dead),
+});
 
 /** What those who fell in a fight leave to the winner. */
-function leavings(to: Batch[], f: Fight | undefined): void {
+function leavings(to: Batch[], f: Party['fight']): void {
   if (!f) return;
   addGoods(to, 'weapons', f.fallen);
   for (const { good, amount } of f.worn ?? []) addGoods(to, good, amount);
@@ -770,28 +750,7 @@ function fight(s: RaidersState, ctx: Ctx, party: Party, at: Offset): 'none' | 'o
     delete party.fight;
     return 'none';
   }
-  const { blowTicks, strength, wounds, fleePercent } = ctx.config;
-  const f = (party.fight ??= { left: blowTicks, start: party.hits.length, fallen: 0 });
-  if (--f.left > 0) return 'on';
-  f.left = blowTicks;
-  const hit = blows(
-    foes.map((x) => x.strength),
-    party.hits.length,
-    strength,
-    (n) => ctx.rng.nextInt(n),
-  );
-  const alive = party.hits.map((h, i) => h + hit.raiders[i]!).filter((h) => h < wounds);
-  mourn(s, ctx, party, party.hits.length - alive.length);
-  party.hits = alive;
-  const standing: number[] = [];
-  foes.forEach((x, i) => {
-    let dead = false;
-    for (let k = 0; k < hit.soldiers[i]! && !dead; k++) dead = strike(ctx, f, x.id);
-    if (!dead) standing.push(x.id);
-  });
-  const down = f.start - party.hits.length;
-  if (party.hits.length > 0 && (standing.length === 0 || down * 100 < f.start * fleePercent)) return 'on';
-  return 'beaten';
+  return fightOn(party, foes, ctx.config, hostOf(s, ctx, party));
 }
 
 /** Soldiers beside a tile fill their hands: with what they need most first, not in the order it was stolen. */
@@ -919,19 +878,13 @@ function show(s: RaidersState, ctx: Ctx): void {
 }
 
 /** A soldier walks away from raiders beside them: one of those lands a last blow, at the usual odds, and takes none. */
-function lastBlow(s: RaidersState, ctx: Ctx, left: { id: number; strength: number } & Offset): void {
+function parting(s: RaidersState, ctx: Ctx, left: { id: number; strength: number } & Offset): void {
   const { band, camp } = s;
   const onRoad = band && band.state !== BandState.Gathering && band.state !== BandState.Fleeing;
   let party: Party | null = null;
   if (onRoad && apart(tileAt(s, band.tile), left) <= 1) party = band;
   else if (camp && apart(camp, left) <= 1) party = defenders(s, ctx);
-  if (!party || party.hits.length === 0) return;
-  const { blowTicks, strength } = ctx.config;
-  if (ctx.rng.nextInt(left.strength + strength) < left.strength) return;
-  // If they fall it counts for the fight, so what they had is the winner's.
-  const f = party.fight ?? { left: blowTicks, start: party.hits.length, fallen: 0 };
-  if (!strike(ctx, f, left.id)) return;
-  party.fight = f;
+  if (!party || !lastBlow(party, left, ctx.config, hostOf(s, ctx, party))) return;
   if (camp && party !== band) camp.home = party;
 }
 
@@ -1164,7 +1117,7 @@ export const raidersModule = defineModule<RaidersState, RaidersConfig>({
       s.day = day;
       dawn(s, ctx);
     },
-    'soldiers/left': (s, left, ctx) => lastBlow(s, ctx, left),
+    'soldiers/left': (s, left, ctx) => parting(s, ctx, left),
   },
 
   console: {

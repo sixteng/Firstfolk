@@ -12,6 +12,7 @@
   "dependencies": {
     "@game/audio": "*",
     "@game/charter": "*",
+    "@game/combat": "*",
     "@game/eras": "*",
     "@game/history": "*",
     "@game/knowledge": "*",

@@ -1,0 +1,13 @@
+{
+  "name": "@game/combat",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "How a fight goes, for every module whose people fight the player's soldiers, and what those modules and the soldiers ask of each other. No state of its own.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@game/sim": "*"
+  }
+}

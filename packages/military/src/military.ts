@@ -1,8 +1,8 @@
 // Type-only: these services are declared by their provider or first consumer.
+import type { EnemyGroup, SoldiersService } from '@game/combat';
 import type { PathfindingService } from '@game/pathfinding';
 import type { NetworkService, WorkforceService } from '@game/production';
 import type { MilestoneService } from '@game/roads';
-import type { RaidersWay, SoldiersService } from '@game/raiders';
 import {
   defineModule,
   intArg,
@@ -203,9 +203,11 @@ export interface MilitaryState {
   soldiers: Soldier[];
   nextId: number;
   /** Where raiders are (row * map width + col), and whether they are out to rob or at their camp. Absent when none are about. */
-  enemy?: { tile: number; raiding: boolean; way?: RaidersWay };
+  enemy?: EnemyGroup;
   /** The tile of their camp while someone there would defend it. Absent otherwise. */
   camp?: number;
+  /** Everyone else the soldiers fight now (see `SoldiersService.othersAt`). Absent while there is nobody. */
+  others?: EnemyGroup[];
 }
 
 type Ctx = ModuleContext<MilitaryConfig>;
@@ -226,8 +228,13 @@ const stanceOf = (p: Post): Stance => STANCES[p.stance ?? 0]!;
 /** Of those in a building, who is kept there when raiders come: by its setting, or resting on orders. */
 const staysIn = (x: Soldier, stance: Stance): boolean =>
   !!x.rest || stance === 'none' || (stance === 'healthy' && x.hits > 0);
-/** Raiders are out on a raid. */
-const raided = (s: MilitaryState): boolean => s.enemy?.raiding === true;
+/** Those soldiers go after by themselves or on orders, the raiders first. The others only fight who comes to them. */
+const hunted = (s: MilitaryState): EnemyGroup[] => [
+  ...(s.enemy ? [s.enemy] : []),
+  ...(s.others ?? []).filter((g) => g.raiding),
+];
+/** Raiders are out on a raid, or other people on their way to do harm. */
+const raided = (s: MilitaryState): boolean => hunted(s).some((g) => g.raiding);
 const isHungry = (ctx: Ctx, x: Soldier): boolean => ctx.config.meals && x.fed <= 0;
 /** Someone goes hungry at a post. */
 const hungry = (s: MilitaryState, ctx: Ctx, post: number): boolean =>
@@ -311,10 +318,27 @@ const ready = (x: Soldier): boolean => {
   return !!w && w.duty !== Duty.Post && (w.duty !== Duty.Order || w.there === 1);
 };
 
+/** Every tile with people the soldiers fight, the raiders' first. */
+const enemyTiles = (s: MilitaryState): number[] => [
+  ...(s.enemy ? [s.enemy.tile] : []),
+  ...(s.camp === undefined ? [] : [s.camp]),
+  ...(s.others ?? []).map((g) => g.tile),
+];
+
+/** Of those beside them a soldier fights one group: the nearest, and raiders before others as near. */
+function faces(s: MilitaryState, x: Soldier, tile: number, other: boolean): boolean {
+  if (!s.others) return true;
+  const far = (t: number) => apart(at(s, x.walk!.tile), at(s, t));
+  const theirs = s.others.map((g) => g.tile);
+  const raiders = enemyTiles(s).slice(0, -theirs.length);
+  const d = far(tile);
+  if (!other) return theirs.every((t) => d <= far(t));
+  return raiders.every((t) => d < far(t)) && theirs.every((t) => t === tile || d <= far(t));
+}
+
 /** Beside raiders who fight, and ready to fight back. */
 const fighting = (s: MilitaryState, x: Soldier): boolean =>
-  ready(x) &&
-  [s.enemy?.tile, s.camp].some((t) => t !== undefined && apart(at(s, x.walk!.tile), at(s, t)) <= 1);
+  ready(x) && enemyTiles(s).some((t) => apart(at(s, x.walk!.tile), at(s, t)) <= 1);
 
 /** They walk away from whatever is beside them: raiders there get a last blow in. */
 function turnBack(s: MilitaryState, ctx: Ctx, x: Soldier): void {
@@ -588,9 +612,9 @@ function headOff(
   s: MilitaryState,
   ctx: Ctx,
   w: NonNullable<Soldier['walk']>,
+  { tile, way }: EnemyGroup,
   known: Map<number, number>,
 ): number {
-  const { tile, way } = s.enemy!;
   if (!way) return tile;
   // Still ahead of them: stay with it, as they walk no faster than when it was chosen.
   const end = w.path.length > 0 && w.step < w.path.length ? w.path[w.path.length - 1]! : w.tile;
@@ -621,30 +645,46 @@ function headOff(
 /** Who goes for the raiders, who is back from it, and the way each takes. */
 function duties(s: MilitaryState, ctx: Ctx): void {
   const { sight, pack } = ctx.config;
-  const enemy = s.enemy && at(s, s.enemy.tile);
-  if (enemy && s.enemy!.raiding)
+  const enemies = hunted(s).map((group) => ({
+    group,
+    at: at(s, group.tile),
+    /** Where to meet them, by the tile a soldier is on. */
+    heads: new Map<number, number>(),
+  }));
+  const out = enemies.filter((e) => e.group.raiding);
+  if (out.length > 0)
     s.posts.forEach((p, i) => {
-      if (!stands(p) || apart(p, enemy) > sight) return;
+      if (!stands(p) || !out.some((e) => apart(p, e.at) <= sight)) return;
       const tile = tileOf(s, p);
       for (const x of here(s, i))
         if (!staysIn(x, stanceOf(p))) setOut(s, x, Duty.Sortie, tile, new Int32Array(0), pack);
     });
-  const heads = new Map<number, number>();
+  /** Those who stand and fight whoever comes to them: a camp's guards. */
+  const posted = [
+    ...(s.camp === undefined ? [] : [s.camp]),
+    ...(s.others ?? []).filter((g) => !g.raiding).map((g) => g.tile),
+  ];
   for (const x of s.soldiers) {
     const w = x.walk;
     if (!w || !ready(x)) continue;
     // Those defending their camp are beside them: that fight first.
-    if (s.camp !== undefined && apart(at(s, w.tile), at(s, s.camp)) <= 1) {
+    if (posted.some((t) => apart(at(s, w.tile), at(s, t)) <= 1)) {
       w.path = new Int32Array(0);
       w.step = 0;
       continue;
     }
     // Once they have gone after raiders they keep at it on the player's land, however far from their spot.
-    const near =
-      enemy &&
-      (w.duty === Duty.Attack ||
-        apart(at(s, w.goal), enemy) <= sight ||
-        (raided(s) && w.tile !== w.goal && onLand(ctx, enemy)));
+    const near = enemies
+      .filter(
+        (e) =>
+          w.duty === Duty.Attack ||
+          apart(at(s, w.goal), e.at) <= sight ||
+          (e.group.raiding && w.tile !== w.goal && onLand(ctx, e.at)),
+      )
+      .reduce<(typeof enemies)[number] | null>(
+        (best, e) => (best && apart(at(s, w.tile), best.at) <= apart(at(s, w.tile), e.at) ? best : e),
+        null,
+      );
     if (w.duty === Duty.Attack && !near) {
       // Whoever they were after is gone: they stand where they are.
       w.duty = Duty.Order;
@@ -654,8 +694,8 @@ function duties(s: MilitaryState, ctx: Ctx): void {
       w.step = 0;
       continue;
     }
-    const to = near ? headOff(s, ctx, w, heads) : w.goal;
-    if (w.tile === to || (near && apart(at(s, w.tile), enemy) <= 1)) {
+    const to = near ? headOff(s, ctx, w, near.group, near.heads) : w.goal;
+    if (w.tile === to || (near && apart(at(s, w.tile), near.at) <= 1)) {
       w.path = new Int32Array(0);
       w.step = 0;
       if (!near && w.duty === Duty.Sortie) enter(s, ctx, x);
@@ -1053,15 +1093,24 @@ export const militaryModule = defineModule<MilitaryState, MilitaryConfig>({
         if (camp < 0) delete s.camp;
         else s.camp = camp;
       },
+      othersAt(groups) {
+        if (groups.length === 0) delete s.others;
+        else s.others = groups.map((g) => ({ ...g }));
+      },
       guards: (col, row) =>
         s.soldiers.filter((x) => {
           const w = x.walk;
           const from = w && w.duty !== Duty.Sortie ? at(s, w.goal) : s.posts[x.post]!;
           return (!w || ready(x)) && apart(from, { col, row }) <= ctx.config.sight;
         }).length,
-      fighters: (col, row) =>
+      fighters: (col, row, others = false) =>
         s.soldiers
-          .filter((x) => ready(x) && apart(at(s, x.walk!.tile), { col, row }) <= 1)
+          .filter(
+            (x) =>
+              ready(x) &&
+              apart(at(s, x.walk!.tile), { col, row }) <= 1 &&
+              faces(s, x, tileOf(s, { col, row }), others),
+          )
           .map((x) => ({ id: x.id, strength: strength(s, ctx, x) })),
       hit(id) {
         const x = s.soldiers.find((y) => y.id === id);
@@ -1185,8 +1234,19 @@ export const militaryModule = defineModule<MilitaryState, MilitaryConfig>({
     },
     /** { soldiers: id[] }: go after the raiders, wherever they are. */
     'military/attack'(s, d, ctx) {
-      if (!s.enemy) return;
-      for (const x of named(s, d)) order(s, ctx, x, Duty.Attack, s.enemy.tile);
+      for (const x of named(s, d)) {
+        const from = at(s, whereIs(s, x));
+        const [first, ...more] = hunted(s).map((g) => g.tile);
+        if (first === undefined) return;
+        const far = (t: number) => apart(from, at(s, t));
+        order(
+          s,
+          ctx,
+          x,
+          Duty.Attack,
+          more.reduce((best, t) => (far(t) < far(best) ? t : best), first),
+        );
+      }
     },
     /**
      * { soldiers: id[], post? }: into a barracks or watchtower with room for
@@ -1393,6 +1453,13 @@ export const militaryModule = defineModule<MilitaryState, MilitaryConfig>({
       .i32(s.camp ?? -1);
     const way = s.enemy?.way;
     if (way) h.i32(way.step).i32(way.speed).bytes(way.path);
+    // Only while someone besides raiders is about.
+    if (!s.others) return;
+    h.string('others').u32(s.others.length);
+    for (const g of s.others) {
+      h.i32(g.tile).i32((g.raiding ? 1 : 0) + (g.way ? 2 : 0));
+      if (g.way) h.i32(g.way.step).i32(g.way.speed).bytes(g.way.path);
+    }
   },
 
   snapshot: (s, ctx) => snapshotOf(s, ctx),

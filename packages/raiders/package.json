@@ -8,6 +8,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@game/combat": "*",
     "@game/pathfinding": "*",
     "@game/production": "*",
     "@game/roads": "*",
