@@ -1093,6 +1093,46 @@ describe('logistics', () => {
       expect(got.slice(3)).toContain(old);
     });
 
+    it('brings a marked site its food before other food', () => {
+      const { sim, s, net } = setup([20], { firstGoods: ['fish'] });
+      const old = net.addSite(23, 31);
+      const barracks = net.addSite(17, 31);
+      net.request(old, 'fish', 6);
+      net.request(barracks, 'fish', 2);
+      expect(net.before!(barracks, 'fish')).toBe(6);
+      add(s.dStock, 0, goodId(sim, 'fish'), 8);
+      first(sim, 17, 31);
+      run(sim, 1);
+      expect(net.before!(barracks, 'fish')).toBe(0);
+      expect(net.before!(barracks, 'fish', true)).toBeGreaterThan(0);
+      run(sim, 1000);
+      const got = p(sim).delivered.map((e) => e.site);
+      expect(got.slice(0, 2)).toEqual([barracks, barracks]);
+      expect(got).toHaveLength(8);
+    });
+
+    it('sends food to the area of a marked site before other areas', () => {
+      const got = (mark: boolean) => {
+        const { sim, s, net } = setup([20, 33, 46], {
+          firstGoods: ['fish'],
+          relayTurn: 0,
+          relayFetch: false,
+        });
+        const others = net.addSite(17, 31);
+        const barracks = net.addSite(49, 31);
+        net.request(others, 'fish', 20);
+        net.request(barracks, 'fish', 4);
+        add(s.dStock, 1, goodId(sim, 'fish'), 24);
+        // The other area's depot is served first, so only the mark can put food ahead of its.
+        s.dPriority[0] = 1;
+        if (mark) first(sim, 49, 31);
+        run(sim, 900);
+        return units(p(sim).delivered, barracks, 'fish');
+      };
+      expect(got(false)).toBe(0);
+      expect(got(true)).toBe(4);
+    });
+
     it('brings a marked site the good it asks the least of first', () => {
       const { sim, s, net, ore } = setup([20]);
       const site = net.addSite(17, 31);

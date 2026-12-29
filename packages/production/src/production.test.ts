@@ -594,6 +594,76 @@ describe('production', () => {
       expect(building(sim).status).toBe(Status.Working);
     });
 
+    it('counts an iron tool in stock for one building only', () => {
+      const lasting = { toolLifeTicks: 10_000, fallbackTools: [{ good: 'wooden', lifeTicks: 10_000 }] };
+      const sim = withWood([], lasting);
+      for (let i = 0; i < 3; i++) place(sim, 'mine');
+      run(sim, 40);
+      command(sim, 'network/addStock', { network: 0, good: 'tools', amount: 1 });
+      command(sim, 'network/addStock', { network: 0, good: 'wooden', amount: 9 });
+      run(sim, 40);
+      const s = prod(sim);
+      expect(s.workers.slice(0, 3)).toEqual([1, 1, 1]);
+      expect(s.status.slice(0, 3)).not.toContain(Status.NoTools);
+      expect(stock(sim, 'tools')).toBe(0);
+    });
+
+    describe('the next tool, asked for before the old one breaks', () => {
+      const early = { toolLifeTicks: 300, nextToolPercent: 33, fallbackTools: [] };
+      const TOOLS = (sim: Simulation) => held(sim, 'tools');
+      /** Ticks a woodcutter stood without tools. */
+      const idle = (sim: Simulation, ticks: number) => {
+        let n = 0;
+        for (let i = 0; i < ticks; i++) {
+          run(sim, 1);
+          if (building(sim).status === Status.NoTools) n++;
+        }
+        return n;
+      };
+      const start = (tools: number, production: object = early) => {
+        const sim = withWood([g('tools', tools)], production);
+        command(sim, 'production/place', { building: 'woodcutter', col: 5, row: 5 });
+        command(sim, 'production/setWorkers', { id: 0, count: 1 });
+        do run(sim, 1);
+        while (TOOLS(sim) === 0);
+        return sim;
+      };
+
+      it('never stands idle while there are tools to spare, and uses no more of them', () => {
+        const sim = start(5);
+        run(sim, 100);
+        expect(TOOLS(sim)).toBe(1);
+        run(sim, 130);
+        expect(TOOLS(sim)).toBe(2);
+        expect(idle(sim, 700)).toBe(0);
+        const late = start(5, { ...early, nextToolPercent: 0 });
+        run(late, 230);
+        expect(TOOLS(late)).toBe(1);
+        expect(idle(late, 700)).toBeGreaterThan(0);
+        // The reserve stays in stock for buildings without a tool.
+        const kept = start(5, { ...early, nextToolReserve: 4 });
+        run(kept, 230);
+        expect(TOOLS(kept)).toBe(1);
+        // As many broken by the same tick: worn out by work only.
+        expect(5 - stock(sim, 'tools') - TOOLS(sim)).toBe(5 - stock(late, 'tools') - TOOLS(late));
+      });
+
+      it('waits while others ask for every tool there is', () => {
+        const sim = start(1);
+        // A site that asks for more than there is, and one tool in stock.
+        net(sim).reqSite.push(prod(sim).site[0]! + 1000);
+        net(sim).siteNetwork[prod(sim).site[0]! + 1000] = 0;
+        net(sim).reqGood.push('tools');
+        net(sim).reqAmount.push(2);
+        net(sim).stock.set('0|tools', 0);
+        run(sim, 250);
+        expect(prod(sim).toolWear[0]![0]).toBeGreaterThan(200);
+        expect(
+          net(sim).reqSite.filter((x, i) => x === prod(sim).site[0] && net(sim).reqAmount[i]! > 0),
+        ).toEqual([]);
+      });
+    });
+
     it('rejects fallbacks that are not goods, or are the tool good', () => {
       expect(() => withWood([], { fallbackTools: [{ good: 'sticks', lifeTicks: 5 }] })).toThrow(/sticks/);
       expect(() => withWood([], { fallbackTools: [{ good: 'tools', lifeTicks: 5 }] })).toThrow(/once/);
@@ -836,7 +906,7 @@ describe('production', () => {
       const sim = makeSim({ seasons: { firstYear, hardWinter: { chance: 0 } } }, data);
       // One worker, who starts as summer does, on day 10.
       place(sim, 'woodcutter');
-      command(sim, 'production/setWorkers', { building: 0, workers: 1 });
+      command(sim, 'production/setWorkers', { id: 0, count: 1 });
       const amounts: number[] = [];
       let before = 0;
       while (sim.tick < 25 * TICKS_PER_DAY) {

@@ -109,6 +109,23 @@ export const instantNetworkModule = defineModule<InstantNetworkState, InstantNet
         }
         return amount - left;
       },
+      waiting: (site, good) =>
+        s.reqSite.reduce((n, x, i) => (x === site && s.reqGood[i] === good ? n + s.reqAmount[i]! : n), 0),
+      before(site, good, anyRank) {
+        const mine = s.reqSite.findIndex(
+          (x, i) => x === site && s.reqGood[i] === good && s.reqAmount[i]! > 0,
+        );
+        return s.reqSite.reduce(
+          (n, x, i) =>
+            x !== site &&
+            s.reqGood[i] === good &&
+            s.siteNetwork[x] === s.siteNetwork[site] &&
+            (anyRank || mine < 0 || i < mine)
+              ? n + s.reqAmount[i]!
+              : n,
+          0,
+        );
+      },
       offer(site, good, amount) {
         s.offerSite.push(site);
         s.offerGood.push(good);

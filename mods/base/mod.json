@@ -703,6 +703,8 @@
       "toolWear": true,
       "toolLifeTicks": 24000,
       "fallbackTools": [{ "good": "wooden-tools", "lifeTicks": 7200 }],
+      "nextToolPercent": 33,
+      "nextToolReserve": 3,
       "spoilage": true,
       "storesSpoil": true,
       "mealTicks": 4800,

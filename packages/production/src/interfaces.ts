@@ -59,6 +59,13 @@ export interface NetworkService {
   /** Optional: units of a good a site asked for and nobody is bringing yet. */
   waiting?(site: number, good: string): number;
   /**
+   * Optional: units of a good that other sites of the network asked for, nobody
+   * is bringing yet, and that come before what this site asked for. All of
+   * them (but those of sites it is served before) if it asked for none.
+   * With `anyRank`: all that others asked for, whoever is served first.
+   */
+  before?(site: number, good: string, anyRank?: boolean): number;
+  /**
    * `amount` new units are waiting on a site's doorstep. Offers add up. Each
    * unit taken away arrives as a 'network/pickedUp' event.
    */

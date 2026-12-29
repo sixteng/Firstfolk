@@ -2274,13 +2274,37 @@ function fairRelays(
   for (const d of due) send(d);
 }
 
+/** Which sites are served first: 0 = marked First, 1 = ahead of the rest, 2 = all others, oldest request first. */
+const siteRank = (s: LogisticsState, site: number): number =>
+  s.sFirst?.includes(site) ? 0 : s.sAhead?.includes(site) ? 1 : 2;
+
+/** Units of a good other sites of the network wait for that come before a site's own (see NetworkService.before). */
+function askedBefore(s: LogisticsState, site: number, good: string, anyRank = false): number {
+  const g = s.goodIndex.get(good);
+  const d = s.sDepot[site] ?? -1;
+  if (g === undefined || d < 0) return 0;
+  const mine = s.rSite.findIndex((x, i) => x === site && s.rGood[i] === g && s.rOpen[i]! > 0);
+  const own = siteRank(s, site);
+  return s.rSite.reduce((n, x, i) => {
+    if (x === site || s.rGood[i] !== g || s.rOpen[i] === 0) return n;
+    const e = s.sDepot[x]!;
+    if (e < 0 || s.dNetwork[e] !== s.dNetwork[d]) return n;
+    if (anyRank) return n + s.rOpen[i]!;
+    const rank = siteRank(s, x);
+    return rank < own || (rank === own && (mine < 0 || i < mine)) ? n + s.rOpen[i]! : n;
+  }, 0);
+}
+
 /** The goods porters carry before all others. */
 const firstGoods = (s: LogisticsState, ctx: Ctx): number[] =>
   ctx.config.firstGoods.map((good) => s.goodIndex.get(good) ?? -1).filter((g) => g >= 0);
 
-/** Per area and good: units its First sites, and those ahead of the rest, still need brought. Null when there are none. */
-function firstNeeds(s: LogisticsState): number[][] | null {
-  const sites = [...(s.sFirst ?? []), ...(s.sAhead ?? [])];
+/**
+ * Per area and good: units its First sites, and those ahead of the rest
+ * (unless `firstOnly`), still need brought. Null when there are none.
+ */
+function firstNeeds(s: LogisticsState, firstOnly = false): number[][] | null {
+  const sites = [...(s.sFirst ?? []), ...(firstOnly ? [] : (s.sAhead ?? []))];
   if (sites.length === 0) return null;
   const out: number[][] = s.dLevel.map(() => []);
   for (let i = 0; i < s.rSite.length; i++) {
@@ -2434,7 +2458,7 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
         const goods = openAt[x]!;
         let paths: Towards | null = null;
         const turns = marked
-          ? [...goods.keys()].sort((a, b) => (goods[a] ?? 0) - (goods[b] ?? 0) || a - b)
+          ? [...(only ?? goods.keys())].sort((a, b) => (goods[a] ?? 0) - (goods[b] ?? 0) || a - b)
           : (only ?? goods.keys());
         for (const g of turns) {
           let deficit = (goods[g] ?? 0) - groupStock(s, x, g) - val(s.dInbound, x, g);
@@ -2514,9 +2538,11 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
 
   // Before anything else, food on its way to other areas and into the stores, and
   // goods other areas wait for that lie on a doorstep here: a busy area would
-  // never get round to those.
+  // never get round to those. Among food, what First sites wait for goes first.
   const first = firstGoods(s, ctx);
   const openBefore = countOpen();
+  const markedFood = first.length > 0 ? firstNeeds(s, true) : null;
+  if (markedFood) relays(markedFood, first, true);
   if (first.length > 0) relays(openBefore, first);
   // Then what First sites wait for. Counting only their needs, an area has
   // everything else to spare, also what its own sites want.
@@ -2530,16 +2556,18 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
     const d = s.sDepot[s.rSite[i]!]!;
     if (s.rOpen[i] !== 0 && d >= 0 && (hasIdle(d) || s.rSite[i] === s.dSite[d])) openHere[d]!.push(i);
   }
-  // Food and the like, then what First sites want, then those ahead of the rest, then the oldest. A First
+  // Food and the like (for First sites before others), then what First sites want,
+  // then those ahead of the rest, then the oldest. A First
   // site gets what it asks the least of first: its one tool must not wait for
   // eight units of flour that are no use without it.
   const rank = (i: number) => {
-    if (first.includes(s.rGood[i]!)) return 0;
-    return s.sFirst?.includes(s.rSite[i]!) ? 1 : s.sAhead?.includes(s.rSite[i]!) ? 2 : 3;
+    const site = siteRank(s, s.rSite[i]!);
+    if (first.includes(s.rGood[i]!)) return site === 0 ? 0 : 1;
+    return 2 + site;
   };
   if (first.length > 0 || marked)
     for (const list of openHere)
-      list.sort((a, b) => rank(a) - rank(b) || (rank(a) === 1 ? s.rOpen[a]! - s.rOpen[b]! : 0) || a - b);
+      list.sort((a, b) => rank(a) - rank(b) || (rank(a) === 2 ? s.rOpen[a]! - s.rOpen[b]! : 0) || a - b);
   for (const d of order) {
     const field = s.fields[d];
     if (!field) continue;
@@ -3088,7 +3116,7 @@ function siteWaits(s: LogisticsState, site: number): SiteWait[] {
     !buildingDepot(s, site) &&
     site !== s.dSite[d] &&
     field.costAt(s.sCol[site]!, s.sRow[site]!) < 0;
-  const rank = (x: number) => (s.sFirst?.includes(x) ? 0 : s.sAhead?.includes(x) ? 1 : 2);
+  const rank = (x: number) => siteRank(s, x);
   /** Units asked for in area d that come before the site's first request for a good. */
   const ahead = (g: number): number => {
     const mine = s.rSite.findIndex((x, i) => x === site && s.rGood[i] === g && s.rOpen[i]! > 0);
@@ -3356,6 +3384,7 @@ export const logisticsModule = defineModule<LogisticsState, LogisticsConfig>({
           const g = s.goodIndex.get(good);
           return s.rSite.reduce((n, x, i) => (x === site && s.rGood[i] === g ? n + s.rOpen[i]! : n), 0);
         },
+        before: (site, good, anyRank) => askedBefore(s, site, good, anyRank),
         offer(site, good, amount) {
           if (!s.sAlive[site] || !isInt(amount) || amount <= 0) return;
           pileIn(s, site, goodId(s, good), amount);

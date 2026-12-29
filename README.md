@@ -94,7 +94,7 @@ packages/
              depot that has goods wanted further on, an idle porter of the next
              depot fetches them (logistics.relayFetch). The player may mark up
              to logistics.firstMax buildings or sites First: porters serve them
-             right after food, and a depot with nobody in it is lent a porter
+             right after food (and their food before other food), and a depot with nobody in it is lent a porter
              for them. A new building keeps its mark until its workers have
              tools. A site can also be put ahead of all but First ones, down to
              the last unit (NetworkService.ahead: the Charter at high
@@ -186,7 +186,9 @@ packages/
              `neighbours-stock`, `answer-neighbours`, `attack-neighbours`.
   production/ Production module: data-driven goods, buildings and recipes, plus
              stand-ins (instant network, fixed worker pool) for testing it on
-             its own. Data format: DATA_FORMAT.md.
+             its own. Data format: DATA_FORMAT.md. A building asks for its next
+             tool before the one in use breaks, while the network has more than
+             production.nextToolReserve to spare (production.nextToolPercent).
   knowledge/ Knowledge module: what each player has found by prospecting (searched
              tiles, mineral finds with a rough size, deep surveys). Gates the mines.
   unlocks/   Unlocks module: building types open the first time the player holds
