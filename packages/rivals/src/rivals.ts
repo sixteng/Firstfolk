@@ -59,6 +59,10 @@ export interface RivalsNews {
   row: number;
   /** demand, met, refused: what they asked for. */
   asked?: { kind: Demand['kind']; good: string; amount: number };
+  /** refused: trade had ended before. */
+  again?: true;
+  /** refused: the player worked their land again after all, on the tile this happened at. */
+  broken?: true;
 }
 
 export interface RivalsState {
@@ -116,13 +120,17 @@ function tell(
 /** News of a demand happens at their home, but for the messenger's arrival. */
 const demandNews =
   (s: RivalsState, ctx: Ctx, town: Town): DemandNews =>
-  (kind, about) =>
+  (kind, about, how) =>
     tell(
       s,
       ctx,
       kind,
-      (kind === 'demand' && messengerAt(town, s.width)) || town.buildings[0]!,
-      about ? { asked: { kind: about.kind, good: about.good, amount: about.amount } } : {},
+      how?.broken ?? ((kind === 'demand' && messengerAt(town, s.width)) || town.buildings[0]!),
+      {
+        ...(about ? { asked: { kind: about.kind, good: about.good, amount: about.amount } } : {}),
+        ...(how?.again ? { again: true } : {}),
+        ...(how?.broken ? { broken: true } : {}),
+      },
     );
 
 /** The ground is theirs to build on: puts a building down. False if it got no door. */

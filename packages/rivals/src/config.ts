@@ -133,7 +133,7 @@ export interface RivalsConfig {
   /** Days a workplace may find nothing to work before they tear it down. */
   idleDays: number;
 
-  /** What they ask the player for at first, and by how many percent more each time it was met. */
+  /** What they ask the player for at first, and by how many percent more each time, paid or not. */
   demandLeast: number;
   demandGrowth: number;
   /** But at most this, or this percent of what the player has of it, whichever is more. */

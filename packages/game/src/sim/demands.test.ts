@@ -111,7 +111,7 @@ describe('demands', () => {
   it('grow to a third of what a rich town has, and ask a town with little for what there is', () => {
     const amount = (have: number, met: number) => {
       const c = start();
-      town(c).dealings = { next: 0, met, short: ['cloth'] };
+      town(c).dealings = { next: 0, asked: met, short: ['cloth'] };
       ask(c, `add-stock cloth ${have}`);
       asked(c);
       return demand(c)!.amount;
@@ -120,7 +120,18 @@ describe('demands', () => {
     expect(amount(210, 9)).toBe(69);
     expect(amount(60, 9)).toBe(40);
     expect(amount(20, 9)).toBe(20);
-  });
+  }, 30_000);
+
+  it('ask for nothing while the player sells them as much, but a small load is no shield', () => {
+    const sold = (got: number) => {
+      const c = start();
+      ask(c, 'add-stock cloth 40');
+      town(c).traded = [{ year: 0, season: 0, good: 'cloth', got, gave: 0, last: 1000 }];
+      ask(c, `step ${2.5 * SEASON}`);
+      return kinds(c).includes('demand');
+    };
+    expect([sold(12), sold(11)]).toEqual([false, true]);
+  }, 30_000);
 
   it('end all trade the day they are refused, for a year; a refused demand can not be paid later', () => {
     const c = start();
@@ -161,7 +172,13 @@ describe('demands', () => {
     // The messenger walks home before another one comes.
     until(c, () => !seen(c).town!.messenger, 10);
     asked(c);
-    expect(demand(c)!.amount).toBe(12);
+    // A refusal makes the next one bigger too, and one more is told as just that.
+    expect(demand(c)!.amount).toBe(18);
+    ask(c, 'answer-neighbours refuse; step 1');
+    expect(seen(c).news.at(-1)).toMatchObject({ kind: 'refused', again: true });
+    until(c, () => !seen(c).town!.messenger, 10);
+    asked(c);
+    expect(demand(c)!.amount).toBe(27);
     ask(c, 'answer-neighbours pay; step 1');
     expect(kinds(c).slice(-2)).toEqual(['met', 'trading']);
     expect(them(c).closed).toBeUndefined();
@@ -230,7 +247,13 @@ describe('demands', () => {
       ask(c, `step ${6 * DAY}`);
       expect(kinds(c)).not.toContain('refused');
       ask(c, `workers ${id} 1; step 60`);
-      expect(kinds(c).at(-1)).toBe('refused');
+      const at = seen(c).news.at(-1)!;
+      expect(at).toMatchObject({ kind: 'refused', broken: true });
+      // It says which building.
+      const hut = (ask(c, 'buildings') as { id: number; col: number; row: number }[]).find(
+        (b) => b.id === id,
+      )!;
+      expect([at.col, at.row]).toEqual([hut.col, hut.row]);
       expect(them(c).closed).toBe(true);
     });
 

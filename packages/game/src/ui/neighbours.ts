@@ -43,8 +43,12 @@ export function neighbourNewsText(
         : { text: 'You no longer work the neighbours’ land', tone: 'good' };
     case 'refused':
       return {
-        text: 'The neighbours no longer trade with you',
-        detail: goods ? `You did not give them ${goods}.` : 'You did not stop working their land.',
+        text: news.again ? 'You refused the neighbours' : 'The neighbours no longer trade with you',
+        detail: goods
+          ? `You did not give them ${goods}.`
+          : news.broken
+            ? 'A building of yours works their land again.'
+            : 'You did not stop working their land.',
         tone: 'warn',
       };
     case 'trading':

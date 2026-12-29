@@ -25,8 +25,8 @@ export interface Demand {
 export interface Dealings {
   /** The first day they may ask for something again. */
   next: number;
-  /** Demands met since the start, or since they lost a war. */
-  met: number;
+  /** Demands answered, paid or not, since the start or since they lost a war: each makes the next one bigger. */
+  asked: number;
   /** What they had far too little of when they last looked, by a goal's first good. */
   short: string[];
   open?: Demand;
@@ -41,13 +41,18 @@ export interface Dealings {
 }
 
 /** What became of a demand, for the module to tell the player. */
-export type DemandNews = (kind: 'demand' | 'met' | 'refused' | 'trading', about?: Demand) => void;
+export type DemandNews = (
+  kind: 'demand' | 'met' | 'refused' | 'trading',
+  about?: Demand,
+  /** refused: they had stopped trading already, or where the player broke a promise. */
+  how?: { again?: true; broken?: Offset },
+) => void;
 
 export const today = (ctx: Ctx): number => Math.floor(ctx.tick / ctx.service('time').ticksPerDay);
 const season = (ctx: Ctx): number => ctx.service('time').daysPerSeason;
 const year = (ctx: Ctx): number => ctx.service('time').daysPerYear;
 
-export const dealingsOf = (t: Town): Dealings => (t.dealings ??= { next: 0, met: 0, short: [] });
+export const dealingsOf = (t: Town): Dealings => (t.dealings ??= { next: 0, asked: 0, short: [] });
 
 /** Whether they trade with the player at all. */
 export const isClosed = (t: Town, ctx: Ctx): boolean => (t.dealings?.closed ?? 0) > today(ctx);
@@ -76,14 +81,14 @@ export function payable(ctx: Ctx, good: string): number {
   return n;
 }
 
-/** Whether a workplace of the player's works this resource on their land now. One that is switched off does not. */
-export function worksOver(ctx: Ctx, resource: string): boolean {
+/** A workplace of the player's that works this resource on their land now. One that is switched off does not. */
+export function worksOver(ctx: Ctx, resource: string): Offset | undefined {
   const land = ctx.service('land');
   const theirs = (col: number, row: number) => land.ownerAt(col, row) === NEIGHBOUR;
   return ctx
     .service('workplaces')
     .standing()
-    .some((w) =>
+    .find((w) =>
       (w.works ?? []).some(
         (x) =>
           x.resource === resource &&
@@ -108,12 +113,12 @@ export function chainOf(r: Rules, goods: readonly string[]): { good: string; res
   return out;
 }
 
-/** What they would ask for next: more every time it was met, but never more than a share of what the player has. */
+/** What they would ask for next: more every time, but never more than a share of what the player has. */
 function amountFor(r: Rules, d: Dealings, owned: number): number {
   const { demandLeast, demandGrowth, demandMost, demandShare } = r.config;
   let n = demandLeast;
   const most = Math.max(demandMost, Math.floor((owned * demandShare) / 100));
-  for (let k = 0; k < d.met && n < most; k++) n = Math.ceil((n * demandGrowth) / 100);
+  for (let k = 0; k < d.asked && n < most; k++) n = Math.ceil((n * demandGrowth) / 100);
   // Somebody who keeps little in store is asked for what there is.
   return Math.min(n, most, owned);
 }
@@ -121,19 +126,22 @@ function amountFor(r: Rules, d: Dealings, owned: number): number {
 /** What they ask for now, or null: they have what they need, a way to get it, or the player has none of it. */
 function choose(r: Rules, t: Town, ctx: Ctx, long: readonly string[]): Demand | null {
   const d = dealingsOf(t);
-  const bought = lately(r, t, ctx).filter((x) => x.got > 0);
+  const trade = lately(r, t, ctx);
   for (const { goal, missing } of unmet(r, t, ctx, long)) {
-    if (goal.goods.some((g) => bought.some((x) => x.good === g))) continue;
+    // Whoever sells them as much as they would ask for has nothing to give.
+    const bought = trade.reduce((n, x) => n + (goal.goods.includes(x.good) ? x.got : 0), 0);
     const chain = chainOf(r, goal.goods);
     const base = { amount: 0, resource: '', until: 0 };
     for (const resource of chain.find((x) => x.good === missing)?.resources ?? [])
-      if (worksOver(ctx, resource)) return { ...base, kind: 'stop', good: missing, resource };
+      if (bought < amountFor(r, d, Infinity) && worksOver(ctx, resource))
+        return { ...base, kind: 'stop', good: missing, resource };
     // What they want itself first, then what they lack to make it.
     for (const good of [...goal.goods, missing, ...chain.map((x) => x.good)]) {
       if (r.goalOf.get(good)?.between && good !== missing) continue;
       const owned = ownedBy(ctx, good);
-      if (owned >= r.config.demandLeast)
-        return { ...base, kind: 'goods', good, amount: amountFor(r, d, owned) };
+      if (owned < r.config.demandLeast) continue;
+      const amount = amountFor(r, d, owned);
+      if (bought < amount) return { ...base, kind: 'goods', good, amount };
     }
   }
   return null;
@@ -164,7 +172,7 @@ function sendBack(t: Town, ctx: Ctx, width: number): void {
 function meet(t: Town, ctx: Ctx, demand: Demand, tell: DemandNews): void {
   const d = dealingsOf(t);
   const peace = today(ctx) + ctx.config.peaceSeasons * season(ctx);
-  d.met++;
+  d.asked++;
   d.next = peace;
   delete d.open;
   delete d.refused;
@@ -182,15 +190,17 @@ export function reopen(t: Town, ctx: Ctx, tell: DemandNews): void {
 }
 
 /** The player won't: that ends all trade today, and they hold it against them for a year. */
-function refuse(t: Town, ctx: Ctx, demand: Demand, tell: DemandNews): void {
+function refuse(t: Town, ctx: Ctx, demand: Demand, tell: DemandNews, broken?: Offset): void {
   const d = dealingsOf(t);
   const until = today(ctx) + year(ctx);
+  const again = isClosed(t, ctx);
+  d.asked++;
   d.refused = { ...demand, until };
   d.closed = until;
   d.next = today(ctx) + season(ctx);
   delete d.open;
   delete d.promise;
-  tell('refused', demand);
+  tell('refused', demand, { ...(again ? { again } : {}), ...(broken ? { broken } : {}) });
 }
 
 /** The player's answer. Goods go at once from the stores of the headquarters' network, the whole amount or nothing. */
@@ -252,8 +262,10 @@ const WATCH = 30;
 export function tickDemands(t: Town, ctx: Ctx, width: number, tell: DemandNews): void {
   const d = t.dealings;
   if (!d) return;
-  if (d.promise && ctx.tick % WATCH === 0 && worksOver(ctx, d.promise.resource))
-    refuse(t, ctx, d.promise, tell);
+  if (d.promise && ctx.tick % WATCH === 0) {
+    const at = worksOver(ctx, d.promise.resource);
+    if (at) refuse(t, ctx, d.promise, tell, at);
+  }
   const m = d.messenger;
   if (!m || !advance(ctx, width, m)) return;
   if (m.home) delete d.messenger;
@@ -303,7 +315,7 @@ export function hashWalk(h: Hasher, w: Walk): void {
 export function hashDealings(d: Dealings, h: Hasher): void {
   h.string('dealings')
     .i32(d.next)
-    .i32(d.met)
+    .i32(d.asked)
     .i32(d.closed ?? -1)
     .u32(d.short.length);
   for (const good of d.short) h.string(good);
