@@ -162,7 +162,7 @@ export const RAIDERS_DEFAULTS: RaidersConfig = {
   beatenDays: 8,
   burnTicks: 300,
   quietDays: 32,
-  outlawDays: 64,
+  outlawDays: 32,
   profile: 'porter',
   speed: 10,
 };
