@@ -38,6 +38,12 @@ What draws each thing is data: `mods/base/assets.json` maps building types, good
 | `npm run test:watch` | Tests in watch mode                                |
 | `npm run format`     | Format everything with Prettier                    |
 
+## Publishing
+
+The game is published as a Cloudflare Worker with static files only (`wrangler.jsonc`). Every push to `main` runs the checks, builds and publishes (`.github/workflows/deploy.yml`, which lists the two repo secrets it needs); a failed check publishes nothing. The same workflow can be started by hand under Actions on GitHub. The dev-only pages (graphics gallery, UI gallery, determinism check) are not part of the build.
+
+To try the published version locally: `npm run build`, then `npx wrangler@4 dev`.
+
 ## Headless runs
 
 `npm run headless -- --seed 3 --script game.txt --ticks 6000` plays a console script without a browser and prints the tick, state hash, tick timing and module stats. `npm run headless -- --help` lists the options. `--reveal` turns hidden deposits off (coal, iron ore and salt known from the start, mines placeable anywhere on a deposit) and `--no-hints` turns the surface hints off; the New Game screen has the same two rules, and saves keep them.

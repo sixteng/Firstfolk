@@ -1,0 +1,4 @@
+# Cloudflare reads this file. Built files carry a hash in their name, so browsers may keep them for good;
+# index.html keeps Cloudflare's default (check for a new version every time).
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

@@ -1,0 +1,9 @@
+{
+  // Firstfolk on Cloudflare: a Worker with static files only, no server code.
+  // Deployed by .github/workflows/deploy.yml.
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "firstfolk",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "assets": { "directory": "./packages/game/dist" },
+}
