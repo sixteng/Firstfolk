@@ -9,7 +9,6 @@ import {
   select,
   sin,
   transformNormalToView,
-  uniform,
   varying,
   vec3,
   vec4,
@@ -20,6 +19,7 @@ import { LANTERN, lanternLod, nearestWithin } from './lanterns';
 import { Batch, type LifeView } from './lifeEffects';
 import { flicker, type SharedUniforms } from './materials';
 import { FIRE_GLOW } from './soup';
+import { sharedUniform } from './uniforms';
 
 /** Pools sit this far above the ground, so they don't fight it for depth. */
 const POOL_LIFT = 0.035;
@@ -147,8 +147,8 @@ export class Lanterns {
   /** True once the art's lantern replaced the stand-in. */
   hasArt = false;
   private readonly pools: Batch;
-  private readonly meshFade = uniform(1);
-  private readonly poolFade = uniform(1);
+  private readonly meshFade = sharedUniform(1);
+  private readonly poolFade = sharedUniform(1);
   private readonly lamps = new Lamps();
   private view: LifeView = { cx: 0, cz: 0, hx: 0, hz: 0, zoom: 1 };
   private lod = { mesh: 0, pools: 0 };

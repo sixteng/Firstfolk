@@ -1,9 +1,9 @@
-import { uniform } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import type { FrameTime, ViewOverrides } from '../renderer';
 import { daylight } from './daylight';
 import type { SharedUniforms } from './materials';
 import { CLEAR, type WeatherLook } from './weather';
+import { sharedUniform } from './uniforms';
 import { cloudShade } from './weatherEffects';
 
 /** The calendar as the renderer sees it: hour 0..24, season name, 0..1 through the season. */
@@ -96,7 +96,7 @@ export class Lighting {
   private readonly tmp = new THREE.Color();
 
   /** The sun's colour times its strength, as the cloud shadows take over its light. */
-  private readonly sunlight = uniform(new THREE.Color());
+  private readonly sunlight = sharedUniform(new THREE.Color());
 
   constructor(
     private readonly scene: THREE.Scene,

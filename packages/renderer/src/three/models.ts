@@ -21,6 +21,57 @@ export interface Model {
   final: boolean;
 }
 
+/**
+ * The same triangles, with each corner that several of them share stored once
+ * and an index to pick them: the graphics card then works out every corner
+ * once, not once per triangle. Only corners alike in every attribute are
+ * joined, so hard edges and colour borders stay exactly as they were.
+ */
+export function weld(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const names = Object.keys(g.attributes);
+  const from = names.map((n) => g.getAttribute(n) as THREE.BufferAttribute);
+  const count = from[0]?.count ?? 0;
+  // Compared bit by bit through a plain hash table: this runs while the game draws, on up to 50,000 corners.
+  const bits = from.map((a) => {
+    const array = a.array as Float32Array;
+    return { of: new Uint32Array(array.buffer, array.byteOffset, array.length), size: a.itemSize };
+  });
+  const same = (i: number, j: number): boolean => {
+    for (const { of, size } of bits)
+      for (let c = 0; c < size; c++) if (of[i * size + c] !== of[j * size + c]) return false;
+    return true;
+  };
+  const slots = 1 << Math.ceil(Math.log2(Math.max(2, count * 2)));
+  /** By hash: a kept corner's number + 1, or 0. */
+  const table = new Uint32Array(slots);
+  const kept: number[] = [];
+  const index = new Uint32Array(count);
+  for (let i = 0; i < count; i++) {
+    let h = 0;
+    for (const { of, size } of bits)
+      for (let c = 0; c < size; c++) h = Math.imul(h ^ of[i * size + c]!, 0x9e3779b1) ^ (h >>> 15);
+    let slot = (h ^ (h >>> 13)) & (slots - 1);
+    while (table[slot] !== 0 && !same(kept[table[slot]! - 1]!, i)) slot = (slot + 1) & (slots - 1);
+    if (table[slot] === 0) {
+      kept.push(i);
+      table[slot] = kept.length;
+    }
+    index[i] = table[slot]! - 1;
+  }
+  const out = new THREE.BufferGeometry();
+  names.forEach((name, k) => {
+    const { array, itemSize } = from[k]!;
+    const values = new Float32Array(kept.length * itemSize);
+    kept.forEach((i, v) => {
+      for (let c = 0; c < itemSize; c++) values[v * itemSize + c] = array[i * itemSize + c]!;
+    });
+    out.setAttribute(name, new THREE.BufferAttribute(values, itemSize));
+  });
+  out.setIndex(new THREE.BufferAttribute(kept.length < 65536 ? Uint16Array.from(index) : index, 1));
+  out.boundingSphere = g.boundingSphere;
+  return out;
+}
+
 function toGeometry(soup: Soup): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(soup.positions, 3));
@@ -31,7 +82,7 @@ function toGeometry(soup: Soup): THREE.BufferGeometry {
   const vertices = soup.positions.length / 3;
   g.setAttribute('spin', new THREE.BufferAttribute(soup.spin ?? new Float32Array(vertices * 4), 4));
   g.computeBoundingSphere();
-  return g;
+  return weld(g);
 }
 
 const linear = (hex: number): number[] => {

@@ -12,7 +12,6 @@ import {
   positionGeometry,
   sin,
   smoothstep,
-  uniform,
   varying,
   vec2,
   vec3,
@@ -20,6 +19,7 @@ import {
 import * as THREE from 'three/webgpu';
 import type { Node } from 'three/webgpu';
 import { hash11 } from './materials';
+import { sharedUniform } from './uniforms';
 
 const FLOCKS = 9;
 const FLOCK_BIRDS = 6;
@@ -33,8 +33,8 @@ const BIRD_SPEED = 4.5;
  */
 export class Birds {
   private readonly mesh: THREE.Mesh;
-  private readonly amount = uniform(0);
-  private readonly centre = uniform(new THREE.Vector3());
+  private readonly amount = sharedUniform(0);
+  private readonly centre = sharedUniform(new THREE.Vector3());
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -132,8 +132,8 @@ export class Fireflies {
   private readonly mesh: THREE.Mesh;
   private readonly geometry = new THREE.InstancedBufferGeometry();
   private readonly attribute = new THREE.InstancedBufferAttribute(this.spots, 3);
-  private readonly amount = uniform(0);
-  private readonly pixel = uniform(0.05);
+  private readonly amount = sharedUniform(0);
+  private readonly pixel = sharedUniform(0.05);
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -142,7 +142,6 @@ export class Fireflies {
     const plane = new THREE.PlaneGeometry(2, 2);
     this.geometry.setAttribute('position', plane.getAttribute('position'));
     this.geometry.setIndex(plane.getIndex());
-    this.attribute.setUsage(THREE.DynamicDrawUsage);
     this.geometry.setAttribute('spot', this.attribute);
     this.geometry.instanceCount = 0;
 

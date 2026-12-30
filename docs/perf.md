@@ -120,3 +120,43 @@ A small town (21 buildings, 5 depots) ran at 28 fps with 400 ms hitches. The cau
 - Draping is about 7× faster (190 → 27 ms per farm in headless Chrome): `groundAt` keeps the heights of the last tile it read instead of looking up and allocating them on every call, and the slope for each vertex's normal takes two extra samples instead of four. `groundAt` also serves every settler, tree and pile, so those got cheaper too.
 
 Still the biggest share of the triangles: mature trees (700–1,100 triangles each, about 1,300 on screen in a forested view, drawn twice with the shadow pass).
+
+## An empty map at the start (2026-12-30)
+
+Emuel saw 26 fps before placing the headquarters. Nothing had been built, so everything measured here is land, trees, weather and light.
+
+Frames per second in Chrome with its frame cap off (`--disable-gpu-vsync --disable-frame-rate-limit`), WebGPU, 1920×950, RTX 3070, seed 3 at 17:30. Repeated runs differ by about 3 %.
+
+| Version                               | zoom 1.8 | zoom 1.0 | zoom 0.72 |
+| ------------------------------------- | -------: | -------: | --------: |
+| 7a8065f (21 December, before weather) |      367 |      215 |       157 |
+| 1757d5b (27 December, before weather) |      362 |      213 |       155 |
+| 979915a (27 December, with weather)   |      251 |      158 |       117 |
+| 8070072 (before this work)            |      247 |      155 |       116 |
+| now                                   |      378 |      267 |       210 |
+
+In Firefox at zoom 0.72, per frame:
+
+|                                                   |   before |          now |
+| ------------------------------------------------- | -------: | -----------: |
+| buffers written to the graphics card              |      660 |           25 |
+| data written                                      |     1 MB |       0.2 KB |
+| `submit` on the main thread (ms)                  |      9.0 | about 4 to 5 |
+| processor time in Firefox's graphics process (ms) | 11 to 14 |      6 to 10 |
+
+What changed. Nothing was removed or simplified on screen:
+
+1. **Uniforms are shared.** Plain `uniform()` gives every object its own copy, written again for every object in every pass. The weather added a dozen of them to every material. `sharedUniform()` in `uniforms.ts` writes each once per frame.
+2. **Trees are uploaded only when they change.** three writes a buffer marked `DynamicDrawUsage` again every frame, whether it changed or not. The pools now upload the part in use, and only when they are refilled.
+3. **Objects that didn't change are not looked over again.** three goes through every binding of any object with a node material, in every pass. `steady()` in `uniforms.ts` tells it that only the object's place, buffers and material matter.
+4. **Models share their vertices.** `weld()` in `models.ts` joins vertices that are the same to the last bit: a conifer goes from 960 to 261. The triangles are the same.
+5. **Plants have a lighter material**, without the construction stages, glow and moving parts they never use. Cloud shadows, fog, rain rings, puddles and snow are worked out only while there are any.
+
+Rules that follow, for anything drawn in the world:
+
+- Use `sharedUniform()`, never plain `uniform()`. A material wrapped in `steady()` breaks with a plain one.
+- Don't mark buffers `DynamicDrawUsage`. Set `needsUpdate` when they change.
+
+Compared before and after with the clock held still: 14 game views, 14 gallery views and 14 views of a small town, over all seasons and weathers, day and night. They differ no more than two runs of the old version do, because clouds never drift exactly alike. One old fault went away: flags did not always follow the fog as it came and went.
+
+**Reading the fps:** a browser can hold a page below 60 fps by itself. While this was measured, Firefox on the test PC ran an empty page at 37 to 41 fps, and the game, before and after, could not go above that. Check an empty page first, or measure with the cap off.

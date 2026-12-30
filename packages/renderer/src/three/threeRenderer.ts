@@ -38,6 +38,7 @@ import {
   terrainMaterial,
   waterMaterial,
 } from './materials';
+import { steadyShadows } from './uniforms';
 import { localTile, mineralColour, MineralStandIns, mineralItems, type MineralView } from './minerals';
 import { CHUNK_PIXELS, chunkPixels, overviewPixels, type MapColours } from './mapImage';
 import { ModelLibrary, type Model } from './models';
@@ -219,6 +220,7 @@ export async function createThreeRenderer(
   canvas: HTMLCanvasElement,
   options: RendererOptions = {},
 ): Promise<Renderer> {
+  steadyShadows();
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: options.antialias ?? true });
   await renderer.init();
   renderer.shadowMap.enabled = true;

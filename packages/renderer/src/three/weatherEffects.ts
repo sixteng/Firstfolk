@@ -8,6 +8,7 @@ import {
   floor,
   Fn,
   fract,
+  If,
   instanceIndex,
   length,
   mix,
@@ -17,7 +18,6 @@ import {
   positionWorld,
   sin,
   smoothstep,
-  uniform,
   varying,
   vec2,
   vec3,
@@ -25,30 +25,31 @@ import {
 import * as THREE from 'three/webgpu';
 import type { Node } from 'three/webgpu';
 import { hash11 } from './materials';
+import { sharedUniform } from './uniforms';
 
 /** Uniforms the weather sets, read by the materials and by the falling rain, snow and leaves. */
 export function weatherUniforms() {
   return {
-    wet: uniform(0),
+    wet: sharedUniform(0),
     /** 0..1: rain falling now, for ripples in puddles and water. */
-    rain: uniform(0),
-    freshSnow: uniform(0),
+    rain: sharedUniform(0),
+    freshSnow: sharedUniform(0),
     /** 1: snow lies thick on roofs and shores freeze in the winter snow; 0 leaves them as they are. */
-    frost: uniform(0),
-    fog: uniform(0),
+    frost: sharedUniform(0),
+    fog: sharedUniform(0),
     /** Height below which fog lies, in world units. */
-    fogLow: uniform(0),
-    fogColour: uniform(new THREE.Color(0xdfe6ea)),
+    fogLow: sharedUniform(0),
+    fogColour: sharedUniform(new THREE.Color(0xdfe6ea)),
     /** The sky's colour, for puddles. */
-    sky: uniform(new THREE.Color(0xa9cfe6)),
-    clouds: uniform(0),
+    sky: sharedUniform(new THREE.Color(0xa9cfe6)),
+    clouds: sharedUniform(0),
     /** Seconds of wind so far, faster in a storm: cloud shadows and gusts move with it. */
-    drift: uniform(0),
+    drift: sharedUniform(0),
     /** 0..1: how far trees and grass lean and sway. */
-    sway: uniform(0),
+    sway: sharedUniform(0),
     /** Fine detail (ripples, puddles) fades as the view zooms out: 1 near, 0 far. */
-    near: uniform(1),
-    seconds: uniform(0),
+    near: sharedUniform(1),
+    seconds: sharedUniform(0),
   };
 }
 export type WeatherUniforms = ReturnType<typeof weatherUniforms>;
@@ -57,23 +58,34 @@ export type WeatherUniforms = ReturnType<typeof weatherUniforms>;
 const WIND = vec2(0.915, -0.403);
 
 /** Share of the sun's light at a spot: soft cloud shadows drifting with the wind. */
-export const cloudShade = (w: WeatherUniforms): Node<'float'> => {
-  const p = positionWorld.xz.mul(0.042).sub(WIND.mul(w.drift.mul(0.05)));
-  const n = mx_noise_float(p).add(mx_noise_float(p.mul(2.3).add(7.1)).mul(0.35));
-  return float(1).sub(smoothstep(-0.02, 0.2, n).mul(w.clouds).mul(0.92));
-};
+export const cloudShade = (w: WeatherUniforms): Node<'float'> =>
+  Fn(() => {
+    const share = float(1).toVar();
+    If(w.clouds.greaterThan(0), () => {
+      const p = positionWorld.xz.mul(0.042).sub(WIND.mul(w.drift.mul(0.05)));
+      const n = mx_noise_float(p).add(mx_noise_float(p.mul(2.3).add(7.1)).mul(0.35));
+      share.subAssign(smoothstep(-0.02, 0.2, n).mul(w.clouds).mul(0.92));
+    });
+    return share;
+  })();
 
 /** Fog in low ground, in drifting banks: treetops and roofs stand out of it. */
-export const valleyFog = (w: WeatherUniforms): Node<'float'> => {
-  const p = positionWorld.xz.mul(0.05).sub(WIND.mul(w.drift.mul(0.05)));
-  const bank = mx_noise_float(p).add(mx_noise_float(p.mul(2.7)).mul(0.4));
-  const top = w.fogLow.add(2.6).add(bank.mul(2.2));
-  const depth = smoothstep(0, 3.2, top.sub(positionWorld.y));
-  return clamp(depth.mul(float(0.5).add(bank.mul(0.45))), 0, 0.56).mul(w.fog);
-};
+export const valleyFog = (w: WeatherUniforms): Node<'float'> =>
+  Fn(() => {
+    const amount = float(0).toVar();
+    If(w.fog.greaterThan(0), () => {
+      const p = positionWorld.xz.mul(0.05).sub(WIND.mul(w.drift.mul(0.05)));
+      const bank = mx_noise_float(p).add(mx_noise_float(p.mul(2.7)).mul(0.4));
+      const top = w.fogLow.add(2.6).add(bank.mul(2.2));
+      const depth = smoothstep(0, 3.2, top.sub(positionWorld.y));
+      amount.assign(clamp(depth.mul(float(0.5).add(bank.mul(0.45))), 0, 0.56).mul(w.fog));
+    });
+    return amount;
+  })();
 
 /** Rings spreading where raindrops land, on puddles and open water. */
 export const rainRings = (w: WeatherUniforms): Node<'float'> => {
+  const strength = w.rain.mul(w.near);
   const layer = (scale: number, shift: number) => {
     const p = positionWorld.xz.mul(scale).add(shift);
     const cell = floor(p);
@@ -89,7 +101,13 @@ export const rainRings = (w: WeatherUniforms): Node<'float'> => {
     const ring = smoothstep(0.07, 0, abs(d.sub(t.mul(0.25))));
     return ring.mul(float(1).sub(t));
   };
-  return layer(1.9, 0).add(layer(2.7, 3.7)).mul(w.rain).mul(w.near);
+  return Fn(() => {
+    const rings = float(0).toVar();
+    If(strength.greaterThan(0), () => {
+      rings.assign(layer(1.9, 0).add(layer(2.7, 3.7)).mul(strength));
+    });
+    return rings;
+  })();
 };
 
 /** How far a plant bends, at a height above its foot, standing at `at`: gusts cross the land. */
@@ -140,11 +158,11 @@ export interface FallView {
  * pans, and their size on the screen when it zooms.
  */
 class Falling {
-  readonly amount = uniform(0);
+  readonly amount = sharedUniform(0);
   private readonly mesh: THREE.Mesh;
-  private readonly centre = uniform(new THREE.Vector3());
-  private readonly size = uniform(new THREE.Vector3(1, 1, 1));
-  private readonly pixel = uniform(0.05);
+  private readonly centre = sharedUniform(new THREE.Vector3());
+  private readonly size = sharedUniform(new THREE.Vector3(1, 1, 1));
+  private readonly pixel = sharedUniform(0.05);
 
   constructor(
     private readonly scene: THREE.Scene,

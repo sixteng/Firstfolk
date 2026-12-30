@@ -12,7 +12,6 @@ import {
   select,
   sin,
   smoothstep,
-  uniform,
   vec3,
   vec4,
 } from 'three/tsl';
@@ -31,6 +30,7 @@ import {
 } from './life';
 import { Lanterns } from './lanternEffects';
 import { flicker, hash11, type SharedUniforms } from './materials';
+import { sharedUniform } from './uniforms';
 
 /** Most smoke puffs drawn at once; the emitters nearest the view centre get theirs first. */
 export const MAX_PUFFS = 4000;
@@ -103,7 +103,6 @@ export class Batch {
   ) {
     this.attrs = names.map((name) => {
       const a = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4);
-      a.setUsage(THREE.DynamicDrawUsage);
       geometry.setAttribute(name, a);
       return a;
     });
@@ -172,11 +171,11 @@ export class LifeEffects {
   private readonly smoke: Batch;
   private readonly pools: Batch;
   private readonly sparks: Batch;
-  private readonly smokeFade = uniform(1);
-  private readonly poolFade = uniform(1);
-  private readonly sparkFade = uniform(1);
+  private readonly smokeFade = sharedUniform(1);
+  private readonly poolFade = sharedUniform(1);
+  private readonly sparkFade = sharedUniform(1);
   /** Drift per second of a puff's life, in world units: one wind for the whole map. */
-  private readonly wind = uniform(new THREE.Vector3(0.5, 0, -0.22));
+  private readonly wind = sharedUniform(new THREE.Vector3(0.5, 0, -0.22));
   private readonly cache = new WeakMap<Record<string, Socket>, Emitter[]>();
   private readonly smokeC = new Candidates();
   private readonly poolC = new Candidates();

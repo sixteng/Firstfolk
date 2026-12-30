@@ -27,7 +27,6 @@ import {
   select,
   sin,
   smoothstep,
-  uniform,
   varying,
   vec2,
   vec3,
@@ -37,34 +36,35 @@ import * as THREE from 'three/webgpu';
 import type { Node } from 'three/webgpu';
 import { AMOUNT_STEP, BUILDING_WORKING, SPEED_STEP, SWAY_STEP, WIND_YAW } from './life';
 import { FIRE_GLOW } from './soup';
+import { sharedUniform, steady } from './uniforms';
 import { cropSway, rainRings, weatherUniforms, windSway } from './weatherEffects';
 
 /** Uniforms every material reads: light, season and view mode. Set once per frame. */
 export function sharedUniforms() {
   return {
     /** 0 at full day, 1 at deepest night. */
-    night: uniform(0),
+    night: sharedUniform(0),
     /** Colour vegetation shifts towards with the season, and how far. */
-    seasonColour: uniform(new THREE.Color(0xffffff)),
-    seasonMix: uniform(0),
+    seasonColour: sharedUniform(new THREE.Color(0xffffff)),
+    seasonMix: sharedUniform(0),
     /** 0..1: how far a dry summer has dried out the crops. */
-    parched: uniform(0),
+    parched: sharedUniform(0),
     /** 0..1: how deep a hard winter's snow lies on roofs and fields, and how far its ice reaches. Only with frost. */
-    deepSnow: uniform(0),
+    deepSnow: sharedUniform(0),
     /** 0 no snow, 1 the whole map down to the snow cap's southern limit, above that further (a hard winter). */
-    snowCover: uniform(0),
+    snowCover: sharedUniform(0),
     /** Map depth (z) in world units, for latitude. */
-    mapDepth: uniform(1),
+    mapDepth: sharedUniform(1),
     /** 0 normal view, 1 logistics map: the land fades back so flows stand out. */
-    mapMode: uniform(0),
+    mapMode: sharedUniform(0),
     /** Where the light comes from, flat on the ground (unit length): terrain relief shading leans on it. */
-    lightXZ: uniform(new THREE.Vector2(-0.7, 0.7)),
+    lightXZ: sharedUniform(new THREE.Vector2(-0.7, 0.7)),
     /** 0..1: how strongly hex tile outlines are drawn on the terrain. */
-    grid: uniform(0),
+    grid: sharedUniform(0),
     /** Animation clock in seconds (sails, bobbing, water), from the renderer's clock so a debug view can pause it. */
-    seconds: uniform(0),
+    seconds: sharedUniform(0),
     /** 1 draws life effects (fire flicker, moving parts); 0 leaves buildings still, for comparisons. */
-    life: uniform(1),
+    life: sharedUniform(1),
     weather: weatherUniforms(),
   };
 }
@@ -115,6 +115,13 @@ const seasonSnow = (u: SharedUniforms, noise: ReturnType<typeof mx_noise_float>)
   return smoothstep(0, 0.06, north.add(noise.mul(0.05)).sub(snowLine));
 };
 
+/** Whether a fragment can have snow: in the warm months only the map's northern edge can (see seasonSnow's noise). */
+const maySnow = (u: SharedUniforms) =>
+  u.snowCover
+    .greaterThan(0)
+    .or(u.weather.freshSnow.greaterThan(0))
+    .or(positionWorld.z.lessThan(u.mapDepth.mul(0.06)));
+
 /** Snow cover at a fragment: the season's, and what has just fallen. */
 const snowAt = (u: SharedUniforms, noise: ReturnType<typeof mx_noise_float>) => {
   // Snow that fell just now lies everywhere, in patches while there is little of it.
@@ -123,6 +130,29 @@ const snowAt = (u: SharedUniforms, noise: ReturnType<typeof mx_noise_float>) => 
     seasonSnow(u, noise),
     smoothstep(0, 0.35, fresh.mul(1.6).sub(0.6).add(noise.mul(0.15))).mul(fresh),
   );
+};
+
+/**
+ * A model's colour with the snow on it: it settles on what faces up, as far
+ * south as the terrain's snow reaches. `reach` 0..1 keeps low things clear.
+ * Where there can be none, nothing of it is worked out.
+ */
+const snowed = (u: SharedUniforms, snowColour: THREE.Color, base: Node<'vec3'>, reach: Node<'float'>) => {
+  const colour = vec3(base).toVar();
+  If(maySnow(u), () => {
+    // With frost, sloping roofs carry it in patches too: enough to look wintry, thin enough to tell them apart.
+    const patches = smoothstep(-0.25, 0.3, mx_noise_float(positionWorld.xz.mul(2.7)));
+    const deep = u.deepSnow.mul(u.weather.frost);
+    const sloping = smoothstep(0.35, 0.6, normalWorld.y)
+      .mul(max(patches, deep.mul(0.75)))
+      .mul(u.weather.frost)
+      .mul(deep.mul(0.4).add(0.6));
+    const snow = max(smoothstep(0.55, 0.85, normalWorld.y), sloping)
+      .mul(snowAt(u, mx_noise_float(positionWorld.xz.mul(1.1))))
+      .mul(reach);
+    colour.assign(mix(colour, vec3(snowColour.r, snowColour.g, snowColour.b), snow.mul(0.9)));
+  });
+  return colour;
 };
 
 /** Fine world-space grain the art direction asks for on every surface. */
@@ -143,6 +173,18 @@ export function modelMaterial(
   // Vertex colours are read by hand below, so snow can replace them; instance colours still multiply.
   const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.88, metalness: 0 });
   const vertexColour = attribute('color', 'vec3');
+  if (sways === 'plant') {
+    // Trees and grass are most of the triangles on screen, drawn twice with shadows. They
+    // are never under construction, never burn and have no moving parts, so they skip all
+    // that: only the bend in the wind, and the colours every model has.
+    m.positionNode = positionLocal.add(windSway(u.weather, positionLocal.xz, positionGeometry.y));
+    m.colorNode = Fn(() => {
+      const g = grain(28, 0.07);
+      const base = vertexColour.mul(g).mul(float(1).sub(u.weather.wet.mul(0.18)));
+      return vec4(snowed(u, snowColour, base, smoothstep(0.08, 0.3, positionGeometry.y)), 1);
+    })();
+    return steady(m);
+  }
   const inst = attribute('inst', 'vec4');
   const stage = attribute('stage', 'vec3');
   const glow = attribute('glow', 'float');
@@ -228,11 +270,9 @@ export function modelMaterial(
     normalLocal.assign(turnY(n1, yaw));
     const still = positionLocal.add(turnY(total, yaw));
     const placed =
-      sways === 'plant'
-        ? still.add(windSway(u.weather, positionLocal.xz, positionGeometry.y))
-        : sways === 'field'
-          ? still.add(cropSway(u.weather, positionLocal.xz, attribute('stand', 'float')))
-          : still;
+      sways === 'field'
+        ? still.add(cropSway(u.weather, positionLocal.xz, attribute('stand', 'float')))
+        : still;
     return select(shown, placed.add(vec3(0, bob, 0)), vec3(0, -1000, 0));
   })();
 
@@ -247,22 +287,10 @@ export function modelMaterial(
       Discard();
     });
     const g = grain(28, 0.07);
-    // Snow settles on what faces up, as far south as the terrain's snow reaches.
-    // With frost, sloping roofs carry it in patches too: enough to look wintry, thin enough to tell them apart.
-    const patches = smoothstep(-0.25, 0.3, mx_noise_float(positionWorld.xz.mul(2.7)));
+    // Low things stand clear of the snow, except the bare fields in a hard winter.
+    const clear = smoothstep(0.08, 0.3, positionGeometry.y);
     const deep = u.deepSnow.mul(u.weather.frost);
-    const sloping = smoothstep(0.35, 0.6, normalWorld.y)
-      .mul(max(patches, deep.mul(0.75)))
-      .mul(u.weather.frost)
-      .mul(deep.mul(0.4).add(0.6));
-    const snow = max(smoothstep(0.55, 0.85, normalWorld.y), sloping)
-      .mul(snowAt(u, mx_noise_float(positionWorld.xz.mul(1.1))))
-      // Low things stand clear of it, except the bare fields in a hard winter.
-      .mul(
-        sways === 'field'
-          ? max(smoothstep(0.08, 0.3, positionGeometry.y), deep.mul(0.75))
-          : smoothstep(0.08, 0.3, positionGeometry.y),
-      );
+    const reach = sways === 'field' ? max(clear, deep.mul(0.75)) : clear;
     // Live fire that isn't burning (nobody in) dulls to embers.
     const cold = select(alight, float(0), fireAmount).mul(0.75);
     const base = mix(vertexColour.mul(g), EMBER_DARK, cold)
@@ -276,7 +304,7 @@ export function modelMaterial(
       base.assign(mix(base, u.weather.sky, top.mul(u.weather.wet).mul(0.16)));
       base.addAssign(rainRings(u.weather).mul(top).mul(0.16));
     }
-    return vec4(mix(base, vec3(snowColour.r, snowColour.g, snowColour.b), snow.mul(0.9)), 1);
+    return vec4(snowed(u, snowColour, base, reach), 1);
   })();
 
   // Windows glow at night where someone is in; fire flickers while the building works
@@ -286,7 +314,7 @@ export function modelMaterial(
   const burning = select(alight, flicker(u.seconds, seed), embers(u.seconds, seed)).mul(u.life);
   const fire = fireAmount.mul(burning).mul(float(0.55).add(u.night.mul(1.6)));
   m.emissiveNode = vec3(1.0, 0.72, 0.32).mul(lit.mul(1.6)).add(FIRE_COLOUR.mul(fire));
-  return m;
+  return steady(m);
 }
 
 /** Animation of a placeholder settler, in `inst.x`. */
@@ -340,7 +368,7 @@ export function placeholderSettlerMaterial(): THREE.MeshStandardNodeMaterial {
     vec3(offset.x.mul(c).add(offset.z.mul(s)), offset.y, offset.z.mul(c).sub(offset.x.mul(s))),
   );
   m.colorNode = Fn(() => vec4(attribute('color', 'vec3').mul(grain(28, 0.07)), 1))();
-  return m;
+  return steady(m);
 }
 
 /** Unit directions from a hex centre to its six neighbours, matching the world's direction order. */
@@ -491,13 +519,15 @@ export function terrainMaterial(u: SharedUniforms, paths: PathColours): THREE.Me
     // Rain darkens the ground, bare earth most, and stands in puddles on flat paths.
     const wet = u.weather.wet;
     colour.mulAssign(float(1).sub(wet.mul(float(0.16).add(cover.mul(0.24)))));
-    const hollow = mx_noise_float(positionWorld.xz.mul(0.8).add(vec2(31.7, 11.9))).add(fine.mul(0.18));
-    const puddle = smoothstep(0.26, 0.36, hollow)
-      .mul(smoothstep(0.75, 0.95, cover))
-      .mul(smoothstep(0.985, 0.995, normalWorld.y))
-      .mul(wet);
-    const mirror = u.weather.sky.mul(0.42).add(rainRings(u.weather).mul(0.3));
-    colour.assign(mix(colour, mirror, puddle.mul(0.7)));
+    If(wet.greaterThan(0).and(cover.greaterThan(0.75)), () => {
+      const hollow = mx_noise_float(positionWorld.xz.mul(0.8).add(vec2(31.7, 11.9))).add(fine.mul(0.18));
+      const puddle = smoothstep(0.26, 0.36, hollow)
+        .mul(smoothstep(0.75, 0.95, cover))
+        .mul(smoothstep(0.985, 0.995, normalWorld.y))
+        .mul(wet);
+      const mirror = u.weather.sky.mul(0.42).add(rainRings(u.weather).mul(0.3));
+      colour.assign(mix(colour, mirror, puddle.mul(0.7)));
+    });
 
     // Snow from the north (row 0 is north); worn paths stay as slush.
     // Feet keep worn paths half clear of fresh snow.
@@ -520,7 +550,7 @@ export function terrainMaterial(u: SharedUniforms, paths: PathColours): THREE.Me
     colour.assign(mix(colour, vec3(0.93, 0.88, 0.76), stones.mul(u.mapMode)));
     return vec4(colour.mul(float(1).add(fine.mul(0.04))), 1);
   })();
-  return m;
+  return steady(m);
 }
 
 /**
@@ -576,5 +606,5 @@ export function waterMaterial(
     ice.mul(0.8),
   );
   m.roughnessNode = mix(float(0.25), float(0.75), ice);
-  return m;
+  return steady(m);
 }

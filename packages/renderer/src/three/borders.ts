@@ -79,6 +79,8 @@ export class Borders {
       through = false,
     ) => {
       const material = new THREE.MeshBasicNodeMaterial({
+        // A marker for the player, not a thing in the world: fog never hides it.
+        fog: false,
         color,
         transparent: true,
         opacity: through ? 0.4 : 0.9,

@@ -53,10 +53,8 @@ export class InstancePool {
     g.setIndex(model.geometry.index);
     this.inst = new Float32Array(cap * INST_ITEM_SIZE);
     const attr = new THREE.InstancedBufferAttribute(this.inst, INST_ITEM_SIZE);
-    attr.setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('inst', attr);
     const mesh = new THREE.InstancedMesh(g, this.material, cap);
-    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     if (this.coloured) mesh.setColorAt(0, new THREE.Color(1, 1, 1));
     mesh.frustumCulled = false;
     mesh.castShadow = this.castShadow;
@@ -100,9 +98,21 @@ export class InstancePool {
     if (!this.mesh || !this.geometry) return;
     this.mesh.count = this.count;
     this.mesh.visible = this.visible && this.count > 0;
-    this.mesh.instanceMatrix.needsUpdate = true;
-    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
-    (this.geometry.getAttribute('inst') as THREE.InstancedBufferAttribute).needsUpdate = true;
+    if (this.count === 0) return;
+    this.upload(this.mesh.instanceMatrix);
+    if (this.mesh.instanceColor) this.upload(this.mesh.instanceColor);
+    this.upload(this.geometry.getAttribute('inst') as THREE.InstancedBufferAttribute);
+  }
+
+  /**
+   * Send an attribute to the graphics card, once, and only the instances drawn.
+   * Never mark these as DynamicDrawUsage: three then sends all of them again in
+   * every pass of every frame, changed or not.
+   */
+  private upload(a: THREE.InstancedBufferAttribute): void {
+    a.clearUpdateRanges();
+    a.addUpdateRange(0, this.count * a.itemSize);
+    a.needsUpdate = true;
   }
 
   get size(): number {

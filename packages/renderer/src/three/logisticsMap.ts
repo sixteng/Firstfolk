@@ -28,10 +28,9 @@ function marks(
   opacity: number,
   order: number,
 ): THREE.InstancedMesh {
-  const m = new THREE.MeshBasicNodeMaterial({ transparent: true, opacity, depthWrite: false });
+  const m = new THREE.MeshBasicNodeMaterial({ transparent: true, opacity, depthWrite: false, fog: false });
   m.depthTest = false;
   const mesh = new THREE.InstancedMesh(geometry, m, capacity);
-  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mesh.setColorAt(0, new THREE.Color());
   mesh.frustumCulled = false;
   mesh.renderOrder = 1000 + order;
