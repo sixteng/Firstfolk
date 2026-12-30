@@ -39,6 +39,14 @@ export interface ProductionConfig {
    * stock, and its workers use the best tools they hold.
    */
   fallbackTools: FallbackTool[];
+  /**
+   * A building asks for its next tool once the one in use has at most this
+   * percent of its life left, but only while the network has more than
+   * `nextToolReserve` tools of a kind that nobody asked for: those stay in
+   * stock for buildings that stand without one. 0 = only once a tool broke.
+   */
+  nextToolPercent: number;
+  nextToolReserve: number;
   /** Feature switch: goods with spoilDays rot in building buffers. */
   spoilage: boolean;
   /** With `spoilage`: they rot in the network's stores and on doorsteps too. */
@@ -146,6 +154,8 @@ export const PRODUCTION_DEFAULTS: ProductionConfig = {
   toolWear: true,
   toolLifeTicks: 12_000,
   fallbackTools: [],
+  nextToolPercent: 0,
+  nextToolReserve: 0,
   spoilage: true,
   storesSpoil: false,
   mealTicks: 3_000,
@@ -859,6 +869,60 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
     return false;
   }
 
+  /** Units of a tool a porter is bringing to building b right now. */
+  function toolsComing(
+    s: ProductionState,
+    b: number,
+    local: number,
+    good: string,
+    net: NetworkService,
+  ): number {
+    const asked = s.outstanding[b]![local]!;
+    return asked === 0 ? 0 : Math.max(0, asked - (net.waiting?.(s.site[b]!, good) ?? asked));
+  }
+
+  /** Units of a good in stock that no site served before building b (`spare`: no other site at all) asked for. */
+  function unclaimed(
+    s: ProductionState,
+    b: number,
+    network: number,
+    good: string,
+    net: NetworkService,
+    spare = false,
+  ): number {
+    const stock = net.stock(network, good);
+    return stock <= 0 ? 0 : Math.max(0, stock - (net.before?.(s.site[b]!, good, spare) ?? 0));
+  }
+
+  /**
+   * The tool (as buffer index) building b should ask for before the one in use
+   * breaks: the best kind the network has to spare. -1 = none, because nothing
+   * is worn enough, a worker is still short, or a tool is already spare or coming.
+   */
+  function nextTool(s: ProductionState, b: number, network: number, ctx: Ctx): number {
+    const percent = ctx.config.nextToolPercent;
+    if (percent <= 0 || !ctx.config.toolWear) return -1;
+    const type = s.tables.buildings[s.type[b]!]!;
+    const buffer = s.buffer[b]!;
+    if (toolsHeld(buffer, type) !== s.workers[b]!) return -1;
+    const worn = type.toolLocals.some(
+      (local, k) =>
+        buffer[local]! > 0 && s.toolWear[b]![k]! * 100 >= toolLife(ctx.config, k) * (100 - percent),
+    );
+    if (!worn) return -1;
+    const net = ctx.service('network');
+    const goodOf = (local: number) => type.bufferGoods[local]!;
+    if (type.toolLocals.some((local) => toolsComing(s, b, local, goodOf(local), net) > 0)) return -1;
+    for (let k = 0; k < type.toolLocals.length; k++) {
+      const local = type.toolLocals[k]!;
+      if (k > 0 && s.blocked.has(blockKey(network, s.type[b]!, goodOf(local)))) continue;
+      if (unclaimed(s, b, network, goodOf(local), net, true) <= ctx.config.nextToolReserve) continue;
+      // One already asked for is on its turn.
+      return s.outstanding[b]![local]! > 0 ? -1 : local;
+    }
+    return -1;
+  }
+
   /** Ask the network to top up the input buffer. */
   function refreshRequests(s: ProductionState, b: number, network: number, ctx: Ctx): void {
     const type = s.tables.buildings[s.type[b]!]!;
@@ -906,16 +970,19 @@ export function createProductionModule(data: ProductionData): SimModule<Producti
       if (cap >= 0) for (const slot of type.meals[cap]!) want(slot, eaters);
     }
     // One tool per worker, the best the network has: a fallback is asked for
-    // only for workers that no better tool in the building or network covers.
+    // only for workers that no better tool covers: one in the building, on its
+    // way here, or in stock and not wanted by a site that comes before this one.
     let short = workers;
     for (let k = 0; k < type.toolLocals.length && short > 0; k++) {
       const local = type.toolLocals[k]!;
       const good = type.bufferGoods[local]!;
       if (k > 0 && s.blocked.has(blockKey(network, s.type[b]!, good))) continue;
       target[local] = short;
-      const have = s.buffer[b]![local]!;
-      short -= Math.min(short, have + Math.max(0, net.stock(network, good)));
+      short -= Math.min(short, s.buffer[b]![local]! + toolsComing(s, b, local, good, net));
+      if (short > 0) short -= Math.min(short, unclaimed(s, b, network, good, net));
     }
+    const next = nextTool(s, b, network, ctx);
+    if (next >= 0) target[next] = Math.max(target[next]!, s.buffer[b]![next]! + 1);
 
     for (let local = 0; local < target.length; local++) {
       const ask = target[local]! - s.buffer[b]![local]! - s.outstanding[b]![local]!;
