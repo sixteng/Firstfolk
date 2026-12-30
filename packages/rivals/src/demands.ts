@@ -1,7 +1,8 @@
 import type { Hasher } from '@game/sim';
 import type { Offset } from '@game/world';
 import { unmet, wanting } from './council';
-import { add, lately, NEIGHBOUR, type Ctx, type Rules, type Town } from './town';
+import type { Goal } from './config';
+import { add, held, lately, NEIGHBOUR, targetOf, type Ctx, type Rules, type Town } from './town';
 import { advance, doorOf, follow, placeOf, tileOf, wayTo, type Walk } from './walk';
 
 /**
@@ -29,6 +30,8 @@ export interface Dealings {
   asked: number;
   /** What they had far too little of when they last looked, by a goal's first good. */
   short: string[];
+  /** The good they asked for last. */
+  last?: string;
   open?: Demand;
   /** The latest demand that was refused, for as long as they hold it against the player. */
   refused?: Demand;
@@ -123,15 +126,29 @@ function amountFor(r: Rules, d: Dealings, owned: number): number {
   return Math.min(n, most, owned);
 }
 
-/** What they ask for now, or null: they have what they need, a way to get it, or the player has none of it. */
+/** How much of what they aim for they have of a good, in percent. */
+function shareOf(r: Rules, t: Town, good: string): number {
+  const goal = r.goalOf.get(good);
+  const target = goal ? targetOf(r, t, goal) : 0;
+  return target > 0 ? Math.floor((held(r, t, goal!) * 100) / target) : 100;
+}
+
+/**
+ * What they ask for now, or null: they have what they need, a way to get it, or
+ * the player has none of it. First what they have less than half enough of, or
+ * need to make that. If the player has nothing of the kind, whatever they are
+ * shortest of, but not the same good twice in a row.
+ */
 function choose(r: Rules, t: Town, ctx: Ctx, long: readonly string[]): Demand | null {
   const d = dealingsOf(t);
   const trade = lately(r, t, ctx);
-  for (const { goal, missing } of unmet(r, t, ctx, long)) {
+  const base = { amount: 0, resource: '', until: 0 };
+  const boughtFor = (goal: Goal) => trade.reduce((n, x) => n + (goal.goods.includes(x.good) ? x.got : 0), 0);
+  const missed = unmet(r, t, ctx, long);
+  for (const { goal, missing } of missed) {
     // Whoever sells them as much as they would ask for has nothing to give.
-    const bought = trade.reduce((n, x) => n + (goal.goods.includes(x.good) ? x.got : 0), 0);
+    const bought = boughtFor(goal);
     const chain = chainOf(r, goal.goods);
-    const base = { amount: 0, resource: '', until: 0 };
     for (const resource of chain.find((x) => x.good === missing)?.resources ?? [])
       if (bought < amountFor(r, d, Infinity) && worksOver(ctx, resource))
         return { ...base, kind: 'stop', good: missing, resource };
@@ -139,12 +156,30 @@ function choose(r: Rules, t: Town, ctx: Ctx, long: readonly string[]): Demand | 
     for (const good of [...goal.goods, missing, ...chain.map((x) => x.good)]) {
       if (r.goalOf.get(good)?.between && good !== missing) continue;
       const owned = ownedBy(ctx, good);
-      if (owned < r.config.demandLeast) continue;
+      if (owned < r.config.demandLeast || shareOf(r, t, good) >= 50) continue;
       const amount = amountFor(r, d, owned);
       if (bought < amount) return { ...base, kind: 'goods', good, amount };
     }
   }
-  return null;
+  if (missed.length === 0) return null;
+  // The player has none of that: then whatever else they could do with more of.
+  let best = 100;
+  let next: Demand | null = null;
+  for (const goal of r.config.goals) {
+    if (goal.between) continue;
+    const share = shareOf(r, t, goal.goods[0]!);
+    if (share >= best) continue;
+    for (const good of goal.goods) {
+      const owned = ownedBy(ctx, good);
+      if (good === d.last || owned < r.config.demandLeast) continue;
+      const amount = amountFor(r, d, owned);
+      if (boughtFor(goal) >= amount) continue;
+      best = share;
+      next = { ...base, kind: 'goods', good, amount };
+      break;
+    }
+  }
+  return next;
 }
 
 /** A messenger sets out with a demand. False if there is no way to the headquarters. */
@@ -156,6 +191,7 @@ function send(t: Town, ctx: Ctx, width: number, demand: Demand): boolean {
   if (!path) return false;
   const d = dealingsOf(t);
   d.open = demand;
+  d.last = demand.good;
   d.messenger = { tile, path, step: 0, progress: 0, home: 0 };
   return true;
 }
@@ -321,6 +357,7 @@ export function hashDealings(d: Dealings, h: Hasher): void {
     .i32(d.closed ?? -1)
     .u32(d.short.length);
   for (const good of d.short) h.string(good);
+  if (d.last !== undefined) h.string(d.last);
   for (const x of [d.open, d.refused, d.promise]) {
     h.u32(x ? 1 : 0);
     if (x) h.string(x.kind).string(x.good).string(x.resource).i32(x.amount).i32(x.until);

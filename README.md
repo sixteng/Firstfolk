@@ -180,7 +180,8 @@ packages/
              worth. A buyer who came lately makes them work for it (`customerDays`), and
              cloth wears out, so a town that sells grows bigger.
              Once a season they may send a messenger with a demand (`demands.ts`): goods,
-             or that the player stops working their land. A refusal ends trade for a year
+             or that the player stops working their land. They ask for what they have less
+             than half enough of; if the player has none, for another good each time. A refusal ends trade for a year
              and stands (`refusalIsFinal`; false: paying later takes it back). Refused,
              they make weapons and train one of `onePer` people (`arms.ts`), and from
              `war.fromYear` march for what they asked for (`war.ts`), when they are more
