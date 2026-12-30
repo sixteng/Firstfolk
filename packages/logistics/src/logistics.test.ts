@@ -1169,6 +1169,55 @@ describe('logistics', () => {
       expect(p(sim).delivered.map((e) => e.good)).toEqual(['tools', 'ore', 'ore', 'ore', 'ore']);
     });
 
+    it('lets marked sites take turns, by the oldest order there is something for', () => {
+      const { sim, s, net, ore } = setup([20], { firstGoods: [] });
+      const mill = net.addSite(17, 31);
+      const bakery = net.addSite(23, 31);
+      // Nobody has fish: that old order is no reason to serve the mill before the bakery.
+      net.request(mill, 'fish', 1);
+      net.request(bakery, 'tools', 4);
+      net.request(mill, 'ore', 2);
+      add(s.dStock, 0, ore, 9);
+      add(s.dStock, 0, goodId(sim, 'tools'), 4);
+      first(sim, 17, 31);
+      first(sim, 23, 31);
+      run(sim, 1000);
+      const [m, b] = [mill, bakery];
+      expect(p(sim).delivered.map((e) => e.site)).toEqual([b, b, b, b, m, m]);
+    });
+
+    it('sends no surplus away while a marked site waits for goods that lie there', () => {
+      const warehouse = {
+        type: 'warehouse',
+        addOn: true,
+        levels: [{ radius: 0, storage: 100, porterSlots: 0 }],
+      };
+      const left = (mark: boolean, good = 'tools') => {
+        const { sim, s, net, ore } = setup([20], {
+          overflow: { atPercent: 50, toPercent: 20, types: ['warehouse'], hq: true },
+          depotLevels: [{ radius: 6, storage: 40, porterSlots: 1 }],
+          depotTypes: [warehouse],
+        });
+        command(sim, 'logistics/placeDepot', { col: 24, row: 30, type: 'warehouse' });
+        run(sim, 1);
+        const bakery = net.addSite(17, 31);
+        net.request(bakery, good, 4);
+        add(s.dStock, 0, ore, 26);
+        add(s.dStock, 0, goodId(sim, 'tools'), 4);
+        if (mark) first(sim, 17, 31);
+        while (units(p(sim).delivered, bakery, 'tools') < 4 && sim.tick < 1500) run(sim, 1);
+        const then = s.dStock[0]![ore] ?? 0;
+        run(sim, 1500);
+        return [then, s.dStock[0]![ore] ?? 0];
+      };
+      const marked = left(true);
+      expect(marked[0]).toBe(26);
+      expect(left(false)[0]).toBeLessThan(26);
+      // Once it is served, the depot empties as before. Nor does it wait for what nobody has.
+      expect(marked[1]).toBeLessThan(26);
+      expect(left(true, 'fish')[0]).toBeLessThan(26);
+    });
+
     it('takes at most three marks, on buildings and sites only, until one is freed', () => {
       const { sim, s, net } = setup([20]);
       const sites = [16, 18, 22, 24].map((col) => net.addSite(col, 32));

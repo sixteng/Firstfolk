@@ -2352,7 +2352,8 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
   const order = depotOrder(s, ctx);
 
   // Stores that got too full. A porter carries surplus off before any other
-  // work of the area, or a busy depot would never get round to it.
+  // work of the area but what a First site there waits for, or a busy depot
+  // would never get round to it.
   markOverflow(s, ctx);
   const over = (d: number) => groupOf(s, d).filter((e) => s.dOver?.[e] === 1);
   /** Send up to `count` porters of area d off with surplus, the biggest first. */
@@ -2383,11 +2384,26 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
       }
     }
   };
+  /**
+   * Does a First site in area d still wait for something that lies in its
+   * stores, and can get it? Then the porters there have better things to do.
+   */
+  const firstWaits = (d: number): boolean =>
+    !!s.sFirst?.some((site) => s.sDepot[site] === d) &&
+    s.rSite.some(
+      (site, i) =>
+        s.rOpen[i]! > 0 &&
+        s.sDepot[site] === d &&
+        s.sFirst!.includes(site) &&
+        groupStock(s, d, s.rGood[i]!) > 0 &&
+        mayGet(s, site, s.rGood[i]!) &&
+        (s.fields[d]?.costAt(s.sCol[site]!, s.sRow[site]!) ?? -1) >= 0,
+    );
   if (s.dOver?.includes(1)) {
     const pushing = new Set<number>();
     for (let p = 0; p < s.pState.length; p++)
       if (s.pFinal[p] === OVERFLOW && s.pState[p] !== Porter.Gone) pushing.add(parentOf(s, s.pDepot[p]!));
-    for (const d of order) if (!pushing.has(d) && hasIdle(d)) pushSurplus(d, 1);
+    for (const d of order) if (!pushing.has(d) && hasIdle(d) && !firstWaits(d)) pushSurplus(d, 1);
   }
 
   /** Send a porter of area `src` with a unit for area `x`, one hop along `paths`. False = nobody or nothing could go. */
@@ -2400,8 +2416,10 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
     const leg = depotPath(s, ctx, store, hop);
     if (!leg) return false;
     const own = take(src, s.dCol[store]!, s.dRow[store]!);
-    // With everybody out, someone idle at the next depot walks over and fetches it.
-    const job = own ?? (ctx.config.relayFetch ? take(hop, s.dCol[store]!, s.dRow[store]!) : null);
+    // With everybody out, someone idle at the next depot walks over and fetches it,
+    // unless a First site at home waits for them.
+    const fetch = !own && ctx.config.relayFetch && !firstWaits(hop);
+    const job = own ?? (fetch ? take(hop, s.dCol[store]!, s.dRow[store]!) : null);
     if (!job) return false;
     add(s.dIncoming, hop, g, 1);
     add(s.dInbound, x, g, 1);
@@ -2557,17 +2575,28 @@ function assignJobs(s: LogisticsState, ctx: Ctx): void {
     if (s.rOpen[i] !== 0 && d >= 0 && (hasIdle(d) || s.rSite[i] === s.dSite[d])) openHere[d]!.push(i);
   }
   // Food and the like (for First sites before others), then what First sites want,
-  // then those ahead of the rest, then the oldest. A First
-  // site gets what it asks the least of first: its one tool must not wait for
-  // eight units of flour that are no use without it.
+  // then those ahead of the rest, then the oldest. First sites take turns: the
+  // one that has waited longest for something there is goes first. It gets what
+  // it asks the least of first: its one tool must not wait for eight units of
+  // flour that are no use without it.
   const rank = (i: number) => {
     const site = siteRank(s, s.rSite[i]!);
     if (first.includes(s.rGood[i]!)) return site === 0 ? 0 : 1;
     return 2 + site;
   };
   if (first.length > 0 || marked)
-    for (const list of openHere)
-      list.sort((a, b) => rank(a) - rank(b) || (rank(a) === 2 ? s.rOpen[a]! - s.rOpen[b]! : 0) || a - b);
+    openHere.forEach((list, d) => {
+      // Per First site: its oldest order the stores here can fill.
+      const turns = new Map<number, number>();
+      for (const i of list)
+        if (rank(i) === 2 && !turns.has(s.rSite[i]!) && groupStock(s, d, s.rGood[i]!) > 0)
+          turns.set(s.rSite[i]!, i);
+      const turn = (i: number) => turns.get(s.rSite[i]!) ?? s.rSite.length;
+      list.sort(
+        (a, b) =>
+          rank(a) - rank(b) || (rank(a) === 2 ? turn(a) - turn(b) || s.rOpen[a]! - s.rOpen[b]! : 0) || a - b,
+      );
+    });
   for (const d of order) {
     const field = s.fields[d];
     if (!field) continue;
