@@ -187,7 +187,10 @@ packages/
              `war.fromYear` march for what they asked for (`war.ts`), when they are more
              than those who would defend it: a tower or trading post falls once the ground
              beside it was held for `holdTicks`, a store is robbed. The player's soldiers
-             can take their guard towers. Their home can't fall yet.
+             can take their guard towers, and their home: one of `folkPer` people fights
+             for it at `folkStrength`. When it falls the town is gone, the soldiers carry
+             off what they can, and some of its people (`outlawPer`) join the raiders or
+             start a camp. Others may come `othersAfterDays` later at the soonest.
              New Game switch "Neighbours", on in new games, off in older saves. All numbers are config.
              Console: `neighbours`, `neighbours-place`, `neighbours-come`, `neighbours-remove`,
              `neighbours-stock`, `answer-neighbours`, `attack-neighbours`.
