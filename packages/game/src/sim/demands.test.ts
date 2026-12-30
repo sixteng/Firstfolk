@@ -91,6 +91,33 @@ describe('demands', () => {
     expect(kinds(c)).toEqual(['settled']);
   });
 
+  it('ask first for what they have less than half of, then for something else each time', () => {
+    const goal = (good: string) => ({ goods: [good], perTen: 0, least: 200, weight: 100 });
+    // They miss cloth, which the player has none of.
+    const game = (stock: Record<string, number>) => {
+      const c = start({ goals: ['cloth', 'planks', 'stone', 'bread'].map(goal) });
+      for (const good of ['planks', 'stone', 'bread']) ask(c, `add-stock ${good} 60`);
+      for (const [good, n] of Object.entries(stock)) ask(c, `neighbours-stock ${good} ${n}`);
+      return c;
+    };
+    const next = (c: SimConsole) => {
+      asked(c);
+      const { good } = demand(c)!;
+      ask(c, 'answer-neighbours refuse; step 1');
+      until(c, () => !seen(c).town!.messenger, 10);
+      return good;
+    };
+    const c = game({ planks: 180, stone: 150, bread: 200 });
+    expect([next(c), next(c), next(c)]).toEqual(['stone', 'planks', 'stone']);
+    // As soon as the player has cloth, that is what they ask for, time after time.
+    ask(c, 'add-stock cloth 60');
+    expect([next(c), next(c)]).toEqual(['cloth', 'cloth']);
+    // Nothing else is short: they don't come.
+    const full = game({ planks: 900, stone: 900, bread: 900 });
+    ask(full, `step ${4 * SEASON}`);
+    expect(kinds(full)).toEqual(['settled']);
+  }, 60_000);
+
   it('take the whole payment at once, below Keep too, and ask for more after two quiet seasons', () => {
     const c = start();
     ask(c, 'add-stock cloth 40; line cloth 40 60');
