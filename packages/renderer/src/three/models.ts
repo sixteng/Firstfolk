@@ -8,6 +8,7 @@ import {
   type ModelSpec,
   type PlaceholderSpec,
 } from '../assets';
+import { fetchModel } from './fetchModel';
 import { parseGlb, type GlbPrimitive } from './glb';
 import { hubMotions } from './life';
 import { NEVER, SoupBuilder, soupFromGlb, soupFromStages, type Soup } from './soup';
@@ -303,11 +304,7 @@ export class ModelLibrary {
     }
     this.pending.add(path);
     this.loading++;
-    fetch(url)
-      .then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.arrayBuffer();
-      })
+    fetchModel(url)
       .then((data) => this.files.set(path, parseGlb(data)))
       .catch((error: unknown) => {
         this.files.set(path, null);

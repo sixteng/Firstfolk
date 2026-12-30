@@ -15,5 +15,5 @@
     "skipLibCheck": true,
     "types": []
   },
-  "include": ["packages/*/src", "packages/*/vite.config.ts", "mods/*/src"]
+  "include": ["packages/*/src", "mods/*/src"]
 }

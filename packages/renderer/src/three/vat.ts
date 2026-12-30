@@ -19,6 +19,7 @@ import {
 import * as THREE from 'three/webgpu';
 import type { Node } from 'three/webgpu';
 import { CATALOG_PREFIX } from '../assets';
+import { fetchModel } from './fetchModel';
 import { parseGlb } from './glb';
 import type { SharedUniforms } from './materials';
 
@@ -112,9 +113,11 @@ function halfTexture(data: ArrayBuffer, width: number, height: number): THREE.Da
 
 async function fetchBuffer(url: string | null, what: string): Promise<ArrayBuffer> {
   if (!url) throw new Error(`${what} (missing)`);
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(`${what} (HTTP ${r.status})`);
-  return r.arrayBuffer();
+  try {
+    return await fetchModel(url);
+  } catch (error) {
+    throw new Error(`${what} (${error instanceof Error ? error.message : String(error)})`, { cause: error });
+  }
 }
 
 /** The rows of a clip `phase` loops in (see VatSettler.frame). */
