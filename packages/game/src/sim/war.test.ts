@@ -434,8 +434,9 @@ describe('an attack on their home', () => {
   });
 
   it('ends the town once it is held for a day: the player has the place and what they can carry', () => {
-    const { c, base, go } = ready(8, 0);
-    ask(c, 'neighbours-stock tools 5; neighbours-stock stone 90');
+    const cloth = { good: 'cloth', value: 3, sells: false, buys: true, extra: 0 };
+    const { c, base, go } = ready(8, 0, { wares: [cloth] });
+    ask(c, 'neighbours-stock cloth 5');
     ask(c, `${go}; step`);
     until(c, () => town(c).arms!.sieges[0]!.held > 0, 14);
     ask(c, 'step 500');
@@ -444,7 +445,7 @@ describe('an attack on their home', () => {
     const [n] = news(c);
     expect(n).toMatchObject({ kind: 'won', ...base, war: { place: 'hq' } });
     // The best first, as much as they have hands for.
-    expect(n!.war!.goods![0]).toEqual({ good: 'tools', amount: 5 });
+    expect(n!.war!.goods![0]).toEqual({ good: 'cloth', amount: 5 });
     const { soldiers: left, posts } = army(c);
     expect(left).toBe(8 - n!.war!.killed);
     expect(n!.war!.goods!.reduce((k, g) => k + g.amount, 0)).toBeLessThanOrEqual(left * 8);
@@ -461,7 +462,7 @@ describe('an attack on their home', () => {
   });
 
   it('is fought by their soldiers to the last, with those from their towers, before the people', () => {
-    const { c, go } = ready(14, 4);
+    const { c, go } = ready(22, 4);
     const { width } = c.sim.stateOf<RivalsState>('rivals');
     const base = town(c).buildings[0]!;
     const spot = ask(c, `build-spot building:guard-tower ${base.col} ${base.row} 14`) as Tile | null;
