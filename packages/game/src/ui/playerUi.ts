@@ -4149,7 +4149,9 @@ export function createPlayerUi(host: PlayerUiHost): PlayerUi {
     lastUnlock = newest;
     renderBuildBar();
     if (quiet) return;
-    goodNews(`Unlocked: ${fresh.map((r) => buildingName(r.building)).join(', ')}`);
+    // A trade house and the post it founds share a name: say it once.
+    const names = new Set(fresh.map((r) => buildingName(r.building)));
+    goodNews(`Unlocked: ${[...names].join(', ')}`);
   }
 
   /** Say when the settlement reaches a new era, once per rank-up. */
