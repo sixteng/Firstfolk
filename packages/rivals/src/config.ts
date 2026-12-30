@@ -67,6 +67,15 @@ export interface WarRules {
   /** Ticks somebody has to hold the ground beside a place to take it, and to rob a depot. */
   holdTicks: number;
   robTicks: number;
+  /** Ticks the player's soldiers have to hold the ground beside their home to take it. */
+  homeTicks: number;
+  /** One in so many of them who is no soldier stands up for their home, and how strong each is, in percent. */
+  folkPer: number;
+  folkStrength: number;
+  /** When a war of the player's ended the town: its soldiers and one in so many of the others turn raider, at least and at most so many. */
+  outlawPer: number;
+  leastOutlaws: number;
+  mostOutlaws: number;
   /** Days without another attack after a war, and those without a fight that end one the player started. */
   quietDays: number;
   overDays: number;
@@ -98,6 +107,8 @@ export interface RivalsConfig {
   toYear: number;
   /** Days until they look again when no place suits them. */
   lookAgainDays: number;
+  /** Days after a town ended before others set out, and up to a year more. */
+  othersAfterDays: number;
 
   /** Where they look: tiles from the player's headquarters at most, and between the places looked at. */
   searchRadius: number;
@@ -213,6 +224,7 @@ export const RIVALS_DEFAULTS: RivalsConfig = {
   fromYear: 3,
   toYear: 5,
   lookAgainDays: 8,
+  othersAfterDays: 64,
   searchRadius: 150,
   searchStep: 6,
   searchPerTick: 3,
@@ -300,6 +312,12 @@ export const RIVALS_DEFAULTS: RivalsConfig = {
     eatPercent: 50,
     holdTicks: 300,
     robTicks: 150,
+    homeTicks: 600,
+    folkPer: 4,
+    folkStrength: 50,
+    outlawPer: 5,
+    leastOutlaws: 3,
+    mostOutlaws: 6,
     quietDays: 32,
     overDays: 32,
     worthLeast: 12,
@@ -339,6 +357,7 @@ export function checkConfig(c: RivalsConfig, crafts: readonly Craft[]): void {
     ['fromYear', 1],
     ['toYear', c.fromYear],
     ['lookAgainDays', 1],
+    ['othersAfterDays', 1],
     ['searchRadius', 1],
     ['searchStep', 1],
     ['searchPerTick', 1],

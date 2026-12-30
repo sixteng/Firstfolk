@@ -4,6 +4,7 @@ import {
   pile,
   type EnemyGroup,
   type FightHost,
+  type FightRules,
   type Goods,
   type Party,
 } from '@game/combat';
@@ -14,7 +15,9 @@ import { chainOf, dealingsOf, reopen, sendBack, today, type Demand, type DemandN
 import {
   add,
   food,
+  HOME,
   NEIGHBOUR,
+  soldiersOf,
   stock,
   TOWER,
   wantOf,
@@ -35,23 +38,25 @@ const PATIENCE = 40;
 /** What a war does to the rest of the module. */
 export interface WarHost {
   width: number;
-  /** lost, robbed, held, left: an army of theirs. won, stood: a tower of theirs the player went for. */
+  /** lost, robbed, held, left-off: an army of theirs. won, stood: a building of theirs the player went for. */
   tell(kind: WarNewsKind, at: Offset, more: WarNews): void;
   dealt: DemandNews;
   /** A finished tower of theirs on a free tile. Null if none fits there. */
   putUp(at: Offset): Building | null;
   takeDown(b: Building): void;
+  /** Their home fell to these soldiers of the player's: the town is no more. */
+  fall(ids: readonly number[], news: WarNews): void;
 }
 
 export type WarNewsKind = 'lost' | 'robbed' | 'held' | 'left-off' | 'won' | 'stood';
 
 export interface WarNews {
-  /** What stands or stood there: 'guard-tower', 'watchtower', 'trading-post' or 'depot'. */
+  /** What stands or stood there: 'guard-tower', 'watchtower', 'trading-post' or 'depot', or 'hq' for their home. */
   place: string;
   /** Who fell: the neighbours' soldiers and the player's. */
   dead: number;
   killed: number;
-  /** lost, robbed: what they carried off. held: what the player's soldiers got. */
+  /** lost, robbed: what they carried off. held, won: what the player's soldiers got. */
   goods?: Goods[];
 }
 
@@ -314,10 +319,10 @@ function declare(t: Town, ctx: Ctx, host: WarHost): void {
   sendBack(t, ctx, host.width);
 }
 
-/** The player sends soldiers against a tower of theirs. False if it can't be attacked or nobody gets there. */
+/** The player sends soldiers against a tower of theirs or their home. False if it can't be attacked or nobody gets there. */
 export function attack(t: Town, ctx: Ctx, host: WarHost, ids: readonly number[], at: Offset): boolean {
   const b = t.buildings.find((x) => x.col === at.col && x.row === at.row);
-  if (!b || b.type !== TOWER || b.toBuild > 0) return false;
+  if (!b || (b.type !== TOWER && b.type !== HOME) || b.toBuild > 0) return false;
   const door = doorOf(ctx, b);
   if (ctx.service('soldiers').order(ids, door.col, door.row) === 0) return false;
   const a = armsOf(t);
@@ -356,11 +361,13 @@ function fight(
   at: Offset,
   army: Army | undefined,
   fell: (dead: number) => void,
+  rules: Partial<FightRules> = {},
 ): 'none' | 'on' | 'beaten' {
   const foes = ctx.service('soldiers').fighters(at.col, at.row, true);
   if (foes.length === 0) return 'none';
   if (t.arms!.war) t.arms!.war.last = today(ctx);
-  return fightOn(party, foes, fightRules(r, strengthOf(r, t, ctx, at, army)), hostOf(t, ctx, fell));
+  const all = { ...fightRules(r, strengthOf(r, t, ctx, at, army)), ...rules };
+  return fightOn(party, foes, all, hostOf(t, ctx, fell));
 }
 
 /** What the player's fallen had goes to whoever won. */
@@ -543,93 +550,133 @@ function tickArmy(r: Rules, t: Town, ctx: Ctx, host: WarHost, x: Army): void {
   }
 }
 
-/** Help from their home for a tower that is attacked. */
+/** Help for a building that is attacked: from their home for a tower, from every tower for their home. */
 function relieve(r: Rules, t: Town, ctx: Ctx, width: number, x: Siege, door: Offset): void {
   if (x.relief) return;
   x.relief = 1;
-  const home = t.buildings[0]!;
-  const g = t.arms!.garrisons.find((y) => y.tile === tileOf(width, home));
-  const n = Math.min(
-    (g?.hits.length ?? 0) - r.config.soldiers.atHome,
-    g?.hits.filter((h) => h === 0).length ?? 0,
-  );
-  if (n < 1) return;
-  const from = tileOf(width, doorOf(ctx, home));
-  const path = wayTo(ctx, width, from, door);
-  if (!path) return;
-  const ticks = ticksOf(ctx, width, from, path);
-  setOut(
-    r,
-    t,
-    ctx,
-    width,
-    callUp(t, width, n),
-    ArmyState.Relief,
-    x.tile,
-    TOWER,
-    path,
-    ticks,
-    r.config.war.foodDays,
-  );
+  const a = t.arms!;
+  const home = tileOf(width, t.buildings[0]!);
+  const send = (from: number, n: number, call: () => number[]) => {
+    if (n < 1) return;
+    const path = wayTo(ctx, width, from, door);
+    if (!path) return;
+    const ticks = ticksOf(ctx, width, from, path);
+    const days = r.config.war.foodDays;
+    const out = setOut(r, t, ctx, width, call(), ArmyState.Relief, x.tile, TOWER, path, ticks, days);
+    out.tile = from;
+  };
+  if (x.tile !== home) {
+    const hits = a.garrisons.find((y) => y.tile === home)?.hits ?? [];
+    const n = Math.min(hits.length - r.config.soldiers.atHome, hits.filter((h) => h === 0).length);
+    send(tileOf(width, doorOf(ctx, t.buildings[0]!)), n, () => callUp(t, width, n));
+    return;
+  }
+  for (const g of a.garrisons.filter((y) => y.tile !== home && !y.fight)) {
+    const b = buildingAt(t, width, g.tile);
+    if (!b) continue;
+    const fit = g.hits.filter((h) => h === 0);
+    send(tileOf(width, doorOf(ctx, b)), fit.length, () => {
+      g.hits = g.hits.filter((h) => h !== 0);
+      return fit;
+    });
+  }
+  a.garrisons = a.garrisons.filter((g) => g.hits.length > 0);
 }
 
-/** The player's soldiers at (or on their way to) a tower of theirs. */
-function tickSiege(r: Rules, t: Town, ctx: Ctx, host: WarHost, x: Siege): void {
+/** The people who stand up for their home, with what they have at hand. */
+function rally(r: Rules, t: Town): Party {
+  const n = Math.floor(Math.max(0, t.people - soldiersOf(t)) / r.config.war.folkPer);
+  return { hits: new Array<number>(n).fill(0) };
+}
+
+const folkStrength = (r: Rules, t: Town): number =>
+  t.hungry > 0
+    ? Math.min(r.config.war.folkStrength, r.config.soldiers.strengthHungry)
+    : r.config.war.folkStrength;
+
+/** Whoever holds a building of theirs that is attacked: its soldiers, else the people of the town for their home. */
+const holdersOf = (t: Town, x: Siege): Party | undefined =>
+  t.arms!.garrisons.find((g) => g.tile === x.tile) ?? (x.folk?.hits.length ? x.folk : undefined);
+
+/** The player's soldiers at (or on their way to) a tower of theirs or their home. True once their home fell. */
+function tickSiege(r: Rules, t: Town, ctx: Ctx, host: WarHost, x: Siege): boolean {
   const a = t.arms!;
   const { width } = host;
   const drop = () => (a.sieges = a.sieges.filter((y) => y !== x));
   const b = buildingAt(t, width, x.tile);
   if (!b) {
     drop();
-    return;
+    return false;
   }
+  const isHome = b.type === HOME;
   const soldiers = ctx.service('soldiers');
   const door = doorOf(ctx, b);
   const g = a.garrisons.find((y) => y.tile === x.tile);
   if (soldiers.fighters(door.col, door.row, true).length === 0) {
     x.held = 0;
-    if (g?.fight) {
-      const heap: Goods[] = [];
-      spoils(r, heap, g);
-      for (const { good, amount } of heap) add(r, t, good, amount);
-      delete g.fight;
-    }
-    if (soldiers.sentTo(door.col, door.row) > 0) return;
+    const heap: Goods[] = [];
+    for (const p of [g, x.folk]) if (p) spoils(r, heap, p);
+    for (const { good, amount } of heap) add(r, t, good, amount);
+    delete g?.fight;
+    // The people go back to work.
+    delete x.folk;
+    if (soldiers.sentTo(door.col, door.row) > 0) return false;
     drop();
-    if (x.dead + x.killed > 0) host.tell('stood', b, { place: TOWER, dead: x.dead, killed: x.killed });
-    return;
+    if (x.dead + x.killed > 0) host.tell('stood', b, { place: b.type, dead: x.dead, killed: x.killed });
+    return false;
   }
   relieve(r, t, ctx, width, x, door);
-  if (g) {
-    const fallen = g.fight?.fallen ?? 0;
-    const how = fight(r, t, ctx, g, door, undefined, (dead) => (x.dead += dead));
-    x.killed += (g.fight?.fallen ?? 0) - fallen;
-    if (how !== 'beaten') return;
+  if (isHome) x.folk ??= rally(r, t);
+  const party = holdersOf(t, x);
+  if (party) {
+    const fallen = party.fight?.fallen ?? 0;
+    // Soldiers have nowhere to run from their home.
+    const rules =
+      party === x.folk ? { strength: folkStrength(r, t) } : isHome ? { fleePercent: 100 } : undefined;
+    const how = fight(r, t, ctx, party, door, undefined, (dead) => (x.dead += dead), rules);
+    x.killed += (party.fight?.fallen ?? 0) - fallen;
+    x.held = 0;
+    if (how !== 'beaten') return false;
     // The weapons of the player's fallen are the winners'.
     const heap: Goods[] = [];
-    spoils(r, heap, g);
+    spoils(r, heap, party);
     if (heap.length > 0) ctx.service('storerooms').leave(door.col, door.row, heap, r.config.war.dropDays);
-    a.garrisons = a.garrisons.filter((y) => y !== g);
-    if (g.hits.length > 0) {
-      const out = setOut(r, t, ctx, width, g.hits, ArmyState.Fleeing, x.tile, TOWER, new Int32Array(0), 0, 0);
+    if (party === x.folk) {
+      x.folk = { hits: [] };
+      return false;
+    }
+    a.garrisons = a.garrisons.filter((y) => y !== party);
+    if (party.hits.length > 0) {
+      const { hits } = party;
+      const out = setOut(r, t, ctx, width, hits, ArmyState.Fleeing, x.tile, TOWER, new Int32Array(0), 0, 0);
       out.tile = tileOf(width, door);
       turnHome(t, ctx, width, out, ArmyState.Fleeing);
     }
-    return;
+    return false;
   }
   // Somebody who came to help is beside them.
-  if (a.armies.some((y) => y.fight && apart(placeOf(width, y.tile), door) <= 1)) return;
-  if (++x.held < r.config.war.holdTicks) return;
+  if (a.armies.some((y) => y.fight && apart(placeOf(width, y.tile), door) <= 1)) {
+    if (isHome) x.held = 0;
+    return false;
+  }
+  const { holdTicks, homeTicks } = r.config.war;
+  if (++x.held < (isHome ? homeTicks : holdTicks)) return false;
   const ids = soldiers.fighters(door.col, door.row, true).map((f) => f.id);
-  const at = { col: b.col, row: b.row };
+  const news = { place: b.type, dead: x.dead, killed: x.killed };
   drop();
+  if (isHome) {
+    host.fall(ids, news);
+    return true;
+  }
+  const at = { col: b.col, row: b.row };
   host.takeDown(b);
   soldiers.seize(ids, at.col, at.row);
   if (a.war) {
     a.war.lost.push(x.tile);
     a.war.last = today(ctx);
   }
-  host.tell('won', at, { place: TOWER, dead: x.dead, killed: x.killed });
+  host.tell('won', at, news);
+  return false;
 }
 
 /** Tell the player's soldiers where theirs are. Those who run are let go. */
@@ -648,8 +695,7 @@ function show(t: Town, ctx: Ctx, width: number): void {
   }
   for (const x of a.sieges) {
     const b = buildingAt(t, width, x.tile);
-    if (b && a.garrisons.some((g) => g.tile === x.tile))
-      groups.push({ tile: tileOf(width, doorOf(ctx, b)), raiding: false });
+    if (b && holdersOf(t, x)) groups.push({ tile: tileOf(width, doorOf(ctx, b)), raiding: false });
   }
   ctx.service('soldiers').othersAt(groups);
 }
@@ -658,7 +704,7 @@ export function tickWar(r: Rules, t: Town, ctx: Ctx, host: WarHost): void {
   const a = t.arms;
   if (!a) return;
   for (const x of [...a.armies]) tickArmy(r, t, ctx, host, x);
-  for (const x of [...a.sieges]) tickSiege(r, t, ctx, host, x);
+  for (const x of [...a.sieges]) if (tickSiege(r, t, ctx, host, x)) return;
   show(t, ctx, host.width);
 }
 
@@ -676,11 +722,11 @@ export function parting(
   const army = a.armies.find((x) => x.state !== ArmyState.Fleeing && beside(placeOf(width, x.tile)));
   const siege = a.sieges.find((x) => {
     const b = buildingAt(t, width, x.tile);
-    return b && beside(doorOf(ctx, b)) && a.garrisons.some((g) => g.tile === x.tile);
+    return b && beside(doorOf(ctx, b)) && holdersOf(t, x) !== undefined;
   });
-  const party: Party | undefined = army ?? a.garrisons.find((g) => g.tile === siege?.tile);
+  const party = army ?? (siege && holdersOf(t, siege));
   if (!party) return;
-  const strength = strengthOf(r, t, ctx, left, army);
+  const strength = party === siege?.folk ? folkStrength(r, t) : strengthOf(r, t, ctx, left, army);
   if (
     !lastBlow(
       party,

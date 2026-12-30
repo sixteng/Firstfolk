@@ -8,10 +8,12 @@ export interface NeighbourWords {
 }
 
 /** "2 of their soldiers and 1 of yours fell." */
-function fallen({ dead, killed }: WarNews): string {
+function fallen({ place, dead, killed }: WarNews): string {
   if (dead === 0 && killed === 0) return 'Nobody fell.';
   if (dead === 0) return `${killed} of your soldiers fell.`;
-  return `${dead} of their soldiers${killed > 0 ? ` and ${killed} of yours` : ''} fell.`;
+  // At their home not only soldiers fight.
+  const who = place === 'hq' ? 'theirs' : 'their soldiers';
+  return `${dead} of ${who}${killed > 0 ? ` and ${killed} of yours` : ''} fell.`;
 }
 
 /** What came of a war for one place. Who won and who fell, not why they came or whether they will again. */
@@ -42,12 +44,19 @@ function warText(
       return { text: 'The neighbours’ soldiers have turned back', detail: fallen(war), tone: 'warn' };
     case 'won':
       return {
-        text: 'Your soldiers have taken a tower of the neighbours',
-        detail: fallen(war),
+        text:
+          war.place === 'hq'
+            ? 'Your soldiers have taken the neighbours’ home'
+            : 'Your soldiers have taken a tower of the neighbours',
+        detail: `${fallen(war)}${goods ? ` Your soldiers have ${goods}.` : ''}`,
         tone: 'good',
       };
     case 'stood':
-      return { text: 'The neighbours still hold their tower', detail: fallen(war), tone: 'warn' };
+      return {
+        text: `The neighbours still hold their ${war.place === 'hq' ? 'home' : 'tower'}`,
+        detail: fallen(war),
+        tone: 'warn',
+      };
     default:
       return null;
   }
@@ -60,13 +69,17 @@ export function armyAlerts(
   show: (at: { col: number; row: number }) => void,
 ): AlertItem[] {
   const { armies = [], buildings = [] } = rivals?.town ?? {};
-  const fight = armies.find((a) => a.fighting) ?? buildings.find((b) => b.fighting);
+  const held = buildings.find((b) => b.fighting);
+  const fight = armies.find((a) => a.fighting) ?? held;
   if (fight)
     return [
       {
         id: 'neighbours-fight',
         everyTime: true,
-        text: 'Your soldiers fight the neighbours’ soldiers',
+        text:
+          held?.type === 'hq'
+            ? 'Your soldiers fight at the neighbours’ home'
+            : 'Your soldiers fight the neighbours’ soldiers',
         severity: 'danger',
         actionLabel: 'Show the fight',
         action: () => show(fight),

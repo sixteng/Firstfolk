@@ -100,4 +100,20 @@ describe('war in words', () => {
       'Your soldiers have taken a tower of the neighbours',
     );
   });
+
+  it('their home is told of as such, with what the soldiers carry off and not where its people went', () => {
+    const say = (kind: string, war: object) =>
+      neighbourNewsText({ seq: 1, day: 1, col: 0, row: 0, kind, war } as never, words);
+    const goods = [{ good: 'iron', amount: 9 }];
+    expect(say('won', { place: 'hq', dead: 7, killed: 2, goods })).toEqual({
+      text: 'Your soldiers have taken the neighbours’ home',
+      detail: '7 of theirs and 2 of yours fell. Your soldiers have 9 Iron.',
+      tone: 'good',
+    });
+    expect(say('stood', { place: 'hq', dead: 1, killed: 4 }).text).toBe(
+      'The neighbours still hold their home',
+    );
+    const at = { type: 'hq', col: 1, row: 1, fighting: { col: 1, row: 2 } };
+    expect(alerts({ buildings: [at] })).toEqual(['Your soldiers fight at the neighbours’ home']);
+  });
 });

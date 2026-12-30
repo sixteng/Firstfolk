@@ -112,6 +112,8 @@ export interface RaidersConfig {
   /** Ticks soldiers need at an undefended camp to burn it, and the days without raiders after that. */
   burnTicks: number;
   quietDays: number;
+  /** Days that people driven from another town stay with the raiders. */
+  outlawDays: number;
   /** How they walk: a travel profile, and the cost they cover per tick. */
   profile: string;
   speed: number;
@@ -160,6 +162,7 @@ export const RAIDERS_DEFAULTS: RaidersConfig = {
   beatenDays: 8,
   burnTicks: 300,
   quietDays: 32,
+  outlawDays: 64,
   profile: 'porter',
   speed: 10,
 };
@@ -249,6 +252,13 @@ export interface RaidersState {
      */
     short?: { people: number; joins: number };
   } | null;
+  /**
+   * People the player drove from another town, until the day `until`: every
+   * band is so many bigger, and those who fall are counted among them first.
+   * When their camp burns the rest go on to the next one.
+   * Absent while there are none.
+   */
+  outlaws?: { people: number; until: number };
   /** Where the last camp burned. Absent until then, and once there is a new one. */
   burnt?: Offset;
   /** Days spent looking for a place to camp. */
@@ -537,7 +547,7 @@ function strengthOf(s: RaidersState, ctx: Ctx): number {
     const sum = s.wealth.reduce((n, w) => n + w, 0) * (years + 1);
     base = Math.max(firstBand + yearlyGrowth * years, Math.round(sum / (days * wealthPerRaider)));
   }
-  return Math.min(maxBand, base + Math.min(maxGrowth, growth * s.paid));
+  return Math.min(maxBand, base + Math.min(maxGrowth, growth * s.paid)) + (s.outlaws?.people ?? 0);
 }
 
 /** Raiders at the camp now, or in the next band: those who died and were not replaced yet are missing. */
@@ -550,11 +560,23 @@ function readyFor(s: RaidersState, ctx: Ctx): number {
 /** Some of a party are about to fall. Counted before they are gone from it. */
 function mourn(s: RaidersState, ctx: Ctx, party: Party, dead: number): void {
   const { camp, band } = s;
+  if (dead === 0) return;
+  if (s.outlaws && (s.outlaws.people -= dead) <= 0) delete s.outlaws;
   // The camp burned behind them: a new one has its own people.
-  if (!camp || dead === 0) return;
+  if (!camp) return;
   const { guards, recruitDays } = ctx.config;
   camp.short ??= { people: (band ?? party).hits.length + guards, joins: s.day + recruitDays };
   camp.short.people = Math.max(0, camp.short.people - dead);
+}
+
+/** People driven from another town join the raiders, or start a camp of their own: at once, whatever the year. */
+function join(s: RaidersState, ctx: Ctx, people: number): void {
+  if (ctx.config.startYear < 1) return;
+  s.outlaws = { people: people + (s.outlaws?.people ?? 0), until: s.day + ctx.config.outlawDays };
+  if (s.camp?.short) s.camp.short.people += people;
+  if (s.camp) return;
+  s.warned = 1;
+  s.next = s.day;
 }
 
 /** Dawn: a new raider joins a camp that lost some, until it is full. */
@@ -892,6 +914,7 @@ function dawn(s: RaidersState, ctx: Ctx): void {
   const { startYear, warnSeason } = ctx.config;
   if (startYear < 1) return;
   sizeUp(s, ctx);
+  if (s.outlaws && s.outlaws.until <= s.day) delete s.outlaws;
   recruit(s, ctx);
   if (!s.camp) {
     const { year, seasonName } = ctx.service('time').date();
@@ -902,7 +925,7 @@ function dawn(s: RaidersState, ctx: Ctx): void {
       s.warned = 1;
       tell(s, { kind: 'warned', col: home.col, row: home.row });
     }
-    if (now >= startYear && s.day >= s.next) settle(s, ctx);
+    if ((now >= startYear || s.outlaws) && s.day >= s.next) settle(s, ctx);
     return;
   }
   const { band } = s;
@@ -1019,6 +1042,7 @@ function validate(cfg: RaidersConfig): void {
     beatenDays: 0,
     burnTicks: 1,
     quietDays: 1,
+    outlawDays: 1,
     wreckPer: 1,
     wreckRadius: 0,
     speed: 1,
@@ -1118,6 +1142,7 @@ export const raidersModule = defineModule<RaidersState, RaidersConfig>({
       dawn(s, ctx);
     },
     'soldiers/left': (s, left, ctx) => parting(s, ctx, left),
+    'rivals/scattered': (s, { people }, ctx) => join(s, ctx, people),
   },
 
   console: {
@@ -1145,7 +1170,7 @@ export const raidersModule = defineModule<RaidersState, RaidersConfig>({
   },
 
   // Games they never came to hash as they did before there were any.
-  untouched: (s) => s.seq === 0 && s.searched === 0,
+  untouched: (s) => s.seq === 0 && s.searched === 0 && !s.outlaws,
 
   hash(s: RaidersState, h: Hasher) {
     const goods = (list: readonly Batch[]) => {
@@ -1181,6 +1206,7 @@ export const raidersModule = defineModule<RaidersState, RaidersConfig>({
       // Left out while full, so games without a dead raider hash as they did before.
       if (short) h.string('short').i32(short.people).i32(short.joins);
     }
+    if (s.outlaws) h.string('outlaws').i32(s.outlaws.people).i32(s.outlaws.until);
     h.i32(s.burnt?.col ?? -1).i32(s.burnt?.row ?? -1);
     const { band } = s;
     h.u32(band ? 1 : 0);

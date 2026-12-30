@@ -1,6 +1,6 @@
 import type { MilitarySnapshot, MilitaryState } from '@game/military';
 import type { RivalsSnapshot, RivalsState, Town } from '@game/rivals';
-import type { RaidersSnapshot, StoreroomService } from '@game/raiders';
+import type { RaidersSnapshot, RaidersState, StoreroomService } from '@game/raiders';
 import type { ConfigLayer } from '@game/sim';
 import type { LandService, TerritorySnapshot } from '@game/territory';
 import type { TradeSnapshot } from '@game/trade';
@@ -399,5 +399,144 @@ describe('an attack by the player', () => {
     ask(march, `step ${2 * DAY}`);
     expect(seen(march).town).toBeUndefined();
     expect(army(march).men.every((x) => !x.fighting)).toBe(true);
+  });
+});
+
+describe('an attack on their home', () => {
+  /** `men` soldiers of the player's right by it, `atHome` of theirs in it, in a town of 20 unless told otherwise. */
+  function ready(men: number, atHome: number, settings: ConfigLayer = {}, raiders?: 'year3') {
+    const { c, hq } = start(atHome, settings, raiders);
+    const at = ask(c, `build-spot building:barracks ${hq.col} ${hq.row} 6`) as Tile;
+    ask(c, `barracks ${at.col} ${at.row}; step`);
+    station(c, men);
+    const base = town(c).buildings[0]!;
+    const ids = army(c).men.map((x) => x.id);
+    return {
+      c,
+      base: { col: base.col, row: base.row },
+      go: `attack-neighbours ${base.col} ${base.row} ${ids.join(' ')}`,
+    };
+  }
+  const raidersOf = (c: SimConsole) => c.sim.stateOf<RaidersState>('raiders');
+
+  it('meets the people of the town: two soldiers fail, and the town goes on', () => {
+    const { c, go } = ready(2, 0);
+    ask(c, `${go}; step`);
+    expect(closed(c)).toBe(true);
+    until(c, () => news(c).length > 0, 12);
+    const [n] = news(c);
+    expect(n).toMatchObject({ kind: 'stood', war: { place: 'hq', killed: 2 } });
+    expect(town(c).people).toBe(20 - n!.war!.dead);
+    // The weapons of the fallen are theirs now. The people have none and are no soldiers.
+    ask(c, 'step 20');
+    expect(theirs(c, 'weapons') + soldiers(c)).toBe(2);
+    expect(town(c).arms!.sieges).toEqual([]);
+  });
+
+  it('ends the town once it is held for a day: the player has the place and what they can carry', () => {
+    const { c, base, go } = ready(8, 0);
+    ask(c, 'neighbours-stock tools 5; neighbours-stock stone 90');
+    ask(c, `${go}; step`);
+    until(c, () => town(c).arms!.sieges[0]!.held > 0, 14);
+    ask(c, 'step 500');
+    expect(town(c)).not.toBeNull();
+    until(c, () => news(c).length > 0, 1);
+    const [n] = news(c);
+    expect(n).toMatchObject({ kind: 'won', ...base, war: { place: 'hq' } });
+    // The best first, as much as they have hands for.
+    expect(n!.war!.goods![0]).toEqual({ good: 'tools', amount: 5 });
+    const { soldiers: left, posts } = army(c);
+    expect(left).toBe(8 - n!.war!.killed);
+    expect(n!.war!.goods!.reduce((k, g) => k + g.amount, 0)).toBeLessThanOrEqual(left * 8);
+    expect(seen(c).town).toBeUndefined();
+    expect(posts.find((p) => p.type === 'watchtower')).toMatchObject({ ...base, built: true, holding: true });
+    expect(owner(c, base)).toBe(1);
+    ask(c, `step ${3 * DAY}`);
+    expect(army(c).men.every((x) => !x.fighting)).toBe(true);
+    // Without raiders in the game nobody turns to it, and the land lies empty for two years at least.
+    expect(raidersOf(c).camp).toBeNull();
+    const { day } = c.sim.stateOf<RivalsState>('rivals');
+    expect(day).toBeGreaterThanOrEqual(n!.day + 64);
+    expect(day).toBeLessThan(n!.day + 96);
+  });
+
+  it('is fought by their soldiers to the last, with those from their towers, before the people', () => {
+    const { c, go } = ready(14, 4);
+    const { width } = c.sim.stateOf<RivalsState>('rivals');
+    const base = town(c).buildings[0]!;
+    const spot = ask(c, `build-spot building:guard-tower ${base.col} ${base.row} 14`) as Tile | null;
+    const tower = spot ?? { col: base.col + 6, row: base.row };
+    town(c).buildings.push({
+      type: 'guard-tower',
+      ...tower,
+      toBuild: 0,
+      staff: 0,
+      work: 0,
+      part: 0,
+      idle: 0,
+    });
+    town(c).arms!.garrisons.push({ tile: tower.row * width + tower.col, hits: [0, 0] });
+    const people = town(c).people;
+    ask(c, `${go}; step`);
+    until(c, () => !!town(c).arms!.sieges[0]?.folk, 14);
+    // Whoever stands in the tower is on the way: one, as every dawn.
+    expect(town(c).arms!.armies.map((x) => [x.state, x.hits.length])).toEqual([[4, 1]]);
+    expect(seen(c).town!.buildings[0]!.fighting).toBeDefined();
+    until(c, () => news(c).length > 0, 6);
+    const [n] = news(c);
+    expect(n!.kind).toBe('won');
+    // All six soldiers, and more than half of those who stood up for it.
+    expect(n!.war!.dead).toBeGreaterThanOrEqual(6 + Math.ceil(Math.floor((people - 6) / 4) / 2));
+  });
+
+  it('drives the rest to the raiders, whatever the year, and bands are bigger until those fell', () => {
+    const { c, go } = ready(8, 0, {}, 'year3');
+    raidersOf(c).next = 1000;
+    ask(c, `${go}; step`);
+    until(c, () => news(c).length > 0, 14);
+    ask(c, 'step');
+    const s = raidersOf(c);
+    const joined = s.outlaws!.people;
+    expect(joined).toBe(3);
+    until(c, () => !!raidersOf(c).camp, 10);
+    // A camp from when they had one already is joined all the same.
+    const size = (raiders: SimConsole) =>
+      (raiders.sim.snapshot().modules['raiders'] as RaidersSnapshot).camp!.raiders;
+    const before = size(c);
+    delete raidersOf(c).outlaws;
+    ask(c, 'step');
+    expect(before - size(c)).toBe(3);
+  });
+
+  it('that kills too many of them ends the same way, and new people come in the end', () => {
+    const { c, go } = ready(2, 0, {}, 'year3');
+    ask(c, `${go}; step`);
+    town(c).people = 5;
+    ask(c, `step ${2 * DAY}`);
+    expect(seen(c).news.at(-1)!.kind).toBe('left');
+    expect(raidersOf(c).outlaws).toMatchObject({ people: 3 });
+    c.sim.stateOf<RivalsState>('rivals').day = today(c) + 1;
+    until(c, () => !!seen(c).town, 6);
+    expect(town(c).arms).toBeUndefined();
+    expect(closed(c)).toBeUndefined();
+  });
+
+  it('goes on the same from a save in the fight and after the fall', () => {
+    const { c, go } = ready(8, 2, {}, 'year3');
+    const copy = () => {
+      const again = fresh({}, 'year3');
+      again.sim.loadState(JSON.parse(JSON.stringify(c.sim.saveState(SNAPSHOT_CLASSES))), SNAPSHOT_CLASSES);
+      expect(again.sim.hash()).toBe(c.sim.hash());
+      return again;
+    };
+    ask(c, `${go}; step`);
+    until(c, () => !!town(c).arms!.sieges[0]?.folk?.fight, 14);
+    const fight = copy();
+    until(c, () => news(c).length > 0, 14);
+    ask(c, 'step');
+    const after = copy();
+    const end = c.sim.tick + 3 * DAY;
+    for (const x of [c, fight, after]) ask(x, `step ${end - x.sim.tick}`);
+    expect([fight.sim.hash(), after.sim.hash()]).toEqual([c.sim.hash(), c.sim.hash()]);
   });
 });

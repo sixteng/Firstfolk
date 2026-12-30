@@ -42,6 +42,7 @@
       "fromYear": 3,
       "toYear": 5,
       "lookAgainDays": 8,
+      "othersAfterDays": 64,
       "searchRadius": 150,
       "searchStep": 6,
       "searchPerTick": 3,
@@ -240,6 +241,12 @@
         "eatPercent": 50,
         "holdTicks": 300,
         "robTicks": 150,
+        "homeTicks": 600,
+        "folkPer": 4,
+        "folkStrength": 50,
+        "outlawPer": 5,
+        "leastOutlaws": 3,
+        "mostOutlaws": 6,
         "quietDays": 32,
         "overDays": 32,
         "worthLeast": 12,
@@ -1078,6 +1085,7 @@
       "beatenDays": 8,
       "burnTicks": 300,
       "quietDays": 32,
+      "outlawDays": 64,
       "speed": 10
     },
     "military": {

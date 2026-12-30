@@ -56,17 +56,19 @@ export interface Army extends Party, Walk {
   loot: Goods[];
 }
 
-/** The player's soldiers are after a tower of theirs. */
+/** The player's soldiers are after a tower of theirs, or their home. */
 export interface Siege {
-  /** The tower's tile. */
+  /** The building's tile. */
   tile: number;
   /** Ticks the player's soldiers have held the ground beside it. */
   held: number;
   /** Who fell so far: theirs, and the player's. */
   dead: number;
   killed: number;
-  /** 1 once help from their home set out. */
+  /** 1 once help set out, from their home to a tower or from their towers to their home. */
   relief: 0 | 1;
+  /** The people of the town who stand up for their home while the player's soldiers are there: nobody once those are beaten. Absent till then. */
+  folk?: Party;
 }
 
 export interface War {
@@ -97,6 +99,14 @@ export const armsOf = (t: Town): Arms =>
 
 export const buildingAt = (t: Town, width: number, tile: number): Building | undefined =>
   t.buildings.find((b) => tileOf(width, b) === tile);
+
+/** Those of a town that is no more who live by robbing now: its soldiers, and some of the others. */
+export function outlawsOf(r: Rules, t: Town): number {
+  const { outlawPer, leastOutlaws, mostOutlaws } = r.config.war;
+  const men = soldiersOf(t);
+  const n = men + Math.floor(Math.max(0, t.people - men) / outlawPer);
+  return Math.min(mostOutlaws, t.people, Math.max(leastOutlaws, n));
+}
 
 /** Put soldiers in a building of theirs. */
 export function moveIn(a: Arms, tile: number, hits: readonly number[]): void {
@@ -211,7 +221,13 @@ export function hashArms(a: Arms, h: Hasher): void {
     goods(x.loot);
   }
   h.u32(a.sieges.length);
-  for (const x of a.sieges) for (const n of [x.tile, x.held, x.dead, x.killed, x.relief]) h.i32(n);
+  for (const x of a.sieges) {
+    for (const n of [x.tile, x.held, x.dead, x.killed, x.relief]) h.i32(n);
+    // Sieges of towers hash as they did before homes could fall.
+    if (!x.folk) continue;
+    h.string('folk');
+    party(x.folk);
+  }
   h.u32(a.war ? 1 : 0);
   if (!a.war) return;
   h.i32(a.war.byPlayer).i32(a.war.since).i32(a.war.last).u32(a.war.lost.length);

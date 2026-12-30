@@ -58,4 +58,8 @@ declare module '@game/sim' {
     victims: VictimsService;
     workplaces: WorkplaceService;
   }
+  interface SimEvents {
+    /** The player ended the neighbours' town, whose home stood here: so many of its people live by robbing now. */
+    'rivals/scattered': { col: number; row: number; people: number };
+  }
 }

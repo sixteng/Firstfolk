@@ -8,7 +8,7 @@ import type {} from '@game/territory';
 import type {} from '@game/time';
 import type {} from '@game/trade';
 import type { Offset } from '@game/world';
-import { ArmyState, hashArms, inside, muster, heal, unheld } from './arms';
+import { ArmyState, hashArms, inside, muster, heal, outlawsOf, unheld } from './arms';
 import { marketOf, trade } from './barter';
 import { checkConfig, RIVALS_DEFAULTS, type Craft, type RivalsConfig } from './config';
 import { apart, decide, openGround } from './council';
@@ -67,7 +67,7 @@ export interface RivalsNews {
    * demand: a messenger is at the headquarters. met, refused: what became of
    * it. trading: they trade with the player again. lost, robbed, held,
    * left-off: what became of a place of the player's they came for. won,
-   * stood: of a tower of theirs the player went for.
+   * stood: of a tower or the home of theirs the player went for.
    */
   kind: 'settled' | 'left' | 'demand' | 'met' | 'refused' | 'trading' | WarNewsKind;
   col: number;
@@ -190,6 +190,7 @@ const warHost = (s: RivalsState, ctx: Ctx, town: Town): WarHost => ({
     return town.buildings.at(-1)!;
   },
   takeDown: (b) => takeDown(s, ctx, town, b),
+  fall: (ids, news) => fall(s, ctx, town, ids, news),
 });
 
 /** Dawn: what stands on land that is no longer theirs falls to ruin after some days. */
@@ -240,11 +241,35 @@ function settle(s: RivalsState, r: Rules, ctx: Ctx, at: Offset): void {
 function leave(s: RivalsState, ctx: Ctx, town: Town): void {
   const home = town.buildings[0]!;
   tell(s, ctx, 'left', home);
+  // Killed off or driven out by the player is no better than losing their home.
+  end(s, ctx, town, town.arms?.war?.byPlayer === 1);
+}
+
+/** The town is no more. `driven`: by the player, and some of those left turn raider. */
+function end(s: RivalsState, ctx: Ctx, town: Town, driven: boolean): void {
+  const { col, row } = town.buildings[0]!;
+  const people = driven ? outlawsOf(rulesNow(ctx), town) : 0;
   for (const b of [...town.buildings].reverse()) takeDown(s, ctx, town, b);
   s.town = null;
   disperse(ctx);
-  // The land stays empty after them.
-  s.day = -1;
+  // The land lies empty for some years.
+  s.day = today(ctx) + ctx.config.othersAfterDays + ctx.rng.nextInt(ctx.service('time').daysPerYear);
+  if (people > 0) ctx.emit('rivals/scattered', { col, row, people });
+}
+
+/** The player's soldiers took their home: they carry off what they can, the best first, and stay there. */
+function fall(s: RivalsState, ctx: Ctx, town: Town, ids: readonly number[], news: WarNews): void {
+  const r = rulesNow(ctx);
+  const { col, row } = town.buildings[0]!;
+  const value = (good: string) => r.wares.get(good)?.value ?? 0;
+  const heap = r.goods
+    .map((good, i) => ({ good, amount: town.goods[i]! }))
+    .filter((g) => g.amount > 0)
+    .sort((a, b) => value(b.good) - value(a.good) || b.amount - a.amount || (a.good < b.good ? -1 : 1));
+  const goods = ctx.service('soldiers').take(ids, heap);
+  end(s, ctx, town, true);
+  ctx.service('soldiers').seize(ids, col, row);
+  tell(s, ctx, 'won', { col, row }, { war: { ...news, ...(goods.length > 0 ? { goods } : {}) } });
 }
 
 /** Dawn in their town. */
@@ -329,7 +354,12 @@ function waysOf(s: RivalsState, ctx: Ctx, town: Town): Offset[][] {
 
 function garrisonOf(town: Town, width: number, b: Building, ctx: Ctx): Partial<RivalBuilding> {
   const g = inside(town, width, b);
-  return g ? { soldiers: [...g.hits], ...(g.fight ? { fighting: doorOf(ctx, b) } : {}) } : {};
+  const folk = town.arms?.sieges.find(
+    (x) => x.folk && placeOf(width, x.tile).col === b.col && placeOf(width, x.tile).row === b.row,
+  )?.folk;
+  const hits = [...(g?.hits ?? []), ...(folk?.hits ?? [])];
+  if (hits.length === 0) return {};
+  return { soldiers: hits, ...(g?.fight || folk?.fight ? { fighting: doorOf(ctx, b) } : {}) };
 }
 
 /** Tiles from the player's land at which somebody sees soldiers coming. */
@@ -476,7 +506,7 @@ export const createRivalsModule = (crafts: readonly Craft[]) =>
         if (!s.town || !isObj(d) || typeof d['pay'] !== 'boolean') return;
         answer(rulesNow(ctx), s.town, ctx, s.width, d['pay'], demandNews(s, ctx, s.town));
       },
-      /** { soldiers: id[], col, row }: go for the tower of theirs on this tile. That is war. */
+      /** { soldiers: id[], col, row }: go for the tower of theirs, or their home, on this tile. That is war. */
       'rivals/attack'(s, d, ctx) {
         if (!s.town || !isObj(d) || !isInt(d['col']) || !isInt(d['row']) || !Array.isArray(d['soldiers']))
           return;
@@ -564,7 +594,7 @@ export const createRivalsModule = (crafts: readonly Craft[]) =>
         },
       },
       'attack-neighbours': {
-        help: 'Send soldiers to take a tower of the neighbours',
+        help: 'Send soldiers to take a tower of the neighbours, or their home',
         usage: '<col> <row> <id> [id…]',
         command: 'rivals/attack',
         parse: (args) => ({
