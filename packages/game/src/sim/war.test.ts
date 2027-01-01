@@ -241,6 +241,19 @@ describe('a war', () => {
     expect(outcomes[1]!.war!.killed).toBeGreaterThan(0);
   });
 
+  it('is no attack on them where their army falls: whoever is left turns to no raiders', () => {
+    const { c } = overWoods('watchtower', 5, 2, 'year3');
+    until(c, () => town(c).arms!.armies.length > 0, 40);
+    // More come than defend it when they set out: the rest are there before them.
+    station(c, 2);
+    until(c, () => news(c).length > 0, 40);
+    expect(news(c)[0]!.war!.dead).toBeGreaterThan(0);
+    town(c).people = 5;
+    ask(c, `step ${2 * DAY}`);
+    expect(seen(c).news.at(-1)!.kind).toBe('left');
+    expect(c.sim.stateOf<RaidersState>('raiders').outlaws).toBeUndefined();
+  });
+
   it('takes a trading post with what they can carry; its people lose their homes', () => {
     const { c, hq } = start(5);
     ask(c, 'milestone rank-hamlet; step');
@@ -540,4 +553,90 @@ describe('an attack on their home', () => {
     for (const x of [c, fight, after]) ask(x, `step ${end - x.sim.tick}`);
     expect([fight.sim.hash(), after.sim.hash()]).toEqual([c.sim.hash(), c.sim.hash()]);
   });
+
+  it('sends none of its soldiers home in the middle of it', () => {
+    // Nobody falls: the fight goes on past dawn.
+    const { c, go } = ready(8, 3, { soldiers: { wounds: 1000, strengthHome: 1 } });
+    ask(c, `${go}; step`);
+    until(c, () => !!town(c).arms!.sieges[0]?.folk, 14);
+    ask(c, `step ${DAY - (c.sim.tick % DAY) - 2}`);
+    expect(town(c).arms!.garrisons[0]!.fight).toBeDefined();
+    const had = soldiers(c);
+    expect(had).toBeGreaterThan(0);
+    // Too few people for so many soldiers.
+    town(c).people = had * 5 - 1;
+    ask(c, 'step 3');
+    expect(theirs(c, 'weapons')).toBe(0);
+  });
+
+  it('ends where nobody is left in the house, in a save from before too', () => {
+    const { c, go } = ready(8, 1);
+    ask(c, `${go}; step`);
+    until(c, () => !!town(c).arms!.sieges[0]?.folk, 14);
+    town(c).arms!.sieges[0]!.folk = { hits: [] };
+    town(c).arms!.garrisons.find((g) => g.tile === home(c))!.hits = [];
+    until(c, () => news(c).length > 0, 2);
+    expect(news(c)[0]).toMatchObject({ kind: 'won', war: { place: 'hq' } });
+  });
+
+  it('leaves the word of raiders for its time, if those driven out find no place', () => {
+    const { c, go } = ready(8, 0, {}, 'year3');
+    const r = () => c.sim.snapshot().modules['raiders'] as RaidersSnapshot;
+    ask(c, `${go}; step`);
+    until(c, () => news(c).length > 0, 14);
+    ask(c, 'step');
+    expect(r()).toMatchObject({ warned: true, news: [] });
+    delete raidersOf(c).outlaws;
+    expect(r().warned).toBe(false);
+    until(c, () => r().news.length > 0, 64);
+    expect(r().news.map((n) => n.kind)).toEqual(['warned']);
+  });
+
+  it('that empties the town makes raiders in a war they began too, walked off or not, but defence does not', () => {
+    const theirWar = (men: number) => {
+      const g = ready(men, 0, {}, 'year3');
+      const day = today(g.c);
+      town(g.c).arms = {
+        ...{ garrisons: [], armies: [], sieges: [], nextId: 0, trained: 0 },
+        war: { byPlayer: 0, since: day, last: day, lost: [] },
+      };
+      return g;
+    };
+    /** The town dies out, and who of it turned raider. */
+    const after = (c: SimConsole) => {
+      town(c).people = 5;
+      ask(c, `step ${2 * DAY}`);
+      expect(seen(c).news.at(-1)!.kind).toBe('left');
+      return raidersOf(c).outlaws?.people;
+    };
+    const fought = () => {
+      const { c, go } = theirWar(4);
+      ask(c, `${go}; step`);
+      expect(town(c).arms!.war!.byPlayer).toBe(0);
+      until(c, () => (town(c).arms!.sieges[0]?.dead ?? 0) > 0, 14);
+      return c;
+    };
+    expect(after(fought())).toBe(3);
+    // The soldiers walk off, and the war ends, before the town does.
+    const gone = fought();
+    const { col, row } = army(gone).posts.find((p) => p.type === 'barracks')!;
+    ask(
+      gone,
+      `move-soldiers ${col} ${row} ${army(gone)
+        .men.map((m) => m.id)
+        .join(' ')}; step`,
+    );
+    until(gone, () => town(gone).arms!.sieges.length === 0, 3);
+    delete town(gone).arms!.war;
+    const late = JSON.parse(JSON.stringify(gone.sim.saveState(SNAPSHOT_CLASSES))) as never;
+    expect(after(gone)).toBe(3);
+    // Long after it, they just leave.
+    const again = fresh({}, 'year3');
+    again.sim.loadState(late, SNAPSHOT_CLASSES);
+    town(again).arms!.slain! -= 40;
+    expect(after(again)).toBeUndefined();
+    // Nobody went for a building of theirs.
+    const { c } = theirWar(2);
+    expect(after(c)).toBeUndefined();
+  }, 60_000);
 });

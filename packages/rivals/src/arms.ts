@@ -92,6 +92,8 @@ export interface Arms {
   war?: War;
   /** They attack nobody before this day. Absent once it has passed. */
   quiet?: number;
+  /** The last day the player's soldiers killed anyone at a building of theirs. Absent until then. */
+  slain?: number;
 }
 
 export const armsOf = (t: Town): Arms =>
@@ -125,7 +127,8 @@ function recruit(r: Rules, t: Town, day: number): void {
   const have = soldiersOf(t);
   const most = soldiersWanted(r, t);
   if (have > most) {
-    const g = t.arms!.garrisons.findLast((x) => x.hits.length > 0);
+    // Nobody is let go in the middle of a fight.
+    const g = t.arms!.garrisons.findLast((x) => x.hits.length > 0 && !x.fight);
     if (!g) return;
     g.hits.pop();
     add(r, t, weapon, 1);
@@ -206,6 +209,8 @@ export function hashArms(a: Arms, h: Hasher): void {
     .i32(a.nextId)
     .i32(a.trained)
     .i32(a.quiet ?? -1);
+  // Towns nobody attacked hash as they did before this was kept.
+  if (a.slain !== undefined) h.string('slain').i32(a.slain);
   h.u32(a.garrisons.length);
   for (const g of a.garrisons) {
     h.i32(g.tile);

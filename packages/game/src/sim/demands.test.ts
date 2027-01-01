@@ -160,6 +160,28 @@ describe('demands', () => {
     expect([sold(12), sold(11)]).toEqual([false, true]);
   }, 30_000);
 
+  it('leave whoever sells them enough of what they lack in peace, also over other goods', () => {
+    const goal = (good: string) => ({ goods: [good], perTen: 0, least: 200, weight: 100 });
+    const asks = (sold: number, left: number, planks = 0) => {
+      const c = start({ goals: ['cloth', 'planks', 'stone'].map(goal) });
+      ask(c, `add-stock planks -${mine(c, 'planks')}; add-stock stone 60`);
+      // They are short of stone, but not by half. Of planks only where the player has some to ask for.
+      ask(c, `neighbours-stock stone 180; neighbours-stock planks ${planks > 0 ? 0 : 200}`);
+      if (left > 0) ask(c, `add-stock cloth ${left}`);
+      if (planks > 0) ask(c, `add-stock planks ${planks}`);
+      town(c).traded = [{ year: 0, season: 0, good: 'cloth', got: sold, gave: 0, last: 1000 }];
+      ask(c, `step ${2.5 * SEASON}`);
+      return seen(c).news.find((n) => n.kind === 'demand')?.asked?.good;
+    };
+    expect(asks(12, 40)).toBeUndefined();
+    // All of it sold, and none left.
+    expect(asks(12, 0)).toBeUndefined();
+    // A few units are no shield.
+    expect(asks(3, 0)).toBe('stone');
+    // Short of two things: the sale covers only the one.
+    expect(asks(12, 0, 40)).toBe('planks');
+  }, 60_000);
+
   it('end all trade the day they are refused, for a year; a refused demand can not be paid later', () => {
     const c = start();
     ask(c, 'add-stock cloth 40');

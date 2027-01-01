@@ -241,8 +241,11 @@ function settle(s: RivalsState, r: Rules, ctx: Ctx, at: Offset): void {
 function leave(s: RivalsState, ctx: Ctx, town: Town): void {
   const home = town.buildings[0]!;
   tell(s, ctx, 'left', home);
-  // Killed off or driven out by the player is no better than losing their home.
-  end(s, ctx, town, town.arms?.war?.byPlayer === 1);
+  // Killed off or driven out by the player is no better than losing their home, whoever began the war, and
+  // whether the player's soldiers are still there or not.
+  const { war, slain } = town.arms ?? {};
+  const attacked = slain !== undefined && today(ctx) - slain <= ctx.config.war.overDays;
+  end(s, ctx, town, war?.byPlayer === 1 || attacked);
 }
 
 /** The town is no more. `driven`: by the player, and some of those left turn raider. */

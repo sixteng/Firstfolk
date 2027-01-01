@@ -137,14 +137,19 @@ function shareOf(r: Rules, t: Town, good: string): number {
  * What they ask for now, or null: they have what they need, a way to get it, or
  * the player has none of it. First what they have less than half enough of, or
  * need to make that. If the player has nothing of the kind, whatever they are
- * shortest of, but not the same good twice in a row.
+ * shortest of, but not the same good twice in a row. Not so if the player sells
+ * them enough of something they lack: whoever helps is left in peace.
  */
 function choose(r: Rules, t: Town, ctx: Ctx, long: readonly string[]): Demand | null {
   const d = dealingsOf(t);
   const trade = lately(r, t, ctx);
   const base = { amount: 0, resource: '', until: 0 };
   const boughtFor = (goal: Goal) => trade.reduce((n, x) => n + (goal.goods.includes(x.good) ? x.got : 0), 0);
+  // As much sold as they would have asked for before the sale. A few units are no shield.
+  const covered = (good: string, bought: number) =>
+    bought >= Math.max(r.config.demandLeast, amountFor(r, d, ownedBy(ctx, good) + bought));
   const missed = unmet(r, t, ctx, long);
+  let helped = false;
   for (const { goal, missing } of missed) {
     // Whoever sells them as much as they would ask for has nothing to give.
     const bought = boughtFor(goal);
@@ -155,13 +160,16 @@ function choose(r: Rules, t: Town, ctx: Ctx, long: readonly string[]): Demand | 
     // What they want itself first, then what they lack to make it.
     for (const good of [...goal.goods, missing, ...chain.map((x) => x.good)]) {
       if (r.goalOf.get(good)?.between && good !== missing) continue;
+      if (covered(good, bought)) {
+        helped ||= goal.goods.includes(good);
+        continue;
+      }
       const owned = ownedBy(ctx, good);
       if (owned < r.config.demandLeast || shareOf(r, t, good) >= 50) continue;
-      const amount = amountFor(r, d, owned);
-      if (bought < amount) return { ...base, kind: 'goods', good, amount };
+      return { ...base, kind: 'goods', good, amount: amountFor(r, d, owned) };
     }
   }
-  if (missed.length === 0) return null;
+  if (missed.length === 0 || helped) return null;
   // The player has none of that: then whatever else they could do with more of.
   let best = 100;
   let next: Demand | null = null;
@@ -172,10 +180,9 @@ function choose(r: Rules, t: Town, ctx: Ctx, long: readonly string[]): Demand | 
     for (const good of goal.goods) {
       const owned = ownedBy(ctx, good);
       if (good === d.last || owned < r.config.demandLeast) continue;
-      const amount = amountFor(r, d, owned);
-      if (boughtFor(goal) >= amount) continue;
+      if (covered(good, boughtFor(goal))) continue;
       best = share;
-      next = { ...base, kind: 'goods', good, amount };
+      next = { ...base, kind: 'goods', good, amount: amountFor(r, d, owned) };
       break;
     }
   }

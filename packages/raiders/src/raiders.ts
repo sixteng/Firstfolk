@@ -575,7 +575,6 @@ function join(s: RaidersState, ctx: Ctx, people: number): void {
   s.outlaws = { people: people + (s.outlaws?.people ?? 0), until: s.day + ctx.config.outlawDays };
   if (s.camp?.short) s.camp.short.people += people;
   if (s.camp) return;
-  s.warned = 1;
   s.next = s.day;
 }
 
@@ -928,6 +927,8 @@ function dawn(s: RaidersState, ctx: Ctx): void {
     if ((now >= startYear || s.outlaws) && s.day >= s.next) settle(s, ctx);
     return;
   }
+  // Nobody needs word of what has been here since before its time.
+  if (s.warned === 0 && ctx.service('time').date().year + 1 >= startYear) s.warned = 1;
   const { band } = s;
   if (!band) {
     if (s.day >= s.next) gather(s, ctx);
@@ -961,7 +962,7 @@ function snapshotOf(s: RaidersState, ctx: Ctx): RaidersSnapshot {
   const { band, camp } = s;
   const out: RaidersSnapshot = {
     startYear: ctx.config.startYear,
-    warned: s.warned === 1,
+    warned: s.warned === 1 || !!s.outlaws,
     news: s.news.map((n) => ({ ...n })),
     strength: ctx.config.strength,
     wounds: ctx.config.wounds,

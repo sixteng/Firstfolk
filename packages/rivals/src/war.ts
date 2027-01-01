@@ -533,7 +533,7 @@ function tickArmy(r: Rules, t: Town, ctx: Ctx, host: WarHost, x: Army): void {
     const fallen = x.fight?.fallen ?? 0;
     // Those who come to help a tower count for the fight there.
     const siege = x.state === ArmyState.Relief && t.arms!.sieges.find((y) => y.tile === x.goal);
-    const how = fight(r, t, ctx, x, at, x, (dead) => siege && (siege.dead += dead));
+    const how = fight(r, t, ctx, x, at, x, (dead) => siege && slay(t, ctx, siege, dead));
     if (how !== 'none') (siege || x).killed += (x.fight?.fallen ?? 0) - fallen;
     if (how === 'beaten') beaten(r, t, ctx, host, x, at);
     if (how !== 'none') return;
@@ -607,9 +607,15 @@ const folkStrength = (r: Rules, t: Town): number =>
 
 /** Whoever holds a building of theirs that is attacked: its soldiers, and the people of the town for their home. */
 const holdersOf = (t: Town, x: Siege): Party[] => [
-  ...t.arms!.garrisons.filter((g) => g.tile === x.tile),
+  ...t.arms!.garrisons.filter((g) => g.tile === x.tile && g.hits.length > 0),
   ...(x.folk?.hits.length ? [x.folk] : []),
 ];
+
+/** Some of theirs fell to the player's soldiers at a building of theirs. */
+function slay(t: Town, ctx: Ctx, x: Siege, dead: number): void {
+  x.dead += dead;
+  if (dead > 0) t.arms!.slain = today(ctx);
+}
 
 /** A round for some who hold a building of theirs. */
 function defend(
@@ -632,7 +638,7 @@ function defend(
       : x.tile === tileOf(width, t.buildings[0]!)
         ? { fleePercent: 100 }
         : {};
-  const how = fight(r, t, ctx, party, door, undefined, (dead) => (x.dead += dead), rules, foes);
+  const how = fight(r, t, ctx, party, door, undefined, (dead) => slay(t, ctx, x, dead), rules, foes);
   x.killed += (party.fight?.fallen ?? 0) - fallen;
   if (how !== 'beaten') return;
   // The weapons of the player's fallen are the winners'.
